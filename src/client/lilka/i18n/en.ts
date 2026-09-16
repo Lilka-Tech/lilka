@@ -6,6 +6,13 @@ export const en: Record<string, Message> = {
   'chat.newReply': 'New',
   'components.tool.run.shell.4a1b2c': 'Run Shell',
   'components.tool.agent.tool.5c6d7e': 'Agent Tool',
+  'projects.activity.summary.7f2e10': 'Activity summary',
+  'settings.username.label': 'Display name',
+  'settings.username.placeholder': 'How you appear on shared messages',
+  'settings.username.help': 'Shown as the author of your messages and tasks in shared harnesses. Stored locally; no photo.',
+  'settings.username.account.help': 'Your account name is used as the author of your messages and tasks in shared harnesses.',
+  'settings.username.save': 'Save name',
+  'settings.username.saved': 'Display name saved.',
 
   ...productEnglish,
   'sideChats.title': 'Side chats',

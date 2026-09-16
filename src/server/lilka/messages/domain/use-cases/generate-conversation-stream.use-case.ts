@@ -18,10 +18,12 @@ import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/servic
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ActivityMessageService } from '@/server/lilka/system-behaviors/application/services/activity-message.service';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
+import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
@@ -208,6 +210,10 @@ export class GenerateConversationStreamUseCase {
     ]);
     const activeAccountId = input.accountUserId ?? userSettings.activeAccountId ?? null;
     const privateMemoryPrincipal = input.accountUserId ?? resolvePrivateMemoryPrincipal(userSettings);
+    // Authorship is embedded on the message and frozen at send time: a stable id
+    // (account when signed in, otherwise the installation-local id — never null)
+    // plus a display name. No avatar/photo is stored.
+    const authorIdentity = resolveAuthorIdentity(input.accountUserId ? { ...userSettings, activeAccountId: input.accountUserId } : userSettings);
 
     const parsedPrompt: ParsedUserPrompt[] = [
       ...this.userPromptParser.parse(resolvedPrompt.prompt),
@@ -321,8 +327,9 @@ export class GenerateConversationStreamUseCase {
     const userMessage = await this.messagesRepository.createUserConversationMessage(
       conversationId,
       parsedPrompt,
-      activeAccountId as UUID | null,
+      authorIdentity.authorId as UUID,
       generationRunId,
+      authorIdentity.authorName,
     );
     if (resolvedPrompt.appliedCommandProvenance) {
       await this.messagesRepository.updateMessage(userMessage.id, {
@@ -658,6 +665,26 @@ export class GenerateConversationStreamUseCase {
         lilkaGenerationMetrics: observedMetrics.result(generation.providerMetadata?.lilkaGenerationMetrics),
         agent: { id: agent.id, name: agent.name },
       };
+      // When the activity-message behavior is in "agent" mode, generate a short
+      // past-tense summary of this completed block (tools + reasoning + reply) and
+      // persist it on the message so the Activity header can show it. Best-effort:
+      // resolved lazily to avoid a DI cycle and never blocks/breaks the response.
+      if (projectId) {
+        try {
+          const activitySummaries = this.moduleRef.get(ActivityMessageService, { strict: false });
+          const summary = await activitySummaries?.summarizeCompleted({
+            runId: generationRunId,
+            conversationId,
+            projectId,
+            finalText: generation.text,
+          });
+          if (summary) {
+            generation.providerMetadata = { ...(generation.providerMetadata ?? {}), activitySummary: summary };
+          }
+        } catch (error) {
+          this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Activity summary generation skipped');
+        }
+      }
       yield { type: 'generation-progress', phase: 'finalizing' };
       const citationValidation = this.knowledgeContext?.validateResponse?.(preparedKnowledge, generation.text);
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {

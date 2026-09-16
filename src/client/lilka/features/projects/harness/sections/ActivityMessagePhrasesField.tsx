@@ -93,9 +93,10 @@ export function ActivityMessagePhrasesField({ label, value, onChange }: Activity
   );
 }
 
-export const STREAMING_STATUS_PHRASE_KEYS = ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'] as const;
+export const STREAMING_STATUS_PHRASE_KEYS = ['activitySummary', 'connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'] as const;
 
 export const STREAMING_STATUS_PHRASE_LABELS: Record<(typeof STREAMING_STATUS_PHRASE_KEYS)[number], string> = {
+  activitySummary: uiText('projects.activity.summary.7f2e10'),
   connecting: uiText('projects.connection.ef46fe'),
   compacting: uiText('conversation-debugger.compression.c17feb'),
   reasoning: uiText('components.reasoning.b25905'),

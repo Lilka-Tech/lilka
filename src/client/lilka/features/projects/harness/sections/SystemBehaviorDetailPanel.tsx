@@ -10,9 +10,9 @@ import {
   STREAMING_STATUS_PHRASE_KEYS,
   STREAMING_STATUS_PHRASE_LABELS,
 } from '@/client/lilka/features/projects/harness/sections/ActivityMessagePhrasesField';
+import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { BehaviorAgentCard, BehaviorField } from '@/client/lilka/features/projects/harness/sections/BehaviorAgentCard';
 import { BehaviorExecutorSection, behaviorExecutorPromptFields } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
-import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -130,8 +130,7 @@ export function SystemBehaviorDetailPanel({
   const isAgentlessDirty = Boolean(
     behavior &&
       !isAgencyBacked &&
-      ((supportsProjectEnable(behaviorKey) && enabled !== behavior.enabled) ||
-        JSON.stringify(prompts) !== JSON.stringify(behavior.prompts ?? {})),
+      ((supportsProjectEnable(behaviorKey) && enabled !== behavior.enabled) || JSON.stringify(prompts) !== JSON.stringify(behavior.prompts ?? {})),
   );
   const scheduleDirty = behaviorUsesHarnessSchedule(behaviorKey)
     ? triggerCron !== (behavior?.triggerCron ?? '') || triggerTimezone !== (behavior?.triggerTimezone ?? '')
@@ -151,15 +150,7 @@ export function SystemBehaviorDetailPanel({
   const isDirty = isAgencyBacked ? isAgencyDirty : isAgentlessDirty;
   const isSaving = update.isPending || restore.isPending || updateTrigger.isPending || updateSharedPrompt.isPending || updateSteps.isPending;
 
-  const saveStatus: FormSaveStatus = isSaving
-    ? 'saving'
-    : saveError
-      ? 'error'
-      : isDirty
-        ? 'dirty'
-        : lastSavedAt != null
-          ? 'saved'
-          : 'idle';
+  const saveStatus: FormSaveStatus = isSaving ? 'saving' : saveError ? 'error' : isDirty ? 'dirty' : lastSavedAt != null ? 'saved' : 'idle';
 
   const saveLabel =
     saveStatus === 'saving'
@@ -175,10 +166,15 @@ export function SystemBehaviorDetailPanel({
   const flushAgencySave = useCallback(async () => {
     if (!behavior || !isAgencyBacked || !projectId) return;
     const scheduleMatches =
-      !behaviorUsesHarnessSchedule(behaviorKey) ||
-      (triggerCron === (behavior.triggerCron ?? '') && triggerTimezone === (behavior.triggerTimezone ?? ''));
+      !behaviorUsesHarnessSchedule(behaviorKey) || (triggerCron === (behavior.triggerCron ?? '') && triggerTimezone === (behavior.triggerTimezone ?? ''));
     const executorMatches = JSON.stringify(behaviorExecutorPromptFields(prompts)) === JSON.stringify(behaviorExecutorPromptFields(behavior.prompts ?? {}));
-    if (enabled === behavior.enabled && sharedPrompt === (behavior.sharedPrompt ?? '') && scheduleMatches && executorMatches && JSON.stringify(steps) === JSON.stringify(behavior.steps ?? [])) {
+    if (
+      enabled === behavior.enabled &&
+      sharedPrompt === (behavior.sharedPrompt ?? '') &&
+      scheduleMatches &&
+      executorMatches &&
+      JSON.stringify(steps) === JSON.stringify(behavior.steps ?? [])
+    ) {
       return;
     }
     setSaveError(null);
@@ -293,13 +289,7 @@ export function SystemBehaviorDetailPanel({
 
   const headerActions = useMemo(
     () => (
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={flushSave}
-        disabled={saveStatus !== 'dirty' && saveStatus !== 'error'}
-        style={{ height: 28, fontSize: 11 }}
-      >
+      <Button variant="ghost" size="sm" onClick={flushSave} disabled={saveStatus !== 'dirty' && saveStatus !== 'error'} style={{ height: 28, fontSize: 11 }}>
         <Icon name="Check" size="sm" />
         {saveLabel}
       </Button>
@@ -347,71 +337,69 @@ export function SystemBehaviorDetailPanel({
           </BehaviorField>
           <BehaviorExecutorSection projectId={projectId} prompts={prompts} onChange={setPrompts} />
           {behaviorKey !== 'conversation-title' && behaviorKey !== 'self-improvement' ? (
-          <div style={{ display: 'grid', gap: 8 }}>
-            <div>
-              <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.workflow.f7cf4e')}</span>
-              <p style={workflowHintStyle}>{uiText('projects.workflow.steps.run.in.order.a1b2d2')}</p>
-            </div>
-          {steps.map((step, index) => (
-            <div
-              key={step.id}
-              style={stepCardStyle}
-              aria-label={uiText('projects.workflow.step.number.a1b2d3', { value0: index + 1 })}
-            >
-              <div style={stepNumberStyle} aria-hidden="true">{index + 1}</div>
-              <div style={stepBodyStyle}>
-                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <input
-                    aria-label={uiText('components.step.name.a1b2c9')}
-                    style={{ ...inputStyle, flex: 1 }}
-                    value={step.name}
-                    onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))}
-                  />
-                  {step.curationStage && <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{step.curationStage}</span>}
-                  <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label={uiText('components.move.up.a1b2ca')}>
-                    ↑
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={index === steps.length - 1}
-                    onClick={() => move(index, 1)}
-                    aria-label={uiText('components.move.down.a1b2cb')}
-                  >
-                    ↓
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={steps.length <= 1}
-                    onClick={() => setSteps((current) => current.filter((_, i) => i !== index))}
-                    aria-label={uiText('components.delete.ee4f5a')}
-                  >
-                    ✕
-                  </Button>
-                </div>
-                <textarea
-                  aria-label={uiText('components.step.description.a1b2cc')}
-                  style={textareaStyle}
-                  value={step.description}
-                  onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, description: event.target.value } : item)))}
-                />
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('components.workflow.f7cf4e')}</span>
+                <p style={workflowHintStyle}>{uiText('projects.workflow.steps.run.in.order.a1b2d2')}</p>
               </div>
+              {steps.map((step, index) => (
+                <div key={step.id} style={stepCardStyle} aria-label={uiText('projects.workflow.step.number.a1b2d3', { value0: index + 1 })}>
+                  <div style={stepNumberStyle} aria-hidden="true">
+                    {index + 1}
+                  </div>
+                  <div style={stepBodyStyle}>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <input
+                        aria-label={uiText('components.step.name.a1b2c9')}
+                        style={{ ...inputStyle, flex: 1 }}
+                        value={step.name}
+                        onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))}
+                      />
+                      {step.curationStage && <span style={{ fontSize: 10, color: 'var(--lk-fg-3)' }}>{step.curationStage}</span>}
+                      <Button size="sm" variant="ghost" disabled={index === 0} onClick={() => move(index, -1)} aria-label={uiText('components.move.up.a1b2ca')}>
+                        ↑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={index === steps.length - 1}
+                        onClick={() => move(index, 1)}
+                        aria-label={uiText('components.move.down.a1b2cb')}
+                      >
+                        ↓
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={steps.length <= 1}
+                        onClick={() => setSteps((current) => current.filter((_, i) => i !== index))}
+                        aria-label={uiText('components.delete.ee4f5a')}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                    <textarea
+                      aria-label={uiText('components.step.description.a1b2cc')}
+                      style={textareaStyle}
+                      value={step.description}
+                      onChange={(event) => setSteps((current) => current.map((item, i) => (i === index ? { ...item, description: event.target.value } : item)))}
+                    />
+                  </div>
+                </div>
+              ))}
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  setSteps((current) => [
+                    ...current,
+                    { id: `new:${crypto.randomUUID()}`, name: uiText('projects.new.step.a1b2cd'), description: '', maxRetries: 1, curationStage: null },
+                  ])
+                }
+              >
+                {uiText('projects.add.step.a1b2ce')}
+              </Button>
             </div>
-          ))}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              setSteps((current) => [
-                ...current,
-                { id: `new:${crypto.randomUUID()}`, name: uiText('projects.new.step.a1b2cd'), description: '', maxRetries: 1, curationStage: null },
-              ])
-            }
-          >
-            {uiText('projects.add.step.a1b2ce')}
-          </Button>
-          </div>
           ) : behaviorKey === 'self-improvement' ? (
             <p style={workflowHintStyle}>{uiText('projects.behavior.hooks.batch.pipeline.a1c015')}</p>
           ) : behaviorKey === 'conversation-title' ? (
@@ -527,33 +515,33 @@ export function SystemBehaviorDetailPanel({
                 onChange={(event) => setPrompts((current) => ({ ...current, taskPrompt: event.target.value }))}
               />
             </BehaviorField>
-          {!status && Boolean(legacy.data?.alternatives.length) && (
-            <div style={{ display: 'grid', gap: 8 }}>
-              <small>
-                {uiText('projects.during.migration.the.prompt.for.89f833')} {legacy.data?.selectedVariant ?? uiText('chat.conversation.64ad60')}{' '}
-                {uiText('projects.was.selected.previous.variants.have.been.preserved.choose.an.bfc969')}
-              </small>
-              <label>
-                {uiText('projects.recover.previous.variant.7e7992')}
-                <select className="lk-select lk-control-compact"
-                  aria-label={uiText('projects.restore.compression.variant.41e6df')}
-                 
-                  value=""
-                  onChange={(event) => {
-                    const alternative = legacy.data?.alternatives.find((item) => item.key === event.target.value);
-                    if (alternative) setPrompts((current) => ({ ...current, systemPrompt: alternative.prompt }));
-                  }}
-                >
-                  <option value="">{uiText('projects.select.a.variant.4e6749')}</option>
-                  {legacy.data?.alternatives.map((item) => (
-                    <option key={item.key} value={item.key}>
-                      {item.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
+            {!status && Boolean(legacy.data?.alternatives.length) && (
+              <div style={{ display: 'grid', gap: 8 }}>
+                <small>
+                  {uiText('projects.during.migration.the.prompt.for.89f833')} {legacy.data?.selectedVariant ?? uiText('chat.conversation.64ad60')}{' '}
+                  {uiText('projects.was.selected.previous.variants.have.been.preserved.choose.an.bfc969')}
+                </small>
+                <label>
+                  {uiText('projects.recover.previous.variant.7e7992')}
+                  <select
+                    className="lk-select lk-control-compact"
+                    aria-label={uiText('projects.restore.compression.variant.41e6df')}
+                    value=""
+                    onChange={(event) => {
+                      const alternative = legacy.data?.alternatives.find((item) => item.key === event.target.value);
+                      if (alternative) setPrompts((current) => ({ ...current, systemPrompt: alternative.prompt }));
+                    }}
+                  >
+                    <option value="">{uiText('projects.select.a.variant.4e6749')}</option>
+                    {legacy.data?.alternatives.map((item) => (
+                      <option key={item.key} value={item.key}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            )}
           </>
         ) : (
           STREAMING_STATUS_PHRASE_KEYS.map((key) => (
@@ -565,7 +553,8 @@ export function SystemBehaviorDetailPanel({
             />
           ))
         )}
-        <BehaviorExecutorSection projectId={projectId} prompts={prompts} onChange={setPrompts} />
+        {/* Fixed activity messages are static presets — no executor/model applies. */}
+        {status && !generated ? null : <BehaviorExecutorSection projectId={projectId} prompts={prompts} onChange={setPrompts} />}
         {saveError ? (
           <InlineStatus tone="error" compact role="alert">
             {saveError}

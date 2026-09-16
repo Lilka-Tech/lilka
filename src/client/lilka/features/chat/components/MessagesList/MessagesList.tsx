@@ -365,6 +365,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                         tools={tools}
                         parts={parts}
                         handoff={msg.handoff}
+                        activitySummary={typeof msg.providerMetadata?.activitySummary === 'string' ? msg.providerMetadata.activitySummary : null}
                         usage={msg.usage as AgentMsgProps['usage']}
                         generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
                         duration={messageRecordedDuration(msg)}

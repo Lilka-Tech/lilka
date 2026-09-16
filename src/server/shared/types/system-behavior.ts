@@ -118,6 +118,7 @@ export const SYSTEM_BEHAVIOR_DEFINITIONS: Record<SystemBehaviorKey, SystemBehavi
     kind: 'agent-less',
     defaultPrompts: {
       mode: 'agent',
+      activitySummary: ['Working through the request', 'Investigating and running checks', 'Making progress on the task'].join('\n'),
       connecting: ['Preparing context', 'Connecting to the model', 'Organizing the conversation'].join('\n'),
       compacting: ['Compressing context', 'Summarizing history', 'Making room to continue'].join('\n'),
       reasoning: ['Analyzing the request', 'Connecting the dots', 'Considering the details'].join('\n'),

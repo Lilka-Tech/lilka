@@ -42,6 +42,8 @@ export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
  */
 export type ResponseCommentWrapper = (args: { source: string; children: ReactNode }) => ReactNode;
 export const MessageCommentContext = createContext<ResponseCommentWrapper | null>(null);
+/** Persisted AI activity summary for the current message, shown in the Activity header (agent mode). */
+export const ActivitySummaryContext = createContext<string | null>(null);
 
 export interface AgentMsgProps {
   /** Display name (header bold). */
@@ -58,6 +60,8 @@ export interface AgentMsgProps {
   parts?: AgentMsgPart[];
   /** Optional handoff banner text (e.g. "Scout passou contexto para Quant"). */
   handoff?: string;
+  /** Persisted AI-generated summary of the activity block, shown in the Activity header. */
+  activitySummary?: string | null;
   /** Footer monospace metrics. */
   usage?: {
     inputTokens?: number;
@@ -105,6 +109,7 @@ export const AgentMsg = memo(function AgentMsg({
   tools = [],
   parts,
   handoff,
+  activitySummary,
   usage,
   duration,
   generationMetrics,
@@ -149,25 +154,29 @@ export const AgentMsg = memo(function AgentMsg({
   );
   const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean, activityDisclosureKey?: string) =>
     groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
-      <AgentPartGroups
-        parts={selected}
-        compact={compact}
-        markdownComponents={markdownComponents}
-        isStreaming={streaming}
-        awaitingUserPrompt={awaitingUserPrompt}
-        tools={tools}
-        activityDisclosureKey={activityDisclosureKey}
-      />
+      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+        <AgentPartGroups
+          parts={selected}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={streaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+          activityDisclosureKey={activityDisclosureKey}
+        />
+      </ActivitySummaryContext.Provider>
     ) : (
-      <OrderedParts
-        parts={selected}
-        compact={compact}
-        markdownComponents={markdownComponents}
-        isStreaming={streaming}
-        awaitingUserPrompt={awaitingUserPrompt}
-        tools={tools}
-        activityDisclosureKey={activityDisclosureKey}
-      />
+      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+        <OrderedParts
+          parts={selected}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={streaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+          activityDisclosureKey={activityDisclosureKey}
+        />
+      </ActivitySummaryContext.Provider>
     );
   const content = (
     <>
@@ -432,16 +441,24 @@ function ExecutionActivityDropdown({
   const [hovered, setHovered] = useState(false);
   const progress = useContext(ConversationProgressContext);
   const projectId = progress?.projectId ?? null;
-  const hasTools = parts.some((part) => part.type === 'tool-call');
-  const hasReasoning = parts.some((part) => part.type === 'reasoning');
   const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, { staleTime: 60_000 });
   const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
-  // Pick a representative phase for the summary phrase: tools → tool-calling,
-  // reasoning → reasoning, otherwise generating. Uses the user's configured
-  // streaming-status phrases (or the defaults) so a chosen preset is honored.
+  const mode = behavior?.prompts?.mode === 'fixed' ? 'fixed' : 'agent';
+  // Fixed mode: use the configured "activity summary" preset for the header.
+  // Otherwise fall back to a phase-based phrase (agent mode shows the persisted
+  // AI summary when available — see summaryOverride below).
+  const summaryPresets = resolveStreamingStatusPhrases(
+    'generating',
+    behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
+  );
+  const hasTools = parts.some((part) => part.type === 'tool-call');
+  const hasReasoning = parts.some((part) => part.type === 'reasoning');
   const phase: StreamingPhase = hasTools ? 'tool-calling' : hasReasoning ? 'reasoning' : 'generating';
-  const phrases = resolveStreamingStatusPhrases(phase, behavior?.enabled === false ? undefined : behavior?.prompts);
-  const phrase = phrases[0] ?? uiText('components.activity.c1076f');
+  const phasePhrases = resolveStreamingStatusPhrases(phase, behavior?.enabled === false ? undefined : behavior?.prompts);
+  const persistedSummary = useContext(ActivitySummaryContext);
+  // Fixed mode → configured "activity summary" preset. Agent mode → the persisted
+  // AI summary when available, else a phase-based phrase while it is not ready.
+  const phrase = (mode === 'fixed' ? summaryPresets[0] : persistedSummary?.trim() || phasePhrases[0]) ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>
       <button
