@@ -661,6 +661,43 @@ function ResponsePart({
   return <>{commentWrapper({ source: displayText, children: body })}</>;
 }
 
+function titleCaseToolWord(value: string): string {
+  return value
+    .replace(/[_\-/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+/**
+ * Human-friendly label for a tool call shown inside the Activity summary.
+ * Prefers a clean verb (e.g. "Run Shell", "Read", "Fetch") over the raw tool
+ * identifier — which for shell tools is the whole command. Falls back to a
+ * generic "Agent Tool" for opaque ACP tools. Full details remain available in
+ * the conversation's activity view.
+ */
+function friendlyToolName(toolCall: AgentMsgToolCall): string {
+  const rawName = toolCall.name.trim();
+  const kind = (toolCall.acpKind ?? '').trim().toLowerCase();
+  const looksLikeCommand = /[\s/]/.test(rawName) && (rawName.includes('&&') || rawName.includes('|') || rawName.split(/\s+/).length > 1);
+
+  if (kind === 'execute' || kind === 'command' || kind === 'shell' || rawName === 'shell' || rawName === 'run_terminal_cmd' || rawName === 'bash') {
+    return uiText('components.tool.run.shell.4a1b2c');
+  }
+  if (kind && kind !== 'other') return titleCaseToolWord(kind);
+  // MCP-style "server/tool" → the tool segment.
+  if (rawName.includes('/') && !looksLikeCommand) {
+    const segment = rawName.split('/').pop() ?? rawName;
+    return titleCaseToolWord(segment);
+  }
+  // A short, identifier-like name is safe to title-case; a long command string
+  // is not a name — show a generic tool label instead.
+  if (rawName && !looksLikeCommand && rawName.length <= 40) return titleCaseToolWord(rawName);
+  return uiText('components.tool.agent.tool.5c6d7e');
+}
+
 function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: AgentMsgToolCall; embedded?: boolean }) {
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
   const toolCall = useMemo(() => {
@@ -688,49 +725,21 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
   if (embedded) {
+    const embeddedName = friendlyToolName(toolCall);
     return (
-      <div
-        style={{
-          border: `1px solid ${failure ? 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))' : 'var(--lk-border)'}`,
-          background: failure ? 'var(--lk-err-soft)' : 'var(--lk-panel)',
-          borderRadius: 6,
-          fontFamily: 'var(--lk-ff-mono)',
-          fontSize: 11,
-          overflow: 'hidden',
-        }}
-        data-tool-call-id={toolCall.id}
-      >
-        <div
-          style={{
-            color: 'var(--lk-fg-2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '6px 8px',
-            minHeight: 32,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, color: tone, flex: '1 1 auto' }}>
-            <Icon name={failure ? 'Flag' : 'Tool'} size="sm" />
-            <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolName}>
-              {toolName}
-            </b>
+      <div style={{ minWidth: 0 }} data-tool-call-id={toolCall.id}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+          <Icon name={failure ? 'Flag' : 'Tool'} size="sm" style={{ flexShrink: 0, color: tone }} />
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolCall.name}>
+            {embeddedName}
           </span>
-          <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
+          <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', whiteSpace: 'nowrap', flexShrink: 0, fontSize: 11 }}>· {status}</span>
         </div>
-        <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
-          <span title={uiText('components.interval.between.the.recorded.start.and.completion.events.of.d2fc0b')}>{durationLabel}</span>
-          {toolCall.id && (
-            <span title={toolCall.id}>
-              {uiText('components.call.3d035d')} {toolCall.id.slice(0, 8)}
-            </span>
-          )}
-        </div>
-        <div style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          {failure && <ToolRecoveryPanel failure={failure} />}
-          {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
-        </div>
+        {failure && (
+          <div style={{ marginTop: 6 }}>
+            <ToolRecoveryPanel failure={failure} />
+          </div>
+        )}
       </div>
     );
   }
@@ -891,39 +900,34 @@ function ReasoningPart({ text, isActive, embedded = false }: { text: string; isA
   const [open, setOpen] = useExecutionDisclosure();
   if (embedded) {
     return (
-      <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)', overflow: 'hidden' }}>
+      <div style={{ minWidth: 0 }}>
         <div
           style={{
-            padding: '6px 8px',
-            fontSize: 11,
+            fontSize: 10.5,
             color: 'var(--lk-fg-3)',
             fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+            marginBottom: 3,
           }}
         >
-          <Icon name="Sparkles" size="sm" />
           {uiText('components.reasoning.b25905')}
-          {isActive ? uiText('components.in.progress.83fcae') : ''}
+          {isActive ? ` · ${uiText('components.in.progress.83fcae')}` : ''}
         </div>
-        <pre
+        <div
           style={{
-            margin: 0,
-            padding: 8,
-            maxHeight: 220,
-            overflowY: 'auto',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
             wordBreak: 'break-word',
-            fontSize: 11,
-            color: 'var(--lk-fg-2)',
+            fontSize: 12,
+            lineHeight: 1.55,
+            color: 'var(--lk-fg-3)',
           }}
           dir="auto"
           aria-live={isActive ? 'polite' : undefined}
         >
           {text || uiText('components.no.reasoning.details.632ad2')}
-        </pre>
+        </div>
       </div>
     );
   }

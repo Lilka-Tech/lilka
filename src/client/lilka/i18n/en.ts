@@ -4,6 +4,8 @@ export const en: Record<string, Message> = {
   'chat.generatingReply': 'Generating',
   'chat.unreadReply': 'Completed · unread',
   'chat.newReply': 'New',
+  'components.tool.run.shell.4a1b2c': 'Run Shell',
+  'components.tool.agent.tool.5c6d7e': 'Agent Tool',
 
   ...productEnglish,
   'sideChats.title': 'Side chats',
