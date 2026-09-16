@@ -136,12 +136,17 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN', crea
             style={{
               fontSize: 'var(--lk-chat-font-size, 13.5px)',
               lineHeight: 1.6,
-              padding: 'var(--lk-chat-user-padding, 2px 0)',
+              padding: 'var(--lk-chat-user-padding, 8px 14px)',
               whiteSpace: 'pre-wrap',
               overflowWrap: 'anywhere',
               wordBreak: 'break-word',
               textAlign: 'left',
-              width: '100%',
+              alignSelf: 'flex-end',
+              maxWidth: '100%',
+              // Borderless, translucent highlight: keeps the message subtly set
+              // apart from the background without a hard bordered bubble.
+              background: 'color-mix(in oklab, var(--lk-fg) 8%, transparent)',
+              borderRadius: 14,
               color: 'var(--lk-fg)',
             }}
             dir="auto"
