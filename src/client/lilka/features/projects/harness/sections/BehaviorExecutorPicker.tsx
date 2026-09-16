@@ -23,6 +23,16 @@ export function behaviorExecutorPromptFields(prompts: Record<string, string>): R
   return fields;
 }
 
+/**
+ * True only when the selected executor has its required target: an LLM model for
+ * "model" kind, or an ACP agent for "acp" kind. Used to block saving an
+ * agent-generated behavior that is not fully configured.
+ */
+export function isBehaviorExecutorConfigured(prompts: Record<string, string>): boolean {
+  const executorKind = resolveBehaviorExecutorKind(prompts);
+  return executorKind === 'acp' ? Boolean(prompts.agentId?.trim()) : Boolean(prompts.modelId?.trim());
+}
+
 type BehaviorExecutorPickerProps = {
   projectId: string;
   executorKind: BehaviorExecutorKind;

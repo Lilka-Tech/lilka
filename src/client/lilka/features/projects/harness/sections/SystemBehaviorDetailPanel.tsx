@@ -12,7 +12,11 @@ import {
 } from '@/client/lilka/features/projects/harness/sections/ActivityMessagePhrasesField';
 import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { BehaviorAgentCard, BehaviorField } from '@/client/lilka/features/projects/harness/sections/BehaviorAgentCard';
-import { BehaviorExecutorSection, behaviorExecutorPromptFields } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
+import {
+  BehaviorExecutorSection,
+  behaviorExecutorPromptFields,
+  isBehaviorExecutorConfigured,
+} from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -150,7 +154,16 @@ export function SystemBehaviorDetailPanel({
   const isDirty = isAgencyBacked ? isAgencyDirty : isAgentlessDirty;
   const isSaving = update.isPending || restore.isPending || updateTrigger.isPending || updateSharedPrompt.isPending || updateSteps.isPending;
 
-  const saveStatus: FormSaveStatus = isSaving ? 'saving' : saveError ? 'error' : isDirty ? 'dirty' : lastSavedAt != null ? 'saved' : 'idle';
+  // Agent-generated activity messages must have a concrete executor before
+  // saving: an LLM model or an ACP agent. Scoped to the streaming-status "agent"
+  // mode — fixed mode has no executor, and agency-backed behaviors run via their
+  // own seeded agent so they are not blocked here.
+  const isStreamingStatus = behaviorKey === 'streaming-status';
+  const executorRequired = Boolean(behavior) && enabled && isStreamingStatus && prompts.mode !== 'fixed';
+  const executorConfigured = isBehaviorExecutorConfigured(prompts);
+  const executorInvalid = executorRequired && !executorConfigured;
+
+  const saveStatus: FormSaveStatus = isSaving ? 'saving' : saveError || executorInvalid ? 'error' : isDirty ? 'dirty' : lastSavedAt != null ? 'saved' : 'idle';
 
   const saveLabel =
     saveStatus === 'saving'
@@ -254,9 +267,13 @@ export function SystemBehaviorDetailPanel({
   }, [behavior, behaviorKey, enabled, invalidate, isAgencyBacked, projectId, prompts, update, supportsProjectEnable]);
 
   const flushSave = useCallback(() => {
+    if (executorInvalid) {
+      setSaveError(uiText('projects.behavior.executor.required.a1c026'));
+      return;
+    }
     if (isAgencyBacked) void flushAgencySave();
     else void flushAgentlessSave();
-  }, [flushAgencySave, flushAgentlessSave, isAgencyBacked]);
+  }, [executorInvalid, flushAgencySave, flushAgentlessSave, isAgencyBacked]);
 
   useEffect(() => {
     flushSaveRef.current = flushSave;
@@ -289,12 +306,18 @@ export function SystemBehaviorDetailPanel({
 
   const headerActions = useMemo(
     () => (
-      <Button variant="ghost" size="sm" onClick={flushSave} disabled={saveStatus !== 'dirty' && saveStatus !== 'error'} style={{ height: 28, fontSize: 11 }}>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={flushSave}
+        disabled={executorInvalid || (saveStatus !== 'dirty' && saveStatus !== 'error')}
+        style={{ height: 28, fontSize: 11 }}
+      >
         <Icon name="Check" size="sm" />
-        {saveLabel}
+        {executorInvalid ? uiText('projects.behavior.executor.required.a1c026') : saveLabel}
       </Button>
     ),
-    [flushSave, saveLabel, saveStatus],
+    [flushSave, saveLabel, saveStatus, executorInvalid],
   );
 
   if (!projectId) return <InlineStatus compact>{uiText('projects.select.a.project.in.harness.94a288')}</InlineStatus>;
