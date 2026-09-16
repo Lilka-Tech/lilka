@@ -523,20 +523,8 @@ function ExecutionActivityDropdown({
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <Icon
-          name="ChevR"
-          size="sm"
-          style={{
-            flexShrink: 0,
-            width: 13,
-            height: 13,
-            opacity: 0.6,
-            transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
-            transition: 'transform 0.18s ease',
-            pointerEvents: 'none',
-          }}
-        />
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phrase}</span>
+        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: 2 }}>{phrase}</span>
+        <Icon name="Chev" size="sm" style={{ ...toolCallChevronStyle(open), flexShrink: 0, pointerEvents: 'none' }} />
       </button>
       {open && (
         <div
