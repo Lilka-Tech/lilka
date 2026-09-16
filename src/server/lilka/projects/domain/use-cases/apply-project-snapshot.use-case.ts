@@ -11,6 +11,7 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -96,6 +97,7 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHookBindings?: Repository<BehaviorHookBindingEntity>,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
+    @Optional() private readonly guides?: GuideService,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -350,6 +352,90 @@ export class ApplyProjectSnapshotUseCase {
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
       ids.set(item.ref, created.id);
       await this.refs.registerMapping({ projectId, entityType: 'agent', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
+    }
+    if (this.guides) {
+      const existingGuides = await this.guides.list(projectId);
+      for (const item of snapshot.harness.guides) {
+        const existing = existingGuides.find((guide) => guide.name === item.name);
+        let guide = existing;
+        if (!existing) {
+          if (item.sourceType === 'workspace-file' && item.sourcePath) {
+            try {
+              const localFileGuide = await this.guides.create({
+                projectId,
+                name: item.name,
+                description: item.description,
+                kind: item.kind,
+                sourceType: 'workspace-file',
+                sourcePath: item.sourcePath,
+                managedContent: null,
+                loading: item.loading,
+                matchers: item.matchers,
+                isPublic: item.isPublic,
+                isActive: true,
+              });
+              if (localFileGuide.contentHash === item.contentHash) guide = localFileGuide;
+              else await this.guides.remove(localFileGuide.id, projectId);
+            } catch {
+              guide = undefined;
+            }
+          }
+          guide ??= await this.guides.create({
+            projectId,
+            name: item.name,
+            description: item.description,
+            kind: item.kind,
+            sourceType: 'managed',
+            sourcePath: null,
+            managedContent: item.content,
+            loading: item.loading,
+            matchers: item.matchers,
+            isPublic: item.isPublic,
+            isActive: true,
+          });
+        } else if (!existing.isProtected) {
+          if (item.sourceType === 'workspace-file' && item.sourcePath) {
+            try {
+              const localFileGuide = await this.guides.update({
+                id: existing.id,
+                projectId,
+                name: item.name,
+                description: item.description,
+                kind: item.kind,
+                sourceType: 'workspace-file',
+                sourcePath: item.sourcePath,
+                managedContent: null,
+                loading: item.loading,
+                matchers: item.matchers,
+                isPublic: item.isPublic,
+                isActive: true,
+              });
+              guide = localFileGuide.contentHash === item.contentHash ? localFileGuide : undefined;
+            } catch {
+              guide = undefined;
+            }
+          } else guide = undefined;
+          guide ??= await this.guides.update({
+            id: existing.id,
+            projectId,
+            name: item.name,
+            description: item.description,
+            kind: item.kind,
+            sourceType: 'managed',
+            sourcePath: null,
+            managedContent: item.content,
+            loading: item.loading,
+            matchers: item.matchers,
+            isPublic: item.isPublic,
+            isActive: true,
+          });
+        }
+        if (!guide) continue;
+        for (const binding of item.bindings) {
+          const agentId = this.requiredMapping(ids, binding.agentRef, 'guide agent');
+          await this.guides.bind(projectId, guide.id, agentId, binding.mode);
+        }
+      }
     }
     for (const item of snapshot.harness.commands) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);

@@ -8,6 +8,7 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
+import { GuidesModule } from '@/server/lilka/guides/guides.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
@@ -108,6 +109,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     MemoriesModule,
     ModelsModule,
     KnowledgeLabsModule,
+    GuidesModule,
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,

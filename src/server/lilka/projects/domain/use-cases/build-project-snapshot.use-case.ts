@@ -9,8 +9,10 @@ import { CommandRepository } from '@/server/lilka/commands/domain/repositories/c
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
+import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
@@ -81,6 +83,8 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHooks?: Repository<BehaviorHookBindingEntity>,
+    @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
+    @Optional() private readonly guides?: GuideService,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -199,6 +203,28 @@ export class BuildProjectSnapshotUseCase {
         inputTemplate: command.inputTemplate ? redactProjectSnapshotText(command.inputTemplate) : null,
       })),
     );
+    const serializedGuides: ProjectSnapshot['harness']['guides'] = this.guides
+      ? await Promise.all(
+          (await this.guides.list(projectId)).map(async (guide) => ({
+            ref: `guide:${guide.id}`,
+            name: guide.name,
+            description: guide.description,
+            kind: guide.kind,
+            sourceType: guide.sourceType,
+            sourcePath: guide.sourcePath,
+            content: redactProjectSnapshotText(await this.guides!.content(guide)),
+            loading: guide.loading,
+            matchers: guide.matchers ?? { intents: [], paths: [], tools: [] },
+            isPublic: guide.isPublic,
+            contentHash: guide.contentHash,
+            version: guide.version,
+            bindings: (guide.bindings ?? []).flatMap((binding) => {
+              const agentRef = agentRefs.get(binding.agentId);
+              return agentRef ? [{ agentRef, mode: binding.mode }] : [];
+            }),
+          })),
+        )
+      : [];
     const agencyRefs = await this.portableRefs(projectId, 'agency', agencies);
     const stepRefsById = new Map<string, string>();
     const serializedAgencies = await Promise.all(
@@ -335,12 +361,13 @@ export class BuildProjectSnapshotUseCase {
         gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
       harness: {
+        guides: serializedGuides,
         behaviors: await Promise.all(
           ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map(async (value) => {
             const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
             const hookRows =
               key === 'memory-extraction' || key === 'self-improvement' || key === 'chronicle'
-                ? (await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? []
+                ? ((await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? [])
                 : [];
             const modelId = value.prompts.modelId;
             // The behavior model is only portable when it is already carried by the snapshot (an agent

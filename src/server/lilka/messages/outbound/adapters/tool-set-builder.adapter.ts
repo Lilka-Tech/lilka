@@ -1,7 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
@@ -50,6 +50,7 @@ const MEMORY_CURATION_WRITE_TOOL_NAMES = [
   'publish_reassessment_decision',
   'read_reassessment_record',
 ] as const;
+const GUIDE_ACCESS_TOOL_NAMES = ['list_guides', 'search_guides', 'read_guide'] as const;
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -119,7 +120,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const permittedMcpNames = curationAllowed ? [] : this.domainService.extractPermittedMcpNames(permissions);
     const skillNames = this.domainService.extractSkillAccessNames(options);
     const directSkillNames = skillUseMode === AgentCapabilityMode.DIRECT ? skillNames.filter((name) => name !== 'search_skills') : [];
-    const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...directSkillNames];
+    const directNames = [
+      ...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []),
+      ...directSkillNames,
+      ...(options?.projectId ? GUIDE_ACCESS_TOOL_NAMES : []),
+    ];
     const progressiveNames = [
       ...(toolUseMode === AgentCapabilityMode.DISCOVERY ? permittedNames : []),
       ...(skillUseMode === AgentCapabilityMode.DISCOVERY ? skillNames : []),
@@ -449,6 +454,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             : definitionExecute
               ? async (input: unknown, signal?: AbortSignal) => {
                   const args = this.toToolInput(input);
+                  if ((GUIDE_ACCESS_TOOL_NAMES as readonly string[]).includes(definition.name)) {
+                    args.__activeProjectId = options?.projectId;
+                    args.__activeAgentId = options?.agentId;
+                    args.__generationRunId = options?.generationRunId;
+                  }
                   if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
                     return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
                   }

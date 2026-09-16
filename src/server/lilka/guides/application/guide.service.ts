@@ -1,0 +1,221 @@
+import { createHash } from 'node:crypto';
+import { readFile, realpath } from 'node:fs/promises';
+import { isAbsolute, relative, resolve } from 'node:path';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { AgentGuideBindingEntity } from '../domain/entities/agent-guide-binding.entity';
+import { GuideEntity } from '../domain/entities/guide.entity';
+import { GuideRevisionEntity } from '../domain/entities/guide-revision.entity';
+import type { GuideCreateInput, GuideUpdateInput } from '../inbound/guide.schemas';
+
+const AGENTS_NAME = 'AGENTS.md';
+const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+
+@Injectable()
+export class GuideService {
+  constructor(
+    @InjectRepository(GuideEntity) private readonly guides: Repository<GuideEntity>,
+    @InjectRepository(GuideRevisionEntity) private readonly revisions: Repository<GuideRevisionEntity>,
+    @InjectRepository(AgentGuideBindingEntity) private readonly bindings: Repository<AgentGuideBindingEntity>,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
+  ) {}
+
+  async list(projectId: string): Promise<GuideEntity[]> {
+    await this.ensureAgentsGuide(projectId);
+    const guides = await this.guides.find({ where: { projectId }, relations: { bindings: true }, order: { isProtected: 'DESC', name: 'ASC' } });
+    for (const guide of guides) {
+      if (guide.sourceType !== 'workspace-file') continue;
+      try {
+        const nextHash = hash((await this.readWorkspaceFile(projectId, guide.sourcePath ?? '')).content);
+        if (nextHash !== guide.contentHash) {
+          guide.contentHash = nextHash;
+          guide.version += 1;
+          await this.guides.save(guide);
+          await this.recordRevision(guide);
+        }
+      } catch {
+        // Availability is reported by the caller; retain the last known hash/version for provenance.
+      }
+    }
+    return guides;
+  }
+
+  async listAccessible(projectId: string, agentId?: string | null): Promise<GuideEntity[]> {
+    const guides = await this.list(projectId);
+    return guides.filter((guide) => guide.isPublic || Boolean(agentId && guide.bindings?.some((binding) => binding.agentId === agentId)));
+  }
+
+  async create(input: GuideCreateInput): Promise<GuideEntity> {
+    await this.project(input.projectId);
+    this.assertSource(input);
+    if (input.sourceType === 'workspace-file') await this.readWorkspaceFile(input.projectId, input.sourcePath ?? '');
+    const entity = this.guides.create({
+      ...input,
+      sourcePath: input.sourcePath ?? null,
+      managedContent: input.managedContent ?? null,
+      matchers: input.matchers ?? {},
+    });
+    const content =
+      input.sourceType === 'managed' ? (input.managedContent ?? '') : (await this.readWorkspaceFile(input.projectId, input.sourcePath ?? '')).content;
+    entity.contentHash = hash(content);
+    const saved = await this.guides.save(entity);
+    await this.recordRevision(saved);
+    return saved;
+  }
+
+  async update(input: GuideUpdateInput): Promise<GuideEntity> {
+    const guide = await this.owned(input.id, input.projectId);
+    if (guide.isProtected) throw new BadRequestException('Protected guides must be edited at their workspace source');
+    const next = { ...guide, ...input } as GuideEntity;
+    this.assertSource(next);
+    const content =
+      next.sourceType === 'managed' ? (next.managedContent ?? '') : (await this.readWorkspaceFile(input.projectId, next.sourcePath ?? '')).content;
+    const nextHash = hash(content);
+    if (nextHash !== guide.contentHash) next.version += 1;
+    next.contentHash = nextHash;
+    const saved = await this.guides.save(next);
+    if (nextHash !== guide.contentHash) await this.recordRevision(saved);
+    return saved;
+  }
+
+  async remove(id: string, projectId: string): Promise<void> {
+    const guide = await this.owned(id, projectId);
+    if (guide.isProtected) throw new BadRequestException('Protected guides cannot be deleted');
+    await this.guides.remove(guide);
+  }
+
+  async bind(projectId: string, guideId: string, agentId: string, mode: 'available' | 'required'): Promise<void> {
+    await this.owned(guideId, projectId);
+    const agent = await this.agents.findOne({ where: { id: agentId as never } });
+    if (!agent || agent.scopeProjectId !== projectId) throw new NotFoundException('Agent not found in active project');
+    const existing = await this.bindings.findOne({ where: { guideId, agentId } });
+    await this.bindings.save(existing ? { ...existing, mode } : this.bindings.create({ guideId, agentId, mode }));
+  }
+
+  async unbind(projectId: string, guideId: string, agentId: string): Promise<void> {
+    await this.owned(guideId, projectId);
+    await this.bindings.delete({ guideId, agentId });
+  }
+
+  async content(guide: GuideEntity): Promise<string> {
+    if (guide.sourceType === 'managed') return guide.managedContent?.trim() ?? '';
+    return (await this.readWorkspaceFile(guide.projectId, guide.sourcePath ?? '')).content.trim();
+  }
+
+  async history(id: string, projectId: string): Promise<GuideRevisionEntity[]> {
+    await this.owned(id, projectId);
+    return this.revisions.find({ where: { guideId: id, projectId }, order: { version: 'DESC' }, take: 20 });
+  }
+
+  async ensureAgentsGuide(projectId: string): Promise<GuideEntity | null> {
+    const project = await this.project(projectId);
+    if (!project.localFolderPath) return null;
+    const existing = await this.guides.findOne({ where: { projectId, name: AGENTS_NAME } });
+    let content: string;
+    try {
+      content = (await this.readWorkspaceFile(projectId, AGENTS_NAME)).content;
+    } catch {
+      return existing;
+    }
+    const contentHash = hash(content);
+    if (existing) {
+      if (existing.contentHash !== contentHash) {
+        const saved = await this.guides.save({
+          ...existing,
+          description: 'Mandatory project instructions discovered from the active workspace.',
+          kind: 'project-instructions',
+          sourceType: 'workspace-file',
+          sourcePath: AGENTS_NAME,
+          managedContent: null,
+          loading: 'always',
+          isPublic: true,
+          isActive: true,
+          isProtected: true,
+          contentHash,
+          version: existing.version + 1,
+        });
+        await this.recordRevision(saved);
+        return saved;
+      }
+      if (!existing.isProtected || existing.sourceType !== 'workspace-file') {
+        return this.guides.save({
+          ...existing,
+          description: 'Mandatory project instructions discovered from the active workspace.',
+          kind: 'project-instructions',
+          sourceType: 'workspace-file',
+          sourcePath: AGENTS_NAME,
+          managedContent: null,
+          loading: 'always',
+          isPublic: true,
+          isActive: true,
+          isProtected: true,
+        });
+      }
+      return existing;
+    }
+    const saved = await this.guides.save(
+      this.guides.create({
+        projectId,
+        name: AGENTS_NAME,
+        description: 'Mandatory project instructions discovered from the active workspace.',
+        kind: 'project-instructions',
+        sourceType: 'workspace-file',
+        sourcePath: AGENTS_NAME,
+        managedContent: null,
+        loading: 'always',
+        matchers: {},
+        isPublic: true,
+        isActive: true,
+        isProtected: true,
+        contentHash,
+        version: 1,
+      }),
+    );
+    await this.recordRevision(saved);
+    return saved;
+  }
+
+  private assertSource(input: { sourceType: string; sourcePath?: string | null; managedContent?: string | null }) {
+    if (input.sourceType === 'managed' && !input.managedContent?.trim()) throw new BadRequestException('Managed guide content is required');
+    if (input.sourceType === 'workspace-file' && !input.sourcePath?.trim()) throw new BadRequestException('Workspace guide path is required');
+  }
+
+  private async project(id: string): Promise<ProjectEntity> {
+    const project = await this.projects.findOne({ where: { id } });
+    if (!project) throw new NotFoundException('Project not found');
+    return project;
+  }
+
+  private async owned(id: string, projectId: string): Promise<GuideEntity> {
+    const guide = await this.guides.findOne({ where: { id, projectId }, relations: { bindings: true } });
+    if (!guide) throw new NotFoundException('Guide not found in active project');
+    return guide;
+  }
+
+  private async readWorkspaceFile(projectId: string, sourcePath: string): Promise<{ content: string; absolutePath: string }> {
+    const project = await this.project(projectId);
+    if (!project.localFolderPath) throw new BadRequestException('Project has no workspace');
+    if (isAbsolute(sourcePath)) throw new BadRequestException('Guide path must be relative to the project workspace');
+    const root = await realpath(project.localFolderPath);
+    const candidate = resolve(root, sourcePath);
+    const actual = await realpath(candidate).catch(() => {
+      throw new NotFoundException(`Guide file not found: ${sourcePath}`);
+    });
+    const rel = relative(root, actual);
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new BadRequestException('Guide file escapes the project workspace');
+    return { content: await readFile(actual, 'utf8'), absolutePath: actual };
+  }
+
+  private async recordRevision(guide: GuideEntity): Promise<void> {
+    const existing = await this.revisions.findOne({ where: { guideId: guide.id, version: guide.version } });
+    if (!existing) {
+      await this.revisions.save(
+        this.revisions.create({ projectId: guide.projectId, guideId: guide.id, version: guide.version, contentHash: guide.contentHash }),
+      );
+    }
+  }
+}

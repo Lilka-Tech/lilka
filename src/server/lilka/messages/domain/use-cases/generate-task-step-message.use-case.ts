@@ -2,15 +2,17 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
-import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
+import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
+import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
@@ -106,6 +108,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
+    @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
   ) {}
 
@@ -257,6 +260,22 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     const taskProjectId = (input.projectId ?? null) as UUID | null;
+    let guideContext: ResolvedGuideContext | undefined;
+    if (taskProjectId && this.guideResolver) {
+      const guideCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, taskProjectId);
+      guideContext = await this.guideResolver.resolve({
+        projectId: taskProjectId,
+        agentId: step.agentId,
+        prompt: input.input,
+        paths: [
+          input.context?.currentPath,
+          input.context?.worktree?.repoPath,
+          input.context?.worktree?.worktreePath,
+          ...(input.attachments ?? []).map((attachment) => attachment.path),
+        ].filter((value): value is string => Boolean(value)),
+        tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
+      });
+    }
     const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
     const [memoryContext, preparedKnowledge] = await Promise.all([
       injectMemory
@@ -357,6 +376,7 @@ export class GenerateTaskStepMessageUseCase {
               memoryContext,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
+              guideContext,
               contextWindowCapTokens: userSettings.contextWindowCapTokens,
               taskId: input.taskId,
               stepId: persistedStepId,
@@ -428,6 +448,7 @@ export class GenerateTaskStepMessageUseCase {
               memoryContext,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
+              guideContext,
               taskId: input.taskId,
               generationRunId,
               taskContext: {

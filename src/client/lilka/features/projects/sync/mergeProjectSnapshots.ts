@@ -222,6 +222,7 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     meta: mergeMeta(local, remote, conflicts),
     harness: {
       behaviors: mergeBehaviors(local, remote, conflicts),
+      guides: mergeByRef(local.harness.guides ?? [], remote.harness.guides ?? []),
       acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),
       models: mergeByRef(local.harness.models, remote.harness.models),

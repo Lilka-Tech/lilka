@@ -12,6 +12,8 @@ import { ExecutionTraceService } from '@/server/lilka/execution-traces/applicati
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
+import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -97,6 +99,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() private readonly sessionContextService?: SessionContextService,
+    @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
   ) {}
 
@@ -255,6 +258,7 @@ export class GenerateConversationStreamUseCase {
     let executionContextHistory = activeContextHistory;
     let conversationContext: string | undefined;
     let sessionContext: string | null = null;
+    let guideContext: ResolvedGuideContext | undefined;
     if (projectId && conversation.kind !== ConversationKind.AGENCY) {
       const sessionStartSource = input.conversationId ? 'resume' : 'startup';
       const isFirstMessage = activeContextHistory.length === 0;
@@ -293,6 +297,25 @@ export class GenerateConversationStreamUseCase {
     }
 
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
+    if (activeProjectId && this.guideResolver) {
+      const guideCapabilities = await this.capabilityResolver.resolve(input.agentId, activeProjectId as UUID);
+      guideContext = await this.guideResolver.resolve({
+        projectId: activeProjectId,
+        agentId: input.agentId,
+        prompt: input.userPrompt,
+        paths: [
+          effectiveContext?.currentPath,
+          effectiveContext?.worktree?.repoPath,
+          effectiveContext?.worktree?.worktreePath,
+          ...(input.attachments ?? []).map((attachment) => attachment.path),
+          ...(input.uploadedAttachmentParts ?? []).flatMap((part) =>
+            part.type === 'file' ? [part.path, part.name].filter((value): value is string => Boolean(value)) : [],
+          ),
+        ].filter((value): value is string => Boolean(value)),
+        tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
+      });
+      if (guideContext.injected.some((guide) => guide.kind === 'project-instructions')) sessionContext = null;
+    }
     const injectMemory = await this.shouldInjectMemoryContext(activeProjectId);
     const [memoryContext, preparedKnowledge] = await Promise.all([
       injectMemory
@@ -466,6 +489,7 @@ export class GenerateConversationStreamUseCase {
                 knowledgeContext: linkedKnowledgeContext,
                 conversationContext: conversationContextWithHandoff,
                 sessionContext: sessionContext ?? undefined,
+                guideContext,
                 contextWindowCapTokens: userSettings.contextWindowCapTokens,
                 conversationId,
                 acpCommand: entry.entity.command,
@@ -522,6 +546,7 @@ export class GenerateConversationStreamUseCase {
                 knowledgeContext: linkedKnowledgeContext,
                 conversationContext: conversationContextWithHandoff,
                 sessionContext: sessionContext ?? undefined,
+                guideContext,
                 projectId: conversation.projectId ?? input.projectId,
                 abortSignal: attemptSignal,
                 modelCallId: journalState.call?.id,
