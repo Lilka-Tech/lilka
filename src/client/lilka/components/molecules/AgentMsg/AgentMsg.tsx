@@ -428,6 +428,7 @@ function ExecutionActivityDropdown({
 }) {
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure(isStreaming);
+  const [hovered, setHovered] = useState(false);
   const toolCount = countExecutionActions(parts);
   const reasoningCount = parts.filter((part) => part.type === 'reasoning').length;
   const summaryParts = [
@@ -435,32 +436,33 @@ function ExecutionActivityDropdown({
     reasoningCount > 0 ? uiText('components.reasoning.count.9b3c4d', { value0: reasoningCount }) : null,
   ].filter(Boolean);
   return (
-    <div
-      style={{
-        border: '1px solid var(--lk-border)',
-        borderRadius: 6,
-        background: 'var(--lk-bg-2)',
-        overflow: 'hidden',
-      }}
-    >
+    <div style={{ minWidth: 0 }}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
         style={{
-          width: '100%',
-          border: 0,
-          background: 'transparent',
-          color: 'var(--lk-fg-2)',
-          display: 'flex',
+          // Integrated, box-less trigger that reads like a caption in the text
+          // flow (Codex-style), revealing affordance on hover/focus.
+          display: 'inline-flex',
           alignItems: 'center',
           gap: 6,
-          padding: '6px 8px',
+          maxWidth: '100%',
+          border: 0,
+          borderRadius: 6,
+          background: hovered || open ? 'var(--lk-surface-hover, color-mix(in oklab, var(--lk-fg) 6%, transparent))' : 'transparent',
+          color: 'var(--lk-fg-3)',
+          padding: '2px 6px',
+          margin: '0 -6px',
           textAlign: 'left',
           cursor: 'pointer',
           fontFamily: 'var(--lk-ff)',
-          fontSize: 11,
-          fontWeight: 600,
-          minHeight: 44,
+          fontSize: 12,
+          fontWeight: 500,
+          transition: 'background 0.12s, color 0.12s',
         }}
         aria-expanded={open}
         aria-controls={detailsId}
@@ -468,18 +470,29 @@ function ExecutionActivityDropdown({
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <Icon name="Sparkles" size="sm" />
-        <span>{uiText('components.activity.c1076f')}</span>
-        {summaryParts.length > 0 && <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>· {summaryParts.join(' · ')}</span>}
-        <span style={{ flex: 1 }} />
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
+        <Icon name="Sparkles" size="sm" style={{ flexShrink: 0, opacity: 0.8 }} />
+        <span style={{ color: 'var(--lk-fg-2)' }}>{uiText('components.activity.c1076f')}</span>
+        {summaryParts.length > 0 && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {summaryParts.join(' · ')}</span>}
+        <Icon
+          name="Chev"
+          size="sm"
+          style={{
+            flexShrink: 0,
+            opacity: hovered || open ? 0.8 : 0.45,
+            transform: open ? 'rotate(180deg)' : 'none',
+            transition: 'transform 0.12s, opacity 0.12s',
+          }}
+        />
       </button>
       {open && (
         <div
           id={detailsId}
           style={{
-            borderTop: '1px solid var(--lk-border)',
-            padding: 8,
+            // Threaded, indented flow (a slim accent rail) instead of a bordered
+            // card, so the details read as part of the generated text.
+            marginTop: 4,
+            paddingLeft: 12,
+            borderLeft: '2px solid var(--lk-border)',
             display: 'flex',
             flexDirection: 'column',
             gap: 'var(--lk-chat-activity-gap, 8px)',
