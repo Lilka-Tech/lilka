@@ -501,10 +501,9 @@ function ExecutionActivityDropdown({
         style={{
           // Plain, box-less trigger that reads like a caption in the text flow —
           // no background or border. Only the text color lifts slightly on hover.
-          display: 'flex',
+          display: 'inline-flex',
           alignItems: 'center',
           gap: 5,
-          width: '100%',
           maxWidth: '100%',
           border: 0,
           background: 'transparent',
@@ -523,7 +522,7 @@ function ExecutionActivityDropdown({
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingRight: 2 }}>{phrase}</span>
+        <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phrase}</span>
         <Icon name="Chev" size="sm" style={{ ...toolCallChevronStyle(open), flexShrink: 0, pointerEvents: 'none' }} />
       </button>
       {open && (
