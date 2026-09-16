@@ -27,9 +27,6 @@ export function requiresAttention(part: AgentMsgPart): boolean {
     Boolean(part.toolCall.errorMessage || extractStructuredToolErrorMessage(part.toolCall.out))
   );
 }
-export function countExecutionActions(parts: AgentMsgPart[]): number {
-  return new Set(parts.flatMap((part, index) => (part.type === 'tool-call' ? [part.toolCall.id ?? `part:${index}`] : []))).size;
-}
 export function partitionExecutionParts(parts: AgentMsgPart[]): { activityParts: AgentMsgPart[]; foregroundParts: AgentMsgPart[] } {
   const activityParts: AgentMsgPart[] = [];
   const foregroundParts: AgentMsgPart[] = [];

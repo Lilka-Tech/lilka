@@ -6,6 +6,7 @@ import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPr
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
@@ -14,10 +15,10 @@ import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
+import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
-  countExecutionActions,
   ExecutionDisclosureContext,
   ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
@@ -429,12 +430,18 @@ function ExecutionActivityDropdown({
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure(isStreaming);
   const [hovered, setHovered] = useState(false);
-  const toolCount = countExecutionActions(parts);
-  const reasoningCount = parts.filter((part) => part.type === 'reasoning').length;
-  const summaryParts = [
-    toolCount > 0 ? uiText('components.tools.count.8a1f2b', { value0: toolCount }) : null,
-    reasoningCount > 0 ? uiText('components.reasoning.count.9b3c4d', { value0: reasoningCount }) : null,
-  ].filter(Boolean);
+  const progress = useContext(ConversationProgressContext);
+  const projectId = progress?.projectId ?? null;
+  const hasTools = parts.some((part) => part.type === 'tool-call');
+  const hasReasoning = parts.some((part) => part.type === 'reasoning');
+  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, { staleTime: 60_000 });
+  const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
+  // Pick a representative phase for the summary phrase: tools → tool-calling,
+  // reasoning → reasoning, otherwise generating. Uses the user's configured
+  // streaming-status phrases (or the defaults) so a chosen preset is honored.
+  const phase: StreamingPhase = hasTools ? 'tool-calling' : hasReasoning ? 'reasoning' : 'generating';
+  const phrases = resolveStreamingStatusPhrases(phase, behavior?.enabled === false ? undefined : behavior?.prompts);
+  const phrase = phrases[0] ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>
       <button
@@ -470,9 +477,7 @@ function ExecutionActivityDropdown({
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <Icon name="Sparkles" size="sm" style={{ flexShrink: 0, opacity: 0.8 }} />
-        <span style={{ color: 'var(--lk-fg-2)' }}>{uiText('components.activity.c1076f')}</span>
-        {summaryParts.length > 0 && <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>· {summaryParts.join(' · ')}</span>}
+        <span style={{ color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phrase}</span>
         <Icon
           name="Chev"
           size="sm"
@@ -728,16 +733,47 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
     const embeddedName = friendlyToolName(toolCall);
     return (
       <div style={{ minWidth: 0 }} data-tool-call-id={toolCall.id}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={detailsId}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            maxWidth: '100%',
+            border: 0,
+            background: 'transparent',
+            padding: 0,
+            margin: 0,
+            textAlign: 'left',
+            cursor: 'pointer',
+            fontFamily: 'var(--lk-ff)',
+            fontSize: 12,
+            color: 'var(--lk-fg-2)',
+          }}
+          aria-label={uiText('components.details.for.tool.18d80c', {
+            value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+            value1: embeddedName,
+          })}
+        >
           <Icon name={failure ? 'Flag' : 'Tool'} size="sm" style={{ flexShrink: 0, color: tone }} />
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolCall.name}>
             {embeddedName}
           </span>
           <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', whiteSpace: 'nowrap', flexShrink: 0, fontSize: 11 }}>· {status}</span>
-        </div>
+          <Icon name="Chev" size="sm" style={{ flexShrink: 0, opacity: 0.5, transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s' }} />
+        </button>
         {failure && (
           <div style={{ marginTop: 6 }}>
             <ToolRecoveryPanel failure={failure} />
+          </div>
+        )}
+        {open && (
+          <div id={detailsId} style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+            {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
+            {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
           </div>
         )}
       </div>
