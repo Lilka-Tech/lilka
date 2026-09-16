@@ -48,7 +48,7 @@ import {
   knowledgeInstructionBlock,
   lilkaExecutionInstructionBlock,
   memoryInstructionBlocks,
-  sessionContextInstructionBlock,
+  projectInstructionsInstructionBlock,
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
@@ -1728,7 +1728,7 @@ export class AcpStreamAdapter {
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
       ...(() => {
-        const block = sessionContextInstructionBlock(sessionContext);
+        const block = projectInstructionsInstructionBlock(sessionContext);
         return block ? [block] : [];
       })(),
       ...(taskMissionBlock ? [taskMissionBlock] : []),

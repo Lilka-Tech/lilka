@@ -39,7 +39,7 @@ import {
   memoryInstructionBlocks,
   renderInstructionBlock,
   resolveSystemMessageMode,
-  sessionContextInstructionBlock,
+  projectInstructionsInstructionBlock,
 } from '../../domain/services/instruction-context';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
@@ -329,7 +329,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             source: block.source as InstructionBlock['source'],
           }))
         : [];
-    const sessionBlock = sessionContextInstructionBlock(sessionContext ?? '');
+    const sessionBlock = projectInstructionsInstructionBlock(sessionContext ?? '');
     const instructionBlocks = [...skillBlocks, ...memoryInstructionBlocks(memoryContext), ...(sessionBlock ? [sessionBlock] : [])];
     if (model.provider?.name === 'github-copilot-account') {
       return {

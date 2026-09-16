@@ -56,7 +56,7 @@ import {
   lilkaExecutionInstructionBlock,
   memoryInstructionBlocks,
   resolveSystemMessageMode,
-  sessionContextInstructionBlock,
+  projectInstructionsInstructionBlock,
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
@@ -765,7 +765,7 @@ export class AiAdapter implements AiContract {
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
       ...(() => {
-        const block = sessionContextInstructionBlock(sessionContext ?? '');
+        const block = projectInstructionsInstructionBlock(sessionContext ?? '');
         return block ? [block] : [];
       })(),
       ...(conversationContext?.trim() ? [{ source: 'conversation' as const, content: this.formatConversationContext(conversationContext) }] : []),
