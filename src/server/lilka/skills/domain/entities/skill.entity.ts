@@ -41,4 +41,14 @@ export class SkillEntity {
 
   @Column({ type: 'uuid', nullable: true })
   originProjectId?: string | null;
+
+  /** Source skill for an independent project clone. Provenance only; never used for live inheritance. */
+  @Column({ type: 'uuid', nullable: true })
+  clonedFromSkillId?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  clonedFromVersion?: string | null;
+
+  @Column({ type: 'datetime', nullable: true })
+  clonedAt?: Date | null;
 }

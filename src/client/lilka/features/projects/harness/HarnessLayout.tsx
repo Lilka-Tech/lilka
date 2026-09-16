@@ -29,6 +29,7 @@ import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessGuidesContent } from './sections/HarnessGuidesContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
+import { HarnessSkillsContent } from './sections/HarnessSkillsContent';
 import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionContent';
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
@@ -491,6 +492,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessMemoriesContent />;
     case 'guides':
       return <HarnessGuidesContent />;
+    case 'skills':
+      return <HarnessSkillsContent />;
     case 'chronicles':
       return <HarnessChroniclesContent />;
     case 'knowledge':

@@ -62,11 +62,14 @@ describe('CopyAgentToProjectUseCase', () => {
     });
     expect(created?.acpEnv).toBeNull();
     expect(created?.knowledgeLabIds).toEqual([]);
-    expect(copied.copyReport).toMatchObject({ copiedPermissionCount: 3, omittedProjectPermissionCount: 2 });
+    expect(copied.copyReport).toMatchObject({
+      copiedPermissionCount: 2,
+      omittedProjectPermissionCount: 3,
+      skillDependencies: { cloned: [], reused: [], omitted: [{ sourceId: 'skill-source' }] },
+    });
     expect(created?.toolCallPermissions).toEqual([
       { kind: 'tool', toolId: 'builtin', mcpId: undefined, skillId: undefined },
       { kind: 'skill', toolId: undefined, mcpId: undefined, skillId: 'skill-global' },
-      { kind: 'skill', toolId: undefined, mcpId: undefined, skillId: 'skill-source' },
     ]);
   });
 
@@ -99,6 +102,45 @@ describe('CopyAgentToProjectUseCase', () => {
     expect(created?.acpOptions).toEqual({ mode: 'code' });
     expect(created?.systemPrompt).toContain('Review the project.');
     expect(copy.copyReport?.resetFields).toEqual(expect.arrayContaining(['acpCommand', 'acpArgs', 'acpOptions', 'systemPrompt']));
+  });
+
+  it('clones selected project skills and reports unselected dependencies as omitted', async () => {
+    let created: Record<string, unknown> | undefined;
+    const sourceWithSkills = {
+      ...source,
+      toolCallPermissions: [
+        { kind: 'skill', skillId: '00000000-0000-4000-8000-000000000011', skill: { name: 'Selected', originProjectId: 'project-a' } },
+        { kind: 'skill', skillId: '00000000-0000-4000-8000-000000000012', skill: { name: 'Omitted', originProjectId: 'project-a' } },
+      ],
+    };
+    const useCase = new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      { findAgentById: async () => sourceWithSkills, findByProjectId: async () => [] } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
+      undefined,
+      undefined,
+      undefined,
+      { getRepository: () => ({ findOneBy: async () => null }) } as never,
+      {
+        execute: async () => ({ id: '00000000-0000-4000-8000-000000000021', name: 'Selected', originProjectId: 'project-b' }),
+      } as never,
+    );
+
+    const copied = await useCase.execute('agent-a' as never, 'project-b' as never, {
+      selectedProjectSkillIds: ['00000000-0000-4000-8000-000000000011' as never],
+    });
+
+    expect(created?.toolCallPermissions).toEqual([{ kind: 'skill', skillId: '00000000-0000-4000-8000-000000000021' }]);
+    expect(copied.copyReport?.skillDependencies).toEqual({
+      cloned: [{ sourceId: '00000000-0000-4000-8000-000000000011', targetId: '00000000-0000-4000-8000-000000000021', name: 'Selected' }],
+      reused: [],
+      omitted: [{ sourceId: '00000000-0000-4000-8000-000000000012', name: 'Omitted' }],
+    });
   });
 
   it('rejects a missing fallback before reserving or creating a clone', async () => {
@@ -311,7 +353,7 @@ describe('CopyAgentToProjectUseCase', () => {
 describe('destination capability mappings', () => {
   for (const kind of ['tool', 'mcp', 'skill'] as const) {
     it(
-      kind === 'skill' ? 'retains the global skill ID regardless of project provenance' : `resolves a ${kind} to a new owned destination ID and reports it`,
+      kind === 'skill' ? 'never reuses a project skill ID when cloning is unavailable' : `resolves a ${kind} to a new owned destination ID and reports it`,
       async () => {
         const sourceId = `${kind}-a`;
         const targetId = `${kind}-b`;
@@ -353,17 +395,21 @@ describe('destination capability mappings', () => {
           } as never,
         );
         const copy = await useCase.execute('agent-a' as never, 'project-b' as never);
-        expect(created?.toolCallPermissions).toEqual([
-          {
-            kind,
-            toolId: kind === 'tool' ? targetId : undefined,
-            mcpId: kind === 'mcp' ? targetId : undefined,
-            skillId: kind === 'skill' ? sourceId : undefined,
-          },
-        ]);
+        expect(created?.toolCallPermissions).toEqual(
+          kind === 'skill'
+            ? []
+            : [
+                {
+                  kind,
+                  toolId: kind === 'tool' ? targetId : undefined,
+                  mcpId: kind === 'mcp' ? targetId : undefined,
+                  skillId: undefined,
+                },
+              ],
+        );
         expect(lookups).toEqual(kind === 'skill' ? [] : [{ id: targetId, [kind === 'tool' ? 'projectId' : 'originProjectId']: 'project-b' }]);
         expect(copy.copyReport?.remappedPermissions).toEqual(kind === 'skill' ? [] : [{ kind, sourceId, targetId }]);
-        expect(copy.copyReport?.omittedProjectPermissionCount).toBe(0);
+        expect(copy.copyReport?.omittedProjectPermissionCount).toBe(kind === 'skill' ? 1 : 0);
       },
     );
   }

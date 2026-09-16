@@ -59,6 +59,25 @@ describe('CapabilityPermissionPolicyService', () => {
     status = 'review-required';
     await expect(service.assertSelectable(permission, 'project-a')).rejects.toThrow('not ready for association');
   });
+
+  it('allows global and same-project skills but rejects another project', async () => {
+    const skills = new Map([
+      ['00000000-0000-4000-8000-000000000011', { id: '00000000-0000-4000-8000-000000000011', name: 'Global', originProjectId: null }],
+      ['00000000-0000-4000-8000-000000000012', { id: '00000000-0000-4000-8000-000000000012', name: 'Local', originProjectId: 'project-a' }],
+    ]);
+    const dataSource = { getRepository: () => ({ findOneBy: async ({ id }: { id: string }) => skills.get(id) ?? null }) };
+    const service = new CapabilityPermissionPolicyService({} as never, {} as never, undefined, dataSource as never);
+
+    await expect(
+      service.assertSelectable([{ kind: ToolCallPermissionKind.SKILL, skillId: '00000000-0000-4000-8000-000000000011' }], 'project-b'),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.assertSelectable([{ kind: ToolCallPermissionKind.SKILL, skillId: '00000000-0000-4000-8000-000000000012' }], 'project-a'),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.assertSelectable([{ kind: ToolCallPermissionKind.SKILL, skillId: '00000000-0000-4000-8000-000000000012' }], 'project-b'),
+    ).rejects.toThrow('belongs to another project');
+  });
 });
 
 it('rejects a legacy ready row when its actual revision lacks approval', async () => {

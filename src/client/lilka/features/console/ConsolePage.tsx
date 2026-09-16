@@ -33,16 +33,14 @@ const loadAcpView = () => import('./views/AcpView/AcpView.js').then((module) => 
 const loadIntelligenceCatalogView = () => import('./views/IntelligenceCatalogView/index.js').then((module) => ({ default: module.IntelligenceCatalogView }));
 const loadKnowledgeLabsView = () => import('./views/KnowledgeLabsView/index.js').then((module) => ({ default: module.KnowledgeLabsView }));
 const loadMcpView = () => import('./views/McpView/McpView.js').then((module) => ({ default: module.McpView }));
-const loadSkillsView = () => import('./views/SkillsView/index.js').then((module) => ({ default: module.SkillsView }));
 const loadPluginsView = () => import('./views/PluginsView/PluginsView.js').then((module) => ({ default: module.PluginsView }));
 
-const CONSOLE_VIEW_LOADERS = [loadAcpView, loadIntelligenceCatalogView, loadKnowledgeLabsView, loadMcpView, loadSkillsView, loadPluginsView];
+const CONSOLE_VIEW_LOADERS = [loadAcpView, loadIntelligenceCatalogView, loadKnowledgeLabsView, loadMcpView, loadPluginsView];
 
 const AcpView = lazy(loadAcpView);
 const IntelligenceCatalogView = lazy(loadIntelligenceCatalogView);
 const KnowledgeLabsView = lazy(loadKnowledgeLabsView);
 const McpView = lazy(loadMcpView);
-const SkillsView = lazy(loadSkillsView);
 const PluginsView = lazy(loadPluginsView);
 
 const STORAGE_KEY = 'lilka:consoleLocation:v2';
@@ -179,8 +177,6 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
       return <IntelligenceCatalogView readOnly />;
     case 'knowledge':
       return <KnowledgeLabsView readOnly />;
-    case 'skills':
-      return <SkillsView />;
     case 'plugins':
       return <PluginsView />;
     case 'mcp':

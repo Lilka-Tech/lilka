@@ -7,6 +7,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { AGENT_COPY_PREVIEW } from '@/client/lilka/utils/agentPresentation';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { WorkshopResourceType } from './workshop.types';
 
 export interface WorkshopImportDialogProps {
@@ -157,6 +158,7 @@ function resourceIcon(resourceType: WorkshopResourceType): IconName {
 export function WorkshopImportDialog({ resourceType, projectId, onImported, onClose }: WorkshopImportDialogProps) {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedProjectSkillIds, setSelectedProjectSkillIds] = useState<Set<UUID>>(new Set());
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
@@ -164,6 +166,10 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { enabled: resourceType === 'agents', staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { enabled: resourceType === 'agencies', staleTime: 30_000 });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery(
+    { includeGlobal: true, includeReadOnly: true },
+    { enabled: resourceType === 'agents', staleTime: 30_000 },
+  );
 
   const copyAgentMutation = trpc.agentRouter.copyAgentToProject.useMutation();
   const copyAgencyMutation = trpc.agencyRouter.copyAgencyToProject.useMutation();
@@ -213,6 +219,17 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     );
   }, [importableItems, search]);
 
+  const selectedAgent = resourceType === 'agents' ? (agentsQuery.data ?? []).find((agent) => agent.id === selectedId) : undefined;
+  const selectedAgentProjectSkills = useMemo(() => {
+    if (!selectedAgent?.scopeProjectId) return [];
+    const permitted = new Set((selectedAgent.toolCallPermissions ?? []).flatMap((permission) => (permission.skillId ? [permission.skillId] : [])));
+    return (skillsQuery.data ?? []).filter((skill) => permitted.has(skill.id as UUID) && skill.projectId === selectedAgent.scopeProjectId);
+  }, [selectedAgent, skillsQuery.data]);
+
+  useEffect(() => {
+    setSelectedProjectSkillIds(new Set(selectedAgentProjectSkills.map((skill) => skill.id as UUID)));
+  }, [selectedAgentProjectSkills]);
+
   const isLoading = projectsQuery.isLoading || (resourceType === 'agents' ? agentsQuery.isLoading : agenciesQuery.isLoading);
   const hasError = projectsQuery.isError || (resourceType === 'agents' ? agentsQuery.isError : agenciesQuery.isError);
 
@@ -229,7 +246,11 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
     setErrorMessage(null);
     try {
       if (resourceType === 'agents') {
-        const copied = await copyAgentMutation.mutateAsync({ agentId: selectedId, targetProjectId: projectId });
+        const copied = await copyAgentMutation.mutateAsync({
+          agentId: selectedId,
+          targetProjectId: projectId,
+          selectedProjectSkillIds: [...selectedProjectSkillIds],
+        });
         void utils.agentRouter.queryAgents.invalidate();
         void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
         void utils.projectRouter.queryProjects.invalidate();
@@ -266,6 +287,30 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
+
+        {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
+          <div style={{ padding: '0 12px 12px', display: 'grid', gap: 7 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Project skill dependencies</div>
+            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Selected skills will be cloned or reused in the destination project.</div>
+            {selectedAgentProjectSkills.map((skill) => (
+              <label key={skill.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg)' }}>
+                <input
+                  type="checkbox"
+                  checked={selectedProjectSkillIds.has(skill.id as UUID)}
+                  onChange={(event) => {
+                    setSelectedProjectSkillIds((current) => {
+                      const next = new Set(current);
+                      if (event.target.checked) next.add(skill.id as UUID);
+                      else next.delete(skill.id as UUID);
+                      return next;
+                    });
+                  }}
+                />
+                <span>{skill.name}</span>
+              </label>
+            ))}
+          </div>
+        ) : null}
 
         <div style={searchWrapStyle}>
           <input

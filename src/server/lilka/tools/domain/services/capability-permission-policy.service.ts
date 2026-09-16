@@ -1,4 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ToolRegistryContract } from '../contracts/tool-registry.contract';
@@ -7,7 +9,7 @@ import { isToolPermissionSelectable } from './capability-permission-policy.helpe
 
 export { isToolPermissionSelectable, NON_SELECTABLE_TOOL_NAMES } from './capability-permission-policy.helpers';
 
-type PermissionInput = { kind?: ToolCallPermissionKind; toolId?: string | null };
+type PermissionInput = { kind?: ToolCallPermissionKind; toolId?: string | null; skillId?: string | null };
 
 @Injectable()
 export class CapabilityPermissionPolicyService {
@@ -15,6 +17,7 @@ export class CapabilityPermissionPolicyService {
     private readonly tools: ToolRepository,
     private readonly registry: ToolRegistryContract,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
+    @Optional() private readonly dataSource?: DataSource,
   ) {}
 
   async assertSelectable(permissions: PermissionInput[] | undefined, projectId?: string | null): Promise<void> {
@@ -35,6 +38,14 @@ export class CapabilityPermissionPolicyService {
       const definition = this.registry.get(entity.name);
       if (!isToolPermissionSelectable(true, definition)) {
         throw new BadRequestException(`Tool "${entity.name}" is automatic and cannot be selected as a permission`);
+      }
+    }
+    const skillIds = [...new Set((permissions ?? []).flatMap((p) => (p.kind === ToolCallPermissionKind.SKILL && p.skillId ? [p.skillId] : [])))];
+    for (const id of skillIds) {
+      const skill = await this.dataSource?.getRepository(SkillEntity).findOneBy({ id: id as never });
+      if (!skill) throw new BadRequestException(`Unknown skill permission: ${id}`);
+      if (skill.originProjectId && skill.originProjectId !== projectId) {
+        throw new BadRequestException(`Skill "${skill.name}" belongs to another project; clone it into this project first`);
       }
     }
   }

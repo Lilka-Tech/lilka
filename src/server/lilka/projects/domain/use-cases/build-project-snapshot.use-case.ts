@@ -292,6 +292,13 @@ export class BuildProjectSnapshotUseCase {
       ref: skillRefs.get(s.id)!,
       name: s.name,
       description: s.description,
+      clonedFrom: s.clonedFromSkillId
+        ? {
+            sourceSkillId: s.clonedFromSkillId,
+            version: s.clonedFromVersion ?? null,
+            clonedAt: s.clonedAt?.toISOString() ?? null,
+          }
+        : null,
       files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
     }));
     const projectTasks = await this.tasks.find({ where: { projectId } });

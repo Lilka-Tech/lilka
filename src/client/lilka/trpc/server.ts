@@ -50,9 +50,9 @@ import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, Age
 import { ProjectSnapshotSchema } from "@/server/shared/schemas/project-snapshot.schema";
 import { CreateProviderSchema, DeleteProviderResponseSchema, DeleteProviderSchema, ProviderListResponseSchema, ProviderResponseSchema, QueryProviderByIdSchema, SyncAllModelsResultSchema, TestProviderResponseSchema, TestProviderSchema, UpdateProviderSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
 import { CreateRecordingInput, DeleteRecordingInput, ListRecordingsInput, RecordingListResponseSchema, RecordingResponseSchema } from "../../../server/lilka/recordings/inbound/routers/../dtos/recording.dto";
-import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SearchSkillCatalogOutput, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
+import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SearchSkillCatalogOutput, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, SkillUsageResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
 import { CreateSkillGroupSchema, MutationDeleteSkillGroupInput, UpdateSkillGroupSchema } from "@/server/lilka/skills/domain/types/skill-group.types";
-import { CreateSkillFileSchema, DeleteSkillFileByIdInput, DeleteSkillFileMutationInput, FindOnlineSkillsQueryInput, InstallSkillMutationInput, MutationCreateSkillInput, MutationDeleteSkillInput, MutationUpdateSkillInput, QuerySkillByIdInput, QuerySkillFilesInput, QuerySkillsInput, UpdateSkillFileSchema } from "@/server/lilka/skills/domain/types/skill.types";
+import { CloneSkillToProjectInput, CreateSkillFileSchema, DeleteSkillFileByIdInput, DeleteSkillFileMutationInput, FindOnlineSkillsQueryInput, InstallSkillMutationInput, MutationCreateSkillInput, MutationDeleteSkillInput, MutationUpdateSkillInput, QuerySkillByIdInput, QuerySkillFilesInput, QuerySkillsInput, QuerySkillUsagesInput, UpdateSkillFileSchema } from "@/server/lilka/skills/domain/types/skill.types";
 import { ExecuteSkillCatalogScriptInputSchema, InstallCatalogSkillInputSchema, ReadSkillCatalogInputSchema, SaveRemoteSkillInputSchema, SearchSkillCatalogInputSchema } from "../../../server/lilka/skills/inbound/routers/../../domain/types/skill-catalog.types";
 import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyAgentsSchema, CreateStepSchema, DeleteStepResponseSchema, DeleteStepSchema, QueryStepByIdSchema, QueryStepsByAgencySchema, StepListResponseSchema, StepPagedListResponseSchema, StepResponseSchema, UpdateStepSchema } from "@/server/lilka/steps/inbound/dtos/steps.dto";
 import { SystemBehaviorKeySchema } from "@/server/shared/types/system-behavior";
@@ -1450,6 +1450,10 @@ const appRouter = t.router({
       .input(MutationCreateSkillInput)
       .output(SkillResponseSchema.nullable())
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cloneSkillToProject: publicProcedure
+      .input(CloneSkillToProjectInput)
+      .output(SkillResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSkill: publicProcedure
       .input(MutationUpdateSkillInput)
       .output(SkillResponseSchema.nullable())
@@ -1458,6 +1462,10 @@ const appRouter = t.router({
       .input(MutationDeleteSkillInput)
       .output(DeleteSkillResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    querySkillUsages: publicProcedure
+      .input(QuerySkillUsagesInput)
+      .output(SkillUsageResponseSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     installSkill: publicProcedure
       .input(InstallSkillMutationInput)
       .output(InstallSkillResponseSchema)

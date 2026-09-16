@@ -159,6 +159,14 @@ export const SkillSnapshotSchema = z.object({
   ref: RefSchema,
   name: z.string().min(1).max(200),
   description: z.string().max(20_000),
+  clonedFrom: z
+    .object({
+      sourceSkillId: z.string().uuid(),
+      version: z.string().max(200).nullable().optional(),
+      clonedAt: z.string().datetime().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   /** Only files that pass local secret detection are exported. */
   files: z
     .array(

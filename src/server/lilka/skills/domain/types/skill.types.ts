@@ -27,6 +27,8 @@ export namespace SkillDto {
   export const CreateInput = z.object({
     name: SkillName,
     description: SkillDescription,
+    projectId: z.uuid().optional(),
+    bindToAgentId: z.uuid().optional(),
     groupId: z.uuid().optional(),
     content: z.string().optional(),
     files: z
@@ -49,6 +51,9 @@ export namespace SkillDto {
   export const QuerySkillsInput = z
     .object({
       includeInvalid: z.boolean().optional(),
+      projectId: z.uuid().optional(),
+      includeGlobal: z.boolean().optional().default(true),
+      includeReadOnly: z.boolean().optional().default(true),
     })
     .optional();
 
@@ -73,11 +78,17 @@ export namespace SkillDto {
 
   export const DeleteSkillFileInput = z.object({ id: z.string().min(1) });
 
-  export const MutationCreateSkillInput = CreateInput;
+  export const MutationCreateSkillInput = CreateInput.extend({ projectId: z.uuid() });
   export const MutationUpdateSkillInput = UpdateInput;
   export const MutationDeleteSkillInput = z.object({ id: z.uuid() });
+  export const CloneToProjectInput = z.object({
+    sourceSkillId: z.uuid(),
+    targetProjectId: z.uuid(),
+    requestedName: SkillName.optional(),
+  });
   export const QuerySkillByIdInput = z.object({ id: z.uuid() });
   export const QuerySkillFilesInput = z.object({ skillId: z.uuid() });
+  export const QuerySkillUsagesInput = z.object({ skillId: z.uuid() });
   export const DeleteSkillFileByIdInput = z.object({ fileId: z.uuid() });
   export const FindOnlineSkillsQueryInput = FindOnlineSkillsInput;
   export const InstallSkillMutationInput = InstallSkillInput;
@@ -103,8 +114,10 @@ export const UpdateSkillFileSchema = SkillDto.UpdateSkillFileInput;
 export const MutationCreateSkillInput = SkillDto.MutationCreateSkillInput;
 export const MutationUpdateSkillInput = SkillDto.MutationUpdateSkillInput;
 export const MutationDeleteSkillInput = SkillDto.MutationDeleteSkillInput;
+export const CloneSkillToProjectInput = SkillDto.CloneToProjectInput;
 export const QuerySkillByIdInput = SkillDto.QuerySkillByIdInput;
 export const QuerySkillFilesInput = SkillDto.QuerySkillFilesInput;
+export const QuerySkillUsagesInput = SkillDto.QuerySkillUsagesInput;
 export const DeleteSkillFileByIdInput = SkillDto.DeleteSkillFileByIdInput;
 export const FindOnlineSkillsQueryInput = SkillDto.FindOnlineSkillsQueryInput;
 export const InstallSkillMutationInput = SkillDto.InstallSkillMutationInput;
@@ -115,6 +128,9 @@ export type SkillCreateData = z.infer<typeof SkillDto.CreateInput> & {
   promptTemplate?: string;
   originProjectId?: string | null;
   originCapabilityId?: string | null;
+  clonedFromSkillId?: string | null;
+  clonedFromVersion?: string | null;
+  clonedAt?: Date | null;
 };
 export type SkillUpdateData = z.infer<typeof SkillDto.UpdateInput> & { promptTemplate?: string; installationOrigin?: 'system' | 'downloaded' | 'local' };
 export type SkillFileCreateData = z.infer<typeof SkillDto.CreateSkillFileInput>;

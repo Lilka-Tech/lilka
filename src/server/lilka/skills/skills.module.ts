@@ -17,6 +17,7 @@ import { SkillGroupService } from './domain/services/skill-group.service';
 import { SkillMutationService } from './domain/services/skill-mutation.service';
 import { SkillScriptService } from './domain/services/skill-script.service';
 import { SkillValidatorService } from './domain/services/skill-validator.service';
+import { CloneSkillToProjectUseCase } from './domain/use-cases/clone-skill-to-project.use-case';
 import { CreateSkillUseCase } from './domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from './domain/use-cases/create-skill-file.use-case';
 import { DeleteSkillUseCase } from './domain/use-cases/delete-skill.use-case';
@@ -31,6 +32,7 @@ import { InstallSkillUseCase } from './domain/use-cases/install-skill.use-case';
 import { QuerySkillByIdUseCase } from './domain/use-cases/query-skill-by-id.use-case';
 import { QuerySkillByNameUseCase } from './domain/use-cases/query-skill-by-name.use-case';
 import { QuerySkillFilesUseCase } from './domain/use-cases/query-skill-files.use-case';
+import { QuerySkillUsagesUseCase } from './domain/use-cases/query-skill-usages.use-case';
 import { QuerySkillsUseCase } from './domain/use-cases/query-skills.use-case';
 import { QuerySkillsByIdsUseCase } from './domain/use-cases/query-skills-by-ids.use-case';
 import { ReadSkillCatalogFileUseCase } from './domain/use-cases/read-skill-catalog-file.use-case';
@@ -54,6 +56,7 @@ import { SkillFrontmatterParser } from './outbound/adapters/skill-frontmatter.pa
 import { SkillGroupRepositoryAdapter } from './outbound/adapters/skill-group.repository.adapter';
 import { CoreSkillsSeed } from './outbound/seed/core-skills.seed';
 import { SkillInstallationOriginMigration } from './outbound/seed/skill-installation-origin.migration';
+import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqueness.migration';
 
 @Module({
   imports: [TypeOrmModule.forFeature([MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity])],
@@ -68,10 +71,10 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
     SkillCliService,
     SkillFilesystemAdapter,
     SkillFileSyncService,
+    SkillValidatorService,
     SkillCatalogService,
     RemoteSkillImportService,
     SkillScriptService,
-    SkillValidatorService,
     SkillFrontmatterParser,
     SkillsRegistry,
     SkillBashAdapter,
@@ -80,6 +83,7 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
     QuerySkillsByIdsUseCase,
     QuerySkillByNameUseCase,
     CreateSkillUseCase,
+    CloneSkillToProjectUseCase,
     UpdateSkillUseCase,
     DeleteSkillUseCase,
     DeleteSkillWithFileUseCase,
@@ -90,6 +94,7 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
     InstallCatalogSkillUseCase,
     ExecuteSkillCatalogScriptUseCase,
     QuerySkillFilesUseCase,
+    QuerySkillUsagesUseCase,
     CreateSkillFileUseCase,
     UpdateSkillFileUseCase,
     DeleteSkillFileUseCase,
@@ -103,6 +108,7 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
     HuggingFaceSkillCatalogSourceAdapter,
     CoreSkillsSeed,
     SkillInstallationOriginMigration,
+    SkillScopeUniquenessMigration,
     {
       provide: SKILL_CATALOG_SOURCE,
       useFactory: (installed: InstalledSkillCatalogSourceAdapter, marketplace: LilkaMarketplaceCatalogSourceAdapter) => [installed, marketplace],
@@ -122,6 +128,7 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
     QuerySkillsUseCase,
     QuerySkillByIdUseCase,
     CreateSkillUseCase,
+    CloneSkillToProjectUseCase,
     CreateSkillFileUseCase,
     UpdateSkillUseCase,
     DeleteSkillWithFileUseCase,
@@ -132,6 +139,8 @@ import { SkillInstallationOriginMigration } from './outbound/seed/skill-installa
     SkillRepository,
     SkillFileRepository,
     SkillFileSyncService,
+    SkillValidatorService,
+    SkillMutationService,
     LilkaMarketplaceMetadataVerifier,
   ],
 })

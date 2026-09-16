@@ -22,6 +22,8 @@ import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recor
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
+import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { BehaviorHookService } from '@/server/lilka/system-behaviors/application/services/behavior-hook.service';
@@ -98,6 +100,7 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
     @Optional() private readonly guides?: GuideService,
+    @Optional() private readonly skillMutations?: SkillMutationService,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -106,12 +109,15 @@ export class ApplyProjectSnapshotUseCase {
     const snapshot = ProjectSnapshotSchema.parse(input);
     this.warnLegacyNativeMemories(snapshot);
     this.assertAllReferences(snapshot);
+    const preparedSkills = await this.prepareSkillImports(projectId, project, snapshot);
     if (!this.unitOfWork) {
       // Kept only for isolated legacy unit tests that construct the use case by
       // hand. Nest always provides the real TypeORM unit of work.
-      return this.applyValidatedSnapshot(projectId, snapshot, project, options);
+      return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names);
     }
-    return this.unitOfWork.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options));
+    const apply = () =>
+      this.unitOfWork!.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names));
+    return this.skillMutations ? this.skillMutations.withSnapshotFilesystem(preparedSkills.changes, apply) : apply();
   }
 
   private async applyValidatedSnapshot(
@@ -119,6 +125,7 @@ export class ApplyProjectSnapshotUseCase {
     snapshot: ProjectSnapshot,
     project: ProjectEntity,
     options: ProjectSnapshotApplyOptions,
+    preparedSkillNames: Map<string, string>,
   ): Promise<ProjectEntity> {
     const acpBindings = await this.resolveAcpBindings(projectId, snapshot, options.acpBindings ?? {});
     await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
@@ -469,17 +476,19 @@ export class ApplyProjectSnapshotUseCase {
     for (const item of snapshot.harness.skills) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
-      const skill = await this.skills.save(
-        this.skills.create({
-          ...(existing ?? {}),
-          name: item.name,
-          description: item.description,
-          originProjectId: existing?.originProjectId ?? projectId,
-          installationOrigin: existing?.installationOrigin ?? 'downloaded',
-        }),
-      );
-      if (existing) await this.skillFiles.delete({ skill: { id: skill.id } });
-      await this.skillFiles.save(item.files.map((file) => this.skillFiles.create({ skill, path: file.path, content: file.content })));
+      const uniqueName = preparedSkillNames.get(item.ref) ?? item.name;
+      const skill = this.skillMutations
+        ? await this.skillMutations.applySnapshotRecord({
+            skillRepository: this.skills,
+            fileRepository: this.skillFiles,
+            existing,
+            projectId,
+            name: uniqueName,
+            description: item.description,
+            files: item.files,
+            clonedFrom: item.clonedFrom,
+          })
+        : await this.saveLegacySnapshotSkill(existing, projectId, uniqueName, item);
       ids.set(item.ref, skill.id);
       await this.refs.registerMapping({ projectId, entityType: 'skill', harnessRef: item.ref, localId: skill.id, remoteRef: item.ref });
     }
@@ -848,6 +857,43 @@ export class ApplyProjectSnapshotUseCase {
     const updated = await this.projects.findById(projectId);
     if (!updated) throw new NotFoundException(`Project not found after snapshot import: ${projectId}`);
     return updated;
+  }
+
+  private async prepareSkillImports(projectId: string, project: ProjectEntity, snapshot: ProjectSnapshot) {
+    const accepted = await this.skills.find({ where: { originProjectId: projectId } });
+    const names = new Map<string, string>();
+    const changes: Array<{ previousName?: string; nextName: string; files: Array<{ path: string; content: string }> }> = [];
+    for (const item of snapshot.harness.skills) {
+      this.skillMutations?.validatePortablePackage(item.files);
+      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
+      const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
+      const name = resolveUniqueResourceName(item.name, accepted, { projectName: project.name, excludedId: existing?.id });
+      names.set(item.ref, name);
+      if (existing) {
+        const index = accepted.findIndex((candidate) => candidate.id === existing.id);
+        if (index >= 0) accepted[index] = { ...existing, name };
+      } else accepted.push(this.skills.create({ id: `snapshot:${item.ref}`, name, description: item.description, originProjectId: projectId }));
+      changes.push({
+        previousName: existing ? skillStorageKey(existing) : undefined,
+        nextName: skillStorageKey({ name, originProjectId: projectId }),
+        files: item.files,
+      });
+    }
+    return { names, changes };
+  }
+
+  private async saveLegacySnapshotSkill(
+    existing: SkillEntity | null,
+    projectId: string,
+    name: string,
+    item: ProjectSnapshot['harness']['skills'][number],
+  ): Promise<SkillEntity> {
+    const skill = await this.skills.save(
+      this.skills.create({ ...(existing ?? {}), name, description: item.description, originProjectId: projectId, installationOrigin: 'local' }),
+    );
+    if (existing) await this.skillFiles.delete({ skill: { id: skill.id } });
+    await this.skillFiles.save(item.files.map((file) => this.skillFiles.create({ skill, ...file })));
+    return skill;
   }
 
   private async importConversation(projectId: string, source: ProjectSnapshot['conversations']['items'][number], ids: Map<string, string>) {

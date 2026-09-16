@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionRepository } from '@/server/lilka/tool-call-permissions/domain/repositories/tool-call-permission.repository';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
@@ -15,6 +16,7 @@ export class GiveToolCallPermissionUseCase {
     private readonly logger: PinoLogger,
     private readonly repository: ToolCallPermissionRepository,
     @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
+    @InjectRepository(SkillEntity) private readonly skills: Repository<SkillEntity>,
     private readonly capabilityPolicy: CapabilityPermissionPolicyService,
   ) {}
 
@@ -26,6 +28,12 @@ export class GiveToolCallPermissionUseCase {
     this.validateTarget(entity);
     const agent = await this.agents.findOneBy({ id: entity.agentId });
     if (!agent) throw new NotFoundException(`Agent with id ${entity.agentId} not found`);
+    if (entity.kind === ToolCallPermissionKind.SKILL && entity.skillId) {
+      const skill = await this.skills.findOneBy({ id: entity.skillId });
+      if (!skill) throw new NotFoundException(`Skill with id ${entity.skillId} not found`);
+      if (skill.originProjectId && skill.originProjectId !== agent.scopeProjectId)
+        throw new BadRequestException(`Skill "${skill.name}" belongs to another project`);
+    }
     await this.capabilityPolicy.assertSelectable([entity], agent.scopeProjectId);
 
     const result = await this.repository.givePermission(entity);

@@ -13,7 +13,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
 
-type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool';
+type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
 type TypeFilter = CatalogEntityType | 'all';
 
 const TYPE_FILTERS: Array<{ id: TypeFilter; label: string }> = [
@@ -22,6 +22,7 @@ const TYPE_FILTERS: Array<{ id: TypeFilter; label: string }> = [
   { id: 'agent', label: uiText('components.agents.9930c6') },
   { id: 'agency', label: uiText('components.agencies.24a882') },
   { id: 'command', label: uiText('components.commands.0c3e00') },
+  { id: 'skill', label: 'Skills' },
 ];
 
 function typeLabel(type: CatalogEntityType): string {
@@ -32,6 +33,8 @@ function typeLabel(type: CatalogEntityType): string {
       return uiText('components.agency.0a20ba');
     case 'command':
       return uiText('components.command.b03980');
+    case 'skill':
+      return 'Skill';
     case 'custom-tool':
       return uiText('components.custom.tool.5f4a1e');
   }
@@ -47,6 +50,8 @@ function typeIcon(type: CatalogEntityType): ConsoleCatalogGridItem['icon'] {
       return 'Terminal';
     case 'custom-tool':
       return 'Bolt';
+    case 'skill':
+      return 'Sparkles';
   }
 }
 
@@ -75,6 +80,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeGlobal: true, includeReadOnly: true }, { staleTime: 30_000 });
 
   const projectsById = useMemo(() => {
     const map = new Map<string, { name: string; emoji: string | null }>();
@@ -169,8 +175,25 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       }
     }
 
+    for (const skill of skillsQuery.data ?? []) {
+      const projectId = skill.projectId ?? null;
+      const project = projectId ? projectsById.get(projectId) : null;
+      items.push({
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+        type: 'skill',
+        projectId,
+        projectName: project?.name ?? null,
+        projectEmoji: project?.emoji ?? null,
+        editable: skill.editable,
+        sourceType: skill.sourceType,
+        fileCount: skill.fileCount,
+      });
+    }
+
     return items;
-  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds]);
+  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds, skillsQuery.data]);
 
   const typeCounts = useMemo(
     () => ({
@@ -179,6 +202,7 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       agent: catalogItems.filter((i) => i.type === 'agent').length,
       agency: catalogItems.filter((i) => i.type === 'agency').length,
       command: catalogItems.filter((i) => i.type === 'command').length,
+      skill: catalogItems.filter((i) => i.type === 'skill').length,
     }),
     [catalogItems],
   );
@@ -208,12 +232,14 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     agentsQuery.isLoading ||
     agenciesQuery.isLoading ||
     projectsQuery.isLoading ||
+    skillsQuery.isLoading ||
     commandQueries.some((q) => q?.isLoading) ||
     toolQueries.some((q) => q?.isLoading);
   const hasError =
     agentsQuery.isError ||
     agenciesQuery.isError ||
     projectsQuery.isError ||
+    skillsQuery.isError ||
     commandQueries.some((query) => query?.isError) ||
     toolQueries.some((query) => query?.isError);
 
