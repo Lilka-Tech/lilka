@@ -467,24 +467,22 @@ function ExecutionActivityDropdown({
         onFocus={() => setHovered(true)}
         onBlur={() => setHovered(false)}
         style={{
-          // Integrated, box-less trigger that reads like a caption in the text
-          // flow (Codex-style), revealing affordance on hover/focus.
+          // Plain, box-less trigger that reads like a caption in the text flow —
+          // no background or border. Only the text color lifts slightly on hover.
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 6,
+          gap: 5,
           maxWidth: '100%',
           border: 0,
-          borderRadius: 6,
-          background: hovered || open ? 'var(--lk-surface-hover, color-mix(in oklab, var(--lk-fg) 6%, transparent))' : 'transparent',
-          color: 'var(--lk-fg-3)',
-          padding: '2px 6px',
-          margin: '0 -6px',
+          background: 'transparent',
+          color: hovered || open ? 'var(--lk-fg-2)' : 'var(--lk-fg-3)',
+          padding: 0,
           textAlign: 'left',
           cursor: 'pointer',
           fontFamily: 'var(--lk-ff)',
           fontSize: 12,
           fontWeight: 500,
-          transition: 'background 0.12s, color 0.12s',
+          transition: 'color 0.12s',
         }}
         aria-expanded={open}
         aria-controls={detailsId}
@@ -492,15 +490,17 @@ function ExecutionActivityDropdown({
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <span style={{ color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phrase}</span>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phrase}</span>
         <Icon
-          name="Chev"
+          name="ChevR"
           size="sm"
           style={{
             flexShrink: 0,
-            opacity: hovered || open ? 0.8 : 0.45,
-            transform: open ? 'rotate(180deg)' : 'none',
-            transition: 'transform 0.12s, opacity 0.12s',
+            width: 13,
+            height: 13,
+            opacity: 0.6,
+            transform: open ? 'rotate(90deg)' : 'rotate(0deg)',
+            transition: 'transform 0.18s ease',
           }}
         />
       </button>
@@ -508,14 +508,10 @@ function ExecutionActivityDropdown({
         <div
           id={detailsId}
           style={{
-            // Threaded, indented flow (a slim accent rail) instead of a bordered
-            // card, so the details read as part of the generated text.
-            marginTop: 4,
-            paddingLeft: 12,
-            borderLeft: '2px solid var(--lk-border)',
+            marginTop: 6,
             display: 'flex',
             flexDirection: 'column',
-            gap: 'var(--lk-chat-activity-gap, 8px)',
+            gap: 'var(--lk-chat-activity-gap, 10px)',
             minWidth: 0,
           }}
         >
@@ -793,8 +789,12 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
         )}
         {open && (
           <div id={detailsId} style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-            {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-            {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
+            {hasInput ? (
+              <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} icon="ArrowDown" />
+            ) : (
+              <AcpToolMetadata toolCall={toolCall} />
+            )}
+            {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} icon="ArrowUp" />}
           </div>
         )}
       </div>
@@ -884,8 +884,12 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
       {open && (
         <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
           {failure && <ToolRecoveryPanel failure={failure} />}
-          {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
+          {hasInput ? (
+            <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} icon="ArrowDown" />
+          ) : (
+            <AcpToolMetadata toolCall={toolCall} />
+          )}
+          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} icon="ArrowUp" />}
         </div>
       )}
     </div>
@@ -958,10 +962,6 @@ function ReasoningPart({ text, isActive, embedded = false }: { text: string; isA
   if (embedded) {
     return (
       <div style={{ minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--lk-fg-3)', marginBottom: 3 }}>
-          <Icon name="Brain" size="sm" aria-label={uiText('components.reasoning.b25905')} style={{ flexShrink: 0, opacity: 0.8 }} />
-          {isActive ? <span style={{ fontSize: 10.5 }}>{uiText('components.in.progress.83fcae')}</span> : null}
-        </div>
         <div
           style={{
             whiteSpace: 'pre-wrap',
@@ -969,6 +969,7 @@ function ReasoningPart({ text, isActive, embedded = false }: { text: string; isA
             wordBreak: 'break-word',
             fontSize: 12,
             lineHeight: 1.55,
+            fontStyle: 'italic',
             color: 'var(--lk-fg-3)',
           }}
           dir="auto"

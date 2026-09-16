@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { formatProtectedToolPayload } from '@/shared/helpers/presentation-redaction.helper';
 
@@ -7,21 +8,23 @@ import { formatProtectedToolPayload } from '@/shared/helpers/presentation-redact
 const MAX_RENDERED_CHARS = 8000;
 
 /**
- * Minimal tool payload block: a small label (Input/Output) and the JSON value.
- * Intentionally lean — no search, copy, or download controls — so a tool call
- * reads as a compact "called <tool>" with its input/output, not a full inspector.
+ * Minimal tool payload block: a small direction icon (input/output) and the JSON
+ * value. Intentionally lean — no search, copy, download, or text label — so a
+ * tool call reads compactly. `label` is kept for the accessible name only.
  */
-export function ToolPayloadInspector({ label, value }: { label: string; value: string }) {
+export function ToolPayloadInspector({ label, value, icon }: { label: string; value: string; icon?: IconName }) {
   const text = useMemo(() => formatProtectedToolPayload(value), [value]);
   const truncated = text.length > MAX_RENDERED_CHARS;
   const preview = truncated ? text.slice(0, MAX_RENDERED_CHARS) : text;
 
   return (
-    <div role="group" style={{ minWidth: 0 }} aria-label={uiText('components.tool.fcfe70', { value0: label })}>
-      <div
-        style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 10.5, textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: 3 }}
-      >
-        {label}
+    <div style={{ minWidth: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--lk-fg-3)', marginBottom: 3 }}>
+        {icon ? (
+          <Icon name={icon} size="sm" aria-label={label} style={{ width: 13, height: 13, opacity: 0.7 }} />
+        ) : (
+          <span style={{ fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{label}</span>
+        )}
       </div>
       <pre
         dir="auto"
