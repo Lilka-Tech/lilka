@@ -1192,12 +1192,16 @@ body[data-electron="true"] [contenteditable="true"] {
 }
 
 /* Selection covers both conversation and menu; execution is independent of selection. */
-.lk-conversation-row { position: relative; border: 1px solid transparent; border-radius: 8px; }
-.lk-conversation-row[data-selected="true"] { background: var(--lk-accent-soft); border-color: color-mix(in oklab, var(--lk-accent) 30%, var(--lk-border)); }
-.lk-conversation-row[data-running="true"] { border-color: var(--lk-accent); }
-.lk-conversation-row[data-running="true"]::after { content: ''; pointer-events: none; position: absolute; inset: -1px; border: 1px solid var(--lk-accent); border-radius: inherit; box-shadow: 0 0 6px color-mix(in oklab, var(--lk-accent) 65%, transparent); animation: lk-conversation-running 2.8s ease-in-out infinite; }
-@keyframes lk-conversation-running { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .lk-conversation-row[data-running="true"]::after { animation: none; opacity: .8; } }
+.lk-conversation-row { position: relative; border: 0; border-radius: 7px; transition: background-color 160ms ease; }
+.lk-conversation-row:hover { background: var(--lk-bg-3); }
+.lk-conversation-row[data-selected="true"] { background: var(--lk-accent-soft); }
+.lk-conversation-status { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--lk-accent); }
+.lk-conversation-status__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.lk-conversation-status[data-generating="true"] .lk-conversation-status__dot { animation: lk-conversation-pulse 1.4s ease-in-out infinite; }
+.lk-conversation-status[data-unread="true"] { color: var(--lk-info, var(--lk-accent)); }
+.lk-conversation-status[data-unread="true"] .lk-conversation-status__dot { box-shadow: 0 0 0 2px color-mix(in oklab, currentColor 22%, transparent); }
+@keyframes lk-conversation-pulse { 0%, 100% { opacity: .35; transform: scale(.7); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .lk-conversation-row { transition: none; } .lk-conversation-status[data-generating="true"] .lk-conversation-status__dot { animation: none; } }
 
 /* One stable creation control: keyboard focus and touch reveal both actions. */
 .lk-new-chat-control { display: flex; height: 44px; width: 100%; min-width: 0; overflow: hidden; border: 1px solid var(--lk-border); border-radius: 8px; background: var(--lk-accent); color: var(--lk-on-accent, #fff); box-sizing: border-box; }
@@ -1212,48 +1216,3 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; }
 @media (hover: none) { .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }
-
-/* ACP warm-session loading indicator: three small bouncing dots shown while a
-   session is warming up, replacing the raw "Warming up session…" text. */
-.lk-acp-warming-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.lk-acp-warming-dots span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.4;
-  animation: lk-acp-dot-bounce 1s infinite ease-in-out both;
-}
-
-.lk-acp-warming-dots span:nth-child(1) {
-  animation-delay: -0.32s;
-}
-
-.lk-acp-warming-dots span:nth-child(2) {
-  animation-delay: -0.16s;
-}
-
-@keyframes lk-acp-dot-bounce {
-  0%,
-  80%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.4;
-  }
-  40% {
-    transform: translateY(-3px);
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lk-acp-warming-dots span {
-    animation: none;
-    opacity: 0.6;
-  }
-}
