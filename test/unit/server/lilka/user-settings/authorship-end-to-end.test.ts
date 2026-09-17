@@ -71,7 +71,14 @@ describe('authorship end-to-end flow', () => {
     const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, any>;
     legacy.schemaVersion = 9;
     legacy.conversations.items = [
-      { ref: 'conversation:legacy', title: 'Legacy', kind: 'agent', surface: 'chat', updatedAt: '2026-01-01T00:00:00.000Z', messages: [{ ref: 'message:legacy', role: 'user', content: 'old', createdAt: '2026-01-01T00:00:00.000Z' }] },
+      {
+        ref: 'conversation:legacy',
+        title: 'Legacy',
+        kind: 'agent',
+        surface: 'chat',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        messages: [{ ref: 'message:legacy', role: 'user', content: 'old', createdAt: '2026-01-01T00:00:00.000Z' }],
+      },
     ];
     const migrated = ProjectSnapshotSchema.parse(legacy);
     const message = migrated.conversations.items[0].messages[0];

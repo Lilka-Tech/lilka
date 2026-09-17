@@ -1,0 +1,15 @@
+{
+  "slug": "section-05-permissions",
+  "source": "scripted motion illustration",
+  "generator": "scripts/website/render-motion.mjs",
+  "width": 2880,
+  "height": 1800,
+  "fps": 60,
+  "duration": 8,
+  "sha256": {
+    "mp4": "feca44b2f229974e3368340466727ee46f210bbc2626a4f4a6fc4b44c4f862aa",
+    "webm": "076db386aec05bf1c41ca8824998aa06ed347677eb5d4236ce6a298ffaa8e46c",
+    "png": "755e19faf2409c0c952feb67130ba86d358b87fff68411accc7ea1c1c08ee77b",
+    "webp": "fae0625e0ff2eb3c6e5bf70975efca1b1b9ed9a44a7d2f0d7049c17a9db75a4a"
+  }
+}

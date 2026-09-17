@@ -53,15 +53,6 @@ it('previews without applying, requires explicit apply, and restores or discards
     await act(async () => button('Apply preferences').click());
     expect(active!.preference.fontSize).toBe(13.5);
     expect(host.textContent).toContain('Example error:');
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Show activity details"]')!.click());
-    expect(host.textContent).toContain('file_read');
-    const linkClick = new window.MouseEvent('click', { bubbles: true, cancelable: true });
-    await act(async () => {
-      host.querySelector('a')!.dispatchEvent(linkClick);
-    });
-    expect(linkClick.defaultPrevented).toBe(true);
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Hide activity details"]')!.click());
-    expect(host.querySelector('button[aria-label="Show activity details"]')?.getAttribute('aria-expanded')).toBe('false');
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.close();

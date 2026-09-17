@@ -50,7 +50,6 @@ export function ToolPayloadInspector({
         </span>
         <pre
           dir="auto"
-          aria-label={label}
           style={{
             margin: 0,
             padding: '20px 8px 6px',

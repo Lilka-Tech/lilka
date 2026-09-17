@@ -6,12 +6,12 @@ import { SessionContextService } from '@/server/lilka/system-behaviors/applicati
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { UpdateConversationInput } from '../../inbound/dtos/conversation.dto';
 import { ConversationAutoIngestContract } from '../contracts/conversation-auto-ingest.contract';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationTargetScopeService } from '../services/conversation-target-scope.service';
 import { ConversationTransitionService } from '../services/conversation-transition.service';
+import type { UpdateConversationInput } from '../types/update-conversation.input';
 import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 @Injectable()
@@ -39,11 +39,7 @@ export class UpdateConversationUseCase {
     }
 
     const needsPrior =
-      data.targetId !== undefined ||
-      data.projectId !== undefined ||
-      data.kind !== undefined ||
-      data.archived !== undefined ||
-      appendTransition !== undefined;
+      data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined || data.archived !== undefined || appendTransition !== undefined;
     const prior = needsPrior ? await this.conversationRepository.findConversationById(id) : null;
 
     if (data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined) {

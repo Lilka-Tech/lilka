@@ -3,10 +3,8 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { compactStreamPartsForRead } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 import type { UUID } from '@/server/shared/types/uuid';
-import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationLinkedTaskService } from '../services/conversation-linked-task.service';
-import { toConversationResponse } from '../services/conversation-response.mapper';
 import { ConversationTransitionService } from '../services/conversation-transition.service';
 
 @Injectable()
@@ -20,7 +18,7 @@ export class QueryConversationByIdUseCase {
     private readonly transitions: ConversationTransitionService,
   ) {}
 
-  async execute(id: UUID): Promise<ConversationEntity> {
+  async execute(id: UUID) {
     this.logger.info(`Querying conversation with id ${id}`);
 
     const conversation = await this.conversationRepository.findConversationById(id);
@@ -60,9 +58,11 @@ export class QueryConversationByIdUseCase {
 
     this.logger.info(`Conversation with id ${id} found`);
 
-    return toConversationResponse(resolved, {
+    const { transitionLog: _transitionLog, ...response } = resolved;
+    return {
+      ...response,
       contextCheckpoints,
       transitions: this.transitions.list(resolved),
-    });
+    };
   }
 }

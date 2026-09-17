@@ -264,7 +264,7 @@ export function SystemBehaviorDetailPanel({
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
     }
-  }, [behavior, behaviorKey, enabled, invalidate, isAgencyBacked, projectId, prompts, update, supportsProjectEnable]);
+  }, [behavior, behaviorKey, enabled, invalidate, isAgencyBacked, projectId, prompts, update]);
 
   const flushSave = useCallback(() => {
     if (executorInvalid) {
@@ -292,7 +292,7 @@ export function SystemBehaviorDetailPanel({
         saveTimerRef.current = null;
       }
     };
-  }, [isDirty, isSaving, enabled, prompts, sharedPrompt, steps, triggerCron, triggerTimezone, flushSave]);
+  }, [isDirty, isSaving]);
 
   useEffect(() => {
     return () => {
@@ -366,7 +366,7 @@ export function SystemBehaviorDetailPanel({
                 <p style={workflowHintStyle}>{uiText('projects.workflow.steps.run.in.order.a1b2d2')}</p>
               </div>
               {steps.map((step, index) => (
-                <div key={step.id} style={stepCardStyle} aria-label={uiText('projects.workflow.step.number.a1b2d3', { value0: index + 1 })}>
+                <div role="group" key={step.id} style={stepCardStyle} aria-label={uiText('projects.workflow.step.number.a1b2d3', { value0: index + 1 })}>
                   <div style={stepNumberStyle} aria-hidden="true">
                     {index + 1}
                   </div>

@@ -23,9 +23,9 @@ import { UpdateConversationUseCase } from './domain/use-cases/update-conversatio
 import { ConversationRouter } from './inbound/routers/conversation.router';
 import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
 import { ConversationAcpOptionsMigrationSeed } from './outbound/seed/conversation-acp-options-migration.seed';
-import { ConversationTransitionLogMigrationSeed } from './outbound/seed/conversation-transition-log-migration.seed';
 import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conversation-memory-extraction-migration.seed';
 import { ConversationParentMigrationSeed } from './outbound/seed/conversation-parent-migration.seed';
+import { ConversationTransitionLogMigrationSeed } from './outbound/seed/conversation-transition-log-migration.seed';
 
 @Module({
   imports: [

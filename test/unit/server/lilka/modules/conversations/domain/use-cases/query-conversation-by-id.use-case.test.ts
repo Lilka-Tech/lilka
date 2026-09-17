@@ -29,6 +29,7 @@ describe('QueryConversationByIdUseCase context checkpoints', () => {
           { id: 'checkpoint-failed', version: 2, status: 'failed', summary: null },
         ],
       } as never,
+      { list: () => [] } as never,
     );
 
     const result = (await useCase.execute('conversation-1' as never)) as typeof conversation & { contextCheckpoints: Array<Record<string, unknown>> };

@@ -52,7 +52,9 @@ it('shows real call duration and reported files, protects failures and keeps the
     );
     expect(container.textContent).not.toContain('short-secret');
     expect(container.textContent).not.toContain('qa.txt');
-    const activityToggle = [...container.querySelectorAll('button')].find((button) => button.getAttribute('aria-label')?.toLowerCase().includes('activity details'));
+    const activityToggle = [...container.querySelectorAll('button')].find((button) =>
+      button.getAttribute('aria-label')?.toLowerCase().includes('activity details'),
+    );
     expect(activityToggle).not.toBeUndefined();
     await act(async () => activityToggle!.click());
     expect(container.textContent).toContain('Failed Tool');

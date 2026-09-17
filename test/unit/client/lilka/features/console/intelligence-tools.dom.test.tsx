@@ -17,6 +17,7 @@ mock.module('@/client/lilka/service', () => ({
     agentRouter: { queryAgents: { useQuery: () => query([]) }, copyAgentToProject: mutation },
     agencyRouter: { queryAgencies: { useQuery: () => query([]) }, copyAgencyToProject: mutation },
     projectRouter: { queryProjects: { useQuery: () => query(projects) } },
+    skillRouter: { querySkills: { useQuery: () => query([]) }, cloneSkillToProject: mutation },
     commandRouter: { copyCommandToProject: mutation },
     useQueries: (fn: any) =>
       fn({
@@ -78,7 +79,6 @@ it('opens duplicate tool refs under their owning project without exposing instal
   };
   try {
     await act(async () => root.render(<IntelligenceLayout />));
-    await click('Custom tools');
     expect(container.textContent).toContain('Tool p1');
     expect(container.textContent).toContain('Tool p2');
     await click('Tool p2');

@@ -40,7 +40,7 @@ describe('CreateSideChatUseCase', () => {
         return { id: childId, ...data };
       }),
     };
-    const messagesRepository = { cloneContextHistoryInto: mock(async () => 3) };
+    const messagesRepository = { findContextHistoryByConversationId: mock(async () => []) };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await useCase.execute({ parentConversationId: parentId });
@@ -53,26 +53,29 @@ describe('CreateSideChatUseCase', () => {
       projectId: 'project-1',
       workspaceSelection: { mode: 'current' },
       baselineSha: 'abc1234',
-      sessionContext: 'AGENTS.md content',
+      sessionContext: expect.stringContaining('Chat principal'),
       sessionContextCwd: '/repo',
       acpOptions: { model: 'gpt' },
       parentConversationId: parentId,
     });
   });
 
-  it('clones the parent context history snapshot into the child', async () => {
+  it('injects the parent context history snapshot into the child session context', async () => {
     const conversationRepository = {
       findConversationById: mock(async (id: string) => (id === parentId ? buildParent() : { id: childId, messages: [] })),
       findSideChildren: mock(async () => []),
       createConversation: mock(async (data: Record<string, unknown>) => ({ id: childId, ...data })),
     };
-    const cloneContextHistoryInto = mock(async () => 5);
-    const messagesRepository = { cloneContextHistoryInto };
+    const findContextHistoryByConversationId = mock(async () => [{ role: 'user', input: 'Investigate the failure', content: null }]);
+    const messagesRepository = { findContextHistoryByConversationId };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await useCase.execute({ parentConversationId: parentId });
 
-    expect(cloneContextHistoryInto).toHaveBeenCalledWith(parentId, childId);
+    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(parentId);
+    expect(conversationRepository.createConversation).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionContext: expect.stringContaining('User: Investigate the failure') }),
+    );
   });
 
   it('derives a default title from the parent using the sibling ordinal', async () => {
@@ -85,7 +88,7 @@ describe('CreateSideChatUseCase', () => {
         return { id: childId, ...data };
       }),
     };
-    const messagesRepository = { cloneContextHistoryInto: mock(async () => 0) };
+    const messagesRepository = { findContextHistoryByConversationId: mock(async () => []) };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await useCase.execute({ parentConversationId: parentId });
@@ -103,7 +106,7 @@ describe('CreateSideChatUseCase', () => {
         return { id: childId, ...data };
       }),
     };
-    const messagesRepository = { cloneContextHistoryInto: mock(async () => 0) };
+    const messagesRepository = { findContextHistoryByConversationId: mock(async () => []) };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await useCase.execute({ parentConversationId: parentId, title: '  Investigar bug  ' });
@@ -118,7 +121,7 @@ describe('CreateSideChatUseCase', () => {
       findSideChildren: mock(async () => []),
       createConversation,
     };
-    const messagesRepository = { cloneContextHistoryInto: mock(async () => 0) };
+    const messagesRepository = { findContextHistoryByConversationId: mock(async () => []) };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await expect(useCase.execute({ parentConversationId: parentId, title: 'x'.repeat(201) })).rejects.toThrow('título');
@@ -132,7 +135,7 @@ describe('CreateSideChatUseCase', () => {
       findSideChildren: mock(async () => []),
       createConversation: mock(async (data: Record<string, unknown>) => ({ id: childId, ...data })),
     };
-    const messagesRepository = { cloneContextHistoryInto: mock(async () => 0) };
+    const messagesRepository = { findContextHistoryByConversationId: mock(async () => []) };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, scope as never);
     await useCase.execute({ parentConversationId: parentId });
@@ -152,7 +155,7 @@ describe('CreateSideChatUseCase', () => {
       findSideChildren: mock(async () => []),
       createConversation,
     };
-    const messagesRepository = { cloneContextHistoryInto: mock(async () => 0) };
+    const messagesRepository = { findContextHistoryByConversationId: mock(async () => []) };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, scope as never);
     await expect(useCase.execute({ parentConversationId: parentId })).rejects.toThrow('Agente não encontrado.');
@@ -161,7 +164,7 @@ describe('CreateSideChatUseCase', () => {
 
   it('flattens nesting: a side chat of a side chat is reparented to the root and snapshots the root', async () => {
     let created: Record<string, unknown> | null = null;
-    const cloneContextHistoryInto = mock(async () => 7);
+    const findContextHistoryByConversationId = mock(async () => []);
     const conversationRepository = {
       findConversationById: mock(async (id: string) => {
         if (id === parentId) return buildParent({ id: parentId, parentConversationId: rootId }); // requested parent is itself a side chat
@@ -174,7 +177,7 @@ describe('CreateSideChatUseCase', () => {
         return { id: childId, ...data };
       }),
     };
-    const messagesRepository = { cloneContextHistoryInto };
+    const messagesRepository = { findContextHistoryByConversationId };
 
     const useCase = new CreateSideChatUseCase(logger, conversationRepository as never, messagesRepository as never, buildScope() as never);
     await useCase.execute({ parentConversationId: parentId });
@@ -182,6 +185,6 @@ describe('CreateSideChatUseCase', () => {
     // Reparented to the root, not the intermediate side chat.
     expect(created?.parentConversationId).toBe(rootId);
     // Snapshot cloned from the root's context, not the intermediate side chat.
-    expect(cloneContextHistoryInto).toHaveBeenCalledWith(rootId, childId);
+    expect(findContextHistoryByConversationId).toHaveBeenCalledWith(rootId);
   });
 });

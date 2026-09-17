@@ -21,7 +21,7 @@ describe('Console navigation v2', () => {
 
   it('maps legacy destinations without losing their intent', () => {
     expect(legacyConsolePath('knowledge')).toBe('/console/intelligence/knowledge');
-    expect(legacyConsolePath('skills')).toBe('/console/capabilities/skills');
+    expect(legacyConsolePath('skills')).toBe('/console/intelligence/catalog');
     expect(legacyConsolePath('ai')).toBe('/console/integrations/models');
     expect(legacyConsolePath('appearance')).toBe('/projects?view=settings&section=appearance');
   });

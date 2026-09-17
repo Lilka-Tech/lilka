@@ -13,7 +13,7 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     let mappedId: string | null = null;
     const agents = new Map<string, any>();
     const project: any = { id: projectId, remoteVersion: 1 };
-    const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
+    const entityRepo = { create: (value: any) => value, save: async (value: any) => value, find: async () => [], findOne: async () => null };
     const agentRepository = {
       createAgent: async (data: any) => {
         const agent = { ...data, id: `agent-${++creates}` };

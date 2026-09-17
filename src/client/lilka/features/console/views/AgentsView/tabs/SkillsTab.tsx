@@ -586,7 +586,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             ) : null}
             {agent.scopeProjectId ? (
               <Button size="sm" variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreatingSkill((current) => !current)}>
-                Create for agent
+                {uiText('ui.create.for.agent.1b8af2')}
               </Button>
             ) : null}
           </div>
@@ -918,7 +918,7 @@ function SkillSection({
           </div>
           {projectId && !skill.projectId ? (
             <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onClone(skill)}>
-              Clone to project
+              {uiText('ui.clone.to.project.1e94e5')}
             </Button>
           ) : null}
         </div>

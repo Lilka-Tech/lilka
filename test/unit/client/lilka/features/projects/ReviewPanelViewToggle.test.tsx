@@ -24,6 +24,6 @@ describe('ReviewPanelViewToggle', () => {
     expect(code).toContain('onNavigateToFilesRoot?.()');
     expect(code).toContain("if (view === 'changes')");
     expect(code).toContain("if (view === 'files')");
-    expect(code).toContain("if (view === 'terminal')");
+    expect(code).toContain("view === 'terminal' || view === 'sidechats'");
   });
 });

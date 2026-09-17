@@ -29,7 +29,21 @@ mock.module('@/client/lilka/components/shells/ContextNav', () => ({ ContextNav: 
 
 it('keeps project panels available without Git and limits only Home diff, clearing legacy focus', async () => {
   const browser = new Window();
-  Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, IS_REACT_ACT_ENVIRONMENT: true });
+  class ObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    ResizeObserver: ObserverStub,
+    MutationObserver: ObserverStub,
+    requestAnimationFrame: (callback: FrameRequestCallback) => window.setTimeout(() => callback(0), 0),
+    cancelAnimationFrame: (id: number) => window.clearTimeout(id),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const { createRoot } = await import('react-dom/client');
   const { ProjectWorkPage } = await import('@/client/lilka/features/projects/views/ProjectWorkPage');
   const container = document.createElement('div');

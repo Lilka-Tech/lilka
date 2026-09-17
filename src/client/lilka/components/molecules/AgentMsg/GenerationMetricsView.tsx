@@ -45,7 +45,7 @@ export function GenerationMetricsView(props: { telemetry?: unknown; usage?: Metr
           {metrics.rate !== undefined && (
             <span title={rateTitle}>
               {metrics.estimatedRate ? '≈ ' : ''}
-              {format(metrics.rate)} <span className={styles.muted}>tokens/s</span>
+              {format(metrics.rate)} <span className={styles.muted}>{uiText('ui.tokens.s.5cae4f')}</span>
             </span>
           )}
           {metrics.output !== undefined && (
@@ -56,7 +56,7 @@ export function GenerationMetricsView(props: { telemetry?: unknown; usage?: Metr
           )}
           {metrics.firstToken !== undefined && (
             <span title={firstTitle}>
-              {time(metrics.firstToken)} <span className={styles.muted}>TTFT</span>
+              {time(metrics.firstToken)} <span className={styles.muted}>{uiText('ui.ttft.df092b')}</span>
             </span>
           )}
           {metrics.duration !== undefined && (

@@ -266,7 +266,9 @@ describe('MessageSelectionLayer', () => {
         <MessageSelectionLayer conversationId="conv-tool" parentConversationId="conv-tool" messageId="msg-tool">
           <MessageSelectableSegment source={payload} segmentKey="tool:1:input">
             <div style={{ position: 'relative' }}>
-              <span data-message-selection-chrome aria-hidden="true">Input</span>
+              <span data-message-selection-chrome aria-hidden="true">
+                Input
+              </span>
               <pre>{payload}</pre>
             </div>
           </MessageSelectableSegment>

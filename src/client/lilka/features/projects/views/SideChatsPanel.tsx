@@ -3,11 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { SideChatPane, SideChatPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SideChatPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
-import {
-  publishSideChatTargets,
-  registerSideChatCreateHandler,
-  registerSideChatOpenTabHandler,
-} from '@/client/lilka/features/chat/sideChatTargets';
+import { publishSideChatTargets, registerSideChatCreateHandler, registerSideChatOpenTabHandler } from '@/client/lilka/features/chat/sideChatTargets';
 import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -89,8 +85,6 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
   // created, so it does not flicker between the loading text and the create CTA.
   const isPreparingFirst = isLoading || isCreating || (visible && children.length === 0 && autoCreateGuardRef.current === parentConversationId);
 
-  const openTabIdsKey = openTabIds.join(',');
-
   // Publish only open side-chat tabs so closed tabs are not offered as targets.
   // Drive the list from openTabIds (not children ∩ openTabIds) so tabs stay visible
   // in the picker while the side-children query is catching up after create.
@@ -103,7 +97,7 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
         title: childById.get(tabId)?.title ?? uiText('sideChats.title'),
       })),
     );
-  }, [parentConversationId, children, openTabIdsKey]);
+  }, [parentConversationId, children, openTabIds]);
 
   useEffect(() => () => publishSideChatTargets(null, []), []);
 

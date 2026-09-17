@@ -13,8 +13,6 @@ describe('conversation transition labels', () => {
       }),
     ).toBe('Model changed from GPT-6 Astra to GPT-5.6 Luna.');
 
-    expect(providerFallbackLabel({ from: 'Primary', to: 'Fallback', providerType: 'model' })).toBe(
-      'Model changed from Primary to Fallback.',
-    );
+    expect(providerFallbackLabel({ from: 'Primary', to: 'Fallback', providerType: 'model' })).toBe('Model changed from Primary to Fallback.');
   });
 });

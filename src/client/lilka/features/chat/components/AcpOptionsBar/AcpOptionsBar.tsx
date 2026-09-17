@@ -98,10 +98,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
     return next;
   };
 
-  const resolveOptionLabel = (
-    option: AcpDiscoveryResultResponse['configOptions'][number] | undefined,
-    value: string | boolean,
-  ): string => {
+  const resolveOptionLabel = (option: AcpDiscoveryResultResponse['configOptions'][number] | undefined, value: string | boolean): string => {
     if (!option) return String(value);
     if (option.type === 'boolean') return option.name;
     const match = option.options?.find((item) => item.value === value);
@@ -110,9 +107,7 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
 
   const appendTransition = (kind: 'model-change' | 'acp-mode-change', from: string, to: string) => {
     if (!conversationId || from === to) return;
-    void trpcClient.conversationRouter.updateConversation
-      .mutate({ id: conversationId, appendTransition: { kind, from, to } })
-      .catch(() => {});
+    void trpcClient.conversationRouter.updateConversation.mutate({ id: conversationId, appendTransition: { kind, from, to } }).catch(() => {});
   };
 
   const update = (key: string, value: string | boolean, kind: 'config' | 'mode' = 'config') => {
@@ -120,12 +115,18 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
     const previousValue = kind === 'mode' ? modes?.currentModeId : configOptions.find((option) => option.id === key)?.currentValue;
     const previousLabel =
       kind === 'mode'
-        ? modes?.availableModes.find((mode) => mode.id === previousValue)?.name ?? String(previousValue ?? '')
-        : resolveOptionLabel(configOptions.find((option) => option.id === key), previousValue ?? '');
+        ? (modes?.availableModes.find((mode) => mode.id === previousValue)?.name ?? String(previousValue ?? ''))
+        : resolveOptionLabel(
+            configOptions.find((option) => option.id === key),
+            previousValue ?? '',
+          );
     const nextLabel =
       kind === 'mode'
-        ? modes?.availableModes.find((mode) => mode.id === value)?.name ?? String(value)
-        : resolveOptionLabel(configOptions.find((option) => option.id === key), value);
+        ? (modes?.availableModes.find((mode) => mode.id === value)?.name ?? String(value))
+        : resolveOptionLabel(
+            configOptions.find((option) => option.id === key),
+            value,
+          );
 
     // Reflect the choice immediately (optimistic), so the control does not snap back mid-request.
     setPending((prev) => ({ ...prev, [key]: value }));
@@ -134,7 +135,13 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
       // No live session to reconcile against — persist the raw choice so a future warm session adopts it.
       persist({ ...currentOptions, [key]: value });
       if (kind === 'mode') appendTransition('acp-mode-change', previousLabel, nextLabel);
-      else if (key === 'model' || configOptions.find((option) => option.id === key)?.name.toLowerCase().includes('model')) {
+      else if (
+        key === 'model' ||
+        configOptions
+          .find((option) => option.id === key)
+          ?.name.toLowerCase()
+          .includes('model')
+      ) {
         appendTransition('model-change', previousLabel, nextLabel);
       }
       return;
@@ -156,7 +163,13 @@ export function AcpOptionsBar({ agentId, conversationId, discovery, warmStatus, 
         onDiscoveryUpdate?.(discoveryUpdate);
         persist(coherentOptionsFrom(discoveryUpdate));
         if (kind === 'mode') appendTransition('acp-mode-change', previousLabel, nextLabel);
-        else if (key === 'model' || configOptions.find((option) => option.id === key)?.name.toLowerCase().includes('model')) {
+        else if (
+          key === 'model' ||
+          configOptions
+            .find((option) => option.id === key)
+            ?.name.toLowerCase()
+            .includes('model')
+        ) {
           appendTransition('model-change', previousLabel, nextLabel);
         }
         // The refreshed discovery is now authoritative; drop all optimistic overrides.

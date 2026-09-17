@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
-import type {
-  AppendConversationTransitionInput,
-  ConversationTransition,
-} from '@/server/shared/types/conversation-transition.type';
+import type { AppendConversationTransitionInput, ConversationTransition } from '@/server/shared/types/conversation-transition.type';
 import type { ConversationEntity } from '../entities/conversation.entity';
 
 @Injectable()
