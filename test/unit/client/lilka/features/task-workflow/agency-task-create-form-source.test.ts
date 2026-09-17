@@ -17,9 +17,9 @@ describe('agency task creation surface', () => {
     expect(source).toContain('name="Chev"');
     expect(source).toContain("uiText('task-workflow.advanced.options.short')");
     expect(source).toContain("uiText('task-workflow.run.short')");
-    expect(source).toContain("submit(true, { stayOnForm: true })");
+    expect(source).toContain('submit(true, { stayOnForm: true })');
     expect(source).toContain("uiText('task-workflow.run.and.add.short')");
-    expect(monitorSource()).toContain("if (!options?.stayOnForm) setTaskFormOpen(false)");
+    expect(monitorSource()).toContain('if (!options?.stayOnForm) setTaskFormOpen(false)');
   });
 
   it('places the compact worktree switch beside the attachment picker in the sidebar', () => {

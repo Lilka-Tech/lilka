@@ -15,7 +15,7 @@ async function runTask(page: Page, input: string) {
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Create task' });
   await form.locator('textarea').fill(input);
-  await form.getByRole('button', { name: 'Run task', exact: true }).click();
+  await form.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(form).not.toBeVisible();
   await page.getByText(input, { exact: true }).first().click();
 }

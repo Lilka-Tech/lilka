@@ -1,9 +1,9 @@
 import { lstat } from 'node:fs/promises';
 import { Injectable } from '@nestjs/common';
+import { PortableConfigurationImportService } from '../portable-resources/portable-configuration-import.service';
 import { PortableManifestStore } from './portable-manifest.store';
 import type { PortableProjectLocation } from './portable-root.types';
 import { PortableRootResolver } from './portable-root-resolver.service';
-import { PortableConfigurationImportService } from '../portable-resources/portable-configuration-import.service';
 
 export interface PortableSyncState {
   enabled: boolean;

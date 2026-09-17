@@ -78,7 +78,12 @@ export const GuideTypeSchema = z.object({
   updatedAt: z.string(),
 });
 export const GuideTypeListSchema = z.array(GuideTypeSchema);
-export const GuideTypeCreateSchema = z.object({ projectId: z.uuid(), slug: GuideKindSchema, displayName: z.string().trim().min(1).max(200), description: z.string().max(20_000).optional() });
+export const GuideTypeCreateSchema = z.object({
+  projectId: z.uuid(),
+  slug: GuideKindSchema,
+  displayName: z.string().trim().min(1).max(200),
+  description: z.string().max(20_000).optional(),
+});
 export const GuideTypeRenameSchema = GuideTypeCreateSchema.extend({ nextSlug: GuideKindSchema });
 export const GuideTypeDeleteSchema = z.object({ projectId: z.uuid(), slug: GuideKindSchema });
 

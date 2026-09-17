@@ -55,13 +55,13 @@ describe('Lilka instruction context', () => {
     expect(serialized.includes('private-id')).toBe(false);
   });
 
-  it('treats AGENTS.md as typed project instructions without merging it into the agent system prompt', () => {
+  it('treats portable agents.md as typed project instructions without merging it into the agent system prompt', () => {
     const block = projectInstructionsInstructionBlock('Run the focused checks before finishing.');
 
     expect(block).toEqual({
       source: 'project-instructions',
       content: [
-        'Project instructions loaded by Lilka from the active workspace AGENTS.md.',
+        'Project instructions loaded by Lilka from the active portable root agents.md.',
         'Follow these instructions for work in this project. More specific instructions override broader ones.',
         'Run the focused checks before finishing.',
       ].join('\n'),

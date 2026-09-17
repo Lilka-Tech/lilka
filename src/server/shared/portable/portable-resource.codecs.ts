@@ -1,16 +1,16 @@
-import {
-  PortableAgencyConfigSchema,
-  PortableAgencyMetadataSchema,
-  PortableAgentConfigSchema,
-  PortableAgentMetadataSchema,
-  PortableGuideMetadataSchema,
-  type PortableAgencyConfig,
-  type PortableAgencyMetadata,
-  type PortableAgentConfig,
-  type PortableAgentMetadata,
-  type PortableGuideMetadata,
-} from './portable-resource.schemas';
 import { extractTypedJsonSection, parsePortableMarkdown, serializePortableMarkdown, typedJsonSection } from './portable-markdown';
+import {
+  type PortableAgencyConfig,
+  PortableAgencyConfigSchema,
+  type PortableAgencyMetadata,
+  PortableAgencyMetadataSchema,
+  type PortableAgentConfig,
+  PortableAgentConfigSchema,
+  type PortableAgentMetadata,
+  PortableAgentMetadataSchema,
+  type PortableGuideMetadata,
+  PortableGuideMetadataSchema,
+} from './portable-resource.schemas';
 
 export type PortableAgentDocument = { metadata: PortableAgentMetadata; systemPrompt: string; config: PortableAgentConfig };
 export type PortableAgencyDocument = { metadata: PortableAgencyMetadata; config: PortableAgencyConfig };

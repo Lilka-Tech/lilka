@@ -38,6 +38,7 @@
     "src/client/lilka/electron/desktop-server.ts",
     "src/client/lilka/features/projects/components/ProjectSyncConflictDialog.tsx",
     "src/client/lilka/features/projects/harness/sections/HarnessOverviewContent.tsx",
+    "src/client/website/copy/run-ledger.generated.ts",
     "src/server/api/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
     "test/e2e/**/fixtures/**"
   ],

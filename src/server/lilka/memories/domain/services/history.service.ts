@@ -146,8 +146,7 @@ export class HistoryService {
     const current = await this.setting(input.projectId);
     if (expectedSettingId !== undefined && current.id !== expectedSettingId)
       throw new BadRequestException('History configuration owner changed; reload before saving');
-    if (input.projectId && input.trainingDataConsent !== undefined)
-      throw new BadRequestException('Training data consent belongs to personal history');
+    if (input.projectId && input.trainingDataConsent !== undefined) throw new BadRequestException('Training data consent belongs to personal history');
     if (input.projectId && input.policy?.enabled) throw new BadRequestException('Capture is configured for a user device');
     const policy = input.policy ? HistoryPolicySchema.parse(input.policy) : current.policy;
     for (const rule of input.rules ?? []) {

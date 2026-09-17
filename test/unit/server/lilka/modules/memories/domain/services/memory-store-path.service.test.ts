@@ -41,9 +41,9 @@ describe('MemoryStorePathService', () => {
         scope: { type: MemoryStoreScopeType.USER, id: USER_ID },
       }),
     ).toBe(`/tmp/lilka-memory-users/${USER_ID}/ai-memory`);
-    expect(() =>
-      service.resolveDataDir({ backend: MemoryBackendKind.INVESTIGATIVE, scope: { type: MemoryStoreScopeType.USER, id: USER_ID } }),
-    ).toThrow('Unsupported memory backend');
+    expect(() => service.resolveDataDir({ backend: MemoryBackendKind.INVESTIGATIVE, scope: { type: MemoryStoreScopeType.USER, id: USER_ID } })).toThrow(
+      'Unsupported memory backend',
+    );
   });
 
   it('keeps derived project stores local and exposes the portable wiki separately', () => {

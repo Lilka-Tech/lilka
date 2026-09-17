@@ -66,6 +66,8 @@ mock.module('@/client/lilka/service', () => ({
           return { data, refetch: () => refreshStatus() };
         },
       },
+      previewPortableMigration: { useQuery: () => ({ data: null }) },
+      executePortableMigration: { useMutation: mutation },
       setSharing: { useMutation: mutation },
       ensureSharingFromDisk: { useMutation: mutation },
       reconcile: { useMutation: mutation },
@@ -137,13 +139,13 @@ it('refreshes the effective Harness location and manifest after saving a changed
         </MemoryRouter>,
       ),
     );
-    expect(container.textContent).toContain('Harness embedded in project');
+    expect(container.textContent).toContain('Workspace portable root');
     await act(async () => {
       await updateSucceeded(movedProject);
     });
     expect(container.textContent).toContain('The previous Harness remains on disk at');
     expect(container.textContent).toContain('/owned/a/.lilka');
-    expect(container.textContent).toContain('Harness embedded in project');
+    expect(container.textContent).toContain('Workspace portable root');
     expect(container.textContent).toContain('/owned/new/.lilka');
     expect(container.textContent).not.toContain('Manifest v2');
   } finally {

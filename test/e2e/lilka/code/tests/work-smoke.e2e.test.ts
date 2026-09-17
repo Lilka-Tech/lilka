@@ -51,7 +51,7 @@ test('runs an agency from Work and shows the completed task', async ({ page, moc
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Create task' });
   await form.locator('textarea').fill('CI agency input');
-  await form.getByRole('button', { name: 'Run task', exact: true }).click();
+  await form.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(form).not.toBeVisible();
   await expect(page.getByText('CI agency input', { exact: true }).first()).toBeVisible({ timeout: 15_000 });
   await page.getByText('CI agency input', { exact: true }).first().click();

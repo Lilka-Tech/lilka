@@ -6,7 +6,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
+import { MemoryBackendKind, MemoryRuntimeStatus, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { useMemoryNameMaps } from '../hooks/useMemoryNameMaps';
 import { formatScopeLabel, memoryEntryStyle, memoryLabelStyle, scopeInjectionHints, scopeTypeLabels } from '../memoryUiShared';
@@ -212,16 +212,16 @@ function RuntimeCard({
           </pre>
         </details>
       )}
-      {editable && ['missing', 'degraded'].includes(status.data?.status ?? '') && (
+      {editable && [MemoryRuntimeStatus.MISSING, MemoryRuntimeStatus.DEGRADED].includes(status.data?.status ?? MemoryRuntimeStatus.READY) && (
         <Button size="sm" variant="ghost" disabled={install.isPending} onClick={() => install.mutate({ backend })} style={{ marginTop: 10 }}>
           {install.isPending
             ? uiText('components.preparing.744d1b')
-            : status.data?.status === 'degraded'
+            : status.data?.status === MemoryRuntimeStatus.DEGRADED
               ? uiText('components.prepare.local.runtime.512bb5')
               : uiText('components.install.local.runtime.c05948')}
         </Button>
       )}
-      {status.data?.status === 'degraded' && (
+      {status.data?.status === MemoryRuntimeStatus.DEGRADED && (
         <InlineStatus style={{ marginTop: 8 }}>{uiText('memories.the.runtime.needs.preparation.before.use.preparation.may.download.5c246b')}</InlineStatus>
       )}
       {(status.isError || install.isError || overview.isError) && (

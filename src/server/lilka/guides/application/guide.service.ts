@@ -5,8 +5,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
+import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { AgentGuideBindingEntity } from '../domain/entities/agent-guide-binding.entity';
 import { GuideEntity } from '../domain/entities/guide.entity';
@@ -51,7 +51,8 @@ export class GuideService {
   async listAccessible(projectId: string, agentId?: string | null): Promise<GuideEntity[]> {
     const guides = await this.list(projectId);
     return guides.filter(
-      (guide) => (guide.audience ?? (guide.isPublic ? 'all-project-agents' : 'selected-agents')) === 'all-project-agents' ||
+      (guide) =>
+        (guide.audience ?? (guide.isPublic ? 'all-project-agents' : 'selected-agents')) === 'all-project-agents' ||
         Boolean(agentId && guide.bindings?.some((binding) => binding.agentId === agentId)),
     );
   }

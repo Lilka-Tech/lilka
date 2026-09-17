@@ -17,7 +17,11 @@ import { GuideTools } from './outbound/guide.tools';
 import { GuideMigrationSeed } from './outbound/guide-migration.seed';
 
 @Module({
-  imports: [HarnessModule, TypeOrmModule.forFeature([GuideEntity, GuideReadEntity, GuideRevisionEntity, GuideTypeEntity, AgentGuideBindingEntity, ProjectEntity, AgentEntity]), ToolsModule],
+  imports: [
+    HarnessModule,
+    TypeOrmModule.forFeature([GuideEntity, GuideReadEntity, GuideRevisionEntity, GuideTypeEntity, AgentGuideBindingEntity, ProjectEntity, AgentEntity]),
+    ToolsModule,
+  ],
   providers: [GuideService, GuideTypeService, GuideResolverService, GuideRouter, GuideMigrationSeed, GuideTools],
   exports: [GuideService, GuideResolverService],
 })

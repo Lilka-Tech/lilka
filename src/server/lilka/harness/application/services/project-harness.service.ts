@@ -16,8 +16,8 @@ import { PortableMigrationService } from '@/server/lilka/harness/portable/portab
 import { PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
 import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
 import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
-import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
 import { cloneGitRepository } from '@/server/shared/helpers/git-origin-url.helper';
@@ -63,15 +63,15 @@ export class ProjectHarnessService {
     if (portable.migrationState === 'migrated') throw new ConflictException('The project portable root is already configured');
     const legacy = await this.portableMigration.previewLegacy(portable);
     if (!this.portableConfigurationReconciliation) return legacy;
-    const generated = await this.portableConfigurationReconciliation.previewSnapshot(
-      ProjectSnapshotSchema.parse(await this.snapshots.execute(projectId)),
-    );
+    const generated = await this.portableConfigurationReconciliation.previewSnapshot(ProjectSnapshotSchema.parse(await this.snapshots.execute(projectId)));
     const generatedConflicts: string[] = [];
     for (const item of generated) {
-      const exists = await lstat(join(portable.root, item.path)).then(() => true).catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      });
+      const exists = await lstat(join(portable.root, item.path))
+        .then(() => true)
+        .catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return false;
+          throw error;
+        });
       if (exists) generatedConflicts.push(`destination exists: ${item.path}`);
     }
     return {
@@ -115,7 +115,10 @@ export class ProjectHarnessService {
       await this.portableManifests.write(portable.root, {
         ...(resumedManifest ?? {
           schemaVersion: 1 as const,
-          resources: [], aliases: {}, tombstones: [], extensions: {},
+          resources: [],
+          aliases: {},
+          tombstones: [],
+          extensions: {},
           checkpoint: { reconciledAt: null, revision: 0 },
         }),
         project: { id: projectId, name: portable.project.name },
@@ -134,9 +137,21 @@ export class ProjectHarnessService {
       const projected = this.portableConfigurationReconciliation
         ? await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, await this.portableManifests.read(portable.root))
         : null;
-      await this.portableManifests.write(portable.root, projected
-        ? { ...projected.manifest, migration: { ...projected.manifest.migration, incomplete: false } }
-        : { schemaVersion: 1, project: { id: projectId, name: portable.project.name }, resources: [], aliases: {}, migration: { source: portable.mode === 'workspace' ? 'embedded' : 'dedicated', sourceVersion: 4, migratedAt, backupPath, incomplete: false }, checkpoint: { reconciledAt: migratedAt, revision: 1 }, tombstones: [], extensions: {} });
+      await this.portableManifests.write(
+        portable.root,
+        projected
+          ? { ...projected.manifest, migration: { ...projected.manifest.migration, incomplete: false } }
+          : {
+              schemaVersion: 1,
+              project: { id: projectId, name: portable.project.name },
+              resources: [],
+              aliases: {},
+              migration: { source: portable.mode === 'workspace' ? 'embedded' : 'dedicated', sourceVersion: 4, migratedAt, backupPath, incomplete: false },
+              checkpoint: { reconciledAt: migratedAt, revision: 1 },
+              tombstones: [],
+              extensions: {},
+            },
+      );
       await this.ensureGitOwnership(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
       await this.projects.update(projectId, { harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true });
       return { projectId, projectRef: projectId, events: history.records, status: await this.status(projectId) };
@@ -248,7 +263,16 @@ export class ProjectHarnessService {
         manifestVersion: manifest?.schemaVersion ?? 1,
         resourceCounts: counts,
         reconciliation: sync
-          ? { created: [], updated: [], archived: [], conflicts: [], pendingReview: [], rejected: [], pendingLocalChanges: sync.pendingLocalChanges, pendingFilesystemChanges: sync.pendingFilesystemChanges }
+          ? {
+              created: [],
+              updated: [],
+              archived: [],
+              conflicts: [],
+              pendingReview: [],
+              rejected: [],
+              pendingLocalChanges: sync.pendingLocalChanges,
+              pendingFilesystemChanges: sync.pendingFilesystemChanges,
+            }
           : null,
         portable: { migrationState: portable.migrationState, root: portable.root, sync },
       };
@@ -297,11 +321,7 @@ export class ProjectHarnessService {
       if (!this.portableHistoryImport || !this.portableConfigurationReconciliation || !this.portableManifests)
         throw new ConflictException('Portable reconciliation services are unavailable');
       const snapshot = await this.snapshots.execute(projectId);
-      const configuration = await this.portableConfigurationReconciliation.reconcile(
-        portable.root,
-        snapshot,
-        await this.portableManifests.read(portable.root),
-      );
+      const configuration = await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, await this.portableManifests.read(portable.root));
       if (configuration.changedSnapshot) {
         if (!this.applySnapshot) throw new ConflictException('Portable configuration importer is unavailable');
         await this.applySnapshot.execute(projectId, configuration.snapshot, { reviewedHarness: false });

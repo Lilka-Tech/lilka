@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
-export const GuideKindSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
+export const GuideKindSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  .max(100);
 export const GuideSourceTypeSchema = z.enum(['workspace-file', 'managed']);
 export const GuideLoadingSchema = z.enum(['always', 'on-match', 'on-demand']);
 export const GuideAudienceSchema = z.enum(['all-project-agents', 'selected-agents']);

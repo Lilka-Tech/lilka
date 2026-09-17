@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-17T19:03:09.834Z",
-  "totalFiles": 1137,
-  "totalBatches": 1061,
+  "generatedAt": "2026-09-17T19:40:57.325Z",
+  "totalFiles": 1136,
+  "totalBatches": 1060,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -11259,18 +11259,6 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/tools/outbound/tools/lilka/improvement.tools.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/unit/server/lilka/modules/tools/outbound/tools/lilka/memory-uninitialized-read.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/unit/server/lilka/modules/tools/outbound/tools/lilka/memory-uninitialized-read.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/unit/server/lilka/modules/tools/outbound/tools/lilka/memory-uninitialized-read.test.ts"
       ]
     },
     {

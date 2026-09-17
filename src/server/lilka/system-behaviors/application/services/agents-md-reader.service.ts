@@ -19,9 +19,7 @@ export class AgentsMdReaderService {
     const fallback = payload.cwd?.trim();
     if (!project && !fallback) return '';
     try {
-      const location = await this.roots.resolveForProject(
-        project ?? { localFolderPath: fallback ?? null, harnessRepositoryPath: null },
-      );
+      const location = await this.roots.resolveForProject(project ?? { localFolderPath: fallback ?? null, harnessRepositoryPath: null });
       const content = (await this.filesystem.readText(location.root, 'agents.md')).trim();
       return content ? `# ${location.mode === 'dedicated' ? 'Harness repository' : '.agents'}/agents.md\n\n${content}` : '';
     } catch {

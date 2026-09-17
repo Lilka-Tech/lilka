@@ -433,13 +433,35 @@ function AgencyTaskCreateFormContent({
                 aria-checked={isolatedWorkspace}
                 disabled={controlsDisabled}
                 onClick={() => setIsolatedWorkspace((value) => !value)}
-                style={{ height: 28, display: 'flex', alignItems: 'center', gap: 7, padding: '0 8px', border: `1px solid ${isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-border)'}`, borderRadius: 6, background: isolatedWorkspace ? 'var(--lk-accent-soft)' : 'transparent', color: isolatedWorkspace ? 'var(--lk-fg)' : 'var(--lk-fg-3)', cursor: controlsDisabled ? 'not-allowed' : 'pointer', fontSize: 11, fontWeight: 650 }}
+                style={{
+                  height: 28,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
+                  padding: '0 8px',
+                  border: `1px solid ${isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                  borderRadius: 6,
+                  background: isolatedWorkspace ? 'var(--lk-accent-soft)' : 'transparent',
+                  color: isolatedWorkspace ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
+                  cursor: controlsDisabled ? 'not-allowed' : 'pointer',
+                  fontSize: 11,
+                  fontWeight: 650,
+                }}
               >
                 <Icon name="Git" size="sm" style={{ width: 13, height: 13 }} />
                 <span>{uiText('components.separate.worktree.25fb9a')}</span>
                 <span
                   aria-hidden
-                  style={{ width: 24, height: 14, padding: 2, borderRadius: 999, boxSizing: 'border-box', background: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-bg-4)', display: 'flex', justifyContent: isolatedWorkspace ? 'flex-end' : 'flex-start' }}
+                  style={{
+                    width: 24,
+                    height: 14,
+                    padding: 2,
+                    borderRadius: 999,
+                    boxSizing: 'border-box',
+                    background: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-bg-4)',
+                    display: 'flex',
+                    justifyContent: isolatedWorkspace ? 'flex-end' : 'flex-start',
+                  }}
                 >
                   <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'white' }} />
                 </span>
@@ -464,7 +486,11 @@ function AgencyTaskCreateFormContent({
                       onChange={(event) => setWorkspacePaths((current) => ({ ...current, [repository.repositoryPath]: `__new__:${event.target.value}` }))}
                       style={{ height: 28, minHeight: 28, minWidth: 110, maxWidth: 150, paddingBlock: 0, fontSize: 11 }}
                     >
-                      {repository.branches.map((branch) => <option key={branch} value={branch}>{branch}</option>)}
+                      {repository.branches.map((branch) => (
+                        <option key={branch} value={branch}>
+                          {branch}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 ))
@@ -475,32 +501,51 @@ function AgencyTaskCreateFormContent({
               type="button"
               aria-expanded={taskAdvancedOpen}
               onClick={() => setTaskAdvancedOpen((value) => !value)}
-              style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 6, padding: '2px 0', border: 0, background: 'transparent', color: 'var(--lk-fg-2)', cursor: 'pointer', font: 'inherit', fontWeight: 650, textAlign: 'left' }}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '2px 0',
+                border: 0,
+                background: 'transparent',
+                color: 'var(--lk-fg-2)',
+                cursor: 'pointer',
+                font: 'inherit',
+                fontWeight: 650,
+                textAlign: 'left',
+              }}
             >
-              <Icon name="Chev" size="sm" style={{ width: 14, height: 14, transform: taskAdvancedOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 140ms ease' }} />
+              <Icon
+                name="Chev"
+                size="sm"
+                style={{ width: 14, height: 14, transform: taskAdvancedOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 140ms ease' }}
+              />
               <span>{uiText('task-workflow.advanced.options.short')}</span>
             </button>
-            {taskAdvancedOpen ? <div style={{ paddingTop: 9 }}>
-              <AdvancedTaskOptions
-                formId={formId}
-                startMode={startMode}
-                setStartMode={setStartMode}
-                dependsOnTaskId={dependsOnTaskId}
-                setDependsOnTaskId={setDependsOnTaskId}
-                targetStepId={targetStepId}
-                setTargetStepId={setTargetStepId}
-                startStepId={startStepId}
-                setStartStepId={setStartStepId}
-                controlsDisabled={controlsDisabled}
-                dependencyOptions={dependencyOptions}
-                steps={steps}
-                agencyName={agencyName || uiText('components.agency.0a20ba')}
-                dependencyHelpId={dependencyHelpId}
-                targetStepHelpId={targetStepHelpId}
-                initialStepHelpId={initialStepHelpId}
-                compact
-              />
-            </div> : null}
+            {taskAdvancedOpen ? (
+              <div style={{ paddingTop: 9 }}>
+                <AdvancedTaskOptions
+                  formId={formId}
+                  startMode={startMode}
+                  setStartMode={setStartMode}
+                  dependsOnTaskId={dependsOnTaskId}
+                  setDependsOnTaskId={setDependsOnTaskId}
+                  targetStepId={targetStepId}
+                  setTargetStepId={setTargetStepId}
+                  startStepId={startStepId}
+                  setStartStepId={setStartStepId}
+                  controlsDisabled={controlsDisabled}
+                  dependencyOptions={dependencyOptions}
+                  steps={steps}
+                  agencyName={agencyName || uiText('components.agency.0a20ba')}
+                  dependencyHelpId={dependencyHelpId}
+                  targetStepHelpId={targetStepHelpId}
+                  initialStepHelpId={initialStepHelpId}
+                  compact
+                />
+              </div>
+            ) : null}
           </div>
         </section>
       ) : isInlineDock ? (
@@ -603,7 +648,18 @@ function AgencyTaskCreateFormContent({
             aria-checked={isolatedWorkspace}
             disabled={controlsDisabled}
             onClick={() => setIsolatedWorkspace((value) => !value)}
-            style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: 0, border: 0, background: 'transparent', color: 'inherit', textAlign: 'left', cursor: controlsDisabled ? 'not-allowed' : 'pointer' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              width: '100%',
+              padding: 0,
+              border: 0,
+              background: 'transparent',
+              color: 'inherit',
+              textAlign: 'left',
+              cursor: controlsDisabled ? 'not-allowed' : 'pointer',
+            }}
           >
             <Icon name="Git" size="sm" style={{ color: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -616,7 +672,17 @@ function AgencyTaskCreateFormContent({
             </span>
             <span
               aria-hidden
-              style={{ width: 30, height: 18, padding: 2, borderRadius: 999, boxSizing: 'border-box', background: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-bg-4)', display: 'flex', justifyContent: isolatedWorkspace ? 'flex-end' : 'flex-start', flexShrink: 0 }}
+              style={{
+                width: 30,
+                height: 18,
+                padding: 2,
+                borderRadius: 999,
+                boxSizing: 'border-box',
+                background: isolatedWorkspace ? 'var(--lk-accent)' : 'var(--lk-bg-4)',
+                display: 'flex',
+                justifyContent: isolatedWorkspace ? 'flex-end' : 'flex-start',
+                flexShrink: 0,
+              }}
             >
               <span style={{ width: 14, height: 14, borderRadius: '50%', background: 'white', boxShadow: '0 1px 2px rgba(0,0,0,.35)' }} />
             </span>

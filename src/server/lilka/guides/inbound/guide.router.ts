@@ -12,22 +12,29 @@ import {
   GuideMutationResultSchema,
   GuideProjectInputSchema,
   GuideResponseSchema,
-  GuideUnbindInputSchema,
-  type GuideUpdateInput,
-  GuideUpdateSchema,
   GuideTypeCreateSchema,
   GuideTypeDeleteSchema,
   GuideTypeListSchema,
   GuideTypeRenameSchema,
+  GuideUnbindInputSchema,
+  type GuideUpdateInput,
+  GuideUpdateSchema,
 } from './guide.schemas';
 
 @Router()
 export class GuideRouter {
-  constructor(private readonly guides: GuideService, private readonly guideTypes: GuideTypeService) {}
+  constructor(
+    private readonly guides: GuideService,
+    private readonly guideTypes: GuideTypeService,
+  ) {}
 
   @Query({ input: GuideProjectInputSchema, output: GuideTypeListSchema })
   async listGuideTypes(@Input() input: { projectId: string }) {
-    return (await this.guideTypes.list(input.projectId)).map((type) => ({ ...type, createdAt: type.createdAt.toISOString(), updatedAt: type.updatedAt.toISOString() }));
+    return (await this.guideTypes.list(input.projectId)).map((type) => ({
+      ...type,
+      createdAt: type.createdAt.toISOString(),
+      updatedAt: type.updatedAt.toISOString(),
+    }));
   }
 
   @Mutation({ input: GuideTypeCreateSchema, output: GuideTypeListSchema.element })

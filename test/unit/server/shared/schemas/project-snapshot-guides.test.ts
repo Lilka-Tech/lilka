@@ -12,7 +12,7 @@ describe('project snapshot Guides', () => {
       sourceType: 'workspace-file',
       sourcePath: 'docs/release.md',
       content: '# Release safely',
-      loading: 'required-on-match',
+      loading: 'on-match',
       matchers: { intents: ['deploy'], paths: ['infra/**'], tools: ['release_service'] },
       isPublic: true,
       contentHash: 'abc123',
