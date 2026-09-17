@@ -87,7 +87,7 @@ export function projectInstructionsInstructionBlock(content: string): Instructio
   return {
     source: 'project-instructions',
     content: [
-      'Project instructions loaded by Lilka from the active workspace AGENTS.md.',
+      'Project instructions loaded by Lilka from the active portable root agents.md.',
       'Follow these instructions for work in this project. More specific instructions override broader ones.',
       trimmed,
     ].join('\n'),

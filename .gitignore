@@ -31,6 +31,8 @@ test/e2e/lilka/agency/.server-url
 docs/
 !docs/
 docs/*
+!docs/sdd/
+!docs/sdd/*.md
 !docs/agent-guides/
 docs/agent-guides/*
 !docs/agent-guides/lilka-execution-workflows.md

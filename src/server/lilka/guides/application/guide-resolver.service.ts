@@ -17,16 +17,17 @@ export class GuideResolverService {
   async resolve(input: GuideResolutionInput): Promise<ResolvedGuideContext> {
     const guides = (await this.service.list(input.projectId)).filter((guide) => guide.isActive);
     const agentBindings = input.agentId ? await this.bindings.find({ where: { agentId: input.agentId } }) : [];
-    const bindingByGuide = new Map(agentBindings.map((binding) => [binding.guideId, binding.mode]));
+    const bindingByGuide = new Map(agentBindings.map((binding) => [binding.guideId, binding.alwaysLoadForAgent]));
     const injected: ResolvedGuide[] = [];
     const discoverable: Array<Omit<ResolvedGuide, 'content'>> = [];
     const failures: ResolvedGuideContext['failures'] = [];
     const prompt = (input.prompt ?? '').toLocaleLowerCase();
     for (const guide of guides) {
       const binding = bindingByGuide.get(guide.id);
-      if (!guide.isPublic && !binding) continue;
+      const audience = guide.audience ?? (guide.isPublic ? 'all-project-agents' : 'selected-agents');
+      if (audience === 'selected-agents' && binding === undefined) continue;
       const reasons = this.matchReasons(guide.matchers ?? {}, prompt, input.paths ?? [], input.tools ?? []);
-      const required = guide.loading === 'always' || binding === 'required' || (guide.loading === 'required-on-match' && reasons.length > 0);
+      const required = guide.loading === 'always' || binding === true || (guide.loading === 'on-match' && reasons.length > 0);
       const manifest: Omit<ResolvedGuide, 'content'> = {
         id: guide.id,
         name: guide.name,

@@ -8,13 +8,13 @@ import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPi
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
-import { t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
 import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { SessionContextSection } from '@/client/lilka/features/projects/harness/sections/SessionContextSection';
+import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
+import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
+import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -186,8 +186,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   }, [project]);
 
   useEffect(() => {
+    if (!project?.id) return;
     resetUpdateMutation();
-  }, [project?.id, resetUpdateMutation]);
+  }, [project, resetUpdateMutation]);
 
   const deleteMutation = trpc.projectRouter.deleteProject.useMutation({
     onSuccess: async () => {
@@ -202,6 +203,18 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     { id: projectId },
     { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
   );
+  const requiresPortableMigration =
+    harnessStatus.data?.portable?.migrationState === 'required' || harnessStatus.data?.portable?.migrationState === 'incomplete';
+  const portableMigrationPreview = trpc.harnessRouter.previewPortableMigration.useQuery(
+    { projectId },
+    { enabled: Boolean(projectId && requiresPortableMigration) },
+  );
+  const executePortableMigration = trpc.harnessRouter.executePortableMigration.useMutation({
+    onSuccess: async () => {
+      await harnessStatus.refetch();
+      refetch();
+    },
+  });
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
   const setSharing = trpc.harnessRouter.setSharing.useMutation({
@@ -234,6 +247,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   }, [project?.harnessRepositoryPath]);
 
   useEffect(() => {
+    if (!projectId) return;
     ensureSharingAttemptedRef.current = null;
   }, [projectId]);
 
@@ -244,16 +258,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     if (ensureSharingAttemptedRef.current === projectId || isEnsureSharingPending) return;
     ensureSharingAttemptedRef.current = projectId;
     ensureSharingFromDiskMutate({ projectId });
-  }, [
-    projectId,
-    project?.localFolderPath,
-    project?.harnessRepositoryPath,
-    project?.harnessSharingEnabled,
-    project?.harnessAdoptionStatus,
-    project?.workspaceKind,
-    isEnsureSharingPending,
-    ensureSharingFromDiskMutate,
-  ]);
+  }, [projectId, project, isEnsureSharingPending, ensureSharingFromDiskMutate]);
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
@@ -318,7 +323,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         saveTimerRef.current = null;
       }
     };
-  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext]);
+  }, [isDirty, flushSave]);
 
   useEffect(() => {
     return () => {
@@ -340,13 +345,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
   const headerActions = useMemo(
     () => (
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={flushSave}
-        disabled={saveStatus !== 'dirty' && saveStatus !== 'error'}
-        style={{ height: 28, fontSize: 11 }}
-      >
+      <Button variant="ghost" size="sm" onClick={flushSave} disabled={saveStatus !== 'dirty' && saveStatus !== 'error'} style={{ height: 28, fontSize: 11 }}>
         <Icon name="Check" size="sm" />
         {saveLabel}
       </Button>
@@ -487,13 +486,47 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
       {!isHomeProject && (
         <div style={harnessGitCardStyle}>
+          {requiresPortableMigration ? (
+            <InlineStatus tone={portableMigrationPreview.data?.canMigrate === false ? 'error' : 'warning'} compact>
+              <div style={{ display: 'grid', gap: 8 }}>
+                <span>{uiText('projects.portable.migration.required.83a0c2')}</span>
+                {portableMigrationPreview.data ? (
+                  <span>
+                    <code>{portableMigrationPreview.data.sourceRoot}</code> → <code>{portableMigrationPreview.data.destinationRoot}</code>
+                    {' · '}
+                    {portableMigrationPreview.data.files} {uiText('projects.portable.migration.files.83a0c3')}
+                  </span>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="accent"
+                  style={compactButtonStyle}
+                  disabled={!portableMigrationPreview.data?.canMigrate || executePortableMigration.isPending}
+                  onClick={() => executePortableMigration.mutate({ projectId })}
+                >
+                  {executePortableMigration.isPending
+                    ? uiText('projects.portable.migration.running.83a0c4')
+                    : uiText('projects.portable.migration.action.83a0c5')}
+                </Button>
+                {executePortableMigration.error ? <span role="alert">{executePortableMigration.error.message}</span> : null}
+              </div>
+            </InlineStatus>
+          ) : null}
           <Toggle
             on={project.harnessSharingEnabled}
-            disabled={setSharing.isPending || ensureSharingFromDisk.isPending}
+            disabled={requiresPortableMigration || setSharing.isPending || ensureSharingFromDisk.isPending}
             onChange={(enabled) => setSharing.mutate({ projectId, enabled })}
-            label={uiText('projects.share.this.project.s.harness.b0df47')}
+            label={
+              harnessStatus.data?.harnessMode === 'dedicated'
+                ? uiText('projects.synchronize.harness.repository.83a0c1')
+                : uiText('projects.share.this.project.s.harness.b0df47')
+            }
             helpText={uiText('projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc')}
-            ariaLabel={uiText('projects.share.this.project.s.harness.b0df47')}
+            ariaLabel={
+              harnessStatus.data?.harnessMode === 'dedicated'
+                ? uiText('projects.synchronize.harness.repository.83a0c1')
+                : uiText('projects.share.this.project.s.harness.b0df47')
+            }
           />
 
           {ensureSharingFromDisk.isPending ? <InlineStatus compact>{uiText('components.validating.a82d53')}</InlineStatus> : null}
@@ -574,9 +607,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                       variant="accent"
                       style={compactButtonStyle}
                       disabled={
-                        project.harnessSharingEnabled ||
-                        setHarnessRepository.isPending ||
-                        harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
+                        project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
                       }
                       onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() })}
                     >
@@ -627,10 +658,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               helpText={uiText('projects.inject.memory.context.help.a1c035')}
               onChange={setInjectMemoryContext}
             />
-            <BehaviorAgencyRunningIndicator
-              agencyId={memoryExtractionAgencyId}
-              label={uiText('projects.memory.extraction.running.label.a1c038')}
-            />
+            <BehaviorAgencyRunningIndicator agencyId={memoryExtractionAgencyId} label={uiText('projects.memory.extraction.running.label.a1c038')} />
           </div>
           <SessionContextSection projectId={projectId} />
         </div>

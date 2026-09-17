@@ -21,7 +21,7 @@ async function fixture() {
   return {
     root,
     outside,
-    service: new GuideService(repository as never, revisions as never, repository as never, projects as never, repository as never),
+    service: new GuideService(repository as never, revisions as never, repository as never, projects as never, repository as never, {} as never),
   };
 }
 
@@ -54,7 +54,7 @@ describe('GuideService workspace boundaries', () => {
     await expect(service.create(workspaceGuide('linked.md'))).rejects.toThrow('Guide file escapes the project workspace');
   });
 
-  it('rejects required-on-match guides without a deterministic matcher', async () => {
+  it('rejects on-match guides without a deterministic matcher', async () => {
     const { service } = await fixture();
     await expect(
       service.create({
@@ -62,7 +62,7 @@ describe('GuideService workspace boundaries', () => {
         sourceType: 'managed',
         sourcePath: null,
         managedContent: '# Managed',
-        loading: 'required-on-match',
+        loading: 'on-match',
         matchers: { intents: [], paths: [], tools: [] },
       }),
     ).rejects.toThrow('need at least one intent');
@@ -76,7 +76,7 @@ describe('GuideService workspace boundaries', () => {
         sourceType: 'managed',
         sourcePath: null,
         managedContent: '# Managed',
-        loading: 'required-on-match',
+        loading: 'on-match',
         matchers: { intents: [], paths: ['../outside/**'], tools: [] },
       }),
     ).rejects.toThrow('must stay relative');

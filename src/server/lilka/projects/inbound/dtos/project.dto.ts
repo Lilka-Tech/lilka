@@ -198,8 +198,49 @@ export const HarnessStatusResponseSchema = z.object({
   manifestVersion: z.number().int().positive().optional(),
   resourceCounts: z.record(z.string(), z.number().int().nonnegative()).optional(),
   reconciliation: HarnessReconciliationResultSchema.nullable(),
+  portable: z
+    .object({
+      migrationState: z.enum(['not-required', 'required', 'incomplete', 'migrated']),
+      root: z.string(),
+      sync: z
+        .object({
+          enabled: z.boolean(),
+          mode: z.enum(['workspace', 'dedicated']),
+          root: z.string(),
+          migrationState: z.enum(['not-required', 'required', 'incomplete', 'migrated']),
+          lastReconciledAt: z.string().nullable(),
+          pendingLocalChanges: z.number().int().nonnegative(),
+          pendingFilesystemChanges: z.number().int().nonnegative(),
+          conflicts: z.number().int().nonnegative(),
+          error: z.string().nullable(),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 export const InitializeHarnessInputSchema = z.object({ projectId: z.uuid() });
+export const PortableMigrationPreviewSchema = z.object({
+  mode: z.enum(['workspace', 'dedicated']),
+  sourceRoot: z.string(),
+  destinationRoot: z.string(),
+  mappings: z.array(
+    z.object({
+      source: z.string(),
+      destination: z.string(),
+      redacted: z.boolean().optional(),
+      ignored: z.boolean().optional(),
+      reason: z.string().optional(),
+    }),
+  ),
+  files: z.number().int().nonnegative(),
+  bytes: z.number().int().nonnegative(),
+  conflicts: z.array(z.string()),
+  unsafe: z.array(z.string()),
+  ignoredInstructions: z.array(z.string()),
+  canMigrate: z.boolean(),
+});
+export const PreviewPortableMigrationInputSchema = InitializeHarnessInputSchema;
+export const ExecutePortableMigrationInputSchema = InitializeHarnessInputSchema;
 export const ReconcileHarnessInputSchema = InitializeHarnessInputSchema.extend({ acpBindings: AcpBindingSelectionSchema.optional() });
 export const SetHarnessSharingInputSchema = z.object({ projectId: z.uuid(), enabled: z.boolean() });
 export const SetHarnessSharingResponseSchema = z.object({

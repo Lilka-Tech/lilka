@@ -60,3 +60,27 @@ export function findSectionByPath(path: string): HarnessSectionDef | undefined {
 export function getCategoryForSection(sectionId: string): HarnessCategory | undefined {
   return HARNESS_SECTIONS.find((s) => s.id === sectionId)?.category;
 }
+
+/**
+ * Resolve the active harness category from a pathname. Shared by the titlebar
+ * category switcher and the harness shells so both agree on which segment is
+ * active. Falls back to `resources`.
+ */
+export function resolveHarnessCategoryFromPath(pathname: string): HarnessCategory {
+  const pathAfterHarness = pathname.split('/harness/')[1] ?? 'resources/agents';
+  if (pathAfterHarness.startsWith('workshop')) return 'workshop';
+  if (pathAfterHarness.startsWith('settings/')) return 'settings';
+  const section = HARNESS_SECTIONS.find((s) => s.path === pathAfterHarness);
+  return section?.category ?? 'resources';
+}
+
+/**
+ * Build the canonical harness route for a category. Workshop opens on its agents
+ * tab; resources/settings open on their first section.
+ */
+export function harnessCategoryTarget(projectId: string, category: HarnessCategory): string {
+  const base = `/projects/${projectId}/harness`;
+  if (category === 'workshop') return `${base}/workshop/agents`;
+  const firstSection = getSectionsForCategory(category)[0];
+  return firstSection ? `${base}/${firstSection.path}` : `${base}/resources/agents`;
+}

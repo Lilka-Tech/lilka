@@ -5,13 +5,15 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { AgentGuideBindingEntity } from '../domain/entities/agent-guide-binding.entity';
 import { GuideEntity } from '../domain/entities/guide.entity';
 import { GuideRevisionEntity } from '../domain/entities/guide-revision.entity';
 import type { GuideCreateInput, GuideUpdateInput } from '../inbound/guide.schemas';
 
-const AGENTS_NAME = 'AGENTS.md';
+const AGENTS_NAME = 'agents.md';
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
 @Injectable()
@@ -22,6 +24,8 @@ export class GuideService {
     @InjectRepository(AgentGuideBindingEntity) private readonly bindings: Repository<AgentGuideBindingEntity>,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
     @InjectRepository(AgentEntity) private readonly agents: Repository<AgentEntity>,
+    private readonly portableRoots: PortableRootResolver,
+    private readonly portableFilesystem: PortableFilesystem,
   ) {}
 
   async list(projectId: string): Promise<GuideEntity[]> {
@@ -30,7 +34,7 @@ export class GuideService {
     for (const guide of guides) {
       if (guide.sourceType !== 'workspace-file') continue;
       try {
-        const nextHash = hash((await this.readWorkspaceFile(projectId, guide.sourcePath ?? '')).content);
+        const nextHash = hash(await this.content(guide));
         if (nextHash !== guide.contentHash) {
           guide.contentHash = nextHash;
           guide.version += 1;
@@ -46,7 +50,10 @@ export class GuideService {
 
   async listAccessible(projectId: string, agentId?: string | null): Promise<GuideEntity[]> {
     const guides = await this.list(projectId);
-    return guides.filter((guide) => guide.isPublic || Boolean(agentId && guide.bindings?.some((binding) => binding.agentId === agentId)));
+    return guides.filter(
+      (guide) => (guide.audience ?? (guide.isPublic ? 'all-project-agents' : 'selected-agents')) === 'all-project-agents' ||
+        Boolean(agentId && guide.bindings?.some((binding) => binding.agentId === agentId)),
+    );
   }
 
   async create(input: GuideCreateInput): Promise<GuideEntity> {
@@ -91,13 +98,17 @@ export class GuideService {
     await this.guides.remove(guide);
   }
 
-  async bind(projectId: string, guideId: string, agentId: string, mode: 'available' | 'required'): Promise<void> {
+  async bind(projectId: string, guideId: string, agentId: string, alwaysLoadForAgent: boolean): Promise<void> {
     const guide = await this.owned(guideId, projectId);
     const agent = await this.agents.findOne({ where: { id: agentId as never } });
     if (!agent || agent.scopeProjectId !== projectId) throw new NotFoundException('Agent not found in active project');
     const existing = await this.bindings.findOne({ where: { guideId, agentId } });
-    if (existing?.mode === mode) return;
-    await this.bindings.save(existing ? { ...existing, mode } : this.bindings.create({ guideId, agentId, mode }));
+    if (existing?.alwaysLoadForAgent === alwaysLoadForAgent) return;
+    await this.bindings.save(
+      existing
+        ? { ...existing, alwaysLoadForAgent, mode: alwaysLoadForAgent ? 'required' : 'available' }
+        : this.bindings.create({ guideId, agentId, alwaysLoadForAgent, mode: alwaysLoadForAgent ? 'required' : 'available' }),
+    );
     await this.recordBehaviorChange(guide);
   }
 
@@ -109,6 +120,7 @@ export class GuideService {
 
   async content(guide: GuideEntity): Promise<string> {
     if (guide.sourceType === 'managed') return guide.managedContent?.trim() ?? '';
+    if (guide.kind === 'project-instructions') return (await this.readPortableInstructions(await this.project(guide.projectId))).content.trim();
     return (await this.readWorkspaceFile(guide.projectId, guide.sourcePath ?? '')).content.trim();
   }
 
@@ -120,10 +132,10 @@ export class GuideService {
   async ensureAgentsGuide(projectId: string): Promise<GuideEntity | null> {
     const project = await this.project(projectId);
     if (!project.localFolderPath) return null;
-    const existing = await this.guides.findOne({ where: { projectId, name: AGENTS_NAME } });
+    const existing = await this.guides.findOne({ where: { projectId, kind: 'project-instructions' } });
     let content: string;
     try {
-      content = (await this.readWorkspaceFile(projectId, AGENTS_NAME)).content;
+      content = (await this.readPortableInstructions(project)).content;
     } catch {
       return existing;
     }
@@ -132,6 +144,7 @@ export class GuideService {
       if (existing.contentHash !== contentHash) {
         const saved = await this.guides.save({
           ...existing,
+          name: AGENTS_NAME,
           description: 'Mandatory project instructions discovered from the active workspace.',
           kind: 'project-instructions',
           sourceType: 'workspace-file',
@@ -139,6 +152,7 @@ export class GuideService {
           managedContent: null,
           loading: 'always',
           isPublic: true,
+          audience: 'all-project-agents',
           isActive: true,
           isProtected: true,
           contentHash,
@@ -150,6 +164,7 @@ export class GuideService {
       if (!existing.isProtected || existing.sourceType !== 'workspace-file') {
         return this.guides.save({
           ...existing,
+          name: AGENTS_NAME,
           description: 'Mandatory project instructions discovered from the active workspace.',
           kind: 'project-instructions',
           sourceType: 'workspace-file',
@@ -157,6 +172,7 @@ export class GuideService {
           managedContent: null,
           loading: 'always',
           isPublic: true,
+          audience: 'all-project-agents',
           isActive: true,
           isProtected: true,
         });
@@ -175,6 +191,7 @@ export class GuideService {
         loading: 'always',
         matchers: {},
         isPublic: true,
+        audience: 'all-project-agents',
         isActive: true,
         isProtected: true,
         contentHash,
@@ -191,7 +208,7 @@ export class GuideService {
   }
 
   private assertMatchers(input: { loading?: string; matchers?: { intents?: string[]; paths?: string[]; tools?: string[] } | null }) {
-    if (input.loading !== 'required-on-match') return;
+    if (input.loading !== 'on-match') return;
     const matchers = input.matchers;
     if (![...(matchers?.intents ?? []), ...(matchers?.paths ?? []), ...(matchers?.tools ?? [])].some((value) => value.trim())) {
       throw new BadRequestException('Required-on-match guides need at least one intent, path glob, or tool matcher');
@@ -211,6 +228,7 @@ export class GuideService {
       loading: guide.loading,
       matchers: guide.matchers,
       isPublic: guide.isPublic,
+      audience: guide.audience,
       isActive: guide.isActive,
     });
   }
@@ -248,6 +266,12 @@ export class GuideService {
     return { content: await readFile(actual, 'utf8'), absolutePath: actual };
   }
 
+  private async readPortableInstructions(project: ProjectEntity): Promise<{ content: string; absolutePath: string }> {
+    const portable = await this.portableRoots.resolveForProject(project);
+    const absolutePath = resolve(portable.root, AGENTS_NAME);
+    return { content: await this.portableFilesystem.readText(portable.root, AGENTS_NAME), absolutePath };
+  }
+
   private async recordRevision(guide: GuideEntity): Promise<void> {
     const existing = await this.revisions.findOne({ where: { guideId: guide.id, version: guide.version } });
     if (!existing) {
@@ -267,7 +291,8 @@ export class GuideService {
             matchers: guide.matchers,
             isPublic: guide.isPublic,
             isActive: guide.isActive,
-            bindings: (guide.bindings ?? []).map(({ agentId, mode }) => ({ agentId, mode })),
+            audience: guide.audience,
+            bindings: (guide.bindings ?? []).map(({ agentId, mode, alwaysLoadForAgent }) => ({ agentId, mode, alwaysLoadForAgent })),
           },
         }),
       );

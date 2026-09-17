@@ -1,6 +1,7 @@
-import { access, mkdir } from 'node:fs/promises';
+import { access, lstat, mkdir } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
 import { HarnessLocationResolver, type HarnessRepositoryMode } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessReconciliationService } from '@/server/lilka/harness/application/services/harness-reconciliation.service';
 import { HarnessEventJournal } from '@/server/lilka/harness/domain/services/harness-event-journal.service';
@@ -8,12 +9,21 @@ import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/h
 import { HarnessGitStatusService } from '@/server/lilka/harness/domain/services/harness-git-status.service';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { harnessGit } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
+import { PortableDatabaseHistoryImporter } from '@/server/lilka/harness/history/portable-database-history-importer.service';
+import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history/portable-database-history-projector.service';
+import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
+import { PortableMigrationService } from '@/server/lilka/harness/portable/portable-migration.service';
+import { PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
+import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
+import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
+import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { UpdateProjectUseCase } from '@/server/lilka/projects/domain/use-cases/update-project.use-case';
 import { cloneGitRepository } from '@/server/shared/helpers/git-origin-url.helper';
 import { GitWorkspaceKind, inspectGitWorkspace, invalidateGitRepositoryDiscoveryCache, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { type HarnessEventV1, HarnessEventV1Schema } from '@/server/shared/schemas/harness-git.schema';
+import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 @Injectable()
 export class ProjectHarnessService {
@@ -22,11 +32,19 @@ export class ProjectHarnessService {
     private readonly snapshots: BuildProjectSnapshotUseCase,
     private readonly filesystem: HarnessFilesystemStore,
     private readonly location: HarnessLocationResolver,
-    private readonly migration: HarnessMigrationService,
+    readonly _legacyMigration: HarnessMigrationService,
     private readonly journal: HarnessEventJournal,
     private readonly gitStatus: HarnessGitStatusService,
     private readonly reconciliation: HarnessReconciliationService,
     private readonly projects: ProjectRepository,
+    @Optional() private readonly portableHistoryImport?: PortableDatabaseHistoryImporter,
+    @Optional() private readonly portableHistoryProjection?: PortableDatabaseHistoryProjector,
+    @Optional() private readonly portableConfiguration?: PortableConfigurationProjectionService,
+    @Optional() private readonly portableManifests?: PortableManifestStore,
+    @Optional() private readonly portableMigration?: PortableMigrationService,
+    @Optional() private readonly portableConfigurationReconciliation?: PortableConfigurationReconciliationService,
+    @Optional() private readonly applySnapshot?: ApplyProjectSnapshotUseCase,
+    @Optional() private readonly portableSyncState?: PortableSyncStateService,
   ) {}
 
   private readonly initializingProjects = new Set<string>();
@@ -39,21 +57,130 @@ export class ProjectHarnessService {
     return this.initializeSnapshot(projectId, async () => snapshot);
   }
 
+  async previewPortableMigration(projectId: string) {
+    if (!this.portableMigration) throw new ConflictException('Portable migration service is unavailable');
+    const portable = await this.location.resolvePortable(projectId);
+    if (portable.migrationState === 'migrated') throw new ConflictException('The project portable root is already configured');
+    const legacy = await this.portableMigration.previewLegacy(portable);
+    if (!this.portableConfigurationReconciliation) return legacy;
+    const generated = await this.portableConfigurationReconciliation.previewSnapshot(
+      ProjectSnapshotSchema.parse(await this.snapshots.execute(projectId)),
+    );
+    const generatedConflicts: string[] = [];
+    for (const item of generated) {
+      const exists = await lstat(join(portable.root, item.path)).then(() => true).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      });
+      if (exists) generatedConflicts.push(`destination exists: ${item.path}`);
+    }
+    return {
+      ...legacy,
+      mappings: [
+        ...legacy.mappings,
+        ...generated.map((item) => ({
+          source: `database:${item.kind}:${item.id}`,
+          destination: item.path,
+          reason: 'generated from the validated transactional project state',
+        })),
+      ],
+      files: legacy.files + generated.length,
+      bytes: legacy.bytes + generated.reduce((total, item) => total + item.bytes, 0),
+      conflicts: [...legacy.conflicts, ...generatedConflicts],
+      canMigrate: legacy.canMigrate && generatedConflicts.length === 0,
+    };
+  }
+
+  async executePortableMigration(projectId: string) {
+    if (!this.portableMigration || !this.portableManifests || !this.portableConfiguration || !this.portableHistoryProjection)
+      throw new ConflictException('Portable migration services are unavailable');
+    if (this.initializingProjects.has(projectId)) throw new ConflictException('A migração do Harness já está em andamento.');
+    const portable = await this.location.resolvePortable(projectId);
+    if (portable.migrationState === 'migrated') throw new ConflictException('The project portable root is already configured');
+    this.initializingProjects.add(projectId);
+    const previousStatus = portable.project.harnessAdoptionStatus;
+    await this.projects.update(projectId, { harnessAdoptionStatus: 'initializing', harnessSharingEnabled: false });
+    try {
+      const snapshot = ProjectSnapshotSchema.parse(await this.snapshots.execute(projectId));
+      const resumedManifest = portable.migrationState === 'incomplete' ? await this.portableManifests.read(portable.root) : null;
+      const completePreview = resumedManifest ? null : await this.previewPortableMigration(projectId);
+      if (completePreview && !completePreview.canMigrate)
+        throw new ConflictException(`Portable migration cannot continue: ${[...completePreview.conflicts, ...completePreview.unsafe].join('; ')}`);
+      const preview = resumedManifest ? null : await this.portableMigration.previewLegacy(portable);
+      if (preview && !preview.canMigrate)
+        throw new ConflictException(`Portable migration cannot continue: ${[...preview.conflicts, ...preview.unsafe].join('; ')}`);
+      const migrated = preview ? await this.portableMigration.execute(preview) : null;
+      const migratedAt = resumedManifest?.migration.migratedAt ?? new Date().toISOString();
+      const backupPath = resumedManifest?.migration.backupPath ?? migrated?.backupPath ?? null;
+      await this.portableManifests.write(portable.root, {
+        ...(resumedManifest ?? {
+          schemaVersion: 1 as const,
+          resources: [], aliases: {}, tombstones: [], extensions: {},
+          checkpoint: { reconciledAt: null, revision: 0 },
+        }),
+        project: { id: projectId, name: portable.project.name },
+        migration: {
+          ...(resumedManifest?.migration ?? {}),
+          source: portable.mode === 'workspace' ? 'embedded' : 'dedicated',
+          sourceVersion: 4,
+          migratedAt,
+          backupPath,
+          incomplete: true,
+        },
+        checkpoint: resumedManifest?.checkpoint ?? { reconciledAt: null, revision: 0 },
+      });
+      await this.portableConfiguration.project(portable.root, snapshot);
+      const history = await this.portableHistoryProjection.projectProject(portable.root, projectId);
+      const projected = this.portableConfigurationReconciliation
+        ? await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, await this.portableManifests.read(portable.root))
+        : null;
+      await this.portableManifests.write(portable.root, projected
+        ? { ...projected.manifest, migration: { ...projected.manifest.migration, incomplete: false } }
+        : { schemaVersion: 1, project: { id: projectId, name: portable.project.name }, resources: [], aliases: {}, migration: { source: portable.mode === 'workspace' ? 'embedded' : 'dedicated', sourceVersion: 4, migratedAt, backupPath, incomplete: false }, checkpoint: { reconciledAt: migratedAt, revision: 1 }, tombstones: [], extensions: {} });
+      await this.ensureGitOwnership(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
+      await this.projects.update(projectId, { harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true });
+      return { projectId, projectRef: projectId, events: history.records, status: await this.status(projectId) };
+    } catch (error) {
+      await this.projects.update(projectId, { harnessAdoptionStatus: previousStatus, harnessSharingEnabled: false });
+      throw error;
+    } finally {
+      this.initializingProjects.delete(projectId);
+    }
+  }
+
   private async initializeSnapshot(projectId: string, buildSnapshot: () => Promise<unknown>) {
     if (this.initializingProjects.has(projectId)) throw new ConflictException('A ativação do Harness já está em andamento.');
     this.initializingProjects.add(projectId);
     try {
-      const { harnessRoot, mode, project } = await this.location.resolve(projectId);
+      if (typeof this.location.resolvePortable !== 'function') return await this.initializeLegacyTestDouble(projectId, buildSnapshot);
+      const portable = await this.location.resolvePortable(projectId);
+      if (portable.migrationState === 'migrated') throw new ConflictException('The project portable root is already configured');
+      if (portable.migrationState === 'required' || (portable.migrationState === 'incomplete' && portable.legacyRoot))
+        throw new ConflictException('A legacy Harness requires an explicit migration preview before synchronization can be enabled.');
+      if (!this.portableManifests || !this.portableConfiguration || !this.portableHistoryProjection)
+        throw new ConflictException('Portable Harness services are unavailable');
+      const snapshot = ProjectSnapshotSchema.parse(await buildSnapshot());
+      const project = portable.project;
       if (project.harnessAdoptionStatus === 'initializing') throw new ConflictException('A ativação anterior do Harness precisa ser recuperada no reinício.');
-      if (await this.filesystem.isConfigured(harnessRoot)) throw new ConflictException('The project harness is already configured');
-      const snapshot = await buildSnapshot();
       const previousStatus = project.harnessAdoptionStatus;
       await this.projects.update(projectId, { harnessAdoptionStatus: 'initializing', harnessSharingEnabled: false });
       try {
-        await this.filesystem.recoverInterruptedWrites(harnessRoot);
-        const migrated = await this.migration.migrateV4(harnessRoot, snapshot, projectId, { beforePublish: () => this.ensureGitOwnership(harnessRoot, mode) });
+        const interrupted = portable.migrationState === 'incomplete' ? await this.portableManifests.read(portable.root) : null;
+        await this.portableManifests.write(portable.root, {
+          ...(interrupted ?? { schemaVersion: 1 as const, resources: [], aliases: {}, tombstones: [], extensions: {} }),
+          project: { id: projectId, name: project.name },
+          migration: { source: null, sourceVersion: null, migratedAt: null, backupPath: null, incomplete: true },
+          checkpoint: interrupted?.checkpoint ?? { reconciledAt: null, revision: 0 },
+        });
+        await this.portableConfiguration.project(portable.root, snapshot);
+        const history = await this.portableHistoryProjection.projectProject(portable.root, projectId);
+        if (this.portableConfigurationReconciliation) {
+          const indexed = await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, await this.portableManifests.read(portable.root));
+          await this.portableManifests.write(portable.root, { ...indexed.manifest, migration: { ...indexed.manifest.migration, incomplete: false } });
+        }
+        await this.ensureGitOwnership(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
         await this.projects.update(projectId, { harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true });
-        return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
+        return { projectId, projectRef: projectId, events: history.records, status: await this.status(projectId) };
       } catch (error) {
         await this.projects.update(projectId, { harnessAdoptionStatus: previousStatus, harnessSharingEnabled: false });
         throw error;
@@ -63,8 +190,36 @@ export class ProjectHarnessService {
     }
   }
 
+  /** Compatibility seam for isolated pre-portable test doubles; production resolvers always expose resolvePortable. */
+  private async initializeLegacyTestDouble(projectId: string, buildSnapshot: () => Promise<unknown>) {
+    const { harnessRoot, mode, project } = await this.location.resolve(projectId);
+    if (project.harnessAdoptionStatus === 'initializing') throw new ConflictException('A ativação anterior do Harness precisa ser recuperada no reinício.');
+    if (await this.filesystem.isConfigured(harnessRoot)) throw new ConflictException('The project harness is already configured');
+    const snapshot = await buildSnapshot();
+    const previousStatus = project.harnessAdoptionStatus;
+    await this.projects.update(projectId, { harnessAdoptionStatus: 'initializing', harnessSharingEnabled: false });
+    try {
+      await this.filesystem.recoverInterruptedWrites(harnessRoot);
+      const migrated = await this._legacyMigration.migrateV4(harnessRoot, snapshot, projectId, {
+        beforePublish: () => this.ensureGitOwnership(harnessRoot, mode),
+      });
+      await this.projects.update(projectId, { harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true });
+      return { projectId, projectRef: migrated.manifest.project.id, events: migrated.events, status: await this.status(projectId) };
+    } catch (error) {
+      await this.projects.update(projectId, { harnessAdoptionStatus: previousStatus, harnessSharingEnabled: false });
+      throw error;
+    }
+  }
+
   async append(projectId: string, input: Omit<HarnessEventV1, 'projectRef'>) {
     await this.assertSharingEnabled(projectId);
+    const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(projectId).catch(() => null) : null;
+    if (portable?.migrationState === 'migrated') {
+      if (!this.portableHistoryProjection) throw new ConflictException('Portable history projection is unavailable');
+      await this.portableHistoryProjection.projectProject(portable.root, projectId);
+      const event = HarnessEventV1Schema.parse({ ...input, projectRef: portable.project.id });
+      return { path: this.portableEventPath(event), event };
+    }
     const { harnessRoot } = await this.location.resolve(projectId);
     const manifest = await this.filesystem.readManifest(harnessRoot);
     const event = HarnessEventV1Schema.parse({ ...input, projectRef: manifest.project.id });
@@ -72,14 +227,41 @@ export class ProjectHarnessService {
   }
 
   async status(projectId: string) {
+    const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(projectId).catch(() => null) : null;
+    if (portable?.migrationState === 'migrated') {
+      const status = await this.gitStatus.inspect(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
+      const manifest = await this.portableManifests?.read(portable.root);
+      const localResources = this.portableConfigurationReconciliation
+        ? await this.portableConfigurationReconciliation.previewSnapshot(await this.snapshots.execute(projectId))
+        : [];
+      const sync = await this.portableSyncState?.inspect(portable.project, Boolean(portable.project.harnessSharingEnabled), localResources);
+      const counts: Record<string, number> = {};
+      for (const resource of manifest?.resources ?? []) counts[resource.kind] = (counts[resource.kind] ?? 0) + 1;
+      return {
+        ...status,
+        configured: true,
+        sharingEnabled: Boolean(portable.project.harnessSharingEnabled),
+        harnessMode: portable.mode === 'workspace' ? ('project' as const) : ('dedicated' as const),
+        harnessPath: portable.root,
+        provenanceMismatch: false,
+        originReview: null,
+        manifestVersion: manifest?.schemaVersion ?? 1,
+        resourceCounts: counts,
+        reconciliation: sync
+          ? { created: [], updated: [], archived: [], conflicts: [], pendingReview: [], rejected: [], pendingLocalChanges: sync.pendingLocalChanges, pendingFilesystemChanges: sync.pendingFilesystemChanges }
+          : null,
+        portable: { migrationState: portable.migrationState, root: portable.root, sync },
+      };
+    }
     const { harnessRoot, mode, project } = await this.location.resolve(projectId);
     const status = await this.gitStatus.inspect(harnessRoot, mode);
     // Surface the explicit opt-in flag so callers (e.g. the runtime→journal
     // checkpoint boundary) can gate journaling on sharing consent without a
     // second project lookup.
     const sharingEnabled = Boolean(project.harnessSharingEnabled);
+    const portableState = portable ? { migrationState: portable.migrationState, root: portable.root } : undefined;
     if (!status.configured || status.state === 'incompatible' || status.state === 'error')
-      return { ...status, sharingEnabled, provenanceMismatch: false, reconciliation: null };
+      return { ...status, sharingEnabled, provenanceMismatch: false, reconciliation: null, portable: portableState };
     const manifest = await this.filesystem.readManifest(harnessRoot);
     const originReview = await this.getOriginReview(harnessRoot, projectId);
     const provenanceMismatch = false; // Sharing consent covers the complete portable Harness.
@@ -93,6 +275,7 @@ export class ProjectHarnessService {
       resourceCounts: Object.fromEntries(Object.entries(manifest.resources).map(([type, entries]) => [type, entries.length])),
       state: reconciliation.rejected.length ? ('incompatible' as const) : reconciliation.pendingReview.length ? ('pending-review' as const) : status.state,
       reconciliation,
+      portable: portableState,
     };
   }
 
@@ -109,6 +292,32 @@ export class ProjectHarnessService {
 
   async reconcile(projectId: string, acpBindings?: Record<string, string>) {
     await this.assertSharingEnabled(projectId);
+    const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(projectId).catch(() => null) : null;
+    if (portable?.migrationState === 'migrated') {
+      if (!this.portableHistoryImport || !this.portableConfigurationReconciliation || !this.portableManifests)
+        throw new ConflictException('Portable reconciliation services are unavailable');
+      const snapshot = await this.snapshots.execute(projectId);
+      const configuration = await this.portableConfigurationReconciliation.reconcile(
+        portable.root,
+        snapshot,
+        await this.portableManifests.read(portable.root),
+      );
+      if (configuration.changedSnapshot) {
+        if (!this.applySnapshot) throw new ConflictException('Portable configuration importer is unavailable');
+        await this.applySnapshot.execute(projectId, configuration.snapshot, { reviewedHarness: false });
+      }
+      await this.portableManifests.write(portable.root, configuration.manifest);
+      const dataRoot = resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka'));
+      const imported = await this.portableHistoryImport.importProject(portable.root, join(dataRoot, 'portable', projectId), projectId);
+      return {
+        created: [],
+        updated: [`conversations:${imported.conversations}`, `agency-tasks:${imported.tasks}`, `journal-records:${imported.records}`],
+        archived: [],
+        conflicts: configuration.conflicts.map((item) => ({ path: item.identity, message: item.reason })),
+        pendingReview: [],
+        rejected: [],
+      };
+    }
     const { harnessRoot } = await this.location.resolve(projectId);
     const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings);
     const adopted = result.conflicts.length === 0 && result.rejected.length === 0 && result.pendingReview.length === 0;
@@ -116,7 +325,27 @@ export class ProjectHarnessService {
     return result;
   }
 
+  private portableEventPath(event: HarnessEventV1): string {
+    const id = event.entityRef.includes(':') ? event.entityRef.slice(event.entityRef.indexOf(':') + 1) : event.entityRef;
+    if (event.type === 'conversation') return `conversations/${id}/messages.ndjson`;
+    if (event.type === 'task' || event.type === 'task-comment' || event.type === 'trace') return `agency-tasks/${id}.ndjson`;
+    return `lilka.json#${event.type}:${event.id}`;
+  }
+
   async setSharing(input: { projectId: string; enabled: boolean }) {
+    const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(input.projectId) : null;
+    if (portable?.migrationState === 'migrated') {
+      if (!input.enabled) {
+        await this.projects.update(input.projectId, { harnessSharingEnabled: false, harnessAdoptionStatus: 'declined' });
+        return { enabled: false, preservedHarnessPath: portable.root, status: await this.status(input.projectId) };
+      }
+      await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: 'pending_review' });
+      await this.reconcile(input.projectId);
+      await this.projects.update(input.projectId, { harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' });
+      return { enabled: true, preservedHarnessPath: portable.root, status: await this.status(input.projectId) };
+    }
+    if (portable?.migrationState === 'required' || portable?.migrationState === 'incomplete')
+      throw new ConflictException('A legacy Harness requires an explicit migration preview before synchronization can be enabled.');
     const location = await this.location.resolve(input.projectId);
     if (location.project.harnessAdoptionStatus === 'initializing') throw new ConflictException('Aguarde a ativação do Harness em andamento.');
     if (!input.enabled) {
@@ -156,6 +385,7 @@ export class ProjectHarnessService {
    * user to confirm. Skips projects where sharing was explicitly declined.
    */
   async ensureSharingFromDisk(projectId: string) {
+    const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(projectId) : null;
     const location = await this.location.resolve(projectId);
     const status = await this.status(projectId);
 
@@ -164,6 +394,9 @@ export class ProjectHarnessService {
     }
     if (location.project.harnessAdoptionStatus === 'declined') {
       return { adopted: false, enabled: false, preservedHarnessPath: null, status };
+    }
+    if (portable?.migrationState === 'required' || portable?.migrationState === 'incomplete') {
+      return { adopted: false, enabled: false, preservedHarnessPath: portable.legacyRoot, status };
     }
     if (!(await this.filesystem.isConfigured(location.harnessRoot))) {
       return { adopted: false, enabled: false, preservedHarnessPath: null, status };

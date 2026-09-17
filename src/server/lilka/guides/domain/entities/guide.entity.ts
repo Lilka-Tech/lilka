@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
-import type { GuideKind, GuideLoading, GuideMatchers, GuideSourceType } from '../guide.types';
+import type { GuideAudience, GuideKind, GuideLoading, GuideMatchers, GuideSourceType } from '../guide.types';
 import { AgentGuideBindingEntity } from './agent-guide-binding.entity';
 
 @Entity()
@@ -16,6 +16,7 @@ export class GuideEntity {
   @Column({ type: 'varchar', default: 'on-demand' }) loading!: GuideLoading;
   @Column({ type: 'simple-json', default: '{}' }) matchers!: GuideMatchers;
   @Column({ default: true }) isPublic!: boolean;
+  @Column({ type: 'varchar', default: 'all-project-agents' }) audience!: GuideAudience;
   @Column({ default: true }) isActive!: boolean;
   @Column({ default: false }) isProtected!: boolean;
   @Column({ type: 'varchar', default: '' }) contentHash!: string;

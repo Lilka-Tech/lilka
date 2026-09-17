@@ -1,10 +1,15 @@
-import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
+import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history/portable-database-history-projector.service';
+import { PortableSnapshotHistoryProjector } from '@/server/lilka/harness/history/portable-snapshot-history-projector.service';
+import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
+import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
+import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
@@ -76,6 +81,11 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     private readonly migration: HarnessMigrationService,
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(HarnessProjectionRefreshService.name) private readonly logger: PinoLogger,
+    @Optional() private readonly portableHistory?: PortableSnapshotHistoryProjector,
+    @Optional() private readonly portableDatabaseHistory?: PortableDatabaseHistoryProjector,
+    @Optional() private readonly portableConfigurationReconciliation?: PortableConfigurationReconciliationService,
+    @Optional() private readonly portableManifests?: PortableManifestStore,
+    @Optional() private readonly applySnapshot?: ApplyProjectSnapshotUseCase,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -188,6 +198,40 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         } catch {
           continue;
         }
+        const portable =
+          typeof this.location.resolvePortableForProject === 'function' ? await this.location.resolvePortableForProject(project).catch(() => null) : null;
+        if (portable?.migrationState === 'migrated') {
+          try {
+            const current = await this.projects.findById(project.id);
+            if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
+            if (this.stopped) return;
+            if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {
+              this.rerun = true;
+              continue;
+            }
+            if (!this.portableConfigurationReconciliation || !this.portableManifests) throw new Error('Portable configuration reconciler is unavailable');
+            const snapshot = await this.snapshots.execute(project.id);
+            const manifest = await this.portableManifests.read(portable.root);
+            const reconciliation = await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, manifest);
+            await this.portableManifests.write(portable.root, reconciliation.manifest);
+            if (reconciliation.conflicts.length)
+              throw new Error(`Portable configuration conflicts require review: ${reconciliation.conflicts.map((item) => item.identity).join(', ')}`);
+            if (reconciliation.changedSnapshot) {
+              if (!this.applySnapshot) throw new Error('Portable configuration importer is unavailable');
+              await this.applySnapshot.execute(project.id, reconciliation.snapshot, { reviewedHarness: false });
+            }
+            if (this.portableDatabaseHistory) await this.portableDatabaseHistory.projectProject(portable.root, project.id);
+            else {
+              if (!this.portableHistory) throw new Error('Portable history projector is unavailable');
+              await this.portableHistory.project(portable.root, await this.snapshots.execute(project.id));
+            }
+            this.failureBackoff.delete(project.id);
+          } catch (error) {
+            this.registerFailure(project.id);
+            this.logger.warn(`projectId="${project.id}" portable history projection failed: ${this.message(error)}`);
+          }
+          continue;
+        }
         if (!(await this.filesystem.isConfigured(harnessRoot))) continue;
         try {
           const current = await this.projects.findById(project.id);
@@ -231,11 +275,14 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     const now = Date.now();
     for (const { until } of this.failureBackoff.values()) if (until > now && until < soonest) soonest = until;
     if (!Number.isFinite(soonest)) return;
-    this.backoffTimer = setTimeout(() => {
-      this.backoffTimer = undefined;
-      if (this.stopped) return;
-      this.invalidate();
-    }, Math.max(soonest - now, 0));
+    this.backoffTimer = setTimeout(
+      () => {
+        this.backoffTimer = undefined;
+        if (this.stopped) return;
+        this.invalidate();
+      },
+      Math.max(soonest - now, 0),
+    );
     this.backoffTimer.unref?.();
   }
 

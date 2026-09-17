@@ -58,16 +58,19 @@ const GuideSnapshotSchema = z.object({
   ref: RefSchema,
   name: z.string().min(1).max(200),
   description: z.string().max(20_000),
-  kind: z.enum(['project-instructions', 'sdd', 'specification', 'architecture', 'runbook', 'conventions', 'reference']),
+  kind: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),
   sourceType: z.enum(['workspace-file', 'managed']),
   sourcePath: z.string().max(1000).nullable(),
   content: SafeTextSchema,
-  loading: z.enum(['always', 'required-on-match', 'on-demand']),
+  loading: z.preprocess((value) => (value === 'required-on-match' ? 'on-match' : value), z.enum(['always', 'on-match', 'on-demand'])),
   matchers: z.object({ intents: z.array(z.string()).default([]), paths: z.array(z.string()).default([]), tools: z.array(z.string()).default([]) }),
   isPublic: z.boolean(),
+  audience: z.enum(['all-project-agents', 'selected-agents']).optional(),
   contentHash: z.string().max(128),
   version: z.number().int().positive(),
-  bindings: z.array(z.object({ agentRef: RefSchema, mode: z.enum(['available', 'required']) })).default([]),
+  bindings: z
+    .array(z.object({ agentRef: RefSchema, mode: z.enum(['available', 'required']).optional(), alwaysLoadForAgent: z.boolean().optional() }))
+    .default([]),
 });
 
 const GitRemoteUrlSchema = z

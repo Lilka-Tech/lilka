@@ -1,6 +1,7 @@
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { GuideService } from '../application/guide.service';
+import { GuideTypeService } from '../application/guide-type.service';
 import type { GuideEntity } from '../domain/entities/guide.entity';
 import {
   GuideBindingInputSchema,
@@ -14,11 +15,38 @@ import {
   GuideUnbindInputSchema,
   type GuideUpdateInput,
   GuideUpdateSchema,
+  GuideTypeCreateSchema,
+  GuideTypeDeleteSchema,
+  GuideTypeListSchema,
+  GuideTypeRenameSchema,
 } from './guide.schemas';
 
 @Router()
 export class GuideRouter {
-  constructor(private readonly guides: GuideService) {}
+  constructor(private readonly guides: GuideService, private readonly guideTypes: GuideTypeService) {}
+
+  @Query({ input: GuideProjectInputSchema, output: GuideTypeListSchema })
+  async listGuideTypes(@Input() input: { projectId: string }) {
+    return (await this.guideTypes.list(input.projectId)).map((type) => ({ ...type, createdAt: type.createdAt.toISOString(), updatedAt: type.updatedAt.toISOString() }));
+  }
+
+  @Mutation({ input: GuideTypeCreateSchema, output: GuideTypeListSchema.element })
+  async createGuideType(@Input() input: { projectId: string; slug: string; displayName: string; description?: string }) {
+    const type = await this.guideTypes.create(input);
+    return { ...type, createdAt: type.createdAt.toISOString(), updatedAt: type.updatedAt.toISOString() };
+  }
+
+  @Mutation({ input: GuideTypeRenameSchema, output: GuideTypeListSchema.element })
+  async renameGuideType(@Input() input: { projectId: string; slug: string; nextSlug: string; displayName: string; description?: string }) {
+    const type = await this.guideTypes.rename(input);
+    return { ...type, createdAt: type.createdAt.toISOString(), updatedAt: type.updatedAt.toISOString() };
+  }
+
+  @Mutation({ input: GuideTypeDeleteSchema, output: GuideMutationResultSchema })
+  async deleteGuideType(@Input() input: { projectId: string; slug: string }) {
+    await this.guideTypes.remove(input.projectId, input.slug);
+    return { success: true };
+  }
 
   @Query({ input: GuideProjectInputSchema, output: GuideListSchema })
   async listGuides(@Input() input: { projectId: string }) {
@@ -58,9 +86,9 @@ export class GuideRouter {
   }
 
   @Mutation({ input: GuideBindingInputSchema, output: GuideMutationResultSchema })
-  async bindGuide(@Input() input: { projectId: string; guideId: string; agentId: string; mode: 'available' | 'required' }) {
+  async bindGuide(@Input() input: { projectId: string; guideId: string; agentId: string; alwaysLoadForAgent: boolean }) {
     try {
-      await this.guides.bind(input.projectId, input.guideId, input.agentId, input.mode);
+      await this.guides.bind(input.projectId, input.guideId, input.agentId, input.alwaysLoadForAgent);
       return { success: true };
     } catch (error) {
       throwDomainError(error);
@@ -90,7 +118,7 @@ export class GuideRouter {
       managedContent: guide.sourceType === 'managed' ? guide.managedContent : null,
       estimatedTokens: Math.ceil(content.length / 4),
       available,
-      bindings: (guide.bindings ?? []).map((binding) => ({ id: binding.id, agentId: binding.agentId, mode: binding.mode })),
+      bindings: (guide.bindings ?? []).map((binding) => ({ id: binding.id, agentId: binding.agentId, alwaysLoadForAgent: binding.alwaysLoadForAgent })),
       revisions: (await this.guides.history(guide.id, guide.projectId)).map((revision) => ({
         version: revision.version,
         contentHash: revision.contentHash,

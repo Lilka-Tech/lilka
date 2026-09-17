@@ -55,7 +55,7 @@ export class SessionContextService {
     try {
       merged = (await this.agentsMd.read(input.payload)).trim();
     } catch (error) {
-      this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Failed to read AGENTS.md for session context');
+      this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Failed to read portable agents.md for session context');
     }
     const cwd = input.payload.cwd?.trim() ?? null;
     await this.conversations.update(input.conversationId, { sessionContext: merged || null, sessionContextCwd: cwd });

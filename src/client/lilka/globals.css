@@ -636,6 +636,66 @@ body[data-electron="true"] .lk-electron-titlebar__center {
   -webkit-app-region: no-drag;
 }
 
+/*
+ * Harness category switcher (resources / workshop / settings) rendered as a
+ * segmented control in the titlebar center. Replaces the former vertical
+ * category column inside the harness surface.
+ */
+body[data-electron="true"] .lk-harness-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  padding: 2px;
+  -webkit-app-region: no-drag;
+}
+
+body[data-electron="true"] .lk-harness-segmented__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--lk-r-sm, 6px);
+  background: transparent;
+  color: var(--lk-fg-3);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+body[data-electron="true"] .lk-harness-segmented__item:hover {
+  background: color-mix(in oklab, var(--lk-bg-3) 70%, transparent);
+  color: var(--lk-fg);
+}
+
+body[data-electron="true"] .lk-harness-segmented__item--active {
+  color: var(--lk-accent);
+}
+
+body[data-electron="true"] .lk-harness-segmented__item:focus {
+  outline: none;
+}
+
+body[data-electron="true"] .lk-harness-segmented__item:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--lk-accent) 55%, transparent);
+  outline-offset: 1px;
+}
+
+@media (max-width: 900px) {
+  body[data-electron="true"] .lk-harness-segmented__item span[data-label] {
+    display: none;
+  }
+  body[data-electron="true"] .lk-harness-segmented__item {
+    padding: 0 8px;
+  }
+}
+
 body[data-electron="true"] .lk-electron-titlebar__actions {
   position: absolute;
   top: 6px;

@@ -24,6 +24,9 @@ import { LifecycleHookExecutorService } from './application/services/lifecycle-h
 import { AgentsMdReaderService } from './application/services/agents-md-reader.service';
 import { SessionContextService } from './application/services/session-context.service';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { BehaviorHookBindingEntity } from './domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from './domain/entities/system-behavior-setting.entity';
 import { SystemBehaviorRouter } from './inbound/routers/system-behavior.router';
@@ -32,7 +35,7 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
 @Global()
 @Module({
   imports: [
-    TypeOrmModule.forFeature([SystemBehaviorSettingEntity, BehaviorHookBindingEntity, TriggerEntity, AgencyEntity, AgentEntity, McpEntity, ConversationEntity]),
+    TypeOrmModule.forFeature([SystemBehaviorSettingEntity, BehaviorHookBindingEntity, TriggerEntity, AgencyEntity, AgentEntity, McpEntity, ConversationEntity, ProjectEntity]),
     forwardRef(() => StepsModule),
     forwardRef(() => MessagesModule),
     McpsModule,
@@ -53,6 +56,8 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
     BehaviorAgencyRunnerService,
     HookCommandExecutorService,
     AgentsMdReaderService,
+    PortableRootResolver,
+    PortableFilesystem,
     SessionContextService,
     LifecycleHookExecutorService,
     SystemBehaviorRouter,

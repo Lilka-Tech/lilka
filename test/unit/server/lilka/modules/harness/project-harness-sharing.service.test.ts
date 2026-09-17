@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 function serviceFixture(options?: { configured?: boolean; sharingEnabled?: boolean; originId?: string }) {
   const project = { id: 'project-1', harnessSharingEnabled: options?.sharingEnabled ?? false };
@@ -40,6 +41,114 @@ const cleanStatus = {
 };
 
 describe('ProjectHarnessService sharing consent', () => {
+  it('exposes a read-only preview and activates a legacy migration through the application service', async () => {
+    const project = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Legacy', harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true };
+    let migrationState: 'required' | 'migrated' = 'required';
+    const location = {
+      resolvePortable: async () => ({
+        root: '/workspace/.agents',
+        legacyRoot: '/workspace/.lilka',
+        mode: 'workspace',
+        migrationState,
+        project,
+      }),
+    };
+    const preview = {
+      mode: 'workspace',
+      sourceRoot: '/workspace/.lilka',
+      destinationRoot: '/workspace/.agents',
+      mappings: [],
+      files: 3,
+      bytes: 120,
+      conflicts: [],
+      unsafe: [],
+      ignoredInstructions: [],
+      canMigrate: true,
+    } as const;
+    const migration = {
+      previewLegacy: mock(async () => preview),
+      execute: mock(async () => ({ backupPath: '/workspace/.lilka.backup', files: 3, bytes: 120 })),
+    };
+    const manifests = {
+      write: mock(async (_root: string, value: { migration: { incomplete: boolean } }) => {
+        if (!value.migration.incomplete) migrationState = 'migrated';
+      }),
+      read: mock(async () => ({ schemaVersion: 1, resources: [] })),
+    };
+    const configuration = { project: mock(async () => undefined) };
+    const history = { projectProject: mock(async () => ({ conversations: 1, tasks: 1, records: 2 })) };
+    const projects = { update: mock(async (_id: string, fields: object) => Object.assign(project, fields)), findById: async () => project };
+    const service = new ProjectHarnessService(
+      {} as never,
+      { execute: async () => structuredClone(EMPTY_PROJECT_SNAPSHOT) } as never,
+      {} as never,
+      location as never,
+      {} as never,
+      {} as never,
+      { inspect: async () => ({ ...cleanStatus, state: 'valid' }) } as never,
+      {} as never,
+      projects as never,
+      {} as never,
+      history as never,
+      configuration as never,
+      manifests as never,
+      migration as never,
+    );
+    (service as any).ensureGitOwnership = async () => undefined;
+
+    expect(await service.previewPortableMigration(project.id)).toEqual(preview);
+    const result = await service.executePortableMigration(project.id);
+    expect(result).toMatchObject({ projectId: project.id, events: 2 });
+    expect(migration.execute).toHaveBeenCalledTimes(1);
+    expect(manifests.write).toHaveBeenCalledTimes(2);
+    expect(projects.update).toHaveBeenCalledWith(project.id, { harnessAdoptionStatus: 'initializing', harnessSharingEnabled: false });
+    expect(projects.update).toHaveBeenCalledWith(project.id, { harnessAdoptionStatus: 'adopted', harnessSharingEnabled: true });
+  });
+
+  it('initializes a new project directly in the portable root without writing the legacy Harness', async () => {
+    const project = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', name: 'Portable', harnessAdoptionStatus: 'absent', harnessSharingEnabled: false };
+    let migrated = false;
+    const projects = { findById: async () => project, update: async (_id: string, fields: object) => Object.assign(project, fields) };
+    const location = {
+      resolvePortable: async () => ({
+        root: '/workspace/.agents',
+        mode: 'workspace',
+        migrationState: migrated ? 'migrated' : 'not-required',
+        project,
+      }),
+    };
+    const legacyMigration = { migrateV4: mock(async () => ({})) };
+    const manifests = {
+      write: mock(async () => {
+        migrated = true;
+      }),
+      read: mock(async () => ({ schemaVersion: 1, resources: [] })),
+    };
+    const configuration = { project: mock(async () => undefined) };
+    const history = { projectProject: mock(async () => ({ conversations: 0, tasks: 0, records: 0 })) };
+    const service = new ProjectHarnessService(
+      {} as never,
+      { execute: async () => structuredClone(EMPTY_PROJECT_SNAPSHOT) } as never,
+      {} as never,
+      location as never,
+      legacyMigration as never,
+      {} as never,
+      { inspect: async () => ({ state: 'clean', repositoryMode: 'project', repositoryPath: '/workspace', changedPaths: [], error: null }) } as never,
+      {} as never,
+      projects as never,
+      {} as never,
+      history as never,
+      configuration as never,
+      manifests as never,
+    );
+    (service as any).ensureGitOwnership = async () => undefined;
+    const result = await service.initialize(project.id);
+    expect(result).toMatchObject({ projectId: project.id, projectRef: project.id, events: 0 });
+    expect(manifests.write).toHaveBeenCalledTimes(1);
+    expect(configuration.project).toHaveBeenCalledTimes(1);
+    expect(history.projectProject).toHaveBeenCalledTimes(1);
+    expect(legacyMigration.migrateV4).toHaveBeenCalledTimes(0);
+  });
   it('reports the manifest version and declared resource counts for review', async () => {
     const { service, filesystem } = serviceFixture({ configured: true });
     filesystem.readManifest.mockImplementation(async () => ({

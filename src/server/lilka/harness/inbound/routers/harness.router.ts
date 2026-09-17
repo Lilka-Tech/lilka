@@ -4,17 +4,20 @@ import {
   AppendHarnessEventInputSchema,
   AppendHarnessEventResponseSchema,
   DecideHarnessTrustInputSchema,
+  EnsureHarnessSharingResponseSchema,
+  ExecutePortableMigrationInputSchema,
   HarnessStatusResponseSchema,
   InitializeHarnessInputSchema,
   InitializeHarnessResponseSchema,
   MigrateHarnessInputSchema,
+  PortableMigrationPreviewSchema,
+  PreviewPortableMigrationInputSchema,
   QueryProjectByIdInput,
   ReconcileHarnessInputSchema,
   SetHarnessRepositoryInputSchema,
   SetHarnessRepositoryResponseSchema,
   SetHarnessSharingInputSchema,
   SetHarnessSharingResponseSchema,
-  EnsureHarnessSharingResponseSchema,
 } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { type HarnessEventV1, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
 
@@ -35,6 +38,16 @@ export class HarnessRouter {
   @Mutation({ input: MigrateHarnessInputSchema, output: InitializeHarnessResponseSchema })
   migrateV4(@Input() input: { projectId: string; snapshot: unknown }) {
     return this.harness.migrate(input.projectId, input.snapshot);
+  }
+
+  @Query({ input: PreviewPortableMigrationInputSchema, output: PortableMigrationPreviewSchema })
+  previewPortableMigration(@Input() input: { projectId: string }) {
+    return this.harness.previewPortableMigration(input.projectId);
+  }
+
+  @Mutation({ input: ExecutePortableMigrationInputSchema, output: InitializeHarnessResponseSchema })
+  executePortableMigration(@Input() input: { projectId: string }) {
+    return this.harness.executePortableMigration(input.projectId);
   }
 
   @Mutation({ input: SetHarnessRepositoryInputSchema, output: SetHarnessRepositoryResponseSchema })

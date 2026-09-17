@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-import type { GuideKind, GuideLoading, GuideMatchers, GuideSourceType } from '../guide.types';
+import type { GuideAudience, GuideKind, GuideLoading, GuideMatchers, GuideSourceType } from '../guide.types';
 
 export type GuideRevisionSnapshot = {
   name: string;
@@ -10,8 +10,9 @@ export type GuideRevisionSnapshot = {
   loading: GuideLoading;
   matchers: GuideMatchers;
   isPublic: boolean;
+  audience?: GuideAudience;
   isActive: boolean;
-  bindings: Array<{ agentId: string; mode: 'available' | 'required' }>;
+  bindings: Array<{ agentId: string; mode?: 'available' | 'required'; alwaysLoadForAgent?: boolean }>;
 };
 
 @Entity()

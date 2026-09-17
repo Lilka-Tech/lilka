@@ -217,11 +217,12 @@ export class BuildProjectSnapshotUseCase {
             loading: guide.loading,
             matchers: guide.matchers ?? { intents: [], paths: [], tools: [] },
             isPublic: guide.isPublic,
+            audience: guide.audience,
             contentHash: guide.contentHash,
             version: guide.version,
             bindings: (guide.bindings ?? []).flatMap((binding) => {
               const agentRef = agentRefs.get(binding.agentId);
-              return agentRef ? [{ agentRef, mode: binding.mode }] : [];
+              return agentRef ? [{ agentRef, mode: binding.mode, alwaysLoadForAgent: binding.alwaysLoadForAgent }] : [];
             }),
           })),
         )

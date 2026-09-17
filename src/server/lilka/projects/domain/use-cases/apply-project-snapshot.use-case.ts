@@ -379,6 +379,7 @@ export class ApplyProjectSnapshotUseCase {
                 loading: item.loading,
                 matchers: item.matchers,
                 isPublic: item.isPublic,
+                audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
                 isActive: true,
               });
               if (localFileGuide.contentHash === item.contentHash) guide = localFileGuide;
@@ -398,6 +399,7 @@ export class ApplyProjectSnapshotUseCase {
             loading: item.loading,
             matchers: item.matchers,
             isPublic: item.isPublic,
+            audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
             isActive: true,
           });
         } else if (!existing.isProtected) {
@@ -415,6 +417,7 @@ export class ApplyProjectSnapshotUseCase {
                 loading: item.loading,
                 matchers: item.matchers,
                 isPublic: item.isPublic,
+                audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
                 isActive: true,
               });
               guide = localFileGuide.contentHash === item.contentHash ? localFileGuide : undefined;
@@ -434,13 +437,14 @@ export class ApplyProjectSnapshotUseCase {
             loading: item.loading,
             matchers: item.matchers,
             isPublic: item.isPublic,
+            audience: item.audience ?? (item.isPublic ? 'all-project-agents' : 'selected-agents'),
             isActive: true,
           });
         }
         if (!guide) continue;
         for (const binding of item.bindings) {
           const agentId = this.requiredMapping(ids, binding.agentRef, 'guide agent');
-          await this.guides.bind(projectId, guide.id, agentId, binding.mode);
+          await this.guides.bind(projectId, guide.id, agentId, binding.alwaysLoadForAgent ?? binding.mode === 'required');
         }
       }
     }

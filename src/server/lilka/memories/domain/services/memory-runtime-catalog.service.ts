@@ -14,6 +14,14 @@ export type MemoryRuntimeArtifact = {
 const AI_MEMORY_VERSION = '2.0.3';
 const MEMPALACE_VERSION = '3.9.0';
 
+/** Verified against the pinned 2.0.3 CLI/config and current upstream source.
+ * Change these flags only together with a runtime probe and launch coverage. */
+export const AI_MEMORY_PORTABLE_WIKI_CAPABILITY = Object.freeze({
+  version: AI_MEMORY_VERSION,
+  externalWikiRoot: false,
+  hostManagedWikiGit: false,
+});
+
 const AI_MEMORY_RELEASE_BASE = `https://github.com/akitaonrails/ai-memory/releases/download/v${AI_MEMORY_VERSION}`;
 const AI_MEMORY_ARCHIVES: Record<string, { name: string; sha256: string }> = {
   'darwin-arm64': {

@@ -14,7 +14,6 @@ import { getSectionsForType, type WorkshopResourceType } from '@/client/lilka/fe
 import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import { ProjectRecordingsSection } from '../views/sections/ProjectRecordingsSection';
-import { HarnessCategoryNav } from './HarnessCategoryNav';
 import { HarnessContentShell } from './HarnessContentShell';
 import { HarnessRedirect } from './HarnessRedirect';
 import { HarnessSectionExplorer } from './HarnessSectionExplorer';
@@ -56,11 +55,6 @@ const harnessShellStyle: CSSProperties = {
 };
 
 const HARNESS_RESPONSIVE_CSS = `
-@media (max-width: 1200px) {
-  [data-harness-category-nav] { width: 80px !important; min-width: 80px !important; }
-  [data-harness-category-nav] [data-label] { white-space: normal; overflow-wrap: anywhere; }
-  [data-harness-category-nav] [data-count] { display: none; }
-}
 @media (max-width: 900px) {
   [data-harness-explorer] { display: none; }
   [data-workshop-pane] { flex-direction: column !important; }
@@ -123,28 +117,12 @@ function HarnessShell({ toast }: HarnessShellProps) {
 
   if (canonicalPath) return <Navigate to={`/projects/${projectId}/harness/${canonicalPath}`} replace />;
 
-  const handleCategoryChange = (category: HarnessCategory) => {
-    if (category === 'workshop') {
-      navigate(`/projects/${projectId}/harness/workshop/agents`, {
-        replace: true,
-      });
-      return;
-    }
-    const firstSection = getSectionsForCategory(category)[0];
-    if (firstSection) {
-      navigate(`/projects/${projectId}/harness/${firstSection.path}`, {
-        replace: true,
-      });
-    }
-  };
-
   const handleSectionSelect = (section: HarnessSectionDef) => {
     navigate(`/projects/${projectId}/harness/${section.path}`);
   };
 
   return (
     <div style={harnessShellStyle} data-harness-shell>
-      <HarnessCategoryNav activeCategory={activeCategory} onCategoryChange={handleCategoryChange} />
       {activeSections.length > 1 && !harnessNavigationHidden ? (
         <HarnessSectionExplorer activeCategory={activeCategory} activeSectionId={activeSection?.id ?? null} onSelectSection={handleSectionSelect} />
       ) : null}
@@ -190,21 +168,6 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
     return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId ?? '')}/${fallback}`} replace />;
   }
 
-  const handleCategoryChange = (category: HarnessCategory) => {
-    if (category === 'workshop') {
-      navigate(`/projects/${projectId}/harness/workshop/agents`, {
-        replace: true,
-      });
-      return;
-    }
-    const firstSection = getSectionsForCategory(category)[0];
-    if (firstSection) {
-      navigate(`/projects/${projectId}/harness/${firstSection.path}`, {
-        replace: true,
-      });
-    }
-  };
-
   const handleResourceSelect = (id: string) => {
     if (!id) {
       navigate(`/projects/${projectId}/harness/workshop/${activeType}`, {
@@ -228,7 +191,6 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
 
   return (
     <div style={harnessShellStyle} data-harness-shell>
-      <HarnessCategoryNav activeCategory="workshop" onCategoryChange={handleCategoryChange} />
       <div
         data-workshop-pane
         data-has-selection={Boolean(resourceId)}

@@ -14,8 +14,8 @@ type Guide = {
   sourceType: 'workspace-file' | 'managed';
   sourcePath: string | null;
   managedContent: string | null;
-  loading: 'always' | 'required-on-match' | 'on-demand';
-  isPublic: boolean;
+  loading: 'always' | 'on-match' | 'on-demand';
+  audience: 'all-project-agents' | 'selected-agents';
   isActive: boolean;
   isProtected: boolean;
   available: boolean;
@@ -23,20 +23,21 @@ type Guide = {
   version: number;
   contentHash: string;
   matchers: { intents: string[]; paths: string[]; tools: string[] };
-  bindings: Array<{ id: string; agentId: string; mode: 'available' | 'required' }>;
+  bindings: Array<{ id: string; agentId: string; alwaysLoadForAgent: boolean }>;
   revisions: Array<{
     version: number;
     contentHash: string;
     snapshot: {
       loading: Guide['loading'];
       matchers: Guide['matchers'];
-      isPublic: boolean;
+      audience?: Guide['audience'];
       isActive: boolean;
       bindings: Array<{ agentId: string; mode: string }>;
     } | null;
     createdAt: string;
   }>;
 };
+type GuideType = { id: string; slug: string; displayName: string; description: string; reserved: boolean };
 
 const field: CSSProperties = {
   border: '1px solid var(--lk-border)',
@@ -53,8 +54,8 @@ type GuideDraft = {
   sourceType: 'workspace-file' | 'managed';
   sourcePath: string;
   managedContent: string;
-  loading: 'always' | 'required-on-match' | 'on-demand';
-  isPublic: boolean;
+  loading: 'always' | 'on-match' | 'on-demand';
+  audience: 'all-project-agents' | 'selected-agents';
   isActive: boolean;
   intents: string;
   paths: string;
@@ -68,7 +69,7 @@ const emptyDraft: GuideDraft = {
   sourcePath: '',
   managedContent: '',
   loading: 'on-demand',
-  isPublic: true,
+  audience: 'all-project-agents',
   isActive: true,
   intents: '',
   paths: '',
@@ -82,6 +83,7 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
   const projectId = scope?.projectId ?? '';
   const utils = trpc.useUtils();
   const query = trpc.guideRouter.listGuides.useQuery({ projectId }, { enabled: Boolean(projectId) });
+  const typesQuery = trpc.guideRouter.listGuideTypes.useQuery({ projectId }, { enabled: Boolean(projectId) });
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: Boolean(projectId) });
   const draftStorageKey = `lilka:guide-draft:${projectId}`;
   const viewStorageKey = `lilka:guide-view:${projectId}`;
@@ -98,6 +100,7 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
     if (projectId) sessionStorage.setItem(viewStorageKey, JSON.stringify({ selectedId, filter }));
   }, [filter, projectId, selectedId, viewStorageKey]);
   const invalidate = () => utils.guideRouter.listGuides.invalidate({ projectId });
+  const invalidateTypes = () => utils.guideRouter.listGuideTypes.invalidate({ projectId });
   const create = trpc.guideRouter.createGuide.useMutation({
     onSuccess: (guide) => {
       setDraft(emptyDraft);
@@ -138,6 +141,7 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
     onError: (mutationError) => toast.showError(mutationError.message),
   });
   const guides = (query.data ?? []) as Guide[];
+  const guideTypes = (typesQuery.data ?? []) as GuideType[];
   const visibleGuides = guides.filter(
     (guide) =>
       (!filter.kind || guide.kind === filter.kind) &&
@@ -157,10 +161,20 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
       <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', padding: 12 }}>
         <h2 style={{ margin: '0 0 4px', fontSize: 13 }}>Project Guides</h2>
         <p style={{ margin: '0 0 12px', color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Instructions and reference material available to this project's agents.</p>
+        <GuideTypeManager
+          projectId={projectId}
+          types={guideTypes}
+          guides={guides}
+          onChanged={() => {
+            void invalidateTypes();
+            void invalidate();
+          }}
+          toast={toast}
+        />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10 }}>
           <select aria-label="Filter Guides by type" style={field} value={filter.kind} onChange={(event) => setFilter({ ...filter, kind: event.target.value })}>
             <option value="">All types</option>
-            {['project-instructions', 'sdd', 'specification', 'architecture', 'runbook', 'conventions', 'reference'].map((item) => (
+            {[...new Set(guides.map((guide) => guide.kind))].map((item) => (
               <option key={item} value={item}>
                 {labelForKind(item)}
               </option>
@@ -184,7 +198,7 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
           >
             <option value="">All policies</option>
             <option value="always">Always</option>
-            <option value="required-on-match">Required on match</option>
+            <option value="on-match">On match</option>
             <option value="on-demand">On demand</option>
           </select>
           <select
@@ -228,9 +242,10 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
             projectId={projectId}
             agents={(agentsQuery.data ?? []) as Array<{ id: string; name: string }>}
             pending={update.isPending || remove.isPending || bind.isPending || unbind.isPending}
+            guideTypes={guideTypes}
             onSave={(patch) => update.mutate({ id: selected.id, projectId, ...patch } as never)}
             onDelete={() => remove.mutate({ id: selected.id, projectId })}
-            onBind={(agentId, mode) => bind.mutate({ projectId, guideId: selected.id, agentId, mode })}
+            onBind={(agentId, alwaysLoadForAgent) => bind.mutate({ projectId, guideId: selected.id, agentId, alwaysLoadForAgent })}
             onUnbind={(agentId) => unbind.mutate({ projectId, guideId: selected.id, agentId })}
           />
         ) : (
@@ -239,13 +254,15 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
             onChange={setDraft}
             submitLabel="Create Guide"
             pending={create.isPending}
+            guideTypes={guideTypes}
             onSubmit={() =>
               create.mutate({
                 projectId,
                 ...draft,
                 sourcePath: draft.sourceType === 'workspace-file' ? draft.sourcePath : null,
                 managedContent: draft.sourceType === 'managed' ? draft.managedContent : null,
-                isPublic: draft.isPublic,
+                audience: draft.audience,
+                isPublic: draft.audience === 'all-project-agents',
                 isActive: draft.isActive,
                 matchers: { intents: split(draft.intents), paths: split(draft.paths), tools: split(draft.tools) },
               } as never)
@@ -262,6 +279,7 @@ function GuideEditor({
   projectId: _projectId,
   agents,
   pending,
+  guideTypes,
   onSave,
   onDelete,
   onBind,
@@ -271,9 +289,10 @@ function GuideEditor({
   projectId: string;
   agents: Array<{ id: string; name: string }>;
   pending: boolean;
+  guideTypes: GuideType[];
   onSave: (patch: Record<string, unknown>) => void;
   onDelete: () => void;
-  onBind: (agentId: string, mode: 'available' | 'required') => void;
+  onBind: (agentId: string, alwaysLoadForAgent: boolean) => void;
   onUnbind: (agentId: string) => void;
 }) {
   const [value, setValue] = useState({
@@ -284,7 +303,7 @@ function GuideEditor({
     sourcePath: guide.sourcePath ?? '',
     managedContent: guide.managedContent ?? '',
     loading: guide.loading,
-    isPublic: guide.isPublic,
+    audience: guide.audience,
     isActive: guide.isActive,
     intents: guide.matchers.intents.join(', '),
     paths: guide.matchers.paths.join(', '),
@@ -309,6 +328,7 @@ function GuideEditor({
         onChange={setValue}
         submitLabel="Save Guide"
         pending={pending}
+        guideTypes={guideTypes}
         onSubmit={() => onSave({ ...value, matchers: { intents: split(value.intents), paths: split(value.paths), tools: split(value.tools) } })}
         onDelete={onDelete}
       />
@@ -343,17 +363,16 @@ function GuideEditor({
                 <span>{agent.name}</span>
                 {binding ? (
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <select style={field} value={binding.mode} onChange={(event) => onBind(agent.id, event.target.value as 'available' | 'required')}>
-                      <option value="available">Available</option>
-                      <option value="required">Required</option>
-                    </select>
+                    <label>
+                      <input type="checkbox" checked={binding.alwaysLoadForAgent} onChange={(event) => onBind(agent.id, event.target.checked)} /> Always load
+                    </label>
                     <Button size="sm" disabled={pending} onClick={() => onUnbind(agent.id)}>
                       Remove
                     </Button>
                   </div>
                 ) : (
-                  <Button size="sm" disabled={pending} onClick={() => onBind(agent.id, 'available')}>
-                    Attach
+                  <Button size="sm" disabled={pending} onClick={() => onBind(agent.id, false)}>
+                    Add to audience
                   </Button>
                 )}
               </div>
@@ -376,6 +395,7 @@ function GuideForm({
   onChange,
   submitLabel,
   pending,
+  guideTypes,
   onSubmit,
   onDelete,
 }: {
@@ -383,13 +403,14 @@ function GuideForm({
   onChange: (value: GuideDraft) => void;
   submitLabel: string;
   pending: boolean;
+  guideTypes: GuideType[];
   onSubmit: () => void;
   onDelete?: () => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const validationError = validateDraft(value);
   const showValidationError = Boolean(
-    value.name || value.sourcePath || value.managedContent || value.sourceType === 'workspace-file' || value.loading === 'required-on-match',
+    value.name || value.sourcePath || value.managedContent || value.sourceType === 'workspace-file' || value.loading === 'on-match',
   );
   return (
     <div style={{ display: 'grid', gap: 10 }}>
@@ -411,17 +432,20 @@ function GuideForm({
       </label>
       <div data-guide-field-grid style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <label>
-          Kind
+          Type
           <select
             style={{ ...field, display: 'block', width: '100%', marginTop: 4 }}
             value={value.kind}
             onChange={(e) => onChange({ ...value, kind: e.target.value })}
           >
-            {['project-instructions', 'sdd', 'specification', 'architecture', 'runbook', 'conventions', 'reference'].map((item) => (
-              <option key={item} value={item}>
-                {labelForKind(item)}
-              </option>
-            ))}
+            {!guideTypes.some((type) => type.slug === value.kind) ? <option value={value.kind}>{labelForKind(value.kind)}</option> : null}
+            {guideTypes
+              .filter((type) => !type.reserved)
+              .map((type) => (
+                <option key={type.id} value={type.slug}>
+                  {type.displayName}
+                </option>
+              ))}
           </select>
         </label>
         <label>
@@ -443,7 +467,7 @@ function GuideForm({
             onChange={(e) => onChange({ ...value, loading: e.target.value as GuideDraft['loading'] })}
           >
             <option value="always">Always</option>
-            <option value="required-on-match">Required on match</option>
+            <option value="on-match">On match</option>
             <option value="on-demand">On demand</option>
           </select>
         </label>
@@ -468,7 +492,7 @@ function GuideForm({
           />
         </label>
       )}
-      {value.loading === 'required-on-match' ? (
+      {value.loading === 'on-match' ? (
         <div data-guide-field-grid style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
           <label>
             Intents
@@ -504,8 +528,11 @@ function GuideForm({
       ) : null}
       <div style={{ display: 'flex', gap: 16 }}>
         <label>
-          <input type="checkbox" checked={value.isPublic} onChange={(event) => onChange({ ...value, isPublic: event.target.checked })} /> Public to project
-          agents
+          Audience{' '}
+          <select style={field} value={value.audience} onChange={(event) => onChange({ ...value, audience: event.target.value as GuideDraft['audience'] })}>
+            <option value="all-project-agents">All project agents</option>
+            <option value="selected-agents">Selected agents</option>
+          </select>
         </label>
         <label>
           <input type="checkbox" checked={value.isActive} onChange={(event) => onChange({ ...value, isActive: event.target.checked })} /> Active
@@ -542,13 +569,126 @@ function GuideForm({
   );
 }
 
+function GuideTypeManager({
+  projectId,
+  types,
+  guides,
+  onChanged,
+  toast,
+}: {
+  projectId: string;
+  types: GuideType[];
+  guides: Guide[];
+  onChanged: () => void;
+  toast: Toast;
+}) {
+  const [editing, setEditing] = useState<GuideType | null>(null);
+  const [slug, setSlug] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [description, setDescription] = useState('');
+  const reset = () => {
+    setEditing(null);
+    setSlug('');
+    setDisplayName('');
+    setDescription('');
+  };
+  const create = trpc.guideRouter.createGuideType.useMutation({
+    onSuccess: () => {
+      toast.showSuccess('Guide type created.');
+      reset();
+      onChanged();
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+  const rename = trpc.guideRouter.renameGuideType.useMutation({
+    onSuccess: () => {
+      toast.showSuccess('Guide type saved.');
+      reset();
+      onChanged();
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+  const remove = trpc.guideRouter.deleteGuideType.useMutation({
+    onSuccess: () => {
+      toast.showSuccess('Guide type deleted.');
+      reset();
+      onChanged();
+    },
+    onError: (error) => toast.showError(error.message),
+  });
+  const normalized = slug.trim().toLocaleLowerCase();
+  const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) && Boolean(displayName.trim());
+  const pending = create.isPending || rename.isPending || remove.isPending;
+  return (
+    <details style={{ marginBottom: 12 }}>
+      <summary style={{ cursor: 'pointer', fontSize: 12 }}>Manage Guide types</summary>
+      <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+        {types
+          .filter((type) => !type.reserved)
+          .map((type) => (
+            <div key={type.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+              <button
+                type="button"
+                style={{ ...field, flex: 1, textAlign: 'left', cursor: 'pointer' }}
+                onClick={() => {
+                  setEditing(type);
+                  setSlug(type.slug);
+                  setDisplayName(type.displayName);
+                  setDescription(type.description);
+                }}
+              >
+                <strong>{type.displayName}</strong>
+                <br />
+                <small style={{ color: 'var(--lk-fg-3)' }}>{type.slug}</small>
+              </button>
+              <Button
+                size="sm"
+                disabled={pending || guides.some((guide) => guide.kind === type.slug)}
+                onClick={() => remove.mutate({ projectId, slug: type.slug })}
+              >
+                Delete
+              </Button>
+            </div>
+          ))}
+        <input aria-label="Guide type slug" style={field} value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="runbooks" />
+        <input aria-label="Guide type name" style={field} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Runbooks" />
+        <input
+          aria-label="Guide type description"
+          style={field}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          placeholder="Operational procedures"
+        />
+        <div style={{ display: 'flex', gap: 6 }}>
+          <Button
+            size="sm"
+            disabled={pending || !valid}
+            onClick={() =>
+              editing
+                ? rename.mutate({ projectId, slug: editing.slug, nextSlug: normalized, displayName: displayName.trim(), description })
+                : create.mutate({ projectId, slug: normalized, displayName: displayName.trim(), description })
+            }
+          >
+            {editing ? 'Save type' : 'Create type'}
+          </Button>
+          {editing ? (
+            <Button size="sm" disabled={pending} onClick={reset}>
+              Cancel
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </details>
+  );
+}
+
 function validateDraft(value: GuideDraft): string | null {
   if (!value.name.trim()) return 'Name is required.';
   if (value.sourceType === 'workspace-file' && !value.sourcePath.trim()) return 'Workspace path is required.';
   if (value.sourceType === 'managed' && !value.managedContent.trim()) return 'Markdown content is required.';
   const paths = split(value.paths);
   if (paths.some((path) => path.startsWith('/') || path.split(/[\\/]+/).includes('..'))) return 'Path globs must stay relative to the project workspace.';
-  if (value.loading === 'required-on-match' && ![...split(value.intents), ...paths, ...split(value.tools)].length) {
+  if (value.loading === 'on-match' && ![...split(value.intents), ...paths, ...split(value.tools)].length) {
     return 'Add at least one intent, path glob, or tool matcher.';
   }
   return null;
@@ -569,7 +709,7 @@ function labelForKind(value: string): string {
 }
 
 function labelForLoading(value: Guide['loading']): string {
-  return { always: 'Always', 'required-on-match': 'Required on match', 'on-demand': 'On demand' }[value];
+  return { always: 'Always', 'on-match': 'On match', 'on-demand': 'On demand' }[value];
 }
 
 function readSessionValue<T>(key: string): T | null {

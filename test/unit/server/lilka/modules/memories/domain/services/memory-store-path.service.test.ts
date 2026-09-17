@@ -49,8 +49,8 @@ describe('MemoryStorePathService', () => {
     ).toBe(`/tmp/lilka-memory-users/${USER_ID}/mempalace`);
   });
 
-  it('places project stores inside the canonical project folder', () => {
-    const service = new MemoryStorePathService('/tmp/lilka-memory-users');
+  it('keeps derived project stores local and exposes the portable wiki separately', () => {
+    const service = new MemoryStorePathService('/tmp/lilka-memory-users', '/tmp/lilka-memory-projects');
     const project = { id: PROJECT_ID, localFolderPath: '/tmp/projects/lilka' };
 
     expect(
@@ -59,7 +59,21 @@ describe('MemoryStorePathService', () => {
         scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID },
         project,
       }),
-    ).toBe('/tmp/projects/lilka/.lilka/memory/ai-memory');
+    ).toBe(`/tmp/lilka-memory-projects/${PROJECT_ID}/ai-memory`);
+    expect(
+      service.resolvePortableWikiRoot({
+        backend: MemoryBackendKind.OPERATIONAL,
+        scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID },
+        project,
+      }),
+    ).toBe('/tmp/projects/lilka/.agents/memories');
+    expect(
+      service.resolveInvestigativePortableRoot({
+        backend: MemoryBackendKind.INVESTIGATIVE,
+        scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID },
+        project,
+      }),
+    ).toBe('/tmp/projects/lilka/.agents/memories/investigative');
   });
 
   it('rejects a project other than the server-selected scope', () => {
@@ -102,8 +116,8 @@ describe('Memory store filesystem boundary', () => {
       const outside = join(root, 'outside');
       mkdirSync(owned);
       mkdirSync(outside);
-      symlinkSync(outside, join(owned, kind === 'project' ? '.lilka' : USER_ID), 'dir');
-      const service = new MemoryStorePathService(owned);
+      symlinkSync(outside, join(owned, kind === 'project' ? PROJECT_ID : USER_ID), 'dir');
+      const service = new MemoryStorePathService(owned, owned);
       expect(() =>
         service.resolveDataDir({
           backend: MemoryBackendKind.OPERATIONAL,

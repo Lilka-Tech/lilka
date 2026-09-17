@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
-export const GuideKindSchema = z.enum(['project-instructions', 'sdd', 'specification', 'architecture', 'runbook', 'conventions', 'reference']);
+export const GuideKindSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100);
 export const GuideSourceTypeSchema = z.enum(['workspace-file', 'managed']);
-export const GuideLoadingSchema = z.enum(['always', 'required-on-match', 'on-demand']);
-export const GuideBindingModeSchema = z.enum(['available', 'required']);
+export const GuideLoadingSchema = z.enum(['always', 'on-match', 'on-demand']);
+export const GuideAudienceSchema = z.enum(['all-project-agents', 'selected-agents']);
 
 export type GuideKind = z.infer<typeof GuideKindSchema>;
 export type GuideSourceType = z.infer<typeof GuideSourceTypeSchema>;
 export type GuideLoading = z.infer<typeof GuideLoadingSchema>;
-export type GuideBindingMode = z.infer<typeof GuideBindingModeSchema>;
+export type GuideAudience = z.infer<typeof GuideAudienceSchema>;
 
 export const GuideMatchersSchema = z
   .object({

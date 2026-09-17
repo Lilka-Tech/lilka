@@ -15,6 +15,7 @@ const guide = (overrides: Partial<GuideEntity>): GuideEntity =>
     loading: 'on-demand',
     matchers: {},
     isPublic: true,
+    audience: 'all-project-agents',
     isActive: true,
     isProtected: false,
     contentHash: 'hash',
@@ -29,9 +30,9 @@ describe('GuideResolverService', () => {
   it('injects always and deterministic task, path and tool matches while cataloguing on-demand guides', async () => {
     const guides = [
       guide({ id: 'always', name: 'Instructions', loading: 'always', kind: 'project-instructions' }),
-      guide({ id: 'intent', name: 'Deploy', loading: 'required-on-match', matchers: { intents: ['deploy'] } }),
-      guide({ id: 'path', name: 'Infra', loading: 'required-on-match', matchers: { paths: ['infra/**'] } }),
-      guide({ id: 'tool', name: 'Release', loading: 'required-on-match', matchers: { tools: ['release_service'] } }),
+      guide({ id: 'intent', name: 'Deploy', loading: 'on-match', matchers: { intents: ['deploy'] } }),
+      guide({ id: 'path', name: 'Infra', loading: 'on-match', matchers: { paths: ['infra/**'] } }),
+      guide({ id: 'tool', name: 'Release', loading: 'on-match', matchers: { tools: ['release_service'] } }),
       guide({ id: 'catalog', name: 'Reference', loading: 'on-demand' }),
     ];
     const reads: string[] = [];
@@ -62,7 +63,7 @@ describe('GuideResolverService', () => {
   });
 
   it('blocks before execution when an applicable required guide cannot be read', async () => {
-    const required = guide({ name: 'Production runbook', loading: 'required-on-match', matchers: { tools: ['deploy_service'] } });
+    const required = guide({ name: 'Production runbook', loading: 'on-match', matchers: { tools: ['deploy_service'] } });
     const resolver = new GuideResolverService(
       {
         list: async () => [required],
@@ -79,10 +80,10 @@ describe('GuideResolverService', () => {
   });
 
   it('lets an agent binding elevate an on-demand guide to required', async () => {
-    const available = guide({ loading: 'on-demand', isPublic: false });
+    const available = guide({ loading: 'on-demand', isPublic: false, audience: 'selected-agents' });
     const resolver = new GuideResolverService(
       { list: async () => [available], content: async () => 'bound content' } as never,
-      { find: async () => [{ guideId: available.id, agentId: 'agent', mode: 'required' }] } as never,
+      { find: async () => [{ guideId: available.id, agentId: 'agent', alwaysLoadForAgent: true }] } as never,
     );
 
     const result = await resolver.resolve({ projectId: available.projectId, agentId: 'agent' });

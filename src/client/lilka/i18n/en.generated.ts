@@ -2102,7 +2102,12 @@ export const productEnglish: Record<string, import('./en').Message> = {
     "Agents, agencies, skills and collaboration history are versioned through Git. Choose where to save this project's Harness: embedded in",
   'projects.inside.the.project.folder.or.in.a.dedicated.harness.ddc379':
     'inside the project folder, or in a dedicated Harness repository. Each project has exactly one Harness, and each dedicated repository belongs to one project. Provider and model metadata can be shared; API keys, authentication values and private files stay on this machine.',
-  'projects.share.this.project.s.harness.b0df47': "Share this project's Harness",
+  'projects.share.this.project.s.harness.b0df47': 'Synchronize `.agents`',
+  'projects.synchronize.harness.repository.83a0c1': 'Synchronize Harness repository',
+  'projects.portable.migration.required.83a0c2': 'This legacy Harness must be migrated before synchronization can be enabled.',
+  'projects.portable.migration.files.83a0c3': 'files inventoried',
+  'projects.portable.migration.running.83a0c4': 'Migrating…',
+  'projects.portable.migration.action.83a0c5': 'Migrate to the portable root',
   'projects.confirm.sharing.4ab4b3': 'Confirm sharing?',
   'projects.this.choice.authorizes.all.portable.resources.without.individual.review.3f60ee':
     'This choice authorizes all portable resources without individual review. Lilka will create or adopt the Harness at',
@@ -2119,7 +2124,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'projects.could.not.link.the.harness.repository.b12e5a': 'Could not link the Harness repository',
   'projects.the.previous.harness.remains.on.disk.at.61a186': 'The previous Harness remains on disk at',
   'projects.and.is.no.longer.linked.to.this.project.remove.2a0da8': 'and is no longer linked to this project. Remove it manually if it is no longer needed.',
-  'projects.harness.embedded.in.project.9311fe': 'Harness embedded in project',
+  'projects.harness.embedded.in.project.9311fe': 'Workspace portable root',
   'projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e':
     'The dedicated repository does not yet contain a Harness. Click Activate Harness in Git to initialize it here.',
   'projects.changed.file.s.without.automatic.commit.or.push.56eaed': 'changed file(s), without automatic commit or push.',
@@ -2668,7 +2673,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
     'Prefixes run_shell commands with RTK to reduce the output sent to AI. Requires RTK to be installed on this machine.',
   'projects.use.rtk.in.this.project.1ea8ff': 'Use RTK in this project',
   'projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc':
-    'Yes keeps portable resources in Git; No stops new projections and preserves existing files.',
+    'On synchronizes database and filesystem changes; Off stops watchers and projections without deleting either side. Git commit and push remain separate.',
   'projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750': 'There are no staged, unstaged, or untracked changes in this worktree.',
   'projects.agency.context.e4ffbc': 'Agency context',
   'projects.resize.changes.panel.370dd6': 'Resize changes panel',
@@ -3184,7 +3189,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.view.kanban.294890': 'View Kanban',
   'components.unlink.cfb7f1': 'Unlink',
   'components.yes.share.a1868b': 'Yes, share',
-  'components.sharing.is.disabled.the.harness.remains.preserved.in.c97069': 'Sharing is disabled. The Harness remains preserved in',
+  'components.sharing.is.disabled.the.harness.remains.preserved.in.c97069': 'Synchronization is disabled. Portable files remain preserved in',
   'components.choose.dbbdb9': 'Choose…',
   'components.manifest.v.cdee33': 'Manifest v',
   'components.declared.resources.ab62b9': 'declared resources.',

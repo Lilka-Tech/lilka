@@ -6,6 +6,7 @@ import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
+import { HarnessCategorySwitcher } from '@/client/lilka/features/projects/harness/HarnessCategorySwitcher';
 import { useProjectWorktreeSelection } from '@/client/lilka/features/projects/hooks/useProjectWorktreeSelection';
 import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { WorkspaceChangesBar } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
@@ -96,10 +97,20 @@ export function ElectronTitlebar({
   // (the changes/files side panel). Toggles open/close.
   const rightDock = inProjectWorkspace && leftPanel === 'work';
 
+  // Harness surfaces host the category switcher (resources / workshop / settings)
+  // in the titlebar center, replacing the former vertical category column.
+  const isHarness = leftPanel === 'harness-sections' || leftPanel === 'harness-workshop';
+
   return (
     <div className="lk-electron-titlebar" data-left-panel={leftPanel}>
       {leftDock ? (
         <TitlebarDockToggle side="left" label={leftDock.label} icon={leftDock.hidden ? 'PanelLeftOpen' : 'PanelLeftClose'} onClick={leftDock.onClick} />
+      ) : null}
+
+      {isHarness && projectId ? (
+        <div className="lk-electron-titlebar__center">
+          <HarnessCategorySwitcher projectId={projectId} />
+        </div>
       ) : null}
 
       {/* Archived pin: small icon docked left, just inside the open sidebar. */}

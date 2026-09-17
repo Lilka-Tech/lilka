@@ -22,7 +22,7 @@ it('retains an unverified PID when transport close happens before handshake publ
   });
   const gateway = new ScopedMemoryMcpGateway(
     { info() {} } as any,
-    new MemoryStorePathService(join(root, 'users')),
+    new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
     { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'early-close-fixture' }) } as any,
     new MemoryMcpToolPolicyService(),
   );
@@ -52,7 +52,7 @@ it('evicts a closed runtime and reconnects on demand without letting an old clos
   const list = spyOn(Client.prototype, 'listTools').mockImplementation(async () => ({ tools: [] }));
   const gateway = new ScopedMemoryMcpGateway(
     { info() {} } as any,
-    new MemoryStorePathService(join(root, 'users')),
+    new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
     { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any,
     new MemoryMcpToolPolicyService(),
   );
@@ -86,7 +86,7 @@ it('drains runtime diagnostics so a real child can finish connecting and closing
   const { writeFile, readFile, chmod } = await import('node:fs/promises');
   const root = await mkdtemp(join(tmpdir(), 'lilka-memory-stderr-'));
   const command = join(root, 'runtime.mjs');
-  const pidFile = join(root, '.lilka', 'memory', 'mempalace', 'pid');
+  const pidFile = join(root, 'projects', 'owned-project', 'mempalace', 'pid');
   await writeFile(
     command,
     `#!/usr/bin/python3
@@ -105,7 +105,7 @@ for line in sys.stdin:
   await chmod(command, 0o700);
   const gateway = new ScopedMemoryMcpGateway(
     { info() {} } as any,
-    new MemoryStorePathService(join(root, 'users')),
+    new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
     { resolveInstalled: () => ({ command, installRoot: root, version: 'owned-process' }) } as any,
     new MemoryMcpToolPolicyService(),
   );
@@ -170,7 +170,7 @@ for (const pending of [false, true])
     const list = spyOn(Client.prototype, 'listTools').mockImplementation(async () => ({ tools: [] }));
     const gateway = new ScopedMemoryMcpGateway(
       { info() {} } as any,
-      new MemoryStorePathService(join(root, 'users')),
+      new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
       { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'owned-transport' }) } as any,
       new MemoryMcpToolPolicyService(),
     );
@@ -192,7 +192,8 @@ for (const pending of [false, true])
       await Promise.all([first, second]);
       expect(clients).toHaveLength(2);
       expect(closed).toContain(clients[0]!);
-      expect((await gateway.status(b)).dataDir).toBe(join(root, 'b', '.lilka', 'memory', 'mempalace'));
+      expect((await gateway.status(b)).dataDir).toBe(join(root, 'projects', 'owned', 'mempalace'));
+      expect((await gateway.status(b)).wikiRoot).toBe(join(root, 'b', '.agents', 'memories'));
       expect((await gateway.status(b)).status).toBe('ready');
       expect((await gateway.status(a)).status).toBe('stopped');
     } finally {
@@ -223,7 +224,7 @@ for (const phase of ['initialize', 'handshake'] as const)
         // This fixture exercises generic transport cancellation, not MemPalace model
         // provisioning. Preinitialize the operational store for the handshake case.
         const backend = 'operational';
-        const storeRoot = join(projectRoot, '.lilka', 'memory', 'ai-memory');
+        const storeRoot = join(root, 'projects', 'owned', 'ai-memory');
         if (phase === 'handshake') {
           await mkdir(storeRoot, { recursive: true });
           await writeFile(join(storeRoot, 'config.toml'), '# owned configuration\n');
@@ -253,7 +254,7 @@ for line in sys.stdin:
         await chmod(command, 0o700);
         const gateway = new ScopedMemoryMcpGateway(
           { info() {} } as any,
-          new MemoryStorePathService(join(root, 'users')),
+          new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
           { resolveInstalled: () => ({ backend, command, installRoot, version: 'owned-cancel' }) } as any,
           new MemoryMcpToolPolicyService(),
         );
@@ -308,7 +309,7 @@ it.skipIf(!['darwin', 'linux'].includes(process.platform))(
     const projectRoot = join(root, 'project');
     await mkdir(projectRoot);
     const command = join(root, 'runtime.py'),
-      pidFile = join(projectRoot, '.lilka', 'memory', 'ai-memory', 'pid');
+      pidFile = join(root, 'projects', 'owned-timeout', 'ai-memory', 'pid');
     await writeFile(
       command,
       `#!/usr/bin/python3
@@ -322,7 +323,7 @@ time.sleep(60)
     await chmod(command, 0o700);
     const gateway = new ScopedMemoryMcpGateway(
       { info() {} } as any,
-      new MemoryStorePathService(join(root, 'users')),
+      new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
       { resolveInstalled: () => ({ backend: 'operational', command, installRoot: root, version: 'owned-timeout' }) } as any,
       new MemoryMcpToolPolicyService(),
     );

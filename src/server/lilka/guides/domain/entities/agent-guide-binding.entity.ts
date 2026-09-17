@@ -1,5 +1,4 @@
 import { Column, Entity, Index, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
-import type { GuideBindingMode } from '../guide.types';
 import { GuideEntity } from './guide.entity';
 
 @Entity()
@@ -8,7 +7,9 @@ export class AgentGuideBindingEntity {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'uuid' }) agentId!: string;
   @Column({ type: 'uuid' }) guideId!: string;
-  @Column({ type: 'varchar', default: 'available' }) mode!: GuideBindingMode;
+  /** @deprecated Compatibility mirror; use alwaysLoadForAgent. */
+  @Column({ type: 'varchar', default: 'available' }) mode!: 'available' | 'required';
+  @Column({ default: false }) alwaysLoadForAgent!: boolean;
   @ManyToOne(
     () => GuideEntity,
     (guide) => guide.bindings,
