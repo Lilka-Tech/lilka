@@ -14,13 +14,7 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorBindingService } from './behavior-binding.service';
-import {
-  behaviorSettingsRevision,
-  migrateCompressionPrompt,
-  pickExecutorPromptFields,
-  promptRevision,
-  resolveAgentlessConfig,
-} from './behavior-prompt';
+import { behaviorSettingsRevision, migrateCompressionPrompt, pickExecutorPromptFields, promptRevision, resolveAgentlessConfig } from './behavior-prompt';
 
 export type BehaviorStepInput = { id?: string; name: string; description: string; maxRetries?: number };
 
@@ -53,10 +47,13 @@ export class SystemBehaviorService {
       const config = resolveAgentlessConfig(behaviorKey, prompts);
       prompts.systemPrompt = config.systemPrompt;
       prompts.taskPrompt = config.taskPrompt;
-      Object.assign(prompts, pickExecutorPromptFields({
-        executorKind: config.executorKind,
-        ...(config.executorKind === 'acp' ? { agentId: config.agentId ?? '' } : { modelId: config.modelId ?? '' }),
-      }));
+      Object.assign(
+        prompts,
+        pickExecutorPromptFields({
+          executorKind: config.executorKind,
+          ...(config.executorKind === 'acp' ? { agentId: config.agentId ?? '' } : { modelId: config.modelId ?? '' }),
+        }),
+      );
       // Backwards-compatible mirror for the legacy `prompt` field and the compression variant keys.
       prompts.prompt = config.systemPrompt;
       if (behaviorKey === 'context-compression') {

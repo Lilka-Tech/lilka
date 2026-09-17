@@ -21,7 +21,14 @@ const setWarmSessionConfigOption = mock(async () => ({
         { value: 'fable', name: 'Claude Fable 5.1' },
       ],
     },
-    { id: 'reasoning', category: 'thought_level', type: 'select', name: 'Reasoning', currentValue: 'high', options: [{ value: 'high', name: 'High' }] },
+    {
+      id: 'reasoning',
+      category: 'thought_level',
+      type: 'select',
+      name: 'Reasoning',
+      currentValue: 'high',
+      options: [{ value: 'high', name: 'High' }],
+    },
   ],
   modes: null,
   availableCommands: [],
@@ -32,13 +39,19 @@ const updateAgent = mock(async () => ({}));
 
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => ({ agentRouter: { queryAgentById: { invalidate: mock(async () => {}) } } }),
-    agentRouter: { queryAgentById: { useQuery: () => ({ data: { acpOptions: {} } }) } },
+    useUtils: () => ({
+      agentRouter: { queryAgentById: { invalidate: mock(async () => {}) } },
+    }),
+    agentRouter: {
+      queryAgentById: { useQuery: () => ({ data: { acpOptions: {} } }) },
+    },
   },
   trpcClient: {
     agentRouter: { updateAgent: { mutate: updateAgent } },
     conversationRouter: { updateConversation: { mutate: updateConversation } },
-    acpRouter: { setWarmSessionConfigOption: { mutate: setWarmSessionConfigOption } },
+    acpRouter: {
+      setWarmSessionConfigOption: { mutate: setWarmSessionConfigOption },
+    },
   },
 }));
 const { AcpOptionsBar } = await import('@/client/lilka/features/chat/components/AcpOptionsBar');
@@ -67,7 +80,15 @@ it('renders ACP model and mode selectors inline in chat when the session is read
           { id: 'plan', name: 'Plan' },
         ],
       },
-      configOptions: [{ id: 'model', type: 'select', name: 'Modelo', currentValue: 'qwen', options: [{ value: 'qwen', name: 'Qwen' }] }],
+      configOptions: [
+        {
+          id: 'model',
+          type: 'select',
+          name: 'Modelo',
+          currentValue: 'qwen',
+          options: [{ value: 'qwen', name: 'Qwen' }],
+        },
+      ],
     },
     warmStatus: 'ready',
     onRefresh: refresh,
@@ -272,7 +293,11 @@ it('renders per-model parameter config options (effort/context/thinking) as firs
   const props = {
     agentId: 'agent-a',
     projectId: 'project-a',
-    acpProvider: { id: 'provider-a', name: 'Cursor Agent', command: 'cursor-agent' },
+    acpProvider: {
+      id: 'provider-a',
+      name: 'Cursor Agent',
+      command: 'cursor-agent',
+    },
     warmSessionId: 'warm-1',
     onDiscoveryUpdate: mock(),
     // Shape returned by Cursor when the client sends clientCapabilities._meta.parameterizedModelPicker:true —
@@ -368,7 +393,14 @@ it('replaces the parameter controls when the selected model changes (model-speci
     warmSessionId: 'warm-1',
     status: 'ready',
     configOptions: [
-      { id: 'mode', category: 'mode', type: 'select', name: 'Mode', currentValue: 'agent', options: [{ value: 'agent', name: 'Agent' }] },
+      {
+        id: 'mode',
+        category: 'mode',
+        type: 'select',
+        name: 'Mode',
+        currentValue: 'agent',
+        options: [{ value: 'agent', name: 'Agent' }],
+      },
       {
         id: 'model',
         category: 'model',
@@ -380,7 +412,13 @@ it('replaces the parameter controls when the selected model changes (model-speci
           { value: 'composer-2.5', name: 'Composer 2.5' },
         ],
       },
-      { id: 'fast', category: 'model_config', type: 'boolean', name: 'Fast', currentValue: true },
+      {
+        id: 'fast',
+        category: 'model_config',
+        type: 'boolean',
+        name: 'Fast',
+        currentValue: true,
+      },
     ],
     modes: null,
     availableCommands: [],
@@ -390,7 +428,14 @@ it('replaces the parameter controls when the selected model changes (model-speci
     ok: true,
     modes: null,
     configOptions: [
-      { id: 'mode', name: 'Mode', category: 'mode', type: 'select', currentValue: 'agent', options: [{ value: 'agent', name: 'Agent' }] },
+      {
+        id: 'mode',
+        name: 'Mode',
+        category: 'mode',
+        type: 'select',
+        currentValue: 'agent',
+        options: [{ value: 'agent', name: 'Agent' }],
+      },
       {
         id: 'model',
         name: 'Model',
@@ -544,7 +589,15 @@ it('keeps the user selection visible immediately while the config change is in f
     expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(1);
 
     // Let the deferred mutation resolve to avoid dangling handles.
-    resolveMutation?.({ ok: true, error: null, warmSessionId: 'warm-1', status: 'ready', configOptions: [], modes: null, availableCommands: [] });
+    resolveMutation?.({
+      ok: true,
+      error: null,
+      warmSessionId: 'warm-1',
+      status: 'ready',
+      configOptions: [],
+      modes: null,
+      availableCommands: [],
+    });
     await act(async () => {
       await Promise.resolve();
     });
@@ -652,7 +705,13 @@ it('persists selections per conversation (updateConversation), not on the shared
           { value: 'composer-2.5', name: 'Composer' },
         ],
       },
-      { id: 'fast', category: 'model_config', type: 'boolean', name: 'Fast', currentValue: true },
+      {
+        id: 'fast',
+        category: 'model_config',
+        type: 'boolean',
+        name: 'Fast',
+        currentValue: true,
+      },
     ],
     modes: null,
     availableCommands: [],
@@ -703,8 +762,18 @@ it('persists selections per conversation (updateConversation), not on the shared
     });
 
     // Persisted to the conversation, not the shared agent.
-    expect(updateConversation).toHaveBeenCalledTimes(1);
-    expect(updateConversation.mock.calls[0]?.[0]).toMatchObject({ id: 'conv-b' });
+    expect(updateConversation).toHaveBeenCalledTimes(2);
+    expect(updateConversation.mock.calls).toContainEqual([{ id: 'conv-b', acpOptions: { model: 'composer-2.5', fast: true } }]);
+    expect(updateConversation.mock.calls).toContainEqual([
+      {
+        id: 'conv-b',
+        appendTransition: {
+          kind: 'model-change',
+          from: 'Fable',
+          to: 'Composer',
+        },
+      },
+    ]);
     expect(updateAgent).toHaveBeenCalledTimes(0);
   } finally {
     await act(async () => root.unmount());

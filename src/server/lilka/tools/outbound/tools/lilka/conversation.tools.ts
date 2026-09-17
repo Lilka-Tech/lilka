@@ -70,7 +70,8 @@ function editDistanceAtMostOne(left: string, right: string): boolean {
 function termMatches(term: string, text: string): boolean {
   if (text.includes(term)) return true;
   if (term.length < 4) return false;
-  return text.split(' ').some((token) => token.length >= 3 && editDistanceAtMostOne(term, token));
+  // Repeated words cannot change a boolean match; compare each token only once.
+  return Array.from(new Set(text.split(' '))).some((token) => token.length >= 3 && editDistanceAtMostOne(term, token));
 }
 
 function safeSnippet(text: string, term: string, maxLength = 280): string {

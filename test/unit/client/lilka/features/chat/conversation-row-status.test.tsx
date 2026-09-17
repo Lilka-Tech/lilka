@@ -10,7 +10,7 @@ it('shows generation and unread states without relying on hover or color', () =>
   expect(generating).not.toContain('Completed · unread');
   const unread = renderToStaticMarkup(<ConvItem {...base} unread />);
   expect(unread).toContain('Completed · unread');
-  expect(unread).toContain('>New<');
+  expect(unread).toContain('data-unread="true"');
   const idle = renderToStaticMarkup(<ConvItem {...base} />);
   expect(idle).not.toContain('lk-conversation-status');
 });

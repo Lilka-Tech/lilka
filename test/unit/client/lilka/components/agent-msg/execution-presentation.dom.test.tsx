@@ -30,196 +30,196 @@ function setupDom() {
 }
 
 describe('execution presentation', () => {
-it('groups reasoning and successful tools in one activity dropdown while keeping text and attention visible', async () => {
-  const window = setupDom();
-  const { createRoot } = await import('react-dom/client');
-  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
-  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
-  const parts: any[] = [
-    { type: 'reasoning', text: 'BACKEND_REASONING' },
-    { type: 'tool-call', toolCall: { id: 'tool-a', name: 'read_file', input: '{}', out: 'OK', status: 'done' } },
-    { type: 'tool-call', toolCall: { id: 'tool-b', name: 'failed_read', input: '{}', out: '{"error":"File missing"}', status: 'error' } },
-    { type: 'text', text: 'FINAL_RESPONSE' },
-  ];
-  const container = document.createElement('div');
-  document.body.append(container);
-  let root = createRoot(container);
-  const render = (streaming = false) =>
-    act(async () =>
-      root.render(
-        <ConversationPresentationProvider principal="summary-test">
-          <AgentMsg
-            agentName="QA"
-            agentColor="red"
-            agentAvatar="Q"
-            body="FINAL_RESPONSE"
-            parts={parts}
-            duration="8.0s"
-            executionKey="A:chat:run"
-            executionStatus={streaming ? 'running' : 'completed'}
-            isStreaming={streaming}
-          />
-        </ConversationPresentationProvider>,
-      ),
-    );
+  it('groups reasoning and successful tools in one activity dropdown while keeping text and attention visible', async () => {
+    const window = setupDom();
+    const { createRoot } = await import('react-dom/client');
+    const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+    const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
+    const parts: any[] = [
+      { type: 'reasoning', text: 'BACKEND_REASONING' },
+      { type: 'tool-call', toolCall: { id: 'tool-a', name: 'read_file', input: '{}', out: 'OK', status: 'done' } },
+      { type: 'tool-call', toolCall: { id: 'tool-b', name: 'failed_read', input: '{}', out: '{"error":"File missing"}', status: 'error' } },
+      { type: 'text', text: 'FINAL_RESPONSE' },
+    ];
+    const container = document.createElement('div');
+    document.body.append(container);
+    let root = createRoot(container);
+    const render = (streaming = false) =>
+      act(async () =>
+        root.render(
+          <ConversationPresentationProvider principal="summary-test">
+            <AgentMsg
+              agentName="QA"
+              agentColor="red"
+              agentAvatar="Q"
+              body="FINAL_RESPONSE"
+              parts={parts}
+              duration="8.0s"
+              executionKey="A:chat:run"
+              executionStatus={streaming ? 'running' : 'completed'}
+              isStreaming={streaming}
+            />
+          </ConversationPresentationProvider>,
+        ),
+      );
 
-  try {
-    await render();
-    expect(container.querySelector('[aria-label="Execution controls"]')).toBeNull();
-    expect(container.textContent).not.toContain('Expand all');
-    expect(container.textContent).toContain('FINAL_RESPONSE');
-    expect(container.textContent).not.toContain('BACKEND_REASONING');
-    expect(container.textContent).not.toContain('Failed Read');
-    expect(activityToggles(container)).toHaveLength(1);
+    try {
+      await render();
+      expect(container.querySelector('[aria-label="Execution controls"]')).toBeNull();
+      expect(container.textContent).not.toContain('Expand all');
+      expect(container.textContent).toContain('FINAL_RESPONSE');
+      expect(container.textContent).not.toContain('BACKEND_REASONING');
+      expect(container.textContent).not.toContain('Failed Read');
+      expect(activityToggles(container)).toHaveLength(1);
 
-    const activityToggle = activityToggles(container)[0];
-    expect(activityToggle).not.toBeUndefined();
-    await act(async () => activityToggle!.click());
-    expect(container.textContent).toContain('BACKEND_REASONING');
-    expect(container.textContent).toContain('Read File');
-    expect(container.textContent).toContain('Failed Read');
-    expect(container.textContent!.indexOf('BACKEND_REASONING')).toBeLessThan(container.textContent!.indexOf('Read File'));
-    expect(container.textContent!.indexOf('read_file')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
+      const activityToggle = activityToggles(container)[0];
+      expect(activityToggle).not.toBeUndefined();
+      await act(async () => activityToggle!.click());
+      expect(container.textContent).toContain('BACKEND_REASONING');
+      expect(container.textContent).toContain('Read File');
+      expect(container.textContent).toContain('Failed Read');
+      expect(container.textContent!.indexOf('BACKEND_REASONING')).toBeLessThan(container.textContent!.indexOf('Read File'));
+      expect(container.textContent!.indexOf('read_file')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
 
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await render(true);
-    expect(container.textContent).toContain('BACKEND_REASONING');
-    expect(container.textContent!.indexOf('Activity')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
-    expect(container.textContent).not.toContain('Expand activity');
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    window.happyDOM.abort();
-  }
-});
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      await render(true);
+      expect(container.textContent).toContain('BACKEND_REASONING');
+      expect(container.textContent!.indexOf('Activity')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
+      expect(container.textContent).not.toContain('Expand activity');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      window.happyDOM.abort();
+    }
+  });
 
-it('renders lone reasoning inline without an activity dropdown', async () => {
-  const window = setupDom();
-  const { createRoot } = await import('react-dom/client');
-  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
-  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  try {
-    await act(async () =>
-      root.render(
-        <ConversationPresentationProvider principal="lone-reasoning">
-          <AgentMsg
-            agentName="QA"
-            agentColor="red"
-            agentAvatar="Q"
-            body="FINAL"
-            parts={[
-              { type: 'text', text: 'intro' },
-              { type: 'reasoning', text: 'SOLO_THINKING' },
-              { type: 'text', text: 'FINAL' },
-            ]}
-            executionKey="A:chat:lone"
-          />
-        </ConversationPresentationProvider>,
-      ),
-    );
-    expect([...container.querySelectorAll('button')].some((button) => button.textContent?.includes('Activity'))).toBe(false);
-    expect(container.textContent).toContain('SOLO_THINKING');
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    window.happyDOM.abort();
-  }
-});
+  it('renders lone reasoning inline without an activity dropdown', async () => {
+    const window = setupDom();
+    const { createRoot } = await import('react-dom/client');
+    const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+    const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(
+          <ConversationPresentationProvider principal="lone-reasoning">
+            <AgentMsg
+              agentName="QA"
+              agentColor="red"
+              agentAvatar="Q"
+              body="FINAL"
+              parts={[
+                { type: 'text', text: 'intro' },
+                { type: 'reasoning', text: 'SOLO_THINKING' },
+                { type: 'text', text: 'FINAL' },
+              ]}
+              executionKey="A:chat:lone"
+            />
+          </ConversationPresentationProvider>,
+        ),
+      );
+      expect([...container.querySelectorAll('button')].some((button) => button.textContent?.includes('Activity'))).toBe(false);
+      expect(container.textContent).toContain('SOLO_THINKING');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      window.happyDOM.abort();
+    }
+  });
 
-it('toggles tool call disclosure open and closed', async () => {
-  const window = setupDom();
-  const { createRoot } = await import('react-dom/client');
-  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
-  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  try {
-    await act(async () =>
-      root.render(
-        <ConversationPresentationProvider principal="tool-toggle">
-          <AgentMsg
-            agentName="QA"
-            agentColor="red"
-            agentAvatar="Q"
-            body=""
-            parts={[
-              { type: 'reasoning', text: 'think' },
-              { type: 'tool-call', toolCall: { id: 't1', name: 'read_file', input: '{"path":"README.md"}', out: 'OK', status: 'done' } },
-            ]}
-            executionKey="A:chat:tool-toggle"
-          />
-        </ConversationPresentationProvider>,
-      ),
-    );
-    const activityToggle = activityToggles(container)[0];
-    await act(async () => activityToggle!.click());
-    const toolHeader = container.querySelector('[data-tool-call-id="t1"] [role="button"]') as HTMLElement;
-    expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => toolHeader.click());
-    expect(toolHeader.getAttribute('aria-expanded')).toBe('true');
-    expect(container.textContent).toContain('README.md');
-    await act(async () => toolHeader.click());
-    expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
-    expect(container.textContent).not.toContain('README.md');
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    window.happyDOM.abort();
-  }
-});
+  it('toggles tool call disclosure open and closed', async () => {
+    const window = setupDom();
+    const { createRoot } = await import('react-dom/client');
+    const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+    const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(
+          <ConversationPresentationProvider principal="tool-toggle">
+            <AgentMsg
+              agentName="QA"
+              agentColor="red"
+              agentAvatar="Q"
+              body=""
+              parts={[
+                { type: 'reasoning', text: 'think' },
+                { type: 'tool-call', toolCall: { id: 't1', name: 'read_file', input: '{"path":"README.md"}', out: 'OK', status: 'done' } },
+              ]}
+              executionKey="A:chat:tool-toggle"
+            />
+          </ConversationPresentationProvider>,
+        ),
+      );
+      const activityToggle = activityToggles(container)[0];
+      await act(async () => activityToggle!.click());
+      const toolHeader = container.querySelector('[data-tool-call-id="t1"] [role="button"]') as HTMLElement;
+      expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
+      await act(async () => toolHeader.click());
+      expect(toolHeader.getAttribute('aria-expanded')).toBe('true');
+      expect(container.textContent).toContain('README.md');
+      await act(async () => toolHeader.click());
+      expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
+      expect(container.textContent).not.toContain('README.md');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      window.happyDOM.abort();
+    }
+  });
 
-it('keeps separate activity dropdowns independent', async () => {
-  const window = setupDom();
-  const { createRoot } = await import('react-dom/client');
-  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
-  const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
-  const container = document.createElement('div');
-  document.body.append(container);
-  const root = createRoot(container);
-  try {
-    await act(async () =>
-      root.render(
-        <ConversationPresentationProvider principal="dual-activity">
-          <AgentMsg
-            agentName="QA"
-            agentColor="red"
-            agentAvatar="Q"
-            body="END"
-            parts={[
-              { type: 'reasoning', text: 'FIRST_BLOCK' },
-              { type: 'tool-call', toolCall: { id: 't1', name: 'alpha', input: '{}', out: 'A', status: 'done' } },
-              { type: 'text', text: 'middle' },
-              { type: 'reasoning', text: 'SECOND_BLOCK' },
-              { type: 'tool-call', toolCall: { id: 't2', name: 'beta', input: '{}', out: 'B', status: 'done' } },
-              { type: 'text', text: 'END' },
-            ]}
-            executionKey="A:chat:dual"
-          />
-        </ConversationPresentationProvider>,
-      ),
-    );
-    const toggles = activityToggles(container);
-    expect(toggles).toHaveLength(2);
-    expect(container.textContent).not.toContain('FIRST_BLOCK');
-    expect(container.textContent).not.toContain('SECOND_BLOCK');
-    await act(async () => toggles[0]!.click());
-    expect(container.textContent).toContain('FIRST_BLOCK');
-    expect(container.textContent).not.toContain('SECOND_BLOCK');
-    await act(async () => toggles[1]!.click());
-    expect(container.textContent).toContain('FIRST_BLOCK');
-    expect(container.textContent).toContain('SECOND_BLOCK');
-    await act(async () => toggles[0]!.click());
-    expect(container.textContent).not.toContain('FIRST_BLOCK');
-    expect(container.textContent).toContain('SECOND_BLOCK');
-  } finally {
-    await act(async () => root.unmount());
-    container.remove();
-    window.happyDOM.abort();
-  }
-});
+  it('keeps separate activity dropdowns independent', async () => {
+    const window = setupDom();
+    const { createRoot } = await import('react-dom/client');
+    const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+    const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(
+          <ConversationPresentationProvider principal="dual-activity">
+            <AgentMsg
+              agentName="QA"
+              agentColor="red"
+              agentAvatar="Q"
+              body="END"
+              parts={[
+                { type: 'reasoning', text: 'FIRST_BLOCK' },
+                { type: 'tool-call', toolCall: { id: 't1', name: 'alpha', input: '{}', out: 'A', status: 'done' } },
+                { type: 'text', text: 'middle' },
+                { type: 'reasoning', text: 'SECOND_BLOCK' },
+                { type: 'tool-call', toolCall: { id: 't2', name: 'beta', input: '{}', out: 'B', status: 'done' } },
+                { type: 'text', text: 'END' },
+              ]}
+              executionKey="A:chat:dual"
+            />
+          </ConversationPresentationProvider>,
+        ),
+      );
+      const toggles = activityToggles(container);
+      expect(toggles).toHaveLength(2);
+      expect(container.textContent).not.toContain('FIRST_BLOCK');
+      expect(container.textContent).not.toContain('SECOND_BLOCK');
+      await act(async () => toggles[0]!.click());
+      expect(container.textContent).toContain('FIRST_BLOCK');
+      expect(container.textContent).not.toContain('SECOND_BLOCK');
+      await act(async () => toggles[1]!.click());
+      expect(container.textContent).toContain('FIRST_BLOCK');
+      expect(container.textContent).toContain('SECOND_BLOCK');
+      await act(async () => toggles[0]!.click());
+      expect(container.textContent).not.toContain('FIRST_BLOCK');
+      expect(container.textContent).toContain('SECOND_BLOCK');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      window.happyDOM.abort();
+    }
+  });
 });

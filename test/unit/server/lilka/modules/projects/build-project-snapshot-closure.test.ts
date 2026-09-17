@@ -119,7 +119,9 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const useCase = createUseCase();
     const now = new Date();
     const authorId = '11111111-1111-4111-8111-111111111111';
-    useCase.tasks = { find: async () => [{ id: 'ordinary-task', type: 'agency', status: 'completed', userProfileId: 'profile-1', createdAt: now, updatedAt: now }] };
+    useCase.tasks = {
+      find: async () => [{ id: 'ordinary-task', type: 'agency', status: 'completed', userProfileId: 'profile-1', createdAt: now, updatedAt: now }],
+    };
     const conversation = {
       id: 'conversation',
       title: 'Safe title',

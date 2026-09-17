@@ -38,7 +38,7 @@ beforeAll(async () => {
   await agents.save(agents.create({ id: legacyAgentId as never, name: 'Context Compression', description: 'legacy', systemPrompt: 'legacy prompt A' }));
   await projects.update(a, { linkedAgentIds: [legacyAgentId] });
 
-  migration = new SystemBehaviorMigrationSeed(db, { warn() {} } as never);
+  migration = new SystemBehaviorMigrationSeed(db, { warn() {}, info() {} } as never);
   await migration.onModuleInit();
   service = new SystemBehaviorService(repository);
 }, 30_000);

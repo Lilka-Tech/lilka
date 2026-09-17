@@ -18,8 +18,8 @@ import {
   type PinnedMessageComment,
   type RenderedSourceMap,
 } from './markdownSelectionModel';
-import { collectTextNodeSpans } from './messageHighlightSpans';
 import type { TextNodeSpan } from './messageHighlightSpans';
+import { collectTextNodeSpans } from './messageHighlightSpans';
 
 const HIGHLIGHT_ATTR = 'data-message-comment-highlight';
 const MARKER_ATTR = 'data-message-comment-marker';

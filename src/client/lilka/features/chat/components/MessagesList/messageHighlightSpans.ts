@@ -18,12 +18,7 @@ export type CollectTextNodeSpansOptions = {
 };
 
 /** Walks text nodes once, recording each node's rendered span and source span. */
-export function collectTextNodeSpans(
-  root: HTMLElement,
-  doc: Document,
-  map: RenderedSourceMap,
-  options: CollectTextNodeSpansOptions = {},
-): TextNodeSpan[] {
+export function collectTextNodeSpans(root: HTMLElement, doc: Document, map: RenderedSourceMap, options: CollectTextNodeSpansOptions = {}): TextNodeSpan[] {
   const { skipCommentHighlights = false, skipActiveSelection = false } = options;
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const spans: TextNodeSpan[] = [];

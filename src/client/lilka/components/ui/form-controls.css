@@ -169,7 +169,7 @@ select:not([data-unstyled]):disabled {
   outline-offset: 2px;
 }
 
-.cron-schedule-button[data-active='true'] {
+.cron-schedule-button[data-active="true"] {
   border-color: color-mix(in oklab, var(--lk-accent) 40%, var(--lk-border));
 }
 

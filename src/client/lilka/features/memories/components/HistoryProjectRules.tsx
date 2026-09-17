@@ -41,7 +41,13 @@ export function HistoryProjectRules({ rules, disabled, save }: { rules: Rule[]; 
         <fieldset disabled={disabled || projects.isLoading || rules.length >= 200} style={{ border: 0, padding: 0 }}>
           <label>
             {uiText('console.project.a29580')}
-            <select className="lk-select lk-control-compact" name="project" aria-label={uiText('memories.history.binding.project.edbc05')} required defaultValue="">
+            <select
+              className="lk-select lk-control-compact"
+              name="project"
+              aria-label={uiText('memories.history.binding.project.edbc05')}
+              required
+              defaultValue=""
+            >
               <option value="" disabled>
                 {uiText('components.select.ba8aed')}
               </option>

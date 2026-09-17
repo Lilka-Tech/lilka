@@ -7,12 +7,12 @@ import { toolCallFixture } from '../mocks/fixtures';
 const AGENT_NAME = 'Assistente Geral';
 
 function messages(page: Page) {
-  return page.getByRole('region', { name: 'Mensagens da conversa' });
+  return page.getByRole('region', { name: 'Conversation messages' });
 }
 
 async function send(page: Page, prompt: string) {
-  await page.fill('textarea', prompt);
-  await page.press('textarea', 'Enter');
+  await page.fill('textarea[aria-label="Message"]', prompt);
+  await page.press('textarea[aria-label="Message"]', 'Enter');
 }
 
 test.describe('General / Shell / Computer-Use / Subagent Tools', () => {

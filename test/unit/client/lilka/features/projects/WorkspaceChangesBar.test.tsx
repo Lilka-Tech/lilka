@@ -2,12 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import {
-  groupWorktrees,
-  listBranchPickerEntries,
-  WorkspaceChangesBar,
-  worktreeDisplayLabel,
-} from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
+import { groupWorktrees, listBranchPickerEntries, WorkspaceChangesBar, worktreeDisplayLabel } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
 import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
 
 function makeWorktree(overrides: Partial<WorktreeDescriptor>): WorktreeDescriptor {
@@ -338,8 +333,8 @@ describe('WorkspaceChangesBar', () => {
     const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
     const develop = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find((button) => button.textContent?.includes('develop'));
     expect(develop?.disabled).toBe(true);
-    const main = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find((button) =>
-      button.textContent?.includes('main') && !button.textContent?.includes('develop'),
+    const main = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find(
+      (button) => button.textContent?.includes('main') && !button.textContent?.includes('develop'),
     );
     await act(async () => main?.click());
     expect(onActivateWorkspace).toHaveBeenCalledWith(mainWorktree);

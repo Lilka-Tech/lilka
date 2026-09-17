@@ -20,7 +20,7 @@ describe('simple worktree UI contract', () => {
     const chat = read('src/client/lilka/features/chat/ChatPage.tsx');
     const composer = read('src/client/lilka/features/chat/components/ChatComposer/ChatComposer.tsx');
     const taskDetail = read('src/client/lilka/features/task-workflow/components/TaskExecutionHistory/TaskExecutionHistory.tsx');
-    const bottomBar = read('src/client/lilka/layouts/AppBottomBar/bottomBarToggles.tsx');
+    const titlebar = read('src/client/lilka/layouts/ElectronTitlebar/ElectronTitlebar.tsx');
     expect(work).not.toContain('id: "changes"');
     expect(work).toContain('<WorkspaceChangesView');
     expect(work).toContain('const changesVisible = !codeSidebarHidden && !isHomeProject && hasGitRepositories');
@@ -44,9 +44,8 @@ describe('simple worktree UI contract', () => {
     expect(reviewWorkspace).not.toContain('refetchInterval: 10_000');
     expect(reviewWorkspace).not.toContain('refetchInterval: 15_000');
     expect(reviewWorkspace).toContain('filesystemWatcherRouter.subscribeFolderChanges.useSubscription');
-    expect(bottomBar).toContain("activeTab === 'work'");
-    expectLabel(bottomBar, 'Show files and terminals');
-    expect(bottomBar).toContain('setCodeSidebarHidden(!codeSidebarHidden)');
+    expectLabel(titlebar, 'Show files and terminals');
+    expect(titlebar).toContain('toggleCodeSidebarHidden');
     expect(work).toContain('{changesVisible ?');
     expect(work).not.toContain('setCodeSidebarHidden(true)');
     expect(work).toContain('filesVisible ?');
@@ -111,12 +110,12 @@ describe('simple worktree UI contract', () => {
   it('makes the agency list and workflow split resizable and persistent', () => {
     const page = read('src/client/lilka/features/projects/views/ProjectAgenciesPage.tsx');
     const resourceExplorer = read('src/client/lilka/components/shells/ResourceExplorer.tsx');
-    expect(page).toContain("const AGENCIES_LIST_WIDTH_KEY = 'lilka:broker:agenciesListWidth'");
+    expect(page).toContain('sidebarWidths[mode]');
     expectLabel(page, 'Resize agency list and workflow');
     expect(page).toContain('onPointerDown={startAgenciesResize}');
     expect(page).toContain('onKeyDown={resizeAgenciesWithKeyboard}');
-    expect(page).toContain('localStorage.setItem(AGENCIES_LIST_WIDTH_KEY');
-    expect(page).toContain('minWidth: agenciesSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH');
+    expect(page).toContain('setSidebarWidth(mode, agenciesListWidth)');
+    expect(page).toContain('minWidth: leftSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH');
     expect(page).toContain("overflowX: 'hidden'");
     expect(page).not.toContain('gridTemplateColumns');
     expect(resourceExplorer).toContain("boxSizing: 'border-box'");

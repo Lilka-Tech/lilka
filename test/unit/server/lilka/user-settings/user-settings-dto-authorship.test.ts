@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { SyncActiveAccountSchema, UpdateUserSettingsSchema, toUserSettingsResponse } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dto';
+import { SyncActiveAccountSchema, toUserSettingsResponse, UpdateUserSettingsSchema } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dto';
 
 describe('user settings DTO authorship fields', () => {
   const id = '11111111-1111-4111-8111-111111111111';

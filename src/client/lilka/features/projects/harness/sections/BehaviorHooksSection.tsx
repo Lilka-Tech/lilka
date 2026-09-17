@@ -3,7 +3,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { BehaviorHookEventPanel, type BehaviorHookView } from '@/client/lilka/features/projects/harness/sections/BehaviorHookEventPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { NATIVE_HOOK_CATALOG, type LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
+import { type LifecycleHookEvent, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 
 const AUTO_SAVE_DELAY_MS = 800;
 
@@ -93,7 +93,12 @@ export function BehaviorHooksSection({ projectId, behaviorKey }: BehaviorHooksSe
   };
 
   if (query.isLoading) return <InlineStatus compact>{uiText('projects.loading.behavior.de2822')}</InlineStatus>;
-  if (query.isError) return <InlineStatus tone="error" compact>{uiText('projects.failed.to.load.behavior.743617')}</InlineStatus>;
+  if (query.isError)
+    return (
+      <InlineStatus tone="error" compact>
+        {uiText('projects.failed.to.load.behavior.743617')}
+      </InlineStatus>
+    );
 
   return (
     <div style={{ display: 'grid', gap: 12 }}>
@@ -104,7 +109,8 @@ export function BehaviorHooksSection({ projectId, behaviorKey }: BehaviorHooksSe
 
       <label style={{ display: 'grid', gap: 6 }}>
         <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('projects.hook.event.a1c013')}</span>
-        <select className="lk-select lk-control-compact"
+        <select
+          className="lk-select lk-control-compact"
           style={{ maxWidth: 420 }}
           value={selectedEvent}
           onChange={(event) => setSelectedEvent(event.target.value as LifecycleHookEvent)}

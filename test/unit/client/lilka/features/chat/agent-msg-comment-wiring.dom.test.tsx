@@ -44,7 +44,9 @@ describe('AgentMsg comment wrapper wiring', () => {
         <MessageSelectionLayer conversationId="c1" parentConversationId="c1" messageId="m1">
           <MessageCommentContext.Provider
             value={({ source, children, segmentKey }) => (
-              <MessageSelectableSegment source={source} segmentKey={segmentKey}>{children}</MessageSelectableSegment>
+              <MessageSelectableSegment source={source} segmentKey={segmentKey}>
+                {children}
+              </MessageSelectableSegment>
             )}
           >
             <AgentMsg agentName="Scout" agentColor="#123456" agentAvatar="S" body={'Hello **world** from the agent.'} hideIdentity />
@@ -64,24 +66,26 @@ describe('AgentMsg comment wrapper wiring', () => {
         <MessageSelectionLayer conversationId="c1" parentConversationId="c1" messageId="m1">
           <MessageCommentContext.Provider
             value={({ source, children, segmentKey }) => (
-              <MessageSelectableSegment source={source} segmentKey={segmentKey}>{children}</MessageSelectableSegment>
+              <MessageSelectableSegment source={source} segmentKey={segmentKey}>
+                {children}
+              </MessageSelectableSegment>
             )}
           >
             <AgentMsg
-            agentName="Scout"
-            agentColor="#123456"
-            agentAvatar="S"
-            body=""
-            hideIdentity
-            awaitingUserPrompt
-            awaitingToolCallId="t1"
-            parts={[
-              {
-                type: 'tool-call',
-                toolCall: { id: 't1', name: 'shell', input: '{"cmd":"ls -la"}', out: '{"files":[]}' },
-              },
-            ]}
-          />
+              agentName="Scout"
+              agentColor="#123456"
+              agentAvatar="S"
+              body=""
+              hideIdentity
+              awaitingUserPrompt
+              awaitingToolCallId="t1"
+              parts={[
+                {
+                  type: 'tool-call',
+                  toolCall: { id: 't1', name: 'shell', input: '{"cmd":"ls -la"}', out: '{"files":[]}' },
+                },
+              ]}
+            />
           </MessageCommentContext.Provider>
         </MessageSelectionLayer>,
       ),

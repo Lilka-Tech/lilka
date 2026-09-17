@@ -1,7 +1,7 @@
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { t as uiText } from '@/client/lilka/i18n';
-import type { WorkSection } from './ProjectWorkPage';
+import type { WorkSection } from './work-section';
 
 interface WorkSegment {
   id: Extract<WorkSection, 'conversations' | 'agencies'>;

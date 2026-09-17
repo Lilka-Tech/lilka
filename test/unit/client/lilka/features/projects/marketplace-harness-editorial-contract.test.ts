@@ -66,7 +66,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(memories).toContain('<MemoryScopeDetail scopeType={MemoryScopeType.PROJECT}');
     expect(memories).not.toContain('<MemoryTriggerInfoCard />');
     expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
-    expect(shell).not.toContain('mobileSectionSelect');
+    expect(shell).toContain('showSectionPicker ? styles.sectionPickerVisible');
     expect(workshop).toContain("aria-label={uiText('components.workshop.resource.types.dde1fc')}");
     expect(workshop).toContain('WORKSHOP_RESOURCE_TYPES.map');
   });

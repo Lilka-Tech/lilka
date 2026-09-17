@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { ConversationTransitionService } from '@/server/lilka/conversations/domain/services/conversation-transition.service';
 import type { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { ConversationTransitionService } from '@/server/lilka/conversations/domain/services/conversation-transition.service';
 
 describe('ConversationTransitionService', () => {
   const service = new ConversationTransitionService();

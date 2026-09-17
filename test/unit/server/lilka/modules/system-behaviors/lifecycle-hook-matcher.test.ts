@@ -10,12 +10,8 @@ it('rejects mismatched events', () => {
 });
 
 it('applies matcher regex to tool names', () => {
-  expect(
-    lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Bash|Write' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Write' }),
-  ).toBe(true);
-  expect(
-    lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Bash|Write' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Read' }),
-  ).toBe(false);
+  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Bash|Write' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Write' })).toBe(true);
+  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Bash|Write' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Read' })).toBe(false);
 });
 
 it('ignores matcher on non-tool events', () => {
@@ -27,7 +23,5 @@ it('rejects tool events with matcher but no tool name', () => {
 });
 
 it('treats invalid matcher regex as non-matching for tool events', () => {
-  expect(
-    lifecycleHookMatches({ event: 'PostToolUse', matcher: '[' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Write' }),
-  ).toBe(false);
+  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: '[' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Write' })).toBe(false);
 });

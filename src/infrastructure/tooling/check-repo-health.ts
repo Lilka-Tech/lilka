@@ -1,8 +1,10 @@
-import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { HealthOutput } from 'fallow/types';
 import type { DiagnoseResult as NestjsDoctorResult } from 'nestjs-doctor/api';
 import type { JsonReport as ReactDoctorReport } from 'react-doctor/api';
+import { assertQualityBaseline, qualitySnapshot } from '../../../scripts/ci/quality-ratchet.mjs';
 
 interface HealthGates {
   reactDoctor: { minimumScore: number; maximumErrors: number };
@@ -21,6 +23,12 @@ interface NestHealthReport {
   summary: { total: number; errors: number; warnings: number; info: number };
 }
 
+function validateFindings(report: { findings?: unknown[]; health_score?: { score?: number } }, binary: string): void {
+  assert(Array.isArray(report.findings), `${binary} failed without findings`);
+  assert(report.findings.length > 0, `${binary} failed without findings`);
+  assert(Number.isFinite(report.health_score?.score), `${binary} failed without a health score`);
+}
+
 function runJson<T extends object>(binary: string, args: string[]): T {
   const result = Bun.spawnSync([resolve('node_modules/.bin', binary), ...args], {
     cwd: process.cwd(),
@@ -28,9 +36,13 @@ function runJson<T extends object>(binary: string, args: string[]): T {
     stderr: 'pipe',
     env: process.env,
   });
+  const allowedExits = binary === 'fallow' ? [0, 1] : [0];
+  assert(allowedExits.includes(result.exitCode), `${binary} exited ${result.exitCode}: ${result.stderr.toString().trim()}`);
   const output = result.stdout.toString().trim();
-  if (!output) throw new Error(`${binary} produced no JSON output: ${result.stderr.toString().trim()}`);
-  return JSON.parse(output) as T;
+  assert(output, `${binary} produced no JSON output: ${result.stderr.toString().trim()}`);
+  const parsed = JSON.parse(output);
+  if (result.exitCode === 1) validateFindings(parsed, binary);
+  return parsed as T;
 }
 
 const gates = JSON.parse(readFileSync('src/infrastructure/repo/health-gates.json', 'utf8')) as HealthGates;
@@ -64,3 +76,8 @@ console.log(
 if (failures.length) {
   throw new Error(`Repository health gates failed:\n- ${failures.join('\n- ')}`);
 }
+
+const snapshot = qualitySnapshot(react, nest, fallow);
+mkdirSync('reports/quality', { recursive: true });
+writeFileSync('reports/quality/current.json', JSON.stringify(snapshot, null, 2) + '\n');
+assertQualityBaseline(snapshot, JSON.parse(readFileSync('src/infrastructure/repo/quality-baseline.json', 'utf8')));

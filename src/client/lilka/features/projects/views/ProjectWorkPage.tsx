@@ -12,8 +12,7 @@ import { ResizableWorkSidePanel } from './ResizableWorkSidePanel';
 import { WorkSidebarTopBar } from './WorkSidebarTopBar';
 import { WorkspaceChangesView } from './WorkspaceChangesView';
 import { WorkspaceFilesPanel } from './WorkspaceFilesPanel';
-
-export type WorkSection = 'conversations' | 'agencies' | 'archived';
+import type { WorkSection } from './work-section';
 
 const CHANGES_PANEL_WIDTH_KEY = 'lilka:work:changesPanelWidth';
 const FILES_PANEL_WIDTH_KEY = 'lilka:work:filesPanelWidth';

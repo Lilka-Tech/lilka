@@ -167,7 +167,7 @@ export function ArchivedTasksPanel({ sidebarHeader }: { sidebarHeader?: ReactNod
     <WorkspaceShell>
       <div data-work-surface="archived-tasks" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
         {!workLeftSidebarHidden ? (
-          <WorkspaceSidebar title="Archived tasks" ariaLabel={uiText('components.archived.40f199')} minWidth={280} hideHeader>
+          <WorkspaceSidebar title={uiText('ui.archived.tasks.8c1dfd')} ariaLabel={uiText('components.archived.40f199')} minWidth={280} hideHeader>
             {sidebarHeader ? <div style={{ flexShrink: 0 }}>{sidebarHeader}</div> : null}
             <div style={listStyle} aria-live="polite" role="listbox" aria-label={uiText('components.archived.40f199')}>
               {tasksQuery.isLoading ? (

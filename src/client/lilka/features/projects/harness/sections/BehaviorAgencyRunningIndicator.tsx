@@ -20,10 +20,7 @@ export function BehaviorAgencyRunningIndicator({ agencyId, label }: BehaviorAgen
     },
   );
 
-  const activeCount = useMemo(
-    () => (tasksQuery.data ?? []).filter((task) => task.status === 'pending' || task.status === 'running').length,
-    [tasksQuery.data],
-  );
+  const activeCount = useMemo(() => (tasksQuery.data ?? []).filter((task) => task.status === 'pending' || task.status === 'running').length, [tasksQuery.data]);
 
   if (!agencyId || activeCount === 0) return null;
 

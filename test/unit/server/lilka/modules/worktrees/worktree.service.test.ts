@@ -328,9 +328,7 @@ describe('WorktreeService', () => {
     // The primary checkout never reports `clean`; the fresh worktree does (all commits exist on main).
     expect(main?.clean).toBeUndefined();
     expect(listed.find((entry) => entry.worktreePath === created.worktreePath)?.clean).toBe(true);
-    await expect(service.deleteProjectWorktree({ projectId, repositoryPath, worktreePath: main?.worktreePath ?? '' })).rejects.toThrow(
-      'checkout principal',
-    );
+    await expect(service.deleteProjectWorktree({ projectId, repositoryPath, worktreePath: main?.worktreePath ?? '' })).rejects.toThrow('checkout principal');
 
     await writeFile(join(created.worktreePath, 'dirty.txt'), 'wip\n');
     expect((await service.listProjectWorktrees(projectId)).repositories[0].worktrees.find((entry) => entry.worktreePath === created.worktreePath)?.clean).toBe(

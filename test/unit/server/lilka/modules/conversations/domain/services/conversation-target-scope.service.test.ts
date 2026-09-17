@@ -87,6 +87,8 @@ describe('conversation target project boundary', () => {
       logger,
       { findConversationById: async () => ({ ...conversation, projectId: 'project-a' }), updateConversation } as never,
       scope,
+      { list: () => [], append: () => [] } as never,
+      { execute: async () => ({}) } as never,
     );
     await expect(update.execute({ id: 'conversation', projectId: 'project-b' } as never)).rejects.toThrow('outro projeto');
     expect(updateConversation).not.toHaveBeenCalled();

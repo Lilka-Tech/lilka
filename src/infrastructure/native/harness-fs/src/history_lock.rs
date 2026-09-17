@@ -46,3 +46,26 @@ pub(crate) fn try_owner_lock(root: &Dir) -> io::Result<OwnerLock> {
     })?;
     Ok(OwnerLock(file))
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use cap_std::ambient_authority;
+
+    #[test]
+    fn drop_unlocks_even_when_another_handle_keeps_the_description_alive() {
+        let path = std::env::temp_dir().join(format!("lilka-owner-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        let root = Dir::open_ambient_dir(&path, ambient_authority()).unwrap();
+        let owner = try_owner_lock(&root).unwrap();
+        let inherited = owner.0.try_clone().unwrap();
+        assert!(matches!(try_owner_lock(&root), Err(error) if error.kind() == io::ErrorKind::WouldBlock));
+        drop(owner);
+        // Closing one descriptor alone does not release a lock held by its clone.
+        let next_owner = try_owner_lock(&root).expect("Drop must explicitly unlock the shared description");
+        drop(next_owner);
+        drop(inherited);
+        drop(root);
+        std::fs::remove_dir_all(path).unwrap();
+    }
+}

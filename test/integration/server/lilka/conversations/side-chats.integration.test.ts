@@ -10,7 +10,6 @@ import { MessagesRepository } from '@/server/lilka/messages/domain/repositories/
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
-import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createTestApp } from '../setup';
 
@@ -68,7 +67,7 @@ describe('side chats integration', () => {
     expect(createSideChat).toBeInstanceOf(CreateSideChatUseCase);
   });
 
-  it('creates a side chat that inherits the parent agent and snapshots its messages', async () => {
+  it('creates a side chat that inherits the parent agent and injects a hidden parent snapshot', async () => {
     const parent = await seedParentWithMessages();
 
     const child = await createSideChat.execute({ parentConversationId: parent.id });
@@ -76,9 +75,11 @@ describe('side chats integration', () => {
     expect(child.parentConversationId).toBe(parent.id);
     expect(child.targetId).toBe(parent.targetId ?? null);
     expect(child.kind).toBe(parent.kind);
-    // Snapshot copied the two non-excluded parent messages.
+    expect(child.sessionContext).toContain('first user message');
+    expect(child.sessionContext).toContain('assistant reply');
+    // Parent context stays hidden so the side chat begins with a fresh visible history.
     const childMessages = await messages.findHistoryByConversationId(child.id);
-    expect(childMessages.map((m) => m.role)).toEqual([MessageRole.USER, MessageRole.ASSISTANT]);
+    expect(childMessages).toEqual([]);
   });
 
   it('hides side chats from the main list but exposes them via querySideChildren', async () => {

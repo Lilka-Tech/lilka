@@ -23,9 +23,7 @@ export function normalizeDaysOfWeek(days: number[] | undefined): number[] {
   return unique;
 }
 
-export function buildCronExpression(
-  value: Pick<CronScheduleValue, 'preset' | 'hour' | 'minute' | 'daysOfWeek' | 'dayOfMonth' | 'expression'>,
-): string {
+export function buildCronExpression(value: Pick<CronScheduleValue, 'preset' | 'hour' | 'minute' | 'daysOfWeek' | 'dayOfMonth' | 'expression'>): string {
   const minute = clamp(value.minute, 0, 59);
   const hour = clamp(value.hour, 0, 23);
   switch (value.preset) {
@@ -50,7 +48,10 @@ export function parseDaysOfWeek(field: string): number[] | null {
   if (field === '1-5') return [1, 2, 3, 4, 5];
   if (/^\d$/.test(field)) return [Number(field)];
   if (/^(\d+,)+\d+$|^\d+,\d+$/.test(field)) {
-    const days = field.split(',').map((part) => Number(part)).filter((day) => day >= 0 && day <= 6);
+    const days = field
+      .split(',')
+      .map((part) => Number(part))
+      .filter((day) => day >= 0 && day <= 6);
     return days.length > 0 ? normalizeDaysOfWeek(days) : null;
   }
   return null;

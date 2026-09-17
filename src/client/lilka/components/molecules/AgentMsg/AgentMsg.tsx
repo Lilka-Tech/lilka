@@ -1,9 +1,9 @@
 import {
-  createContext,
-  memo,
   type CSSProperties,
+  createContext,
   type KeyboardEvent,
   type MouseEvent,
+  memo,
   type PointerEvent,
   type ReactNode,
   useContext,
@@ -16,8 +16,8 @@ import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
-import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
+import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -980,23 +980,23 @@ function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall;
     : `Tool: ${toolCall.name}${toolCall.acpKind ? `\nACP type: ${toolCall.acpKind}` : ''}`;
   return (
     <CommentSelectableContent source={source} segmentKey={`${segmentKey}:meta`}>
-    <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45, userSelect: 'text' }}>
-      {mcpServer ? (
-        <div>
-          MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> {uiText('components.tool.788048')} <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
-        </div>
-      ) : (
-        <div>
-          {uiText('components.tool.d4dfd0')} <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
-        </div>
-      )}
-      {toolCall.acpKind ? (
-        <div style={{ marginTop: 4 }}>
-          {uiText('components.acp.type.f4ac3b')} {toolCall.acpKind}
-        </div>
-      ) : null}
-      <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
-    </div>
+      <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45, userSelect: 'text' }}>
+        {mcpServer ? (
+          <div>
+            MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> {uiText('components.tool.788048')} <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
+          </div>
+        ) : (
+          <div>
+            {uiText('components.tool.d4dfd0')} <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
+          </div>
+        )}
+        {toolCall.acpKind ? (
+          <div style={{ marginTop: 4 }}>
+            {uiText('components.acp.type.f4ac3b')} {toolCall.acpKind}
+          </div>
+        ) : null}
+        <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
+      </div>
     </CommentSelectableContent>
   );
 }

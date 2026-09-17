@@ -122,11 +122,7 @@ export function PromptTab({ agent }: PromptTabProps) {
     <div style={rootStyle}>
       <style>{promptEditorCss}</style>
       <div className="lk-agent-prompt-card-wrap">
-        <Card
-          title={uiText('components.system.prompt.8269be')}
-          subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')}
-          pad={false}
-        >
+        <Card title={uiText('components.system.prompt.8269be')} subtitle={uiText('console.base.instructions.that.guide.all.agent.behavior.db84b1')} pad={false}>
           <div className="lk-agent-prompt-body">
             <textarea
               aria-label={uiText('components.system.prompt.8269be')}
@@ -140,17 +136,17 @@ export function PromptTab({ agent }: PromptTabProps) {
               spellCheck={false}
               wrap="off"
             />
-          {status === 'error' && error ? (
-            <InlineStatus tone="error" compact>
-              {error}
-            </InlineStatus>
-          ) : null}
-          <div className="lk-agent-prompt-footer">
-            <span>
-              ~{approxTokens} tokens · {chars.toLocaleString(UI_LOCALE)} {uiText('components.characters.04ff0b')}
-            </span>
-            <SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />
-          </div>
+            {status === 'error' && error ? (
+              <InlineStatus tone="error" compact>
+                {error}
+              </InlineStatus>
+            ) : null}
+            <div className="lk-agent-prompt-footer">
+              <span>
+                ~{approxTokens} tokens · {chars.toLocaleString(UI_LOCALE)} {uiText('components.characters.04ff0b')}
+              </span>
+              <SaveStatusLabel status={status} error={error} lastSavedAt={lastSavedAt} />
+            </div>
           </div>
         </Card>
       </div>

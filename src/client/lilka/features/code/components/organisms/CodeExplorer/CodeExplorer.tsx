@@ -601,8 +601,10 @@ export function CodeExplorer({ refreshToken = 0, workspaceVersion = 0, changedPa
   useEffect(() => {
     const handleRefresh = () => scheduleRefreshGitStatus();
     window.addEventListener(CODE_GIT_REFRESH_EVENT, handleRefresh);
+    window.addEventListener('focus', handleRefresh);
     return () => {
       window.removeEventListener(CODE_GIT_REFRESH_EVENT, handleRefresh);
+      window.removeEventListener('focus', handleRefresh);
       if (gitRefreshTimerRef.current) clearTimeout(gitRefreshTimerRef.current);
     };
   }, [scheduleRefreshGitStatus]);

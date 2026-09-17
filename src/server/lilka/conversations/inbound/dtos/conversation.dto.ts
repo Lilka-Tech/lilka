@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
-import { AppendConversationTransitionSchema, ConversationTransitionSchema } from '@/server/shared/types/conversation-transition.type';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
+import { AppendConversationTransitionSchema, ConversationTransitionSchema } from '@/server/shared/types/conversation-transition.type';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 // File/image parts are persisted in the domain shape produced by the prompt

@@ -17,8 +17,7 @@
 export type MessageCommentAnchor = { startChar: number; endChar: number };
 
 /** Decorative UI inside a selection root that must not participate in source mapping. */
-export const MESSAGE_SELECTION_CHROME_SELECTOR =
-  '[data-message-selection-chrome], [data-message-selection-stick], [data-diff-selection-ui="stick"]';
+export const MESSAGE_SELECTION_CHROME_SELECTOR = '[data-message-selection-chrome], [data-message-selection-stick], [data-diff-selection-ui="stick"]';
 
 export function isMessageSelectionChrome(element: Element | null | undefined): boolean {
   return Boolean(element?.closest(MESSAGE_SELECTION_CHROME_SELECTOR));
@@ -111,13 +110,7 @@ function caretPointAt(doc: Document, x: number, y: number): { node: Node; offset
 }
 
 /** Resolves a viewport point to a source offset, nudging when the pointer sits on selection chrome. */
-export function resolveSourcePointFromPointer(
-  x: number,
-  y: number,
-  source: string,
-  root: HTMLElement,
-  align: 'start' | 'end',
-): number | null {
+export function resolveSourcePointFromPointer(x: number, y: number, source: string, root: HTMLElement, align: 'start' | 'end'): number | null {
   const doc = root.ownerDocument;
   if (!doc) return null;
   const yOffsets = [0, -8, 8, -16, 16, -24, 24, -32, 32, -48, 48];

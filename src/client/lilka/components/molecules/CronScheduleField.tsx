@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react';
 import { useMemo, useState } from 'react';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { describeCronExpression } from '@/client/lilka/features/improvements/describeCronExpression';
 import { t as uiText } from '@/client/lilka/i18n';
+import { describeCronExpression } from '@/client/lilka/utils/describeCronExpression';
 import {
   buildCronExpression,
   type CronSchedulePreset,
@@ -303,7 +303,9 @@ export function CronScheduleField({
               disabled={disabled}
               aria-label={uiText('cron.schedule.hour.a1c00a')}
             />
-            <span style={timeSeparatorStyle} aria-hidden="true">:</span>
+            <span style={timeSeparatorStyle} aria-hidden="true">
+              :
+            </span>
             <input
               type="text"
               inputMode="numeric"
@@ -344,7 +346,7 @@ export function CronScheduleField({
               style={timezoneInputStyle}
               value={timezone}
               onChange={(event) => onTimezoneChange(event.target.value)}
-              placeholder="America/Sao_Paulo"
+              placeholder={uiText('schedule.timezone.example')}
               disabled={disabled}
               aria-label={uiText('projects.timezone.a1b2cf')}
             />

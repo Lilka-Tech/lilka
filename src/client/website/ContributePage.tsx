@@ -88,8 +88,8 @@ export function ContributePage() {
             placeholder="e.g. 42"
           />
           <label className="contribution-checkbox">
-            <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
-            I have read the agreement and want to prepare my declaration to publish it personally on GitHub.
+            <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />I have read the agreement and want to prepare my
+            declaration to publish it personally on GitHub.
           </label>
           <label htmlFor="contributor-declaration">Acceptance declaration</label>
           <textarea id="contributor-declaration" readOnly value={declaration} rows={5} />

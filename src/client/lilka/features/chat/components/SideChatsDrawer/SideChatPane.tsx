@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
-import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { uploadAttachments } from '../../uploadAttachments';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '../ChatComposer';
 import { MessagesList } from '../MessagesList';
@@ -40,27 +40,30 @@ export function SideChatPane({ conversation, agentId, workspaceCwd, active, onEr
     surfaceActive: active,
   });
 
-  const appendReviewComment = useCallback((detail: { id?: string; filePath?: string; line?: number; content?: string; comment?: string }) => {
-    if (!detail?.filePath || !detail.comment) return;
-    const filePath = detail.filePath;
-    const comment = detail.comment;
-    setDraftAttachments((current) => {
-      const id = detail.id ?? crypto.randomUUID();
-      if (current.some((attachment) => attachment.kind === 'review-comment' && attachment.id === id)) return current;
-      ackPendingSideChatComment(conversation.id, id);
-      return [
-        ...current,
-        {
-          kind: 'review-comment',
-          id,
-          filePath,
-          line: detail.line ?? 0,
-          selectedText: detail.content ?? '',
-          comment,
-        },
-      ];
-    });
-  }, [conversation.id]);
+  const appendReviewComment = useCallback(
+    (detail: { id?: string; filePath?: string; line?: number; content?: string; comment?: string }) => {
+      if (!detail?.filePath || !detail.comment) return;
+      const filePath = detail.filePath;
+      const comment = detail.comment;
+      setDraftAttachments((current) => {
+        const id = detail.id ?? crypto.randomUUID();
+        if (current.some((attachment) => attachment.kind === 'review-comment' && attachment.id === id)) return current;
+        ackPendingSideChatComment(conversation.id, id);
+        return [
+          ...current,
+          {
+            kind: 'review-comment',
+            id,
+            filePath,
+            line: detail.line ?? 0,
+            selectedText: detail.content ?? '',
+            comment,
+          },
+        ];
+      });
+    },
+    [conversation.id],
+  );
 
   // Receive selection comments routed to THIS side chat (targetConversationId
   // matches). Comments land as review-comment attachments in the local draft,
@@ -147,7 +150,6 @@ export function SideChatPane({ conversation, agentId, workspaceCwd, active, onEr
           placeholder={uiText('sideChats.composer.placeholder')}
           generating={isGenerating}
           projectId={typeof conversation.projectId === 'string' ? conversation.projectId : null}
-          acpConversationId={conversation.id}
           onSend={(text, attachments, command) => submit(text, attachments, command, 'send')}
           onQueue={(text, attachments, command) => submit(text, attachments, command, 'queue')}
           onStop={() => void cancel()}

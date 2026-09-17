@@ -12,6 +12,7 @@ const rows: Record<string, Array<{ id: string; name: string }>> = {
 };
 mock.module('@/client/lilka/service', () => ({
   trpc: {
+    acpRouter: { queryAcpProviders: { useQuery: () => ({ data: [] }) } },
     useUtils: () => ({
       agentRouter: {
         queryAgents: {

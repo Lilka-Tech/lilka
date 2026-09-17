@@ -27,6 +27,7 @@ function fixture() {
         mappings.set(value.harnessRef, value.localId);
       },
     },
+    skills: { find: async () => [], findOne: async () => null, create: (value: unknown) => value },
     acpProviders: { findOneBy: async ({ id }: { id: string }) => (id === localId ? { id, name: 'Destination ACP', command: 'local-only' } : null) },
     agents: {
       findAgentById: async (id: string) => agents.get(id),

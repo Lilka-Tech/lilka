@@ -1,19 +1,8 @@
 name: desktop-release
-
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  workflow_dispatch:
-
+  workflow_call: {}
 permissions:
   contents: read
-
-concurrency:
-  group: desktop-release-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   prepare-version:
     runs-on: ubuntu-latest
@@ -22,10 +11,10 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
-          bun-version: '1.4.0'
+          bun-version: 1.4.2
       - name: Test complete release requirements
         run: bun run test:bounded -- bun test test/unit/tooling/desktop-release-assets.test.ts
       - id: version
@@ -35,15 +24,6 @@ jobs:
           version="0.${release_date}.${GITHUB_RUN_NUMBER}"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
-
-      - name: Prepare draft public release
-        if: github.event_name != 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          SOURCE_SHA: ${{ github.sha }}
-        run: bun scripts/releases/publish-desktop.mjs prepare
-
   build:
     needs: prepare-version
     strategy:
@@ -64,14 +44,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/setup-ci
         with:
-          bun-version: '1.4.0'
-      - name: Prepare Rust for the Harness filesystem module
-        shell: bash
-        run: rustup toolchain install stable --profile minimal
-      - run: bun install --frozen-lockfile
+          native: "true"
+          desktop: "true"
       - run: bun run check:runtime-policy
       - name: Install Linux native build dependencies
         if: runner.os == 'Linux'
@@ -110,7 +87,7 @@ jobs:
           fi
       - name: Build desktop release and update metadata
         env:
-          ELECTRON: 'true'
+          ELECTRON: "true"
           GH_TOKEN: ${{ github.event_name != 'pull_request' && secrets.LILKA_RELEASES_TOKEN || '' }}
           CSC_LINK: ${{ github.event_name != 'pull_request' && (runner.os == 'macOS' && secrets.MACOS_CERTIFICATE || runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE) || '' }}
           CSC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && (runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_PASSWORD || runner.os == 'Windows' && secrets.WINDOWS_CERTIFICATE_PASSWORD) || '' }}
@@ -174,28 +151,24 @@ jobs:
           if ($signature.Status -ne 'Valid') { throw "Invalid Authenticode signature: $($signature.Status)" }
       - name: Verify distributable filenames
         shell: bash
-        run: >-
-          bun -e "import { assertPlatformAssets } from './scripts/releases/desktop-assets.mjs';
-          import { readdirSync } from 'node:fs';
-          assertPlatformAssets(readdirSync('dist-electron-out'), process.env.RUNNER_OS);"
-      - name: Upload installers to draft release
-        if: github.event_name != 'pull_request'
+        run: bun -e "import { assertPlatformAssets } from './scripts/releases/desktop-assets.mjs'; import { readdirSync } from 'node:fs'; assertPlatformAssets(readdirSync('dist-electron-out'), process.env.RUNNER_OS);"
+      - name: Record validated source
         env:
-          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
-        run: bun scripts/releases/publish-desktop.mjs upload
-
-  publish:
-    needs: [prepare-version, build]
-    runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request'
-    steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+        run: bun -e 'await Bun.write("release-source.json", JSON.stringify({sha:process.env.GITHUB_SHA,tag:process.env.RELEASE_TAG}))'
+      - if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          bun-version: '1.4.0'
-      - name: Publish only the complete draft release
-        env:
-          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
-          RELEASE_TAG: ${{ needs.prepare-version.outputs.tag }}
-        run: bun scripts/releases/publish-desktop.mjs publish
+          name: desktop-${{ runner.os }}
+          path: |-
+            dist-electron-out/*.exe
+            dist-electron-out/*.dmg
+            dist-electron-out/*.zip
+            dist-electron-out/*.AppImage
+            dist-electron-out/*.blockmap
+            dist-electron-out/latest*.yml
+            dist-bundle-report.json
+            release-source.json
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0

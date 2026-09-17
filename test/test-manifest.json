@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-17T18:58:30.521Z",
-  "totalFiles": 1127,
-  "totalBatches": 1059,
+  "generatedAt": "2026-09-17T19:03:09.834Z",
+  "totalFiles": 1137,
+  "totalBatches": 1061,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -1468,6 +1468,18 @@
       ]
     },
     {
+      "id": "postgres:file:test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts",
+      "tier": "postgres",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts"
+      ],
+      "concurrency": 1,
+      "files": [
+        "test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/api-auth-session.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -1477,6 +1489,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/api-auth-session.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/components/agent-msg/execution-deliverables.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/components/agent-msg/execution-deliverables.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/components/agent-msg/execution-deliverables.dom.test.tsx"
       ]
     },
     {
@@ -3556,18 +3580,6 @@
       ]
     },
     {
-      "id": "pure:file:test/unit/client/lilka/features/projects/BottomBarChangesToggle.test.tsx",
-      "tier": "pure",
-      "mode": "file",
-      "paths": [
-        "test/unit/client/lilka/features/projects/BottomBarChangesToggle.test.tsx"
-      ],
-      "concurrency": 8,
-      "files": [
-        "test/unit/client/lilka/features/projects/BottomBarChangesToggle.test.tsx"
-      ]
-    },
-    {
       "id": "pure:file:test/unit/client/lilka/features/projects/BrokerReviewWorkspace.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -4132,6 +4144,18 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/workshop/acp-native-options.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/workshop/acp-native-options.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/workshop/acp-native-options.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/workshop/agency-editor-project-scope.dom.test.tsx",
       "tier": "pure",
       "mode": "file",
@@ -4453,6 +4477,18 @@
       "concurrency": 8,
       "files": [
         "test/unit/client/lilka/token-pricing-ui-source.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/utils/execution-deliverables.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/utils/execution-deliverables.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/utils/execution-deliverables.test.ts"
       ]
     },
     {
@@ -5571,18 +5607,6 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/marketplace/multi-resource-tenant-isolation.integration.test.ts"
-      ]
-    },
-    {
-      "id": "sqlite:file:test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts",
-      "tier": "sqlite",
-      "mode": "file",
-      "paths": [
-        "test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts"
-      ],
-      "concurrency": 2,
-      "files": [
-        "test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts"
       ]
     },
     {
@@ -12775,8 +12799,16 @@
       ],
       "concurrency": 2,
       "files": [
+        "test/unit/tooling/ci-budgets.test.ts",
+        "test/unit/tooling/ci-changed-coverage.test.ts",
+        "test/unit/tooling/ci-gates.test.ts",
+        "test/unit/tooling/ci-impact-git.test.ts",
+        "test/unit/tooling/ci-junit-summary.test.ts",
+        "test/unit/tooling/ci-mutation.test.ts",
+        "test/unit/tooling/ci-shards.test.ts",
         "test/unit/tooling/desktop-release-assets.test.ts",
-        "test/unit/tooling/publish-ci-sbom.test.ts"
+        "test/unit/tooling/publish-ci-sbom.test.ts",
+        "test/unit/tooling/quality-ratchet.test.ts"
       ]
     }
   ]

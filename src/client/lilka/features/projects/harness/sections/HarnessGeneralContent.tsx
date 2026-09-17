@@ -185,6 +185,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setFormHydrated(true);
   }, [project]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset mutation status when switching projects.
   useEffect(() => {
     if (!project?.id) return;
     resetUpdateMutation();
@@ -246,6 +247,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setHarnessRepoPath(project?.harnessRepositoryPath ?? '');
   }, [project?.harnessRepositoryPath]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: allow one disk adoption attempt per project.
   useEffect(() => {
     if (!projectId) return;
     ensureSharingAttemptedRef.current = null;

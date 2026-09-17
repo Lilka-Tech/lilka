@@ -1,6 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { isScratchDocumentPath, registerScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { detectEditorLanguage } from '@/client/lilka/features/code/utils/detectEditorLanguage';
+import { isScratchDocumentPath, registerScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpcClient } from '@/client/lilka/service';
 
 // --- Tab types ---

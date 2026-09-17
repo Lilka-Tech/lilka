@@ -34,6 +34,7 @@ export function HarnessChroniclesContent() {
   const { projectId } = useActiveProject();
   const [offset, setOffset] = useState(0);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: project switches reset pagination.
   useEffect(() => {
     setOffset(0);
   }, [projectId]);
@@ -48,11 +49,11 @@ export function HarnessChroniclesContent() {
   const chronicles = query.data?.chronicles ?? [];
 
   return (
-    <div style={stackStyle} aria-label={uiText('projects.harness.chronicles.listing.a1b2de')}>
+    <section style={stackStyle} aria-label={uiText('projects.harness.chronicles.listing.a1b2de')}>
       {query.isLoading ? <InlineStatus compact>{uiText('memories.loading.settings.3be2d1')}</InlineStatus> : null}
 
       <div style={{ display: 'grid', gap: 10 }}>
-        <h3 style={sectionSummaryStyle}>Chronicles ({chronicles.length})</h3>
+        <h3 style={sectionSummaryStyle}>{uiText('harness.chronicles.count', { count: chronicles.length })}</h3>
         {chronicles.map((item) => (
           <article key={item.id} style={listItemStyle}>
             <strong>
@@ -110,6 +111,6 @@ export function HarnessChroniclesContent() {
       </div>
 
       {query.error ? <InlineStatus tone="error">{query.error.message}</InlineStatus> : null}
-    </div>
+    </section>
   );
 }

@@ -290,8 +290,8 @@ export function WorkshopImportDialog({ resourceType, projectId, onImported, onCl
 
         {resourceType === 'agents' && selectedId && selectedAgentProjectSkills.length > 0 ? (
           <div style={{ padding: '0 12px 12px', display: 'grid', gap: 7 }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>Project skill dependencies</div>
-            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>Selected skills will be cloned or reused in the destination project.</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('ui.project.skill.dependencies.60055c')}</div>
+            <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{uiText('ui.selected.skills.will.be.cloned.or.reused.i.6f3bc2')}</div>
             {selectedAgentProjectSkills.map((skill) => (
               <label key={skill.id} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: 'var(--lk-fg)' }}>
                 <input

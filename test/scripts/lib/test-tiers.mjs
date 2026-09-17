@@ -57,7 +57,11 @@ export function classifyTestTier(filePath) {
   const normalized = filePath.replaceAll('\\', '/');
 
   if (normalized.startsWith('test/e2e/')) return 'e2e';
-  if (normalized.startsWith('test/integration/server/cloud/')) return 'postgres';
+  if (
+    normalized.startsWith('test/integration/server/cloud/') ||
+    normalized === 'test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts'
+  )
+    return 'postgres';
   if (isNativeHistoryTest(normalized)) return 'native-history';
 
   if (normalized.startsWith('test/unit/client/') || normalized.startsWith('test/unit/contributions/') || normalized.startsWith('test/unit/architecture/')) {

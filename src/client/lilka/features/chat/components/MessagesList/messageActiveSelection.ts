@@ -8,12 +8,7 @@
  */
 
 import type { CSSProperties } from 'react';
-import {
-  buildRenderedToSourceMap,
-  collectRenderedText,
-  type MessageCommentAnchor,
-  lookupRenderedToSource,
-} from './markdownSelectionModel';
+import { buildRenderedToSourceMap, collectRenderedText, lookupRenderedToSource, type MessageCommentAnchor } from './markdownSelectionModel';
 import { collectTextNodeSpans } from './messageHighlightSpans';
 import type { SegmentBinding, SelectionRange } from './messageSelectionSegments';
 
@@ -61,12 +56,7 @@ export function updateActiveSelectionMarks(root: HTMLElement, source: string, an
 }
 
 /** Highlights `anchor` inside `root` and renders resize sticks at both ends. */
-export function applyActiveSelection(
-  root: HTMLElement,
-  source: string,
-  anchor: MessageCommentAnchor,
-  options: ActiveSelectionOptions = {},
-): void {
+export function applyActiveSelection(root: HTMLElement, source: string, anchor: MessageCommentAnchor, options: ActiveSelectionOptions = {}): void {
   const { onStartDrag, onEndDrag } = options;
   clearActiveSelection(root);
   const { firstMark, lastMark } = applyActiveMarks(root, source, anchor);
@@ -206,11 +196,7 @@ export function updateActiveSelectionMarksInSegment(root: HTMLElement, source: s
   applyActiveMarks(root, source, anchor);
 }
 
-export function applyCompositeActiveSelection(
-  bindings: SegmentBinding[],
-  ranges: SelectionRange[],
-  options: ActiveSelectionOptions = {},
-): void {
+export function applyCompositeActiveSelection(bindings: SegmentBinding[], ranges: SelectionRange[], options: ActiveSelectionOptions = {}): void {
   const { onStartDrag, onEndDrag } = options;
   for (const binding of bindings) clearActiveSelection(binding.element);
   let firstMark: HTMLElement | null = null;

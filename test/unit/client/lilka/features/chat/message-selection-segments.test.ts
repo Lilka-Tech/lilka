@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { expandSelectionRanges, filePathForSelection, selectionTextFromRanges, type SegmentBinding } from '@/client/lilka/features/chat/components/MessagesList/messageSelectionSegments';
+import {
+  expandSelectionRanges,
+  filePathForSelection,
+  type SegmentBinding,
+  selectionTextFromRanges,
+} from '@/client/lilka/features/chat/components/MessagesList/messageSelectionSegments';
 
 describe('messageSelectionSegments', () => {
   it('expands a cross-segment range in document order', () => {
@@ -8,11 +13,7 @@ describe('messageSelectionSegments', () => {
       { key: 'tool:1:header', source: 'Tool Call', element: {} as HTMLElement },
       { key: 'text:2', source: 'ANSWER', element: {} as HTMLElement },
     ];
-    const ranges = expandSelectionRanges(
-      bindings,
-      { segmentKey: 'reasoning:0', sourceChar: 2, index: 0 },
-      { segmentKey: 'text:2', sourceChar: 3, index: 2 },
-    );
+    const ranges = expandSelectionRanges(bindings, { segmentKey: 'reasoning:0', sourceChar: 2, index: 0 }, { segmentKey: 'text:2', sourceChar: 3, index: 2 });
     expect(ranges).toEqual([
       { segmentKey: 'reasoning:0', startChar: 2, endChar: 5 },
       { segmentKey: 'tool:1:header', startChar: 0, endChar: 9 },

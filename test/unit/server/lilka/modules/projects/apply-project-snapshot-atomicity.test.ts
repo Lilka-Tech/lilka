@@ -107,6 +107,7 @@ describe('ApplyProjectSnapshot transaction boundary', () => {
     const project = await dataSource.getRepository(ProjectEntity).save({ name: 'Before', visibility: ProjectVisibility.PRIVATE });
     const agents = new SqliteAgentAdapter(dataSource.getRepository(AgentSchema));
     const unused = {} as never;
+    const skills = { find: async () => [], findOne: async () => null, create: (value: unknown) => value } as never;
     const useCase = new ApplyProjectSnapshotUseCase(
       logger,
       projects,
@@ -118,7 +119,7 @@ describe('ApplyProjectSnapshot transaction boundary', () => {
       unused,
       refs,
       unused,
-      unused,
+      skills,
       unused,
       unused,
       unused,

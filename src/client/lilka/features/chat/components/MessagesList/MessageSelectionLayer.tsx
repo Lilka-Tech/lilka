@@ -1,32 +1,12 @@
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { CommentTarget } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
 import { DiffSelectionCommentPopover } from '@/client/lilka/features/chat/components/ChangesPanel/DiffSelectionCommentPopover';
 import { dispatchReviewComment } from '@/client/lilka/features/chat/sideChatTargets';
 import { t as uiText } from '@/client/lilka/i18n';
-import {
-  computeMessageCommentPopoverPosition,
-  isPrintableCommentKey,
-  type MessageCommentAnchor,
-  type PinnedMessageComment,
-} from './markdownSelectionModel';
-import {
-  applyCompositeActiveSelection,
-  clearCompositeActiveSelection,
-  updateCompositeActiveSelectionMarks,
-} from './messageActiveSelection';
+import { computeMessageCommentPopoverPosition, isPrintableCommentKey, type MessageCommentAnchor, type PinnedMessageComment } from './markdownSelectionModel';
+import { applyCompositeActiveSelection, clearCompositeActiveSelection, updateCompositeActiveSelectionMarks } from './messageActiveSelection';
 import { applyMessageHighlights, clearMessageHighlights } from './messageHighlights';
 import {
   captureMessageSelection,
@@ -34,8 +14,8 @@ import {
   filePathForSelection,
   listSegmentBindings,
   resolveCompositePointFromPointer,
-  selectionTextFromRanges,
   type SelectionRange,
+  selectionTextFromRanges,
 } from './messageSelectionSegments';
 
 /**
@@ -76,15 +56,7 @@ type SegmentRegistration = (segmentKey: string, source: string | null) => void;
 const SegmentRegistrationContext = createContext<SegmentRegistration | null>(null);
 
 /** Registers one selectable segment inside a message-level {@link MessageSelectionLayer}. */
-export function MessageSelectableSegment({
-  segmentKey,
-  source,
-  children,
-}: {
-  segmentKey?: string;
-  source: string;
-  children: ReactNode;
-}) {
+export function MessageSelectableSegment({ segmentKey, source, children }: { segmentKey?: string; source: string; children: ReactNode }) {
   const register = useContext(SegmentRegistrationContext);
   const key = segmentKey ?? 'default';
   useLayoutEffect(() => {
@@ -108,13 +80,7 @@ export interface MessageSelectionLayerProps {
   disabled?: boolean;
 }
 
-export function MessageSelectionLayer({
-  conversationId,
-  parentConversationId,
-  messageId,
-  children,
-  disabled = false,
-}: MessageSelectionLayerProps) {
+export function MessageSelectionLayer({ conversationId, parentConversationId, messageId, children, disabled = false }: MessageSelectionLayerProps) {
   const selectionId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const segmentSourcesRef = useRef(new Map<string, string>());
@@ -251,16 +217,13 @@ export function MessageSelectionLayer({
     };
   }, [applyEndpoints, draggingEdge, selectionEndpoints]);
 
-  const openComposer = useCallback(
-    (anchor: MessageCommentAnchor, segmentKey: string, initialComment = '', commentId: string | null = 'new') => {
-      setSelectionRanges([{ segmentKey, startChar: anchor.startChar, endChar: anchor.endChar }]);
-      setSelectionEndpoints(null);
-      selectionRectRef.current = null;
-      setOpenCommentId(commentId);
-      setComment(initialComment);
-    },
-    [],
-  );
+  const openComposer = useCallback((anchor: MessageCommentAnchor, segmentKey: string, initialComment = '', commentId: string | null = 'new') => {
+    setSelectionRanges([{ segmentKey, startChar: anchor.startChar, endChar: anchor.endChar }]);
+    setSelectionEndpoints(null);
+    selectionRectRef.current = null;
+    setOpenCommentId(commentId);
+    setComment(initialComment);
+  }, []);
 
   useEffect(() => {
     const clearOnOther = (event: Event) => {
@@ -322,7 +285,7 @@ export function MessageSelectionLayer({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [composerSelectedText, disabled, openCommentId, openComposer, selectionRanges]);
+  }, [disabled, openCommentId, openComposer, selectionRanges]);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -466,9 +429,7 @@ export function MessageSelectionLayer({
     const pin: PinnedMessageComment = {
       id,
       anchor:
-        selectionRanges.length === 1
-          ? { startChar: primaryRange.startChar, endChar: primaryRange.endChar }
-          : { startChar: 0, endChar: selectedText.length },
+        selectionRanges.length === 1 ? { startChar: primaryRange.startChar, endChar: primaryRange.endChar } : { startChar: 0, endChar: selectedText.length },
       segmentKey: selectionRanges.length === 1 ? primaryRange.segmentKey : '__cross__',
       selectedText,
       comment: trimmed,

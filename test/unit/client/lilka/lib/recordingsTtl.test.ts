@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  decodeRecordingTtlValue,
-  encodeRecordingTtlValue,
-  recordingsTtlFromDays,
-  recordingsTtlToDays,
-} from '@/client/lilka/lib/recordingsTtl';
+import { decodeRecordingTtlValue, encodeRecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 
 describe('recordingsTtl', () => {
   it('round-trips never', () => {

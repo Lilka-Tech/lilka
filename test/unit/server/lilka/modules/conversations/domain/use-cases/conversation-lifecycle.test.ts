@@ -6,6 +6,8 @@ import { CreateConversationSchema, UpdateConversationSchema } from '@/server/lil
 
 const id = '11111111-1111-4111-8111-111111111111' as const;
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
+const transitions = { list: (conversation: { transitionLog?: unknown[] }) => conversation.transitionLog ?? [], append: () => [] } as never;
+const queryUpdated = { execute: async () => ({ id, title: 'Renamed', archived: true }) } as never;
 describe('conversation lifecycle', () => {
   it('rejects whitespace before repository and workspace side effects', async () => {
     expect(CreateConversationSchema.safeParse({ title: ' \t ', kind: 'agent' }).success).toBe(false);
@@ -14,7 +16,7 @@ describe('conversation lifecycle', () => {
     const repo = { createConversation: write, updateConversation: write } as never;
     const scope = { assertTarget: write } as never;
     await expect(new CreateConversationUseCase(logger, repo, {} as never, scope).execute({ title: '   ' })).rejects.toThrow('título');
-    await expect(new UpdateConversationUseCase(logger, repo, scope).execute({ id, title: '\t ' })).rejects.toThrow('título');
+    await expect(new UpdateConversationUseCase(logger, repo, scope, transitions, queryUpdated).execute({ id, title: '\t ' })).rejects.toThrow('título');
     expect(write).not.toHaveBeenCalled();
   });
   it('trims rename while retaining identity and other fields', async () => {
@@ -26,6 +28,8 @@ describe('conversation lifecycle', () => {
         updateConversation,
       } as never,
       {} as never,
+      transitions,
+      queryUpdated,
     );
     expect(await update.execute({ id, title: ' Renamed ', archived: true })).toEqual({ id, title: 'Renamed', archived: true });
   });
@@ -162,6 +166,8 @@ describe('conversation lifecycle', () => {
         updateConversation: async (_key: string, data: object) => ({ id, projectId, kind: 'agent', ...data }),
       } as never,
       {} as never,
+      transitions,
+      { execute: async () => ({ id, projectId, kind: 'agent', archived: true }) } as never,
       undefined,
       lifecycleHooks as never,
       { clear: async () => {} } as never,

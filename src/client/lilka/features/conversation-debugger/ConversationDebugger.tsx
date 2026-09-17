@@ -259,7 +259,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         <Icon name="Console" size="sm" />
         <strong style={{ fontSize: 12 }}>{uiText('conversation-debugger.conversation.inspector.21d51c')}</strong>
         {!executionId && discoveredRuns.length > 0 && (
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             aria-label={uiText('conversation-debugger.inspected.run.b1e21d')}
             value={activeExecutionId ?? ''}
             onChange={(event) => {
@@ -311,7 +312,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
             fontSize: 11,
           }}
         />
-        <select className="lk-select lk-control-compact"
+        <select
+          className="lk-select lk-control-compact"
           aria-label={uiText('components.filter.category.e12a4a')}
           value={category}
           onChange={(event) => setCategory(event.target.value)}

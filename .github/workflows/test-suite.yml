@@ -1,82 +1,51 @@
 name: test-suite
-
 on:
-  push:
-    branches: [main, dev]
-  pull_request:
-    branches: [main, dev]
-
+  workflow_call: {}
 permissions:
   contents: read
-
-concurrency:
-  group: test-suite-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  quality:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.4.0'
-      - run: bun install --frozen-lockfile
-      - run: bun run generate:check
-      - run: bun run check
-
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard:
+          - 1
+          - 2
+          - 3
+          - 4
     env:
       LILKA_TEST_SHARD_INDEX: ${{ matrix.shard }}
       LILKA_TEST_SHARD_COUNT: 4
       LILKA_TEST_MAX_WORKERS: 4
       LILKA_TEST_RUN_MUTATION: false
       LILKA_TEST_STAGE: sharded-only
+      LILKA_TEST_EXCLUDE_MEDIA: 'true'
+      LILKA_TEST_COVERAGE: 'true'
+      LILKA_TEST_SKIP_NATIVE: "true"
+      LILKA_TEST_EXCLUDE_POSTGRES: "true"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-
-      - uses: oven-sh/setup-bun@v2
+      - uses: ./.github/actions/setup-ci
         with:
-          bun-version: '1.4.0'
-
-      - name: Prepare Rust for the Harness filesystem module
-        run: rustup toolchain install stable --profile minimal
-
-      - name: Cache native harness and test-runner artifacts
-        uses: actions/cache@v4
-        with:
-          path: |
-            .lilka/cache/native
-            .lilka/test-cache
-            output/native/harness-fs
-            output/native/test-runner
-          key: lilka-native-${{ runner.os }}-${{ hashFiles('src/infrastructure/native/harness-fs/Cargo.lock', 'src/infrastructure/native/harness-fs/**', 'src/infrastructure/native/test-runner/Cargo.lock', 'src/infrastructure/native/test-runner/**') }}
-          restore-keys: |
-            lilka-native-${{ runner.os }}-
-
-      - name: Cache Cargo registry
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-          key: lilka-cargo-${{ runner.os }}-${{ hashFiles('src/infrastructure/native/harness-fs/Cargo.lock', 'src/infrastructure/native/test-runner/Cargo.lock', 'src/infrastructure/native/computer-use/Cargo.lock') }}
-          restore-keys: |
-            lilka-cargo-${{ runner.os }}-
-
-      - run: bun install --frozen-lockfile
-      - run: bun run build:harness-fs
-      - run: bun run build:test-runner
+          native: "true"
+      - run: bun run build:harness-fs && bun run build:test-runner
       - run: bun run test:manifest
       - run: bun test/scripts/run-full-suite.mjs
+      - if: always()
+        run: bun scripts/ci/compact-coverage.mjs reports/test/coverage
+      - if: always()
+        run: bun scripts/ci/test-summary.mjs
+      - if: always()
+        run: node scripts/ci/junit-summary.mjs "JavaScript tests" reports/test/cases
+      - name: Preserve coverage for the aggregate gate
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: tests-${{ matrix.shard }}
+          path: reports/test/coverage/lcov.info
+          retention-days: 1
+          if-no-files-found: error

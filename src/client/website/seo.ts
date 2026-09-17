@@ -126,7 +126,7 @@ function setStructuredData(data?: PageSeo['structuredData']) {
 
   const script = existing ?? document.createElement('script');
   script.id = STRUCTURED_DATA_ID;
-  script.type = 'application/ld+json';
+  script.setAttribute('type', 'application/ld+json');
   script.textContent = JSON.stringify(data);
   if (!existing) document.head.appendChild(script);
 }

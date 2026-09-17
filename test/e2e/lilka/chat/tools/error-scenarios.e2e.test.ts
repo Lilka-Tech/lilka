@@ -7,7 +7,7 @@ import { toolErrorFixture } from '../mocks/fixtures';
 const AGENT_NAME = 'Assistente Geral';
 
 function messages(page: Page) {
-  return page.getByRole('region', { name: 'Mensagens da conversa' });
+  return page.getByRole('region', { name: 'Conversation messages' });
 }
 
 test.describe('Error Scenarios', () => {
@@ -17,8 +17,8 @@ test.describe('Error Scenarios', () => {
 
   test('tool-error: renders tool failure in UI', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolErrorFixture('file_read', { path: '/nonexistent' }, 'ENOENT: no such file or directory'));
-    await page.fill('textarea', 'Read missing file');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Read missing file');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
   });
 
@@ -34,8 +34,9 @@ test.describe('Error Scenarios', () => {
       { type: 'finish', finishReason: 'stop' },
     ];
     await mockApi.registerFixture(AGENT_NAME, fixture);
-    await page.fill('textarea', 'Read then write');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Read then write');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
+    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
     await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('file_write').first()).toBeVisible({ timeout: 15000 });
     await expect(messages(page).getByText('The first file was read but writing failed.').first()).toBeVisible({ timeout: 15000 });
@@ -47,8 +48,8 @@ test.describe('Error Scenarios', () => {
       { type: 'error', error: 'Connection reset by peer' },
     ];
     await mockApi.registerFixture(AGENT_NAME, fixture);
-    await page.fill('textarea', 'Trigger mid-stream error');
-    await page.press('textarea', 'Enter');
+    await page.fill('textarea[aria-label="Message"]', 'Trigger mid-stream error');
+    await page.press('textarea[aria-label="Message"]', 'Enter');
     await page.waitForTimeout(5000);
     // Should show some indication of error or partial content
     const region = messages(page);

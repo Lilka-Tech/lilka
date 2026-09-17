@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { finalizeAgencyTaskResponse, sendTaskResponse, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, sendTaskResponse } from '../helpers/fixture-builders';
 
 function allStepExecutions(tasks: Array<{ stepExecutions?: Array<{ stepName: string; status: string; input?: string; attempt?: number }> | null }>) {
   return tasks.flatMap((task) => task.stepExecutions ?? []);
@@ -22,10 +22,10 @@ test.describe('Agency: Dynamic routing with send_task', () => {
       ],
     });
 
-    await agencyApi.registerStepFixture(seed.stepIds.Execute, textResponse('First draft: incomplete'));
+    await agencyApi.registerStepFixture(seed.stepIds.Execute, sendTaskResponse('First draft: incomplete', seed.stepIds.Review));
     await agencyApi.registerStepFixture(seed.stepIds.Review, sendTaskResponse('Missing details, add more context', seed.stepIds.Execute));
-    await agencyApi.registerStepFixture(seed.stepIds.Execute, textResponse('Second draft: complete with details'));
-    await agencyApi.registerStepFixture(seed.stepIds.Review, textResponse('Good quality, approved'));
+    await agencyApi.registerStepFixture(seed.stepIds.Execute, sendTaskResponse('Second draft: complete with details', seed.stepIds.Review));
+    await agencyApi.registerStepFixture(seed.stepIds.Review, sendTaskResponse('Good quality, approved', seed.stepIds.Finalize));
     await agencyApi.registerStepFixture(seed.stepIds.Finalize, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Final output: published'));
 
     const { id: taskId } = await agencyApi.createAndStartTask(seed.agencyId, 'Write an article');
@@ -65,7 +65,7 @@ test.describe('Agency: Dynamic routing with send_task', () => {
       ],
     });
 
-    await agencyApi.registerStepFixture(seed.stepIds.Work, textResponse('Attempt 1 output'));
+    await agencyApi.registerStepFixture(seed.stepIds.Work, sendTaskResponse('Attempt 1 output', seed.stepIds.Check));
     await agencyApi.registerStepFixture(seed.stepIds.Check, sendTaskResponse('Needs more data', seed.stepIds.Work));
     await agencyApi.registerStepFixture(seed.stepIds.Work, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Attempt 2 output with more data'));
 

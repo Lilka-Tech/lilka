@@ -1,20 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { assertNativeMutation } from '../../scripts/ci/native-mutation.mjs';
 
 const repoRoot = process.cwd();
 const manifestPath = 'src/infrastructure/native/harness-fs/Cargo.toml';
-const targetDir = 'output/native/harness-fs';
 const outputDir = resolve('reports/mutation/harness-fs');
 
-function run(command, args) {
+function run(command, args, allowedExits = [0]) {
   const result = spawnSync(command, args, {
     cwd: repoRoot,
     env: process.env,
     stdio: 'inherit',
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (!allowedExits.includes(result.status)) process.exit(result.status ?? 1);
 }
 
 function requireCargoMutants() {
@@ -35,6 +35,11 @@ run('bun', ['run', 'build:harness-fs']);
 requireCargoMutants();
 
 console.log('[harness-fs-mutation] Running cargo mutants…');
-run('cargo', ['mutants', '--manifest-path', manifestPath, '--target-dir', targetDir, '--output', outputDir]);
+rmSync(outputDir, { recursive: true, force: true });
+run('cargo', ['mutants', '--manifest-path', manifestPath, '--jobs', '4', '--output', outputDir], [0, 2]);
+const baseline = JSON.parse(readFileSync('src/infrastructure/repo/native-mutation-baseline.json', 'utf8'));
+if (process.platform !== baseline.platform) throw new Error('Native mutation baseline requires Linux; use the Linux CI environment');
+const report = JSON.parse(readFileSync(resolve(outputDir, 'mutants.out/outcomes.json'), 'utf8'));
+console.log(`Native mutation score: ${assertNativeMutation(report, baseline.minimumScore)}`);
 
 console.log(`[harness-fs-mutation] Reports written to ${outputDir}`);

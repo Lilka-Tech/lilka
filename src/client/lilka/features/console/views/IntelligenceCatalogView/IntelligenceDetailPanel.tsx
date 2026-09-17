@@ -284,7 +284,8 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
             <div style={detailMetaRowStyle}>
               <Icon name="File" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
               <span>
-                {item.fileCount ?? 0} files · {item.sourceType ?? 'local'} · {item.editable ? 'editable' : 'read-only'}
+                {item.fileCount ?? 0} {uiText('ui.files.3754d6')}
+                {item.sourceType ?? 'local'} · {item.editable ? 'editable' : 'read-only'}
               </span>
             </div>
           )}
