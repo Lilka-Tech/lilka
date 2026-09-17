@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { migratePersonalExecutionTraces } from './personal-execution-trace-migration';
 
 const MIGRATION_ID = '202608190001-execution-journal-v2';
@@ -38,7 +38,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     );
     const alreadyApplied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
     if (!alreadyApplied.length) await this.backupDatabase();
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       await this.applyStructuralMigration(manager);
@@ -75,7 +75,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyStreamRecoveryMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [STREAM_RECOVERY_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
 
@@ -101,7 +101,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyInterruptionTimeoutMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [INTERRUPTION_TIMEOUT_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
 
@@ -119,7 +119,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyContextCaptureMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [CONTEXT_CAPTURE_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
 
@@ -173,7 +173,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyTimelineMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [TIMELINE_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       const existing = new Set(((await manager.query('PRAGMA table_info("message_entity")')) as Array<{ name: string }>).map((column) => column.name));
@@ -194,7 +194,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyCorrelationMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [CORRELATION_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       const existing = new Set(((await manager.query('PRAGMA table_info("trace_event_entity")')) as Array<{ name: string }>).map((column) => column.name));

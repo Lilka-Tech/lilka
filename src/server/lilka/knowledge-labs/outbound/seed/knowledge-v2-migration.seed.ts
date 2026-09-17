@@ -3,7 +3,7 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 const MIGRATION_ID = 'knowledge-v2-core-2026-08-27.2';
 const MANUAL_SYNC_MIGRATION_ID = '202609010003-knowledge-manual-sync-only';
@@ -31,7 +31,7 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
       return;
     }
 
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const orphaned = (await manager.query(`
         SELECT l.id,
           (SELECT COUNT(*) FROM knowledge_source_entity s WHERE s.labId = l.id) AS sourceCount,
@@ -134,7 +134,7 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
   }
 
   private async applyManualSyncMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MANUAL_SYNC_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       const columns = (await manager.query(`PRAGMA table_info('knowledge_source_entity')`)) as Array<{ name: string }>;
@@ -149,7 +149,7 @@ export class KnowledgeV2MigrationSeed implements OnModuleInit {
   }
 
   private async applyLabNameUniquenessMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [LAB_NAME_UNIQUENESS_MIGRATION_ID])) as Array<{
         id: string;
       }>;

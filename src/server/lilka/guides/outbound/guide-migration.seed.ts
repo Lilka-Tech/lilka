@@ -20,13 +20,34 @@ export class GuideMigrationSeed implements OnModuleInit {
         FOREIGN KEY("guideId") REFERENCES "guide_entity"("id") ON DELETE CASCADE)`);
       await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS "UQ_agent_guide_binding" ON "agent_guide_binding_entity" ("agentId", "guideId")');
       const guideColumns = new Set((await manager.query('PRAGMA table_info("guide_entity")')).map((column: { name: string }) => column.name));
-      if (!guideColumns.has('audience')) await manager.query("ALTER TABLE \"guide_entity\" ADD COLUMN \"audience\" varchar NOT NULL DEFAULT 'all-project-agents'");
-      await manager.query("UPDATE \"guide_entity\" SET \"audience\" = CASE WHEN \"isPublic\" = 1 THEN 'all-project-agents' ELSE 'selected-agents' END");
-      await manager.query("UPDATE \"guide_entity\" SET \"loading\" = 'on-match' WHERE \"loading\" = 'required-on-match'");
-      await manager.query("UPDATE \"guide_entity\" SET \"name\" = 'agents.md', \"sourcePath\" = 'agents.md', \"audience\" = 'all-project-agents', \"isPublic\" = 1 WHERE \"kind\" = 'project-instructions'");
+      if (!guideColumns.has('audience'))
+        await manager.query('ALTER TABLE "guide_entity" ADD COLUMN "audience" varchar NOT NULL DEFAULT \'all-project-agents\'');
+      await manager.query('UPDATE "guide_entity" SET "audience" = CASE WHEN "isPublic" = 1 THEN \'all-project-agents\' ELSE \'selected-agents\' END');
+      await manager.query('UPDATE "guide_entity" SET "loading" = \'on-match\' WHERE "loading" = \'required-on-match\'');
+      // A project may historically hold more than one `project-instructions`
+      // guide (e.g. from repeated imports). Renaming them all to 'agents.md'
+      // would collide on UQ_guide_project_name (projectId, name). Keep the
+      // earliest per project as the canonical agents.md and drop the rest before
+      // the rename so the unique index is never violated.
+      await manager.query(`DELETE FROM "guide_entity" WHERE "kind" = 'project-instructions' AND "id" NOT IN (
+        SELECT "id" FROM (
+          SELECT "id", ROW_NUMBER() OVER (PARTITION BY "projectId" ORDER BY "createdAt", "id") AS rn
+          FROM "guide_entity" WHERE "kind" = 'project-instructions'
+        ) WHERE rn = 1
+      )`);
+      // Also guard against a pre-existing distinct guide already named 'agents.md'
+      // in the same project: skip the rename for a project where that would
+      // duplicate an unrelated guide, leaving the canonical row's current name.
+      await manager.query(`UPDATE "guide_entity" SET "name" = 'agents.md', "sourcePath" = 'agents.md', "audience" = 'all-project-agents', "isPublic" = 1
+        WHERE "kind" = 'project-instructions'
+        AND NOT EXISTS (
+          SELECT 1 FROM "guide_entity" other
+          WHERE other."projectId" = "guide_entity"."projectId" AND other."name" = 'agents.md' AND other."id" <> "guide_entity"."id"
+        )`);
       const bindingColumns = new Set((await manager.query('PRAGMA table_info("agent_guide_binding_entity")')).map((column: { name: string }) => column.name));
-      if (!bindingColumns.has('alwaysLoadForAgent')) await manager.query('ALTER TABLE "agent_guide_binding_entity" ADD COLUMN "alwaysLoadForAgent" boolean NOT NULL DEFAULT 0');
-      await manager.query("UPDATE \"agent_guide_binding_entity\" SET \"alwaysLoadForAgent\" = CASE WHEN \"mode\" = 'required' THEN 1 ELSE 0 END");
+      if (!bindingColumns.has('alwaysLoadForAgent'))
+        await manager.query('ALTER TABLE "agent_guide_binding_entity" ADD COLUMN "alwaysLoadForAgent" boolean NOT NULL DEFAULT 0');
+      await manager.query('UPDATE "agent_guide_binding_entity" SET "alwaysLoadForAgent" = CASE WHEN "mode" = \'required\' THEN 1 ELSE 0 END');
       await manager.query(`CREATE TABLE IF NOT EXISTS "guide_type_entity" (
         "id" varchar PRIMARY KEY NOT NULL, "projectId" varchar NOT NULL, "slug" varchar(100) NOT NULL, "displayName" varchar(200) NOT NULL,
         "description" text NOT NULL DEFAULT '', "reserved" boolean NOT NULL DEFAULT 0,

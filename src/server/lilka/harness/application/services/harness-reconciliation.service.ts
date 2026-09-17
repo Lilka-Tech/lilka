@@ -10,6 +10,7 @@ import { canonicalHarnessValue, harnessOriginReviewDigest } from '@/server/lilka
 import { HarnessTrustPolicy } from '@/server/lilka/harness/domain/services/harness-trust-policy.service';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import {
   type HarnessEventV1,
   HarnessEventV1Schema,
@@ -174,7 +175,7 @@ export class HarnessReconciliationService {
   }
 
   private async persistStates(projectId: string, documents: Document[], status: 'applied' | 'error', error: string | null): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       for (const item of documents)
         await manager.getRepository(HarnessProjectionStateEntity).upsert(
           {

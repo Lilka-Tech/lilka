@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { PortableDocumentCodec } from '@/server/lilka/harness/portable/portable-document.codec';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { PortableJournalRecord } from './portable-journal.schema';
 import { PortableJournalService } from './portable-journal.service';
 
@@ -26,7 +27,7 @@ export class PortableDatabaseHistoryImporter {
       const relativeBase = `conversations/${conversationId}`;
       const metadata = this.documents.parse(await readFile(join(portableRoot, relativeBase, 'conversation.md'), 'utf8')).frontmatter;
       if (this.field(metadata, 'id') !== conversationId) throw new Error(`Portable conversation identity mismatch: ${conversationId}`);
-      await this.dataSource.transaction(async (manager) => {
+      await runSerializedTransaction(this.dataSource, async (manager) => {
         await this.assertOwnedEntity(manager, 'conversation_entity', conversationId, 'projectId', projectId);
         await manager.query(
           'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, archived = excluded.archived, updatedAt = excluded.updatedAt WHERE conversation_entity.projectId = excluded.projectId',
@@ -75,7 +76,7 @@ export class PortableDatabaseHistoryImporter {
         if (this.field(metadata, 'agencyRef') !== agencyId) throw new Error(`Portable task agency mismatch: ${taskId}`);
         const request = this.section(parsed.body, 'Request');
         const result = this.section(parsed.body, 'Result');
-        await this.dataSource.transaction(async (manager) => {
+        await runSerializedTransaction(this.dataSource, async (manager) => {
           await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
           await manager.query(
             'INSERT INTO task_entity (id, type, status, input, output, agencyId, projectId, agencyVersionId, spawnedByTaskId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET status = excluded.status, output = excluded.output, updatedAt = excluded.updatedAt WHERE task_entity.projectId = excluded.projectId',

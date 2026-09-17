@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DataSource, EntityManager } from 'typeorm';
 
-const ownership = new AsyncLocalStorage<{ dataSource: DataSource; active: boolean }>();
+const ownership = new AsyncLocalStorage<{ dataSource: DataSource; active: boolean; manager?: EntityManager }>();
 const queues = new WeakMap<DataSource, Promise<unknown>>();
 
 // SQLite can transiently reject a write with SQLITE_BUSY/locked when another
@@ -15,7 +15,12 @@ const SQLITE_BUSY_MAX_DELAY_MS = 400;
 
 function isRetryableSqliteLock(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return /SQLITE_BUSY|SQLITE_LOCKED|database is locked|database table is locked/i.test(message);
+  // SQLITE_BUSY/LOCKED: another connection/checkpoint holds the lock.
+  // "cannot start a transaction within a transaction": a concurrent transaction
+  // on the single SQLite connection has not committed yet — this is transient
+  // and clears once the in-flight transaction finishes, so retrying (with the
+  // same backoff) lets serialized writers proceed instead of failing the boot.
+  return /SQLITE_BUSY|SQLITE_LOCKED|database is locked|database table is locked|cannot start a transaction within a transaction/i.test(message);
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -55,7 +60,21 @@ export function serializeDataSourceWrite<T>(dataSource: DataSource, operation: (
 }
 
 export function runSerializedTransaction<T>(dataSource: DataSource, operation: (manager: EntityManager) => Promise<T>): Promise<T> {
-  return serializeDataSourceWrite(dataSource, () => dataSource.transaction(operation));
+  // When already inside a serialized transaction on the same connection, reuse
+  // its EntityManager. SQLite allows only one transaction per connection, so
+  // opening a second `dataSource.transaction()` here would fail with
+  // "cannot start a transaction within a transaction". Reusing the active
+  // manager keeps the work in the outer transaction (correct for a single
+  // connection) instead of nesting.
+  const owner = ownership.getStore();
+  if (owner?.active && owner.dataSource === dataSource && owner.manager) return operation(owner.manager);
+  return serializeDataSourceWrite(dataSource, () =>
+    dataSource.transaction((manager) => {
+      const store = ownership.getStore();
+      if (store) store.manager = manager;
+      return operation(manager);
+    }),
+  );
 }
 
 /** Reuse an explicit transaction manager, otherwise queue the new transaction. */

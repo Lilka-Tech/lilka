@@ -118,3 +118,42 @@ it('does not retry non-lock errors', async () => {
   ).rejects.toThrow(/UNIQUE constraint/);
   expect(attempts).toBe(1);
 });
+
+it('reuses the active transaction manager for a nested runSerializedTransaction instead of opening a second transaction', async () => {
+  const db = await database();
+  await runSerializedTransaction(db, async (outer) => {
+    await outer.query('UPDATE counter SET value=5 WHERE id=1');
+    // A nested runSerializedTransaction on the same connection must reuse the
+    // active manager (SQLite allows one transaction per connection) — otherwise
+    // it throws "cannot start a transaction within a transaction".
+    await runSerializedTransaction(db, async (nested) => {
+      expect(nested).toBe(outer);
+      await nested.query('UPDATE counter SET value=6 WHERE id=1');
+    });
+  });
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 6 }]);
+});
+
+it('nested runSerializedTransaction shares the outer transaction atomicity (rolls back together)', async () => {
+  const db = await database();
+  await expect(
+    runSerializedTransaction(db, async (outer) => {
+      await outer.query('UPDATE counter SET value=50 WHERE id=1');
+      await runSerializedTransaction(db, async (nested) => nested.query('UPDATE counter SET value=51 WHERE id=1'));
+      throw new Error('rollback');
+    }),
+  ).rejects.toThrow('rollback');
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 0 }]);
+});
+
+it('retries the transient nested-transaction error and eventually succeeds', async () => {
+  const db = await database();
+  let attempts = 0;
+  const result = await serializeDataSourceWrite(db, async () => {
+    attempts += 1;
+    if (attempts < 2) throw new Error('SQLITE_ERROR: cannot start a transaction within a transaction');
+    return 'ok';
+  });
+  expect(result).toBe('ok');
+  expect(attempts).toBe(2);
+});

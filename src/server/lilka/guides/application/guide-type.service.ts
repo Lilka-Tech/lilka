@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, type Repository } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { PortableFilesystem } from '../../harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '../../harness/portable/portable-root-resolver.service';
 import { PortableConfigurationStore } from '../../harness/portable-resources/portable-configuration-store.service';
@@ -65,7 +66,7 @@ export class GuideTypeService {
         if (slug !== nextSlug) await this.portableFilesystem.rename(portable.root, portable.source, portable.target);
         await this.portableConfiguration.writeGuideType(portable.root, { slug: nextSlug, displayName: input.displayName, description });
       }
-      await this.dataSource.transaction(async (manager) => {
+      await runSerializedTransaction(this.dataSource, async (manager) => {
         await manager.update(GuideEntity, { projectId: input.projectId, kind: slug }, { kind: nextSlug });
         await manager.update(GuideTypeEntity, current.id, {
           slug: nextSlug,

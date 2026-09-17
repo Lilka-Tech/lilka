@@ -7,10 +7,10 @@ import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/h
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history/portable-database-history-projector.service';
 import { PortableSnapshotHistoryProjector } from '@/server/lilka/harness/history/portable-snapshot-history-projector.service';
-import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
 import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
-import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
+import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
@@ -90,7 +90,17 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   onApplicationBootstrap(): void {
     this.stopped = false;
-    void this.refresh().catch((error) => this.logger.warn(`Initial Harness projection refresh failed: ${this.message(error)}`));
+    // Defer the initial refresh so it does not run concurrently with the
+    // synchronous bootstrap seeds/migrations. SQLite has a single connection and
+    // a single transaction at a time; a projection refresh that opens a
+    // transaction while a seed migration is mid-transaction fails with
+    // "cannot start a transaction within a transaction". A macrotask defer lets
+    // the bootstrap seed window drain first; the invalidate() debounce and the
+    // activeTransactions guard cover any writes that arrive afterwards.
+    setTimeout(() => {
+      if (this.stopped) return;
+      void this.refresh().catch((error) => this.logger.warn(`Initial Harness projection refresh failed: ${this.message(error)}`));
+    }, INVALIDATION_DEBOUNCE_MS).unref?.();
     this.subscriber = {
       afterTransactionStart: (event) => {
         this.activeTransactions.add(event.queryRunner);

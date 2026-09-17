@@ -87,11 +87,11 @@ export class NativePluginService {
       const storagePath = await this.storage.commit(staged.root, digest);
       const namespaceBase = this.slug(inspection.name);
       const namespace = scope === 'project' ? `${namespaceBase}.${projectId}` : namespaceBase;
-      return await serializeDataSourceWrite(this.dataSource, async () => {
-        const existing = await this.plugins.findOne({ where: { namespace } });
+      return await runSerializedTransaction(this.dataSource, async (manager) => {
+        const existing = await manager.getRepository(PluginEntity).findOne({ where: { namespace } });
         if (existing && existing.format !== inspection.format)
           throw new BadRequestException(`Plugin namespace ${namespace} already belongs to ${existing.format}`);
-        return await this.dataSource.transaction(async (manager) => {
+        {
           const pluginRepo = manager.getRepository(PluginEntity);
           const versionRepo = manager.getRepository(PluginVersionEntity);
           const componentRepo = manager.getRepository(PluginComponentEntity);
@@ -176,7 +176,7 @@ export class NativePluginService {
           }
           await pluginRepo.save(plugin);
           return this.toResponse(plugin, version, componentRows);
-        });
+        }
       });
     } finally {
       await staged.cleanup();
