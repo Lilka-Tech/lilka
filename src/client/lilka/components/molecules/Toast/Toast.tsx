@@ -58,7 +58,7 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', duration =
         position: 'fixed',
         right: 16,
         bottom: 16,
-        zIndex: 80,
+        zIndex: 1300,
         boxSizing: 'border-box',
         minWidth: 'min(260px, calc(100vw - 32px))',
         maxWidth: 'min(420px, calc(100vw - 32px))',

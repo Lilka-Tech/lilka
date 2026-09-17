@@ -278,7 +278,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
           event: row.event,
           kind: row.kind,
         });
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         row.matcher = null;
         if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
         if (!row.timezone && seed.timezone) row.timezone = seed.timezone;
@@ -308,7 +308,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
           event: row.event,
           kind: row.kind,
         });
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         if (seed.enabled) row.enabled = true;
         if (seed.matcher) row.matcher = seed.matcher;
         if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
@@ -339,7 +339,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
           event: row.event,
           kind: row.kind,
         });
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
         await repo.save(row);
         updated += 1;
@@ -408,7 +408,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
       let updated = 0;
       for (const row of rows) {
         if (!shouldMigrateBehaviorHookHandlers(row.behaviorKey, row.nativeKey, row.handlers)) continue;
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         await repo.save(row);
         updated += 1;
       }

@@ -2,22 +2,21 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
-import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import {
+  ConsoleBackButton,
+  ConsoleCatalogGrid,
+  type ConsoleCatalogGridItem,
+  type ConsoleCatalogGridSection,
+} from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
 import { SkillEditorPanel } from './SkillEditorPanel';
 import { effectiveSkillGroup } from './skill-groups';
-
-type SkillCategory = 'library' | 'groups';
-const SKILL_CATEGORIES: ContextNavItem[] = [
-  { id: 'library', label: uiText('components.library.497ac5'), icon: 'Book' },
-  { id: 'groups', label: uiText('components.groups.83f3eb'), icon: 'Layers' },
-];
-const categoryTitle = (category: SkillCategory) => (category === 'groups' ? uiText('components.groups.83f3eb') : uiText('components.library.497ac5'));
 
 function toGridItem(skill: SkillResponse): ConsoleCatalogGridItem {
   return {
@@ -26,21 +25,21 @@ function toGridItem(skill: SkillResponse): ConsoleCatalogGridItem {
     description: skill.description,
     meta: effectiveSkillGroup(skill).name,
     icon: 'Sparkles',
-    searchableText: effectiveSkillGroup(skill).name,
+    searchableText: `${skill.name} ${skill.description ?? ''} ${effectiveSkillGroup(skill).name}`,
     badges: <Chip>{effectiveSkillGroup(skill).name}</Chip>,
   };
 }
 
 export function SkillsLayout() {
-  const [category, setCategory] = useState<SkillCategory>('library');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
-  const [groupFilter, setGroupFilter] = useState<string | null>(null);
   const [newGroup, setNewGroup] = useState('');
+  const [showGroupForm, setShowGroupForm] = useState(false);
   const utils = trpc.useUtils();
   const createGroup = trpc.skillGroupRouter.createSkillGroup.useMutation({
     onSuccess: () => {
       setNewGroup('');
+      setShowGroupForm(false);
       void utils.skillGroupRouter.querySkillGroups.invalidate();
     },
   });
@@ -50,40 +49,55 @@ export function SkillsLayout() {
   const skills = skillsQuery.data ?? [];
   const groups = groupsQuery.data ?? [];
 
-  const categoryCounts = useMemo(
-    () =>
-      ({
-        library: skills.length,
-        groups: new Set([...skills.map((skill) => effectiveSkillGroup(skill).id), ...groups.map((group) => `custom:${group.id}`)]).size,
-      }) as Record<SkillCategory, number>,
-    [skills, groups],
-  );
-
-  const categoriesWithCounts = useMemo(() => SKILL_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.id as SkillCategory] })), [categoryCounts]);
-
-  const filteredSkills = useMemo(() => {
-    if (category === 'groups' && groupFilter) return skills.filter((skill) => effectiveSkillGroup(skill).id === groupFilter);
-    return skills;
-  }, [category, skills, groupFilter]);
-
-  const gridItems = useMemo(() => filteredSkills.map(toGridItem), [filteredSkills]);
   const selected = useMemo(() => skills.find((skill) => skill.id === selectedId) ?? null, [skills, selectedId]);
-  const title = categoryTitle(category);
+
+  // Group skills by their effective group. Skills with a group show under their
+  // group's section; skills without a group fall into the group returned by
+  // effectiveSkillGroup ("No group"). Empty custom groups still get a section so
+  // they remain visible after creation.
+  const sections = useMemo(() => {
+    const groupOrder: string[] = [];
+    const buckets = new Map<string, { name: string; items: ConsoleCatalogGridItem[] }>();
+
+    const ensureBucket = (id: string, name: string) => {
+      let bucket = buckets.get(id);
+      if (!bucket) {
+        bucket = { name, items: [] };
+        buckets.set(id, bucket);
+        groupOrder.push(id);
+      }
+      return bucket;
+    };
+
+    // Seed custom groups first so newly created (empty) groups are visible.
+    for (const group of groups) ensureBucket(`custom:${group.id}`, group.name);
+
+    for (const skill of skills) {
+      const group = effectiveSkillGroup(skill);
+      ensureBucket(group.id, group.name).items.push(toGridItem(skill));
+    }
+
+    return groupOrder
+      .map((id) => {
+        const bucket = buckets.get(id);
+        if (!bucket) return null;
+        return { title: `${bucket.name} · ${bucket.items.length}`, items: bucket.items };
+      })
+      .filter((section): section is ConsoleCatalogGridSection => section !== null);
+  }, [skills, groups]);
 
   const openCreate = () => {
     setSelectedId(null);
     setIsCreating(true);
   };
 
+  const submitGroup = () => {
+    if (newGroup.trim()) createGroup.mutate({ name: newGroup.trim() });
+  };
+
   if (selected || isCreating) {
     return (
       <WorkspaceShell>
-        <ContextNav
-          items={categoriesWithCounts}
-          activeId={category}
-          onSelect={(id) => setCategory(id as SkillCategory)}
-          ariaLabel={uiText('components.skill.categories.adfce5')}
-        />
         <ContentShell
           breadcrumbs={['Console', 'Skills', isCreating ? uiText('console.new.skill.ea235e') : (selected?.name ?? '')]}
           title={isCreating ? uiText('console.new.skill.ea235e') : (selected?.name ?? '')}
@@ -118,50 +132,50 @@ export function SkillsLayout() {
 
   return (
     <WorkspaceShell>
-      <ContextNav
-        items={categoriesWithCounts}
-        activeId={category}
-        onSelect={(id) => setCategory(id as SkillCategory)}
-        ariaLabel={uiText('components.skill.categories.adfce5')}
-      />
       <ContentShell
-        breadcrumbs={['Console', 'Skills', title]}
-        title={title}
+        breadcrumbs={['Console', 'Skills', uiText('components.library.497ac5')]}
+        title={uiText('components.library.497ac5')}
         description={uiText('console.manage.reusable.agent.skills.124203')}
         icon="Sparkles"
       >
-        {category === 'groups' && (
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-            <Button onClick={() => setGroupFilter(null)}>{uiText('chat.all.a4114a')}</Button>
-            {[
-              ...new Map([
-                ...skills.map((skill) => {
-                  const group = effectiveSkillGroup(skill);
-                  return [group.id, group] as const;
-                }),
-                ...groups.map((group) => [`custom:${group.id}`, { id: `custom:${group.id}`, name: group.name }] as const),
-              ]).values(),
-            ].map((group) => (
-              <Button key={group.id} variant={groupFilter === group.id ? 'primary' : 'ghost'} onClick={() => setGroupFilter(group.id)}>
-                {group.name} · {skills.filter((skill) => effectiveSkillGroup(skill).id === group.id).length}
-              </Button>
-            ))}
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (newGroup.trim()) createGroup.mutate({ name: newGroup.trim() });
+        {showGroupForm && (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitGroup();
+            }}
+            style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}
+          >
+            <input
+              aria-label={uiText('console.new.group.name.46e1d7')}
+              placeholder={uiText('console.new.group.name.46e1d7')}
+              value={newGroup}
+              onChange={(event) => setNewGroup(event.target.value)}
+              style={{ ...inputStyle, flex: '1 1 200px' }}
+            />
+            <Button type="submit" variant="primary" size="sm" disabled={!newGroup.trim() || createGroup.isPending}>
+              {uiText('console.create.group.9a10c9')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setShowGroupForm(false);
+                setNewGroup('');
               }}
             >
-              <input aria-label={uiText('console.new.group.name.46e1d7')} value={newGroup} onChange={(event) => setNewGroup(event.target.value)} />
-              <Button type="submit" disabled={!newGroup.trim() || createGroup.isPending}>
-                {uiText('console.create.group.9a10c9')}
-              </Button>
-              {createGroup.error && <span role="alert">{createGroup.error.message}</span>}
-            </form>
-          </div>
+              {uiText('components.discard.63a77c')}
+            </Button>
+            {createGroup.error && (
+              <InlineStatus tone="error" role="alert" compact>
+                {createGroup.error.message}
+              </InlineStatus>
+            )}
+          </form>
         )}
         <ConsoleCatalogGrid
-          items={gridItems}
+          sections={sections}
           isLoading={skillsQuery.isLoading}
           errorMessage={skillsQuery.isError ? uiText('console.failed.to.load.skills.42f3c8') : null}
           emptyTitle={uiText('console.no.skills.74747e')}
@@ -171,11 +185,17 @@ export function SkillsLayout() {
             setSelectedId(id);
             setIsCreating(false);
           }}
+          selectedId={selectedId}
           ariaLabel={uiText('console.skill.catalog.34dba1')}
           toolbar={
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-              {uiText('console.new.skill.ea235e')}
-            </Button>
+            <>
+              <Button variant="ghost" size="sm" leftIcon={<Icon name="Layers" size="sm" />} onClick={() => setShowGroupForm((current) => !current)}>
+                {uiText('console.create.group.9a10c9')}
+              </Button>
+              <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
+                {uiText('console.new.skill.ea235e')}
+              </Button>
+            </>
           }
         />
       </ContentShell>

@@ -3,7 +3,6 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
-import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
 import { onIdle, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
@@ -93,10 +92,6 @@ function TransientRoutes() {
   );
 }
 
-function ProjectWorkspaceChrome() {
-  return <AppBottomBarContainer />;
-}
-
 function ProjectWorkspaceBodyFlag() {
   useEffect(() => {
     document.body.dataset.projectWorkspace = 'true';
@@ -118,6 +113,16 @@ function ProjectWorkspaceShell() {
     writeProjectLastTab(projectId, activeTab);
     writeLastActiveProjectId(projectId);
   }, [projectId, activeTab]);
+
+  // Publish the active tab so chrome CSS can scope the full-height sidebars and
+  // transparent titlebar treatment to the Work surface only (the Harness keeps
+  // its own layout and titlebar chrome).
+  useEffect(() => {
+    document.body.dataset.workspaceTab = activeTab;
+    return () => {
+      delete document.body.dataset.workspaceTab;
+    };
+  }, [activeTab]);
 
   // The Harness is the most likely next destination inside a workspace. Warm its
   // chunk during idle time so the first open (and the return to Work) is instant.
@@ -180,7 +185,6 @@ function ProjectWorkspaceShell() {
             <Route path="*" element={<TransientRoutes />} />
           </Routes>
         </div>
-        <ProjectWorkspaceChrome />
       </div>
     </ActiveProjectWorkProvider>
   );

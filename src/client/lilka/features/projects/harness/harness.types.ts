@@ -30,6 +30,8 @@ export const HARNESS_SECTIONS: HarnessSectionDef[] = [
   { id: 'conversations', label: uiText('components.conversations.86d0e6'), icon: 'Chat', category: 'resources', path: 'resources/conversations' },
   { id: 'commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal', category: 'resources', path: 'resources/commands' },
   { id: 'memories', label: uiText('projects.memories.51bd01'), icon: 'Brain', category: 'resources', path: 'resources/memories' },
+  { id: 'guides', label: 'Guides', icon: 'Book', category: 'resources', path: 'resources/guides' },
+  { id: 'skills', label: 'Skills', icon: 'Sparkles', category: 'resources', path: 'resources/skills' },
   { id: 'chronicles', label: uiText('projects.harness.chronicles.a1b2dd'), icon: 'Book', category: 'resources', path: 'resources/chronicles' },
   { id: 'knowledge', label: 'Knowledge', icon: 'Sparkles', category: 'resources', path: 'resources/knowledge' },
   { id: 'recordings', label: uiText('components.recordings.af7ab8'), icon: 'PlayO', category: 'resources', path: 'resources/recordings' },

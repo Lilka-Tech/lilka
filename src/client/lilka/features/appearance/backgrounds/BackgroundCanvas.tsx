@@ -42,7 +42,6 @@ function CssBackground({ definition, reducedMotion }: { definition: AppearanceBa
   const size = `${definition.scale}px ${definition.scale}px`;
   let backgroundImage: string | undefined;
   let backgroundSize: string | undefined = size;
-  let animation: string | undefined;
 
   if (definition.effect === 'dots') backgroundImage = `radial-gradient(circle at 1px 1px, ${alphaColor} 1px, transparent 1.5px)`;
   if (definition.effect === 'grid')
@@ -53,22 +52,49 @@ function CssBackground({ definition, reducedMotion }: { definition: AppearanceBa
     backgroundSize = `${Math.max(12, definition.scale)}px ${Math.max(12, definition.scale)}px`;
   }
   if (definition.effect === 'gradient-flow' || definition.effect === 'aurora') {
-    const [a, b = a, c = 'var(--lk-bg)'] = definition.colors;
-    backgroundImage =
-      definition.effect === 'aurora'
-        ? `radial-gradient(ellipse at 20% 15%, color-mix(in oklab, ${a} ${definition.opacity * 100}%, transparent), transparent 58%), radial-gradient(ellipse at 78% 75%, color-mix(in oklab, ${b} ${definition.opacity * 100}%, transparent), transparent 62%), radial-gradient(ellipse at 55% 5%, color-mix(in oklab, ${c} ${definition.opacity * 70}%, transparent), transparent 50%)`
-        : `linear-gradient(120deg, color-mix(in oklab, ${a} ${definition.opacity * 100}%, transparent), color-mix(in oklab, ${b} ${definition.opacity * 100}%, transparent), color-mix(in oklab, ${c} ${definition.opacity * 75}%, transparent))`;
-    backgroundSize = '180% 180%';
-    animation = `lk-background-drift ${Math.max(8, 32 / Math.max(0.1, definition.speed))}s ease-in-out infinite alternate`;
+    return <AmbientBackground definition={definition} reducedMotion={reducedMotion} />;
   }
 
+  return <div aria-hidden="true" data-background-effect={definition.effect} style={{ ...layerStyle, backgroundImage, backgroundSize }}></div>;
+}
+
+function AmbientBackground({ definition, reducedMotion }: { definition: AppearanceBackgroundDefinition; reducedMotion: boolean }) {
+  const aurora = definition.effect === 'aurora';
+  const duration = 28 / Math.max(0.15, definition.speed);
   return (
     <div
       aria-hidden="true"
       data-background-effect={definition.effect}
-      style={{ ...layerStyle, backgroundImage, backgroundSize, animation: reducedMotion ? 'none' : animation }}
+      style={{ ...layerStyle, opacity: definition.opacity * (0.7 + definition.intensity * 0.3) }}
     >
-      <style>{`@keyframes lk-background-drift { from { background-position: 0% 20%; transform: scale(1); } to { background-position: 100% 80%; transform: scale(1.04); } }`}</style>
+      {[0, 1, 2].map((index) => {
+        const color = definition.colors[index % Math.min(2, definition.colors.length)] ?? 'var(--lk-accent)';
+        return (
+          <div
+            key={index}
+            style={{
+              position: 'absolute',
+              width: aurora ? '115%' : '85%',
+              height: aurora ? '38%' : '95%',
+              left: aurora ? '-8%' : index === 1 ? '55%' : '-40%',
+              top: aurora ? `${-20 + index * 11}%` : index === 1 ? '38%' : `${-45 + index * 24}%`,
+              borderRadius: '50%',
+              background: aurora
+                ? `radial-gradient(ellipse at center, transparent 36%, color-mix(in oklab, ${color} 65%, transparent) 52%, transparent 70%)`
+                : `radial-gradient(ellipse at center, color-mix(in oklab, ${color} 75%, transparent), transparent 70%)`,
+              filter: aurora ? 'blur(24px)' : 'blur(32px)',
+              transform: `rotate(${-18 + index * 12}deg)`,
+              animation: reducedMotion
+                ? 'none'
+                : `lk-ambient-${aurora ? 'ribbon' : 'light'} ${duration + index * 17}s ease-in-out ${-index * 23}s infinite alternate`,
+            }}
+          />
+        );
+      })}
+      <style>{`
+        @keyframes lk-ambient-light { from { translate: -2% -2%; } to { translate: 8% 6%; } }
+        @keyframes lk-ambient-ribbon { from { translate: -3% -4%; rotate: -4deg; } to { translate: 4% 8%; rotate: 5deg; } }
+      `}</style>
     </div>
   );
 }
@@ -83,6 +109,8 @@ function CanvasBackground({
   reducedMotion: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const activityRef = useRef(activity);
+  activityRef.current = activity;
   useEffect(() => {
     const canvas = canvasRef.current;
     const parent = canvas?.parentElement;
@@ -93,6 +121,9 @@ function CanvasBackground({
     let height = 1;
     let last = 0;
     let hidden = document.hidden;
+    let energy = ACTIVITY_ENERGY[activityRef.current];
+    let previousTime = 0;
+    let elapsed = 0;
     const particles = Array.from({ length: Math.round(18 + definition.intensity * 34) }, (_, index) => ({
       x: ((index * 47) % 101) / 100,
       y: ((index * 71) % 97) / 96,
@@ -119,7 +150,13 @@ function CanvasBackground({
     const draw = (time: number) => {
       context.clearRect(0, 0, width, height);
       if (definition.effect === 'particles') drawParticles(context, width, height, time, definition, colors, particles);
-      else drawOrb(context, width, height, time, definition, colors, activity);
+      else {
+        const delta = previousTime ? Math.min(100, time - previousTime) / 1000 : 0;
+        previousTime = time;
+        energy += (ACTIVITY_ENERGY[activityRef.current] - energy) * (1 - Math.exp(-delta / 2));
+        elapsed += delta * (1 + energy * 0.25);
+        drawOrb(context, width, height, elapsed, definition, colors, energy);
+      }
     };
     const loop = (time: number) => {
       frame = 0;
@@ -155,7 +192,7 @@ function CanvasBackground({
       observer.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [activity, definition, reducedMotion]);
+  }, [definition, reducedMotion]);
 
   return <canvas ref={canvasRef} data-background-effect={definition.effect} style={{ ...layerStyle, width: '100%', height: '100%' }} />;
 }
@@ -175,6 +212,7 @@ function drawParticles(
     const particle = particles[index];
     const x = ((particle.x + seconds * definition.speed * 0.006 * (1 + (index % 3))) % 1) * width;
     const y = (particle.y + Math.sin(seconds * definition.speed + particle.phase) * 0.025) * height;
+    context.globalAlpha = definition.opacity * (0.45 + (index % 4) * 0.18);
     context.beginPath();
     context.fillStyle = colors[index % colors.length] ?? '#8f46c7';
     context.arc(x, y, particle.radius * (0.7 + definition.intensity), 0, Math.PI * 2);
@@ -205,48 +243,21 @@ function drawOrb(
   time: number,
   definition: AppearanceBackgroundDefinition,
   colors: string[],
-  activity: AppearanceBackgroundActivity,
+  energy: number,
 ) {
-  const seconds = time / 1000;
-  const energy = ACTIVITY_ENERGY[activity];
-  const isError = activity === 'error' || activity === 'tool-error' || activity === 'compaction-error';
-  const isTool = activity === 'tool-running' || activity === 'tool-error';
-  const isCompacting = activity === 'compacting' || activity === 'compaction-error';
-  const isThinking = activity === 'thinking';
-  const pulseWave = isTool
-    ? Math.sin(seconds * 5.5) * 0.65 + Math.sin(seconds * 11) * 0.35
-    : isCompacting
-      ? Math.sin(seconds * 2.8)
-      : isThinking
-        ? Math.sin(seconds * 1.35)
-        : Math.sin(seconds * (0.7 + definition.speed * 2 + energy * 2));
-  const pulse = 1 + pulseWave * (0.025 + energy * (isThinking ? 0.035 : 0.055));
-  const radius = Math.min(width, height) * (0.11 + definition.scale / 900) * pulse;
-  const orbit = isCompacting ? seconds * 1.4 : seconds * definition.speed * 0.35;
-  const x = width * 0.72 + Math.sin(orbit) * width * (isCompacting ? 0.055 : 0.025);
-  const y = height * 0.34 + Math.cos(isCompacting ? orbit : seconds * definition.speed * 0.28) * height * (isCompacting ? 0.045 : 0.02);
-  const gradient = context.createRadialGradient(x - radius * 0.25, y - radius * 0.3, radius * 0.08, x, y, radius * 1.35);
-  const primary = isError ? '#ef4444' : isCompacting ? '#22d3ee' : isTool ? '#f59e0b' : (colors[0] ?? '#8f46c7');
-  const secondary = isError ? '#fb7185' : isCompacting ? '#818cf8' : isTool ? '#facc15' : (colors[1] ?? primary);
-  gradient.addColorStop(0, secondary);
-  gradient.addColorStop(0.48, primary);
-  gradient.addColorStop(1, 'transparent');
+  const radius = Math.min(width, height) * (0.3 + definition.scale / 900);
+  const x = width * 0.94 + Math.sin(time * definition.speed * 0.12) * width * 0.025;
+  const y = height * 0.2 + Math.cos(time * definition.speed * 0.1) * height * 0.035;
   context.save();
-  context.globalAlpha = Math.min(0.8, definition.opacity * (0.72 + energy * 0.35));
-  context.fillStyle = gradient;
-  context.beginPath();
-  const points = 72;
-  for (let point = 0; point <= points; point++) {
-    const angle = (point / points) * Math.PI * 2;
-    const lobes = isTool ? 6 : isCompacting ? 2 : isThinking ? 4 : 3;
-    const direction = isCompacting ? -1 : 1;
-    const wobble = 1 + Math.sin(angle * lobes + seconds * definition.speed * 2.4 * direction) * (0.025 + definition.intensity * energy * 0.075);
-    const px = x + Math.cos(angle) * radius * wobble;
-    const py = y + Math.sin(angle) * radius * wobble;
-    if (point === 0) context.moveTo(px, py);
-    else context.lineTo(px, py);
+  context.globalAlpha = definition.opacity * (0.5 + energy * definition.intensity * 0.18);
+  for (let index = 0; index < 2; index++) {
+    const cx = x - index * radius * 0.35;
+    const cy = y + index * radius * 0.55;
+    const gradient = context.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    gradient.addColorStop(0, colors[index % colors.length] ?? '#8f46c7');
+    gradient.addColorStop(1, 'transparent');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, width, height);
   }
-  context.closePath();
-  context.fill();
   context.restore();
 }

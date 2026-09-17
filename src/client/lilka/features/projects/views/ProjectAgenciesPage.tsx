@@ -20,6 +20,7 @@ import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shell
 import { ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import type { StepExecutionCardData } from '@/client/lilka/features/console/views/AgenciesView/RunColumn';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
@@ -47,22 +48,12 @@ type AgencyContext = 'agencies' | 'archived';
 const AGENCY_CONTEXTS: ContextNavItem[] = [{ id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' }];
 
 const ARCHIVED_CONTEXTS: ContextNavItem[] = [{ id: 'archived', label: uiText('components.archived.5b73be'), icon: 'Archive' }];
-const AGENCIES_LIST_WIDTH_KEY = 'lilka:broker:agenciesListWidth';
 const AGENCIES_LIST_MIN_WIDTH = 280;
 const TASK_FORM_MIN_WIDTH = 360;
-const AGENCIES_LIST_DEFAULT_WIDTH = 420;
 
 export function clampAgenciesListWidth(value: number, containerWidth: number): number {
   const maxWidth = Math.max(AGENCIES_LIST_MIN_WIDTH, containerWidth - TASK_FORM_MIN_WIDTH);
   return Math.min(maxWidth, Math.max(AGENCIES_LIST_MIN_WIDTH, Math.round(value)));
-}
-
-function readAgenciesListWidth(): number {
-  try {
-    return Math.max(AGENCIES_LIST_MIN_WIDTH, Number(localStorage.getItem(AGENCIES_LIST_WIDTH_KEY)) || AGENCIES_LIST_DEFAULT_WIDTH);
-  } catch {
-    return AGENCIES_LIST_DEFAULT_WIDTH;
-  }
 }
 
 // --- Styles ---
@@ -134,7 +125,15 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   const [searchParams, setSearchParams] = useSearchParams();
   const { projectId, scope, isProjectLoading, isEntitiesLoading } = useActiveProject();
   const { toast, hideToast } = useToast();
-  const { agenciesSidebarHidden } = useWorkspaceChrome();
+  const { agenciesSidebarHidden, workLeftSidebarHidden, sidebarWidths, setSidebarWidth } = useWorkspaceChrome();
+  const { mode } = useAppMode();
+  // Inside the project work layout (hideContextNav), the unified left-sidebar
+  // toggle owns visibility; standalone usage keeps its own agenciesSidebarHidden.
+  const leftSidebarHidden = hideContextNav ? workLeftSidebarHidden : agenciesSidebarHidden;
+  // Share the left-sidebar width with the Conversations sidebar (WorkspaceSidebar
+  // reads the same sidebarWidths[mode]) so switching sections never resizes it.
+  // Use the same default (288) as WorkspaceSidebar so an unset state matches.
+  const sharedSidebarWidth = Math.max(AGENCIES_LIST_MIN_WIDTH, sidebarWidths[mode] ?? 288);
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeContext, setActiveContext] = useState<AgencyContext>('agencies');
@@ -144,7 +143,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   );
   const [historyTask, setHistoryTask] = useState<TaskHistorySelection | null>(null);
   const [search, setSearch] = useState('');
-  const [agenciesListWidth, setAgenciesListWidth] = useState(readAgenciesListWidth);
+  const [agenciesListWidth, setAgenciesListWidth] = useState(sharedSidebarWidth);
   const [resizingAgenciesList, setResizingAgenciesList] = useState(false);
   const managementRef = useRef<HTMLElement | null>(null);
   const agenciesResizeStartRef = useRef<{ x: number; width: number } | null>(null);
@@ -183,12 +182,17 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
 
   useEffect(() => {
     if (resizingAgenciesList) return;
-    try {
-      localStorage.setItem(AGENCIES_LIST_WIDTH_KEY, String(agenciesListWidth));
-    } catch {
-      /* localStorage may be unavailable */
-    }
-  }, [agenciesListWidth, resizingAgenciesList]);
+    // Persist to the shared sidebar width so Conversations and Agencies stay in
+    // sync and switching sections never resizes the sidebar.
+    setSidebarWidth(mode, agenciesListWidth);
+  }, [agenciesListWidth, resizingAgenciesList, mode, setSidebarWidth]);
+
+  // Adopt external changes to the shared width (e.g. resized from Conversations)
+  // while not actively dragging here.
+  useEffect(() => {
+    if (resizingAgenciesList) return;
+    setAgenciesListWidth((current) => (current === sharedSidebarWidth ? current : sharedSidebarWidth));
+  }, [sharedSidebarWidth, resizingAgenciesList]);
 
   const startAgenciesResize = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -318,9 +322,10 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
       )}
 
       <main ref={managementRef} style={managementStyle} aria-label={uiText('projects.linked.agencies.and.operational.workflow.ef85e8')}>
-        {!agenciesSidebarHidden ? (
+        {!leftSidebarHidden ? (
           <>
             <section
+              data-work-left-sidebar
               style={{
                 width: agenciesListWidth,
                 minWidth: AGENCIES_LIST_MIN_WIDTH,
@@ -332,18 +337,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
               }}
               aria-label={uiText('projects.linked.agencies.d20415')}
             >
-              {sidebarHeader ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{sidebarHeader}</div> : null}
-              <div style={{ padding: '10px 10px 4px', fontSize: 12, fontWeight: 700 }}>{uiText('projects.linked.agencies.d20415')}</div>
-              <div style={{ position: 'relative', margin: '4px 8px 2px' }}>
-                <Icon name="Search" size="sm" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }} />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={uiText('projects.search.agencies.4b1e12')}
-                  aria-label={uiText('projects.search.agencies.4b1e12')}
-                  style={{ ...inputStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box', fontSize: 12 }}
-                />
-              </div>
+              {sidebarHeader ? <div style={{ flexShrink: 0 }}>{sidebarHeader}</div> : null}
               <div style={agencyListStyle} role="listbox" aria-label={uiText('projects.linked.agencies.d20415')}>
                 {isEntitiesLoading ? (
                   <div
@@ -379,6 +373,32 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
                   ))
                 )}
               </div>
+              <div
+                style={{
+                  flexShrink: 0,
+                  borderTop: '1px solid var(--lk-border)',
+                  padding: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  background: 'var(--lk-bg-2)',
+                }}
+              >
+                <div style={{ position: 'relative' }}>
+                  <Icon
+                    name="Search"
+                    size="sm"
+                    style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--lk-fg-3)' }}
+                  />
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder={uiText('projects.search.agencies.4b1e12')}
+                    aria-label={uiText('projects.search.agencies.4b1e12')}
+                    style={{ ...inputStyle, paddingLeft: 32, width: '100%', boxSizing: 'border-box', fontSize: 12 }}
+                  />
+                </div>
+              </div>
             </section>
             {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
             <div
@@ -406,7 +426,15 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
           </>
         ) : null}
         <section
-          style={{ flex: 1, minWidth: agenciesSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH, minHeight: 0, display: 'flex', position: 'relative' }}
+          data-work-main
+          style={{
+            flex: 1,
+            minWidth: leftSidebarHidden ? 0 : TASK_FORM_MIN_WIDTH,
+            minHeight: 0,
+            display: 'flex',
+            position: 'relative',
+            background: 'var(--lk-bg)',
+          }}
           aria-label={uiText('projects.selected.agency.workflow.35f895')}
         >
           {isEntitiesLoading && linkedAgencies.length === 0 ? (

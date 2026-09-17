@@ -11,6 +11,7 @@ import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import { projectWorkspacePath } from '../../projectWorkspaceStorage';
 import type { ProjectWorkspaceTab } from '../../types';
+import styles from '../HarnessEditorial.module.css';
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -50,6 +51,7 @@ export function HarnessConversationsContent() {
             key={conversation.id}
             type="button"
             onClick={() => openConversation(conversation)}
+            className={styles.entityRow}
             style={{ ...harnessEntityItemStyle, cursor: 'pointer', textAlign: 'left', width: '100%' }}
           >
             <Icon name={conversation.kind === ConversationKind.AGENCY ? 'Agency' : 'Agents'} size="sm" />

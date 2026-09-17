@@ -10,6 +10,7 @@ describe('SkillRouter', () => {
       overrides.querySkillsUseCase ?? ({ execute: async () => [[], null] } as any), // querySkillsUseCase
       { execute: async () => null } as any, // querySkillByIdUseCase
       { execute: async () => null } as any, // createSkillUseCase
+      { execute: async () => null } as any, // cloneSkillToProjectUseCase
       { execute: async () => null } as any, // updateSkillUseCase
       overrides.deleteSkillUseCase ?? ({ execute: async () => ({ affected: 1 }) } as any), // deleteSkillUseCase
       { execute: async () => {} } as any, // deleteSkillWithFileUseCase
@@ -19,10 +20,17 @@ describe('SkillRouter', () => {
       { execute: async () => ({}) } as any, // readSkillCatalogFileUseCase
       { execute: async () => ({ success: true, skillId: '1' }) } as any, // installCatalogSkillUseCase
       { execute: async () => ({ stdout: '', stderr: '' }) } as any, // executeSkillCatalogScriptUseCase
+      { importFiles: async () => ({ skillId: '1' }) } as any, // remoteSkillImportService
       { execute: async () => [] } as any, // querySkillFilesUseCase
+      { execute: async () => [] } as any, // querySkillUsagesUseCase
       { execute: async () => ({}) } as any, // createSkillFileUseCase
       { execute: async () => ({}) } as any, // updateSkillFileUseCase
       { execute: async () => {} } as any, // deleteSkillFileUseCase
+      {
+        getRepository: () => ({
+          findOneBy: async () => ({ id: '019b96d2-8488-7c5f-9a91-7e39bb11d950', installationOrigin: 'local', originProjectId: 'project-a' }),
+        }),
+      } as any,
     );
 
   it('delegates querySkills to use-case', async () => {
@@ -49,7 +57,7 @@ describe('SkillRouter', () => {
 
     const result = await router.deleteSkill({ id: '019b96d2-8488-7c5f-9a91-7e39bb11d950' });
 
-    expect(result).toEqual({ success: true, affected: 1 });
+    expect(result).toEqual({ success: true, affected: 1, detachedBindings: 0 });
     expect(DeleteSkillResponseSchema.parse(result)).toEqual(result);
   });
 });

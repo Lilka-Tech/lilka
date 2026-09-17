@@ -24,6 +24,7 @@ export interface ActiveConversationMenuOptions {
 export interface ChatSidebarProps {
   conversations: ConversationListItemResponse[];
   generatingConversationIds?: ReadonlySet<string>;
+  unreadConversationIds?: ReadonlySet<string>;
   activeId: string | null;
   onSelect: (id: string) => void;
   onNewConversation?: () => void;
@@ -253,13 +254,11 @@ function ConversationRowMenu({
   conversation,
   activeId,
   activeConversationMenu,
-  visible,
   onAction,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
   activeConversationMenu?: ActiveConversationMenuOptions;
-  visible: boolean;
   onAction: (action: ConversationRowAction) => void;
 }) {
   return (
@@ -269,21 +268,22 @@ function ConversationRowMenu({
       onAction={onAction}
       ariaLabel={uiText('chat.conversation.actions.18fbf9')}
       trigger={(open, toggle) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={uiText('chat.more.conversation.actions.e6c1f4')}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={(event) => {
-            event.stopPropagation();
-            toggle();
-          }}
-          style={{ opacity: visible || open ? 1 : 0, flexShrink: 0 }}
-        >
-          <Icon name="Dots" size="sm" />
-        </Button>
+        <div className="lk-conversation-row__menu" data-open={open ? 'true' : undefined}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={uiText('chat.more.conversation.actions.e6c1f4')}
+            aria-haspopup="menu"
+            aria-expanded={open}
+            onClick={(event) => {
+              event.stopPropagation();
+              toggle();
+            }}
+          >
+            <Icon name="Dots" size="sm" />
+          </Button>
+        </div>
       )}
     />
   );
@@ -296,6 +296,7 @@ function ConversationRow({
   onSelect,
   onConversationAction,
   generating,
+  unread,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
@@ -303,57 +304,39 @@ function ConversationRow({
   onSelect: (id: string) => void;
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   generating?: boolean;
+  unread?: boolean;
 }) {
-  const [hovered, setHovered] = useState(false);
   const muted = isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
   const worktreeBranch = conversationWorktreeBranch(conversation);
 
   return (
-    <li
-      className="lk-conversation-row"
-      data-selected={isActive}
-      data-running={Boolean(generating)}
-      style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onFocus={() => setHovered(true)}
-      onBlur={() => setHovered(false)}
-    >
-      <div
-        style={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-        }}
-      >
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <ConvItem
-            id={conversation.id}
-            title={conversation.title.trim() || uiText('chat.untitled.224273')}
-            kind={conversation.kind}
-            muted={muted}
-            active={isActive}
-            worktreeBranch={worktreeBranch}
-            onClick={() => onSelect(conversation.id)}
-          />
-          {generating && (
-            <span className="lk-sr-only" role="status">
-              {uiText('chat.execution.in.progress.8b4289')}
-            </span>
-          )}
-        </div>
-      </div>
+    <li className="lk-conversation-row" data-selected={isActive} data-running={Boolean(generating)} style={{ minWidth: 0 }}>
+      <ConvItem
+        id={conversation.id}
+        title={conversation.title.trim() || uiText('chat.untitled.224273')}
+        kind={conversation.kind}
+        muted={muted}
+        active={isActive}
+        worktreeBranch={worktreeBranch}
+        generating={generating}
+        unread={unread}
+        onClick={() => onSelect(conversation.id)}
+      />
+      {generating && (
+        <span className="lk-sr-only" role="status">
+          {uiText('chat.execution.in.progress.8b4289')}
+        </span>
+      )}
       {onConversationAction && (
-        <ConversationRowMenu
-          conversation={conversation}
-          activeId={activeId}
-          activeConversationMenu={activeConversationMenu}
-          visible={hovered}
-          onAction={(action) => onConversationAction(conversation.id, action)}
-        />
+        <div className="lk-conversation-row__menu-anchor">
+          <ConversationRowMenu
+            conversation={conversation}
+            activeId={activeId}
+            activeConversationMenu={activeConversationMenu}
+            onAction={(action) => onConversationAction(conversation.id, action)}
+          />
+        </div>
       )}
     </li>
   );
@@ -362,6 +345,7 @@ function ConversationRow({
 export function ChatSidebar({
   conversations,
   generatingConversationIds = new Set(),
+  unreadConversationIds = new Set(),
   activeId,
   onSelect,
   onNewConversation,
@@ -389,8 +373,8 @@ export function ChatSidebar({
   );
 
   return (
-    <WorkspaceSidebar title="Chat" ariaLabel={uiText('components.conversation.list.69f77b')} hideHeader>
-      {header ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{header}</div> : null}
+    <WorkspaceSidebar title="Chat" ariaLabel={uiText('components.conversation.list.69f77b')} minWidth={280} hideHeader>
+      {header ? <div style={{ flexShrink: 0 }}>{header}</div> : null}
       <div style={listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>
@@ -417,6 +401,7 @@ export function ChatSidebar({
                   key={conversation.id}
                   conversation={conversation}
                   generating={generatingConversationIds.has(conversation.id)}
+                  unread={unreadConversationIds.has(conversation.id)}
                   activeId={activeId}
                   activeConversationMenu={activeConversationMenu}
                   onSelect={onSelect}

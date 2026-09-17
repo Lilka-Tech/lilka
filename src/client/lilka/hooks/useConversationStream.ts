@@ -149,7 +149,12 @@ export interface UseConversationStreamReturn {
   /** Whether the conversation query is loading. */
   isLoading: boolean;
   /** Send a user prompt with optional persisted attachments (uploaded beforehand). */
-  send: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>;
+  send: (
+    userPrompt: string,
+    attachments?: ConversationStreamAttachmentInput[],
+    command?: ConversationCommandInvocation,
+    options?: { editFromMessageId?: string },
+  ) => Promise<void>;
   queue: (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => Promise<void>;
   steer: (queuedMessageId: string) => Promise<void>;
   queuedMessages: QueuedConversationMessage[];
@@ -545,7 +550,12 @@ export function useConversationStream({
   }, [conversationId, resetStreaming, markSubscriptionActive, refreshServerActiveRun, utils]);
 
   const send = useCallback(
-    async (userPrompt: string, attachments?: ConversationStreamAttachmentInput[], command?: ConversationCommandInvocation) => {
+    async (
+      userPrompt: string,
+      attachments?: ConversationStreamAttachmentInput[],
+      command?: ConversationCommandInvocation,
+      options?: { editFromMessageId?: string },
+    ) => {
       const requestProjectId = projectIdRef.current;
       const trimmed = userPrompt.trim();
       if (!trimmed && !attachments?.length) {
@@ -633,6 +643,7 @@ export function useConversationStream({
             ...(warmSessionIdRef.current ? { warmSessionId: warmSessionIdRef.current } : {}),
             ...(command?.commandId ? { commandId: command.commandId } : {}),
             ...(command?.commandOrigin ? { commandOrigin: command.commandOrigin, commandName: command.commandName } : {}),
+            ...(options?.editFromMessageId ? { editFromMessageId: options.editFromMessageId } : {}),
           })
           .then((run) => {
             if (settled) return;
@@ -858,14 +869,14 @@ export function useConversationStream({
     [conversationId, replaceAcpUserPrompt],
   );
 
-  const loadedMessageCount = conversation.data?.messages?.length ?? 0;
+  const conversationMessages = ((conversation.data as { messages?: ConversationMessage[] } | undefined)?.messages ?? []) as ConversationMessage[];
   return {
-    messages: mergePendingUserMessage((conversation.data?.messages ?? []) as unknown as ConversationMessage[], pendingUserMessage),
+    messages: mergePendingUserMessage(conversationMessages, pendingUserMessage),
     streaming,
     isGenerating,
     error,
     resend: canResend && lastSentRef.current ? resend : null,
-    isLoading: conversation.isLoading && loadedMessageCount === 0,
+    isLoading: conversation.isLoading && conversationMessages.length === 0,
     send,
     queue,
     steer,

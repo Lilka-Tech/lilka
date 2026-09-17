@@ -11,18 +11,26 @@ import {
   MessageCommentContext,
   type ResponseCommentWrapper,
 } from '@/client/lilka/components/molecules/AgentMsg';
+import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
+import {
+  conversationTransitionAriaLabel,
+  conversationTransitionLabel,
+  providerFallbackAriaLabel,
+  providerFallbackLabel,
+} from '@/client/lilka/features/chat/conversation-transition-label';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { ConversationTransition } from '@/server/shared/types/conversation-transition.type';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
-import { MessageSelectionLayer } from './MessageSelectionLayer';
+import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -31,39 +39,34 @@ export interface MessagesListProps {
   /** Optional ordered list of step names for agencies (used by `AgencyFlowInline`). */
   agencySteps?: string[];
   onRespondToAcpUserPrompt?: (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => void | Promise<void>;
+  /** Edits a past user message: truncates everything after it and resends the edited text. */
+  onEditUserMessage?: (messageId: string, newText: string) => void | Promise<void>;
 }
 
-const fallbackBadgeStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
+const transitionStackStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
   gap: 4,
-  padding: '10px 12px',
-  borderRadius: 6,
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  color: 'var(--lk-fg-2)',
-  fontSize: 11,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
+  width: '100%',
 };
 
-function FallbackBadge({ from, to }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+function ProviderFallbackDivider({ from, to, providerType, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+  const resolvedFrom = from || uiText('chat.source.unavailable.f95147');
+  const resolvedTo = to || uiText('chat.destination.unavailable.ab6c48');
   return (
-    <div style={fallbackBadgeStyle} role="note" aria-label={uiText('components.fallback.used.d3596c')}>
-      <span style={{ opacity: 0.7 }}>⚡</span>
-      <span>
-        {uiText('components.fallback.used.4e39bc')} {from || uiText('chat.source.unavailable.f95147')} → {to || uiText('chat.destination.unavailable.ab6c48')}
-      </span>
-    </div>
+    <ConversationTransitionDivider ariaLabel={providerFallbackAriaLabel()} info={reason}>
+      {providerFallbackLabel({ from: resolvedFrom, to: resolvedTo, providerType, reason })}
+    </ConversationTransitionDivider>
   );
 }
 
-const fallbackBadgesContainerStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  marginLeft: 38,
-};
+function PersistedTransitionDivider({ transition }: { transition: ConversationTransition }) {
+  return (
+    <ConversationTransitionDivider ariaLabel={conversationTransitionAriaLabel(transition)} info={transition.reason}>
+      {conversationTransitionLabel(transition)}
+    </ConversationTransitionDivider>
+  );
+}
 
 const listStyle: CSSProperties = {
   width: '100%',
@@ -102,31 +105,6 @@ const emptyMessageLogoStyle: CSSProperties = {
   opacity: 0.9,
 };
 
-const attachmentListStyle: CSSProperties = {
-  marginLeft: 38,
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  minWidth: 0,
-};
-
-const attachmentChipStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 4,
-  maxWidth: 'min(100%, 360px)',
-  padding: '3px 8px',
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 999,
-  fontSize: 10.5,
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff-mono)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
 export function messageRecordedDuration(message: ConversationResponse['messages'][number]): string | undefined {
   const start = message.generationStartedAt ?? message.firstPartAt;
   const end = message.completedAt ?? message.failedAt ?? message.cancelledAt;
@@ -137,8 +115,32 @@ export function messageRecordedDuration(message: ConversationResponse['messages'
   return typeof message.durationMs === 'number' && message.durationMs >= 0 ? `${(message.durationMs / 1000).toFixed(1)}s` : undefined;
 }
 
-export function semanticMessageContent(content: ConversationResponse['messages'][number]['content']) {
-  return content;
+export function semanticMessageContent(
+  content: ConversationResponse['messages'][number]['content'],
+  attachments: ConversationResponse['messages'][number]['attachments'] = [],
+): ConversationResponse['messages'][number]['content'] {
+  if (!attachments.length) return content;
+  const parts = typeof content === 'string' ? (content.trim() ? [{ type: 'text' as const, text: content }] : []) : [...content];
+  for (const attachment of attachments) {
+    const path = typeof attachment.path === 'string' ? attachment.path : undefined;
+    const duplicate = parts.some(
+      (part) =>
+        part.type !== 'text' &&
+        (part.attachmentId === attachment.id ||
+          (path ? part.path === path : part.name === attachment.name && (part.mimeType ?? part.mediaType) === attachment.mimeType)),
+    );
+    if (duplicate) continue;
+    parts.push({
+      type: attachment.mimeType.startsWith('image/') ? 'image' : 'file',
+      attachmentId: attachment.id,
+      name: attachment.name,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      path,
+      ...(typeof attachment.dataUrl === 'string' ? { dataUrl: attachment.dataUrl } : {}),
+    });
+  }
+  return parts;
 }
 
 /**
@@ -153,7 +155,7 @@ export function semanticMessageContent(content: ConversationResponse['messages']
  * label. Documented as a gap; a single top-of-thread strip is the defensible
  * minimum until that metadata lands.
  */
-export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt }: MessagesListProps) {
+export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt, onEditUserMessage }: MessagesListProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
@@ -210,18 +212,18 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   // MessageCommentContext consumers (every ResponsePart) each streaming tick. We
   // memoize one stable wrapper per message id, keyed by conversation id, so the
   // Provider value is referentially stable across renders.
-  const commentWrapperByMessageId = useMemo(() => {
+  const segmentWrapperByMessageId = useMemo(() => {
     const map = new Map<string, ResponseCommentWrapper>();
     for (const msg of conversation.messages) {
       if (msg.role !== 'assistant') continue;
-      map.set(msg.id, ({ source, children }) => (
-        <MessageSelectionLayer source={source} conversationId={conversation.id} messageId={msg.id}>
+      map.set(msg.id, ({ source, children, segmentKey }) => (
+        <MessageSelectableSegment segmentKey={segmentKey} source={source}>
           {children}
-        </MessageSelectionLayer>
+        </MessageSelectableSegment>
       ));
     }
     return map;
-  }, [conversation.id, conversation.messages]);
+  }, [conversation.messages]);
 
   // Auto-scroll respects when the user has scrolled up (see useAutoScroll).
 
@@ -255,6 +257,30 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     }
     return result;
   }, [contextCheckpoints]);
+  const transitionsByAnchor = useMemo(() => {
+    const grouped = new Map<string, ConversationTransition[]>();
+    for (const transition of conversation.transitions ?? []) {
+      const anchor = transition.afterMessageId ?? '__start__';
+      const existing = grouped.get(anchor) ?? [];
+      existing.push(transition);
+      grouped.set(anchor, existing);
+    }
+    return grouped;
+  }, [conversation.transitions]);
+
+  const renderTransitionsAfter = (anchorMessageId: string | null) => {
+    const key = anchorMessageId ?? '__start__';
+    const transitions = transitionsByAnchor.get(key) ?? [];
+    if (transitions.length === 0) return null;
+    return (
+      <div style={transitionStackStyle}>
+        {transitions.map((transition) => (
+          <PersistedTransitionDivider key={transition.id} transition={transition} />
+        ))}
+      </div>
+    );
+  };
+
   const unanchoredCheckpoints = contextCheckpoints.filter(
     (checkpoint) => !checkpoint.coveredUntilMessageId || !conversation.messages.some((message) => message.id === checkpoint.coveredUntilMessageId),
   );
@@ -285,52 +311,27 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
             />
           )}
 
+          {renderTransitionsAfter(null)}
+
           {conversation.messages.map((msg, i) => {
             const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
             let messageNode: ReactNode = null;
             if (msg.role === 'user') {
-              const visibleContent = semanticMessageContent(msg.content);
+              const visibleContent = semanticMessageContent(msg.content, msg.attachments);
               const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
+              const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {hasVisibleBody && <UserMsg text={visibleContent} />}
-                  {msg.attachments && msg.attachments.length > 0 && (
-                    <fieldset
-                      style={{
-                        ...attachmentListStyle,
-                        marginBlock: 0,
-                        padding: 0,
-                        border: 0,
-                      }}
-                    >
-                      <legend
-                        style={{
-                          position: 'absolute',
-                          width: 1,
-                          height: 1,
-                          overflow: 'hidden',
-                          clip: 'rect(0 0 0 0)',
-                        }}
-                      >
-                        {uiText('components.message.attachments.5385c4')}
-                      </legend>
-                      {msg.attachments.map((att) => (
-                        <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
-                          <span aria-hidden="true">📎</span>
-                          <span
-                            style={{
-                              minWidth: 0,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                          >
-                            {att.name}
-                          </span>
-                        </span>
-                      ))}
-                    </fieldset>
+                  {hasVisibleBody && (
+                    <UserMsg
+                      text={visibleContent}
+                      authorName={msg.authorName ?? null}
+                      createdAt={msg.createdAt}
+                      editableText={editableText}
+                      onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
+                    />
                   )}
                 </div>
               );
@@ -363,47 +364,55 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                   <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {persistedFallbacks && persistedFallbacks.length > 0 && (
-                      <div style={fallbackBadgesContainerStyle}>
+                      <div style={transitionStackStyle}>
                         {persistedFallbacks.map((event, fi) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                          <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                          <ProviderFallbackDivider key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                         ))}
                       </div>
                     )}
-                    <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (commentWrapperByMessageId.get(msg.id) ?? null)}>
-                      <AgentMsg
-                        projectId={conversation.projectId}
-                        executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
-                        executionStatus={
-                          msg.lifecycleStatus === 'failed'
-                            ? 'error'
-                            : msg.lifecycleStatus === 'accepted'
-                              ? 'pending'
-                              : msg.lifecycleStatus === 'generating'
-                                ? 'running'
-                                : msg.lifecycleStatus === 'legacy'
-                                  ? undefined
-                                  : msg.lifecycleStatus
-                        }
-                        agentName={messageAgent.name}
-                        agentColor={messageAgent.color}
-                        agentAvatar={messageAgent.avatar}
-                        body={msg.content}
-                        tools={tools}
-                        parts={parts}
-                        handoff={msg.handoff}
-                        usage={msg.usage as AgentMsgProps['usage']}
-                        generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
-                        duration={messageRecordedDuration(msg)}
-                        groupByAgent={conversation.kind === 'agency'}
-                        hideIdentity={conversation.kind !== 'agency'}
-                      />
-                    </MessageCommentContext.Provider>
+                    <MessageSelectionLayer
+                      conversationId={conversation.id}
+                      parentConversationId={conversation.parentConversationId ?? conversation.id}
+                      messageId={msg.id}
+                      disabled={Boolean(streaming && i === lastAssistantIndex)}
+                    >
+                      <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (segmentWrapperByMessageId.get(msg.id) ?? null)}>
+                        <AgentMsg
+                          executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
+                          executionStatus={
+                            msg.lifecycleStatus === 'failed'
+                              ? 'error'
+                              : msg.lifecycleStatus === 'accepted'
+                                ? 'pending'
+                                : msg.lifecycleStatus === 'generating'
+                                  ? 'running'
+                                  : msg.lifecycleStatus === 'legacy'
+                                    ? undefined
+                                    : msg.lifecycleStatus
+                          }
+                          agentName={messageAgent.name}
+                          agentColor={messageAgent.color}
+                          agentAvatar={messageAgent.avatar}
+                          body={msg.content}
+                          tools={tools}
+                          parts={parts}
+                          handoff={msg.handoff}
+                          activitySummary={typeof msg.providerMetadata?.activitySummary === 'string' ? msg.providerMetadata.activitySummary : null}
+                          usage={msg.usage as AgentMsgProps['usage']}
+                          generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
+                          duration={messageRecordedDuration(msg)}
+                          groupByAgent={conversation.kind === 'agency'}
+                          hideIdentity={conversation.kind !== 'agency'}
+                        />
+                      </MessageCommentContext.Provider>
+                    </MessageSelectionLayer>
                   </div>
                 );
               }
             }
-            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0) return null;
+            const transitionsAfter = renderTransitionsAfter(msg.id);
+            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0 && !transitionsAfter) return null;
             return (
               <Fragment key={msg.id}>
                 {degradedEvents.map((checkpoint) => (
@@ -413,6 +422,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 {checkpointEvents.map((checkpoint) => (
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
                 ))}
+                {transitionsAfter}
               </Fragment>
             );
           })}
@@ -430,15 +440,20 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
           {streaming && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {streaming.fallbackEvents.length > 0 && (
-                <div style={fallbackBadgesContainerStyle}>
+                <div style={transitionStackStyle}>
                   {streaming.fallbackEvents.map((event, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                    <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                    <ProviderFallbackDivider
+                      key={`fallback-${index}`}
+                      from={event.from}
+                      to={event.to}
+                      providerType={event.providerType}
+                      reason={event.reason}
+                    />
                   ))}
                 </div>
               )}
               <AgentMsg
-                projectId={conversation.projectId}
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"
                 progress={streaming.progress}

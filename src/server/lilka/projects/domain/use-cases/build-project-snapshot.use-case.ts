@@ -9,8 +9,10 @@ import { CommandRepository } from '@/server/lilka/commands/domain/repositories/c
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
+import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
+import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
@@ -24,6 +26,7 @@ import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custo
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef, type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
 import {
@@ -81,6 +84,8 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHooks?: Repository<BehaviorHookBindingEntity>,
+    @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
+    @Optional() private readonly guides?: GuideService,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -199,6 +204,28 @@ export class BuildProjectSnapshotUseCase {
         inputTemplate: command.inputTemplate ? redactProjectSnapshotText(command.inputTemplate) : null,
       })),
     );
+    const serializedGuides: ProjectSnapshot['harness']['guides'] = this.guides
+      ? await Promise.all(
+          (await this.guides.list(projectId)).map(async (guide) => ({
+            ref: `guide:${guide.id}`,
+            name: guide.name,
+            description: guide.description,
+            kind: guide.kind,
+            sourceType: guide.sourceType,
+            sourcePath: guide.sourcePath,
+            content: redactProjectSnapshotText(await this.guides!.content(guide)),
+            loading: guide.loading,
+            matchers: guide.matchers ?? { intents: [], paths: [], tools: [] },
+            isPublic: guide.isPublic,
+            contentHash: guide.contentHash,
+            version: guide.version,
+            bindings: (guide.bindings ?? []).flatMap((binding) => {
+              const agentRef = agentRefs.get(binding.agentId);
+              return agentRef ? [{ agentRef, mode: binding.mode }] : [];
+            }),
+          })),
+        )
+      : [];
     const agencyRefs = await this.portableRefs(projectId, 'agency', agencies);
     const stepRefsById = new Map<string, string>();
     const serializedAgencies = await Promise.all(
@@ -266,6 +293,13 @@ export class BuildProjectSnapshotUseCase {
       ref: skillRefs.get(s.id)!,
       name: s.name,
       description: s.description,
+      clonedFrom: s.clonedFromSkillId
+        ? {
+            sourceSkillId: s.clonedFromSkillId,
+            version: s.clonedFromVersion ?? null,
+            clonedAt: s.clonedAt?.toISOString() ?? null,
+          }
+        : null,
       files: (s.files ?? []).filter((f) => isSafeText(f.content)).map((f) => ({ path: f.path, content: f.content })),
     }));
     const projectTasks = await this.tasks.find({ where: { projectId } });
@@ -294,6 +328,8 @@ export class BuildProjectSnapshotUseCase {
                 input: m.input ?? null,
                 output: m.output ?? null,
                 streamParts: portableStreamParts(m.streamParts),
+                authorId: m.actorUserId ?? null,
+                authorName: portableAuthorName(m.authorName),
                 createdAt: m.createdAt.toISOString(),
               })),
           ),
@@ -310,6 +346,7 @@ export class BuildProjectSnapshotUseCase {
     const traceRefs = await this.portableRefs(projectId, 'trace', traces);
     const traceContentById = await this.buildTraceContent(traces.map((t) => t.id));
     const taskIds = tasks.map((t) => t.id);
+    const taskAuthorById = await this.buildTaskAuthorMap(taskIds);
     const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];
     const commentRefs = await this.portableRefs(projectId, 'task-comment', comments);
     const recordings = await this.recordings.find({ where: { projectId } });
@@ -335,6 +372,7 @@ export class BuildProjectSnapshotUseCase {
         gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
       harness: {
+        guides: serializedGuides,
         behaviors: await Promise.all(
           ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map(async (value) => {
             const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
@@ -530,6 +568,8 @@ export class BuildProjectSnapshotUseCase {
           status: t.status,
           input: t.input ?? null,
           output: t.output ?? null,
+          authorId: taskAuthorById.get(t.id)?.authorId ?? t.userProfileId ?? null,
+          authorName: portableAuthorName(taskAuthorById.get(t.id)?.authorName ?? null),
           agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
           traceRef: t.debugTraceId ? (traceRefs.get(t.debugTraceId) ?? null) : null,
           createdAt: t.createdAt.toISOString(),
@@ -666,6 +706,28 @@ export class BuildProjectSnapshotUseCase {
   }
 
   /**
+   * Derives per-task authorship from the earliest user message of each task, so
+   * the exported task carries the same frozen author the user saw at send time.
+   * Falls back silently (empty map) when the message repository is unavailable.
+   */
+  private async buildTaskAuthorMap(taskIds: string[]): Promise<Map<string, { authorId: string | null; authorName: string | null }>> {
+    const result = new Map<string, { authorId: string | null; authorName: string | null }>();
+    if (!this.messages || taskIds.length === 0) return result;
+    const rows = await this.messages
+      .createQueryBuilder('message')
+      .where('message.taskId IN (:...taskIds)', { taskIds })
+      .andWhere('message.role = :role', { role: MessageRole.USER })
+      .orderBy('message.taskId', 'ASC')
+      .addOrderBy('message.createdAt', 'ASC')
+      .getMany();
+    for (const row of rows) {
+      if (!row.taskId || result.has(row.taskId)) continue;
+      result.set(row.taskId, { authorId: row.actorUserId ?? null, authorName: row.authorName ?? null });
+    }
+    return result;
+  }
+
+  /**
    * Load the ordered execution activity for each trace and return a
    * secret-safe, size-bounded portable form. Historical only: the recipient
    * reads this to understand what happened, never to resume execution.
@@ -712,6 +774,13 @@ function sanitizeObject(value: Record<string, unknown> | null | undefined): Reco
 }
 function relativePattern(pattern: string | null): string | null {
   return pattern && !pattern.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(pattern) ? pattern : null;
+}
+/** Exports an author display name only when it is short and secret-free. No avatar/photo is ever exported. */
+function portableAuthorName(name: string | null | undefined): string | null {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+  if (!isSafeText(trimmed)) return null;
+  return trimmed.slice(0, 200);
 }
 function localFilename(value: string): string {
   return value.split(/[\\/]/).filter(Boolean).at(-1) ?? 'recording';

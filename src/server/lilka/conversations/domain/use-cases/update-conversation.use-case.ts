@@ -6,10 +6,13 @@ import { SessionContextService } from '@/server/lilka/system-behaviors/applicati
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import type { UpdateConversationInput } from '../../inbound/dtos/conversation.dto';
 import { ConversationAutoIngestContract } from '../contracts/conversation-auto-ingest.contract';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationTargetScopeService } from '../services/conversation-target-scope.service';
+import { ConversationTransitionService } from '../services/conversation-transition.service';
+import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 @Injectable()
 export class UpdateConversationUseCase {
@@ -18,12 +21,16 @@ export class UpdateConversationUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly targetScope: ConversationTargetScopeService,
+    private readonly transitions: ConversationTransitionService,
+    private readonly queryConversationById: QueryConversationByIdUseCase,
     @Optional() private readonly autoIngest?: ConversationAutoIngestContract,
     @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
     @Optional() private readonly sessionContextService?: SessionContextService,
   ) {}
 
-  async execute({ id, ...data }: DeepPartial<ConversationEntity> & { id: UUID }): Promise<ConversationEntity> {
+  async execute(input: UpdateConversationInput) {
+    const { id, appendTransition, ...raw } = input;
+    let data: DeepPartial<ConversationEntity> = { ...raw };
     this.logger.info(`Updating conversation with id ${id}`);
     if (data.title !== undefined) {
       const title = data.title.trim();
@@ -31,10 +38,14 @@ export class UpdateConversationUseCase {
       data = { ...data, title };
     }
 
-    const prior =
-      data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined || data.archived !== undefined
-        ? await this.conversationRepository.findConversationById(id)
-        : null;
+    const needsPrior =
+      data.targetId !== undefined ||
+      data.projectId !== undefined ||
+      data.kind !== undefined ||
+      data.archived !== undefined ||
+      appendTransition !== undefined;
+    const prior = needsPrior ? await this.conversationRepository.findConversationById(id) : null;
+
     if (data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined) {
       await this.targetScope.assertTarget({
         kind: data.kind ?? prior!.kind,
@@ -42,6 +53,28 @@ export class UpdateConversationUseCase {
         projectId: (data.projectId !== undefined ? data.projectId : prior!.projectId) as string | null | undefined,
       });
     }
+
+    if (prior) {
+      let transitionLog = this.transitions.list(prior);
+      const baseConversation = () => ({ ...prior, transitionLog });
+
+      if (data.targetId !== undefined && data.targetId !== prior.targetId && prior.kind === ConversationKind.AGENT) {
+        const from = prior.targetName?.trim() || 'Previous agent';
+        const to = (typeof data.targetName === 'string' ? data.targetName : prior.targetName)?.trim() || 'New agent';
+        if (from !== to) {
+          transitionLog = this.transitions.append(baseConversation(), { kind: 'agent-switch', from, to }, prior.messages ?? []);
+        }
+      }
+
+      if (appendTransition) {
+        transitionLog = this.transitions.append(baseConversation(), appendTransition, prior.messages ?? []);
+      }
+
+      if (transitionLog.length !== this.transitions.list(prior).length) {
+        data = { ...data, transitionLog };
+      }
+    }
+
     const updated = await this.conversationRepository.updateConversation(id, data);
 
     if (data.archived === true && prior && !prior.archived && updated.projectId && updated.kind !== ConversationKind.AGENCY) {
@@ -54,9 +87,6 @@ export class UpdateConversationUseCase {
       await this.sessionContextService?.clear(id);
     }
 
-    // Post-chat hook: when memory extraction completes, opportunistically auto-ingest the
-    // conversation into the project's default Knowledge Lab. The contract itself checks the
-    // per-project opt-in and is idempotent; failures must never break the conversation update.
     if (data.memoryExtractionStatus === MemoryExtractionStatus.COMPLETED && updated.projectId && this.autoIngest) {
       try {
         await this.autoIngest.autoIngestConversationIfEnabled(updated.projectId, updated.id);
@@ -64,6 +94,7 @@ export class UpdateConversationUseCase {
         this.logger.warn(`Auto-ingest for conversation ${updated.id} failed (non-fatal): ${error instanceof Error ? error.message : String(error)}`);
       }
     }
-    return updated;
+
+    return this.queryConversationById.execute(id);
   }
 }

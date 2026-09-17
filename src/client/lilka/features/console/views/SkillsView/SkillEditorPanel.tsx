@@ -56,9 +56,11 @@ export interface SkillEditorPanelProps {
   isCreating: boolean;
   onCreated: (id: string) => void;
   onDeleted: () => void;
+  projectId?: string;
+  bindToAgentId?: string;
 }
 
-export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDeleted }: SkillEditorPanelProps) {
+export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDeleted, projectId, bindToAgentId }: SkillEditorPanelProps) {
   const utils = trpc.useUtils();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -76,6 +78,7 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
   const [pendingDeleteFile, setPendingDeleteFile] = useState<SkillFileResponse | null>(null);
 
   const skillFilesQuery = trpc.skillRouter.querySkillFiles.useQuery({ skillId: skill?.id ?? '' }, { enabled: !!skill && !isCreating });
+  const usagesQuery = trpc.skillRouter.querySkillUsages.useQuery({ skillId: pendingDelete?.id ?? '' }, { enabled: Boolean(pendingDelete) });
 
   const files = useMemo(() => [...(skillFilesQuery.data ?? [])].sort((left, right) => left.path.localeCompare(right.path)), [skillFilesQuery.data]);
   const activeFile = useMemo(() => files.find((file) => file.id === activeFileId) ?? null, [activeFileId, files]);
@@ -193,7 +196,8 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
     if (!trimmedDescription) return setFormError(uiText('console.enter.a.description.explaining.when.to.use.this.skill.db0857'));
     const payload = { name: trimmedName, description: trimmedDescription, groupId: groupId || undefined };
     if (isCreating) {
-      createSkill.mutate(payload);
+      if (!projectId) return setFormError('Select a project before creating a skill.');
+      createSkill.mutate({ ...payload, projectId, bindToAgentId });
       return;
     }
     if (!skill) return;
@@ -427,7 +431,15 @@ export function SkillEditorPanel({ skill, groups, isCreating, onCreated, onDelet
       <ConfirmDialog
         isOpen={pendingDelete !== null}
         title={uiText('console.remove.skill.a07e01')}
-        message={pendingDelete ? uiText('console.remove.skill.this.action.cannot.be.undone.4cdf9d', { value0: pendingDelete.name }) : ''}
+        message={
+          pendingDelete
+            ? `${uiText('console.remove.skill.this.action.cannot.be.undone.4cdf9d', { value0: pendingDelete.name })}${
+                usagesQuery.data?.length
+                  ? ` Consumers: ${usagesQuery.data.map((usage) => `${usage.consumerType} ${usage.consumerName}`).join(', ')}. Direct agent bindings will be detached.`
+                  : ''
+              }`
+            : ''
+        }
         confirmLabel={uiText('console.remove.skill.a07e01')}
         variant="danger"
         isPending={deleteSkillMutation.isPending}

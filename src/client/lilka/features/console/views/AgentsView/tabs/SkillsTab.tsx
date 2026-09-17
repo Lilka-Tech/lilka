@@ -9,6 +9,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { SkillEditorPanel } from '@/client/lilka/features/console/views/SkillsView/SkillEditorPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
@@ -208,6 +209,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const acpAgent = isAcpAgent(agent);
   const utils = trpc.useUtils();
   const [showInvalid, setShowInvalid] = useState(false);
+  const [creatingSkill, setCreatingSkill] = useState(false);
   const [skillSearch, setSkillSearch] = useState('');
   const [toolSearch, setToolSearch] = useState('');
   const [mcpSearch, setMcpSearch] = useState('');
@@ -223,7 +225,11 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
 
   const syncedAgentIdRef = useRef(agent.id);
 
-  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeInvalid: showInvalid });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({
+    includeInvalid: showInvalid,
+    ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}),
+    includeGlobal: true,
+  });
   const skillGroupsQuery = trpc.skillGroupRouter.querySkillGroups.useQuery();
   const capabilityCatalogInput = { agentId: agent.id, ...(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : {}) };
   const capabilityCatalogQuery = trpc.toolRouter.queryCapabilityCatalog.useQuery(capabilityCatalogInput);
@@ -265,6 +271,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       void utils.toolRouter.queryCapabilityCatalog.invalidate(capabilityCatalogInput);
     },
   });
+  const cloneSkill = trpc.skillRouter.cloneSkillToProject.useMutation();
 
   const selectedSkillIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.SKILL), [permissions]);
   const selectedToolIdsFromAgent = useMemo(() => collectPermissionIds(permissions, ToolCallPermissionKind.TOOL), [permissions]);
@@ -348,6 +355,23 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     updateAgent.mutate(
       { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds) },
       { onError: resetCapabilityDrafts },
+    );
+  };
+
+  const cloneAndBindSkill = async (skill: SkillResponse) => {
+    if (!agent.scopeProjectId) return;
+    const cloned = await cloneSkill.mutateAsync({ sourceSkillId: skill.id, targetProjectId: agent.scopeProjectId });
+    const next = new Set(selectedSkillIds);
+    next.add(cloned.id);
+    setSelectedSkillIdsDraft(next);
+    updateAgent.mutate(
+      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds) },
+      {
+        onSuccess: () => {
+          void utils.skillRouter.querySkills.invalidate();
+        },
+        onError: resetCapabilityDrafts,
+      },
     );
   };
 
@@ -560,10 +584,33 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
                 {uiText('console.catalog.d92b81')}
               </Button>
             ) : null}
+            {agent.scopeProjectId ? (
+              <Button size="sm" variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => setCreatingSkill((current) => !current)}>
+                Create for agent
+              </Button>
+            ) : null}
           </div>
         }
       >
         <div style={cardContentStyle}>
+          {creatingSkill && agent.scopeProjectId ? (
+            <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, background: 'var(--lk-bg-1)' }}>
+              <SkillEditorPanel
+                skill={null}
+                groups={skillGroupsQuery.data ?? []}
+                isCreating
+                projectId={agent.scopeProjectId}
+                bindToAgentId={agent.id}
+                onCreated={(id) => {
+                  setCreatingSkill(false);
+                  setSelectedSkillIdsDraft((current) => new Set(current).add(id));
+                  void utils.agentRouter.queryAgentById.invalidate({ id: agent.id });
+                  void utils.skillRouter.querySkills.invalidate();
+                }}
+                onDeleted={() => undefined}
+              />
+            </div>
+          ) : null}
           <CatalogSearch
             label={uiText('console.search.skills.17046b')}
             value={skillSearch}
@@ -585,7 +632,15 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             />
           ) : null}
           {skillSections.map((section) => (
-            <SkillSection key={section.id} section={section} selected={selectedSkillIds} disabled={updateAgent.isPending} onToggle={toggleSkill} />
+            <SkillSection
+              key={section.id}
+              section={section}
+              selected={selectedSkillIds}
+              disabled={updateAgent.isPending || cloneSkill.isPending}
+              projectId={agent.scopeProjectId ?? null}
+              onToggle={toggleSkill}
+              onClone={cloneAndBindSkill}
+            />
           ))}
           {!skillsQuery.isLoading && !skillsCatalogError && skillSections.length === 0 ? (
             <EmptyState
@@ -822,11 +877,15 @@ function SkillSection({
   selected,
   disabled,
   onToggle,
+  onClone,
+  projectId,
 }: {
   section: Section<SkillResponse>;
   selected: Set<string>;
   disabled: boolean;
   onToggle: (id: string, checked: boolean) => void;
+  onClone: (skill: SkillResponse) => void;
+  projectId: string | null;
 }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -857,6 +916,11 @@ function SkillSection({
               {skill.description}
             </div>
           </div>
+          {projectId && !skill.projectId ? (
+            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => onClone(skill)}>
+              Clone to project
+            </Button>
+          ) : null}
         </div>
       ))}
     </div>

@@ -80,3 +80,41 @@ it('does not let a delayed descendant reuse an expired queue owner', async () =>
   await child;
   expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 8 }]);
 });
+
+it('retries a transient SQLITE_BUSY write and eventually succeeds without surfacing the error', async () => {
+  const db = await database();
+  let attempts = 0;
+  const result = await serializeDataSourceWrite(db, async () => {
+    attempts += 1;
+    if (attempts < 3) throw new Error('SQLITE_BUSY: database is locked');
+    await db.query('UPDATE counter SET value=42 WHERE id=1');
+    return 'ok';
+  });
+  expect(result).toBe('ok');
+  expect(attempts).toBe(3);
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 42 }]);
+});
+
+it('gives up after exhausting retries and rethrows a persistent lock error', async () => {
+  const db = await database();
+  let attempts = 0;
+  await expect(
+    serializeDataSourceWrite(db, async () => {
+      attempts += 1;
+      throw new Error('SQLITE_BUSY: database is locked');
+    }),
+  ).rejects.toThrow(/SQLITE_BUSY/);
+  expect(attempts).toBeGreaterThan(1);
+});
+
+it('does not retry non-lock errors', async () => {
+  const db = await database();
+  let attempts = 0;
+  await expect(
+    serializeDataSourceWrite(db, async () => {
+      attempts += 1;
+      throw new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed');
+    }),
+  ).rejects.toThrow(/UNIQUE constraint/);
+  expect(attempts).toBe(1);
+});

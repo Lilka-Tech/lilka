@@ -7,12 +7,15 @@ import { ExecutionJournalService } from '@/server/lilka/execution-traces/applica
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
 import type { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
+import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
+import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
+import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
@@ -43,11 +46,12 @@ import { resolveEffectiveContextWindow } from '../services/context-window-policy
 import { FallbackContinuationService, type FallbackContinuationState } from '../services/fallback-continuation.service';
 import { LocalAttachmentResolverService } from '../services/local-attachment-resolver.service';
 import { MessageStreamService } from '../services/message-stream.service';
+import { ObservedGenerationMetrics } from '../services/observed-generation-metrics';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { buildSendTaskRouteCatalog } from '../services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
-import { mergePersistableStreamParts, mergeReasoningStreamParts } from '../services/stream-part-coalescence';
+import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
 import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
@@ -106,6 +110,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
+    @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
   ) {}
 
@@ -166,6 +171,7 @@ export class GenerateTaskStepMessageUseCase {
       label?: import('@/server/shared/constants/agency-final-step.constants').AgencyOutcomeLabel | null;
     }>;
   }> {
+    const observedMetrics = new ObservedGenerationMetrics();
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
         taskId: input.taskId,
@@ -219,11 +225,14 @@ export class GenerateTaskStepMessageUseCase {
 
     const activeAccountId = userSettings.activeAccountId ?? null;
     const privateMemoryPrincipal = resolvePrivateMemoryPrincipal(userSettings);
+    // Authorship embedded on the task message, frozen at send time (id never null, no photo).
+    const authorIdentity = resolveAuthorIdentity(userSettings);
     const userTaskMessage = await this.messagesRepository.createUserTaskMessage(
       input.taskId as UUID,
       persistedStepId,
       parsedPrompt,
-      activeAccountId as UUID | null,
+      authorIdentity.authorId as UUID,
+      authorIdentity.authorName,
     );
 
     this.logger.info(
@@ -257,6 +266,22 @@ export class GenerateTaskStepMessageUseCase {
     });
 
     const taskProjectId = (input.projectId ?? null) as UUID | null;
+    let guideContext: ResolvedGuideContext | undefined;
+    if (taskProjectId && this.guideResolver) {
+      const guideCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, taskProjectId);
+      guideContext = await this.guideResolver.resolve({
+        projectId: taskProjectId,
+        agentId: step.agentId,
+        prompt: input.input,
+        paths: [
+          input.context?.currentPath,
+          input.context?.worktree?.repoPath,
+          input.context?.worktree?.worktreePath,
+          ...(input.attachments ?? []).map((attachment) => attachment.path),
+        ].filter((value): value is string => Boolean(value)),
+        tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
+      });
+    }
     const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
     const [memoryContext, preparedKnowledge] = await Promise.all([
       injectMemory
@@ -357,6 +382,7 @@ export class GenerateTaskStepMessageUseCase {
               memoryContext,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
+              guideContext,
               contextWindowCapTokens: userSettings.contextWindowCapTokens,
               taskId: input.taskId,
               stepId: persistedStepId,
@@ -428,6 +454,7 @@ export class GenerateTaskStepMessageUseCase {
               memoryContext,
               knowledgeContext: linkedKnowledgeContext,
               taskMissionContext,
+              guideContext,
               taskId: input.taskId,
               generationRunId,
               taskContext: {
@@ -466,6 +493,7 @@ export class GenerateTaskStepMessageUseCase {
               isPaused: () => this.acpUserPromptCoordinator.hasPending(generationRunId) || this.streamIdlePauseTracker.isPaused(generationRunId),
             }),
             async (chunk) => {
+              observedMetrics.capture(chunk);
               await journalState.buffer?.append(chunk);
               if (chunk.type !== 'text-delta') partialStreamParts.push(chunk as StoredStreamPart);
               this.messageStream.publishTaskChunk(input.taskId, streamStepId, chunk);
@@ -556,8 +584,12 @@ export class GenerateTaskStepMessageUseCase {
         throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
       }
 
-      const generation = {
+      const generation: AssistantGenerationResult = {
         ...completedGeneration,
+        providerMetadata: {
+          ...completedGeneration.providerMetadata,
+          lilkaGenerationMetrics: observedMetrics.result(completedGeneration.providerMetadata?.lilkaGenerationMetrics),
+        },
         text: `${continuationState.partialText}${completedGeneration.text}`,
         streamParts: mergePersistableStreamParts([...continuationState.partialStreamParts, ...completedGeneration.streamParts]),
       };

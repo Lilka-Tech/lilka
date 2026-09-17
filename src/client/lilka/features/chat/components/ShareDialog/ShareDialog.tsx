@@ -19,7 +19,7 @@ const overlayStyle: CSSProperties = {
   justifyContent: 'center',
   padding: 16,
   overflow: 'auto',
-  zIndex: 75,
+  zIndex: 1200,
 };
 
 const dialogStyle: CSSProperties = {

@@ -53,12 +53,12 @@ export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
   },
   {
     name: 'Gradiente fluido',
-    description: 'Gradientes lentos que percorrem o canvas.',
+    description: 'Luzes difusas que se movem lentamente pelas bordas.',
     definition: definition('gradient-flow', 'ambient', 'css', ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-bg)'], { opacity: 0.34, speed: 0.35 }),
   },
   {
     name: 'Aurora',
-    description: 'Faixas luminosas ambientes.',
+    description: 'Faixas de luz suaves que ondulam no topo.',
     definition: definition('aurora', 'ambient', 'css', ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-ok)'], { opacity: 0.3, speed: 0.28 }),
   },
   {
@@ -68,7 +68,7 @@ export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
   },
   {
     name: 'Esfera viva',
-    description: 'Esfera orgânica que acompanha a conversa visível.',
+    description: 'Halo difuso com movimento e luminosidade que acompanham suavemente a conversa.',
     definition: definition('orb', 'reactive', 'canvas2d', ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-ok)'], {
       opacity: 0.5,
       intensity: 0.7,

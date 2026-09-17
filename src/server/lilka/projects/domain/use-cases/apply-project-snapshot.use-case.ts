@@ -11,6 +11,7 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -21,6 +22,8 @@ import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recor
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
+import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { BehaviorHookService } from '@/server/lilka/system-behaviors/application/services/behavior-hook.service';
@@ -96,6 +99,8 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHookBindings?: Repository<BehaviorHookBindingEntity>,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
+    @Optional() private readonly guides?: GuideService,
+    @Optional() private readonly skillMutations?: SkillMutationService,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -104,12 +109,15 @@ export class ApplyProjectSnapshotUseCase {
     const snapshot = ProjectSnapshotSchema.parse(input);
     this.warnLegacyNativeMemories(snapshot);
     this.assertAllReferences(snapshot);
+    const preparedSkills = await this.prepareSkillImports(projectId, project, snapshot);
     if (!this.unitOfWork) {
       // Kept only for isolated legacy unit tests that construct the use case by
       // hand. Nest always provides the real TypeORM unit of work.
-      return this.applyValidatedSnapshot(projectId, snapshot, project, options);
+      return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names);
     }
-    return this.unitOfWork.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options));
+    const apply = () =>
+      this.unitOfWork!.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names));
+    return this.skillMutations ? this.skillMutations.withSnapshotFilesystem(preparedSkills.changes, apply) : apply();
   }
 
   private async applyValidatedSnapshot(
@@ -117,6 +125,7 @@ export class ApplyProjectSnapshotUseCase {
     snapshot: ProjectSnapshot,
     project: ProjectEntity,
     options: ProjectSnapshotApplyOptions,
+    preparedSkillNames: Map<string, string>,
   ): Promise<ProjectEntity> {
     const acpBindings = await this.resolveAcpBindings(projectId, snapshot, options.acpBindings ?? {});
     await this.projects.update(projectId, { lastSyncStatus: ProjectSyncStatus.SYNCING, lastSyncError: null });
@@ -351,6 +360,90 @@ export class ApplyProjectSnapshotUseCase {
       ids.set(item.ref, created.id);
       await this.refs.registerMapping({ projectId, entityType: 'agent', harnessRef: item.ref, localId: created.id, remoteRef: item.ref });
     }
+    if (this.guides) {
+      const existingGuides = await this.guides.list(projectId);
+      for (const item of snapshot.harness.guides) {
+        const existing = existingGuides.find((guide) => guide.name === item.name);
+        let guide = existing;
+        if (!existing) {
+          if (item.sourceType === 'workspace-file' && item.sourcePath) {
+            try {
+              const localFileGuide = await this.guides.create({
+                projectId,
+                name: item.name,
+                description: item.description,
+                kind: item.kind,
+                sourceType: 'workspace-file',
+                sourcePath: item.sourcePath,
+                managedContent: null,
+                loading: item.loading,
+                matchers: item.matchers,
+                isPublic: item.isPublic,
+                isActive: true,
+              });
+              if (localFileGuide.contentHash === item.contentHash) guide = localFileGuide;
+              else await this.guides.remove(localFileGuide.id, projectId);
+            } catch {
+              guide = undefined;
+            }
+          }
+          guide ??= await this.guides.create({
+            projectId,
+            name: item.name,
+            description: item.description,
+            kind: item.kind,
+            sourceType: 'managed',
+            sourcePath: null,
+            managedContent: item.content,
+            loading: item.loading,
+            matchers: item.matchers,
+            isPublic: item.isPublic,
+            isActive: true,
+          });
+        } else if (!existing.isProtected) {
+          if (item.sourceType === 'workspace-file' && item.sourcePath) {
+            try {
+              const localFileGuide = await this.guides.update({
+                id: existing.id,
+                projectId,
+                name: item.name,
+                description: item.description,
+                kind: item.kind,
+                sourceType: 'workspace-file',
+                sourcePath: item.sourcePath,
+                managedContent: null,
+                loading: item.loading,
+                matchers: item.matchers,
+                isPublic: item.isPublic,
+                isActive: true,
+              });
+              guide = localFileGuide.contentHash === item.contentHash ? localFileGuide : undefined;
+            } catch {
+              guide = undefined;
+            }
+          } else guide = undefined;
+          guide ??= await this.guides.update({
+            id: existing.id,
+            projectId,
+            name: item.name,
+            description: item.description,
+            kind: item.kind,
+            sourceType: 'managed',
+            sourcePath: null,
+            managedContent: item.content,
+            loading: item.loading,
+            matchers: item.matchers,
+            isPublic: item.isPublic,
+            isActive: true,
+          });
+        }
+        if (!guide) continue;
+        for (const binding of item.bindings) {
+          const agentId = this.requiredMapping(ids, binding.agentRef, 'guide agent');
+          await this.guides.bind(projectId, guide.id, agentId, binding.mode);
+        }
+      }
+    }
     for (const item of snapshot.harness.commands) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const projectCommands = await this.commands.findAllCommands(projectId);
@@ -383,17 +476,19 @@ export class ApplyProjectSnapshotUseCase {
     for (const item of snapshot.harness.skills) {
       const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
       const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
-      const skill = await this.skills.save(
-        this.skills.create({
-          ...(existing ?? {}),
-          name: item.name,
-          description: item.description,
-          originProjectId: existing?.originProjectId ?? projectId,
-          installationOrigin: existing?.installationOrigin ?? 'downloaded',
-        }),
-      );
-      if (existing) await this.skillFiles.delete({ skill: { id: skill.id } });
-      await this.skillFiles.save(item.files.map((file) => this.skillFiles.create({ skill, path: file.path, content: file.content })));
+      const uniqueName = preparedSkillNames.get(item.ref) ?? item.name;
+      const skill = this.skillMutations
+        ? await this.skillMutations.applySnapshotRecord({
+            skillRepository: this.skills,
+            fileRepository: this.skillFiles,
+            existing,
+            projectId,
+            name: uniqueName,
+            description: item.description,
+            files: item.files,
+            clonedFrom: item.clonedFrom,
+          })
+        : await this.saveLegacySnapshotSkill(existing, projectId, uniqueName, item);
       ids.set(item.ref, skill.id);
       await this.refs.registerMapping({ projectId, entityType: 'skill', harnessRef: item.ref, localId: skill.id, remoteRef: item.ref });
     }
@@ -604,6 +699,8 @@ export class ApplyProjectSnapshotUseCase {
           input: item.input ?? '',
           output: item.output ?? null,
           agencyId: item.agencyRef ? this.requiredMapping(ids, item.agencyRef, 'task agency') : null,
+          // Preserve the originating author id for display. Never overwrite a local owner scope.
+          userProfileId: existing?.userProfileId ?? item.authorId ?? null,
         }),
       );
       ids.set(item.ref, created.id);
@@ -764,6 +861,43 @@ export class ApplyProjectSnapshotUseCase {
     return updated;
   }
 
+  private async prepareSkillImports(projectId: string, project: ProjectEntity, snapshot: ProjectSnapshot) {
+    const accepted = await this.skills.find({ where: { originProjectId: projectId } });
+    const names = new Map<string, string>();
+    const changes: Array<{ previousName?: string; nextName: string; files: Array<{ path: string; content: string }> }> = [];
+    for (const item of snapshot.harness.skills) {
+      this.skillMutations?.validatePortablePackage(item.files);
+      const existingId = await this.refs.resolveMappedLocalId(projectId, item.ref);
+      const existing = existingId ? await this.skills.findOne({ where: { id: existingId } }) : null;
+      const name = resolveUniqueResourceName(item.name, accepted, { projectName: project.name, excludedId: existing?.id });
+      names.set(item.ref, name);
+      if (existing) {
+        const index = accepted.findIndex((candidate) => candidate.id === existing.id);
+        if (index >= 0) accepted[index] = { ...existing, name };
+      } else accepted.push(this.skills.create({ id: `snapshot:${item.ref}`, name, description: item.description, originProjectId: projectId }));
+      changes.push({
+        previousName: existing ? skillStorageKey(existing) : undefined,
+        nextName: skillStorageKey({ name, originProjectId: projectId }),
+        files: item.files,
+      });
+    }
+    return { names, changes };
+  }
+
+  private async saveLegacySnapshotSkill(
+    existing: SkillEntity | null,
+    projectId: string,
+    name: string,
+    item: ProjectSnapshot['harness']['skills'][number],
+  ): Promise<SkillEntity> {
+    const skill = await this.skills.save(
+      this.skills.create({ ...(existing ?? {}), name, description: item.description, originProjectId: projectId, installationOrigin: 'local' }),
+    );
+    if (existing) await this.skillFiles.delete({ skill: { id: skill.id } });
+    await this.skillFiles.save(item.files.map((file) => this.skillFiles.create({ skill, ...file })));
+    return skill;
+  }
+
   private async importConversation(projectId: string, source: ProjectSnapshot['conversations']['items'][number], ids: Map<string, string>) {
     const targetId = source.targetRef ? (ids.get(source.targetRef) ?? null) : null;
     const existingId = await this.refs.resolveMappedLocalId(projectId, source.ref);
@@ -811,6 +945,9 @@ export class ApplyProjectSnapshotUseCase {
           input: message.input ?? null,
           output: message.output ?? null,
           streamParts: message.streamParts ?? existing?.streamParts ?? null,
+          // Authorship is embedded and immutable; keep the frozen author from the snapshot.
+          actorUserId: (message.authorId ?? existing?.actorUserId ?? null) as UUID | null,
+          authorName: message.authorName ?? existing?.authorName ?? null,
           createdAt: new Date(message.createdAt),
         }),
       );

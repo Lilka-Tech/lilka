@@ -44,6 +44,9 @@ export function ActivityMessagePhrasesField({ label, value, onChange }: Activity
   };
 
   const addLine = () => {
+    // Do not stack empty rows: only add another option when every existing one
+    // already has content.
+    if (lines.some((line) => line.trim().length === 0)) return;
     updateLines([...lines, '']);
   };
 
@@ -83,9 +86,17 @@ export function ActivityMessagePhrasesField({ label, value, onChange }: Activity
           </div>
         ))}
         <div>
-          <Button type="button" size="sm" variant="ghost" onClick={addLine}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            iconOnly
+            aria-label={uiText('projects.add.option.a1b2ef')}
+            title={uiText('projects.add.option.a1b2ef')}
+            onClick={addLine}
+            style={{ minHeight: 28, height: 28, width: 28, border: '1px solid var(--lk-border)' }}
+          >
             <Icon name="Plus" size="sm" />
-            {uiText('projects.add.option.a1b2ef')}
           </Button>
         </div>
       </div>
@@ -93,9 +104,10 @@ export function ActivityMessagePhrasesField({ label, value, onChange }: Activity
   );
 }
 
-export const STREAMING_STATUS_PHRASE_KEYS = ['connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'] as const;
+export const STREAMING_STATUS_PHRASE_KEYS = ['activitySummary', 'connecting', 'compacting', 'reasoning', 'toolCalling', 'generating'] as const;
 
 export const STREAMING_STATUS_PHRASE_LABELS: Record<(typeof STREAMING_STATUS_PHRASE_KEYS)[number], string> = {
+  activitySummary: uiText('projects.activity.summary.7f2e10'),
   connecting: uiText('projects.connection.ef46fe'),
   compacting: uiText('conversation-debugger.compression.c17feb'),
   reasoning: uiText('components.reasoning.b25905'),

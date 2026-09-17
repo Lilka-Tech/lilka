@@ -1,8 +1,6 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Button } from '@/client/lilka/components/atoms/Button';
-import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules/AgentAgencyPicker';
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
@@ -43,10 +41,10 @@ import { type ActiveConversationMenuOptions, ChatSidebar } from './components/Ch
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
-import { SideChatsDrawer } from './components/SideChatsDrawer';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
+import { useUnreadCompletions } from './hooks/useUnreadCompletions';
 import { uploadAttachments } from './uploadAttachments';
 
 const mainClassName = 'flex-1 flex flex-col min-w-0 min-height-0';
@@ -184,7 +182,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
   const [internalChatCategory, setInternalChatCategory] = useState<ChatCategory>('all');
   const chatCategory = category ?? internalChatCategory;
-  const { chatSidebarHidden } = useWorkspaceChrome();
+  const { chatSidebarHidden, workLeftSidebarHidden } = useWorkspaceChrome();
+  // Inside the project work layout (hideContextNav), the unified left-sidebar
+  // toggle owns visibility; standalone chat keeps its own chatSidebarHidden.
+  const leftSidebarHidden = hideContextNav ? workLeftSidebarHidden : chatSidebarHidden;
   const {
     activeConversationId,
     setActiveConversationId: setShellActiveConversationId,
@@ -232,9 +233,13 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           line?: number;
           content?: string;
           comment?: string;
+          targetConversationId?: string;
         }>
       ).detail;
       if (!detail?.filePath || !detail.comment) return;
+      // Comments routed to a specific side chat are handled by that side chat's
+      // pane; the main chat only takes untargeted comments.
+      if (detail.targetConversationId) return;
       const draftId = resolveDraftId();
       const current = getDraft(draftId);
       setDraft(draftId, current.text, [
@@ -479,6 +484,8 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const conversations = useMemo(() => typedAllConversations.filter((conversation) => !conversation.archived), [typedAllConversations]);
   const conversationIds = useMemo(() => conversations.map((conversation) => conversation.id), [conversations]);
   const [generatingConversationIds, setGeneratingConversationIds] = useState<Set<string>>(new Set());
+
+  const unreadConversationIds = useUnreadCompletions(generatingConversationIds, activeConversationId, isWorkspaceSurfaceActive);
 
   useEffect(() => {
     let disposed = false;
@@ -794,7 +801,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // Determine which sidebar to render
   const renderSidebar = () => {
-    if (chatSidebarHidden) return null;
+    if (leftSidebarHidden) return null;
     const worktreeRepositories = projectScope ? (chatWorktrees.data?.repositories ?? []) : [];
     const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
     const worktreeDisabledReason =
@@ -806,6 +813,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
         archived={chatCategory === 'archived'}
         conversations={filteredConversations as unknown as ConversationListItemResponse[]}
         generatingConversationIds={generatingConversationIds}
+        unreadConversationIds={unreadConversationIds}
         activeId={isDraftOpen ? null : activeConversationId}
         onSelect={handleSelectConversation}
         onNewConversation={handleStartAgentDraft}
@@ -894,7 +902,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       <div data-work-surface="chat" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
         {renderSidebar()}
-        <div className={mainColumnClassName}>
+        <div className={mainColumnClassName} data-work-main>
           {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
           <main
             className={`${mainClassName} flex-1 min-h-0`}
@@ -1254,7 +1262,6 @@ function ActiveChatPane({
   const warmAgentId = selectedAssistant?.id ?? null;
   const projectId = projectScope?.projectId ?? conversation.projectId ?? null;
   const [debugOpen, setDebugOpen] = useState(false);
-  const [sideChatsOpen, setSideChatsOpen] = useState(false);
   const workspaceCwd = projectScope?.project.localFolderPath ?? undefined;
   const acpWarm = useAcpWarmSession({
     projectId,
@@ -1396,6 +1403,7 @@ function ActiveChatPane({
           updatedAt: conversation.updatedAt,
           messages,
           contextCheckpoints: [],
+          transitions: [],
         };
         if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
         else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
@@ -1511,18 +1519,7 @@ function ActiveChatPane({
         debugOpen={debugOpen}
         onDebugClose={() => setDebugOpen(false)}
         agentSetupActions={agentSetupActions}
-        onOpenSideChats={() => setSideChatsOpen(true)}
       />
-      {sideChatsOpen && (
-        <SideChatsDrawer
-          parentConversationId={conversation.id}
-          parentAgentId={selectedAssistant?.id ?? conversationTargetId ?? null}
-          workspaceCwd={workspaceCwd}
-          onClose={() => setSideChatsOpen(false)}
-          onError={onToastError}
-          onInfo={onToastInfo}
-        />
-      )}
     </>
   );
 }
@@ -1571,7 +1568,6 @@ function ActiveChatPaneWithChanges({
   debugOpen,
   onDebugClose,
   agentSetupActions,
-  onOpenSideChats,
 }: {
   conversation: ClientConversationListItem;
   conversationTargetId: string | undefined;
@@ -1584,7 +1580,12 @@ function ActiveChatPaneWithChanges({
   error: any;
   resend: (() => Promise<void>) | null;
   isLoading: boolean;
-  send: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
+  send: (
+    text: string,
+    attachments?: ConversationStreamAttachmentInput[],
+    command?: CommandInvocation,
+    options?: { editFromMessageId?: string },
+  ) => Promise<void>;
   queue: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
   steer: (queuedMessageId: string) => Promise<void>;
   queuedMessages: import('@/client/lilka/hooks/useConversationStream').QueuedConversationMessage[];
@@ -1630,7 +1631,6 @@ function ActiveChatPaneWithChanges({
     onCreateAgent?: () => void;
     onImportAgent?: () => void;
   };
-  onOpenSideChats?: () => void;
 }) {
   const projectId = projectScope?.projectId ?? null;
   const chatContent = (
@@ -1662,6 +1662,7 @@ function ActiveChatPaneWithChanges({
           }
           streaming={streaming}
           onRespondToAcpUserPrompt={respondToAcpUserPrompt}
+          onEditUserMessage={(messageId, nextText) => void send(nextText, undefined, undefined, { editFromMessageId: messageId })}
         />
 
         {error && (
@@ -1681,13 +1682,6 @@ function ActiveChatPaneWithChanges({
               ? uiText('chat.loading.the.conversation.s.agent.d95b2e')
               : uiText('chat.the.conversation.s.agent.is.unavailable.select.an.available.60177e')}
           </p>
-        )}
-        {onOpenSideChats && (
-          <div style={{ display: 'flex', justifyContent: 'flex-end', padding: '0 12px 4px' }}>
-            <Button variant="ghost" size="sm" leftIcon={<Icon name="Chat" size="sm" />} onClick={onOpenSideChats} aria-label={uiText('sideChats.open.aria')}>
-              {uiText('sideChats.open')}
-            </Button>
-          </div>
         )}
         <ChatComposer
           value={draftValue}
@@ -1740,6 +1734,7 @@ function ActiveChatPaneWithChanges({
           }
           acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
           acpWarmSessionId={acpWarm.warmSessionId}
+          acpConversationId={conversation.id}
           onAcpRefresh={acpWarm.refresh}
           onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
           nativeAudioInput={!acpProvider && Boolean(selectedAssistant?.model?.inputModalities?.includes('audio'))}
@@ -1885,6 +1880,7 @@ function EmptyState({
         acpDiscovery={acpWarm.discovery}
         acpWarmStatus={acpWarm.status}
         acpWarmSessionId={acpWarm.warmSessionId}
+        acpConversationId={draftConversationId}
         onAcpRefresh={acpWarm.refresh}
         onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
         nativeAudioInput={!acpProvider && Boolean(resolvedAgent?.model?.inputModalities?.includes('audio'))}

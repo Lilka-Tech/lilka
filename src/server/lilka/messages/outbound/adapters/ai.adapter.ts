@@ -51,12 +51,13 @@ import { resolveEffectiveContextWindow } from '../../domain/services/context-win
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
 import {
+  guideInstructionBlocks,
   type InstructionBlock,
   knowledgeInstructionBlock,
   lilkaExecutionInstructionBlock,
   memoryInstructionBlocks,
+  projectInstructionsInstructionBlock,
   resolveSystemMessageMode,
-  sessionContextInstructionBlock,
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
@@ -81,6 +82,7 @@ interface GenerateStreamParams {
   taskMissionContext?: string;
   conversationContext?: string;
   sessionContext?: string;
+  guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
   projectId?: string;
   generationRunId?: UUID;
   taskId?: string;
@@ -191,10 +193,20 @@ export class AiAdapter implements AiContract {
         workspaceCwd: params.context?.currentPath,
         skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
         attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.sessionContext, params.abortSignal, {
-          projectId: params.projectId,
-          conversationId: params.conversationId,
-        }),
+        subagentDiscovery: this.buildSubagentDiscovery(
+          agent,
+          models[0],
+          params.userSettings,
+          params.memoryContext,
+          params.sessionContext,
+          params.guideContext,
+          params.abortSignal,
+          {
+            projectId: params.projectId,
+            conversationId: params.conversationId,
+            generationRunId: params.generationRunId,
+          },
+        ),
         // GitHub Copilot streams reject declaration-only tools (advisor/subagent tools are
         // intercepted, never executed by the registry), so do not expose them to a Copilot caller.
         subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
@@ -229,6 +241,7 @@ export class AiAdapter implements AiContract {
         hasProjectMemory: Boolean(params.memoryContext?.projectMemory),
       }),
       ...baseInstructionBlocks,
+      ...guideInstructionBlocks(params.guideContext),
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
     ];
@@ -325,6 +338,24 @@ export class AiAdapter implements AiContract {
                     : {}),
                 },
                 ...(customToolResolutions.size ? { customToolResolutions: [...customToolResolutions.values()] } : {}),
+                ...(params.guideContext
+                  ? {
+                      guides: {
+                        available: [...params.guideContext.injected, ...params.guideContext.discoverable].map((guide) => ({
+                          id: guide.id,
+                          name: guide.name,
+                          type: guide.kind,
+                          loading: guide.loading,
+                          version: guide.version,
+                          hash: guide.hash,
+                          selected: params.guideContext?.injected.some((item) => item.id === guide.id) ?? false,
+                          reasons: guide.reasons,
+                          estimatedTokens: 'content' in guide && typeof guide.content === 'string' ? Math.ceil(guide.content.length / 4) : 0,
+                        })),
+                        failures: params.guideContext.failures,
+                      },
+                    }
+                  : {}),
                 effectivePermissions: {
                   toolUseMode: agent.toolUseMode,
                   skillUseMode: agent.skillUseMode,
@@ -351,10 +382,11 @@ export class AiAdapter implements AiContract {
           async (part) => {
             await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
           },
-          { projectId: params.projectId, conversationId: params.conversationId },
+          { projectId: params.projectId, conversationId: params.conversationId, generationRunId: params.generationRunId },
           advisorBindings,
           params.memoryContext,
           params.sessionContext,
+          params.guideContext,
         );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
@@ -398,6 +430,7 @@ export class AiAdapter implements AiContract {
     advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
       if (isContextCompactionActivityEvent(chunk)) {
@@ -431,6 +464,7 @@ export class AiAdapter implements AiContract {
           advisorBindings,
           memoryContext,
           sessionContext,
+          guideContext,
         );
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
@@ -472,6 +506,7 @@ export class AiAdapter implements AiContract {
     advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
     const args = input as {
       prompt?: string;
@@ -496,6 +531,7 @@ export class AiAdapter implements AiContract {
         context: args.context,
         depth: 1,
         userSettings,
+        guideContext,
         abortSignal,
         executionContext,
       });
@@ -512,6 +548,7 @@ export class AiAdapter implements AiContract {
             userSettings,
             memoryContext,
             sessionContext,
+            guideContext,
             abortSignal,
             executionContext,
           })
@@ -525,6 +562,7 @@ export class AiAdapter implements AiContract {
             userSettings,
             memoryContext,
             sessionContext,
+            guideContext,
             abortSignal,
             executionContext,
           });
@@ -765,7 +803,7 @@ export class AiAdapter implements AiContract {
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
       ...(() => {
-        const block = sessionContextInstructionBlock(sessionContext ?? '');
+        const block = projectInstructionsInstructionBlock(sessionContext ?? '');
         return block ? [block] : [];
       })(),
       ...(conversationContext?.trim() ? [{ source: 'conversation' as const, content: this.formatConversationContext(conversationContext) }] : []),
@@ -832,6 +870,7 @@ export class AiAdapter implements AiContract {
     userSettings: UserSettingsEntity,
     memoryContext?: MemoryContextBundle,
     sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
@@ -864,6 +903,7 @@ export class AiAdapter implements AiContract {
                 userSettings,
                 memoryContext,
                 sessionContext,
+                guideContext,
                 abortSignal,
                 executionContext,
               })
@@ -877,6 +917,7 @@ export class AiAdapter implements AiContract {
                 userSettings,
                 memoryContext,
                 sessionContext,
+                guideContext,
                 abortSignal,
                 executionContext,
               });

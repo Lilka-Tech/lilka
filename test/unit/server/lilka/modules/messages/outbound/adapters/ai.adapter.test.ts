@@ -1004,6 +1004,7 @@ describe('AiAdapter', () => {
       parsedPrompt: [{ type: 'text', text: 'hello' }],
       history: [],
       model: { id: 'model-1', name: 'test-model', provider: { name: 'openai' } },
+      sessionContext: 'Run the project checks before finishing.',
       memoryContext: {
         userMemory: {
           scopeType: 'user',
@@ -1025,7 +1026,7 @@ describe('AiAdapter', () => {
 
     expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
     expect(buildInput?.instructionMessages).toBeUndefined();
-    expect(buildInput?.instructionBlocks).toHaveLength(5);
+    expect(buildInput?.instructionBlocks).toHaveLength(6);
     expect(buildInput?.instructionBlocks?.[0]?.source).toBe('lilka:execution');
     expect(buildInput?.instructionBlocks?.[1]?.content).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
     expect(buildInput?.instructionBlocks?.[1]?.source).toBe('skill:skill-1');
@@ -1033,6 +1034,10 @@ describe('AiAdapter', () => {
     expect(buildInput?.instructionBlocks?.[1]?.content).not.toContain('DO NOT INJECT THIS FILE');
     expect(buildInput?.instructionBlocks?.[3]).toMatchObject({ source: 'memory:user', content: expect.stringContaining('Private preference.') });
     expect(buildInput?.instructionBlocks?.[4]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('Project rule.') });
+    expect(buildInput?.instructionBlocks?.[5]).toMatchObject({
+      source: 'project-instructions',
+      content: expect.stringContaining('Run the project checks before finishing.'),
+    });
     expect(contextSnapshot?.modelInput.systemPrompt).toBe('Act as Lilka.');
     expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
     expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
@@ -1041,6 +1046,7 @@ describe('AiAdapter', () => {
       'skill:skill-2',
       'memory:user',
       'memory:project',
+      'project-instructions',
     ]);
     expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('## Repo implementation workflow');
     expect(contextSnapshot?.modelInput.instructionContexts[2].content).toContain('Run the focused checks.');

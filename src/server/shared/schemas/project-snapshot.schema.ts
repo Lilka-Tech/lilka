@@ -39,7 +39,7 @@ const BehaviorHookSnapshotSchema = z.object({
 });
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
-export const PROJECT_SNAPSHOT_VERSION = 9 as const;
+export const PROJECT_SNAPSHOT_VERSION = 11 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
@@ -53,6 +53,22 @@ export const MAX_PROJECT_SNAPSHOT_NESTED_ITEMS = 5_000;
 const SafeTextSchema = z.string().max(512_000);
 const BoundedRefsSchema = z.array(RefSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS);
 const BoundedUnknownObjectSchema = z.record(z.string().max(256), z.unknown());
+
+const GuideSnapshotSchema = z.object({
+  ref: RefSchema,
+  name: z.string().min(1).max(200),
+  description: z.string().max(20_000),
+  kind: z.enum(['project-instructions', 'sdd', 'specification', 'architecture', 'runbook', 'conventions', 'reference']),
+  sourceType: z.enum(['workspace-file', 'managed']),
+  sourcePath: z.string().max(1000).nullable(),
+  content: SafeTextSchema,
+  loading: z.enum(['always', 'required-on-match', 'on-demand']),
+  matchers: z.object({ intents: z.array(z.string()).default([]), paths: z.array(z.string()).default([]), tools: z.array(z.string()).default([]) }),
+  isPublic: z.boolean(),
+  contentHash: z.string().max(128),
+  version: z.number().int().positive(),
+  bindings: z.array(z.object({ agentRef: RefSchema, mode: z.enum(['available', 'required']) })).default([]),
+});
 
 const GitRemoteUrlSchema = z
   .string()
@@ -143,6 +159,14 @@ export const SkillSnapshotSchema = z.object({
   ref: RefSchema,
   name: z.string().min(1).max(200),
   description: z.string().max(20_000),
+  clonedFrom: z
+    .object({
+      sourceSkillId: z.string().uuid(),
+      version: z.string().max(200).nullable().optional(),
+      clonedAt: z.string().datetime().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   /** Only files that pass local secret detection are exported. */
   files: z
     .array(
@@ -347,6 +371,13 @@ export const ConversationMessageSnapshotSchema = z.object({
   input: SafeTextSchema.nullable().optional(),
   output: SafeTextSchema.nullable().optional(),
   /**
+   * Embedded, frozen authorship for this message. Optional and additive: older
+   * packages omit it. `authorId` is a stable, installation-local or account id;
+   * `authorName` is the display name captured at send time. No avatar/photo.
+   */
+  authorId: z.string().max(512).nullable().optional(),
+  authorName: z.string().max(200).nullable().optional(),
+  /**
    * Portable record of the streamed assistant activity for this message,
    * including `tool-call`/`tool-result`/`tool-error` parts. Optional and
    * additive: older packages omit it. Values are secret-redacted and
@@ -377,6 +408,9 @@ export const TaskSnapshotSchema = z.object({
   status: z.enum([TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED]),
   input: SafeTextSchema.nullable().optional(),
   output: SafeTextSchema.nullable().optional(),
+  /** Embedded, frozen authorship for the task originator. Optional/additive; no avatar/photo. */
+  authorId: z.string().max(512).nullable().optional(),
+  authorName: z.string().max(200).nullable().optional(),
   agencyRef: RefSchema.nullable().optional(),
   traceRef: RefSchema.nullable().optional(),
   createdAt: z.string(),
@@ -573,6 +607,7 @@ const HarnessV4Schema = z.object({
   skills: z.array(SkillSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
 });
 const HarnessV5Schema = HarnessV4Schema.extend({
+  guides: z.array(GuideSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   behaviors: z
     .array(
       z.object({
@@ -654,10 +689,10 @@ export const ProjectSnapshotV5Schema = z
 export const ProjectSnapshotSchema = z.preprocess((value) => {
   const redacted = redactProjectSnapshotValue(value);
   const sourceVersion = Number((redacted as { schemaVersion?: unknown })?.schemaVersion);
-  if (redacted && typeof redacted === 'object' && [6, 7, 8].includes(sourceVersion)) {
+  if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10].includes(sourceVersion)) {
     const legacy = redacted as Record<string, unknown> & { harness?: Record<string, unknown> };
     const tasks = legacy.tasks && typeof legacy.tasks === 'object' ? (legacy.tasks as Record<string, unknown>) : {};
-    // v6/v7 comments lacked step/attempt/scope fields; v8 already carries them.
+    // v6/v7 comments lacked step/attempt/scope fields; v8+ already carries them.
     const comments =
       sourceVersion <= 7 && Array.isArray(tasks.comments)
         ? tasks.comments.map((comment) => ({ ...(comment as Record<string, unknown>), stepRef: null, attempt: null, executionScope: null }))
@@ -667,7 +702,8 @@ export const ProjectSnapshotSchema = z.preprocess((value) => {
       schemaVersion: PROJECT_SNAPSHOT_VERSION,
       // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
       // that older packages simply omit (agent-less config falls back to defaults on import).
-      harness: sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [] } : legacy.harness,
+      // v9 predates embedded authorship; authorId/authorName are optional and simply absent.
+      harness: sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] },
       tasks: { ...tasks, comments },
     };
   }
@@ -697,6 +733,7 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   harness: {
     behaviors: [],
     sessionContextHooks: [],
+    guides: [],
     providers: [],
     models: [],
     agents: [],

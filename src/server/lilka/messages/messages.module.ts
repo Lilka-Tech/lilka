@@ -8,6 +8,7 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
+import { GuidesModule } from '@/server/lilka/guides/guides.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
@@ -89,6 +90,7 @@ import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.a
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
+import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
 
 @Module({
@@ -108,6 +110,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     MemoriesModule,
     ModelsModule,
     KnowledgeLabsModule,
+    GuidesModule,
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,
@@ -150,6 +153,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpWarmSessionService,
     AiStreamMapper,
     AiStreamLogRedactorService,
+    MessageAuthorshipMigrationSeed,
     MessageRouter,
 
     { provide: AiContract, useClass: AiAdapter },

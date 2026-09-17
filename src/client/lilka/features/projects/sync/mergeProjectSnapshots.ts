@@ -45,6 +45,23 @@ function mergeByRef<T extends RefEntity>(localItems: T[], remoteItems: T[]): T[]
   return [...byRef.values()];
 }
 
+function mergeSessionContextHooks(
+  localItems: ProjectSnapshot['harness']['sessionContextHooks'],
+  remoteItems: ProjectSnapshot['harness']['sessionContextHooks'],
+  conflicts: SnapshotSectionConflict[],
+): ProjectSnapshot['harness']['sessionContextHooks'] {
+  const identity = (item: ProjectSnapshot['harness']['sessionContextHooks'][number]) => item.nativeKey ?? `${item.event}:${item.name}`;
+  const byIdentity = new Map(remoteItems.map((item) => [identity(item), item]));
+  for (const item of localItems) {
+    const key = identity(item);
+    const remote = byIdentity.get(key);
+    if (!remote) byIdentity.set(key, item);
+    else if (stableJson(item) !== stableJson(remote))
+      conflicts.push({ section: 'harness', key: `SessionContext:${key}`, label: item.name, localValue: item, remoteValue: remote });
+  }
+  return [...byIdentity.values()];
+}
+
 function mergeArtifacts<T extends { delivery: 'embedded' | 'marketplace' }>(
   localItems: T[],
   remoteItems: T[],
@@ -214,18 +231,6 @@ function mergeBehaviors(local: ProjectSnapshot, remote: ProjectSnapshot, conflic
   return [...merged.values()];
 }
 
-function mergeSessionContextHooks(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: SnapshotSectionConflict[]) {
-  const hooks = new Map((remote.harness.sessionContextHooks ?? []).map((hook) => [hook.nativeKey ?? `${hook.event}:${hook.name}`, hook]));
-  for (const hook of local.harness.sessionContextHooks ?? []) {
-    const key = hook.nativeKey ?? `${hook.event}:${hook.name}`;
-    const other = hooks.get(key);
-    if (!other) hooks.set(key, hook);
-    else if (stableJson(hook) !== stableJson(other))
-      conflicts.push({ section: 'harness', key: `SessionContext:${key}`, label: hook.name, localValue: hook, remoteValue: other });
-  }
-  return [...hooks.values()];
-}
-
 export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSnapshot): MergeProjectSnapshotsResult {
   const conflicts: SnapshotSectionConflict[] = [];
 
@@ -234,7 +239,8 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     meta: mergeMeta(local, remote, conflicts),
     harness: {
       behaviors: mergeBehaviors(local, remote, conflicts),
-      sessionContextHooks: mergeSessionContextHooks(local, remote, conflicts),
+      sessionContextHooks: mergeSessionContextHooks(local.harness.sessionContextHooks ?? [], remote.harness.sessionContextHooks ?? [], conflicts),
+      guides: mergeByRef(local.harness.guides ?? [], remote.harness.guides ?? []),
       acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),
       models: mergeByRef(local.harness.models, remote.harness.models),

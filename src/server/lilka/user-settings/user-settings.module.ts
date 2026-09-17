@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { IdentityLinkEntity } from './domain/entities/identity-link.entity';
 import { ModelPreferenceEntity } from './domain/entities/model-preference.entity';
 import { UserSettingsEntity } from './domain/entities/user-settings.entity';
+import { IdentityLinkRepository } from './domain/repositories/identity-link.repository';
 import { UserSettingsRepository } from './domain/repositories/user-settings.repository';
 import { AddModelPreferenceUseCase } from './domain/use-cases/add-model-preference.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from './domain/use-cases/get-or-create-default-user-settings.use-case';
@@ -10,22 +12,29 @@ import { QueryModelPreferencesUseCase } from './domain/use-cases/query-model-pre
 import { RemoveModelPreferenceUseCase } from './domain/use-cases/remove-model-preference.use-case';
 import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settings.use-case';
 import { UserSettingsRouter } from './inbound/routers/user-settings.router';
+import { AuthorIdentityMigrationSeed } from './outbound/seed/author-identity-migration.seed';
 import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
+import { IdentityLinkMigrationSeed } from './outbound/seed/identity-link-migration.seed';
+import { InterfaceLanguageMigrationSeed } from './outbound/seed/interface-language-migration.seed';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
 import { TranscriptionSettingsMigrationSeed } from './outbound/seed/transcription-settings-migration.seed';
 import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings-recovery-migration.seed';
 import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-schema-migration.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity])],
+  imports: [TypeOrmModule.forFeature([UserSettingsEntity, ModelPreferenceEntity, IdentityLinkEntity])],
   providers: [
     UserSettingsRepository,
+    IdentityLinkRepository,
     UserSettingsRouter,
     ModelPreferenceSeed,
     UserSettingsRecoveryMigrationSeed,
     ContextWindowCapMigrationSeed,
     UserSettingsSchemaMigrationSeed,
     TranscriptionSettingsMigrationSeed,
+    AuthorIdentityMigrationSeed,
+    IdentityLinkMigrationSeed,
+    InterfaceLanguageMigrationSeed,
     GetOrCreateDefaultUserSettingsUseCase,
     GetUserSettingsByIdUseCase,
     UpdateUserSettingsUseCase,
@@ -33,6 +42,6 @@ import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-s
     RemoveModelPreferenceUseCase,
     QueryModelPreferencesUseCase,
   ],
-  exports: [GetOrCreateDefaultUserSettingsUseCase, UserSettingsRepository],
+  exports: [GetOrCreateDefaultUserSettingsUseCase, UserSettingsRepository, IdentityLinkRepository],
 })
 export class UserSettingsModule {}

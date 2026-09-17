@@ -18,6 +18,15 @@ describe('stream-part-coalescence', () => {
     expect(merged).toEqual([{ type: 'reasoning-delta', text: 'abc' }]);
   });
 
+  test('preserves whitespace boundaries when merging reasoning deltas', () => {
+    const merged = mergeReasoningStreamParts([
+      { type: 'reasoning-delta', text: 'visualização' },
+      { type: 'reasoning-delta', text: ' são `summary` e `detailed` no' },
+      { type: 'reasoning-delta', text: ' contexto.' },
+    ]);
+    expect(merged).toEqual([{ type: 'reasoning-delta', text: 'visualização são `summary` e `detailed` no contexto.' }]);
+  });
+
   test('keeps reasoning blocks separated by tools', () => {
     const merged = mergeReasoningStreamParts([
       { type: 'reasoning-delta', text: 'before' },

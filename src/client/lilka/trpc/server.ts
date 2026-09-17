@@ -28,6 +28,7 @@ import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionE
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema, StatusInputSchema, StatusResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
+import { GuideBindingInputSchema, GuideCreateSchema, GuideDeleteSchema, GuideListSchema, GuideMutationResultSchema, GuideProjectInputSchema, GuideResponseSchema, GuideUnbindInputSchema, GuideUpdateSchema } from "../../../server/lilka/guides/inbound/guide.schemas";
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, ProjectDetailResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
@@ -49,9 +50,9 @@ import { ActivatePluginVersionInputSchema, AgentPluginBindingResponseSchema, Age
 import { ProjectSnapshotSchema } from "@/server/shared/schemas/project-snapshot.schema";
 import { CreateProviderSchema, DeleteProviderResponseSchema, DeleteProviderSchema, ProviderListResponseSchema, ProviderResponseSchema, QueryProviderByIdSchema, SyncAllModelsResultSchema, TestProviderResponseSchema, TestProviderSchema, UpdateProviderSchema } from "@/server/lilka/providers/inbound/dtos/provider.dto";
 import { CreateRecordingInput, DeleteRecordingInput, ListRecordingsInput, RecordingListResponseSchema, RecordingResponseSchema } from "../../../server/lilka/recordings/inbound/routers/../dtos/recording.dto";
-import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SearchSkillCatalogOutput, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
+import { DeleteSkillFileResponseSchema, DeleteSkillResponseSchema, ExecuteSkillCatalogScriptOutput, InstallCatalogSkillOutput, InstallSkillResponseSchema, OnlineSkillListResponseSchema, ReadSkillCatalogOutput, SearchSkillCatalogOutput, SkillFileResponseSchema, SkillGroupListResponseSchema, SkillGroupResponseSchema, SkillListResponseSchema, SkillResponseSchema, SkillUsageResponseSchema } from "../../../server/lilka/skills/inbound/routers/../dtos/skill.dto";
 import { CreateSkillGroupSchema, MutationDeleteSkillGroupInput, UpdateSkillGroupSchema } from "@/server/lilka/skills/domain/types/skill-group.types";
-import { CreateSkillFileSchema, DeleteSkillFileByIdInput, DeleteSkillFileMutationInput, FindOnlineSkillsQueryInput, InstallSkillMutationInput, MutationCreateSkillInput, MutationDeleteSkillInput, MutationUpdateSkillInput, QuerySkillByIdInput, QuerySkillFilesInput, QuerySkillsInput, UpdateSkillFileSchema } from "@/server/lilka/skills/domain/types/skill.types";
+import { CloneSkillToProjectInput, CreateSkillFileSchema, DeleteSkillFileByIdInput, DeleteSkillFileMutationInput, FindOnlineSkillsQueryInput, InstallSkillMutationInput, MutationCreateSkillInput, MutationDeleteSkillInput, MutationUpdateSkillInput, QuerySkillByIdInput, QuerySkillFilesInput, QuerySkillsInput, QuerySkillUsagesInput, UpdateSkillFileSchema } from "@/server/lilka/skills/domain/types/skill.types";
 import { ExecuteSkillCatalogScriptInputSchema, InstallCatalogSkillInputSchema, ReadSkillCatalogInputSchema, SaveRemoteSkillInputSchema, SearchSkillCatalogInputSchema } from "../../../server/lilka/skills/inbound/routers/../../domain/types/skill-catalog.types";
 import { ApplyModelConfigToAgencyAgentsResponseSchema, ApplyModelConfigToAgencyAgentsSchema, CreateStepSchema, DeleteStepResponseSchema, DeleteStepSchema, QueryStepByIdSchema, QueryStepsByAgencySchema, StepListResponseSchema, StepPagedListResponseSchema, StepResponseSchema, UpdateStepSchema } from "@/server/lilka/steps/inbound/dtos/steps.dto";
 import { SystemBehaviorKeySchema } from "@/server/shared/types/system-behavior";
@@ -579,6 +580,32 @@ const appRouter = t.router({
       .input(ProjectGitScopedInputSchema)
       .output(RepositoryBranchesResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  guideRouter: t.router({
+    listGuides: publicProcedure
+      .input(GuideProjectInputSchema)
+      .output(GuideListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createGuide: publicProcedure
+      .input(GuideCreateSchema)
+      .output(GuideResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateGuide: publicProcedure
+      .input(GuideUpdateSchema)
+      .output(GuideResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteGuide: publicProcedure
+      .input(GuideDeleteSchema)
+      .output(GuideMutationResultSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    bindGuide: publicProcedure
+      .input(GuideBindingInputSchema)
+      .output(GuideMutationResultSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unbindGuide: publicProcedure
+      .input(GuideUnbindInputSchema)
+      .output(GuideMutationResultSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   harnessRouter: t.router({
     status: publicProcedure
@@ -1423,6 +1450,10 @@ const appRouter = t.router({
       .input(MutationCreateSkillInput)
       .output(SkillResponseSchema.nullable())
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    cloneSkillToProject: publicProcedure
+      .input(CloneSkillToProjectInput)
+      .output(SkillResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     updateSkill: publicProcedure
       .input(MutationUpdateSkillInput)
       .output(SkillResponseSchema.nullable())
@@ -1431,6 +1462,10 @@ const appRouter = t.router({
       .input(MutationDeleteSkillInput)
       .output(DeleteSkillResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    querySkillUsages: publicProcedure
+      .input(QuerySkillUsagesInput)
+      .output(SkillUsageResponseSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     installSkill: publicProcedure
       .input(InstallSkillMutationInput)
       .output(InstallSkillResponseSchema)

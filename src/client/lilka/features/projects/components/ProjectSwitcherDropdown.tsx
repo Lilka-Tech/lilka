@@ -26,7 +26,7 @@ const triggerStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  height: 24,
+  height: 28,
   padding: '0 8px',
   borderRadius: 6,
   border: 'none',
@@ -98,9 +98,38 @@ const nameSpanStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const rowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  width: '100%',
+  transition: 'background 80ms ease',
+};
+
+const rowItemStyle: CSSProperties = {
+  ...itemStyle,
+  flex: 1,
+  minWidth: 0,
+};
+
+const gearButtonStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 28,
+  height: 28,
+  marginRight: 6,
+  flexShrink: 0,
+  border: 'none',
+  borderRadius: 6,
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  cursor: 'pointer',
+};
+
 export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }: ProjectSwitcherDropdownProps) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -162,6 +191,12 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
     setOpen(false);
   };
 
+  const handleOpenHarness = (projectId: string) => {
+    writeLastActiveProjectId(projectId);
+    navigate(projectWorkspacePath(projectId, 'harness'));
+    setOpen(false);
+  };
+
   return currentProjectId ? (
     <div ref={wrapperRef} style={wrapperStyle}>
       <button
@@ -189,29 +224,47 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
             >
               {projects.map((project) => {
                 const isCurrent = project.id === currentProjectId;
+                const isRowHovered = hoveredItemId === project.id;
                 return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={isCurrent}
-                    style={isCurrent ? activeItemStyle : itemStyle}
-                    onClick={() => handleSelect(project.id)}
-                    onMouseEnter={(e) => {
-                      prefetchProject(project.id);
-                      (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = 'transparent';
-                    }}
-                  >
-                    {isCurrent ? (
-                      <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-                    ) : (
-                      <span style={{ width: 12, flexShrink: 0 }} />
-                    )}
-                    <span style={nameSpanStyle}>{project.name}</span>
-                  </button>
+                  <div key={project.id} style={{ ...rowStyle, background: isRowHovered ? 'var(--lk-accent-soft)' : 'transparent' }}>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isCurrent}
+                      style={{ ...(isCurrent ? activeItemStyle : itemStyle), ...rowItemStyle, background: 'transparent' }}
+                      onClick={() => handleSelect(project.id)}
+                      onMouseEnter={() => {
+                        prefetchProject(project.id);
+                        setHoveredItemId(project.id);
+                      }}
+                      onMouseLeave={() => setHoveredItemId((current) => (current === project.id ? null : current))}
+                    >
+                      {isCurrent ? (
+                        <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+                      ) : (
+                        <span style={{ width: 12, flexShrink: 0 }} />
+                      )}
+                      <span style={nameSpanStyle}>{project.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      style={{
+                        ...gearButtonStyle,
+                        background: isRowHovered ? 'var(--lk-accent-soft)' : 'transparent',
+                        color: isRowHovered ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
+                      }}
+                      aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                      title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                      onMouseEnter={() => setHoveredItemId(project.id)}
+                      onMouseLeave={() => setHoveredItemId((current) => (current === project.id ? null : current))}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleOpenHarness(project.id);
+                      }}
+                    >
+                      <Icon name="Settings" size="sm" style={{ width: 14, height: 14 }} />
+                    </button>
+                  </div>
                 );
               })}
             </div>,

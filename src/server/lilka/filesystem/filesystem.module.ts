@@ -15,6 +15,7 @@ import { ReadFileBinaryUseCase } from './domain/use-cases/read-file-binary.use-c
 import { SearchFilesUseCase } from './domain/use-cases/search-files.use-case';
 import { WriteFileUseCase } from './domain/use-cases/write-file.use-case';
 import { WriteFileBinaryUseCase } from './domain/use-cases/write-file-binary.use-case';
+import { ChatAttachmentController } from './inbound/controllers/chat-attachment.controller';
 import { WorkspaceAssetController } from './inbound/controllers/workspace-asset.controller';
 import { FilesystemRouter } from './inbound/routers/filesystem.router';
 import { GrepFileSearchAdapter } from './outbound/adapters/grep-file-search.adapter';
@@ -26,6 +27,7 @@ import { LocalFilesystemMapper } from './outbound/mappers/local-filesystem.mappe
   providers: [
     FilesystemRouter,
     WorkspaceAssetController,
+    ChatAttachmentController,
     FileValidationService,
     LocalFilesystemMapper,
     FileSearchMapper,

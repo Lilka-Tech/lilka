@@ -4,9 +4,39 @@ import type { DataSource, EntityManager } from 'typeorm';
 const ownership = new AsyncLocalStorage<{ dataSource: DataSource; active: boolean }>();
 const queues = new WeakMap<DataSource, Promise<unknown>>();
 
+// SQLite can transiently reject a write with SQLITE_BUSY/locked when another
+// connection (e.g. a second process, a WAL checkpoint, or a concurrent
+// transaction) holds the lock longer than the driver's busy_timeout. These are
+// recoverable: retry with exponential backoff + jitter before giving up, so a
+// finished generation is not lost and no error reaches the UI for a transient lock.
+const SQLITE_BUSY_RETRY_ATTEMPTS = 8;
+const SQLITE_BUSY_BASE_DELAY_MS = 25;
+const SQLITE_BUSY_MAX_DELAY_MS = 400;
+
+function isRetryableSqliteLock(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /SQLITE_BUSY|SQLITE_LOCKED|database is locked|database table is locked/i.test(message);
+}
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function runWithBusyRetry<T>(operation: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isRetryableSqliteLock(error) || attempt >= SQLITE_BUSY_RETRY_ATTEMPTS - 1) throw error;
+      const backoff = Math.min(SQLITE_BUSY_BASE_DELAY_MS * 2 ** attempt, SQLITE_BUSY_MAX_DELAY_MS);
+      await sleep(backoff / 2 + Math.random() * (backoff / 2));
+    }
+  }
+}
+
 /** SQLite has one transaction at a time per connection; coordinate all writers sharing it. */
 export function serializeDataSourceWrite<T>(dataSource: DataSource, operation: () => Promise<T>): Promise<T> {
   const owner = ownership.getStore();
+  // A nested write on the same active connection must run inline (no re-queue,
+  // no extra retry loop — the outer call already owns the slot and its retries).
   if (owner?.active && owner.dataSource === dataSource) return operation();
   const queued = (queues.get(dataSource) ?? Promise.resolve())
     .catch(() => undefined)
@@ -14,7 +44,7 @@ export function serializeDataSourceWrite<T>(dataSource: DataSource, operation: (
       const token = { dataSource, active: true };
       return ownership.run(token, async () => {
         try {
-          return await operation();
+          return await runWithBusyRetry(operation);
         } finally {
           token.active = false;
         }

@@ -1,4 +1,5 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -75,6 +76,7 @@ export type AcpGenerateStreamParams = {
   agent: AgentEntity;
   history: MessageEntity[];
   userPrompt: string;
+  images?: Array<{ data: string; mimeType: string }>;
   workspaceCwd?: string;
   projectId?: string;
   abortSignal?: AbortSignal;
@@ -87,6 +89,7 @@ export type AcpGenerateStreamParams = {
   taskMissionContext?: string;
   conversationContext?: string;
   sessionContext?: string;
+  guideContext?: ResolvedGuideContext;
   conversationId?: string;
   autoApprove?: boolean;
   modeId?: string | null;

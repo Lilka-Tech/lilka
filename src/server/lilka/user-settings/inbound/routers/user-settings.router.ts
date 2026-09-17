@@ -21,6 +21,7 @@ import {
   UpdateUserSettingsSchema,
   UserSettingsResponseSchema,
 } from '@/server/lilka/user-settings/inbound/dtos/user-settings.dto';
+import { IdentityLinkRepository } from '../../domain/repositories/identity-link.repository';
 import type { UserSettingsUpdateData } from '../../domain/repositories/user-settings.repository';
 import { AddModelPreferenceUseCase } from '../../domain/use-cases/add-model-preference.use-case';
 import { GetOrCreateDefaultUserSettingsUseCase } from '../../domain/use-cases/get-or-create-default-user-settings.use-case';
@@ -40,6 +41,7 @@ export class UserSettingsRouter {
     private readonly addModelPreferenceUseCase: AddModelPreferenceUseCase,
     private readonly removeModelPreferenceUseCase: RemoveModelPreferenceUseCase,
     private readonly queryModelPreferencesUseCase: QueryModelPreferencesUseCase,
+    private readonly identityLinkRepository: IdentityLinkRepository,
   ) {}
 
   @Query({
@@ -122,7 +124,18 @@ export class UserSettingsRouter {
   @Mutation({ input: SyncActiveAccountSchema, output: UserSettingsResponseSchema })
   async syncActiveAccount(@Input() data: SyncActiveAccountInput) {
     const settings = await this.getOrCreateDefaultUserSettingsUseCase.execute();
-    await this.updateUserSettingsUseCase.execute({ id: settings.id, activeAccountId: data.userId });
-    return toUserSettingsResponse({ ...settings, activeAccountId: data.userId });
+    const displayName = data.displayName?.trim() || null;
+    await this.updateUserSettingsUseCase.execute({
+      id: settings.id,
+      activeAccountId: data.userId,
+      // Clear the cached account name on sign-out; refresh it on sign-in.
+      activeAccountName: data.userId ? displayName : null,
+    });
+    // Reconcile the installation-local author id to the signed-in account for
+    // display resolution. Never rewrites embedded authorship on messages/tasks.
+    if (data.userId) {
+      await this.identityLinkRepository.link(settings.id, data.userId, displayName);
+    }
+    return toUserSettingsResponse({ ...settings, activeAccountId: data.userId, activeAccountName: data.userId ? displayName : null });
   }
 }

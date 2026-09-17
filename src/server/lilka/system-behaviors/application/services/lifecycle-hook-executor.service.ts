@@ -6,6 +6,7 @@ import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { type BehaviorHookKey, HOOKABLE_BEHAVIOR_KEYS, type HookHandler, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorAgencyRunnerService } from './behavior-agency-runner.service';
 import { HookCommandExecutorService } from './hook-command-executor.service';
 
@@ -28,7 +29,7 @@ export class LifecycleHookExecutorService {
           this.logger.warn({ bindingId: binding.id, behaviorKey }, 'Unsupported behavior hook key');
           return;
         }
-        await this.agencyRunner?.run(binding, behaviorKey, handler, payload);
+        await this.agencyRunner?.run(binding, behaviorKey as SystemBehaviorKey, handler, payload);
         return;
       }
       case 'agency':

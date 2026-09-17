@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
-import { access, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { access, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
@@ -10,6 +10,7 @@ import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-fil
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
 import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
 import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
+import { SkillScopeUniquenessMigration } from '@/server/lilka/skills/outbound/seed/skill-scope-uniqueness.migration';
 
 let db: DataSource, root: string, service: SkillMutationService;
 const exists = (path: string) =>
@@ -36,6 +37,89 @@ afterEach(async () => {
 const create = (name = 'Original') =>
   service.create({ name, description: 'Original description', content: '# Original prompt', files: [{ path: 'rules/rule.md', content: 'Rule' }] });
 describe('skills database and filesystem lifecycle', () => {
+  it('keeps case-insensitive names unique per project while allowing the same name in another project', async () => {
+    await service.create({ name: 'Deploy', description: 'Project deployment', projectId: 'project-a' });
+    await expect(service.create({ name: ' deploy ', description: 'Duplicate deployment', projectId: 'project-a' })).rejects.toThrow('neste projeto');
+    const other = await service.create({ name: 'DEPLOY', description: 'Other project deployment', projectId: 'project-b' });
+    expect(other.originProjectId).toBe('project-b');
+    expect(await exists(join(root, 'projects', 'project-a', 'Deploy', 'SKILL.md'))).toBe(true);
+    expect(await exists(join(root, 'projects', 'project-b', 'DEPLOY', 'SKILL.md'))).toBe(true);
+  });
+
+  it('migrates historical case-insensitive collisions and enforces the scoped unique index', async () => {
+    const first = await service.create({ name: 'Deploy', description: 'First', projectId: 'project-a' });
+    const duplicate = await db.manager.save(
+      SkillEntity,
+      db.manager.create(SkillEntity, {
+        id: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+        name: ' deploy ',
+        description: 'Second',
+        originProjectId: 'project-a',
+        installationOrigin: 'local',
+      }),
+    );
+    await db.manager.save([
+      db.manager.create(SkillFileEntity, { skill: duplicate, path: 'SKILL.md', content: '# Second' }),
+      db.manager.create(SkillFileEntity, { skill: duplicate, path: 'manifest.json', content: JSON.stringify({ name: ' deploy ', custom: true }) }),
+    ]);
+
+    await new SkillScopeUniquenessMigration(db, service).onModuleInit();
+
+    const migrated = await db.manager.findOneOrFail(SkillEntity, { where: { id: duplicate.id }, relations: ['files'] });
+    expect(migrated.name).toBe('deploy (2)');
+    expect(JSON.parse(migrated.files?.find((file) => file.path === 'manifest.json')?.content ?? '{}')).toEqual({ name: 'deploy (2)', custom: true });
+    expect(await readFile(join(root, 'projects', 'project-a', 'Deploy', 'SKILL.md'), 'utf8')).toBe('# Deploy\n\nFirst\n');
+    expect(await readFile(join(root, 'projects', 'project-a', 'deploy (2)', 'SKILL.md'), 'utf8')).toBe('# Second');
+    await expect(
+      db.manager.save(
+        SkillEntity,
+        db.manager.create(SkillEntity, { name: 'DEPLOY', description: 'Third', originProjectId: 'project-a', installationOrigin: 'local' }),
+      ),
+    ).rejects.toThrow();
+    expect(first.id).not.toBe(duplicate.id);
+  });
+
+  it('clones a complete package independently and reuses concurrent lineage in the destination project', async () => {
+    const source = await create('Reusable');
+    const [first, second] = await Promise.all([
+      service.cloneToProject({ sourceSkillId: source.id, targetProjectId: 'project-a' }),
+      service.cloneToProject({ sourceSkillId: source.id, targetProjectId: 'project-a' }),
+    ]);
+    expect(second.id).toBe(first.id);
+    expect(first.id).not.toBe(source.id);
+    expect(first.originProjectId).toBe('project-a');
+    expect(first.clonedFromSkillId).toBe(source.id);
+    expect(first.files.map((file) => file.path).sort()).toEqual(source.files.map((file) => file.path).sort());
+    await service.changeFile({ fileId: first.files.find((file) => file.path === 'SKILL.md')!.id, content: '# Project copy' });
+    expect(await readFile(join(root, 'Reusable', 'SKILL.md'), 'utf8')).toBe('# Original prompt');
+    expect(await readFile(join(root, 'projects', 'project-a', 'Reusable', 'SKILL.md'), 'utf8')).toBe('# Project copy');
+  });
+
+  it('rolls back snapshot database and staged filesystem changes together', async () => {
+    const files = [
+      { path: 'SKILL.md', content: '# Imported' },
+      { path: 'manifest.json', content: JSON.stringify({ name: 'Imported' }) },
+    ];
+    await expect(
+      service.withSnapshotFilesystem([{ nextName: 'projects/project-a/Imported', files }], () =>
+        db.transaction(async (manager) => {
+          await service.applySnapshotRecord({
+            skillRepository: manager.getRepository(SkillEntity),
+            fileRepository: manager.getRepository(SkillFileEntity),
+            existing: null,
+            projectId: 'project-a',
+            name: 'Imported',
+            description: 'Imported snapshot skill',
+            files,
+          });
+          throw new Error('later snapshot failure');
+        }),
+      ),
+    ).rejects.toThrow('later snapshot failure');
+    expect(await db.manager.count(SkillEntity)).toBe(0);
+    expect(await exists(join(root, 'projects', 'project-a', 'Imported'))).toBe(false);
+  });
+
   it('renames without changing IDs or authored instructions and removes the old directory', async () => {
     const before = await create();
     const renamed = await service.update({ id: before.id, name: 'Renamed', description: 'New description' });

@@ -101,6 +101,10 @@ export class ConversationEntity {
   @Column({ type: 'simple-json', nullable: true })
   acpOptions?: Record<string, unknown> | null;
 
+  /** Timeline markers for agent/model switches and other in-thread state changes. */
+  @Column({ type: 'simple-json', nullable: true })
+  transitionLog?: Record<string, unknown>[] | null;
+
   @CreateDateColumn()
   createdAt!: Date;
 

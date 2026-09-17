@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
+import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -17,6 +17,7 @@ import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspa
 import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
+import { SideChatsPanel } from './SideChatsPanel';
 
 export interface BrokerReviewWorkspaceProps {
   active: boolean;
@@ -34,6 +35,10 @@ export interface BrokerReviewWorkspaceProps {
   error: Error | null;
   auxiliaryView: ReviewAuxiliaryView;
   onAuxiliaryViewChange: (view: ReviewAuxiliaryView) => void;
+  /** Active conversation whose side chats run in parallel; null disables the side-chats view. */
+  parentConversationId?: string | null;
+  /** Agent inherited by side chats (the parent conversation's agent). */
+  parentAgentId?: string | null;
   onSendLineComment: (comment: { id: string; filePath: string; line: number; content: string; comment: string }) => void;
   onRefreshChanges: () => void;
   onRegisterNavigateToFilesRoot?: (handler: (() => void) | null) => void;
@@ -72,10 +77,11 @@ function BrokerReviewWorkspaceContent({
   error,
   auxiliaryView,
   onAuxiliaryViewChange,
+  parentConversationId,
+  parentAgentId,
   onSendLineComment,
   onRefreshChanges,
   onRegisterNavigateToFilesRoot,
-  filesToolbarPortalTarget,
 }: BrokerReviewWorkspaceProps) {
   const { openFile, openTerminal, setActiveTab, closeAllTerminals, openScratchDocument } = useEditor();
   const { projectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
@@ -96,6 +102,13 @@ function BrokerReviewWorkspaceContent({
   );
 
   const activateFiles = useCallback(() => onAuxiliaryViewChange('files'), [onAuxiliaryViewChange]);
+
+  useEffect(() => {
+    registerSideChatPanelActivator((parentId) => {
+      if (parentConversationId === parentId) onAuxiliaryViewChange('sidechats');
+    });
+    return () => registerSideChatPanelActivator(null);
+  }, [onAuxiliaryViewChange, parentConversationId]);
 
   const navigateToFilesRoot = useCallback(() => {
     onAuxiliaryViewChange('files');
@@ -192,6 +205,9 @@ function BrokerReviewWorkspaceContent({
 
   const explorerContent = (
     <div style={explorerShellStyle}>
+      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
+        <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
+      </div>
       <CodeExplorer
         workspaceVersion={workspaceChange?.version ?? 0}
         changedPaths={workspaceChange?.changedPaths}
@@ -218,7 +234,7 @@ function BrokerReviewWorkspaceContent({
 
   return (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: active ? 'flex' : 'none', flexDirection: 'column' }}>
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'none' : 'flex' }}>
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' || auxiliaryView === 'sidechats' ? 'none' : 'flex' }}>
         <CodeEditorArea
           workspaceChange={workspaceChange}
           auxiliaryActive={auxiliaryView === 'changes'}
@@ -236,9 +252,16 @@ function BrokerReviewWorkspaceContent({
       <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
         <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} workspaceActive={active} onRequestCreateTerminal={handleNewTerminal} />
       </div>
-      {active && filesToolbarPortalTarget
-        ? createPortal(<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />, filesToolbarPortalTarget)
-        : null}
+      {parentConversationId ? (
+        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'sidechats' ? 'flex' : 'none' }}>
+          <SideChatsPanel
+            parentConversationId={parentConversationId}
+            parentAgentId={parentAgentId}
+            workspaceCwd={rootPath}
+            visible={active && auxiliaryView === 'sidechats'}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -249,4 +272,15 @@ const explorerShellStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg-2)',
+};
+
+const filesToolbarBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+  minHeight: 36,
+  padding: '4px 8px',
+  borderBottom: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  flexShrink: 0,
 };

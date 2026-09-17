@@ -24,7 +24,7 @@ export interface AgencyTaskHistoryModalProps {
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 120,
+  zIndex: 1200,
   display: 'grid',
   placeItems: 'center',
   padding: '24px 16px',

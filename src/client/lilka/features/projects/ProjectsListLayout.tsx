@@ -60,6 +60,23 @@ const itemStyle: CSSProperties = {
   transition: 'border-color 150ms ease-out, background 150ms ease-out, transform 150ms ease-out',
 };
 
+const projectCardGearStyle: CSSProperties = {
+  position: 'absolute',
+  top: 10,
+  right: 10,
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 26,
+  height: 26,
+  border: '1px solid var(--lk-border)',
+  borderRadius: 6,
+  background: 'var(--lk-bg)',
+  color: 'var(--lk-fg-3)',
+  cursor: 'pointer',
+  transition: 'background 120ms ease, color 120ms ease, border-color 120ms ease',
+};
+
 const headerBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
@@ -288,6 +305,15 @@ export function ProjectsListLayout() {
     [navigate, prefetchProject],
   );
 
+  const openHarness = useCallback(
+    (projectId: string) => {
+      writeLastActiveProjectId(projectId);
+      prefetchProject(projectId);
+      navigate(projectWorkspacePath(projectId, 'harness'));
+    },
+    [navigate, prefetchProject],
+  );
+
   const selectView = useCallback(
     (next: ProjectsView) => {
       navigate(projectsHubPath(next, next === 'settings' ? settingsSection : undefined));
@@ -398,7 +424,7 @@ export function ProjectsListLayout() {
                     {filteredProjects.map((project) => {
                       const isDefaultProject = (project.description ?? '').startsWith('Default project');
                       return (
-                        <li key={project.id}>
+                        <li key={project.id} style={{ position: 'relative' }}>
                           <button
                             type="button"
                             style={itemStyle}
@@ -406,7 +432,7 @@ export function ProjectsListLayout() {
                             onMouseEnter={() => prefetchProject(project.id)}
                             onFocus={() => prefetchProject(project.id)}
                           >
-                            <span style={{ minWidth: 0, width: '100%' }}>
+                            <span style={{ minWidth: 0, width: '100%', paddingRight: 26 }}>
                               <span
                                 style={{
                                   display: 'block',
@@ -437,6 +463,19 @@ export function ProjectsListLayout() {
                                 </span>
                               )}
                             </span>
+                          </button>
+                          <button
+                            type="button"
+                            style={projectCardGearStyle}
+                            aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                            title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openHarness(project.id);
+                            }}
+                            onMouseEnter={() => prefetchProject(project.id)}
+                          >
+                            <Icon name="Settings" size="sm" />
                           </button>
                         </li>
                       );

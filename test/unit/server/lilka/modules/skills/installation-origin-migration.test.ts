@@ -11,7 +11,16 @@ it('upgrades legacy skills idempotently without guessing provenance or changing 
     await migration.onModuleInit();
     await migration.onModuleInit();
     expect(await db.query('SELECT * FROM skill_entity')).toEqual([
-      { id: 'skill-1', name: 'System-looking name', originProjectId: 'project-a', groupId: 'group-a', installationOrigin: 'local' },
+      {
+        id: 'skill-1',
+        name: 'System-looking name',
+        originProjectId: 'project-a',
+        groupId: 'group-a',
+        installationOrigin: 'local',
+        clonedFromSkillId: null,
+        clonedFromVersion: null,
+        clonedAt: null,
+      },
     ]);
     await db.query('CREATE TABLE marketplace_installation (artifactType text, target text)');
     await db.query('INSERT INTO marketplace_installation VALUES (?, ?)', ['skill', JSON.stringify({ skillId: 'skill-1' })]);

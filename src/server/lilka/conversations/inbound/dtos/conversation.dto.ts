@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { WorkspaceRequestSchema, WorkspaceSelectionSchema } from '@/server/lilka/worktrees/inbound/dtos/worktree.dto';
+import { AppendConversationTransitionSchema, ConversationTransitionSchema } from '@/server/shared/types/conversation-transition.type';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -66,6 +67,10 @@ export const ConversationMessageSchema = z.object({
   id: UuidSchema,
   role: z.enum(MessageRole).optional(),
   content: z.union([z.string(), z.array(ConversationMessageContentPartSchema)]),
+  /** Stable author id (account when signed in, otherwise installation-local). Never a photo. */
+  authorId: z.string().nullable().optional(),
+  /** Frozen author display name captured at send time, surfaced on hover. */
+  authorName: z.string().nullable().optional(),
   attachments: z.array(z.object({ id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() }).passthrough()).optional(),
   toolCalls: z.array(ConversationToolCallSchema).optional(),
   parts: z.array(ConversationMessagePartSchema).optional(),
@@ -145,6 +150,8 @@ export const UpdateConversationSchema = z.object({
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   archived: z.boolean().optional(),
   acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
+  appendTransition: AppendConversationTransitionSchema.optional(),
+  updatedAt: z.coerce.date().optional(),
 });
 
 export const QueryConversationByIdSchema = z.object({
@@ -199,6 +206,7 @@ export const ConversationListItemResponseSchema = z.object({
 export const ConversationResponseSchema = ConversationListItemResponseSchema.extend({
   messages: z.array(ConversationMessageSchema),
   contextCheckpoints: z.array(ConversationContextCheckpointSchema).default([]),
+  transitions: z.array(ConversationTransitionSchema).default([]),
 });
 
 export const ConversationListResponseSchema = z.array(ConversationListItemResponseSchema);

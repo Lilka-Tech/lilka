@@ -53,6 +53,8 @@ export class AcpWorkspaceBridge {
     private readonly customTools: ReadonlyMap<string, ToolDefinition> = new Map(),
     private readonly activeProjectId?: string,
     private readonly authorizeExecution?: (toolName: string, taskId?: string) => Promise<void>,
+    private readonly activeAgentId?: string,
+    private readonly generationRunId?: string,
   ) {
     this.filteredTools = this.resolveFilteredTools();
   }
@@ -140,7 +142,11 @@ export class AcpWorkspaceBridge {
       delete args.__activeProjectId;
       delete args.__activeTaskId;
       delete args.__activeConversationId;
+      delete args.__activeAgentId;
+      delete args.__generationRunId;
       if (this.activeProjectId) args.__activeProjectId = this.activeProjectId;
+      if (this.activeAgentId) args.__activeAgentId = this.activeAgentId;
+      if (this.generationRunId) args.__generationRunId = this.generationRunId;
       if (this.executionContext.taskId) args.__activeTaskId = this.executionContext.taskId;
       if (this.executionContext.conversationId) args.__activeConversationId = this.executionContext.conversationId;
 

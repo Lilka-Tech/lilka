@@ -3,10 +3,11 @@ import { createPortal } from 'react-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
-import { DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
+import { type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
   computeDiffCommentPopoverPosition,
   type DiffSelection,
@@ -363,6 +364,9 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
   const [openCommentId, setOpenCommentId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   const [pinnedComments, setPinnedComments] = useState<PinnedDiffComment[]>([]);
+  // Ids currently being "moved" to another chat; our own REMOVE broadcast for
+  // these must not drop the local pinned marker (we re-add to the new target).
+  const movingIdsRef = useRef<Set<string>>(new Set());
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
   const [addButtonPosition, setAddButtonPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -398,12 +402,26 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       setAddButtonPosition(null);
       window.getSelection()?.removeAllRanges();
     };
+    const handleExternalRemove = (event: Event) => {
+      const removedId = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (!removedId) return;
+      if (movingIdsRef.current.has(removedId)) {
+        movingIdsRef.current.delete(removedId);
+        return;
+      }
+      // A comment removed elsewhere (e.g. the composer chip's X) must drop its
+      // pinned diff marker/excerpt here too.
+      setPinnedComments((current) => (current.some((entry) => entry.id === removedId) ? current.filter((entry) => entry.id !== removedId) : current));
+      if (openCommentId === removedId) closeComposer();
+    };
     window.addEventListener('lilka:diff-selection-active', clearSelection);
     window.addEventListener('keydown', handleEscape);
+    window.addEventListener('lilka:work:remove-review-from-chat', handleExternalRemove);
     document.addEventListener('pointerdown', handleOutsidePointer);
     return () => {
       window.removeEventListener('lilka:diff-selection-active', clearSelection);
       window.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('lilka:work:remove-review-from-chat', handleExternalRemove);
       document.removeEventListener('pointerdown', handleOutsidePointer);
     };
   }, [closeComposer, openCommentId, selectionId]);
@@ -579,7 +597,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     [openComposer, pinnedComments],
   );
 
-  const handleSubmitComment = () => {
+  const handleSubmitComment = (target: CommentTarget = { kind: 'main' }) => {
     if (!comment.trim() || !composerSelection || !onSendLineComment) return;
     const trimmed = comment.trim();
     const nextSelectedText = selectionText(lines, composerSelection);
@@ -589,17 +607,37 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       setPinnedComments((current) =>
         current.map((entry) => (entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText: nextSelectedText, line: nextLine } : entry)),
       );
-      window.dispatchEvent(
-        new CustomEvent('lilka:work:update-review-to-chat', {
-          detail: { id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed },
-        }),
-      );
+      if (target.kind === 'main') {
+        window.dispatchEvent(
+          new CustomEvent('lilka:work:update-review-to-chat', {
+            detail: { id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed },
+          }),
+        );
+      } else {
+        // Move to a different chat: drop from other drafts, re-add to the target
+        // with the same id. Mark as "moving" so our own REMOVE listener keeps the pin.
+        movingIdsRef.current.add(editingPinned.id);
+        window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id: editingPinned.id } }));
+        void dispatchReviewComment(target, getActiveParentConversationId(), {
+          id: editingPinned.id,
+          filePath,
+          line: nextLine,
+          content: nextSelectedText,
+          comment: trimmed,
+        });
+      }
       closeComposer();
       return;
     }
 
     const commentId = crypto.randomUUID();
-    onSendLineComment({ id: commentId, filePath, line: nextLine, content: nextSelectedText, comment: trimmed });
+    const detail = { id: commentId, filePath, line: nextLine, content: nextSelectedText, comment: trimmed };
+    if (target.kind === 'main') {
+      // Preserve the existing main-chat delivery path (host wires onSendLineComment).
+      onSendLineComment(detail);
+    } else {
+      void dispatchReviewComment(target, getActiveParentConversationId(), detail);
+    }
     setPinnedComments((current) => [
       ...current,
       {

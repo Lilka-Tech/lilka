@@ -13,6 +13,12 @@ export class SkillInstallationOriginMigration implements OnModuleInit {
         if (columns.length && !columns.some((column) => column.name === 'installationOrigin')) {
           await manager.query("ALTER TABLE skill_entity ADD COLUMN installationOrigin varchar NOT NULL DEFAULT 'local'");
         }
+        if (columns.length && !columns.some((column) => column.name === 'clonedFromSkillId'))
+          await manager.query('ALTER TABLE skill_entity ADD COLUMN clonedFromSkillId uuid');
+        if (columns.length && !columns.some((column) => column.name === 'clonedFromVersion'))
+          await manager.query('ALTER TABLE skill_entity ADD COLUMN clonedFromVersion varchar');
+        if (columns.length && !columns.some((column) => column.name === 'clonedAt'))
+          await manager.query('ALTER TABLE skill_entity ADD COLUMN clonedAt datetime');
         if (columns.length && (await manager.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'marketplace_installation'")).length) {
           const records: Array<{ target: string | null }> = await manager.query("SELECT target FROM marketplace_installation WHERE artifactType = 'skill'");
           for (const record of records) {

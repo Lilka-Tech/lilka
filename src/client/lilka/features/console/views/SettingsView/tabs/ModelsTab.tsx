@@ -4,7 +4,6 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import {
@@ -92,9 +91,6 @@ export function ModelsTab() {
       void utils.userSettingsRouter.queryUserSettings.invalidate();
     },
   });
-  const createModel = trpc.modelRouter.createModel.useMutation({
-    onSuccess: () => utils.modelRouter.queryModels.invalidate(),
-  });
   const updateModel = trpc.modelRouter.updateModel.useMutation({
     onSuccess: () => utils.modelRouter.queryModels.invalidate(),
   });
@@ -110,8 +106,6 @@ export function ModelsTab() {
   const [pendingDelete, setPendingDelete] = useState<ModelListItem | null>(null);
   const [editName, setEditName] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
-  const [providerId, setProviderId] = useState('');
-  const [modelName, setModelName] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
   const [lastSyncSynced, setLastSyncSynced] = useState<number | null>(null);
   const [lastSyncFailedCount, setLastSyncFailedCount] = useState<number | null>(null);
@@ -126,8 +120,6 @@ export function ModelsTab() {
   }, [userSettings.data?.lastModelsSyncAt, userSettings.data?.lastModelsSyncedCount, userSettings.data?.lastModelsSyncFailedCount]);
 
   const availableProviders = providers.data ?? [];
-  const selectedProviderId = providerId || availableProviders[0]?.id || '';
-  const canCreate = Boolean(selectedProviderId && modelName.trim() && !createModel.isPending);
   const hasModelQueryError = models.isError || providers.isError;
   const modelGroups = useMemo<ModelGroup[]>(() => {
     const providerOrder = new Map(availableProviders.map((provider, index) => [provider.id, index]));
@@ -176,15 +168,6 @@ export function ModelsTab() {
       items: group.models.map(modelToGridItem),
     }));
   }, [modelGroups]);
-
-  const saveModel = async () => {
-    try {
-      await createModel.mutateAsync({ providerId: selectedProviderId, name: modelName.trim() });
-      setModelName('');
-    } catch {
-      // Mutation state renders the recovery message below.
-    }
-  };
 
   const selectedPricingModel = ((models.data ?? []) as unknown as ModelListItem[]).find((model) => model.id === pricingModelId) ?? null;
   const selectPricingModel = (id: string) => {
@@ -267,39 +250,6 @@ export function ModelsTab() {
         </Button>
       </div>
 
-      <div style={addModelGridStyle}>
-        <label style={fieldLabelStyle}>
-          <span style={fieldLabelTextStyle}>Provider</span>
-          <select
-            className="lk-select lk-control-compact"
-            value={selectedProviderId}
-            onChange={(e) => setProviderId(e.target.value)}
-            disabled={availableProviders.length === 0}
-          >
-            {availableProviders.length === 0 ? <option value="">{uiText('console.no.configured.providers.adfe54')}</option> : null}
-            {availableProviders.map((provider) => (
-              <option key={provider.id} value={provider.id}>
-                {providerDisplayName(provider.name)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label style={fieldLabelStyle}>
-          <span style={fieldLabelTextStyle}>{uiText('console.model.b3a01b')}</span>
-          <input placeholder={uiText('console.model.gpt.4o.llama3.2.my.model.1a2501')} value={modelName} onChange={(e) => setModelName(e.target.value)} />
-        </label>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={!canCreate}
-          onClick={() => void saveModel()}
-          leftIcon={<Icon name="Plus" size="sm" />}
-          style={{ justifySelf: 'stretch', minWidth: 0, width: '100%' }}
-        >
-          {createModel.isPending ? uiText('components.adding.b32472') : uiText('console.add.model.069e90')}
-        </Button>
-      </div>
-
       {models.isLoading || providers.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.models.and.providers.15aaf8')}</InlineStatus> : null}
       {hasModelQueryError ? (
         <InlineStatus tone="error" compact>
@@ -314,15 +264,6 @@ export function ModelsTab() {
         <InlineStatus tone="success" compact>
           {uiText('console.sync.complete.497a61')}{' '}
           {lastSyncSynced != null ? formatSyncSummary(lastSyncSynced, lastSyncFailedCount ?? 0) : uiText('components.the.model.list.was.updated.eb4ead')}
-        </InlineStatus>
-      ) : null}
-      {createModel.isError ? (
-        <InlineStatus tone="error" compact>
-          {uiText('console.could.not.add.the.model.e99e6e')} {createModel.error?.message ?? uiText('console.check.the.selected.provider.and.model.name.42f599')}
-        </InlineStatus>
-      ) : createModel.isSuccess ? (
-        <InlineStatus tone="success" compact>
-          {uiText('console.model.added.the.list.will.refresh.with.the.linked.61e108')}
         </InlineStatus>
       ) : null}
 

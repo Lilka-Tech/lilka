@@ -26,8 +26,10 @@ import { HarnessChroniclesContent } from './sections/HarnessChroniclesContent';
 import { HarnessCommandsContent } from './sections/HarnessCommandsContent';
 import { HarnessConversationsContent } from './sections/HarnessConversationsContent';
 import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
+import { HarnessGuidesContent } from './sections/HarnessGuidesContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
+import { HarnessSkillsContent } from './sections/HarnessSkillsContent';
 import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionContent';
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
 import { HarnessTriggersContent } from './sections/HarnessTriggersContent';
@@ -388,6 +390,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   conversations: uiText('projects.broker.and.cowork.conversation.history.using.this.project.s.860673'),
   commands: uiText('projects.commands.available.to.agents.and.automations.in.this.project.434c79'),
   memories: uiText('projects.persistent.project.memories.and.context.11f0f5'),
+  guides: 'Project instructions, specifications, runbooks, and reference material available to agents.',
   chronicles: uiText('projects.harness.chronicles.listing.a1b2de'),
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
   recordings: uiText('projects.videos.captured.and.saved.in.this.project.start.recordings.1a262f'),
@@ -487,6 +490,10 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessCommandsContent />;
     case 'memories':
       return <HarnessMemoriesContent />;
+    case 'guides':
+      return <HarnessGuidesContent toast={toast} />;
+    case 'skills':
+      return <HarnessSkillsContent />;
     case 'chronicles':
       return <HarnessChroniclesContent />;
     case 'knowledge':

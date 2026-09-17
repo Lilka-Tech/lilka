@@ -1427,6 +1427,7 @@ function ActivityGroupPanel({ group, nested = false }: { group: ActivityGroup; n
         metricMessages.map((message, index) => (
           <GenerationMetricsView
             key={message.id ?? index}
+            outputText={message.output ?? (typeof message.content === 'string' ? message.content : undefined)}
             telemetry={message.generationMetrics}
             usage={message.usage as Parameters<typeof GenerationMetricsView>[0]['usage']}
             duration={

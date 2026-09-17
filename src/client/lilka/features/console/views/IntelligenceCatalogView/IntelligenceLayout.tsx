@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import {
   ConsoleBackButton,
@@ -13,15 +13,16 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
 
-type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool';
-type IntelligenceCategory = 'by-project' | 'tools' | 'agents' | 'agencies' | 'commands';
+type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
+type TypeFilter = CatalogEntityType | 'all';
 
-const INTELLIGENCE_CATEGORIES: ContextNavItem[] = [
-  { id: 'by-project', label: uiText('console.by.project.0cea9b'), icon: 'FolderOpen' },
-  { id: 'tools', label: uiText('components.custom.tools.aa3cec'), icon: 'Bolt' },
-  { id: 'agents', label: uiText('components.agents.9930c6'), icon: 'Agents' },
-  { id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' },
-  { id: 'commands', label: uiText('components.commands.0c3e00'), icon: 'Terminal' },
+const TYPE_FILTERS: Array<{ id: TypeFilter; label: string }> = [
+  { id: 'all', label: uiText('chat.all.a4114a') },
+  { id: 'custom-tool', label: uiText('components.custom.tools.aa3cec') },
+  { id: 'agent', label: uiText('components.agents.9930c6') },
+  { id: 'agency', label: uiText('components.agencies.24a882') },
+  { id: 'command', label: uiText('components.commands.0c3e00') },
+  { id: 'skill', label: 'Skills' },
 ];
 
 function typeLabel(type: CatalogEntityType): string {
@@ -32,6 +33,8 @@ function typeLabel(type: CatalogEntityType): string {
       return uiText('components.agency.0a20ba');
     case 'command':
       return uiText('components.command.b03980');
+    case 'skill':
+      return 'Skill';
     case 'custom-tool':
       return uiText('components.custom.tool.5f4a1e');
   }
@@ -47,25 +50,12 @@ function typeIcon(type: CatalogEntityType): ConsoleCatalogGridItem['icon'] {
       return 'Terminal';
     case 'custom-tool':
       return 'Bolt';
+    case 'skill':
+      return 'Sparkles';
   }
 }
 
-function categoryTitle(category: IntelligenceCategory): string {
-  switch (category) {
-    case 'agents':
-      return uiText('components.agents.9930c6');
-    case 'agencies':
-      return uiText('components.agencies.24a882');
-    case 'commands':
-      return uiText('components.commands.0c3e00');
-    case 'by-project':
-      return uiText('console.by.project.0cea9b');
-    case 'tools':
-      return uiText('components.custom.tools.aa3cec');
-  }
-}
-
-export function catalogItemKey(item: Pick<CatalogItem, 'id' | 'type' | 'projectId'>): string {
+function catalogItemKey(item: Pick<CatalogItem, 'id' | 'type' | 'projectId'>): string {
   return JSON.stringify([item.type, item.projectId, item.id]);
 }
 
@@ -82,14 +72,15 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
 }
 
 export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } = {}) {
-  const [category, setCategory] = useState<IntelligenceCategory>('by-project');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [lastSelectedId, setLastSelectedId] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
 
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery({ includeGlobal: true, includeReadOnly: true }, { staleTime: 30_000 });
 
   const projectsById = useMemo(() => {
     const map = new Map<string, { name: string; emoji: string | null }>();
@@ -184,77 +175,71 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
       }
     }
 
-    return items;
-  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds]);
-
-  const categoryFilteredItems = useMemo(() => {
-    switch (category) {
-      case 'agents':
-        return catalogItems.filter((i) => i.type === 'agent');
-      case 'agencies':
-        return catalogItems.filter((i) => i.type === 'agency');
-      case 'commands':
-        return catalogItems.filter((i) => i.type === 'command');
-      case 'by-project':
-        return catalogItems;
-      case 'tools':
-        return catalogItems.filter((i) => i.type === 'custom-tool');
+    for (const skill of skillsQuery.data ?? []) {
+      const projectId = skill.projectId ?? null;
+      const project = projectId ? projectsById.get(projectId) : null;
+      items.push({
+        id: skill.id,
+        name: skill.name,
+        description: skill.description,
+        type: 'skill',
+        projectId,
+        projectName: project?.name ?? null,
+        projectEmoji: project?.emoji ?? null,
+        editable: skill.editable,
+        sourceType: skill.sourceType,
+        fileCount: skill.fileCount,
+      });
     }
-  }, [catalogItems, category]);
 
+    return items;
+  }, [agentsQuery.data, agenciesQuery.data, projectsById, projectsQuery.data, commandsByProject, toolQueries, projectIds, skillsQuery.data]);
+
+  const typeCounts = useMemo(
+    () => ({
+      all: catalogItems.length,
+      'custom-tool': catalogItems.filter((i) => i.type === 'custom-tool').length,
+      agent: catalogItems.filter((i) => i.type === 'agent').length,
+      agency: catalogItems.filter((i) => i.type === 'agency').length,
+      command: catalogItems.filter((i) => i.type === 'command').length,
+      skill: catalogItems.filter((i) => i.type === 'skill').length,
+    }),
+    [catalogItems],
+  );
+
+  // Single "by project" grouped listing. The type filter (toolbar) narrows the
+  // items before grouping; unassigned items fall into a "No project" section.
   const projectSections = useMemo<ConsoleCatalogGridSection[]>(() => {
-    if (category !== 'by-project') return [];
+    const visibleItems = typeFilter === 'all' ? catalogItems : catalogItems.filter((item) => item.type === typeFilter);
 
     const sections = (projectsQuery.data ?? [])
-      .map((project) => {
-        const items = catalogItems.filter((item) => item.projectId === project.id).map(toGridItem);
-        return {
-          title: project.name,
-          items,
-        };
-      })
+      .map((project) => ({
+        title: project.name,
+        items: visibleItems.filter((item) => item.projectId === project.id).map(toGridItem),
+      }))
       .filter((section) => section.items.length > 0)
       .sort((a, b) => a.title.localeCompare(b.title));
 
-    const unassignedItems = catalogItems.filter((item) => !item.projectId).map(toGridItem);
+    const unassignedItems = visibleItems.filter((item) => !item.projectId).map(toGridItem);
     if (unassignedItems.length > 0) {
       sections.push({ title: uiText('console.no.project.ef1fd8'), items: unassignedItems });
     }
 
     return sections;
-  }, [catalogItems, category, projectsQuery.data]);
-
-  const categoryCounts = useMemo(
-    () =>
-      ({
-        'by-project': catalogItems.length,
-        tools: catalogItems.filter((i) => i.type === 'custom-tool').length,
-        agents: catalogItems.filter((i) => i.type === 'agent').length,
-        agencies: catalogItems.filter((i) => i.type === 'agency').length,
-        commands: catalogItems.filter((i) => i.type === 'command').length,
-      }) as Record<IntelligenceCategory, number>,
-    [catalogItems],
-  );
-
-  const categoriesWithCounts = useMemo(
-    () =>
-      INTELLIGENCE_CATEGORIES.map((c) => ({
-        ...c,
-        count: categoryCounts[c.id as IntelligenceCategory],
-      })),
-    [categoryCounts],
-  );
+  }, [catalogItems, typeFilter, projectsQuery.data]);
 
   const isLoading =
     agentsQuery.isLoading ||
     agenciesQuery.isLoading ||
     projectsQuery.isLoading ||
+    skillsQuery.isLoading ||
     commandQueries.some((q) => q?.isLoading) ||
     toolQueries.some((q) => q?.isLoading);
   const hasError =
     agentsQuery.isError ||
     agenciesQuery.isError ||
     projectsQuery.isError ||
+    skillsQuery.isError ||
     commandQueries.some((query) => query?.isError) ||
     toolQueries.some((query) => query?.isError);
 
@@ -262,9 +247,6 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     if (!selectedId) return null;
     return catalogItems.find((i) => catalogItemKey(i) === selectedId) ?? null;
   }, [catalogItems, selectedId]);
-
-  const gridItems = useMemo(() => categoryFilteredItems.map(toGridItem), [categoryFilteredItems]);
-  const title = categoryTitle(category);
 
   if (selectedItem) {
     if (readOnly) {
@@ -282,15 +264,6 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
     }
     return (
       <WorkspaceShell>
-        <ContextNav
-          items={categoriesWithCounts}
-          activeId={category}
-          onSelect={(id) => {
-            setCategory(id as IntelligenceCategory);
-            setSelectedId(null);
-          }}
-          ariaLabel={uiText('console.intelligence.categories.237912')}
-        />
         <ContentShell
           breadcrumbs={['Console', 'Intelligence', selectedItem.name]}
           title={selectedItem.name}
@@ -306,24 +279,14 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
 
   return (
     <WorkspaceShell>
-      <ContextNav
-        items={categoriesWithCounts}
-        activeId={category}
-        onSelect={(id) => {
-          setCategory(id as IntelligenceCategory);
-          setSelectedId(null);
-        }}
-        ariaLabel={uiText('console.intelligence.categories.237912')}
-      />
       <ContentShell
-        breadcrumbs={['Console', 'Intelligence', title]}
-        title={title}
+        breadcrumbs={['Console', 'Intelligence']}
+        title={uiText('console.by.project.0cea9b')}
         description={uiText('console.browse.agents.agencies.commands.and.custom.tools.each.resource.4f4153')}
         icon="Agents"
       >
         <ConsoleCatalogGrid
-          items={category === 'by-project' ? undefined : gridItems}
-          sections={category === 'by-project' ? projectSections : undefined}
+          sections={projectSections}
           isLoading={isLoading}
           errorMessage={hasError ? uiText('console.could.not.load.the.intelligence.catalog.f7c852') : null}
           emptyTitle={uiText('console.no.items.found.ea7cf0')}
@@ -337,6 +300,15 @@ export function IntelligenceLayout({ readOnly = false }: { readOnly?: boolean } 
             setSelectedId(id);
           }}
           ariaLabel={uiText('console.intelligence.catalog.032176')}
+          toolbar={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {TYPE_FILTERS.map((filter) => (
+                <Button key={filter.id} variant={typeFilter === filter.id ? 'primary' : 'ghost'} size="sm" onClick={() => setTypeFilter(filter.id)}>
+                  {filter.label} · {typeCounts[filter.id]}
+                </Button>
+              ))}
+            </div>
+          }
         />
       </ContentShell>
     </WorkspaceShell>

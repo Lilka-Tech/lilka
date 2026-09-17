@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
@@ -31,7 +32,7 @@ import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capa
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
-import { type InstructionBlock, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
+import { guideInstructionBlocks, type InstructionBlock, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 @Injectable()
@@ -49,6 +50,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly agentRepository: AgentRepository,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
+    @Optional() private readonly guideResolver?: GuideResolverService,
   ) {}
 
   async *consultAdvisorStream(params: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown> {
@@ -97,7 +99,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     this.logger.info(`Consulting advisor "${advisor.name}" (${advisor.id}) at depth ${depth} on model ${model.name}`);
 
     const prompt = this.buildPrompt(question, context);
-    const result = await this.startStream(advisor, model, prompt, userSettings, params.abortSignal, params.executionContext);
+    const result = await this.startStream(advisor, model, prompt, userSettings, params.guideContext, params.abortSignal, params.executionContext);
     const generation = yield* this.processStream(result, advisorSessionId, depth);
 
     if (generation.usage && model) {
@@ -158,12 +160,22 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     model: ModelEntity,
     prompt: string,
     userSettings: ConsultAdvisorParams['userSettings'],
+    inheritedGuideContext?: ConsultAdvisorParams['guideContext'],
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ) {
     const projectId = executionContext ? (executionContext.projectId ?? undefined) : (advisor.scopeProjectId ?? undefined);
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(advisor.id, projectId as UUID | undefined);
     const tools = await this.buildAdvisorTools(advisor, resolvedCapabilities, abortSignal, executionContext);
+    const guideContext =
+      projectId && this.guideResolver
+        ? await this.guideResolver.resolve({
+            projectId: projectId as UUID,
+            agentId: advisor.id,
+            prompt,
+            tools: resolvedCapabilities.toolPermissions.map((permission) => permission.tool?.name).filter((name): name is string => Boolean(name)),
+          })
+        : inheritedGuideContext;
 
     const { streamText, stepCountIs } = await loadAiRuntime();
     const systemInstructions = await this.buildSystemPrompt(advisor);
@@ -174,7 +186,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             source: block.source as InstructionBlock['source'],
           }))
         : [];
-    const instructionBlocks = [...skillBlocks];
+    const instructionBlocks = [...skillBlocks, ...guideInstructionBlocks(guideContext)];
 
     if (model.provider?.name === 'github-copilot-account') {
       return {
@@ -243,6 +255,8 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       subagentToolNames: [],
       projectId,
       conversationId,
+      agentId: advisor.id,
+      generationRunId: executionContext?.generationRunId ?? undefined,
       abortSignal,
     })) as ToolSet;
   }

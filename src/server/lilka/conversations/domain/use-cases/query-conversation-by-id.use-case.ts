@@ -6,6 +6,8 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationLinkedTaskService } from '../services/conversation-linked-task.service';
+import { toConversationResponse } from '../services/conversation-response.mapper';
+import { ConversationTransitionService } from '../services/conversation-transition.service';
 
 @Injectable()
 export class QueryConversationByIdUseCase {
@@ -15,6 +17,7 @@ export class QueryConversationByIdUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly conversationLinkedTaskService: ConversationLinkedTaskService,
     private readonly contextCheckpoints: ContextCheckpointService,
+    private readonly transitions: ConversationTransitionService,
   ) {}
 
   async execute(id: UUID): Promise<ConversationEntity> {
@@ -25,6 +28,8 @@ export class QueryConversationByIdUseCase {
       if (message.streamParts?.length) {
         message.streamParts = compactStreamPartsForRead(message.streamParts);
       }
+      // Surface the stable author id under the portable `authorId` name for the client.
+      (message as { authorId?: string | null }).authorId = message.actorUserId ?? null;
     }
     const resolved = await this.conversationLinkedTaskService.ensureLinkedTask(conversation);
     const contextCheckpoints = (await this.contextCheckpoints.findByOwner('conversation', id))
@@ -55,6 +60,9 @@ export class QueryConversationByIdUseCase {
 
     this.logger.info(`Conversation with id ${id} found`);
 
-    return Object.assign(resolved, { contextCheckpoints });
+    return toConversationResponse(resolved, {
+      contextCheckpoints,
+      transitions: this.transitions.list(resolved),
+    });
   }
 }

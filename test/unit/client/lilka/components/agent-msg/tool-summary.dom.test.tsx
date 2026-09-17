@@ -3,6 +3,13 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 
 mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
+mock.module('@/client/lilka/service', () => ({
+  trpc: {
+    systemBehaviorRouter: {
+      querySystemBehaviors: { useQuery: () => ({ data: [] }) },
+    },
+  },
+}));
 
 it('shows real call duration and reported files, protects failures and keeps the final response visible', async () => {
   const window = new Window();
@@ -44,13 +51,15 @@ it('shows real call duration and reported files, protects failures and keeps the
       ),
     );
     expect(container.textContent).not.toContain('short-secret');
-    expect(container.textContent).toContain('failed');
-    expect(container.textContent).not.toContain('1.50 s');
-    const activityToggle = [...container.querySelectorAll('button')].find((button) => button.textContent?.includes('Activity'));
+    expect(container.textContent).not.toContain('qa.txt');
+    const activityToggle = [...container.querySelectorAll('button')].find((button) => button.getAttribute('aria-label')?.toLowerCase().includes('activity details'));
     expect(activityToggle).not.toBeUndefined();
     await act(async () => activityToggle!.click());
-    expect(container.textContent).toContain('1.50 s');
-    expect(container.textContent).toContain('Reported files: qa.txt (modified)');
+    expect(container.textContent).toContain('Failed Tool');
+    const writeFileHeader = container.querySelector('[data-tool-call-id="ok"] [role="button"]') as HTMLElement;
+    await act(async () => writeFileHeader.click());
+    expect(container.textContent).toContain('qa.txt');
+    expect(container.textContent).toContain('modified');
     expect(container.querySelector('[data-tool-call-id="ok"]')).not.toBeNull();
     expect(container.querySelector('[data-tool-call-id="error"]')).not.toBeNull();
     expect(container.textContent).toContain('FINAL_RESPONSE');

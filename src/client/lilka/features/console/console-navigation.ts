@@ -6,7 +6,6 @@ export type ConsoleCategoryId = 'intelligence' | 'capabilities' | 'integrations'
 export type ConsoleSectionId =
   | 'catalog'
   | 'knowledge'
-  | 'skills'
   | 'plugins'
   | 'mcp'
   | 'acp'
@@ -47,10 +46,7 @@ export const CONSOLE_CATEGORIES: readonly ConsoleCategoryDefinition[] = [
     id: 'capabilities',
     label: uiText('components.capabilities.a4a9d4'),
     icon: 'Sparkles',
-    sections: [
-      { id: 'skills', label: 'Skills', icon: 'Sparkles', owner: 'runtime' },
-      { id: 'plugins', label: 'Plugins', icon: 'Box', owner: 'runtime' },
-    ],
+    sections: [{ id: 'plugins', label: 'Plugins', icon: 'Box', owner: 'runtime' }],
   },
   {
     id: 'integrations',
@@ -113,7 +109,7 @@ export function legacyConsolePath(nav: string | null): string {
     knowledge: consolePath('intelligence', 'knowledge'),
     memory: personalSettingsPath('memory'),
     memories: personalSettingsPath('memory'),
-    skills: consolePath('capabilities', 'skills'),
+    skills: consolePath('intelligence', 'catalog'),
     plugins: consolePath('capabilities', 'plugins'),
     mcp: consolePath('integrations', 'mcp'),
     acp: consolePath('integrations', 'acp'),
@@ -127,5 +123,6 @@ export function legacyConsolePath(nav: string | null): string {
 export function retiredConsoleDestination(path: string): string {
   if (/^\/console\/intelligence\/memor(?:y|ies)(?:[/?#]|$)/.test(path)) return personalSettingsPath('memory');
   if (/^\/console\/intelligence\/behaviors(?:[/?#]|$)/.test(path)) return '/projects';
+  if (/^\/console\/capabilities\/skills(?:[/?#]|$)/.test(path)) return consolePath('intelligence', 'catalog');
   return path;
 }

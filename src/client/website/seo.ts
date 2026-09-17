@@ -118,7 +118,7 @@ function setLink(rel: string, href: string) {
 }
 
 function setStructuredData(data?: PageSeo['structuredData']) {
-  const existing = document.getElementById(STRUCTURED_DATA_ID);
+  const existing = document.getElementById(STRUCTURED_DATA_ID) as HTMLScriptElement | null;
   if (!data) {
     existing?.remove();
     return;

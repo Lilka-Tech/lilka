@@ -37,6 +37,33 @@ describe('AgencyRouter', () => {
     expect(result).toEqual(mockResult);
   });
 
+  it('hides behavior-owned agencies from queryAgencies', async () => {
+    const agencies = [
+      { id: '1', name: 'User Agency', behaviorKey: null },
+      { id: '2', name: 'Conversation Titles', behaviorKey: 'conversation-title' },
+    ] as any[];
+    const router = buildRouter({
+      queryAgencies: { execute: async () => agencies },
+    });
+
+    const result = await router.queryAgencies();
+    expect(result.map((a) => a.id)).toEqual(['1']);
+  });
+
+  it('hides behavior-owned agencies from queryAgenciesByIds', async () => {
+    const agencies = [
+      { id: '1', name: 'User Agency', behaviorKey: null },
+      { id: '2', name: 'Self Improvement', behaviorKey: 'self-improvement' },
+      { id: '3', name: 'Memory Extraction', behaviorKey: 'memory-extraction' },
+    ] as any[];
+    const router = buildRouter({
+      queryAgenciesByIds: { execute: async () => agencies },
+    });
+
+    const result = await router.queryAgenciesByIds({ ids: ['1', '2', '3'] } as any);
+    expect(result.map((a) => a.id)).toEqual(['1']);
+  });
+
   it('delegates createAgency to use-case', async () => {
     const input = { name: 'New', description: 'desc', outputPath: '/out' };
     const router = buildRouter({

@@ -102,7 +102,10 @@ export class AgencyRouter {
   async queryAgenciesByIds(@Input() data: QueryAgenciesByIdsInput): Promise<AgencyEntity[]> {
     this.logger.info(`Querying ${data.ids.length} agencies by ids`);
 
-    return await this.queryAgenciesByIdsUseCase.execute(data.ids);
+    const agencies = await this.queryAgenciesByIdsUseCase.execute(data.ids);
+
+    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
+    return agencies.filter((agency) => !agency.behaviorKey);
   }
 
   @Mutation({

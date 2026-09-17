@@ -62,12 +62,25 @@ export function useSideChats(parentConversationId: string | null): UseSideChatsR
       setActiveTabId(null);
       return;
     }
+    // While the side-children query is still loading, keep the current tab set.
+    // Resetting to [] here would briefly wipe tabs and hide them from the target
+    // picker before the list resolves.
+    if (query.isLoading && children.length === 0) return;
+
     const existingIds = new Set<string>(children.map((child) => String(child.id)));
     const stored = readStoredSideChatTabs()[parentConversationId] ?? [];
     const restored = stored.filter((id) => existingIds.has(id));
-    setOpenTabIds(restored);
-    setActiveTabId((current) => (current && restored.includes(current) ? current : (restored[0] ?? null)));
-  }, [parentConversationId, children]);
+    setOpenTabIds((current) => {
+      // Keep in-session tabs that were just opened/created but are not yet present
+      // in the children query (create invalidates asynchronously).
+      const inFlight = current.filter((id) => !existingIds.has(id));
+      return [...new Set([...restored, ...inFlight])];
+    });
+    setActiveTabId((current) => {
+      if (current && (restored.includes(current) || !existingIds.has(current))) return current;
+      return restored[0] ?? null;
+    });
+  }, [parentConversationId, children, query.isLoading]);
 
   const createMutation = trpc.conversationRouter.createSideChat.useMutation();
 
@@ -75,13 +88,17 @@ export function useSideChats(parentConversationId: string | null): UseSideChatsR
     if (!parentConversationId) return null;
     const created = await createMutation.mutateAsync({ parentConversationId: parentConversationId as UUID });
     const childId = created.id;
+    // Prime the per-conversation cache so the pane mounts instantly (no extra
+    // round-trip): the user should be able to start typing immediately.
+    utils.conversationRouter.queryConversationById.setData({ id: childId as UUID }, created);
     setOpenTabIds((prev) => {
       const next = prev.includes(childId) ? prev : [...prev, childId];
       persistTabs(parentConversationId, next);
       return next;
     });
     setActiveTabId(childId);
-    await utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: parentConversationId as UUID });
+    // Refresh the side-children list in the background; the tab is already open.
+    void utils.conversationRouter.querySideChildren.invalidate({ parentConversationId: parentConversationId as UUID });
     if (created.projectId) projectSyncOrchestrator.markDirtyAndSchedule(created.projectId);
     return childId;
   }, [parentConversationId, createMutation, persistTabs, utils]);

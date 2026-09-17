@@ -75,6 +75,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     prompt: ParsedUserPrompt[],
     actorUserId?: UUID | null,
     generationRunId?: string,
+    authorName?: string | null,
   ): Promise<MessageEntity> {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
@@ -83,6 +84,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       this.messageRepo.save({
         role: MessageRole.USER,
         actorUserId: actorUserId ?? null,
+        authorName: authorName ?? null,
         generationRunId: generationRunId ?? null,
         content: prompt,
         input: this.stringifyPrompt(prompt),
@@ -134,13 +136,20 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return message;
   }
 
-  async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity> {
+  async createUserTaskMessage(
+    taskId: UUID,
+    stepId: UUID | null,
+    prompt: ParsedUserPrompt[],
+    actorUserId?: UUID | null,
+    authorName?: string | null,
+  ): Promise<MessageEntity> {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
     const result = await this.saveTaskMessage(taskId, {
       role: MessageRole.USER,
       actorUserId: actorUserId ?? null,
+      authorName: authorName ?? null,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       taskId,
@@ -246,53 +255,6 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     const superseded = result.affected ?? 0;
     this.logger.info(`Superseded conversation messages after revision: ${JSON.stringify({ conversationId: message.conversationId, superseded })}`);
     return superseded;
-  }
-
-  async cloneContextHistoryInto(sourceConversationId: UUID, targetConversationId: UUID): Promise<number> {
-    this.logger.info(`Cloning context history: ${JSON.stringify({ sourceConversationId, targetConversationId })}`);
-
-    const source = await this.messageRepo.find({
-      where: { conversationId: sourceConversationId, contextExcluded: false },
-      order: { createdAt: 'ASC' },
-    });
-
-    if (source.length === 0) {
-      this.logger.info(`No messages to clone from ${sourceConversationId}`);
-      return 0;
-    }
-
-    // Detach identity/lineage so clones are independent rows owned by the child
-    // conversation. Preserve the content the agent actually uses as context
-    // (role/content/parts/usage). Re-space createdAt monotonically from the first
-    // source message so ordering is deterministic even when several source rows
-    // share an identical timestamp (the query already yields insertion order).
-    const baseTime = source[0]?.createdAt?.getTime() ?? Date.now();
-    const clones = source.map((message, index) =>
-      this.messageRepo.create({
-        role: message.role,
-        actorUserId: message.actorUserId ?? null,
-        content: message.content,
-        streamParts: message.streamParts ?? null,
-        usage: message.usage ?? null,
-        finishReason: message.finishReason ?? null,
-        providerMetadata: message.providerMetadata ?? null,
-        input: message.input ?? null,
-        output: message.output ?? null,
-        contextExcluded: false,
-        conversationId: targetConversationId,
-        conversation: { id: targetConversationId },
-        createdAt: new Date(baseTime + index),
-        firstPartAt: message.firstPartAt ?? null,
-        completedAt: message.completedAt ?? null,
-        persistedAt: new Date(),
-        lifecycleStatus: 'completed',
-      }),
-    );
-
-    await runSerializedRepositoryWrite(this.messageRepo, () => this.messageRepo.save(clones));
-
-    this.logger.info(`Cloned ${clones.length} messages into ${targetConversationId}`);
-    return clones.length;
   }
 
   async markMessagesExcludedFromContext(ids: UUID[], reason: string): Promise<void> {

@@ -81,6 +81,7 @@ const config = defineConfig({
         target: lilkaServer,
         changeOrigin: true,
       },
+      '/api/chat-attachments': { target: lilkaServer, changeOrigin: true },
       '/api/audio-prompts': {
         target: lilkaServer,
         changeOrigin: true,

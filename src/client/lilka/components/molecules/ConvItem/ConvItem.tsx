@@ -12,6 +12,8 @@ export interface ConvItemProps {
   kind: ConvItemKind;
   /** Highlights the row as the currently open conversation. */
   active?: boolean;
+  generating?: boolean;
+  unread?: boolean;
   /** De-emphasize rows that look like placeholders. */
   muted?: boolean;
   /** Branch name when the conversation runs in a managed worktree; shows a Git icon. */
@@ -24,12 +26,13 @@ export interface ConvItemProps {
  * Renders the conversation title and, when the conversation runs in a managed
  * worktree, a leading Git-branch icon with the branch name in the tooltip.
  */
-export function ConvItem({ id, title, active = false, muted = false, worktreeBranch = null, onClick }: ConvItemProps) {
+export function ConvItem({ id, title, active = false, generating = false, unread = false, muted = false, worktreeBranch = null, onClick }: ConvItemProps) {
   const safeTitle = title.trim() || uiText('components.untitled.conversation.2c1f01');
   const inWorktree = Boolean(worktreeBranch);
   const worktreeLabel = inWorktree ? `worktree: ${worktreeBranch}` : '';
   const stateLabel = active ? uiText('components.current.conversation.7eaae3') : '';
-  const ariaLabel = `${safeTitle}${inWorktree ? `, ${worktreeLabel}` : ''}${stateLabel}`;
+  const activityLabel = generating ? uiText('chat.generatingReply') : unread ? uiText('chat.unreadReply') : '';
+  const ariaLabel = `${safeTitle}${inWorktree ? `, ${worktreeLabel}` : ''}${stateLabel}${activityLabel ? `, ${activityLabel}` : ''}`;
 
   return (
     <button
@@ -60,19 +63,22 @@ export function ConvItem({ id, title, active = false, muted = false, worktreeBra
     >
       {inWorktree ? <Icon name="Branch" size="sm" aria-hidden style={{ flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
       <span
+        className="lk-conv-item__title"
         style={{
           flex: 1,
           minWidth: 0,
           fontSize: 12,
-          fontWeight: active ? 600 : 500,
+          fontWeight: active || unread ? 600 : 500,
           fontStyle: muted && !active ? 'italic' : 'normal',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
         }}
       >
         {safeTitle}
       </span>
+      {activityLabel && (
+        <span className="lk-conversation-status" data-generating={generating} data-unread={!generating && unread} title={activityLabel} aria-hidden="true">
+          <span className="lk-conversation-status__dot" aria-hidden />
+        </span>
+      )}
     </button>
   );
 }

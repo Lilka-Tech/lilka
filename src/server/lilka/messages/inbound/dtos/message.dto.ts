@@ -72,6 +72,10 @@ export const ConversationStreamInputSchema = z
     context: WorkspaceContextSchema.optional(),
     attachments: z.array(ConversationStreamAttachmentSchema).max(10).optional(),
     warmSessionId: UuidSchema.optional(),
+    /** When set, supersede this user message and everything after it before
+     * generating — the client's "edit user message" resends an edited prompt
+     * and truncates the later (agent) messages from context. */
+    editFromMessageId: UuidSchema.optional(),
     /** Set by the desktop from the authenticated Lilka account, then persisted as local active identity. */
     accountUserId: UuidSchema.optional(),
   })

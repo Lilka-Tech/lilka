@@ -13,6 +13,7 @@ import { ConversationEntity } from './domain/entities/conversation.entity';
 import { ConversationRepository } from './domain/repositories/conversation.repository';
 import { ConversationLinkedTaskService } from './domain/services/conversation-linked-task.service';
 import { ConversationTargetScopeService } from './domain/services/conversation-target-scope.service';
+import { ConversationTransitionService } from './domain/services/conversation-transition.service';
 import { CreateConversationUseCase } from './domain/use-cases/create-conversation.use-case';
 import { CreateSideChatUseCase } from './domain/use-cases/create-side-chat.use-case';
 import { DeleteConversationUseCase } from './domain/use-cases/delete-conversation.use-case';
@@ -22,7 +23,9 @@ import { UpdateConversationUseCase } from './domain/use-cases/update-conversatio
 import { ConversationRouter } from './inbound/routers/conversation.router';
 import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.repository.adapter';
 import { ConversationAcpOptionsMigrationSeed } from './outbound/seed/conversation-acp-options-migration.seed';
+import { ConversationTransitionLogMigrationSeed } from './outbound/seed/conversation-transition-log-migration.seed';
 import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conversation-memory-extraction-migration.seed';
+import { ConversationParentMigrationSeed } from './outbound/seed/conversation-parent-migration.seed';
 
 @Module({
   imports: [
@@ -38,6 +41,7 @@ import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conve
     { provide: ConversationRepository, useClass: ConversationRepositoryAdapter },
     ConversationLinkedTaskService,
     ConversationTargetScopeService,
+    ConversationTransitionService,
     QueryConversationsUseCase,
     QueryConversationByIdUseCase,
     CreateConversationUseCase,
@@ -46,6 +50,8 @@ import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conve
     DeleteConversationUseCase,
     ConversationMemoryExtractionMigrationSeed,
     ConversationAcpOptionsMigrationSeed,
+    ConversationParentMigrationSeed,
+    ConversationTransitionLogMigrationSeed,
   ],
   exports: [
     ConversationTargetScopeService,

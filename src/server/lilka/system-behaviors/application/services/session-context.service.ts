@@ -26,8 +26,13 @@ export class SessionContextService {
     const cwd = input.payload.cwd?.trim() ?? null;
     const existing = await this.conversations.findOne({
       where: { id: input.conversationId as never },
-      select: { sessionContext: true, sessionContextCwd: true },
+      select: { sessionContext: true, sessionContextCwd: true, parentConversationId: true },
     });
+    // Side chats carry parent context injected at creation time. Never re-resolve
+    // or overwrite it from AGENTS.md/session-context hooks; return it verbatim.
+    if (existing?.parentConversationId) {
+      return existing.sessionContext?.trim() ?? null;
+    }
     const cached = existing?.sessionContext?.trim();
     const cwdMatches = !cwd || !existing?.sessionContextCwd || existing.sessionContextCwd === cwd;
     if (!input.isFirstMessage && cached && cwdMatches) {

@@ -2,12 +2,14 @@ import type { CSSProperties, ReactNode, Ref } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal';
+export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal' | 'sidechats';
 
 export function ReviewPanelViewToggle({
   view,
   onViewChange,
   showChangesOption = true,
+  showSideChatsOption = false,
+  onSideChatsClick,
   filesToolbarContent,
   filesToolbarSlotRef,
   onNavigateToFilesRoot,
@@ -16,6 +18,8 @@ export function ReviewPanelViewToggle({
   view: ReviewAuxiliaryView;
   onViewChange: (view: ReviewAuxiliaryView) => void;
   showChangesOption?: boolean;
+  showSideChatsOption?: boolean;
+  onSideChatsClick?: () => void;
   filesToolbarContent?: ReactNode;
   filesToolbarSlotRef?: Ref<HTMLDivElement>;
   onNavigateToFilesRoot?: () => void;
@@ -27,7 +31,7 @@ export function ReviewPanelViewToggle({
       onViewChange('files');
       return;
     }
-    if (view === 'terminal') {
+    if (view === 'terminal' || view === 'sidechats') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('changes');
@@ -38,7 +42,7 @@ export function ReviewPanelViewToggle({
       onNavigateToFilesRoot?.();
       return;
     }
-    if (view === 'terminal') {
+    if (view === 'terminal' || view === 'sidechats') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('files');
@@ -46,6 +50,11 @@ export function ReviewPanelViewToggle({
 
   const handleTerminalClick = () => {
     if (view !== 'terminal') onViewChange('terminal');
+  };
+
+  const handleSideChatsClick = () => {
+    onSideChatsClick?.();
+    if (view !== 'sidechats') onViewChange('sidechats');
   };
 
   return (
@@ -75,7 +84,7 @@ export function ReviewPanelViewToggle({
           <button
             type="button"
             className="lk-btn lk-ghost"
-            style={modeButtonStyle(view === 'terminal', false)}
+            style={modeButtonStyle(view === 'terminal', showSideChatsOption)}
             onClick={handleTerminalClick}
             aria-pressed={view === 'terminal'}
             aria-label="Terminal"
@@ -83,12 +92,25 @@ export function ReviewPanelViewToggle({
           >
             <Icon name="Terminal" size="sm" />
           </button>
+          {showSideChatsOption ? (
+            <button
+              type="button"
+              className="lk-btn lk-ghost"
+              style={modeButtonStyle(view === 'sidechats', false)}
+              onClick={handleSideChatsClick}
+              aria-pressed={view === 'sidechats'}
+              aria-label={uiText('sideChats.title')}
+              title={uiText('sideChats.title')}
+            >
+              <Icon name="Chat" size="sm" />
+            </button>
+          ) : null}
         </div>
-        <div style={filesGroupStyle(expandToFill)}>
+        <div style={filesGroupStyle(expandToFill && view === 'files')}>
           <button
             type="button"
             className="lk-btn lk-ghost"
-            style={modeButtonStyle(view === 'files', true)}
+            style={modeButtonStyle(view === 'files', view === 'files')}
             onClick={handleFilesClick}
             aria-pressed={view === 'files'}
             aria-label={uiText('components.files.be74c5')}
@@ -130,10 +152,11 @@ const viewToggleRowStyle: CSSProperties = {
 const groupShellStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  height: 22,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 3,
-  overflow: 'hidden',
+  gap: 2,
+  height: 28,
+  border: 0,
+  borderRadius: 6,
+  overflow: 'visible',
   boxSizing: 'border-box',
   flexShrink: 0,
 };
@@ -154,26 +177,25 @@ function filesGroupStyle(expandToFill: boolean): CSSProperties {
 
 const filesToolbarSlotStyle: CSSProperties = {
   display: 'flex',
-  alignItems: 'stretch',
-  gap: 0,
+  alignItems: 'center',
+  gap: 4,
   minWidth: 0,
   flex: 1,
-  height: 22,
+  height: 28,
   padding: 0,
   boxSizing: 'border-box',
 };
 
-function modeButtonStyle(active: boolean, showDivider: boolean): CSSProperties {
+function modeButtonStyle(active: boolean, _showDivider: boolean): CSSProperties {
   return {
     width: 28,
-    height: 22,
+    height: 28,
     minWidth: 28,
-    minHeight: 22,
+    minHeight: 28,
     padding: 0,
     border: 'none',
-    borderRight: showDivider ? '1px solid var(--lk-border)' : 'none',
     boxShadow: 'none',
-    borderRadius: 0,
+    borderRadius: 6,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',

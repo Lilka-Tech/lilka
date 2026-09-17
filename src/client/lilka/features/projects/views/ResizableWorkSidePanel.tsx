@@ -8,6 +8,16 @@ export function ResizableWorkSidePanel({ children, resizeAriaLabel, storageKey }
   const [resizing, setResizing] = useState(false);
   const dragStart = useRef<{ x: number; width: number } | null>(null);
 
+  // Publish the live panel width so the fixed titlebar can dock its actions over
+  // the panel (Zed-style). Cleared on unmount so the collapsed layout falls back
+  // to the CSS default (and the actions dock via data-work-right-panel="false").
+  useEffect(() => {
+    document.body.style.setProperty('--lk-right-sidebar-w', `${width}px`);
+    return () => {
+      document.body.style.removeProperty('--lk-right-sidebar-w');
+    };
+  }, [width]);
+
   useEffect(() => {
     if (!resizing) return;
     const handleMove = (event: PointerEvent) => {

@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
+import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -15,14 +16,26 @@ const GITHUB_PR_SIGNAL_PATTERNS = [/pull_request/i, /pull request/i, /create_pr/
 
 @Injectable()
 export class AgentCapabilityResolverService {
-  constructor(private readonly agentRepository: AgentRepository) {}
+  constructor(
+    private readonly agentRepository: AgentRepository,
+    @Inject(SkillValidatorService) private readonly skillValidator: Pick<SkillValidatorService, 'isInvalid'> = { isInvalid: () => false },
+  ) {}
 
   async resolve(agentId: UUID, projectId?: UUID): Promise<ResolvedAgentCapabilities> {
     const agent = await this.agentRepository.findAgentById(agentId);
     if (projectId !== undefined) assertAgentProjectScope(agent, projectId);
     const toolPermissions = agent.toolCallPermissions ?? [];
 
-    const skills = toolPermissions.filter((p) => p.kind === ToolCallPermissionKind.SKILL && p.skill).map((p) => p.skill as SkillWithFiles);
+    const effectiveProjectId = projectId ?? agent.scopeProjectId ?? undefined;
+    const skills = toolPermissions
+      .filter(
+        (permission) =>
+          permission.kind === ToolCallPermissionKind.SKILL &&
+          permission.skill &&
+          !this.skillValidator.isInvalid(permission.skill as SkillWithFiles) &&
+          (!permission.skill.originProjectId || permission.skill.originProjectId === effectiveProjectId),
+      )
+      .map((permission) => permission.skill as SkillWithFiles);
 
     return { toolPermissions, skills };
   }

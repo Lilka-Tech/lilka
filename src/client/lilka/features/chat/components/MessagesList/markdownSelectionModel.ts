@@ -16,9 +16,18 @@
 
 export type MessageCommentAnchor = { startChar: number; endChar: number };
 
+/** Decorative UI inside a selection root that must not participate in source mapping. */
+export const MESSAGE_SELECTION_CHROME_SELECTOR =
+  '[data-message-selection-chrome], [data-message-selection-stick], [data-diff-selection-ui="stick"]';
+
+export function isMessageSelectionChrome(element: Element | null | undefined): boolean {
+  return Boolean(element?.closest(MESSAGE_SELECTION_CHROME_SELECTOR));
+}
+
 export type PinnedMessageComment = {
   id: string;
   anchor: MessageCommentAnchor;
+  segmentKey: string;
   selectedText: string;
   comment: string;
 };
@@ -65,16 +74,62 @@ export function anchorsEqual(a: MessageCommentAnchor, b: MessageCommentAnchor): 
  * Returns null when the node is not inside the diff/markdown root, or when the
  * rendered text cannot be located in the source.
  */
+function normalizeNewlines(value: string): string {
+  return value.replace(/\r\n/g, '\n');
+}
+
+function isPlainTextSurface(source: string, rendered: string): boolean {
+  return normalizeNewlines(source) === normalizeNewlines(rendered);
+}
+
 export function resolveMarkdownPoint(node: Node, offset: number, source: string, root: HTMLElement | null, align: 'start' | 'end' = 'start'): number | null {
   if (!root) return null;
   const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
   if (!element || !root.contains(element)) return null;
+  if (isMessageSelectionChrome(element)) return null;
 
   const renderedOffset = renderedOffsetOfPoint(root, node, offset);
   if (renderedOffset === null) return null;
 
   const rendered = collectRenderedText(root);
+  if (isPlainTextSurface(source, rendered)) {
+    return clampChar(source, renderedOffset);
+  }
   return mapRenderedToSource(source, rendered, renderedOffset, align);
+}
+
+function caretPointAt(doc: Document, x: number, y: number): { node: Node; offset: number } | null {
+  const caretApi = doc as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  const position = caretApi.caretPositionFromPoint?.(x, y);
+  if (position) return { node: position.offsetNode, offset: position.offset };
+  const range = caretApi.caretRangeFromPoint?.(x, y);
+  if (range) return { node: range.startContainer, offset: range.startOffset };
+  return null;
+}
+
+/** Resolves a viewport point to a source offset, nudging when the pointer sits on selection chrome. */
+export function resolveSourcePointFromPointer(
+  x: number,
+  y: number,
+  source: string,
+  root: HTMLElement,
+  align: 'start' | 'end',
+): number | null {
+  const doc = root.ownerDocument;
+  if (!doc) return null;
+  const yOffsets = [0, -8, 8, -16, 16, -24, 24, -32, 32, -48, 48];
+  for (const dy of yOffsets) {
+    for (const dx of [0, -6, 6]) {
+      const point = caretPointAt(doc, x + dx, y + dy);
+      if (!point) continue;
+      const resolved = resolveMarkdownPoint(point.node, point.offset, source, root, align);
+      if (resolved !== null) return resolved;
+    }
+  }
+  return null;
 }
 
 /**
@@ -103,8 +158,11 @@ function renderedOffsetOfPoint(root: HTMLElement, node: Node, offset: number): n
   let total = 0;
   let current = walker.nextNode();
   while (current) {
-    if (current === node) return total + clampInt(offset, 0, current.textContent?.length ?? 0);
-    total += current.textContent?.length ?? 0;
+    const parent = current.parentElement;
+    if (!isMessageSelectionChrome(parent)) {
+      if (current === node) return total + clampInt(offset, 0, current.textContent?.length ?? 0);
+      total += current.textContent?.length ?? 0;
+    }
     current = walker.nextNode();
   }
   return null;
@@ -132,7 +190,8 @@ function renderedTextBefore(root: HTMLElement, doc: Document, boundary: Node | n
       // No boundary: include the whole container subtree, stop once we leave it.
       if (!container.contains(current)) break;
     }
-    total += current.textContent?.length ?? 0;
+    const parent = current.parentElement;
+    if (!isMessageSelectionChrome(parent)) total += current.textContent?.length ?? 0;
     current = walker.nextNode();
   }
   return total;
@@ -155,7 +214,7 @@ export function collectRenderedText(root: HTMLElement): string {
   let text = '';
   let current = walker.nextNode();
   while (current) {
-    text += current.textContent ?? '';
+    if (!isMessageSelectionChrome(current.parentElement)) text += current.textContent ?? '';
     current = walker.nextNode();
   }
   return text;

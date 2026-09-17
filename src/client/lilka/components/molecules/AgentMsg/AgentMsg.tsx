@@ -1,11 +1,26 @@
-import { createContext, memo, type ReactNode, useContext, useId, useMemo, useState } from 'react';
+import {
+  createContext,
+  memo,
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type PointerEvent,
+  type ReactNode,
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
+import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
@@ -14,16 +29,16 @@ import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
+import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
-  countExecutionActions,
   ExecutionDisclosureContext,
   ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
   ExecutionPresentation,
   partDisclosureId,
-  partitionExecutionParts,
+  segmentExecutionParts,
   ToolPresentationSecretsContext,
   useExecutionDisclosure,
 } from './ExecutionPresentation';
@@ -39,8 +54,27 @@ export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
  * function that wraps the response body given its markdown source; when null,
  * commenting is disabled (e.g. streaming responses or non-conversation contexts).
  */
-export type ResponseCommentWrapper = (args: { source: string; children: ReactNode }) => ReactNode;
+export type ResponseCommentWrapper = (args: { source: string; children: ReactNode; segmentKey?: string }) => ReactNode;
 export const MessageCommentContext = createContext<ResponseCommentWrapper | null>(null);
+
+/** Registers a selectable segment inside the message-level selection layer. */
+function CommentSelectableContent({
+  source,
+  segmentKey,
+  enabled = true,
+  children,
+}: {
+  source: string;
+  segmentKey?: string;
+  enabled?: boolean;
+  children: ReactNode;
+}) {
+  const segmentWrapper = useContext(MessageCommentContext);
+  if (!segmentWrapper || !enabled || !source.trim()) return children;
+  return <>{segmentWrapper({ source, children, segmentKey })}</>;
+}
+/** Persisted AI activity summary for the current message, shown in the Activity header (agent mode). */
+export const ActivitySummaryContext = createContext<string | null>(null);
 
 export interface AgentMsgProps {
   /** Display name (header bold). */
@@ -57,6 +91,8 @@ export interface AgentMsgProps {
   parts?: AgentMsgPart[];
   /** Optional handoff banner text (e.g. "Scout passou contexto para Quant"). */
   handoff?: string;
+  /** Persisted AI-generated summary of the activity block, shown in the Activity header. */
+  activitySummary?: string | null;
   /** Footer monospace metrics. */
   usage?: {
     inputTokens?: number;
@@ -86,7 +122,6 @@ export interface AgentMsgProps {
   awaitingUserPrompt?: boolean;
   awaitingToolCallId?: string;
   progress?: ConversationProgress;
-  projectId?: string | null;
 }
 
 /**
@@ -104,6 +139,7 @@ export const AgentMsg = memo(function AgentMsg({
   tools = [],
   parts,
   handoff,
+  activitySummary,
   usage,
   duration,
   generationMetrics,
@@ -117,7 +153,6 @@ export const AgentMsg = memo(function AgentMsg({
   awaitingUserPrompt = false,
   awaitingToolCallId,
   progress,
-  projectId,
 }: AgentMsgProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
@@ -148,25 +183,29 @@ export const AgentMsg = memo(function AgentMsg({
   );
   const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean, activityDisclosureKey?: string) =>
     groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
-      <AgentPartGroups
-        parts={selected}
-        compact={compact}
-        markdownComponents={markdownComponents}
-        isStreaming={streaming}
-        awaitingUserPrompt={awaitingUserPrompt}
-        tools={tools}
-        activityDisclosureKey={activityDisclosureKey}
-      />
+      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+        <AgentPartGroups
+          parts={selected}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={streaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+          activityDisclosureKey={activityDisclosureKey}
+        />
+      </ActivitySummaryContext.Provider>
     ) : (
-      <OrderedParts
-        parts={selected}
-        compact={compact}
-        markdownComponents={markdownComponents}
-        isStreaming={streaming}
-        awaitingUserPrompt={awaitingUserPrompt}
-        tools={tools}
-        activityDisclosureKey={activityDisclosureKey}
-      />
+      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+        <OrderedParts
+          parts={selected}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={streaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+          activityDisclosureKey={activityDisclosureKey}
+        />
+      </ActivitySummaryContext.Provider>
     );
   const content = (
     <>
@@ -174,14 +213,9 @@ export const AgentMsg = memo(function AgentMsg({
         <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
           <ExecutionDisclosureKeysContext.Provider value={disclosureKeys}>
             <ExecutionPresentation
-              projectId={projectId}
-              executionKey={executionKey}
-              status={executionStatus}
-              duration={duration}
               error={executionError}
               parts={renderParts}
               streaming={isStreaming}
-              awaitingUserPrompt={awaitingUserPrompt}
               renderParts={(selected, streaming) => renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)}
             />
           </ExecutionDisclosureKeysContext.Provider>
@@ -211,7 +245,7 @@ export const AgentMsg = memo(function AgentMsg({
         </div>
       )}
 
-      <GenerationMetricsView telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
+      <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
     </>
   );
 
@@ -314,30 +348,38 @@ function OrderedParts({
 }) {
   const disclosureKeys = useContext(ExecutionDisclosureKeysContext);
   const inheritedDisclosureKey = useContext(ExecutionDisclosureContext);
-  const { activityParts, foregroundParts } = partitionExecutionParts(parts);
+  const segments = segmentExecutionParts(parts);
   const { phase, toolName } = deriveStreamingPhase(disclosureKeys ? [...disclosureKeys.keys()] : parts, tools ?? [], awaitingUserPrompt);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
-      {activityParts.length > 0 && (
-        <ExecutionDisclosureContext.Provider value={activityDisclosureKey}>
-          <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
-            <ExecutionActivityDropdown parts={activityParts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />
-          </ExecutionDisclosureDefaultContext.Provider>
-        </ExecutionDisclosureContext.Provider>
-      )}
-      {foregroundParts.map((part, index) => (
-        <ExecutionDisclosureContext.Provider
-          key={partDisclosureId(part, index)}
-          value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partDisclosureId(part, index)}` : undefined)}
-        >
-          <PartView
-            part={part}
-            compact={compact}
-            markdownComponents={markdownComponents}
-            isStreaming={isStreaming && index === foregroundParts.length - 1 && part.type === 'text'}
-          />
-        </ExecutionDisclosureContext.Provider>
-      ))}
+      {segments.map((segment) => {
+        if (segment.kind === 'activity') {
+          const segmentDisclosureKey = activityDisclosureKey ? `${activityDisclosureKey}:${segment.startIndex}` : undefined;
+          return (
+            <ExecutionDisclosureContext.Provider key={`activity-${segment.startIndex}`} value={segmentDisclosureKey}>
+              <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
+                <ExecutionActivityDropdown parts={segment.parts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />
+              </ExecutionDisclosureDefaultContext.Provider>
+            </ExecutionDisclosureContext.Provider>
+          );
+        }
+        const part = segment.part;
+        const partKey = partDisclosureId(part, segment.index);
+        return (
+          <ExecutionDisclosureContext.Provider
+            key={partKey}
+            value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partKey}` : undefined)}
+          >
+            <PartView
+              part={part}
+              segmentKey={partKey}
+              compact={compact}
+              markdownComponents={markdownComponents}
+              isStreaming={isStreaming && segment.index === parts.length - 1 && part.type === 'text'}
+            />
+          </ExecutionDisclosureContext.Provider>
+        );
+      })}
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
   );
@@ -428,39 +470,51 @@ function ExecutionActivityDropdown({
 }) {
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure(isStreaming);
-  const toolCount = countExecutionActions(parts);
-  const reasoningCount = parts.filter((part) => part.type === 'reasoning').length;
-  const summaryParts = [
-    toolCount > 0 ? uiText('components.tools.count.8a1f2b', { value0: toolCount }) : null,
-    reasoningCount > 0 ? uiText('components.reasoning.count.9b3c4d', { value0: reasoningCount }) : null,
-  ].filter(Boolean);
+  const [hovered, setHovered] = useState(false);
+  // The key this activity dropdown was given; child parts get their own derived
+  // keys so each tool/reasoning toggles independently (not with the whole group).
+  const activityKey = useContext(ExecutionDisclosureContext);
+  const progress = useContext(ConversationProgressContext);
+  const projectId = progress?.projectId ?? null;
+  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, { staleTime: 60_000 });
+  const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
+  const mode = behavior?.prompts?.mode === 'fixed' ? 'fixed' : 'agent';
+  // The header always shows a short activity summary — never a phase phrase, so a
+  // raw tool name/command can never leak into it. Source: the persisted AI
+  // summary (agent mode, when available), otherwise the configured "activity
+  // summary" preset (or its default).
+  const summaryPresets = resolveStreamingStatusPhrases(
+    'generating',
+    behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
+  );
+  const persistedSummary = useContext(ActivitySummaryContext);
+  const phrase = ((mode === 'agent' ? persistedSummary?.trim() : '') || summaryPresets[0]) ?? uiText('components.activity.c1076f');
   return (
-    <div
-      style={{
-        border: '1px solid var(--lk-border)',
-        borderRadius: 6,
-        background: 'var(--lk-bg-2)',
-        overflow: 'hidden',
-      }}
-    >
+    <div style={{ minWidth: 0 }}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
         style={{
-          width: '100%',
+          // Plain, box-less trigger that reads like a caption in the text flow —
+          // no background or border. Only the text color lifts slightly on hover.
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          maxWidth: '100%',
           border: 0,
           background: 'transparent',
-          color: 'var(--lk-fg-2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 8px',
+          color: hovered || open ? 'var(--lk-fg-2)' : 'var(--lk-fg-3)',
+          padding: 0,
           textAlign: 'left',
           cursor: 'pointer',
           fontFamily: 'var(--lk-ff)',
-          fontSize: 11,
-          fontWeight: 600,
-          minHeight: 44,
+          fontSize: 12,
+          fontWeight: 500,
+          transition: 'color 0.12s',
         }}
         aria-expanded={open}
         aria-controls={detailsId}
@@ -468,34 +522,40 @@ function ExecutionActivityDropdown({
           value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
         })}
       >
-        <Icon name="Sparkles" size="sm" />
-        <span>{uiText('components.activity.c1076f')}</span>
-        {summaryParts.length > 0 && <span style={{ color: 'var(--lk-fg-3)', fontWeight: 400 }}>· {summaryParts.join(' · ')}</span>}
-        <span style={{ flex: 1 }} />
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
+        <span style={{ flex: '0 1 auto', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{phrase}</span>
+        <Icon name="Chev" size="sm" style={{ ...toolCallChevronStyle(open), flexShrink: 0, pointerEvents: 'none' }} />
       </button>
       {open && (
         <div
           id={detailsId}
+          data-activity-dropdown-content=""
           style={{
-            borderTop: '1px solid var(--lk-border)',
-            padding: 8,
+            marginTop: 6,
             display: 'flex',
             flexDirection: 'column',
-            gap: 'var(--lk-chat-activity-gap, 8px)',
+            gap: 'var(--lk-chat-activity-gap, 10px)',
             minWidth: 0,
           }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
         >
-          {parts.map((part, index) => (
-            <PartView
-              key={partDisclosureId(part, index)}
-              part={part}
-              compact={compact}
-              markdownComponents={markdownComponents}
-              embedded
-              isStreaming={isStreaming && index === parts.length - 1}
-            />
-          ))}
+          {parts.map((part, index) => {
+            const partKey = activityKey ? `${activityKey}:${partDisclosureId(part, index)}` : undefined;
+            return (
+              <ExecutionDisclosureContext.Provider key={partDisclosureId(part, index)} value={partKey}>
+                <ExecutionDisclosureDefaultContext.Provider value={false}>
+                  <PartView
+                    part={part}
+                    segmentKey={partDisclosureId(part, index)}
+                    compact={compact}
+                    markdownComponents={markdownComponents}
+                    embedded
+                    isStreaming={isStreaming && index === parts.length - 1}
+                  />
+                </ExecutionDisclosureDefaultContext.Provider>
+              </ExecutionDisclosureContext.Provider>
+            );
+          })}
         </div>
       )}
     </div>
@@ -504,19 +564,21 @@ function ExecutionActivityDropdown({
 
 function PartView({
   part,
+  segmentKey,
   compact,
   markdownComponents,
   isStreaming,
   embedded = false,
 }: {
   part: AgentMsgPart;
+  segmentKey: string;
   compact: boolean;
   markdownComponents: Components;
   isStreaming?: boolean;
   embedded?: boolean;
 }) {
-  if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} embedded={embedded} />;
-  if (part.type === 'activity') return <ActivityPart activity={part.activity} />;
+  if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} segmentKey={segmentKey} embedded={embedded} />;
+  if (part.type === 'activity') return <ActivityPart activity={part.activity} segmentKey={segmentKey} />;
   if (part.type === 'acp-user-prompt') {
     if (part.resolved) {
       const labels = {
@@ -547,11 +609,19 @@ function PartView({
     }
     return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
   }
-  if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} embedded={embedded} />;
-  return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />;
+  if (part.type === 'reasoning') return <ReasoningPart text={part.text} segmentKey={segmentKey} isActive={part.isActive} embedded={embedded} />;
+  return (
+    <ResponsePart
+      text={part.text}
+      segmentKey={segmentKey === 'text:0' ? undefined : segmentKey}
+      compact={compact}
+      markdownComponents={markdownComponents}
+      isStreaming={isStreaming}
+    />
+  );
 }
 
-function ActivityPart({ activity }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity'] }) {
+function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity']; segmentKey: string }) {
   const statusLabel =
     activity.status === 'running'
       ? uiText('components.in.progress.83fcae')
@@ -571,15 +641,19 @@ function ActivityPart({ activity }: { activity: Extract<AgentMsgPart, { type: 'a
         <span>{uiText('components.context.compression.22aec2')}</span>
         <span style={{ color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontWeight: 400 }}>· {statusLabel}</span>
       </div>
-      <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
+      <CommentSelectableContent source={detail} segmentKey={`${segmentKey}:detail`}>
+        <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
+      </CommentSelectableContent>
       {activity.status === 'done' && activity.summary && (
         <details style={{ marginTop: 8 }}>
           <summary style={{ cursor: 'pointer', color: 'var(--lk-fg-2)', fontWeight: 600 }}>
             {activity.fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
           </summary>
-          <pre style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)', font: 'inherit' }}>
-            {activity.summary}
-          </pre>
+          <CommentSelectableContent source={activity.summary} segmentKey={`${segmentKey}:summary`}>
+            <pre style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)', font: 'inherit' }}>
+              {activity.summary}
+            </pre>
+          </CommentSelectableContent>
         </details>
       )}
     </div>
@@ -602,16 +676,17 @@ const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }:
 
 function ResponsePart({
   text,
+  segmentKey,
   compact,
   markdownComponents,
   isStreaming,
 }: {
   text: string;
+  segmentKey?: string;
   compact: boolean;
   markdownComponents: Components;
   isStreaming?: boolean;
 }) {
-  const commentWrapper = useContext(MessageCommentContext);
   const displayText = stripInlineReasoningTags(text).trim();
   const [completedText, activeLine] = useMemo(() => (isStreaming ? splitAtLastNewline(displayText) : [displayText, '']), [displayText, isStreaming]);
   if (!displayText) {
@@ -643,12 +718,135 @@ function ResponsePart({
       )}
     </div>
   );
-  // Commenting is only offered on finalized responses (wrapper is null while streaming).
-  if (!commentWrapper || isStreaming) return body;
-  return <>{commentWrapper({ source: displayText, children: body })}</>;
+  return (
+    <CommentSelectableContent source={displayText} segmentKey={segmentKey} enabled={!isStreaming}>
+      {body}
+    </CommentSelectableContent>
+  );
 }
 
-function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: AgentMsgToolCall; embedded?: boolean }) {
+function titleCaseToolWord(value: string): string {
+  return value
+    .replace(/[_\-/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+/**
+ * Human-friendly label for a tool call shown inside the Activity summary.
+ * Prefers a clean verb (e.g. "Run Shell", "Read", "Fetch") over the raw tool
+ * identifier — which for shell tools is the whole command. Falls back to a
+ * generic "Agent Tool" for opaque ACP tools. Full details remain available in
+ * the conversation's activity view.
+ */
+function isShellToolCall(toolCall: AgentMsgToolCall): boolean {
+  const rawName = toolCall.name.trim();
+  const kind = (toolCall.acpKind ?? '').trim().toLowerCase();
+  return kind === 'execute' || kind === 'command' || kind === 'shell' || rawName === 'shell' || rawName === 'run_terminal_cmd' || rawName === 'bash';
+}
+
+function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
+  const base = uiText('components.tool.call.caption.8e3f1a', { name: friendlyToolName(toolCall) });
+  return failure ? `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}` : base;
+}
+
+const toolCallHeaderLabelStyle: CSSProperties = {
+  fontStyle: 'italic',
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+  // Italic glyphs overhang the layout box on the right; keep the chevron clear.
+  paddingRight: 2,
+};
+
+function toolCallChevronStyle(open: boolean): CSSProperties {
+  return {
+    flexShrink: 0,
+    marginLeft: 1,
+    opacity: 0.55,
+    transform: open ? 'rotate(180deg)' : 'none',
+    transition: 'transform 0.12s',
+  };
+}
+
+function friendlyToolName(toolCall: AgentMsgToolCall): string {
+  const rawName = toolCall.name.trim();
+  const kind = (toolCall.acpKind ?? '').trim().toLowerCase();
+  const looksLikeCommand = /[\s/]/.test(rawName) && (rawName.includes('&&') || rawName.includes('|') || rawName.split(/\s+/).length > 1);
+
+  if (isShellToolCall(toolCall)) {
+    return uiText('components.tool.run.shell.4a1b2c');
+  }
+  if (kind && kind !== 'other') return titleCaseToolWord(kind);
+  // MCP-style "server/tool" → the tool segment.
+  if (rawName.includes('/') && !looksLikeCommand) {
+    const segment = rawName.split('/').pop() ?? rawName;
+    return titleCaseToolWord(segment);
+  }
+  // A short, identifier-like name is safe to title-case; a long command string
+  // is not a name — show a generic tool label instead.
+  if (/^[A-Za-z][\w\s]*:\s+\S/.test(rawName) && !isShellToolCall(toolCall)) return rawName;
+  if (rawName && !looksLikeCommand && rawName.length <= 40) return titleCaseToolWord(rawName);
+  return uiText('components.tool.agent.tool.5c6d7e');
+}
+
+function ToolCallDetailRail() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        width: 1,
+        marginLeft: 7,
+        background: 'color-mix(in srgb, var(--lk-border) 88%, transparent)',
+        borderRadius: 1,
+        flexShrink: 0,
+        alignSelf: 'stretch',
+      }}
+    />
+  );
+}
+
+function ToolCallDetailPayloads({
+  detailsId,
+  toolCall,
+  hasInput,
+  segmentKey,
+  style,
+}: {
+  detailsId: string;
+  toolCall: AgentMsgToolCall;
+  hasInput: boolean;
+  segmentKey: string;
+  style?: CSSProperties;
+}) {
+  const inputSource = toolCall.input ?? '';
+  const outputSource = toolCall.out ?? '';
+  return (
+    <div id={detailsId} style={{ display: 'flex', gap: 8, minWidth: 0, ...style }}>
+      <ToolCallDetailRail />
+      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {hasInput ? (
+          <CommentSelectableContent source={inputSource} segmentKey={`${segmentKey}:input`}>
+            <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} floatingLabel />
+          </CommentSelectableContent>
+        ) : (
+          <AcpToolMetadata toolCall={toolCall} segmentKey={segmentKey} />
+        )}
+        {toolCall.out ? (
+          <CommentSelectableContent source={outputSource} segmentKey={`${segmentKey}:output`}>
+            <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} floatingLabel />
+          </CommentSelectableContent>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMsgToolCall; segmentKey: string; embedded?: boolean }) {
+  const disclosureKey = useContext(ExecutionDisclosureContext);
+  const [open, setOpen] = usePresentationDisclosure(disclosureKey, false);
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
   const toolCall = useMemo(() => {
     const secrets = [...inheritedSecrets, ...collectPresentationSecrets(rawToolCall.input)];
@@ -661,270 +859,128 @@ function ToolCallPart({ toolCall: rawToolCall, embedded = false }: { toolCall: A
     };
   }, [rawToolCall, inheritedSecrets]);
   const detailsId = useId();
-  const [open, setOpen] = useExecutionDisclosure();
   const [htmlOpen, setHtmlOpen] = useState(false);
-  const durationMs = toolCall.startedAt && toolCall.completedAt ? Date.parse(toolCall.completedAt) - Date.parse(toolCall.startedAt) : undefined;
-  const durationLabel =
-    durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0
-      ? `${(durationMs / 1000).toFixed(2)} s`
-      : uiText('components.time.unavailable.3a9201');
   const failure = describeToolFailure(toolCall);
-  const status = describeToolStatus(toolCall, failure);
-  const toolName = toolCall.name.trim() || uiText('components.tool.5918c9');
-  const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
+  const caption = toolCallCaption(toolCall, failure);
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
-  const metadata = useMemo(() => {
-    let input: Record<string, unknown> = {};
-    let output: Record<string, unknown> = {};
-    try {
-      input = JSON.parse(toolCall.input) ?? {};
-    } catch {}
-    try {
-      output = JSON.parse(toolCall.out ?? '{}') ?? {};
-    } catch {}
-    const target = [input.path, input.filePath, input.file, input.url, input.command].find((value) => typeof value === 'string');
-    const files = Array.isArray(output.files)
-      ? output.files.flatMap((file) =>
-          typeof file === 'string'
-            ? [file]
-            : file && typeof file === 'object' && typeof file.path === 'string'
-              ? [`${file.path}${typeof file.change === 'string' ? ` (${file.change})` : ''}`]
-              : [],
-        )
-      : [];
-    return { target: typeof target === 'string' ? target : undefined, files };
-  }, [toolCall.input, toolCall.out]);
-  if (embedded) {
-    return (
-      <div
-        style={{
-          border: `1px solid ${failure ? 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))' : 'var(--lk-border)'}`,
-          background: failure ? 'var(--lk-err-soft)' : 'var(--lk-panel)',
-          borderRadius: 6,
-          fontFamily: 'var(--lk-ff-mono)',
-          fontSize: 11,
-          overflow: 'hidden',
-        }}
-        data-tool-call-id={toolCall.id}
-      >
-        <div
-          style={{
-            color: 'var(--lk-fg-2)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            padding: '6px 8px',
-            minHeight: 32,
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, minWidth: 0, color: tone, flex: '1 1 auto' }}>
-            <Icon name={failure ? 'Flag' : 'Tool'} size="sm" />
-            <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolName}>
-              {toolName}
-            </b>
-          </span>
-          <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
-        </div>
-        <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
-          <span title={uiText('components.interval.between.the.recorded.start.and.completion.events.of.d2fc0b')}>{durationLabel}</span>
-          {toolCall.id && (
-            <span title={toolCall.id}>
-              {uiText('components.call.3d035d')} {toolCall.id.slice(0, 8)}
-            </span>
-          )}
-        </div>
-        {metadata.target && (
-          <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-            {uiText('components.target.3b2028')} {metadata.target.slice(0, 180)}
-            {metadata.target.length > 180 ? '…' : ''}
-          </div>
-        )}
-        {metadata.files.length > 0 && (
-          <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-            {uiText('components.reported.files.2c73b6')} {metadata.files.slice(0, 2).join(', ')}
-            {metadata.files.length > 2 ? uiText('components.and.more.4e774f', { value0: metadata.files.length - 2 }) : ''}
-          </div>
-        )}
-        <div style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          {failure && <ToolRecoveryPanel failure={failure} />}
-          {metadata.files.length > 0 && (
-            <section aria-label={uiText('components.files.involved.072d6f')}>
-              <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
-              <ul>
-                {metadata.files.slice(0, 20).map((file) => (
-                  <li key={file} style={{ overflowWrap: 'anywhere' }}>
-                    {file}
-                  </li>
-                ))}
-              </ul>
-              {metadata.files.length > 20 && <span>{uiText('components.limited.to.20.files.see.the.available.output.4c581a')}</span>}
-            </section>
-          )}
-          {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
-        </div>
-      </div>
-    );
-  }
+  const headerPointerStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressHeaderToggleRef = useRef(false);
+  const toggleToolCallOpen = () => setOpen(!open);
+  const handleToolCallHeaderPointerDown = (event: PointerEvent<HTMLElement>) => {
+    headerPointerStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const handleToolCallCaptionMouseUp = (event: MouseEvent<HTMLElement>) => {
+    const nativeSelection = window.getSelection();
+    if (nativeSelection && !nativeSelection.isCollapsed && nativeSelection.containsNode(event.currentTarget, true)) {
+      suppressHeaderToggleRef.current = true;
+      return;
+    }
+    const start = headerPointerStart.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) {
+      suppressHeaderToggleRef.current = true;
+    }
+  };
+  const handleToolCallHeaderClick = (event: MouseEvent<HTMLElement>) => {
+    const start = headerPointerStart.current;
+    headerPointerStart.current = null;
+    if (suppressHeaderToggleRef.current) {
+      suppressHeaderToggleRef.current = false;
+      return;
+    }
+    if (event.currentTarget.querySelector('[data-message-active-selection]')) return;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
+    toggleToolCallOpen();
+  };
+  const handleToolCallHeaderKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    toggleToolCallOpen();
+  };
   return (
-    <div
-      style={{
-        border: `1px solid ${failure ? 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))' : 'var(--lk-border)'}`,
-        background: failure ? 'var(--lk-err-soft)' : 'var(--lk-bg-2)',
-        borderRadius: 6,
-        fontFamily: 'var(--lk-ff-mono)',
-        fontSize: 11,
-        overflow: 'hidden',
-      }}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
+    <div style={{ minWidth: 0 }} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        aria-label={uiText('components.details.for.tool.18d80c', {
+          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+          value1: caption,
+        })}
+        onPointerDown={handleToolCallHeaderPointerDown}
+        onClick={handleToolCallHeaderClick}
+        onKeyDown={handleToolCallHeaderKeyDown}
         style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 6,
+          maxWidth: '100%',
           width: '100%',
           border: 0,
           background: 'transparent',
-          color: 'var(--lk-fg-2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 8px',
+          padding: 0,
+          margin: 0,
           textAlign: 'left',
           cursor: 'pointer',
-          fontFamily: 'inherit',
-          fontSize: 11,
-          minHeight: 44,
+          fontFamily: 'var(--lk-ff)',
+          fontSize: 12,
+          color: 'var(--lk-fg-2)',
         }}
-        aria-expanded={open}
-        aria-controls={detailsId}
-        data-tool-error={Boolean(failure)}
-        data-tool-call-id={toolCall.id}
-        aria-label={uiText('components.details.for.tool.18d80c', {
-          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
-          value1: toolName,
-        })}
       >
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            minWidth: 0,
-            color: tone,
-            flex: '1 1 auto',
-          }}
-        >
-          <Icon name={failure ? 'Flag' : 'Tool'} size="sm" />
-          <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolName}>
-            {toolName}
-          </b>
-        </span>
-        <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
-      </button>
-      <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
-        <span title={uiText('components.interval.between.the.recorded.start.and.completion.events.of.d2fc0b')}>{durationLabel}</span>
-        {toolCall.id && (
-          <span title={toolCall.id}>
-            {uiText('components.call.3d035d')} {toolCall.id.slice(0, 8)}
-          </span>
-        )}
-      </div>
-      {metadata.target && (
-        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          {uiText('components.target.3b2028')} {metadata.target.slice(0, 180)}
-          {metadata.target.length > 180 ? '…' : ''}
-        </div>
-      )}
-      {metadata.files.length > 0 && (
-        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          {uiText('components.reported.files.2c73b6')} {metadata.files.slice(0, 2).join(', ')}
-          {metadata.files.length > 2 ? uiText('components.and.more.4e774f', { value0: metadata.files.length - 2 }) : ''}
-        </div>
-      )}
-      {open && htmlRender && (
-        <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} style={{ borderTop: '1px solid var(--lk-border)' }}>
-          <summary
-            style={{
-              padding: '6px 8px',
-              fontSize: 11,
-              color: 'var(--lk-fg-3)',
-              cursor: 'pointer',
-              fontFamily: 'var(--lk-ff)',
-              userSelect: 'none',
-            }}
+        <CommentSelectableContent source={caption} segmentKey={`${segmentKey}:header`}>
+          <span
+            style={{ ...toolCallHeaderLabelStyle, flex: 1, minWidth: 0, userSelect: 'text', cursor: 'text', color: 'inherit', fontSize: 'inherit' }}
+            title={toolCall.name}
+            onMouseUp={handleToolCallCaptionMouseUp}
           >
-            HTML Preview
-          </summary>
-          {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
-        </details>
-      )}
-      {open && (
-        <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          {failure && <ToolRecoveryPanel failure={failure} />}
-          {metadata.files.length > 0 && (
-            <section aria-label={uiText('components.files.involved.072d6f')}>
-              <strong>{uiText('components.files.involved.as.reported.by.the.tool.12b520')}</strong>
-              <ul>
-                {metadata.files.slice(0, 20).map((file) => (
-                  <li key={file} style={{ overflowWrap: 'anywhere' }}>
-                    {file}
-                  </li>
-                ))}
-              </ul>
-              {metadata.files.length > 20 && <span>{uiText('components.limited.to.20.files.see.the.available.output.4c581a')}</span>}
-            </section>
-          )}
-          {hasInput ? <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-          {toolCall.out && <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} />}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
-  return (
-    <div
-      style={{
-        border: '1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border))',
-        background: 'var(--lk-panel)',
-        borderRadius: 6,
-        padding: 8,
-        color: 'var(--lk-fg-2)',
-        fontFamily: 'var(--lk-ff)',
-        fontSize: 11.5,
-        lineHeight: 1.45,
-        minWidth: 0,
-      }}
-      role="status"
-    >
-      <div style={{ color: 'var(--lk-fg)', fontWeight: 650, marginBottom: 4 }}>{uiText('components.the.tool.failed.30bb17')}</div>
-      <div style={{ overflowWrap: 'anywhere' }}>{failure.what}</div>
-      <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{failure.why}</div>
-      <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        <button type="button" className="lk-btn lk-sm" onClick={() => navigateWorkspace('/logs')} style={{ minHeight: 44 }}>
-          <Icon name="File" size="sm" /> {uiText('components.open.logs.338dca')}
-        </button>
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => navigateWorkspace('/agents')} style={{ minHeight: 44 }}>
-          <Icon name="Settings" size="sm" /> {uiText('components.open.settings.a6fc79')}
-        </button>
+            {caption}
+          </span>
+        </CommentSelectableContent>
+        <Icon name="Chev" size="sm" style={{ ...toolCallChevronStyle(open), flexShrink: 0, pointerEvents: 'none' }} />
       </div>
-      <div style={{ marginTop: 6, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>{failure.next}</div>
+      {open && (
+        <>
+          {htmlRender && (
+            <details
+              open={htmlOpen}
+              onToggle={(event) => setHtmlOpen(event.currentTarget.open)}
+              style={{ marginTop: 6, marginLeft: 16, color: 'var(--lk-fg-3)', fontSize: 11 }}
+            >
+              <summary style={{ cursor: 'pointer', fontFamily: 'var(--lk-ff)', userSelect: 'none' }}>HTML Preview</summary>
+              {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
+            </details>
+          )}
+          <ToolCallDetailPayloads detailsId={detailsId} toolCall={toolCall} hasInput={hasInput} segmentKey={segmentKey} style={{ marginTop: 6 }} />
+        </>
+      )}
     </div>
   );
 }
 
 function hasMeaningfulToolPayload(value: string): boolean {
   const normalized = value.trim();
-  return normalized !== '' && normalized !== '{}' && normalized !== 'null' && normalized !== 'undefined';
+  if (normalized === '' || normalized === '{}' || normalized === 'null' || normalized === 'undefined') return false;
+  try {
+    const parsed = JSON.parse(normalized) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const keys = Object.keys(parsed);
+      if (keys.length === 1 && keys[0] === '_toolName') return false;
+    }
+  } catch {
+    // Non-JSON payloads are shown as-is.
+  }
+  return true;
 }
 
-function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
+function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall; segmentKey: string }) {
   const [mcpServer, mcpTool] = toolCall.name.includes('/') ? toolCall.name.split('/', 2) : [null, toolCall.name];
+  const source = mcpServer
+    ? `MCP ${mcpServer} · ${mcpTool}${toolCall.acpKind ? `\nACP type: ${toolCall.acpKind}` : ''}`
+    : `Tool: ${toolCall.name}${toolCall.acpKind ? `\nACP type: ${toolCall.acpKind}` : ''}`;
   return (
-    <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45 }}>
+    <CommentSelectableContent source={source} segmentKey={`${segmentKey}:meta`}>
+    <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45, userSelect: 'text' }}>
       {mcpServer ? (
         <div>
           MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> {uiText('components.tool.788048')} <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
@@ -941,91 +997,33 @@ function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
       ) : null}
       <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
     </div>
+    </CommentSelectableContent>
   );
 }
 
-function ReasoningPart({ text, isActive, embedded = false }: { text: string; isActive?: boolean; embedded?: boolean }) {
-  const detailsId = useId();
-  const [open, setOpen] = useExecutionDisclosure();
-  if (embedded) {
-    return (
-      <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-panel)', overflow: 'hidden' }}>
+function ReasoningPart({ text, segmentKey, isActive }: { text: string; segmentKey: string; isActive?: boolean; embedded?: boolean }) {
+  const displayText = text || uiText('components.no.reasoning.details.632ad2');
+  return (
+    <div style={{ minWidth: 0 }}>
+      <CommentSelectableContent source={displayText} segmentKey={segmentKey}>
         <div
           style={{
-            padding: '6px 8px',
-            fontSize: 11,
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            fontSize: 12,
+            lineHeight: 1.55,
+            fontStyle: 'italic',
             color: 'var(--lk-fg-3)',
-            fontWeight: 600,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
+            userSelect: 'text',
+            cursor: 'text',
           }}
+          dir="auto"
+          aria-live={isActive ? 'polite' : undefined}
         >
-          <Icon name="Sparkles" size="sm" />
-          {uiText('components.reasoning.b25905')}
-          {isActive ? uiText('components.in.progress.83fcae') : ''}
+          {displayText}
         </div>
-        <pre
-          style={{
-            margin: 0,
-            padding: 8,
-            maxHeight: 220,
-            overflowY: 'auto',
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-            fontSize: 11,
-            color: 'var(--lk-fg-2)',
-          }}
-          dir="auto"
-          aria-live={isActive ? 'polite' : undefined}
-        >
-          {text || uiText('components.no.reasoning.details.632ad2')}
-        </pre>
-      </div>
-    );
-  }
-  return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg-2)' }}>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="lk-btn lk-ghost lk-sm"
-        style={{ width: '100%', justifyContent: 'flex-start', fontSize: 11, color: 'var(--lk-fg-3)', minHeight: 44 }}
-        aria-expanded={open}
-        aria-controls={detailsId}
-        aria-label={uiText('components.reasoning.block.b2406d', {
-          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
-          value1: isActive ? uiText('components.in.progress.83fcae') : '',
-        })}
-      >
-        <Icon name="Sparkles" size="sm" />
-
-        {uiText('components.reasoning.b25905')}
-        {isActive ? uiText('components.in.progress.83fcae') : ''}
-        <span style={{ flex: 1 }} />
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s' }} />
-      </button>
-      {open && (
-        <pre
-          id={detailsId}
-          style={{
-            margin: 0,
-            padding: 8,
-            maxHeight: 220,
-            overflowY: 'auto',
-            whiteSpace: 'pre-wrap',
-            overflowWrap: 'anywhere',
-            wordBreak: 'break-word',
-            fontSize: 11,
-            color: 'var(--lk-fg-2)',
-          }}
-          dir="auto"
-          aria-live={isActive ? 'polite' : undefined}
-        >
-          {text || uiText('components.no.reasoning.details.632ad2')}
-        </pre>
-      )}
+      </CommentSelectableContent>
     </div>
   );
 }
@@ -1060,15 +1058,6 @@ interface ToolFailure {
   next: string;
 }
 
-function describeToolStatus(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
-  if (toolCall.awaitingConfirmation) return uiText('components.awaiting.confirmation.d1ce0a');
-  if (failure) return failure.label;
-  if (toolCall.status === 'done') return uiText('components.completed.8fb556');
-  if (toolCall.status === 'running') return uiText('components.running.c0947f');
-  if (toolCall.out) return uiText('components.completed.8fb556');
-  return uiText('components.running.c0947f');
-}
-
 function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
   const message = toolCall.errorMessage ?? extractStructuredToolErrorMessage(toolCall.out);
   if (toolCall.status !== 'error' && toolCall.status !== 'denied' && !message) return null;
@@ -1094,11 +1083,6 @@ function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
     why,
     next: uiText('components.next.step.check.the.full.log.adjust.the.agent.5ec820'),
   };
-}
-
-function navigateWorkspace(path: string): void {
-  if (typeof window === 'undefined') return;
-  window.location.assign(path);
 }
 
 /** Renders ordered agent parts (text, reasoning, tool calls) without the full bubble chrome. */

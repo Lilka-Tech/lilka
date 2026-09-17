@@ -1,7 +1,11 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource, type EntityManager } from 'typeorm';
+import { DataSource, type EntityManager, type Repository } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
+import { normalizeResourceName, resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
+import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract';
@@ -10,9 +14,11 @@ import { SkillFileEntity } from '../entities/skill-file.entity';
 import type { SkillWithFiles } from '../repositories/skill.repository';
 import type { SkillCreateData, SkillUpdateData } from '../types/skill.types';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
+import { skillStorageKey } from './skill-storage-root';
 
 @Injectable()
 export class SkillMutationService {
+  private static readonly pendingClones = new Map<string, Promise<SkillWithFiles>>();
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly filesystem: SkillFilesystemContract,
@@ -38,7 +44,12 @@ export class SkillMutationService {
           return result;
         }
         return await this.filesystem.changeSkillDirectory(
-          { previousName: previous?.name, reuseIdentical: !previous, nextName: next?.name, files: next?.files ?? [] },
+          {
+            previousName: previous ? skillStorageKey(previous) : undefined,
+            reuseIdentical: !previous,
+            nextName: next ? skillStorageKey(next) : undefined,
+            files: next?.files ?? [],
+          },
           async () => {
             await runner.commitTransaction();
             return result;
@@ -57,7 +68,12 @@ export class SkillMutationService {
     return this.change(null, async (manager) => {
       const name = data.name.trim();
       if (name.length < 3) throw new BadRequestException('Nome precisa ter pelo menos 3 caracteres');
-      if (await manager.exists(SkillEntity, { where: { name } })) throw new BadRequestException('Já existe uma skill com este nome');
+      const projectId = data.projectId ?? data.originProjectId ?? null;
+      await this.assertUniqueName(manager, projectId, name);
+      if (data.bindToAgentId && !projectId) throw new BadRequestException('A project-owned skill is required when binding during creation');
+      const agent = data.bindToAgentId ? await manager.findOneBy(AgentEntity, { id: data.bindToAgentId as UUID }) : null;
+      if (data.bindToAgentId && (!agent || agent.scopeProjectId !== projectId))
+        throw new BadRequestException('The target agent must belong to the skill project');
       const skill = await manager.save(
         SkillEntity,
         manager.create(SkillEntity, {
@@ -66,8 +82,11 @@ export class SkillMutationService {
           promptTemplate: data.content ?? data.promptTemplate ?? `# ${name}\n\n${data.description}\n`,
           groupId: data.groupId,
           installationOrigin: data.installationOrigin ?? 'local',
-          originProjectId: data.originProjectId ?? null,
+          originProjectId: projectId,
           originCapabilityId: data.originCapabilityId ?? null,
+          clonedFromSkillId: data.clonedFromSkillId ?? null,
+          clonedFromVersion: data.clonedFromVersion ?? null,
+          clonedAt: data.clonedAt ?? null,
         }),
       );
       const files = new Map<string, string>([
@@ -79,6 +98,17 @@ export class SkillMutationService {
         SkillFilePathPolicy.assertSkillFilePath(path);
         await manager.save(SkillFileEntity, manager.create(SkillFileEntity, { path, content, skill: { id: skill.id } }));
       }
+      this.assertValidPackage([...files].map(([path, content]) => ({ path, content })));
+      if (agent) {
+        await manager.save(
+          ToolCallPermissionEntity,
+          manager.create(ToolCallPermissionEntity, {
+            agentId: agent.id,
+            kind: ToolCallPermissionKind.SKILL,
+            skillId: skill.id as UUID,
+          }),
+        );
+      }
       const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
       return { result: next, next };
     });
@@ -89,8 +119,7 @@ export class SkillMutationService {
       if (!previous) return { result: null, next: null };
       const name = data.name?.trim() ?? previous.name;
       if (name.length < 3) throw new BadRequestException('Nome precisa ter pelo menos 3 caracteres');
-      const collision = await manager.findOne(SkillEntity, { where: { name } });
-      if (collision && collision.id !== data.id) throw new BadRequestException('Já existe uma skill com este nome');
+      await this.assertUniqueName(manager, previous.originProjectId ?? null, name, data.id);
       const fields = { ...data, name };
       delete (fields as Partial<SkillUpdateData>).id;
       await manager.update(SkillEntity, data.id, fields);
@@ -102,7 +131,7 @@ export class SkillMutationService {
         } catch {
           /* User-authored non-JSON content remains untouched. */
         }
-        if (value && value.name === previous.name)
+        if (value)
           await manager.update(SkillFileEntity, manifest.id, {
             content: JSON.stringify({ ...value, name, ...(data.description !== undefined ? { description: data.description } : {}) }, null, 2),
           });
@@ -110,6 +139,87 @@ export class SkillMutationService {
       const next = (await manager.findOneOrFail(SkillEntity, { where: { id: data.id }, relations: ['files', 'group'] })) as SkillWithFiles;
       return { result: next, next };
     });
+  }
+
+  /** Migration-only rename for historical rows that shared the same physical directory. */
+  async migrateConflictingName(id: string, name: string): Promise<SkillWithFiles | null> {
+    return serializeDataSourceWrite(this.dataSource, async () => {
+      const runner = this.dataSource.createQueryRunner();
+      await runner.connect();
+      await runner.startTransaction();
+      try {
+        const previous = (await runner.manager.findOne(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles | null;
+        if (!previous) return null;
+        await this.assertUniqueName(runner.manager, previous.originProjectId ?? null, name, id);
+        await runner.manager.update(SkillEntity, id, { name });
+        const manifest = previous.files.find((file) => file.path === 'manifest.json');
+        if (manifest) {
+          try {
+            const value = JSON.parse(manifest.content) as Record<string, unknown>;
+            await runner.manager.update(SkillFileEntity, manifest.id, { content: JSON.stringify({ ...value, name }, null, 2) });
+          } catch {
+            // Preserve malformed user-authored manifests; validation keeps the package non-executable.
+          }
+        }
+        const next = (await runner.manager.findOneOrFail(SkillEntity, { where: { id }, relations: ['files', 'group'] })) as SkillWithFiles;
+        return this.filesystem.changeSkillDirectory({ reuseIdentical: true, nextName: skillStorageKey(next), files: next.files }, async () => {
+          await runner.commitTransaction();
+          return next;
+        });
+      } catch (error) {
+        if (runner.isTransactionActive) await runner.rollbackTransaction();
+        throw error;
+      } finally {
+        await runner.release();
+      }
+    });
+  }
+
+  validatePortablePackage(files: Array<{ path: string; content: string }>): void {
+    this.assertValidPackage(files);
+  }
+
+  async withSnapshotFilesystem<T>(
+    changes: Array<{ previousName?: string; nextName: string; files: Array<{ path: string; content: string }> }>,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const apply = (index: number): Promise<T> => {
+      if (index >= changes.length) return work();
+      const change = changes[index];
+      return this.filesystem.changeSkillDirectory(
+        { previousName: change.previousName, nextName: change.nextName, reuseIdentical: !change.previousName, files: change.files },
+        () => apply(index + 1),
+      );
+    };
+    return apply(0);
+  }
+
+  async applySnapshotRecord(input: {
+    skillRepository: Repository<SkillEntity>;
+    fileRepository: Repository<SkillFileEntity>;
+    existing: SkillEntity | null;
+    projectId: string;
+    name: string;
+    description: string;
+    files: Array<{ path: string; content: string }>;
+    clonedFrom?: { sourceSkillId: string; version?: string | null; clonedAt?: string | null } | null;
+  }): Promise<SkillWithFiles> {
+    this.assertValidPackage(input.files);
+    const skill = await input.skillRepository.save(
+      input.skillRepository.create({
+        ...(input.existing ?? {}),
+        name: input.name,
+        description: input.description,
+        originProjectId: input.projectId,
+        installationOrigin: 'local',
+        clonedFromSkillId: input.clonedFrom?.sourceSkillId ?? input.existing?.clonedFromSkillId ?? null,
+        clonedFromVersion: input.clonedFrom?.version ?? input.existing?.clonedFromVersion ?? null,
+        clonedAt: input.clonedFrom?.clonedAt ? new Date(input.clonedFrom.clonedAt) : (input.existing?.clonedAt ?? null),
+      }),
+    );
+    if (input.existing) await input.fileRepository.delete({ skill: { id: skill.id } });
+    await input.fileRepository.save(input.files.map((file) => input.fileRepository.create({ ...file, skill })));
+    return (await input.skillRepository.findOneOrFail({ where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
   }
 
   async importFiles(input: {
@@ -212,7 +322,86 @@ export class SkillMutationService {
           manager.create(SkillFileEntity, { ...(file ? { id: file.id } : {}), path, content: input.content ?? file?.content ?? '', skill: { id: skillId } }),
         );
       const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skillId }, relations: ['files', 'group'] })) as SkillWithFiles;
+      this.assertValidPackage(
+        next.files.map(({ path: filePath, content }) => ({ path: filePath, content })),
+        { allowMissingSkillMarkdown: Boolean(input.remove) },
+      );
       return { result, next };
     });
+  }
+
+  async cloneToProject(input: { sourceSkillId: string; targetProjectId: string; requestedName?: string }): Promise<SkillWithFiles> {
+    const key = `${input.targetProjectId}:${input.sourceSkillId}`;
+    const pending = SkillMutationService.pendingClones.get(key);
+    if (pending) return pending;
+    const operation = this.cloneOnce(input).finally(() => SkillMutationService.pendingClones.delete(key));
+    SkillMutationService.pendingClones.set(key, operation);
+    return operation;
+  }
+
+  private async cloneOnce(input: { sourceSkillId: string; targetProjectId: string; requestedName?: string }): Promise<SkillWithFiles> {
+    return this.change(null, async (manager) => {
+      const existing = (await manager.findOne(SkillEntity, {
+        where: { originProjectId: input.targetProjectId, clonedFromSkillId: input.sourceSkillId },
+        relations: ['files', 'group'],
+      })) as SkillWithFiles | null;
+      if (existing) return { result: existing, next: existing };
+      const source = (await manager.findOne(SkillEntity, { where: { id: input.sourceSkillId }, relations: ['files', 'group'] })) as SkillWithFiles | null;
+      if (!source) throw new NotFoundException('Source skill not found');
+      this.assertValidPackage(source.files.map(({ path, content }) => ({ path, content })));
+      const targetSkills = await manager.findBy(SkillEntity, { originProjectId: input.targetProjectId });
+      const name = resolveUniqueResourceName(input.requestedName?.trim() || source.name, targetSkills);
+      const skill = await manager.save(
+        SkillEntity,
+        manager.create(SkillEntity, {
+          name,
+          description: source.description,
+          installationOrigin: 'local',
+          groupId: null,
+          promptTemplate: source.files.find((file) => file.path === 'SKILL.md')?.content ?? null,
+          originProjectId: input.targetProjectId,
+          originCapabilityId: null,
+          clonedFromSkillId: source.id,
+          clonedFromVersion: null,
+          clonedAt: new Date(),
+        }),
+      );
+      for (const file of source.files) {
+        await manager.save(SkillFileEntity, manager.create(SkillFileEntity, { path: file.path, content: file.content, skill: { id: skill.id } }));
+      }
+      const next = (await manager.findOneOrFail(SkillEntity, { where: { id: skill.id }, relations: ['files', 'group'] })) as SkillWithFiles;
+      return { result: next, next };
+    });
+  }
+
+  private async assertUniqueName(manager: EntityManager, projectId: string | null, name: string, excludedId?: string): Promise<void> {
+    const normalized = normalizeResourceName(name);
+    const candidates = (await manager.find(SkillEntity)).filter((candidate) => (candidate.originProjectId ?? null) === projectId);
+    if (candidates.some((candidate) => candidate.id !== excludedId && normalizeResourceName(candidate.name) === normalized))
+      throw new BadRequestException('Já existe uma skill com este nome neste projeto');
+  }
+
+  private assertValidPackage(files: Array<{ path: string; content: string }>, options: { allowMissingSkillMarkdown?: boolean } = {}): void {
+    const paths = new Set<string>();
+    for (const file of files) {
+      SkillFilePathPolicy.assertSkillFilePath(file.path);
+      if (file.content.includes('\0')) throw new BadRequestException(`Binary skill files are not supported: ${file.path}`);
+      const normalized = file.path.toLocaleLowerCase();
+      if (paths.has(normalized)) throw new BadRequestException(`Duplicate skill file path: ${file.path}`);
+      paths.add(normalized);
+    }
+    if (!options.allowMissingSkillMarkdown && !files.some((file) => file.path === 'SKILL.md')) throw new BadRequestException('Skill package requires SKILL.md');
+    const manifest = files.find((file) => file.path === 'manifest.json');
+    if (!manifest) return;
+    let value: { scripts?: Array<{ entrypoint?: unknown }> };
+    try {
+      value = JSON.parse(manifest.content);
+    } catch {
+      throw new BadRequestException('Skill manifest.json must contain valid JSON');
+    }
+    for (const script of value.scripts ?? []) {
+      if (typeof script.entrypoint !== 'string' || !paths.has(script.entrypoint.toLocaleLowerCase()))
+        throw new BadRequestException(`Skill script entrypoint does not exist: ${String(script.entrypoint ?? '')}`);
+    }
   }
 }

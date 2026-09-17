@@ -23,7 +23,7 @@ const INITIAL_HOME = '~';
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 75,
+  zIndex: 1200,
   display: 'grid',
   placeItems: 'center',
   overflow: 'auto',

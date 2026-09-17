@@ -94,6 +94,7 @@ export const QueryAgentsByIdsSchema = z.object({
 export const CopyAgentToProjectSchema = z.object({
   agentId: UuidSchema,
   targetProjectId: UuidSchema,
+  selectedProjectSkillIds: z.array(UuidSchema).optional(),
 });
 
 export const DeleteAgentSchema = z.object({
@@ -173,6 +174,13 @@ export const AgentResponseSchema = z.object({
       resetFields: z.array(z.string()),
       omittedRelations: z.array(z.string()),
       remappedPermissions: z.array(z.object({ kind: z.string(), sourceId: UuidSchema, targetId: UuidSchema })).optional(),
+      skillDependencies: z
+        .object({
+          cloned: z.array(z.object({ sourceId: UuidSchema, targetId: UuidSchema, name: z.string() })),
+          reused: z.array(z.object({ sourceId: UuidSchema, targetId: UuidSchema, name: z.string() })),
+          omitted: z.array(z.object({ sourceId: UuidSchema, name: z.string() })),
+        })
+        .optional(),
     })
     .optional(),
 });

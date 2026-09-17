@@ -10,7 +10,7 @@ export function lifecycleHookMatches(binding: Pick<BehaviorHookBindingEntity, 'e
   if (TOOL_EVENTS.has(payload.hookEvent) && !payload.toolName?.trim()) return false;
   if (!TOOL_EVENTS.has(payload.hookEvent)) return true;
   try {
-    return new RegExp(matcher).test(payload.toolName ?? '');
+    return new RegExp(matcher).test(payload.toolName as string);
   } catch {
     return false;
   }

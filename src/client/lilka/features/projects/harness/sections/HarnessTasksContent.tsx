@@ -9,6 +9,7 @@ import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessEntityItemStyle } from '../../harnessUiShared';
 import { projectAgenciesPath, projectAgencyTaskPath } from '../../projectWorkspaceStorage';
+import styles from '../HarnessEditorial.module.css';
 
 function formatDate(value: Date | string | undefined) {
   const date = value instanceof Date ? value : new Date(value ?? 0);
@@ -65,6 +66,7 @@ export function HarnessTasksContent() {
               key={task.id}
               type="button"
               onClick={() => openTask(task)}
+              className={styles.entityRow}
               style={{ ...harnessEntityItemStyle, cursor: 'pointer', textAlign: 'left', width: '100%' }}
             >
               <Icon name="Check" size="sm" />

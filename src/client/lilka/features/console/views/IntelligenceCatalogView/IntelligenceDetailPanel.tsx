@@ -22,7 +22,7 @@ const installSuccessCardStyle: CSSProperties = {
   color: 'var(--lk-fg-2)',
 };
 
-export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool';
+export type CatalogEntityType = 'agent' | 'agency' | 'command' | 'custom-tool' | 'skill';
 
 export interface CatalogItem {
   id: string;
@@ -32,6 +32,9 @@ export interface CatalogItem {
   projectId: string | null;
   projectName: string | null;
   projectEmoji: string | null;
+  editable?: boolean;
+  sourceType?: string;
+  fileCount?: number;
 }
 
 function typeLabel(type: CatalogEntityType): string {
@@ -44,6 +47,8 @@ function typeLabel(type: CatalogEntityType): string {
       return uiText('components.command.b03980');
     case 'custom-tool':
       return uiText('components.custom.tool.5f4a1e');
+    case 'skill':
+      return 'Skill';
   }
 }
 
@@ -57,6 +62,8 @@ function typeIcon(type: CatalogEntityType) {
       return 'Terminal' as const;
     case 'custom-tool':
       return 'Bolt' as const;
+    case 'skill':
+      return 'Sparkles' as const;
   }
 }
 
@@ -147,9 +154,14 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
   const copyAgentMutation = trpc.agentRouter.copyAgentToProject.useMutation();
   const copyAgencyMutation = trpc.agencyRouter.copyAgencyToProject.useMutation();
   const copyCommandMutation = trpc.commandRouter.copyCommandToProject.useMutation();
+  const cloneSkillMutation = trpc.skillRouter.cloneSkillToProject.useMutation();
 
   const handleOpenInProject = useCallback(() => {
     if (!item.projectId) return;
+    if (item.type === 'skill') {
+      navigate(`/projects/${item.projectId}/harness/resources/skills?skill=${encodeURIComponent(item.id)}`);
+      return;
+    }
     const typeSegment = item.type === 'agent' ? 'agents' : item.type === 'agency' ? 'agencies' : item.type === 'custom-tool' ? 'tools' : 'commands';
     navigate(`/projects/${item.projectId}/harness/workshop/${typeSegment}/${encodeURIComponent(item.id)}/${item.type === 'agent' ? 'identity' : 'overview'}`);
   }, [item, navigate]);
@@ -203,6 +215,10 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
           void utils.commandRouter.queryCommands.invalidate({
             projectId: targetProjectId,
           });
+        } else if (copyTarget.type === 'skill') {
+          const copied = await cloneSkillMutation.mutateAsync({ sourceSkillId: copyTarget.itemId, targetProjectId });
+          resourceId = copied.id;
+          void utils.skillRouter.querySkills.invalidate();
         }
         void utils.projectRouter.queryProjects.invalidate();
         if (copyTarget.type !== 'agent') {
@@ -227,11 +243,15 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         setCopyPending(false);
       }
     },
-    [copyTarget, copyAgentMutation, copyAgencyMutation, copyCommandMutation, utils],
+    [copyTarget, copyAgentMutation, copyAgencyMutation, copyCommandMutation, cloneSkillMutation, utils],
   );
 
   const handleOpenInstalledInWorkshop = useCallback(() => {
     if (!lastInstalledProject) return;
+    if (lastInstalledProject.type === 'skill') {
+      navigate(`/projects/${lastInstalledProject.id}/harness/resources/skills?skill=${encodeURIComponent(lastInstalledProject.resourceId)}`);
+      return;
+    }
     const typeSegment = lastInstalledProject.type === 'agent' ? 'agents' : lastInstalledProject.type === 'agency' ? 'agencies' : 'commands';
     navigate(
       `/projects/${lastInstalledProject.id}/harness/workshop/${typeSegment}/${encodeURIComponent(lastInstalledProject.resourceId)}/${lastInstalledProject.type === 'agent' ? 'identity' : 'overview'}`,
@@ -258,8 +278,16 @@ export function IntelligenceDetailPanel({ item }: IntelligenceDetailPanelProps) 
         <div style={detailMetaStyle}>
           <div style={detailMetaRowStyle}>
             <Icon name="FolderOpen" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
-            <span>{item.projectName ? <>{item.projectName}</> : uiText('console.global.no.project.dad8bf')}</span>
+            <span>{item.projectName || uiText('console.global.no.project.dad8bf')}</span>
           </div>
+          {item.type === 'skill' && (
+            <div style={detailMetaRowStyle}>
+              <Icon name="File" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
+              <span>
+                {item.fileCount ?? 0} files · {item.sourceType ?? 'local'} · {item.editable ? 'editable' : 'read-only'}
+              </span>
+            </div>
+          )}
         </div>
 
         <div style={actionsRowStyle}>

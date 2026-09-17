@@ -152,7 +152,7 @@ export function BehaviorAgentCard({
 
 export function BehaviorField({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: callers provide the nested input through children.
+    // biome-ignore lint/a11y/noLabelWithoutControl: wraps the field's control(s); the label text describes them.
     <label style={fieldGroupStyle}>
       <span style={fieldLabelStyle}>{label}</span>
       {children}

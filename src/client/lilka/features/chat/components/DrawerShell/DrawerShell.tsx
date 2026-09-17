@@ -19,7 +19,7 @@ const backdropStyle: CSSProperties = {
   background: 'oklch(0.2 0.01 300 / 0.35)',
   display: 'flex',
   justifyContent: 'flex-end',
-  zIndex: 74,
+  zIndex: 1200,
   overflow: 'hidden',
 };
 

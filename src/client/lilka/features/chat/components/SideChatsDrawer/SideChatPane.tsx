@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useConversationStream } from '@/client/lilka/hooks/useConversationStream';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { WorkspaceContextInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import { ackPendingSideChatComment, drainPendingSideChatComments } from '@/client/lilka/features/chat/sideChatTargets';
 import { uploadAttachments } from '../../uploadAttachments';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from '../ChatComposer';
 import { MessagesList } from '../MessagesList';
@@ -38,6 +39,74 @@ export function SideChatPane({ conversation, agentId, workspaceCwd, active, onEr
     context,
     surfaceActive: active,
   });
+
+  const appendReviewComment = useCallback((detail: { id?: string; filePath?: string; line?: number; content?: string; comment?: string }) => {
+    if (!detail?.filePath || !detail.comment) return;
+    const filePath = detail.filePath;
+    const comment = detail.comment;
+    setDraftAttachments((current) => {
+      const id = detail.id ?? crypto.randomUUID();
+      if (current.some((attachment) => attachment.kind === 'review-comment' && attachment.id === id)) return current;
+      ackPendingSideChatComment(conversation.id, id);
+      return [
+        ...current,
+        {
+          kind: 'review-comment',
+          id,
+          filePath,
+          line: detail.line ?? 0,
+          selectedText: detail.content ?? '',
+          comment,
+        },
+      ];
+    });
+  }, [conversation.id]);
+
+  // Receive selection comments routed to THIS side chat (targetConversationId
+  // matches). Comments land as review-comment attachments in the local draft,
+  // exactly like the main chat's draft handling.
+  useEffect(() => {
+    for (const pending of drainPendingSideChatComments(conversation.id)) appendReviewComment(pending);
+
+    const isForThisChat = (detail: { targetConversationId?: string } | undefined) => detail?.targetConversationId === conversation.id;
+    const onAdd = (event: Event) => {
+      const detail = (
+        event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string; targetConversationId?: string }>
+      ).detail;
+      if (!isForThisChat(detail)) return;
+      appendReviewComment(detail);
+    };
+    const onUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string; filePath?: string; line?: number; content?: string; comment?: string }>).detail;
+      if (!detail?.id) return;
+      setDraftAttachments((current) =>
+        current.map((attachment) =>
+          attachment.kind === 'review-comment' && attachment.id === detail.id
+            ? {
+                ...attachment,
+                filePath: detail.filePath ?? attachment.filePath,
+                line: detail.line ?? attachment.line,
+                selectedText: detail.content ?? attachment.selectedText,
+                comment: detail.comment ?? attachment.comment,
+              }
+            : attachment,
+        ),
+      );
+    };
+    const onRemove = (event: Event) => {
+      const detail = (event as CustomEvent<{ id?: string }>).detail;
+      if (!detail?.id) return;
+      setDraftAttachments((current) => current.filter((attachment) => attachment.kind !== 'review-comment' || attachment.id !== detail.id));
+    };
+    window.addEventListener('lilka:work:add-review-to-chat', onAdd);
+    window.addEventListener('lilka:work:update-review-to-chat', onUpdate);
+    window.addEventListener('lilka:work:remove-review-from-chat', onRemove);
+    return () => {
+      window.removeEventListener('lilka:work:add-review-to-chat', onAdd);
+      window.removeEventListener('lilka:work:update-review-to-chat', onUpdate);
+      window.removeEventListener('lilka:work:remove-review-from-chat', onRemove);
+    };
+  }, [appendReviewComment, conversation.id]);
 
   const submit = async (text: string, attachments: ChatComposerAttachment[], command: CommandInvocation | undefined, mode: 'send' | 'queue') => {
     const uploaded = await uploadAttachments(attachments, (message) => onError?.(message));

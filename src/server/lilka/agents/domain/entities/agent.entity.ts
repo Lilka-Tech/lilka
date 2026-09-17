@@ -24,6 +24,11 @@ export class AgentEntity {
     resetFields: string[];
     omittedRelations: string[];
     remappedPermissions?: Array<{ kind: string; sourceId: UUID; targetId: UUID }>;
+    skillDependencies?: {
+      cloned: Array<{ sourceId: UUID; targetId: UUID; name: string }>;
+      reused: Array<{ sourceId: UUID; targetId: UUID; name: string }>;
+      omitted: Array<{ sourceId: UUID; name: string }>;
+    };
   };
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)
