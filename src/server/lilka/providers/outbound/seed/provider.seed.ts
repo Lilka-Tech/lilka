@@ -8,6 +8,9 @@ import { ALL_PROVIDER_CONFIGS } from './providers.config';
 
 @Injectable()
 export class ProvidersSeed implements OnApplicationBootstrap {
+  /** Tracks the deferred model sync so shutdown and tests can await a settled state. */
+  private backgroundSync?: Promise<void>;
+
   constructor(
     @InjectPinoLogger(ProvidersSeed.name)
     private readonly logger: PinoLogger,
@@ -18,12 +21,31 @@ export class ProvidersSeed implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    // Seeding provider rows is cheap and must finish before readiness so the
+    // catalog exists. Model discovery and OpenRouter capability enrichment are
+    // slow (hundreds of models per provider, a networked catalog fetch, and a
+    // bulk update of every model), so they run after bootstrap instead of
+    // blocking readiness. This also avoids flooding the Harness projection
+    // subscriber with a mutation burst during startup.
     await this.seed();
-    const result = await this.syncAllModelsUseCase.execute();
-    if (result.failed.length > 0) {
-      this.logger.warn(`Model seed completed with failures: ${JSON.stringify(result.failed)}`);
+    this.backgroundSync = this.syncModels();
+  }
+
+  /** Resolves once the deferred model sync settles. Exposed for tests and graceful shutdown. */
+  whenModelsSynced(): Promise<void> {
+    return this.backgroundSync ?? Promise.resolve();
+  }
+
+  private async syncModels(): Promise<void> {
+    try {
+      const result = await this.syncAllModelsUseCase.execute();
+      if (result.failed.length > 0) {
+        this.logger.warn(`Model seed completed with failures: ${JSON.stringify(result.failed)}`);
+      }
+      await this.modelCapabilitySeed.syncCapabilities();
+    } catch (error) {
+      this.logger.error({ error }, 'Background model sync failed');
     }
-    await this.modelCapabilitySeed.syncCapabilities();
   }
 
   async seed(): Promise<void> {

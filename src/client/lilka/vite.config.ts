@@ -24,7 +24,31 @@ const config = defineConfig({
             },
           },
           onstart({ startup }) {
-            void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox']);
+            void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox'], {
+              // Pipe stderr so we can drop a single benign Chromium line while
+              // forwarding everything else. macOS keeps IPC on fd 3.
+              stdio: process.platform === 'darwin' ? ['inherit', 'inherit', 'pipe', 'ipc'] : undefined,
+            }).then(() => {
+              if (process.platform !== 'darwin') return;
+              // Chromium logs an ERROR from trust_store_mac.cc when it fails to
+              // parse a third-party certificate in the macOS keychain. It is
+              // benign and unrelated to Lilka's own TLS, so filter just that
+              // noise. Never suppress TLS validation (no --ignore-certificate-errors).
+              const child = (process as NodeJS.Process & { electronApp?: { stderr?: NodeJS.ReadableStream } }).electronApp;
+              const stderr = child?.stderr;
+              if (!stderr) return;
+              let buffer = '';
+              stderr.setEncoding('utf8');
+              stderr.on('data', (chunk: string) => {
+                buffer += chunk;
+                const lines = buffer.split('\n');
+                buffer = lines.pop() ?? '';
+                for (const line of lines) if (!line.includes('trust_store_mac.cc')) process.stderr.write(`${line}\n`);
+              });
+              stderr.on('end', () => {
+                if (buffer && !buffer.includes('trust_store_mac.cc')) process.stderr.write(buffer);
+              });
+            });
           },
         },
         preload: [

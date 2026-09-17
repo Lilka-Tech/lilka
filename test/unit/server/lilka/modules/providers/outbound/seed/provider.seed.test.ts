@@ -3,7 +3,7 @@ import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.s
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('ProvidersSeed', () => {
-  const loggerMock = { info: () => {}, warn: () => {}, debug: () => {} };
+  const loggerMock = { info: () => {}, warn: () => {}, debug: () => {}, error: () => {} };
 
   it('seeds provider records', async () => {
     const created: string[] = [];
@@ -33,8 +33,12 @@ describe('ProvidersSeed', () => {
     expect(created).not.toContain(ProviderName.OLLAMA);
   });
 
-  it('syncs models and capabilities on bootstrap after seeding providers', async () => {
+  it('defers model and capability sync to the background after seeding providers on bootstrap', async () => {
     const calls: string[] = [];
+    let releaseSync: (() => void) | undefined;
+    const syncGate = new Promise<void>((resolve) => {
+      releaseSync = resolve;
+    });
     const queryProvidersUseCase = { execute: async () => [] };
     const createProviderUseCase = {
       execute: async (data: { name: string; baseUrl: string }) => {
@@ -44,6 +48,7 @@ describe('ProvidersSeed', () => {
     };
     const syncAllModelsUseCase = {
       execute: async () => {
+        await syncGate;
         calls.push('sync-models');
         return { synced: 1, failed: [] };
       },
@@ -64,7 +69,38 @@ describe('ProvidersSeed', () => {
 
     await seed.onApplicationBootstrap();
 
+    // Bootstrap resolved while the sync is still gated: it did not block readiness.
+    expect(calls).not.toContain('sync-models');
+    expect(calls).not.toContain('sync-capabilities');
+
+    releaseSync?.();
+    await seed.whenModelsSynced();
+
     expect(calls.at(-2)).toBe('sync-models');
     expect(calls.at(-1)).toBe('sync-capabilities');
+  });
+
+  it('isolates a background sync failure without rejecting bootstrap', async () => {
+    const queryProvidersUseCase = { execute: async () => [] };
+    const createProviderUseCase = {
+      execute: async (data: { name: string; baseUrl: string }) => ({ id: `provider-${data.name}`, ...data }),
+    };
+    const syncAllModelsUseCase = {
+      execute: async () => {
+        throw new Error('network down');
+      },
+    };
+    const modelCapabilitySeed = { syncCapabilities: async () => {} };
+
+    const seed = new ProvidersSeed(
+      loggerMock as any,
+      queryProvidersUseCase as any,
+      createProviderUseCase as any,
+      syncAllModelsUseCase as any,
+      modelCapabilitySeed as any,
+    );
+
+    await expect(seed.onApplicationBootstrap()).resolves.toBeUndefined();
+    await expect(seed.whenModelsSynced()).resolves.toBeUndefined();
   });
 });

@@ -10,6 +10,12 @@ import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
+// A projection that keeps failing (e.g. a resource changed outside projection)
+// must not be retried on every mutation. Back off per project with exponential
+// growth so a persistent failure settles into occasional retries instead of a
+// tight reconcile loop, while healthy projects stay responsive.
+const FAILURE_BACKOFF_BASE_MS = 5_000;
+const FAILURE_BACKOFF_MAX_MS = 5 * 60_000;
 const PROJECTED_TABLES = new Set([
   'project_entity',
   'agent_entity',
@@ -56,6 +62,8 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   private stopped = false;
   private rerun = false;
   private readonly dirtyProjects = new Set<string>();
+  private readonly failureBackoff = new Map<string, { until: number; failures: number }>();
+  private backoffTimer?: ReturnType<typeof setTimeout>;
   private subscriber?: EntitySubscriberInterface;
   private readonly activeTransactions = new Set<QueryRunner>();
   private transactionEpoch = 0;
@@ -91,9 +99,12 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.stopped = true;
     this.rerun = false;
     this.dirtyProjects.clear();
+    this.failureBackoff.clear();
     this.activeTransactions.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.backoffTimer) clearTimeout(this.backoffTimer);
+    this.backoffTimer = undefined;
     if (this.subscriber) {
       const index = this.dataSource.subscribers.indexOf(this.subscriber);
       if (index >= 0) this.dataSource.subscribers.splice(index, 1);
@@ -156,6 +167,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     }
     this.running = true;
     const epoch = this.transactionEpoch;
+    const now = Date.now();
     try {
       const projects = await this.projects.findAll();
       for (const project of projects) {
@@ -165,6 +177,11 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         if (isHomeProjectPath(project.localFolderPath)) continue;
         if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) continue;
         if (!project.harnessSharingEnabled || project.harnessAdoptionStatus !== 'adopted') continue;
+        // Skip a project still cooling down from a recent failure so a persistent
+        // fault does not spin the reconcile loop; it will be retried when the
+        // backoff window elapses (see scheduleBackoffRetry).
+        const backoff = this.failureBackoff.get(project.id);
+        if (backoff && backoff.until > now) continue;
         let harnessRoot: string;
         try {
           harnessRoot = this.location.resolveForProject(project).harnessRoot;
@@ -183,7 +200,9 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
             continue;
           }
           await this.migration.migrateV4(harnessRoot, snapshot, project.id);
+          this.failureBackoff.delete(project.id);
         } catch (error) {
+          this.registerFailure(project.id);
           this.logger.warn(`projectId="${project.id}" Harness projection refresh failed: ${this.message(error)}`);
         }
       }
@@ -193,7 +212,31 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
         this.rerun = false;
         this.invalidate();
       }
+      this.scheduleBackoffRetry();
     }
+  }
+
+  /** Record an exponentially growing cooldown so a persistently failing project stops looping. */
+  private registerFailure(projectId: string): void {
+    const previous = this.failureBackoff.get(projectId);
+    const failures = (previous?.failures ?? 0) + 1;
+    const delay = Math.min(FAILURE_BACKOFF_BASE_MS * 2 ** (failures - 1), FAILURE_BACKOFF_MAX_MS);
+    this.failureBackoff.set(projectId, { until: Date.now() + delay, failures });
+  }
+
+  /** Wake up once the nearest cooldown elapses so a backed-off project is retried without new mutations. */
+  private scheduleBackoffRetry(): void {
+    if (this.stopped || this.backoffTimer) return;
+    let soonest = Number.POSITIVE_INFINITY;
+    const now = Date.now();
+    for (const { until } of this.failureBackoff.values()) if (until > now && until < soonest) soonest = until;
+    if (!Number.isFinite(soonest)) return;
+    this.backoffTimer = setTimeout(() => {
+      this.backoffTimer = undefined;
+      if (this.stopped) return;
+      this.invalidate();
+    }, Math.max(soonest - now, 0));
+    this.backoffTimer.unref?.();
   }
 
   private message(error: unknown): string {

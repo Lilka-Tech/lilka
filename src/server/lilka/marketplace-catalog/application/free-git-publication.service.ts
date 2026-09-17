@@ -122,7 +122,7 @@ export class FreeGitPublicationService {
 
   private async perform(input: PublishFreePackageInput, prepared: ReturnType<typeof prepareFreePublication>) {
     const started = Date.now();
-    const request = <T>(method: string, endpoint: string, body?: unknown): Promise<T> => {
+    const request = <T,>(method: string, endpoint: string, body?: unknown): Promise<T> => {
       if (Date.now() - started > 5 * 60_000) throw new BadRequestException('Publication timed out. Check the artifact repository before retrying.');
       return this.github.request<T>(method, endpoint, body);
     };
