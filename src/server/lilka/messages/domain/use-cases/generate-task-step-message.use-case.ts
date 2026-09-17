@@ -52,6 +52,7 @@ import { buildSendTaskRouteCatalog } from '../services/send-task-route-validatio
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
+import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { hasSuccessfulCorrelatedToolResult } from '../services/task-control-tool-result';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 
@@ -112,6 +113,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
+    @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
   ) {}
 
   private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
@@ -490,7 +492,10 @@ export class GenerateTaskStepMessageUseCase {
               backend: entryName,
               timeoutMs: userSettings.defaultTimeout,
               onTimeout: () => attemptController.abort(),
-              isPaused: () => this.acpUserPromptCoordinator.hasPending(generationRunId) || this.streamIdlePauseTracker.isPaused(generationRunId),
+              isPaused: () =>
+                this.acpUserPromptCoordinator.hasPending(generationRunId) ||
+                this.streamIdlePauseTracker.isPaused(generationRunId) ||
+                (this.subagentDialogueCoordinator?.hasPending(generationRunId) ?? false),
             }),
             async (chunk) => {
               observedMetrics.capture(chunk);
@@ -530,6 +535,7 @@ export class GenerateTaskStepMessageUseCase {
               reason: this.errorMessage(error),
             });
             this.acpUserPromptCoordinator.cancelPending(generationRunId);
+            this.subagentDialogueCoordinator?.cancelAll(generationRunId, 'cancelled');
             const mergedParts = continuationState.partialStreamParts;
             const hadToolActivity = mergedParts.some((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
             const fallbackEvent = {

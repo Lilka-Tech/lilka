@@ -1,6 +1,11 @@
 import type { Message } from './en';
 
 export const pt: Record<string, Message> = {
+  'projects.synchronize.harness.repository.83a0c1': 'Sincronizar repositório de Harness',
+  'projects.portable.migration.required.83a0c2': 'Este Harness legado precisa ser migrado antes de ativar a sincronização.',
+  'projects.portable.migration.files.83a0c3': 'arquivos inventariados',
+  'projects.portable.migration.running.83a0c4': 'Migrando…',
+  'projects.portable.migration.action.83a0c5': 'Migrar para a raiz portátil',
   'chat.generatingReply': 'Geração',
   'chat.unreadReply': 'Concluído · não lido',
   'chat.newReply': 'Novo',
@@ -2171,7 +2176,7 @@ export const pt: Record<string, Message> = {
     'Agentes, agências, habilidades e histórico de colaboração são modificados através de Git. Escolha onde salvar o Harness deste projeto: embutido em',
   'projects.inside.the.project.folder.or.in.a.dedicated.harness.ddc379':
     'dentro da pasta do projeto, ou num repositório dedicado Harness. Cada projeto tem exatamente um Harness, e cada repositório dedicado pertence a um projeto. Os metadados do fornecedor e do modelo podem ser compartilhados; as chaves da API, os valores de autenticação e os arquivos privados permanecem nesta máquina.',
-  'projects.share.this.project.s.harness.b0df47': 'Compartilhe o projeto Harness',
+  'projects.share.this.project.s.harness.b0df47': 'Sincronizar `.agents`',
   'projects.confirm.sharing.4ab4b3': 'Confirmar a partilha?',
   'projects.this.choice.authorizes.all.portable.resources.without.individual.review.3f60ee':
     'Esta escolha autoriza todos os recursos portáteis sem revisão individual. Lilka criará ou adotará o Harness em',
@@ -2188,7 +2193,7 @@ export const pt: Record<string, Message> = {
   'projects.could.not.link.the.harness.repository.b12e5a': 'Não foi possível ligar o repositório Harness',
   'projects.the.previous.harness.remains.on.disk.at.61a186': 'O anterior Harness permanece no disco em',
   'projects.and.is.no.longer.linked.to.this.project.remove.2a0da8': 'e já não está ligado a este projeto. Remova-o manualmente se já não for necessário.',
-  'projects.harness.embedded.in.project.9311fe': 'Harness embutido no projeto',
+  'projects.harness.embedded.in.project.9311fe': 'Raiz portátil do workspace',
   'projects.the.dedicated.repository.does.not.yet.contain.a.harness.5c4e8e':
     'O repositório dedicado ainda não contém um Harness. Clique em Activar Harness em Git para inicializá-lo aqui.',
   'projects.changed.file.s.without.automatic.commit.or.push.56eaed': 'arquivo(s) alterado(s), sem commit ou push automáticos.',
@@ -2749,7 +2754,7 @@ export const pt: Record<string, Message> = {
     'Prefixa comandos run_shell com RTK para reduzir a saída enviada para AI. Requer que o RTK seja instalado nesta máquina.',
   'projects.use.rtk.in.this.project.1ea8ff': 'Usar RTK neste projeto',
   'projects.yes.keeps.portable.resources.in.git.no.stops.new.46d2bc':
-    'Sim mantém recursos portáteis em Git; Não para novas projeções e preserva arquivos existentes.',
+    'Ativado sincroniza mudanças entre banco e arquivos; desativado interrompe watchers e projeções sem apagar nenhum dos lados. Commit e push continuam separados.',
   'projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750':
     'Não há mudanças encenadas, não encenadas ou não rastreadas nesta árvore de trabalho.',
   'projects.agency.context.e4ffbc': 'Contexto da Agência',
@@ -3264,7 +3269,7 @@ export const pt: Record<string, Message> = {
   'components.view.kanban.294890': 'Ver Kanban',
   'components.unlink.cfb7f1': 'Desligar a ligação',
   'components.yes.share.a1868b': 'Sim, partilha',
-  'components.sharing.is.disabled.the.harness.remains.preserved.in.c97069': 'A partilha está desativada. O Harness permanece preservado em',
+  'components.sharing.is.disabled.the.harness.remains.preserved.in.c97069': 'A sincronização está desativada. Os arquivos portáteis permanecem preservados em',
   'components.choose.dbbdb9': 'Escolha...',
   'components.manifest.v.cdee33': 'Manifesto v',
   'components.declared.resources.ab62b9': 'Os recursos declarados.',
@@ -3966,6 +3971,15 @@ export const pt: Record<string, Message> = {
   'sideChats.send.to.main': 'Enviar para o chat principal',
   'sideChats.send.to.side': 'Enviar para o chat lateral: {value0}',
   'sideChats.send.to.new': 'Enviar para um novo chat lateral',
+  'subagentDialogue.title': 'Subagentes',
+  'subagentDialogue.tab.fallback': 'Subagente',
+  'subagentDialogue.empty.title': 'Nenhum subagente ativo',
+  'subagentDialogue.empty.description': 'Os subagentes aparecem aqui enquanto a geração principal está em execução.',
+  'subagentDialogue.composer.disabled': 'Subagentes são fluxos somente leitura — você não pode responder aqui.',
+  'subagentDialogue.askedParent': 'Perguntou ao pai',
+  'subagentDialogue.parentAnswered': 'O pai respondeu',
+  'subagentDialogue.awaitingParent': 'Aguardando o pai…',
+  'subagentDialogue.toolCall': 'Chamada de ferramenta: {value0}',
   'metrics.title': 'Medidores',
   'metrics.speed': 'Velocidade média',
   'metrics.output': 'Tokens de saída',

@@ -64,4 +64,25 @@ export const SubagentTools: Record<string, ToolDefinition> = {
       required: ['result'],
     },
   },
+  ask_parent: {
+    name: 'ask_parent',
+    description:
+      'Ask your parent agent (the leader that spawned you) a question and pause until it answers. Use this when you need a decision, clarification, missing context, or approval that only the parent can provide before you can continue. The parent answers in a fresh turn using its own model and the accumulated context of everything it has delegated and answered so far, then your execution resumes with the answer as this tool result. This does NOT end your execution (unlike `submit_result`); it is a mid-task round-trip. Ask one focused question at a time; include in `context` any details the parent needs to answer well.',
+    group: 'ai',
+    parametersSchema: {
+      type: 'object',
+      properties: {
+        question: {
+          type: 'string',
+          description: 'The single, focused question or request for the parent agent. Be specific about what decision or information you need to proceed.',
+        },
+        context: {
+          type: 'string',
+          description:
+            'Optional background the parent needs to answer accurately (what you have done so far, options considered, relevant snippets or errors).',
+        },
+      },
+      required: ['question'],
+    },
+  },
 };

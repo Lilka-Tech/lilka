@@ -67,6 +67,7 @@ import { PromptDirectiveResolverService } from '../services/prompt-directive-res
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
+import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 
@@ -101,6 +102,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly sessionContextService?: SessionContextService,
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
+    @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
   ) {}
 
   private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
@@ -571,7 +573,10 @@ export class GenerateConversationStreamUseCase {
               backend: entryName,
               timeoutMs: userSettings.defaultTimeout,
               onTimeout: () => attemptController.abort(),
-              isPaused: () => this.acpUserPromptCoordinator.hasPending(generationRunId) || this.streamIdlePauseTracker.isPaused(generationRunId),
+              isPaused: () =>
+                this.acpUserPromptCoordinator.hasPending(generationRunId) ||
+                this.streamIdlePauseTracker.isPaused(generationRunId) ||
+                (this.subagentDialogueCoordinator?.hasPending(generationRunId) ?? false),
             });
             completedGeneration = yield* this.streamCollector.forward(
               guardedStream,
@@ -629,6 +634,7 @@ export class GenerateConversationStreamUseCase {
                 reason: this.errorMessage(error),
               });
               this.acpUserPromptCoordinator.cancelPending(generationRunId);
+              this.subagentDialogueCoordinator?.cancelAll(generationRunId, 'cancelled');
               const mergedParts = continuationState.partialStreamParts;
               const hadToolActivity = mergedParts.some((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error');
               const fallbackEvent = {

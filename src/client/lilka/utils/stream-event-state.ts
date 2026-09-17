@@ -32,6 +32,29 @@ export interface StreamUiActivity {
   error?: string;
 }
 
+export interface StreamUiSubagentDialogueEntry {
+  questionId: string;
+  question: string;
+  context?: string;
+  answer?: string;
+  status: 'pending' | 'answered';
+}
+
+export interface StreamUiSubagentToolCall {
+  name: string;
+  input?: unknown;
+}
+
+export interface StreamUiSubagent {
+  id: string;
+  depth: number;
+  role: string;
+  text: string;
+  status: 'running' | 'done' | 'error';
+  toolCalls: StreamUiSubagentToolCall[];
+  dialogue: StreamUiSubagentDialogueEntry[];
+}
+
 export type StreamUiPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
   | { type: 'reasoning'; text: string; isActive?: boolean; agentName?: string | null; stepName?: string | null }
@@ -52,6 +75,8 @@ export interface StreamUiState {
   currentReasoningPart: (StreamUiPart & { type: 'reasoning' }) | null;
   currentAgentName: string | null;
   currentStepName: string | null;
+  /** Live subagent streams (keyed by subagentId) for the subagent dialogue panel. */
+  subagents: Map<string, StreamUiSubagent>;
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
@@ -73,6 +98,7 @@ export type ParsedStreamUiEvent =
   | { type: 'tool-result'; rawEvent: Record<string, unknown> }
   | { type: 'step-start'; rawEvent: Record<string, unknown> }
   | { type: 'context-compaction'; rawEvent: Record<string, unknown> }
+  | { type: 'subagent'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
   | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
 
@@ -91,6 +117,7 @@ export function createStreamUiState(): StreamUiState {
     currentReasoningPart: null,
     currentAgentName: null,
     currentStepName: null,
+    subagents: new Map(),
     usage: null,
   };
 }
@@ -114,6 +141,9 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
   if (type === 'step-start') return { type, rawEvent: event };
   if (type === 'context-compaction-started' || type === 'context-compaction-completed' || type === 'context-compaction-failed') {
     return { type: 'context-compaction', rawEvent: event };
+  }
+  if (typeof type === 'string' && type.startsWith('subagent-')) {
+    return { type: 'subagent', rawEvent: event };
   }
   if (type === 'finish') return { type, usage: event.totalUsage as StreamUiState['usage'], rawEvent: event };
   if (type === 'error') return { type, message: extractStreamEventErrorMessage(event.error ?? event), rawEvent: event };
@@ -270,7 +300,76 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     state.currentStepName = getPartStepName(event) ?? null;
   }
 
+  if (parsed.type === 'subagent') {
+    reduceSubagentEvent(state, event);
+    return state;
+  }
+
   return state;
+}
+
+function reduceSubagentEvent(state: StreamUiState, event: Record<string, unknown>): void {
+  const type = typeof event.type === 'string' ? event.type : '';
+  const subagentId = typeof event.subagentId === 'string' ? event.subagentId : '';
+  if (!subagentId) return;
+
+  if (type === 'subagent-start') {
+    state.subagents.set(subagentId, {
+      id: subagentId,
+      depth: typeof event.depth === 'number' ? event.depth : 0,
+      role: typeof event.role === 'string' && event.role ? event.role : 'Subagent',
+      text: '',
+      status: 'running',
+      toolCalls: [],
+      dialogue: [],
+    });
+    return;
+  }
+
+  const existing = state.subagents.get(subagentId);
+  if (!existing) return;
+
+  switch (type) {
+    case 'subagent-text-delta':
+      if (typeof event.text === 'string') existing.text += event.text;
+      break;
+    case 'subagent-tool-call':
+      if (typeof event.toolName === 'string' && event.toolName !== 'ask_parent') {
+        existing.toolCalls.push({ name: event.toolName, input: event.args });
+      }
+      break;
+    case 'subagent-question': {
+      const questionId = typeof event.questionId === 'string' ? event.questionId : '';
+      if (!questionId) break;
+      existing.dialogue.push({
+        questionId,
+        question: typeof event.question === 'string' ? event.question : '',
+        context: typeof event.context === 'string' ? event.context : undefined,
+        status: 'pending',
+      });
+      break;
+    }
+    case 'subagent-answer': {
+      const questionId = typeof event.questionId === 'string' ? event.questionId : '';
+      const answer = typeof event.answer === 'string' ? event.answer : '';
+      const entry = existing.dialogue.find((d) => d.questionId === questionId);
+      if (entry) {
+        entry.answer = answer;
+        entry.status = 'answered';
+      } else if (questionId) {
+        existing.dialogue.push({ questionId, question: '', answer, status: 'answered' });
+      }
+      break;
+    }
+    case 'subagent-done':
+      existing.status = 'done';
+      if (typeof event.result === 'string' && event.result) existing.text = event.result;
+      break;
+    case 'subagent-error':
+      existing.status = 'error';
+      if (typeof event.error === 'string' && event.error) existing.text = event.error;
+      break;
+  }
 }
 
 export function getTextDelta(event: Record<string, unknown>): string {

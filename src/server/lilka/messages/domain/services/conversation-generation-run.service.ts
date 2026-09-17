@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
@@ -12,6 +12,7 @@ import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service'
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
+import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
 export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
@@ -73,6 +74,7 @@ export class ConversationGenerationRunService {
     private readonly acpUserPromptCoordinator: AcpUserPromptCoordinator,
     @InjectPinoLogger(ConversationGenerationRunService.name)
     private readonly logger: PinoLogger,
+    @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
@@ -457,6 +459,7 @@ export class ConversationGenerationRunService {
   private async cancelLiveRun(run: ConversationGenerationRun): Promise<ConversationGenerationRunSnapshot> {
     if (this.isActive(run)) {
       this.acpUserPromptCoordinator.cancelPending(run.runId);
+      this.subagentDialogueCoordinator?.cancelAll(run.runId, 'cancelled');
       run.status = 'cancelled';
       run.completedAt = new Date().toISOString();
       run.controller.abort();

@@ -15,6 +15,7 @@ import { ConversationActivity } from '@/client/lilka/features/conversation-debug
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
+import { SubagentDialoguePanel } from '@/client/lilka/features/projects/views/SubagentDialoguePanel';
 import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
@@ -24,6 +25,7 @@ import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversa
 import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import type { SubagentState } from '@/client/lilka/types';
 import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
@@ -105,6 +107,28 @@ function titleFromPrompt(text: string, attachments: ChatComposerAttachment[]): s
   return title.length > 64 ? `${title.slice(0, 61)}...` : title;
 }
 
+/** Maps live StreamUiSubagent[] (from streaming state) to the panel's Map<string, SubagentState>. */
+function toSubagentStateMap(subagents: import('@/client/lilka/utils/stream-event-state').StreamUiSubagent[]): Map<string, SubagentState> {
+  const map = new Map<string, SubagentState>();
+  for (const subagent of subagents) {
+    map.set(subagent.id, {
+      id: subagent.id,
+      depth: subagent.depth,
+      role: subagent.role,
+      text: subagent.text,
+      status: subagent.status,
+      toolCalls: subagent.toolCalls.map((toolCall) => ({ toolName: toolCall.name, args: toolCall.input, status: 'done' as const })),
+      dialogue: subagent.dialogue.map((entry) => ({
+        questionId: entry.questionId,
+        question: entry.question,
+        context: entry.context,
+        answer: entry.answer,
+        status: entry.status,
+      })),
+    });
+  }
+  return map;
+}
 function downloadBlob(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
@@ -1664,6 +1688,25 @@ function ActiveChatPaneWithChanges({
           onRespondToAcpUserPrompt={respondToAcpUserPrompt}
           onEditUserMessage={(messageId, nextText) => void send(nextText, undefined, undefined, { editFromMessageId: messageId })}
         />
+
+        {streaming?.subagents && streaming.subagents.length > 0 ? (
+          <div
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              width: 'clamp(320px, 32vw, 480px)',
+              zIndex: 5,
+              display: 'flex',
+              flexDirection: 'column',
+              borderLeft: '1px solid var(--lk-border)',
+              boxShadow: '-8px 0 24px -12px rgba(0,0,0,0.35)',
+            }}
+          >
+            <SubagentDialoguePanel subagents={toSubagentStateMap(streaming.subagents)} visible />
+          </div>
+        ) : null}
 
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">

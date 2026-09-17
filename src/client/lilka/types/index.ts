@@ -18,12 +18,24 @@ export interface ChatMessageWithChunks extends ChatMessage {
   stepKey?: string;
 }
 
+export interface SubagentDialogueEntry {
+  questionId: string;
+  question: string;
+  context?: string;
+  answer?: string;
+  status: 'pending' | 'answered';
+}
+
 export interface SubagentState {
   id: string;
   depth: number;
   role: string;
   text: string;
   status: 'running' | 'done' | 'error';
+  /** Tool calls the subagent made (rendered inline in the subagent view). */
+  toolCalls?: ToolCallState[];
+  /** ask_parent question/answer round-trips with the parent agent. */
+  dialogue?: SubagentDialogueEntry[];
 }
 
 export interface ToolCallState {

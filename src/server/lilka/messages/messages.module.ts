@@ -7,8 +7,8 @@ import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
-import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { GuidesModule } from '@/server/lilka/guides/guides.module';
+import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
@@ -62,6 +62,7 @@ import { MessageStreamService } from './domain/services/message-stream.service';
 import { MidGenerationCompactionService } from './domain/services/mid-generation-compaction.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
 import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-tracker.service';
+import { SubagentDialogueCoordinator } from './domain/services/subagent-dialogue-coordinator.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
@@ -135,6 +136,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     AcpUserPromptCoordinator,
+    SubagentDialogueCoordinator,
     StreamIdlePauseTracker,
     FallbackContinuationService,
     ConversationGenerationRunService,

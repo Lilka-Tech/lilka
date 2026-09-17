@@ -59,6 +59,8 @@ export interface ConversationStreamingState {
   fallbackEvents: ProviderFallbackEvent[];
   contextCheckpoints: ConversationContextCheckpoint[];
   acpUserPrompt?: AcpUserPromptState | null;
+  /** Live subagent streams (subagent↔parent dialogue), keyed by subagentId. */
+  subagents: import('@/client/lilka/utils/stream-event-state').StreamUiSubagent[];
   /** Final usage metrics. */
   usage?: AgentMsgProps['usage'];
 }
@@ -928,6 +930,7 @@ function subscribeConversationGeneration(input: {
       contextCheckpoints: [...input.contextCheckpoints],
       usage: input.streamState.usage,
       acpUserPrompt: input.getAcpUserPrompt(),
+      subagents: [...input.streamState.subagents.values()],
     });
   };
   publish({});
@@ -1052,6 +1055,9 @@ function subscribeConversationGeneration(input: {
             input.contextCheckpoints.push(checkpoint);
             void input.utils.conversationRouter.queryConversationById.invalidate({ id: input.conversationId });
           }
+        } else if (typeof p.type === 'string' && p.type.startsWith('subagent-')) {
+          const parsed = parseStreamUiEvent(p);
+          if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
         } else {
           return;
         }
@@ -1182,6 +1188,7 @@ function createEmptyStreamingState(current?: ConversationStreamingState | null):
     contextCheckpoints: current?.contextCheckpoints ?? [],
     usage: current?.usage,
     acpUserPrompt: current?.acpUserPrompt ?? null,
+    subagents: current?.subagents ?? [],
   };
 }
 

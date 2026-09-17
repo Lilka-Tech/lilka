@@ -113,6 +113,8 @@ export type SubagentStreamEvent =
   | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
   | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
   | { type: 'subagent-tool-call'; subagentId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'subagent-question'; subagentId: string; depth: number; questionId: string; question: string; context?: string }
+  | { type: 'subagent-answer'; subagentId: string; depth: number; questionId: string; answer: string }
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
@@ -307,7 +309,7 @@ export type DomainToolSet = Record<
   }
 >;
 
-export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
+export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'] as const;
 
 /**
  * Prefix of the per-advisor synthetic tools. Each advisor agent publishes exactly one tool
@@ -338,6 +340,11 @@ export function isSubagentToolAvailable(toolName: string, context?: { currentDep
   const maxDepth = context.maxDepth ?? 3;
   if (toolName === 'spawn_subagent_team') return depth === 0;
   if (toolName === 'spawn_subagent') return depth > 0 && context.subagentRole !== 'worker' && depth + 1 < maxDepth;
+  // `ask_parent` lets a running subagent pause and ask its parent a question.
+  // It is only meaningful once there IS a parent turn above (depth > 0). It is the
+  // mirror image of `spawn_subagent`: available to any subagent that is not at the
+  // root, including workers (each worker asks the leader that spawned it).
+  if (toolName === 'ask_parent') return depth > 0;
   return true;
 }
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

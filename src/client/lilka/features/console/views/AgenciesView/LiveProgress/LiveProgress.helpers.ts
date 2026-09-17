@@ -16,6 +16,8 @@ export type ProgressKind =
   | 'conversation-created'
   | 'subagent-start'
   | 'subagent-done'
+  | 'question'
+  | 'answer'
   | 'error';
 
 export interface LiveProgressLine {
@@ -116,6 +118,8 @@ export function toLiveProgressLine(raw: unknown): LiveProgressLine | null {
       'subagent-tool-call',
       'subagent-tool-result',
       'subagent-tool-error',
+      'subagent-question',
+      'subagent-answer',
       'subagent-error',
       'error',
     ].includes(kind)
