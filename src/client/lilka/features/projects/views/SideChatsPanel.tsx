@@ -1,14 +1,14 @@
 import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
-import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { SideChatPane, SideChatPaneLoading } from '@/client/lilka/features/chat/components/SideChatsDrawer/SideChatPane';
 import { useSideChats } from '@/client/lilka/features/chat/hooks/useSideChats';
+import { publishSideChatTargets, registerSideChatCreateHandler, registerSideChatOpenTabHandler } from '@/client/lilka/features/chat/sideChatTargets';
 import {
-  publishSideChatTargets,
-  registerSideChatCreateHandler,
-  registerSideChatOpenTabHandler,
-} from '@/client/lilka/features/chat/sideChatTargets';
-import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
+  editorTabAddButtonStyle,
+  editorTabStyle,
+  editorTabsBarStyle,
+  editorTabsScrollStyle,
+} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -21,33 +21,6 @@ const panelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
-};
-
-const tabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  background: 'var(--lk-bg-2)',
-  borderBottom: '1px solid var(--lk-border)',
-  minHeight: 35,
-  minWidth: 0,
-};
-
-const tabsBarScrollStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'stretch',
-  overflowX: 'auto',
-  overflowY: 'hidden',
-  scrollbarWidth: 'none',
-};
-
-const newButtonWrapStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  padding: '0 6px',
-  borderLeft: '1px solid var(--lk-border)',
-  flexShrink: 0,
 };
 
 export interface SideChatsPanelProps {
@@ -73,27 +46,27 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
   const childById = new Map<string, (typeof children)[number]>(children.map((child) => [String(child.id), child]));
   const hasTabs = openTabIds.length > 0;
 
-  // Auto-create the first side chat once per parent when the panel is revealed
-  // empty. A ref guard prevents the effect from firing repeatedly while the
-  // create request is in flight (which caused the empty/loading flicker).
+  // Like the terminal panel, keep one working tab available whenever this view
+  // is visible. Closing the final tab therefore creates a fresh side chat.
+  // A ref guard prevents duplicate requests while creation is in flight.
   const autoCreateGuardRef = useRef<string | null>(null);
   useEffect(() => {
     if (!visible || isLoading || isCreating) return;
-    if (children.length > 0 || openTabIds.length > 0) return;
+    if (openTabIds.length > 0) {
+      autoCreateGuardRef.current = null;
+      return;
+    }
     if (autoCreateGuardRef.current === parentConversationId) return;
     autoCreateGuardRef.current = parentConversationId;
     void createSideChat();
-  }, [visible, isLoading, isCreating, children.length, openTabIds.length, parentConversationId, createSideChat]);
-
-  // Keep the empty view stable while the first side chat is loading or being
-  // created, so it does not flicker between the loading text and the create CTA.
-  const isPreparingFirst = isLoading || isCreating || (visible && children.length === 0 && autoCreateGuardRef.current === parentConversationId);
+  }, [visible, isLoading, isCreating, openTabIds.length, parentConversationId, createSideChat]);
 
   const openTabIdsKey = openTabIds.join(',');
 
   // Publish only open side-chat tabs so closed tabs are not offered as targets.
   // Drive the list from openTabIds (not children ∩ openTabIds) so tabs stay visible
   // in the picker while the side-children query is catching up after create.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openTabIdsKey tracks the unstable array by value.
   useEffect(() => {
     const childById = new Map(children.map((child) => [String(child.id), child]));
     publishSideChatTargets(
@@ -136,8 +109,8 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
 
   return (
     <div style={{ ...panelStyle, display: visible ? 'flex' : 'none' }} data-work-surface="sidechats" aria-hidden={!visible}>
-      <div style={tabsBarStyle} role="tablist" aria-label={uiText('sideChats.title')}>
-        <div style={tabsBarScrollStyle}>
+      <div style={editorTabsBarStyle} role="tablist" aria-label={uiText('sideChats.title')}>
+        <div style={editorTabsScrollStyle}>
           {openTabIds.map((tabId) => {
             const child = childById.get(tabId);
             const selected = tabId === activeTabId;
@@ -150,32 +123,7 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
                 title={child?.title ?? uiText('sideChats.title')}
                 onClick={() => openTab(tabId)}
                 onKeyDown={(event) => handleTabKeyDown(event, tabId)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '0 10px',
-                  width: EDITOR_TAB_WIDTH,
-                  minWidth: EDITOR_TAB_WIDTH,
-                  maxWidth: EDITOR_TAB_WIDTH,
-                  height: 35,
-                  marginBottom: -1,
-                  boxSizing: 'border-box',
-                  flexShrink: 0,
-                  background: selected ? 'var(--lk-bg)' : 'transparent',
-                  borderRight: '1px solid var(--lk-border)',
-                  borderTop: `2px solid ${selected ? 'var(--lk-accent)' : 'transparent'}`,
-                  // The active tab covers the bar's bottom border so it merges
-                  // seamlessly with the content area below (no seam/double line).
-                  borderBottom: `1px solid ${selected ? 'var(--lk-bg)' : 'transparent'}`,
-                  color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  fontSize: 11.5,
-                  fontWeight: selected ? 600 : 400,
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  outline: 'none',
-                  overflow: 'hidden',
-                }}
+                style={editorTabStyle(selected)}
               >
                 <Icon name="Chat" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -204,47 +152,23 @@ export function SideChatsPanel({ parentConversationId, parentAgentId, workspaceC
               </div>
             );
           })}
-        </div>
-        <div style={newButtonWrapStyle}>
-          <Button
-            variant="ghost"
-            size="sm"
-            iconOnly
-            leftIcon={<Icon name="Plus" size="sm" />}
+          <button
+            type="button"
             onClick={() => void createSideChat()}
             disabled={isCreating}
             aria-label={uiText('sideChats.new.aria')}
             title={uiText('sideChats.new')}
-          />
+            style={editorTabAddButtonStyle}
+          >
+            <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+          </button>
         </div>
       </div>
 
       {!hasTabs ? (
-        isPreparingFirst ? (
-          // Show a pane-like shell immediately so the side chat "opens" without
-          // waiting for the create round-trip; it is replaced by the real pane
-          // the moment the conversation id resolves (cache-primed, near-instant).
-          <SideChatStartingShell />
-        ) : (
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 10,
-              padding: 24,
-              textAlign: 'center',
-            }}
-          >
-            <div style={{ fontWeight: 600, fontSize: 13 }}>{uiText('sideChats.empty.title')}</div>
-            <div style={{ color: 'var(--lk-text-muted)', fontSize: 12, maxWidth: 360 }}>{uiText('sideChats.empty.description')}</div>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={() => void createSideChat()} disabled={isCreating}>
-              {uiText('sideChats.new')}
-            </Button>
-          </div>
-        )
+        // Keep the layout stable during the short replacement interval. The
+        // previous empty-state CTA is unnecessary because creation is automatic.
+        <SideChatStartingShell />
       ) : (
         <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex' }}>
           {openTabIds.map((tabId) => (

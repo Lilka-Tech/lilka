@@ -56,13 +56,14 @@ describe('simple worktree UI contract', () => {
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/WorkspaceFilesPanel.tsx')).toContain('resolveCodeExplorerRoot');
     expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('hideExplorerTab');
-    expect(read('src/client/lilka/features/projects/views/ReviewTerminalPanel.tsx')).toContain('EDITOR_TAB_WIDTH');
-    expect(read('src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx')).toContain('EDITOR_TAB_WIDTH');
+    expect(read('src/client/lilka/features/projects/views/ReviewTerminalPanel.tsx')).toContain('editorTabStyle');
+    expect(read('src/client/lilka/features/code/components/organisms/CodeEditorArea/CodeEditorArea.tsx')).toContain('editorTabStyle');
     expect(reviewToggle).toContain('onNavigateToFilesRoot');
-    expect(reviewToggle).toContain('filesGroupStyle');
+    expect(reviewToggle).not.toContain('filesSlotWrapStyle');
+    expect(reviewToggle).toContain("'subagents'");
+    expect(reviewToggle).toContain('name="Agents"');
     expect(reviewToggle).toContain('expandToFill');
-    expect(reviewWorkspace).toContain('filesToolbarPortalTarget');
-    expect(reviewWorkspace).toContain('filesToolbarSlotRef');
+    expect(read('src/client/lilka/features/projects/views/BrokerReviewWorkspace.tsx')).toContain('borderTop');
   });
 
   it('offers worktree selection directly in the new-conversation button and a simple isolation toggle for tasks', () => {

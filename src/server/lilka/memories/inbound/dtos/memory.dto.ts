@@ -4,12 +4,12 @@ import { MemoryBackendKind, MemoryRuntimeStatus, MemoryStoreScopeType } from '..
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 
 export const MemoryRuntimeTargetSchema = z.object({
-  backend: z.enum(MemoryBackendKind),
+  backend: z.literal(MemoryBackendKind.OPERATIONAL),
   scopeType: z.enum(MemoryStoreScopeType),
   projectId: z.uuid().nullable().optional(),
 });
 
-export const MemoryRuntimeInstallSchema = z.object({ backend: z.enum(MemoryBackendKind) });
+export const MemoryRuntimeInstallSchema = z.object({ backend: z.literal(MemoryBackendKind.OPERATIONAL) });
 
 export const MemoryRuntimeInstallResponseSchema = z.object({
   backend: z.enum(MemoryBackendKind),

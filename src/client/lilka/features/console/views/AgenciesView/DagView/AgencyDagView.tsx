@@ -962,7 +962,6 @@ function StepEditModal({
               <option value="">{uiText('console.not.configured.7cc6b8')}</option>
               <option value="classify">{uiText('components.classify.read.only.edb836')}</option>
               <option value="operational">{uiText('console.operational.memory.ai.memory.1c2fdf')}</option>
-              <option value="investigative">{uiText('console.investigative.memory.mempalace.d0bbdd')}</option>
               <option value="summary">{uiText('console.summary.no.provider.access.e071d9')}</option>
               <option value="chronicle">{uiText('components.publish.chronicle.fc3776')}</option>
             </select>

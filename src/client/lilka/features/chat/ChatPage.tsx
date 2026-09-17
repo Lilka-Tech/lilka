@@ -10,12 +10,12 @@ import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell'
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { resolveBackgroundActivity } from '@/client/lilka/features/appearance/backgrounds/resolveBackgroundActivity';
+import { publishConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import { ConversationActivity } from '@/client/lilka/features/conversation-debugger';
 import { useActiveProjectWork } from '@/client/lilka/features/projects/contexts/ActiveProjectWorkContext';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import type { ProjectScope } from '@/client/lilka/features/projects/types';
-import { SubagentDialoguePanel } from '@/client/lilka/features/projects/views/SubagentDialoguePanel';
 import { WorkshopImportDialog } from '@/client/lilka/features/workshop/WorkshopImportDialog';
 import { useRootPromptFileCandidates } from '@/client/lilka/features/workspace-files';
 import { useAcpWarmSession } from '@/client/lilka/hooks/useAcpWarmSession';
@@ -27,6 +27,7 @@ import { WORK_NEW_CHAT_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { SubagentState } from '@/client/lilka/types';
 import { getPrimaryAcpProvider, isAcpAgent } from '@/client/lilka/utils/agentPresentation';
+import { createStreamUiState, reduceStreamEventState } from '@/client/lilka/utils/stream-event-state';
 import type { ConversationListItemResponse, ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationStreamAttachmentInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -1318,6 +1319,21 @@ function ActiveChatPane({
     context: workspaceCwd ? { currentPath: workspaceCwd } : undefined,
     surfaceActive,
   });
+  const persistedSubagents = useMemo(() => {
+    const state = createStreamUiState();
+    for (const message of messages) {
+      for (const part of message.streamParts ?? []) reduceStreamEventState(state, part);
+    }
+    return toSubagentStateMap([...state.subagents.values()]);
+  }, [messages]);
+  const publishedSubagents = useMemo(
+    () => new Map([...persistedSubagents, ...toSubagentStateMap(streaming?.subagents ?? [])]),
+    [persistedSubagents, streaming?.subagents],
+  );
+  useEffect(() => {
+    publishConversationSubagents(conversation.id, publishedSubagents);
+    return () => publishConversationSubagents(null, new Map());
+  }, [conversation.id, publishedSubagents]);
   const { reportConversationActivity, setActiveConversation } = useBackground();
   const wasStreamingRef = useRef(false);
 
@@ -1499,52 +1515,50 @@ function ActiveChatPane({
   }
 
   return (
-    <>
-      <ActiveChatPaneWithChanges
-        conversation={conversation}
-        conversationTargetId={conversationTargetId}
-        resolvedTargetName={resolvedTargetName}
-        messages={messages}
-        streaming={streaming}
-        error={error}
-        resend={resend}
-        isLoading={isLoading}
-        send={send}
-        queue={queue}
-        steer={steer}
-        queuedMessages={queuedMessages}
-        updateQueuedMessage={updateQueuedMessage}
-        removeQueuedMessage={removeQueuedMessage}
-        cancel={async () => {
-          reportConversationActivity(conversation.id, 'cancelled');
-          return cancel();
-        }}
-        isGenerating={isGenerating}
-        draftValue={draftValue}
-        onDraftValueChange={onDraftValueChange}
-        draftAttachments={draftAttachments}
-        onDraftAttachmentsChange={onDraftAttachmentsChange}
-        onClearDraft={onClearDraft}
-        onToastInfo={onToastInfo}
-        onToastError={onToastError}
-        selectedAssistant={selectedAssistant}
-        updateConversation={updateConversation}
-        promptFileCandidates={promptFileCandidates}
-        agents={composerAgents}
-        selectedAgentId={activeAgentId}
-        agentStatus={agentStatus}
-        handleComposerAgentChange={handleComposerAgentChange}
-        acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
-        warmAgentId={warmAgentId}
-        acpWarm={acpWarm}
-        availableAcpCommands={availableAcpCommands}
-        respondToAcpUserPrompt={respondToAcpUserPrompt}
-        projectScope={projectScope}
-        debugOpen={debugOpen}
-        onDebugClose={() => setDebugOpen(false)}
-        agentSetupActions={agentSetupActions}
-      />
-    </>
+    <ActiveChatPaneWithChanges
+      conversation={conversation}
+      conversationTargetId={conversationTargetId}
+      resolvedTargetName={resolvedTargetName}
+      messages={messages}
+      streaming={streaming}
+      error={error}
+      resend={resend}
+      isLoading={isLoading}
+      send={send}
+      queue={queue}
+      steer={steer}
+      queuedMessages={queuedMessages}
+      updateQueuedMessage={updateQueuedMessage}
+      removeQueuedMessage={removeQueuedMessage}
+      cancel={async () => {
+        reportConversationActivity(conversation.id, 'cancelled');
+        return cancel();
+      }}
+      isGenerating={isGenerating}
+      draftValue={draftValue}
+      onDraftValueChange={onDraftValueChange}
+      draftAttachments={draftAttachments}
+      onDraftAttachmentsChange={onDraftAttachmentsChange}
+      onClearDraft={onClearDraft}
+      onToastInfo={onToastInfo}
+      onToastError={onToastError}
+      selectedAssistant={selectedAssistant}
+      updateConversation={updateConversation}
+      promptFileCandidates={promptFileCandidates}
+      agents={composerAgents}
+      selectedAgentId={activeAgentId}
+      agentStatus={agentStatus}
+      handleComposerAgentChange={handleComposerAgentChange}
+      acpProvider={acpProvider && acpWarm.providerName ? { ...acpProvider, name: acpWarm.providerName } : acpProvider}
+      warmAgentId={warmAgentId}
+      acpWarm={acpWarm}
+      availableAcpCommands={availableAcpCommands}
+      respondToAcpUserPrompt={respondToAcpUserPrompt}
+      projectScope={projectScope}
+      debugOpen={debugOpen}
+      onDebugClose={() => setDebugOpen(false)}
+      agentSetupActions={agentSetupActions}
+    />
   );
 }
 
@@ -1688,25 +1702,6 @@ function ActiveChatPaneWithChanges({
           onRespondToAcpUserPrompt={respondToAcpUserPrompt}
           onEditUserMessage={(messageId, nextText) => void send(nextText, undefined, undefined, { editFromMessageId: messageId })}
         />
-
-        {streaming?.subagents && streaming.subagents.length > 0 ? (
-          <div
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              bottom: 0,
-              width: 'clamp(320px, 32vw, 480px)',
-              zIndex: 5,
-              display: 'flex',
-              flexDirection: 'column',
-              borderLeft: '1px solid var(--lk-border)',
-              boxShadow: '-8px 0 24px -12px rgba(0,0,0,0.35)',
-            }}
-          >
-            <SubagentDialoguePanel subagents={toSubagentStateMap(streaming.subagents)} visible />
-          </div>
-        ) : null}
 
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">

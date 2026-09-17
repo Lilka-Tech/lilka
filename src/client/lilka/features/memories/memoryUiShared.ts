@@ -3,12 +3,9 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
-export const INVESTIGATIVE_MEMORY_AGENT_NAME = 'Investigative Memory Archivist';
 export const MEMORY_EXTRACTION_AGENCY_NAME = 'Memory Extraction';
 
-export const memoryGranularProductHint = uiText('memories.ai.memory.injects.relevant.operational.context.mempalace.remains.available.700a6d');
-
-export const memoryGranularExplainerHint = uiText('memories.detailed.evidence.chronology.decisions.and.corrections.stay.in.mempalace.2cbfee');
+export const memoryGranularProductHint = uiText('memories.ai.memory.injects.context.deep.investigation.700a6d');
 
 export const memoryPanelStyle: CSSProperties = {
   flex: 1,

@@ -61,7 +61,7 @@ export function MemoryInjectionPreview({ projectId, title = uiText('memories.pre
       )}
       {expanded && context && (
         <>
-          <div style={memoryLabelStyle}>Addendum MemPalace</div>
+          <div style={memoryLabelStyle}>{uiText('components.ai.memory.80fc0c')}</div>
           <pre style={previewStyle}>{context}</pre>
         </>
       )}

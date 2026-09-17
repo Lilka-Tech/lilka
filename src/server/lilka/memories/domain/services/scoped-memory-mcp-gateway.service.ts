@@ -651,12 +651,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       wikiRoot,
       portableWikiMode: input.scope.type === MemoryStoreScopeType.PROJECT ? 'stopped-store-bridge' : null,
       runtimeVersion: installed.version,
-      status:
-        installed.embeddingAssetsPresent === false
-          ? MemoryRuntimeStatus.DEGRADED
-          : this.bindingMatches(this.clients.get(processKey)?.binding, dataDir, wikiRoot)
-            ? MemoryRuntimeStatus.READY
-            : MemoryRuntimeStatus.STOPPED,
+      status: this.bindingMatches(this.clients.get(processKey)?.binding, dataDir, wikiRoot) ? MemoryRuntimeStatus.READY : MemoryRuntimeStatus.STOPPED,
       processKey,
     };
   }
@@ -734,7 +729,6 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     signal.throwIfAborted();
     const installed = this.runtimes.resolveInstalled(input.backend);
     if (!installed) throw new Error(`${input.backend} memory runtime is not installed`);
-    if (installed.embeddingAssetsPresent === false) throw new Error('MemPalace embedding assets are missing. Prepare the local runtime before using memory.');
     await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
     signal.throwIfAborted();
     // Project memory is shared through the project's Git as a text bridge under

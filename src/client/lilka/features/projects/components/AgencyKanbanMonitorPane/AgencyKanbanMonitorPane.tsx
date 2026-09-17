@@ -219,9 +219,9 @@ export function AgencyKanbanMonitorPane({
                       sidebarDock
                       textareaRef={textareaRef}
                       onLaunchAnimation={triggerLaunchAnimation}
-                      onCreated={(task) => {
+                      onCreated={(task, options) => {
                         onTaskCreated?.(task);
-                        setTaskFormOpen(false);
+                        if (!options?.stayOnForm) setTaskFormOpen(false);
                       }}
                     />
                   </AgencyKanbanProvider>

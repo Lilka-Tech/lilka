@@ -420,8 +420,8 @@ const barTrailingStyle: CSSProperties = {
   alignItems: 'center',
   flex: '1 1 220px',
   minWidth: 0,
-  justifyContent: 'flex-end',
-  marginLeft: 8,
+  justifyContent: 'flex-start',
+  marginLeft: 0,
   gap: 6,
 };
 
@@ -594,7 +594,7 @@ export interface WorkspaceChangesBarProps {
   onCreateWorktree?: (repositoryPath: string, branch: string) => void;
   /** Remove a clean, non-primary worktree together with its branch. */
   onDeleteWorktree?: (worktree: WorktreeDescriptor) => void;
-  /** View toggles aligned to the right of the bar (diff / files / terminal). */
+  /** View toggles aligned to the start of the bar. */
   trailingToolbar?: ReactNode;
   /** Hide the repository/branch selectors (they live in the titlebar now). */
   hideSelectors?: boolean;

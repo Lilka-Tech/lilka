@@ -283,9 +283,21 @@ describe('Changes review flow', () => {
     await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-expanded]')?.click());
     expect(onOpenFile).not.toHaveBeenCalled();
 
-    await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-label="Open file src/open.ts"]')?.click());
+    const openFullFileButton = openCard?.querySelector<HTMLButtonElement>('[aria-label="View full file in Files: src/open.ts"]');
+    expect(openFullFileButton?.title).toBe('View full file in Files');
+    const openFullFileIcon = openFullFileButton?.querySelector<SVGElement>('svg');
+    expect(openFullFileIcon?.classList.contains('lucide-scan-text')).toBe(true);
+    expect(openFullFileIcon?.style.color).toBe('var(--lk-fg)');
+    openFullFileButton?.focus();
+    expect(document.activeElement).toBe(openFullFileButton);
+    await act(async () => openFullFileButton?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true })));
+    expect(document.activeElement).not.toBe(openFullFileButton);
+    await act(async () => openFullFileButton?.click());
     expect(onOpenFile).toHaveBeenCalledWith(expect.objectContaining({ path: 'src/open.ts', status: 'modified' }));
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Deleted file: src/deleted.ts"]')?.disabled).toBe(true);
+    const deletedFileButton = container.querySelector<HTMLButtonElement>('[aria-label="Deleted file: src/deleted.ts"]');
+    expect(deletedFileButton?.disabled).toBe(true);
+    expect(deletedFileButton?.style.opacity).toBe('1');
+    expect(deletedFileButton?.querySelector<SVGElement>('svg')?.style.color).toBe('var(--lk-fg)');
   });
 
   it('mounts large diffs progressively instead of blocking on every line', async () => {

@@ -9,15 +9,10 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
-import {
-  INVESTIGATIVE_MEMORY_CURATOR_SYSTEM_PROMPT,
-  MEMORY_MANAGER_PROMPT_VERSION,
-  OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT,
-} from './memory-manager-agent.prompt';
+import { MEMORY_MANAGER_PROMPT_VERSION, OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from './memory-manager-agent.prompt';
 
 export const LEGACY_MEMORY_MANAGER_AGENT_NAME = 'Memory Manager';
 export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
-export const INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME = 'Investigative Memory Archivist';
 
 const DEFINITIONS = [
   {
@@ -30,11 +25,6 @@ const DEFINITIONS = [
     name: MEMORY_MANAGER_AGENT_NAME,
     description: 'Maintains concise primary operational memory in ai-memory for server-fixed user and project scopes.',
     prompt: OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT,
-  },
-  {
-    name: INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME,
-    description: 'Preserves source-faithful investigative memory in MemPalace for deep retrieval.',
-    prompt: INVESTIGATIVE_MEMORY_CURATOR_SYSTEM_PROMPT,
   },
 ] as const;
 

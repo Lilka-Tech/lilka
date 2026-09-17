@@ -21,6 +21,7 @@ type ManagedSession = {
 };
 
 const MAX_OUTPUT_BUFFER_SIZE = 200_000;
+const INTERACTIVE_SHELL_STARTUP_TIMEOUT_MS = 1_500;
 
 export type ShellCommandResult = {
   output: string;
@@ -104,6 +105,16 @@ export class TerminalSessionService {
       this.outputEmitter.emit(`terminal.output.${id}`, data);
     });
 
+    // Some shell profiles can block before drawing their first prompt (for
+    // example while a credential or package-manager helper waits silently).
+    // Preserve profiles that start normally, but recover a completely silent
+    // interactive shell so the terminal does not remain an empty viewport.
+    const startupTimer = setTimeout(() => {
+      if (this.sessions.get(id) !== managed || managed.outputBufferSize > 0) return;
+      pty.write('\x03');
+    }, INTERACTIVE_SHELL_STARTUP_TIMEOUT_MS);
+    startupTimer.unref?.();
+
     const onExitDisposable = pty.onExit(({ exitCode, signal }) => {
       const msg = `\r\n\x1b[33m[process exited code=${exitCode} signal=${signal}]\x1b[0m\r\n`;
       this.appendOutput(managed, msg);
@@ -111,7 +122,7 @@ export class TerminalSessionService {
       this.removeSession(id, managed);
     });
 
-    managed.disposables.push(onDataDisposable, onExitDisposable);
+    managed.disposables.push(onDataDisposable, onExitDisposable, { dispose: () => clearTimeout(startupTimer) });
 
     this.sessions.set(id, managed);
     this.publishSessions();

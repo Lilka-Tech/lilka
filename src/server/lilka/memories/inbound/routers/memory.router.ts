@@ -1,13 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { TRPCError } from '@trpc/server';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../../domain/memory-runtime.types';
 import { renderMemoryContextBundle } from '../../domain/services/memory-context.types';
-import { memoryResultObject } from '../../domain/services/memory-result';
 import { MemoryRuntimeInstallService } from '../../domain/services/memory-runtime-install.service';
 import { resolvePrivateMemoryPrincipal } from '../../domain/services/private-memory-principal';
 import { ScopedMemoryMcpGateway } from '../../domain/services/scoped-memory-mcp-gateway.service';
@@ -62,26 +60,8 @@ export class MemoryRouter {
   @Query({ input: MemoryRuntimeTargetSchema, output: MemoryRuntimeOverviewSchema })
   async queryRuntimeOverview(@Input() input: MemoryRuntimeTargetInput) {
     const target = await this.runtimeTarget(input);
-    const operation = input.backend === 'operational' ? 'memory_briefing' : 'mempalace_status';
-    if (input.backend === 'investigative') {
-      const state = await this.memoryGateway.initializationState({ backend: input.backend, ...target });
-      // This is Lilka's durable observation, not an empty provider search result.
-      // Never initialize a collection or fabricate a memory for a status page.
-      if (state === 'new') return { backend: input.backend, operation, content: '', initialization: { source: 'lilka' as const, state: 'new' as const } };
-    }
+    const operation = 'memory_briefing';
     const content = await this.memoryGateway.callTool({ backend: input.backend, ...target, access: ['read'], name: operation, args: {} });
-    if (input.backend === 'investigative') {
-      const diagnostic = memoryResultObject(content);
-      if (typeof diagnostic.error === 'string' && diagnostic.error.trim()) {
-        throw new TRPCError({
-          code: 'BAD_REQUEST',
-          message:
-            diagnostic.error === 'Chroma database missing'
-              ? 'O MemPalace está conectado, mas o banco de memória ainda não existe. Nenhum banco foi criado por esta consulta de estado.'
-              : 'O MemPalace retornou um diagnóstico de falha. A conexão do processo não confirma a integridade do banco de memória.',
-        });
-      }
-    }
     return { backend: input.backend, operation, content: renderToolContent(content) };
   }
 
@@ -101,7 +81,7 @@ export class MemoryRouter {
     if (!project) throw new BadRequestException('Project not found');
     const scope = { type: MemoryStoreScopeType.PROJECT, id: input.projectId } as const;
     const backends: Array<{ backend: MemoryBackendKind; files: number; skipped: boolean }> = [];
-    for (const backend of [MemoryBackendKind.OPERATIONAL, MemoryBackendKind.INVESTIGATIVE]) {
+    for (const backend of [MemoryBackendKind.OPERATIONAL]) {
       const target = { backend, scope, project };
       if (!(await this.memoryGateway.hasStore(target))) {
         backends.push({ backend, files: 0, skipped: true });

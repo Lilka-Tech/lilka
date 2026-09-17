@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChangesPanel } from '@/client/lilka/features/chat/components/ChangesPanel/ChangesPanel';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
+import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -18,6 +19,7 @@ import type { ReviewAuxiliaryView } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { resolveReviewFilePath } from './reviewWorkspacePaths';
 import { SideChatsPanel } from './SideChatsPanel';
+import { SubagentDialoguePanel } from './SubagentDialoguePanel';
 
 export interface BrokerReviewWorkspaceProps {
   active: boolean;
@@ -42,7 +44,6 @@ export interface BrokerReviewWorkspaceProps {
   onSendLineComment: (comment: { id: string; filePath: string; line: number; content: string; comment: string }) => void;
   onRefreshChanges: () => void;
   onRegisterNavigateToFilesRoot?: (handler: (() => void) | null) => void;
-  filesToolbarPortalTarget?: HTMLElement | null;
 }
 
 export function BrokerReviewWorkspace(props: BrokerReviewWorkspaceProps) {
@@ -85,6 +86,7 @@ function BrokerReviewWorkspaceContent({
 }: BrokerReviewWorkspaceProps) {
   const { openFile, openTerminal, setActiveTab, closeAllTerminals, openScratchDocument } = useEditor();
   const { projectId, projectRoot, projectRootStatus, workspaceBoundaryRoot } = useProject();
+  const subagents = useConversationSubagents(parentConversationId ?? null);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
@@ -205,15 +207,15 @@ function BrokerReviewWorkspaceContent({
 
   const explorerContent = (
     <div style={explorerShellStyle}>
-      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
-        <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
-      </div>
       <CodeExplorer
         workspaceVersion={workspaceChange?.version ?? 0}
         changedPaths={workspaceChange?.changedPaths}
         onFileOpened={activateFiles}
         explorerResetKey={explorerResetKey}
       />
+      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
+        <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
+      </div>
     </div>
   );
 
@@ -234,7 +236,14 @@ function BrokerReviewWorkspaceContent({
 
   return (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: active ? 'flex' : 'none', flexDirection: 'column' }}>
-      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' || auxiliaryView === 'sidechats' ? 'none' : 'flex' }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          display: auxiliaryView === 'terminal' || auxiliaryView === 'sidechats' || auxiliaryView === 'subagents' ? 'none' : 'flex',
+        }}
+      >
         <CodeEditorArea
           workspaceChange={workspaceChange}
           auxiliaryActive={auxiliaryView === 'changes'}
@@ -262,6 +271,9 @@ function BrokerReviewWorkspaceContent({
           />
         </div>
       ) : null}
+      <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'subagents' ? 'flex' : 'none' }}>
+        <SubagentDialoguePanel subagents={subagents} visible={active && auxiliaryView === 'subagents'} />
+      </div>
     </div>
   );
 }
@@ -280,7 +292,7 @@ const filesToolbarBarStyle: CSSProperties = {
   gap: 4,
   minHeight: 36,
   padding: '4px 8px',
-  borderBottom: '1px solid var(--lk-border)',
+  borderTop: '1px solid var(--lk-border)',
   background: 'var(--lk-bg-2)',
   flexShrink: 0,
 };

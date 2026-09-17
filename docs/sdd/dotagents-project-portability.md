@@ -196,7 +196,7 @@ Lilka already packages ai-memory 2.0.x. In that architecture, Markdown wiki page
 
 The pinned ai-memory `2.0.3` runtime and the upstream source rechecked on `2026-09-17` still assume `<data-dir>/wiki` and manage Git inside that wiki. Neither exposes a `wiki_root` setting nor a `manage_wiki_git` setting/flag. Lilka therefore must not pass or claim support for those options. The release integration uses the stopped-store export/import bridge with destination `<portable-root>/memories`, reports `stopped-store-bridge` in runtime diagnostics, and keeps databases and nested provider Git local. Direct mode is capability-gated: it may replace the bridge only after a pinned runtime proves both an independently configurable wiki root and host-managed Git through config/CLI probes and serve/write/reindex tests.
 
-MemPalace remains the investigative backend. Its derived/binary store stays local; durable investigative entries are projected into a namespaced subtree under `<portable-root>/memories/investigative/` so shared memory remains complete. That adapter must preserve stable drawer identity, content, provenance, and deletion state. ai-memory must ignore the investigative subtree unless its schema is explicitly supported, preventing the two backends from independently rewriting the same files.
+ai-memory is also the investigative backend. Durable evidence, chronology, exact technical handles, corrections, and rejected alternatives remain in scoped Markdown pages without requiring a second provider or a separately projected subtree. The operational briefing stays concise by retrieving only relevant pages rather than duplicating evidence into another store.
 
 ### D12. Choose the format by resource semantics
 

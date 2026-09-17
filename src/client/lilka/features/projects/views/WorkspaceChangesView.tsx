@@ -182,10 +182,6 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
     },
   });
   const navigateToFilesRootRef = useRef<(() => void) | null>(null);
-  const [filesToolbarPortalTarget, setFilesToolbarPortalTarget] = useState<HTMLDivElement | null>(null);
-  const handleFilesToolbarSlotRef = useCallback((node: HTMLDivElement | null) => {
-    setFilesToolbarPortalTarget(node);
-  }, []);
 
   return (
     <aside
@@ -236,7 +232,6 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               onRegisterNavigateToFilesRoot={(handler) => {
                 if (isActive) navigateToFilesRootRef.current = handler;
               }}
-              filesToolbarPortalTarget={isActive ? filesToolbarPortalTarget : null}
               onSendLineComment={(comment) => {
                 window.dispatchEvent(new CustomEvent('lilka:work:add-review-to-chat', { detail: comment }));
               }}
@@ -313,7 +308,6 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               showChangesOption={showChangesOption}
               showSideChatsOption={Boolean(activeConversationId)}
               onSideChatsClick={() => setAuxiliaryView('sidechats')}
-              filesToolbarSlotRef={handleFilesToolbarSlotRef}
               onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
               expandToFill
             />

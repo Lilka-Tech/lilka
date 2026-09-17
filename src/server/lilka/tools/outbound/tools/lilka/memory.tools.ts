@@ -27,9 +27,6 @@ export const MEMORY_WORKSPACE_TOOL_NAMES = [
   'list_operational_memory_tools',
   'read_operational_memory',
   'write_operational_memory',
-  'list_investigative_memory_tools',
-  'read_investigative_memory',
-  'write_investigative_memory',
   'read_trigger_source',
   'read_curation_sources',
   'read_previous_chronicle',
@@ -189,9 +186,6 @@ export class MemoryTools {
       this.listDefinition('list_operational_memory_tools', MemoryBackendKind.OPERATIONAL),
       this.callDefinition('read_operational_memory', MemoryBackendKind.OPERATIONAL, 'read'),
       this.callDefinition('write_operational_memory', MemoryBackendKind.OPERATIONAL, 'write'),
-      this.listDefinition('list_investigative_memory_tools', MemoryBackendKind.INVESTIGATIVE),
-      this.callDefinition('read_investigative_memory', MemoryBackendKind.INVESTIGATIVE, 'read'),
-      this.callDefinition('write_investigative_memory', MemoryBackendKind.INVESTIGATIVE, 'write'),
       {
         name: 'read_trigger_source',
         group: WORKSPACE_TOOL_GROUP,
@@ -234,7 +228,7 @@ export class MemoryTools {
           if (!this.curationPolicy) throw new Error('Curation stage policy unavailable');
           const allowed = await this.curationPolicy.allowedTools(input.__activeTaskId ?? undefined);
           if (!allowed?.has(name)) throw new Error('Provider discovery is not authorized for this curation stage');
-          if (allowed.has(backend === MemoryBackendKind.OPERATIONAL ? 'write_operational_memory' : 'write_investigative_memory')) access.push('write');
+          if (allowed.has('write_operational_memory')) access.push('write');
         } else access.push('write');
         let tools: Awaited<ReturnType<ScopedMemoryMcpGateway['listTools']>>;
         try {
@@ -252,7 +246,7 @@ export class MemoryTools {
         if (target.privateEvidence) {
           const current = await this.curationPolicy!.allowedTools(input.__activeTaskId ?? undefined);
           if (!current?.has(name)) throw new Error('Provider discovery is not authorized for this curation stage');
-          const canWrite = current.has(backend === MemoryBackendKind.OPERATIONAL ? 'write_operational_memory' : 'write_investigative_memory');
+          const canWrite = current.has('write_operational_memory');
           tools = tools.filter((tool) => tool.access === 'read' || (canWrite && tool.access === 'write'));
         }
         return {
@@ -296,29 +290,6 @@ export class MemoryTools {
           try {
             if (target.privateEvidence && access === 'read') {
               await this.gateway.validateRead({ backend, ...target, name: input.operation, args: input.arguments });
-              if (backend === MemoryBackendKind.INVESTIGATIVE) {
-                abortSignal?.throwIfAborted();
-                const initialization = await this.gateway.initializationState({ backend, ...target });
-                const current = await this.resolveTarget(input.scopeType, input.__activeProjectId, input.__activeTaskId);
-                if (!this.curationPolicy) throw new Error('Curation stage policy unavailable');
-                await this.curationPolicy.assertDispatch(input.__activeTaskId ?? undefined, name);
-                if (
-                  current.scope.id !== target.scope.id ||
-                  current.scope.type !== target.scope.type ||
-                  current.project?.localFolderPath !== target.project?.localFolderPath
-                )
-                  throw new Error('Memory target changed during initialization observation');
-                abortSignal?.throwIfAborted();
-                if (initialization === 'new')
-                  return {
-                    success: false,
-                    code: 'MEMORY_STORE_NOT_INITIALIZED',
-                    providerCalled: false,
-                    storeLifecycle: { source: 'lilka', state: 'new' },
-                    message:
-                      'The requested provider read was not executed. Lilka has observed no initialized collection and no prior mutation for this store. This is initialization metadata, not a search result or proof that the source contains no useful knowledge. An authorized write stage may initialize it with useful source-grounded evidence; never create placeholder data.',
-                  };
-              }
             }
             return await this.gateway.callTool({
               backend,

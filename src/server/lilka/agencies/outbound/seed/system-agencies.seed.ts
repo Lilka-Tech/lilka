@@ -31,11 +31,9 @@ export const SELF_IMPROVEMENT_AGENCY_ID = '00000000-0000-4000-8000-000000000102'
 
 export const NOTIFICATION_STEP_NAME = 'Inbox notification';
 
-export const MEMORY_REVIEW_STEP_DESCRIPTION = `Read the current task's immutable trigger source. Inspect only that user-selected source and its server-fixed USER or PROJECT scope. Classify durable evidence into concise operational memory, investigative evidence, both as non-duplicated complementary records, or no-op. This classification stage is read-only: absence of write tools here is intentional, not evidence that the USER or PROJECT destination is read-only or that later stages cannot write. Hand off the source-grounded classification, not a claim about later-stage capabilities.`;
+export const MEMORY_REVIEW_STEP_DESCRIPTION = `Read the current task's immutable trigger source. Inspect only that user-selected source and its server-fixed USER or PROJECT scope. Classify durable source-grounded knowledge to retain in ai-memory or mark it as a no-op. This classification stage is read-only: absence of write tools here is intentional, not evidence that the USER or PROJECT destination is read-only or that the later stage cannot write. Hand off the source-grounded classification, not a claim about later-stage capabilities.`;
 
 export const MEMORY_EXTRACT_STEP_DESCRIPTION = `Update ai-memory with only concise, current operational knowledge from the classified evidence. Inspect the exact server-fixed store before writing. Never copy exhaustive source material or choose a different scope. Discover the current operational-stage schemas: the preceding classification stage intentionally has no write capability, and its catalog or prose does not describe your current tools. Use this stage's server-returned tool access, not an earlier claim that the whole scope is read-only.`;
-
-export const MEMORY_CONSOLIDATE_STEP_DESCRIPTION = `Preserve source-faithful investigative evidence in MemPalace when the classification requires it. Do not duplicate the operational record. Return a structured audit with scope, source, reads, writes, conflicts, and skipped evidence.`;
 
 export const SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION = `Review recent conversations, completed tasks, explicit user corrections, and failed or retried agency executions. For each candidate, capture the evidence chain: observed gap, root cause, durable target surface, expected validation, and risk. Reject one-off, speculative, secret-bearing, or task-only candidates. Do not edit files, skills, prompts, agencies, or triggers in this step.`;
 
@@ -121,14 +119,13 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
     id: MEMORY_EXTRACTION_AGENCY_ID,
     name: MEMORY_EXTRACTION_AGENCY_NAME,
-    description: 'User-triggered curation into complementary operational and investigative memory stores.',
+    description: 'User-triggered curation into scoped ai-memory stores.',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
     behaviorKey: 'memory-extraction',
     steps: [
       { name: 'Classificar evidência selecionada', curationStage: 'classify', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1 },
       { name: 'Atualizar memória operacional', curationStage: 'operational', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2 },
-      { name: 'Arquivar memória investigativa', curationStage: 'investigative', description: MEMORY_CONSOLIDATE_STEP_DESCRIPTION, maxRetries: 2 },
       { name: NOTIFICATION_STEP_NAME, curationStage: 'summary', description: MEMORY_NOTIFICATION_STEP_DESCRIPTION, maxRetries: 1 },
     ],
   },
@@ -218,6 +215,7 @@ export class SystemAgenciesSeed {
       const existing =
         (isDefaultProject ? agencies.find((agency) => agency.id === definition.id) : undefined) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
+        if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.removeLegacyInvestigativeSteps(existing.id, definition);
         // Existing installs must gain the marker so hiding + resolution work without a reseed.
         await this.stampBehaviorMarker(projectId, existing.id, agent.id, definition.behaviorKey);
         if (
@@ -327,11 +325,7 @@ export class SystemAgenciesSeed {
     }
     await this.wireSeedSteps(agency.id, definition);
 
-    if (
-      definition.name !== MEMORY_EXTRACTION_AGENCY_NAME &&
-      definition.name !== 'Chronicle Curation' &&
-      definition.name !== 'Conversation Titles'
-    )
+    if (definition.name !== MEMORY_EXTRACTION_AGENCY_NAME && definition.name !== 'Chronicle Curation' && definition.name !== 'Conversation Titles')
       await this.createTriggerUseCase.execute({
         projectId,
         type: TriggerType.CRON,
@@ -402,6 +396,15 @@ export class SystemAgenciesSeed {
       await this.deleteTriggerUseCase.execute(projectId, trigger.id);
       this.logger.info({ triggerId: trigger.id }, 'Removed legacy auto-seeded memory trigger');
     }
+  }
+
+  private async removeLegacyInvestigativeSteps(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {
+    const steps = await this.stepRepository.findSequenceByAgency(agencyId);
+    const legacy = steps.filter((step) => !step.parentId && step.curationStage === 'investigative');
+    if (!legacy.length) return;
+    for (const step of legacy) await this.stepRepository.delete(step.id);
+    await this.wireSeedSteps(agencyId, definition);
+    this.logger.info({ agencyId, removed: legacy.length }, 'Removed legacy investigative-memory curation steps');
   }
 
   private async wireSeedSteps(agencyId: string, definition: SystemAgencyDefinition): Promise<void> {

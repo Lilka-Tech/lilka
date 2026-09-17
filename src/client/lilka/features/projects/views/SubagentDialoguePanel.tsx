@@ -1,6 +1,6 @@
 import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
+import { editorTabStyle, editorTabsBarStyle, editorTabsScrollStyle } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { SubagentDialogueEntry, SubagentState, ToolCallState } from '@/client/lilka/types';
 
@@ -11,25 +11,6 @@ const panelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
-};
-
-const tabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  background: 'var(--lk-bg-2)',
-  borderBottom: '1px solid var(--lk-border)',
-  minHeight: 35,
-  minWidth: 0,
-};
-
-const tabsBarScrollStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'stretch',
-  overflowX: 'auto',
-  overflowY: 'hidden',
-  scrollbarWidth: 'none',
 };
 
 const composerDisabledStyle: CSSProperties = {
@@ -96,8 +77,8 @@ export function SubagentDialoguePanel({ subagents, visible }: SubagentDialoguePa
 
   return (
     <div style={{ ...panelStyle, display: visible ? 'flex' : 'none' }} data-work-surface="subagents" aria-hidden={!visible}>
-      <div style={tabsBarStyle} role="tablist" aria-label={uiText('subagentDialogue.title')}>
-        <div style={tabsBarScrollStyle}>
+      <div style={editorTabsBarStyle} role="tablist" aria-label={uiText('subagentDialogue.title')}>
+        <div style={editorTabsScrollStyle}>
           {entries.map((subagent) => {
             const selected = subagent.id === activeTabId;
             const title = subagent.role?.trim() || uiText('subagentDialogue.tab.fallback');
@@ -110,30 +91,7 @@ export function SubagentDialoguePanel({ subagents, visible }: SubagentDialoguePa
                 title={title}
                 onClick={() => setActiveTabId(subagent.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, subagent.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '0 10px',
-                  width: EDITOR_TAB_WIDTH,
-                  minWidth: EDITOR_TAB_WIDTH,
-                  maxWidth: EDITOR_TAB_WIDTH,
-                  height: 35,
-                  marginBottom: -1,
-                  boxSizing: 'border-box',
-                  flexShrink: 0,
-                  background: selected ? 'var(--lk-bg)' : 'transparent',
-                  borderRight: '1px solid var(--lk-border)',
-                  borderTop: `2px solid ${selected ? 'var(--lk-accent)' : 'transparent'}`,
-                  borderBottom: `1px solid ${selected ? 'var(--lk-bg)' : 'transparent'}`,
-                  color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  fontSize: 11.5,
-                  fontWeight: selected ? 600 : 400,
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  outline: 'none',
-                  overflow: 'hidden',
-                }}
+                style={editorTabStyle(selected)}
               >
                 <Icon name="Agents" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>

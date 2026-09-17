@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
-import { memoryCardStyle, memoryGranularExplainerHint, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
+import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -25,7 +25,7 @@ type MemoryExplainerCardProps = {
 export function MemoryExplainerCard({ compact = false, focus = 'global' }: MemoryExplainerCardProps) {
   const focusLine =
     focus === 'project'
-      ? uiText('memories.ai.memory.maintains.this.project.s.operational.context.mempalace.a73f2d')
+      ? uiText('memories.ai.memory.maintains.project.context.a73f2d')
       : uiText('memories.each.user.has.separate.private.stores.ai.memory.for.106d6b');
 
   return (
@@ -45,10 +45,6 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
             <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>
               {uiText('memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86')}
             </div>
-          </div>
-          <div style={layerStyle}>
-            <div style={memoryLabelStyle}>{uiText('components.mempalace.investigative.82eaaf')}</div>
-            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>{memoryGranularExplainerHint}</div>
           </div>
         </div>
       )}

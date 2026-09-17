@@ -846,7 +846,6 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.memory.curation.role.10b92e': 'Memory curation role',
   'console.not.configured.7cc6b8': 'Not configured',
   'console.operational.memory.ai.memory.1c2fdf': 'Operational memory — ai-memory',
-  'console.investigative.memory.mempalace.d0bbdd': 'Investigative memory — MemPalace',
   'console.summary.no.provider.access.e071d9': 'Summary — no provider access',
   'console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1':
     'Restricts tools during curation runs; does not grant agent permissions or change the target user or project.',
@@ -1823,7 +1822,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.could.not.query.the.evidence.ef8dea': 'Could not query the evidence.',
   'memories.loading.evidence.0dde14': 'Loading evidence…',
   'memories.chronicles.organizes.events.and.decisions.extraction.uses.ai.memory.26b92d':
-    'Chronicles organizes events and decisions. Extraction uses ai-memory and MemPalace independently of Chronicle generation.',
+    'Chronicles organizes events and decisions. Extraction uses ai-memory independently of Chronicle generation.',
   'memories.loading.settings.3be2d1': 'Loading settings…',
   'memories.i.authorize.processing.texts.and.images.using.the.models.b7dcda':
     'I authorize processing texts and images using the models configured in the agencies, including remote providers.',
@@ -1907,11 +1906,11 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.add.binding.23d644': 'Add binding',
   'memories.bytes.new.server.writes.attempt.to.free.old.sources.713f3d':
     'bytes. New server writes attempt to free old sources; delivery remains pending if space is insufficient. Unindexed files and local queues also use space. Reducing the queue or expiring sources does not delete derived memories.',
-  'memories.ai.memory.maintains.this.project.s.operational.context.mempalace.a73f2d':
-    "ai-memory maintains this project's operational context; MemPalace preserves detailed investigative evidence in a separate physical store.",
+  'memories.ai.memory.maintains.project.context.a73f2d':
+    "ai-memory maintains this project's operational and investigative context in one scoped store.",
   'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b':
-    'Each user has separate private stores: ai-memory for daily operations and MemPalace for deep retrieval.',
-  'memories.how.the.two.memory.stores.work.dc301a': 'How the two memory stores work',
+    'Each user has a private ai-memory store for daily operations and deep retrieval.',
+  'memories.how.the.two.memory.stores.work.dc301a': 'How memory works',
   'memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86':
     'Briefings and relevant retrieval enter internal and ACP executions as typed context. There is no parallel MemoryProfile.',
   'memories.user.and.project.remain.physically.separate.only.explicit.triggers.7c131f':
@@ -1924,7 +1923,6 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.no.active.memory.to.inject.into.this.context.b92411': 'No active memory to inject into this context.',
   'memories.select.a.target.to.view.memories.in.this.scope.7b4557': 'Select a target to view memories in this scope.',
   'memories.ai.memory.primary.operational.memory.88a5d3': 'ai-memory · primary operational memory',
-  'memories.mempalace.investigative.memory.0dbee2': 'MemPalace · investigative memory',
   'memories.not.installed.3c75a0': 'not installed',
   'memories.store.not.initialized.yet.lilka.has.recorded.no.memory.460761':
     'Store not initialized yet. Lilka has recorded no memory writes; opening this screen does not create data.',
@@ -1958,10 +1956,8 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.residual.copies.confirmed.physical.erasure.pending.b0b827': 'Residual copies confirmed; physical erasure pending',
   'memories.no.residue.found.in.this.provider.e51035': 'No residue found in this provider',
   'memories.residual.copies.not.yet.verified.510d5b': 'Residual copies not yet verified',
-  'memories.ai.memory.injects.relevant.operational.context.mempalace.remains.available.700a6d':
-    'ai-memory injects relevant operational context; MemPalace remains available for deep investigation on demand.',
-  'memories.detailed.evidence.chronology.decisions.and.corrections.stay.in.mempalace.2cbfee':
-    'Detailed evidence, chronology, decisions and corrections stay in MemPalace and are not duplicated in the operational briefing.',
+  'memories.ai.memory.injects.context.deep.investigation.700a6d':
+    'ai-memory injects relevant operational context and remains available for deep investigation on demand.',
   'memories.project.memory.98a4a4': 'Project memory',
   'memories.owned.by.the.project.stored.in.lilka.memory.and.87c528': 'Owned by the project · stored in .lilka/memory and shared across worktrees.',
   'projects.opening.project.work.cf42c4': 'Opening project Work.',
@@ -2286,6 +2282,9 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'task-workflow.describe.the.task.for.the.agency.977041': 'Describe the task for the agency…',
   'task-workflow.context.command.or.data.for.the.task.c436de': 'Context, command, or data for the task',
   'task-workflow.run.task.7579ac': 'Run task',
+  'task-workflow.run.short': 'Run',
+  'task-workflow.run.and.add.short': 'Run and add another',
+  'task-workflow.run.locally.short': 'Run locally',
   'task-workflow.can.be.left.empty.the.task.will.start.with.925d29':
     'Can be left empty; the task will start with the context of the agency and selected column.',
   'task-workflow.configure.execution.and.attachments.a0b790': 'Configure execution and attachments',
@@ -2293,6 +2292,8 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'task-workflow.hide.bases.e18a86': 'Hide bases',
   'task-workflow.advanced.edit.bases.53a3c8': 'Advanced · edit bases',
   'task-workflow.uses.the.project.s.current.workspace.b4f684': "Uses the project's current workspace.",
+  'task-workflow.creates.isolated.worktree.short': 'Creates an isolated worktree for this task.',
+  'task-workflow.advanced.options.short': 'Advanced options',
   'task-workflow.task.without.explicit.input.3b22c2': 'Task without explicit input',
   'task-workflow.until.6a471d': 'until',
   'task-workflow.there.are.no.previous.tasks.to.wait.for.create.575fa4': 'There are no previous tasks to wait for. Create a task without dependencies first.',
@@ -3168,7 +3169,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.app.window.identifier.ea6f5a': 'App/window identifier',
   'components.observed.usage.exceeds.the.limit.by.d1f933': 'Observed usage exceeds the limit by',
   'components.ai.memory.operational.405dae': 'ai-memory · operational',
-  'components.mempalace.investigative.82eaaf': 'MemPalace · investigative',
+  'components.ai.memory.80fc0c': 'ai-memory',
   'components.scope.baad90': 'Scope',
   'components.target.58a82d': 'Target',
   'components.fixed.scope.a1e7ca': 'Fixed scope',
@@ -3876,4 +3877,21 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.expand.sidebar.9d8b65': 'Expand sidebar',
   'components.collapse.sidebar.bad673': 'Collapse sidebar',
   'components.resize.sidebar.5f3ee5': 'Resize sidebar',
+  'memories.history.simple.description': 'Computer History captures activity on this device. Chronicles turn captured or linked evidence into a concise timeline of events and decisions.',
+  'memories.history.computer.help': 'Privately captures activity from the selected screen or window on this device.',
+  'memories.history.capture.status': 'Capture status:',
+  'memories.history.chronicles.project.help': 'Builds a readable timeline of events, decisions, outcomes, and pending work for this project.',
+  'memories.history.chronicles.personal.help': 'Builds a readable timeline of events, decisions, outcomes, and pending work for your personal history.',
+  'memories.history.last.updated': 'Last updated {value0}',
+  'memories.history.none.generated': 'No Chronicle has been generated yet.',
+  'memories.history.processing.consent': 'Allow configured agency models, including remote providers, to process captured text and images when enabling a feature.',
+  'memories.history.choose.window': 'Choose a window or screen',
+  'memories.history.advanced': 'Advanced settings and diagnostics',
+  'memories.history.recent.title': 'Recent Chronicles',
+  'memories.history.recent.help': 'A readable history of what happened and what still needs attention.',
+  'memories.history.shown': '{value0} shown',
+  'memories.history.empty': 'No Chronicles yet. Enable Chronicles above; new entries appear after evidence is processed.',
+  'memories.history.timeline.label': 'Personal timeline',
+  'memories.history.training.title': 'Help improve Lilka',
+  'memories.history.training.description': 'Allow anonymized, treated data to help train and improve our models. You can turn this off at any time.',
 };

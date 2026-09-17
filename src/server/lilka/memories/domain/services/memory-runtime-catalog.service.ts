@@ -4,15 +4,13 @@ import { MemoryBackendKind } from '../memory-runtime.types';
 export type MemoryRuntimeArtifact = {
   backend: MemoryBackendKind;
   version: string;
-  kind: 'archive' | 'python-package';
+  kind: 'archive';
   executable: string;
   archiveUrl?: string;
   sha256?: string;
-  package?: string;
 };
 
 const AI_MEMORY_VERSION = '2.0.3';
-const MEMPALACE_VERSION = '3.9.0';
 
 /** Verified against the pinned 2.0.3 CLI/config and current upstream source.
  * Change these flags only together with a runtime probe and launch coverage. */
@@ -59,15 +57,7 @@ const AI_MEMORY_ARCHIVES: Record<string, { name: string; sha256: string }> = {
 @Injectable()
 export class MemoryRuntimeCatalogService {
   resolve(backend: MemoryBackendKind, platform = process.platform, arch = process.arch): MemoryRuntimeArtifact {
-    if (backend === MemoryBackendKind.INVESTIGATIVE) {
-      return {
-        backend,
-        version: MEMPALACE_VERSION,
-        kind: 'python-package',
-        executable: platform === 'win32' ? 'Scripts/mempalace-mcp.exe' : 'bin/mempalace-mcp',
-        package: `mempalace==${MEMPALACE_VERSION}`,
-      };
-    }
+    if (backend !== MemoryBackendKind.OPERATIONAL) throw new Error(`Unsupported memory backend: ${String(backend)}`);
 
     const artifact = AI_MEMORY_ARCHIVES[`${platform}-${arch}`];
     if (!artifact) throw new Error(`ai-memory ${AI_MEMORY_VERSION} is not packaged for ${platform}/${arch}`);

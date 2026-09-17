@@ -6,7 +6,7 @@ import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput }
 
 const MEMORY_BACKEND_DIRECTORY: Record<MemoryBackendKind, string> = {
   [MemoryBackendKind.OPERATIONAL]: 'ai-memory',
-  [MemoryBackendKind.INVESTIGATIVE]: 'mempalace',
+  [MemoryBackendKind.INVESTIGATIVE]: '',
 };
 
 @Injectable()
@@ -51,11 +51,6 @@ export class MemoryStorePathService {
     const rootValue = project.portableRoot?.trim() || (project.localFolderPath?.trim() ? join(project.localFolderPath, '.agents') : '');
     if (!rootValue || !isAbsolute(rootValue)) throw new BadRequestException('Project memory requires an absolute portable root');
     return this.containedPath(resolve(rootValue), 'memories');
-  }
-
-  resolveInvestigativePortableRoot(input: ResolveMemoryStoreInput): string | null {
-    const wiki = this.resolvePortableWikiRoot(input);
-    return wiki ? this.containedPath(wiki, 'investigative') : null;
   }
 
   processKey(input: Pick<ResolveMemoryStoreInput, 'backend' | 'scope'>): string {

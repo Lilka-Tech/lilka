@@ -180,6 +180,15 @@ export class HarnessFilesystemStore {
     return this.parser.parseUnknown(await this.readText(harnessRoot, relativePath), relativePath);
   }
 
+  /**
+   * Value as it will read back after being written: the write→read round-trip.
+   * Digesting this (instead of the raw in-memory value) keeps projection digests
+   * stable against any YAML serialization asymmetry.
+   */
+  canonicalizeResource(value: unknown, relativePath = 'resource'): unknown {
+    return this.parser.canonicalizeUnknown(value, relativePath);
+  }
+
   async listResourceFiles(harnessRoot: string): Promise<string[]> {
     const root = this.root(harnessRoot);
     const resourceRoot = join(root, 'resources');

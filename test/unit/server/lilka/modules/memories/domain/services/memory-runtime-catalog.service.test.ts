@@ -24,13 +24,8 @@ describe('MemoryRuntimeCatalogService', () => {
     });
   });
 
-  it('pins MemPalace in an isolated Python runtime', () => {
-    expect(catalog.resolve(MemoryBackendKind.INVESTIGATIVE, 'darwin', 'arm64')).toMatchObject({
-      version: '3.9.0',
-      kind: 'python-package',
-      executable: 'bin/mempalace-mcp',
-      package: 'mempalace==3.9.0',
-    });
+  it('rejects the removed investigative backend', () => {
+    expect(() => catalog.resolve(MemoryBackendKind.INVESTIGATIVE, 'darwin', 'arm64')).toThrow('Unsupported memory backend');
   });
 
   it('fails closed on an unsupported ai-memory platform', () => {

@@ -1599,3 +1599,9 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; }
 @media (hover: none) { .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }
+/* xterm defaults to an always-visible vertical scrollbar, which leaves an
+   empty gutter before the shell has enough scrollback to need one. */
+[data-work-surface='terminal'] .xterm-viewport {
+  overflow-y: auto !important;
+  scrollbar-width: thin;
+}

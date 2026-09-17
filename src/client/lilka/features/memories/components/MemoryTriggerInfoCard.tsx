@@ -6,14 +6,7 @@ import { useOptionalActiveProject } from '@/client/lilka/features/projects/conte
 import { projectAgenciesPath, projectHarnessPath, readLastActiveProjectId } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
 import { useMemoryAutomationInfo } from '../hooks/useMemoryAutomationInfo';
-import {
-  INVESTIGATIVE_MEMORY_AGENT_NAME,
-  MEMORY_EXTRACTION_AGENCY_NAME,
-  MEMORY_MANAGER_AGENT_NAME,
-  memoryCardStyle,
-  memoryLabelStyle,
-  memorySectionTitleStyle,
-} from '../memoryUiShared';
+import { MEMORY_EXTRACTION_AGENCY_NAME, MEMORY_MANAGER_AGENT_NAME, memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
 function InfoTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
@@ -53,8 +46,7 @@ export function MemoryTriggerInfoCard() {
           <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
             {uiText('memories.extraction.runs.only.through.manual.execution.or.a.visible.9a3445')}{' '}
             <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_EXTRACTION_AGENCY_NAME}</strong>
-            {uiText('improvements.with.the.agent.f68aa5')} <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_MANAGER_AGENT_NAME}</strong> e{' '}
-            <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{INVESTIGATIVE_MEMORY_AGENT_NAME}</strong>
+            {uiText('improvements.with.the.agent.f68aa5')} <strong style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{MEMORY_MANAGER_AGENT_NAME}</strong>
             {uiText('memories.there.is.no.automatic.capture.hooks.or.daily.reconciliation.c8206c')}
           </p>
         </div>
@@ -70,11 +62,6 @@ export function MemoryTriggerInfoCard() {
               label={uiText('memories.operational.memory.b232e1')}
               value={automation.agent?.name ?? MEMORY_MANAGER_AGENT_NAME}
               hint={automation.agent ? uiText('improvements.seeded.system.agent.34832b') : uiText('components.waiting.for.server.seed.25531a')}
-            />
-            <InfoTile
-              label={uiText('memories.investigative.memory.76e1f9')}
-              value={automation.investigativeAgent?.name ?? INVESTIGATIVE_MEMORY_AGENT_NAME}
-              hint={automation.investigativeAgent ? uiText('improvements.seeded.system.agent.34832b') : uiText('components.waiting.for.server.seed.25531a')}
             />
             <InfoTile
               label={uiText('memories.user.selected.triggers.5121ce')}

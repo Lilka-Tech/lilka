@@ -269,7 +269,16 @@ export class GuideService {
   private async readPortableInstructions(project: ProjectEntity): Promise<{ content: string; absolutePath: string }> {
     const portable = await this.portableRoots.resolveForProject(project);
     const absolutePath = resolve(portable.root, AGENTS_NAME);
-    return { content: await this.portableFilesystem.readText(portable.root, AGENTS_NAME), absolutePath };
+    // `agents.md` is optional: a project-instructions guide can exist in the
+    // database before the portable file is materialized on disk. Treat a missing
+    // file as empty instructions instead of surfacing a noisy ENOENT that fails
+    // the whole snapshot/projection refresh.
+    try {
+      return { content: await this.portableFilesystem.readText(portable.root, AGENTS_NAME), absolutePath };
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { content: '', absolutePath };
+      throw error;
+    }
   }
 
   private async recordRevision(guide: GuideEntity): Promise<void> {

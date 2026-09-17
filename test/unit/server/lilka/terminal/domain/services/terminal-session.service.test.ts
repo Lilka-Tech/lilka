@@ -71,6 +71,23 @@ describe('TerminalSessionService', () => {
     expect(callArgs?.args).toEqual(expected.interactiveArgs);
   });
 
+  test('should interrupt a silent shell startup so it can draw its prompt', async () => {
+    await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+
+    await new Promise((resolve) => setTimeout(resolve, 1_600));
+
+    expect(ptyWrite).toHaveBeenCalledWith('\x03');
+  });
+
+  test('should not interrupt a shell that produces startup output', async () => {
+    await terminalSessionService.create({ cols: 80, rows: 24, cwd: '/tmp' });
+    ptyDataHandlers[0]?.('ready');
+
+    await new Promise((resolve) => setTimeout(resolve, 1_600));
+
+    expect(ptyWrite).not.toHaveBeenCalled();
+  });
+
   test('should enforce the active terminal session quota before spawning', async () => {
     terminalSessionService = new TerminalSessionService(ptyContract, mockLogger, { maxSessions: 1 });
 

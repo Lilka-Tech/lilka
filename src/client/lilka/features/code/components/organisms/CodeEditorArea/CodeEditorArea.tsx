@@ -15,7 +15,12 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
-import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
+import {
+  editorTabAddButtonStyle,
+  editorTabStyle,
+  editorTabsBarStyle,
+  editorTabsScrollStyle,
+} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
@@ -37,24 +42,6 @@ const containerStyle: CSSProperties = {
   minWidth: 0,
   minHeight: 0,
   background: 'var(--lk-bg)',
-};
-
-const tabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  background: 'var(--lk-bg-2)',
-  borderBottom: '1px solid var(--lk-border)',
-  minHeight: 34,
-  minWidth: 0,
-};
-
-const tabsBarScrollStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'stretch',
-  overflowX: 'auto',
-  overflowY: 'hidden',
 };
 
 const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
@@ -104,8 +91,7 @@ interface CodeEditorAreaProps {
 /**
  * CodeEditorArea — re-skin of tabs + Monaco. Reuses `useEditorTabs`
  * (EditorContext) and `useMonacoEditor` from v0 so Monaco behaviour stays
- * intact; only the tabs bar is restyled to the mock (34px, accent
- * top-border on active, Sparkles on AI spec files).
+ * intact; only the shared tab chrome and AI-spec decoration are applied here.
  */
 export function CodeEditorArea({
   workspaceChange = null,
@@ -138,6 +124,7 @@ export function CodeEditorArea({
     openTerminal,
     closeTerminal,
     setActiveTab,
+    openScratchDocument,
   } = useEditorTabs();
   const { projectRoot, projectId, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const showChangeDiff = false;
@@ -607,14 +594,14 @@ export function CodeEditorArea({
   return (
     <div style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
       {showTabsBar ? (
-        <div style={tabsBarStyle} role="tablist" aria-label="Open files">
+        <div style={editorTabsBarStyle} role="tablist" aria-label="Open files">
           {auxiliaryTabs}
-          {permanentExplorerTab && (!hideExplorerTab || visibleFileTabs.length > 0) ? (
+          {permanentExplorerTab && !hideExplorerTab ? (
             <div
               role="tab"
               aria-selected={showExplorer}
               tabIndex={0}
-              title={hideExplorerTab ? uiText('code.files.root.bcd865') : uiText('components.files.be74c5')}
+              title={uiText('components.files.be74c5')}
               onClick={handleExplorerTabActivate}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -623,33 +610,17 @@ export function CodeEditorArea({
                 }
               }}
               style={{
-                display: 'flex',
-                alignItems: 'center',
+                ...editorTabStyle(showExplorer),
                 justifyContent: 'center',
-                padding: '0 10px',
                 width: 42,
                 minWidth: 42,
                 maxWidth: 42,
-                height: 34,
-                boxSizing: 'border-box',
-                flexShrink: 0,
-                background: showExplorer ? 'var(--lk-bg)' : 'transparent',
-                borderRight: '1px solid var(--lk-border)',
-                borderTop: `2px solid ${showExplorer ? 'var(--lk-accent)' : 'transparent'}`,
-                color: showExplorer ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                cursor: 'pointer',
-                userSelect: 'none',
-                outline: 'none',
               }}
             >
-              <Icon
-                name={hideExplorerTab ? 'Home' : 'Folder'}
-                size="sm"
-                style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
-              />
+              <Icon name="Folder" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
             </div>
           ) : null}
-          <div style={tabsBarScrollStyle}>
+          <div style={editorTabsScrollStyle}>
             {renderedTabs.map((tab) => {
               const key = tabKey(tab);
               const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
@@ -680,28 +651,7 @@ export function CodeEditorArea({
                         setActiveTab(key);
                       }
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '0 10px',
-                      width: EDITOR_TAB_WIDTH,
-                      minWidth: EDITOR_TAB_WIDTH,
-                      maxWidth: EDITOR_TAB_WIDTH,
-                      height: 34,
-                      boxSizing: 'border-box',
-                      flexShrink: 0,
-                      background: tabActive ? 'var(--lk-bg)' : 'transparent',
-                      borderRight: '1px solid var(--lk-border)',
-                      borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
-                      color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                      fontSize: 11.5,
-                      fontFamily: 'var(--lk-ff-mono)',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                      outline: 'none',
-                      overflow: 'hidden',
-                    }}
+                    style={editorTabStyle(tabActive, true)}
                   >
                     <Icon
                       name="Terminal"
@@ -749,28 +699,7 @@ export function CodeEditorArea({
                   }}
                   onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
                   onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '0 10px',
-                    width: EDITOR_TAB_WIDTH,
-                    minWidth: EDITOR_TAB_WIDTH,
-                    maxWidth: EDITOR_TAB_WIDTH,
-                    height: 34,
-                    boxSizing: 'border-box',
-                    flexShrink: 0,
-                    background: tabActive ? 'var(--lk-bg)' : 'transparent',
-                    borderRight: '1px solid var(--lk-border)',
-                    borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
-                    color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                    fontSize: 11.5,
-                    fontFamily: 'var(--lk-ff-mono)',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    outline: 'none',
-                    overflow: 'hidden',
-                  }}
+                  style={editorTabStyle(tabActive, true)}
                 >
                   <FileSystemIconGlyph
                     icon={fileIconFor(basename(tab.path), false, false)}
@@ -827,6 +756,15 @@ export function CodeEditorArea({
               );
             })}
             {trailingTabs}
+            <button
+              type="button"
+              aria-label={uiText('code.new.file.cf9b44')}
+              title={uiText('code.new.file.cf9b44')}
+              onClick={() => openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext')}
+              style={editorTabAddButtonStyle}
+            >
+              <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+            </button>
           </div>
         </div>
       ) : null}

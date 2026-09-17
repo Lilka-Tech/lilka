@@ -144,7 +144,7 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
         size="sm"
         style={{
           position: 'absolute',
-          left: compact ? 6 : 7,
+          left: compact ? 7 : 7,
           top: '50%',
           transform: 'translateY(-50%)',
           color: 'var(--lk-fg-4)',
@@ -161,12 +161,12 @@ export function CodeFileSearchField({ onOpenFile, compact = false }: CodeFileSea
         aria-haspopup="listbox"
         style={{
           ...inputStyle,
-          height: compact ? 22 : 28,
-          minHeight: compact ? 22 : 28,
-          padding: compact ? '0 6px 0 20px' : '0 8px 0 24px',
+          height: compact ? 26 : 28,
+          minHeight: compact ? 26 : 28,
+          padding: compact ? '0 8px 0 23px' : '0 8px 0 24px',
           fontSize: compact ? 11 : 11.5,
-          borderRadius: compact ? 0 : 6,
-          lineHeight: compact ? '22px' : undefined,
+          borderRadius: compact ? 5 : 6,
+          lineHeight: compact ? '26px' : undefined,
           border: compact ? 'none' : inputStyle.border,
           background: compact ? 'transparent' : inputStyle.background,
         }}

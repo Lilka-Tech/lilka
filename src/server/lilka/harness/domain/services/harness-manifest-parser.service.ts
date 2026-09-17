@@ -44,6 +44,17 @@ export class HarnessManifestParser {
     return stringify(value, { aliasDuplicateObjects: false, lineWidth: 120, sortMapEntries: true });
   }
 
+  /**
+   * Returns the value as it will exist after a write→read cycle: `stringifyUnknown`
+   * then `parseUnknown`. Digesting THIS instead of the raw in-memory value closes
+   * the gap that let a projection digest (taken from the DB value) drift from the
+   * verify digest (taken from the reparsed file), which used to make the projection
+   * fail forever with "changed outside projection" without any real external edit.
+   */
+  canonicalizeUnknown(value: unknown, label = 'resource'): unknown {
+    return this.parseUnknown(this.stringifyUnknown(value), label);
+  }
+
   private parse<T>(source: string, schema: { parse(value: unknown): T }, label: string): T {
     if (Buffer.byteLength(source, 'utf8') > this.security.maxDocumentBytes) throw new Error(`${label} exceeds the harness document limit`);
     return schema.parse(this.parseUnknown(source, label));

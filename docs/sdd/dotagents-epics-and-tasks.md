@@ -232,7 +232,7 @@ Move the resources that determine agent behavior and durable project knowledge i
 - Project Skills are database entities with multi-file content and snapshot projection.
 - Guides use seven fixed kinds, `managed | workspace-file` sources, `isPublic`, and `available | required` agent bindings.
 - Lilka agents/agencies serialize through the project snapshot; agent prompt, model, MCP, Skills, tools, and execution sequence are separate fields/entities.
-- Project memory uses ai-memory 2.0.3 and MemPalace below `.lilka/memory`; text exports are copied to `.lilka/memory/shared` because ai-memory owns a nested wiki Git repository.
+- Project memory uses ai-memory 2.0.3 below `.lilka/memory`; text exports are copied to `.lilka/memory/shared` because ai-memory owns a nested wiki Git repository.
 
 ### Target state
 
@@ -241,7 +241,7 @@ Move the resources that determine agent behavior and durable project knowledge i
 - Guide types are user-defined directories; delivery policy is separate from audience.
 - Each Lilka agent and agency has one reviewable Markdown resource with stable references and locally resolved dependencies.
 - ai-memory's Markdown wiki lives at `memories/`; indexes and embeddings remain local/rebuildable.
-- MemPalace durable evidence is projected without allowing both memory engines to rewrite the same subtree.
+- Durable operational and investigative knowledge shares the scoped ai-memory wiki without duplicate provider records.
 
 ### E2-T1 — Move project instructions to `agents.md`
 
@@ -372,21 +372,20 @@ Move the resources that determine agent behavior and durable project knowledge i
 
 **Dependencies:** E1-T1, E1-T3, and upstream/local ai-memory capability.
 
-### E2-T8 — Preserve MemPalace investigative sharing
+### E2-T8 — Preserve investigative depth in ai-memory
 
 **Change**
 
-- Define `memories/investigative/` as a Lilka-owned subtree excluded from ai-memory indexing unless future compatibility is explicit.
-- Export/import durable drawers with stable identity, content, provenance, and deletion state.
-- Keep vector/SQLite/model artifacts local and rebuildable.
-- Prevent ai-memory and MemPalace from both writing the same file.
-- Integrate deletions with `lilka.json` tombstones.
+- Store durable evidence, chronology, exact handles, corrections, and rejected alternatives in scoped ai-memory pages.
+- Keep the injected operational briefing concise through relevant retrieval instead of a second provider.
+- Preserve provenance and deletion state through the existing ai-memory export/import bridge and `lilka.json` tombstones.
+- Keep vector, SQLite, model, and other derived artifacts local and rebuildable.
 
 **Acceptance**
 
-- Add/update/delete investigative memory round-trips through a fresh clone.
-- Operational recall never returns investigative documents merely because they share a parent directory.
-- MemPalace local derived-state deletion and rebuild does not change portable documents.
+- Add/update/delete investigative knowledge round-trips through a fresh clone.
+- Operational briefing retrieval remains bounded and relevant even when detailed evidence exists in the same wiki.
+- Local derived-state deletion and rebuild does not change portable documents.
 
 **Dependencies:** E1-T4, E1-T5, E2-T7 boundary definition.
 
@@ -398,7 +397,7 @@ Move the resources that determine agent behavior and durable project knowledge i
 - Resolver matrix for Guide audience/delivery.
 - External-edit watcher tests for instructions, Skills, and Guides.
 - Trust-review tests for executable agent/agency changes.
-- Empty-local-store memory rebuild tests for ai-memory and MemPalace.
+- Empty-local-store memory rebuild tests for ai-memory.
 - Full prompt-context inspection across chat, agency tasks, advisors, subagents, and ACP.
 - Packaged Electron smoke for creating/editing each resource and observing persistence after restart.
 
@@ -580,7 +579,7 @@ Move collaboration history to unlimited append-only portable journals, keep sync
 
 **Validation suite**
 
-1. Export/import a project with multiple agents, branched agencies, Skills, custom Guide types, ai-memory and MemPalace entries, conversations, terminal tasks, comments, traces, and safe artifacts.
+1. Export/import a project with multiple agents, branched agencies, Skills, custom Guide types, operational and investigative ai-memory pages, conversations, terminal tasks, comments, traces, and safe artifacts.
 2. Repeat for embedded and dedicated modes.
 3. Rebuild ai-memory FTS, graph, and embeddings from portable Markdown with an empty local runtime.
 4. Externally edit instructions, a Skill, a Guide, agent config, agency graph, and memory page; reconcile and observe runtime behavior.
@@ -607,7 +606,7 @@ Epic 1 gate
    ├─> Instructions ─┐
    ├─> Skills ───────┼─> Guides ─> Guide audience/delivery
    ├─> Agents ───────┼─> Agencies
-   └─> ai-memory ────┴─> MemPalace
+   └─> ai-memory ────┴─> operational and investigative recall
 
 Epic 2 gate + NDJSON schema
    └─> Incremental engine ─┬─> Conversations
@@ -645,7 +644,7 @@ Recommended implementation increments:
 | D8 bidirectional conflict-aware synchronization | E1-T5, E3-T6 |
 | D9 symlink and containment policy | E1-T3 |
 | D10 `.lilka` migration and dedicated-root migration | E1-T6, E3-T8 |
-| D11 ai-memory wiki plus MemPalace projection | E2-T7, E2-T8 |
+| D11 single ai-memory wiki | E2-T7, E2-T8 |
 | D12 format by resource semantics | E1-T2, E3-T1 |
 | D13 tombstones and generations | E1-T4, E3-T6 |
 | Synchronization UI semantics | E1-T7, E3-T8 |

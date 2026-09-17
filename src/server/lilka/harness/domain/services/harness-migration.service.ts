@@ -124,7 +124,7 @@ export class HarnessMigrationService {
             }
           }
         }
-        references.push({ id, path, digest: this.resourceDigest(value) });
+        references.push({ id, path, digest: this.resourceDigest(this.filesystem.canonicalizeResource(value, path)) });
       }
       if (references.length) resources[layout.type] = references;
     }

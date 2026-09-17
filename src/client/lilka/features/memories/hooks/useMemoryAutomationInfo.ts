@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useOptionalActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { trpc } from '@/client/lilka/service';
-import { INVESTIGATIVE_MEMORY_AGENT_NAME, MEMORY_EXTRACTION_AGENCY_NAME, MEMORY_MANAGER_AGENT_NAME } from '../memoryUiShared';
+import { MEMORY_EXTRACTION_AGENCY_NAME, MEMORY_MANAGER_AGENT_NAME } from '../memoryUiShared';
 
 export function useMemoryAutomationInfo() {
   const projectId = useOptionalActiveProject()?.projectId ?? '';
@@ -16,7 +16,6 @@ export function useMemoryAutomationInfo() {
 
     const agency = agencies.find((item) => item.name === MEMORY_EXTRACTION_AGENCY_NAME) ?? null;
     const agent = agents.find((item) => item.name === MEMORY_MANAGER_AGENT_NAME) ?? null;
-    const investigativeAgent = agents.find((item) => item.name === INVESTIGATIVE_MEMORY_AGENT_NAME) ?? null;
     const agencyTriggers = triggers.filter((trigger) => trigger.agencyId === agency?.id);
 
     return {
@@ -24,7 +23,6 @@ export function useMemoryAutomationInfo() {
       isError: agenciesQuery.isError || triggersQuery.isError || agentsQuery.isError,
       agency,
       agent,
-      investigativeAgent,
       agencyTriggers,
       activeTriggerCount: agencyTriggers.filter((trigger) => trigger.isActive).length,
     };

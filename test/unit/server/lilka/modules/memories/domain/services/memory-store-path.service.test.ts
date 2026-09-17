@@ -32,7 +32,7 @@ describe('MemoryStorePathService', () => {
       else process.env.LILKA_MEMORY_USER_ROOT = previousMemory;
     }
   });
-  it('isolates user stores by principal and backend', () => {
+  it('isolates user stores by principal', () => {
     const service = new MemoryStorePathService('/tmp/lilka-memory-users');
 
     expect(
@@ -41,12 +41,9 @@ describe('MemoryStorePathService', () => {
         scope: { type: MemoryStoreScopeType.USER, id: USER_ID },
       }),
     ).toBe(`/tmp/lilka-memory-users/${USER_ID}/ai-memory`);
-    expect(
-      service.resolveDataDir({
-        backend: MemoryBackendKind.INVESTIGATIVE,
-        scope: { type: MemoryStoreScopeType.USER, id: USER_ID },
-      }),
-    ).toBe(`/tmp/lilka-memory-users/${USER_ID}/mempalace`);
+    expect(() =>
+      service.resolveDataDir({ backend: MemoryBackendKind.INVESTIGATIVE, scope: { type: MemoryStoreScopeType.USER, id: USER_ID } }),
+    ).toThrow('Unsupported memory backend');
   });
 
   it('keeps derived project stores local and exposes the portable wiki separately', () => {
@@ -67,13 +64,6 @@ describe('MemoryStorePathService', () => {
         project,
       }),
     ).toBe('/tmp/projects/lilka/.agents/memories');
-    expect(
-      service.resolveInvestigativePortableRoot({
-        backend: MemoryBackendKind.INVESTIGATIVE,
-        scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID },
-        project,
-      }),
-    ).toBe('/tmp/projects/lilka/.agents/memories/investigative');
   });
 
   it('rejects a project other than the server-selected scope', () => {
@@ -93,7 +83,7 @@ describe('MemoryStorePathService', () => {
 
     expect(() =>
       service.resolveDataDir({
-        backend: MemoryBackendKind.INVESTIGATIVE,
+        backend: MemoryBackendKind.OPERATIONAL,
         scope: { type: MemoryStoreScopeType.PROJECT, id: PROJECT_ID },
         project: { id: PROJECT_ID, localFolderPath: '../project' },
       }),

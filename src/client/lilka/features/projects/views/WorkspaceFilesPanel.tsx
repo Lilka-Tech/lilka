@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
+import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -16,6 +17,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
 import { SideChatsPanel } from './SideChatsPanel';
+import { SubagentDialoguePanel } from './SubagentDialoguePanel';
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
@@ -28,7 +30,7 @@ const explorerShellStyle: CSSProperties = {
 const panelBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'flex-end',
+  justifyContent: 'flex-start',
   gap: 6,
   minHeight: 30,
   padding: '3px 8px',
@@ -43,6 +45,7 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
   const [searchParams] = useSearchParams();
   const activeConversationId = searchParams.get('conversation');
+  const subagents = useConversationSubagents(activeConversationId);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>('files');
   useEffect(() => {
@@ -160,6 +163,9 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
         onFileOpened={activateFiles}
         explorerResetKey={explorerResetKey}
       />
+      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
+        <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
+      </div>
     </div>
   );
 
@@ -221,7 +227,18 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
             />
           </div>
         ) : null}
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'subagents' ? 'flex' : 'none',
+          }}
+        >
+          <SubagentDialoguePanel subagents={subagents} visible={auxiliaryView === 'subagents'} />
+        </div>
       </div>
+      {/* biome-ignore lint/a11y/useSemanticElements: this is a navigation toolbar container, not a form fieldset. */}
       <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}
@@ -229,7 +246,6 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
           showChangesOption={showChangesOption}
           showSideChatsOption={Boolean(activeConversationId)}
           onSideChatsClick={() => setAuxiliaryView('sidechats')}
-          filesToolbarContent={<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />}
           onNavigateToFilesRoot={navigateToFilesRoot}
           expandToFill
         />
@@ -237,6 +253,16 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
     </>
   );
 }
+
+const filesToolbarBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  minHeight: 38,
+  padding: '4px 8px',
+  borderTop: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  flexShrink: 0,
+};
 
 export function WorkspaceFilesPanel({
   projectId,

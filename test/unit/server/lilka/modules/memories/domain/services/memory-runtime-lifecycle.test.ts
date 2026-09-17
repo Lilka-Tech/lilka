@@ -23,14 +23,14 @@ it('retains an unverified PID when transport close happens before handshake publ
   const gateway = new ScopedMemoryMcpGateway(
     { info() {} } as any,
     new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
-    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'early-close-fixture' }) } as any,
+    { resolveInstalled: () => ({ command: '/usr/bin/true', installRoot: '/usr/bin', version: 'early-close-fixture' }) } as any,
     new MemoryMcpToolPolicyService(),
   );
-  const input = { backend: 'investigative', scope: { type: 'project', id: 'owned' }, project: { id: 'owned', localFolderPath: root }, access: ['read'] } as any;
+  const input = { backend: 'operational', scope: { type: 'project', id: 'owned' }, project: { id: 'owned', localFolderPath: root }, access: ['read'] } as any;
   try {
     await expect(gateway.listTools(input)).rejects.toThrow('still running');
     expect((gateway as any).clients.size).toBe(0);
-    expect((gateway as any).unverifiedExits.get('investigative:project:owned')).toBe(process.pid);
+    expect((gateway as any).unverifiedExits.get('operational:project:owned')).toBe(process.pid);
     await expect(gateway.listTools(input)).rejects.toThrow('still running');
     expect(connect).toHaveBeenCalledTimes(1);
   } finally {
@@ -53,11 +53,11 @@ it('evicts a closed runtime and reconnects on demand without letting an old clos
   const gateway = new ScopedMemoryMcpGateway(
     { info() {} } as any,
     new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
-    { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'isolated-transport' }) } as any,
+    { resolveInstalled: () => ({ command: '/usr/bin/true', installRoot: '/usr/bin', version: 'isolated-transport' }) } as any,
     new MemoryMcpToolPolicyService(),
   );
   const input = {
-    backend: 'investigative',
+    backend: 'operational',
     scope: { type: 'project', id: 'owned-project' },
     project: { id: 'owned-project', localFolderPath: root },
     access: ['read'],
@@ -86,7 +86,8 @@ it('drains runtime diagnostics so a real child can finish connecting and closing
   const { writeFile, readFile, chmod } = await import('node:fs/promises');
   const root = await mkdtemp(join(tmpdir(), 'lilka-memory-stderr-'));
   const command = join(root, 'runtime.mjs');
-  const pidFile = join(root, 'projects', 'owned-project', 'mempalace', 'pid');
+  const pidFile = join(root, 'projects', 'owned-project', 'ai-memory', 'pid');
+  await (await import('node:fs/promises')).mkdir(join(root, 'projects', 'owned-project', 'ai-memory'), { recursive: true });
   await writeFile(
     command,
     `#!/usr/bin/python3
@@ -110,7 +111,7 @@ for line in sys.stdin:
     new MemoryMcpToolPolicyService(),
   );
   const input = {
-    backend: 'investigative',
+    backend: 'operational',
     scope: { type: 'project', id: 'owned-project' },
     project: { id: 'owned-project', localFolderPath: root },
     access: ['read'],
@@ -171,11 +172,11 @@ for (const pending of [false, true])
     const gateway = new ScopedMemoryMcpGateway(
       { info() {} } as any,
       new MemoryStorePathService(join(root, 'users'), join(root, 'projects')),
-      { resolveInstalled: () => ({ command: process.execPath, installRoot: root, version: 'owned-transport' }) } as any,
+      { resolveInstalled: () => ({ command: '/usr/bin/true', installRoot: '/usr/bin', version: 'owned-transport' }) } as any,
       new MemoryMcpToolPolicyService(),
     );
     const a = {
-      backend: 'investigative',
+      backend: 'operational',
       scope: { type: 'project', id: 'owned' },
       project: { id: 'owned', localFolderPath: join(root, 'a') },
       access: ['read'],
@@ -192,7 +193,7 @@ for (const pending of [false, true])
       await Promise.all([first, second]);
       expect(clients).toHaveLength(2);
       expect(closed).toContain(clients[0]!);
-      expect((await gateway.status(b)).dataDir).toBe(join(root, 'projects', 'owned', 'mempalace'));
+      expect((await gateway.status(b)).dataDir).toBe(join(root, 'projects', 'owned', 'ai-memory'));
       expect((await gateway.status(b)).wikiRoot).toBe(join(root, 'b', '.agents', 'memories'));
       expect((await gateway.status(b)).status).toBe('ready');
       expect((await gateway.status(a)).status).toBe('stopped');

@@ -122,10 +122,10 @@ export class FreeGitPublicationService {
 
   private async perform(input: PublishFreePackageInput, prepared: ReturnType<typeof prepareFreePublication>) {
     const started = Date.now();
-    const request = <T,>(method: string, endpoint: string, body?: unknown): Promise<T> => {
-      if (Date.now() - started > 5 * 60_000) throw new BadRequestException('Publication timed out. Check the artifact repository before retrying.');
-      return this.github.request<T>(method, endpoint, body);
-    };
+    // A generic class method avoids the generic-arrow (`<T,>() => ...`) form that
+    // esbuild flags as reserved `.mts`/`.cts` syntax during tRPC generation.
+    const request: <T>(method: string, endpoint: string, body?: unknown) => Promise<T> = (method, endpoint, body) =>
+      this.timedRequest(started, method, endpoint, body);
     const user = await request<{ login: string }>('GET', 'user');
     const repository = await request<GithubRepository>('GET', repoPath(input.repository));
     if (repository.private || !repository.permissions?.push || input.repository.toLowerCase() === this.catalogRepository.toLowerCase())
@@ -190,6 +190,11 @@ export class FreeGitPublicationService {
         `Payload saved at ${artifactUrl}. The catalog proposal was not completed; retry with the same package. ${error instanceof Error ? error.message : 'GitHub request failed.'}`,
       );
     }
+  }
+
+  private timedRequest<T>(started: number, method: string, endpoint: string, body?: unknown): Promise<T> {
+    if (Date.now() - started > 5 * 60_000) throw new BadRequestException('Publication timed out. Check the artifact repository before retrying.');
+    return this.github.request<T>(method, endpoint, body);
   }
 
   private async signedCommit(

@@ -27,6 +27,7 @@ const barStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   gap: 8,
+  rowGap: 6,
   flexWrap: 'wrap',
   fontSize: 11,
   minWidth: 0,
@@ -45,10 +46,14 @@ const optionSelectStyle: CSSProperties = {
   ...inputStyle,
   height: 26,
   minHeight: 26,
-  padding: '0 6px',
+  padding: '0 22px 0 8px',
   fontSize: 11,
-  maxWidth: 180,
+  maxWidth: 220,
   width: 'auto',
+  minWidth: 0,
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
 };
 
 function warmStatusLabel(status: AcpWarmSessionStatus): string {

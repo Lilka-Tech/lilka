@@ -3,7 +3,6 @@ import { expect, it, mock } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
 import {
-  MEMORY_CONSOLIDATE_STEP_DESCRIPTION,
   MEMORY_EXTRACT_STEP_DESCRIPTION,
   MEMORY_EXTRACTION_AGENCY_ID,
   MEMORY_NOTIFICATION_STEP_DESCRIPTION,
@@ -37,7 +36,7 @@ it('preserves customized curator prompts, metadata and model choices while recor
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
     expect(await listCurationSeedReviews(db)).toEqual([]);
-    const agents = ['Operational Memory Curator', 'Investigative Memory Archivist', 'Chronicle Curator'].map((name) => ({
+    const agents = ['Operational Memory Curator', 'Chronicle Curator'].map((name) => ({
       id: randomUUID(),
       name,
       systemPrompt: `Private customized instructions for ${name}`,
@@ -58,18 +57,18 @@ it('preserves customized curator prompts, metadata and model choices while recor
     expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     const reviews = await db.query('SELECT * FROM curation_seed_review');
-    expect(reviews).toHaveLength(3);
+    expect(reviews).toHaveLength(2);
     expect(reviews.every((row: any) => row.reviewRequired === 1)).toBe(true);
     expect(JSON.stringify(reviews)).not.toContain('Private customized');
     expect(reviews.every((row: any) => /^[a-f0-9]{64}$/.test(row.observedHash))).toBe(true);
     const summaries = await listCurationSeedReviews(db);
-    expect(summaries).toHaveLength(3);
+    expect(summaries).toHaveLength(2);
     expect(Object.keys(summaries[0]!).sort()).toEqual(['seedVersion', 'targetId', 'targetType', 'updatedAt']);
     agents[0]!.systemPrompt = OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT;
     await seed.onApplicationBootstrap();
     expect(await db.query('SELECT reviewRequired FROM curation_seed_review WHERE targetId = ?', [agents[0]!.id])).toEqual([{ reviewRequired: 0 }]);
     expect(update).not.toHaveBeenCalled();
-    expect(await listCurationSeedReviews(db)).toHaveLength(2);
+    expect(await listCurationSeedReviews(db)).toHaveLength(1);
   } finally {
     await db.destroy();
   }
@@ -83,7 +82,6 @@ it('does not flag unchanged agency steps because of terminal nodes or presentati
     const steps = [
       { name: 'Classificar evidência selecionada', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1, curationStage: 'classify' },
       { name: 'Atualizar memória operacional', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2, curationStage: 'operational' },
-      { name: 'Arquivar memória investigativa', description: MEMORY_CONSOLIDATE_STEP_DESCRIPTION, maxRetries: 2, curationStage: 'investigative' },
       { name: 'Inbox notification', description: MEMORY_NOTIFICATION_STEP_DESCRIPTION, maxRetries: 1, curationStage: 'summary' },
     ]
       .reverse()

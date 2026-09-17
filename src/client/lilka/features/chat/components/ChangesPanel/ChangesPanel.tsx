@@ -6,7 +6,7 @@ import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/comp
 import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import { t as uiText } from '@/client/lilka/i18n';
-import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
+import type { DiffLine, FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
 import { type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
   computeDiffCommentPopoverPosition,
@@ -124,17 +124,9 @@ const filePathStyle: CSSProperties = {
   flex: 1,
 };
 
-const statusBadgeBaseStyle: CSSProperties = {
-  fontSize: 9.5,
-  fontWeight: 600,
-  padding: '1px 5px',
-  borderRadius: 4,
-  textTransform: 'uppercase',
-  letterSpacing: 0.3,
-  flexShrink: 0,
-};
-
-const hunkContainerStyle: CSSProperties = {
+// Single outer container that wraps every hunk of a file, like GitHub's diff:
+// one bordered box per file, with hunks separated only by their `@@` header.
+const diffContainerStyle: CSSProperties = {
   margin: '0 8px 8px',
   border: '1px solid var(--lk-border)',
   borderRadius: 6,
@@ -150,6 +142,13 @@ const hunkHeaderStyle: CSSProperties = {
   borderBottom: '1px solid var(--lk-border)',
   color: 'var(--lk-fg-3)',
   fontSize: 10,
+};
+
+// Separator applied to every hunk header except the first, so consecutive hunks
+// inside the same container are divided by a top border (the "space" between them).
+const hunkHeaderSeparatorStyle: CSSProperties = {
+  ...hunkHeaderStyle,
+  borderTop: '1px solid var(--lk-border)',
 };
 
 const lineStyle: CSSProperties = {
@@ -250,26 +249,6 @@ const loadingStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   fontSize: 12,
 };
-
-// ─── Status Badge ──────────────────────────────────────────────────────────────
-
-function statusColor(status: FileChangeStatus): { bg: string; fg: string } {
-  switch (status) {
-    case 'added':
-      return { bg: 'color-mix(in oklab, var(--lk-ok) 15%, transparent)', fg: 'var(--lk-ok)' };
-    case 'deleted':
-      return { bg: 'color-mix(in oklab, var(--lk-err) 15%, transparent)', fg: 'var(--lk-err)' };
-    case 'renamed':
-      return { bg: 'color-mix(in oklab, var(--lk-info) 15%, transparent)', fg: 'var(--lk-info)' };
-    default:
-      return { bg: 'color-mix(in oklab, var(--lk-warning) 15%, transparent)', fg: 'var(--lk-warning)' };
-  }
-}
-
-function StatusBadge({ status }: { status: FileChangeStatus }) {
-  const { bg, fg } = statusColor(status);
-  return <span style={{ ...statusBadgeBaseStyle, background: bg, color: fg }}>{status}</span>;
-}
 
 // ─── Diff Line Component ───────────────────────────────────────────────────────
 
@@ -890,10 +869,6 @@ function FileChangeCard({
           <span style={filePathStyle} title={displayPath}>
             {displayPath}
           </span>
-          {entry.changeArea && (
-            <span style={badgeStyle}>{entry.changeArea === 'staged' ? 'staged' : entry.changeArea === 'unstaged' ? 'unstaged' : 'untracked'}</span>
-          )}
-          <StatusBadge status={entry.status} />
         </button>
         {onOpenFile ? (
           <button
@@ -902,28 +877,32 @@ function FileChangeCard({
             aria-label={
               entry.status === 'deleted'
                 ? uiText('chat.deleted.file.fbea66', { value0: displayPath })
-                : uiText('chat.open.file.bb1160', { value0: displayPath })
+                : uiText('chat.viewFullFile.aria', { value0: displayPath })
             }
-            title={entry.status === 'deleted' ? uiText('chat.the.file.was.removed.from.this.worktree.3e0911') : uiText('components.open.file.3779cd')}
+            title={entry.status === 'deleted' ? uiText('chat.the.file.was.removed.from.this.worktree.3e0911') : uiText('chat.viewFullFile.title')}
             disabled={entry.status === 'deleted'}
+            onPointerUp={(event) => event.currentTarget.blur()}
             onClick={() => onOpenFile(entry)}
-            style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, opacity: entry.status === 'deleted' ? 0.4 : 1 }}
+            style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, color: 'var(--lk-fg)', opacity: 1 }}
           >
-            <Icon name="File" size="sm" />
+            <Icon name="InspectFile" size="sm" style={{ color: 'var(--lk-fg)' }} />
           </button>
         ) : null}
       </div>
 
-      {!collapsed &&
-        visibleHunks.map((hunk, hunkIdx) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
-          <div key={hunkIdx} style={hunkContainerStyle}>
-            <div style={hunkHeaderStyle}>
-              @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
+      {!collapsed && visibleHunks.length > 0 && (
+        <div style={diffContainerStyle}>
+          {visibleHunks.map((hunk, hunkIdx) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
+            <div key={hunkIdx}>
+              <div style={hunkIdx === 0 ? hunkHeaderStyle : hunkHeaderSeparatorStyle}>
+                @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
+              </div>
+              <HunkDiff lines={hunk.lines} filePath={entry.path} onSendLineComment={onSendLineComment} />
             </div>
-            <HunkDiff lines={hunk.lines} filePath={entry.path} onSendLineComment={onSendLineComment} />
-          </div>
-        ))}
+          ))}
+        </div>
+      )}
       {!collapsed && visibleLineCount < totalLineCount ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 10px 12px' }}>
           <button

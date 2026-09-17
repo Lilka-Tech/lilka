@@ -53,6 +53,11 @@ export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap 
       for (const column of ['chroniclesEnabledAfter', 'historyEnabledAfter']) {
         if (!columns.some((item) => item.name === column)) await manager.query(`ALTER TABLE history_setting_entity ADD COLUMN ${column} datetime`);
       }
+      if (!columns.some((item) => item.name === 'trainingDataConsent'))
+        await manager.query('ALTER TABLE history_setting_entity ADD COLUMN trainingDataConsent boolean NOT NULL DEFAULT (1)');
+      if (!columns.some((item) => item.name === 'trainingDataConsentUpdatedAt'))
+        await manager.query('ALTER TABLE history_setting_entity ADD COLUMN trainingDataConsentUpdatedAt datetime');
+      await manager.query('UPDATE history_setting_entity SET trainingDataConsent = 1 WHERE trainingDataConsentUpdatedAt IS NULL');
     });
   }
 }

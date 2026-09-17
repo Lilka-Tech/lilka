@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
@@ -171,46 +171,66 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
           }}
           toast={toast}
         />
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 10 }}>
-          <select aria-label="Filter Guides by type" style={field} value={filter.kind} onChange={(event) => setFilter({ ...filter, kind: event.target.value })}>
-            <option value="">All types</option>
-            {[...new Set(guides.map((guide) => guide.kind))].map((item) => (
-              <option key={item} value={item}>
-                {labelForKind(item)}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter Guides by source"
-            style={field}
-            value={filter.sourceType}
-            onChange={(event) => setFilter({ ...filter, sourceType: event.target.value })}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
+          <GuideFilter
+            label="Type"
+            help={
+              filter.kind
+                ? guideTypes.find((type) => type.slug === filter.kind)?.description || `Stored under guides/${filter.kind}/.`
+                : 'Organizes Guides into folders under guides/<type>/.'
+            }
           >
-            <option value="">All sources</option>
-            <option value="managed">Managed</option>
-            <option value="workspace-file">Workspace file</option>
-          </select>
-          <select
-            aria-label="Filter Guides by loading"
-            style={field}
-            value={filter.loading}
-            onChange={(event) => setFilter({ ...filter, loading: event.target.value })}
-          >
-            <option value="">All policies</option>
-            <option value="always">Always</option>
-            <option value="on-match">On match</option>
-            <option value="on-demand">On demand</option>
-          </select>
-          <select
-            aria-label="Filter Guides by state"
-            style={field}
-            value={filter.state}
-            onChange={(event) => setFilter({ ...filter, state: event.target.value })}
-          >
-            <option value="">All states</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-          </select>
+            <select
+              aria-label="Filter Guides by type"
+              style={field}
+              value={filter.kind}
+              onChange={(event) => setFilter({ ...filter, kind: event.target.value })}
+            >
+              <option value="">Any type</option>
+              {[...new Set(guides.map((guide) => guide.kind))].map((item) => (
+                <option key={item} value={item}>
+                  {labelForKind(item)}
+                </option>
+              ))}
+            </select>
+          </GuideFilter>
+          <GuideFilter label="Source" help="Where the Guide content is maintained.">
+            <select
+              aria-label="Filter Guides by source"
+              style={field}
+              value={filter.sourceType}
+              onChange={(event) => setFilter({ ...filter, sourceType: event.target.value })}
+            >
+              <option value="">Any source</option>
+              <option value="managed">Managed — edited and stored by Lilka</option>
+              <option value="workspace-file">Workspace file — read from an existing project file</option>
+            </select>
+          </GuideFilter>
+          <GuideFilter label="Loading policy" help="Controls when the Guide enters an agent's context.">
+            <select
+              aria-label="Filter Guides by loading policy"
+              style={field}
+              value={filter.loading}
+              onChange={(event) => setFilter({ ...filter, loading: event.target.value })}
+            >
+              <option value="">Any loading policy</option>
+              <option value="always">Always — included in every applicable turn</option>
+              <option value="on-match">On match — included when an intent, path, or tool matches</option>
+              <option value="on-demand">On demand — available for the agent to request</option>
+            </select>
+          </GuideFilter>
+          <GuideFilter label="State" help="Inactive Guides remain saved but are not available to agents.">
+            <select
+              aria-label="Filter Guides by state"
+              style={field}
+              value={filter.state}
+              onChange={(event) => setFilter({ ...filter, state: event.target.value })}
+            >
+              <option value="">Any state</option>
+              <option value="active">Active — available according to its loading policy</option>
+              <option value="inactive">Inactive — saved but never loaded</option>
+            </select>
+          </GuideFilter>
         </div>
         {query.isLoading ? <InlineStatus compact>Loading Guides…</InlineStatus> : null}
         {!query.isLoading && !guides.length ? (
@@ -271,6 +291,16 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
         )}
       </section>
     </div>
+  );
+}
+
+function GuideFilter({ label, help, children }: { label: string; help: string; children: ReactNode }) {
+  return (
+    <fieldset style={{ display: 'grid', gap: 4, minWidth: 0, margin: 0, padding: 0, border: 0 }}>
+      <legend style={{ padding: 0, fontSize: 11.5, fontWeight: 650 }}>{label}</legend>
+      {children}
+      <small style={{ color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.35 }}>{help}</small>
+    </fieldset>
   );
 }
 
@@ -582,11 +612,13 @@ function GuideTypeManager({
   onChanged: () => void;
   toast: Toast;
 }) {
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<GuideType | null>(null);
   const [slug, setSlug] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [description, setDescription] = useState('');
   const reset = () => {
+    setFormOpen(false);
     setEditing(null);
     setSlug('');
     setDisplayName('');
@@ -620,65 +652,124 @@ function GuideTypeManager({
   const valid = /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(normalized) && Boolean(displayName.trim());
   const pending = create.isPending || rename.isPending || remove.isPending;
   return (
-    <details style={{ marginBottom: 12 }}>
-      <summary style={{ cursor: 'pointer', fontSize: 12 }}>Manage Guide types</summary>
-      <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+    <section style={{ marginBottom: 14, paddingBottom: 14, borderBottom: '1px solid var(--lk-border)' }} aria-labelledby="guide-types-title">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+        <div>
+          <h3 id="guide-types-title" style={{ margin: 0, fontSize: 12.5 }}>
+            Guide types
+          </h3>
+          <p style={{ margin: '3px 0 0', color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.4 }}>
+            Organize Guides by purpose. Each type maps to a folder in <code>guides/&lt;type&gt;/</code>.
+          </p>
+        </div>
+        <Button
+          size="sm"
+          disabled={pending || formOpen}
+          onClick={() => {
+            reset();
+            setFormOpen(true);
+          }}
+        >
+          New Guide type
+        </Button>
+      </div>
+      <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
         {types
           .filter((type) => !type.reserved)
           .map((type) => (
-            <div key={type.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-              <button
-                type="button"
-                style={{ ...field, flex: 1, textAlign: 'left', cursor: 'pointer' }}
-                onClick={() => {
-                  setEditing(type);
-                  setSlug(type.slug);
-                  setDisplayName(type.displayName);
-                  setDescription(type.description);
-                }}
-              >
-                <strong>{type.displayName}</strong>
-                <br />
-                <small style={{ color: 'var(--lk-fg-3)' }}>{type.slug}</small>
-              </button>
-              <Button
-                size="sm"
-                disabled={pending || guides.some((guide) => guide.kind === type.slug)}
-                onClick={() => remove.mutate({ projectId, slug: type.slug })}
-              >
-                Delete
-              </Button>
+            <div key={type.id} style={{ ...field, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', gap: 8 }}>
+              <div style={{ minWidth: 0 }}>
+                <strong style={{ display: 'block' }}>{type.displayName}</strong>
+                <small style={{ display: 'block', color: 'var(--lk-fg-3)', marginTop: 2 }}>
+                  <code>guides/{type.slug}/</code>
+                  {type.description ? ` · ${type.description}` : ''}
+                </small>
+              </div>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  onClick={() => {
+                    setFormOpen(true);
+                    setEditing(type);
+                    setSlug(type.slug);
+                    setDisplayName(type.displayName);
+                    setDescription(type.description);
+                  }}
+                >
+                  Edit
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={pending || guides.some((guide) => guide.kind === type.slug)}
+                  onClick={() => remove.mutate({ projectId, slug: type.slug })}
+                >
+                  Delete
+                </Button>
+              </div>
             </div>
           ))}
-        <input aria-label="Guide type slug" style={field} value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="runbooks" />
-        <input aria-label="Guide type name" style={field} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="Runbooks" />
-        <input
-          aria-label="Guide type description"
-          style={field}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="Operational procedures"
-        />
-        <div style={{ display: 'flex', gap: 6 }}>
-          <Button
-            size="sm"
-            disabled={pending || !valid}
-            onClick={() =>
-              editing
-                ? rename.mutate({ projectId, slug: editing.slug, nextSlug: normalized, displayName: displayName.trim(), description })
-                : create.mutate({ projectId, slug: normalized, displayName: displayName.trim(), description })
-            }
+        {!types.some((type) => !type.reserved) && !formOpen ? (
+          <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>No custom Guide types yet.</p>
+        ) : null}
+        {formOpen ? (
+          <div
+            style={{ display: 'grid', gap: 8, marginTop: 4, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-bg-2)' }}
           >
-            {editing ? 'Save type' : 'Create type'}
-          </Button>
-          {editing ? (
-            <Button size="sm" disabled={pending} onClick={reset}>
-              Cancel
-            </Button>
-          ) : null}
-        </div>
+            <strong style={{ fontSize: 12 }}>{editing ? `Edit Guide type “${editing.displayName}”` : 'Create a Guide type'}</strong>
+            <label style={{ fontSize: 10.5 }}>
+              Type name
+              <input
+                aria-label="Guide type name"
+                style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
+                value={displayName}
+                onChange={(event) => setDisplayName(event.target.value)}
+                placeholder="Runbooks"
+              />
+            </label>
+            <label style={{ fontSize: 10.5 }}>
+              Folder name
+              <input
+                aria-label="Guide type folder name"
+                style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
+                value={slug}
+                onChange={(event) => setSlug(event.target.value)}
+                placeholder="runbooks"
+              />
+              <small style={{ display: 'block', color: 'var(--lk-fg-3)', marginTop: 3 }}>
+                Lowercase words separated by hyphens. Saved at <code>guides/{normalized || '<type>'}/</code>.
+              </small>
+            </label>
+            <label style={{ fontSize: 10.5 }}>
+              Description
+              <input
+                aria-label="Guide type description"
+                style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                placeholder="Operational procedures and incident response"
+              />
+            </label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <Button
+                size="sm"
+                disabled={pending || !valid}
+                onClick={() =>
+                  editing
+                    ? rename.mutate({ projectId, slug: editing.slug, nextSlug: normalized, displayName: displayName.trim(), description })
+                    : create.mutate({ projectId, slug: normalized, displayName: displayName.trim(), description })
+                }
+              >
+                {editing ? 'Save Guide type' : 'Create Guide type'}
+              </Button>
+              <Button size="sm" disabled={pending} onClick={reset}>
+                Cancel
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
-    </details>
+    </section>
   );
 }
 

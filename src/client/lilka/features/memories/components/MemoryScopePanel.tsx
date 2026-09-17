@@ -2,7 +2,6 @@ import { Brain } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -156,13 +155,6 @@ export function MemoryScopeDetail({
           target={target}
           editable={editable}
         />
-        <RuntimeCard
-          backend={MemoryBackendKind.INVESTIGATIVE}
-          title={uiText('memories.mempalace.investigative.memory.0dbee2')}
-          detail={uiText('memories.detailed.evidence.and.deep.retrieval.queried.on.demand.83baba')}
-          target={target}
-          editable={editable}
-        />
       </div>
       {target.scopeType === MemoryStoreScopeType.USER ? <HistoryPanel editable={editable} /> : null}
     </>
@@ -176,7 +168,7 @@ function RuntimeCard({
   target,
   editable = true,
 }: {
-  backend: MemoryBackendKind;
+  backend: MemoryBackendKind.OPERATIONAL;
   title: string;
   detail: string;
   target: { scopeType: MemoryStoreScopeType; projectId: string | null };
@@ -214,11 +206,7 @@ function RuntimeCard({
       )}
       {overview.data?.content && (
         <details style={{ marginTop: 10 }}>
-          <summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--lk-fg-2)' }}>
-            {backend === MemoryBackendKind.OPERATIONAL
-              ? uiText('components.view.current.briefing.5dd436')
-              : uiText('components.view.investigative.state.a90395')}
-          </summary>
+          <summary style={{ cursor: 'pointer', fontSize: 12, color: 'var(--lk-fg-2)' }}>{uiText('components.view.current.briefing.5dd436')}</summary>
           <pre style={{ margin: '8px 0 0', maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap', fontSize: 11, color: 'var(--lk-fg-3)' }}>
             {overview.data.content}
           </pre>

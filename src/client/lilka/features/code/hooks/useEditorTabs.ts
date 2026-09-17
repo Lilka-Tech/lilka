@@ -63,6 +63,7 @@ export function useEditorTabs() {
     closeTerminal,
     closeAllTerminals,
     setActiveTab,
+    openScratchDocument,
   } = useEditor();
 
   const closeOtherTabs = (keepPath: string) => {
@@ -93,5 +94,6 @@ export function useEditorTabs() {
     closeTerminal,
     closeAllTerminals,
     setActiveTab,
+    openScratchDocument,
   };
 }

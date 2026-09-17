@@ -1274,7 +1274,7 @@ export class ApplyProjectSnapshotUseCase {
         entries: memories.entries?.length ?? 0,
         scopeSetting: Boolean(memories.scopeSetting),
       },
-      'Legacy native memory data in snapshot will not be imported; project memory now lives in local ai-memory/MemPalace stores',
+      'Legacy native memory data in snapshot will not be imported; project memory now lives in local ai-memory stores',
     );
   }
 }

@@ -61,31 +61,6 @@ it('exports ai-memory Markdown to the portable wiki while runtime indexes stay l
   }
 });
 
-it('imports source-of-truth text from a shared export when the runtime store is absent', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'lilka-memory-import-'));
-  const shared = join(root, '.agents', 'memories', 'investigative', '.mempalace', 'wal');
-  await mkdir(shared, { recursive: true });
-  await writeFile(join(shared, 'write_log.jsonl'), '{"operation":"add_drawer","params":{"drawer_id":"drawer_x"}}\n');
-
-  const gateway = newGateway(root);
-  try {
-    const target = {
-      backend: 'investigative',
-      scope: { type: 'project', id: 'project-a' },
-      project: { id: 'project-a', localFolderPath: root },
-    } as any;
-    const result = await gateway.importProjectMemory(target);
-    expect(result.files).toBe(1);
-    expect(result.mode).toBe('stopped-store-bridge');
-    expect(result.portableRoot).toBe(join(root, '.agents', 'memories', 'investigative'));
-    const restored = await readFile(join(root, 'runtime-projects', 'project-a', 'mempalace', '.mempalace', 'wal', 'write_log.jsonl'), 'utf8');
-    expect(restored).toContain('drawer_x');
-  } finally {
-    await gateway.onModuleDestroy();
-    await rm(root, { recursive: true, force: true });
-  }
-});
-
 it('import is a no-op when no shared export exists', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-memory-import-noop-'));
   await mkdir(join(root, '.agents', 'memories'), { recursive: true });
@@ -107,7 +82,7 @@ it('prepares shared project stores at bootstrap without creating stores in empty
   const root = await mkdtemp(join(tmpdir(), 'lilka-memory-bootstrap-'));
   const existing = join(root, 'existing');
   const empty = join(root, 'empty');
-  await mkdir(join(root, 'runtime-projects', 'existing', 'mempalace'), { recursive: true });
+  await mkdir(join(root, 'runtime-projects', 'existing', 'ai-memory'), { recursive: true });
   await mkdir(empty);
   const gateway = newGateway(root, {
     find: async () => [
@@ -119,7 +94,6 @@ it('prepares shared project stores at bootstrap without creating stores in empty
     await gateway.onModuleInit();
     const ignore = await readFile(join(root, 'runtime-projects', 'existing', '.gitignore'), 'utf8');
     expect(ignore).toContain('/ai-memory/');
-    expect(ignore).toContain('/mempalace/');
     expect(
       await gateway.hasStore({ backend: 'operational', scope: { type: 'project', id: 'empty' }, project: { id: 'empty', localFolderPath: empty } } as any),
     ).toBe(false);

@@ -1,6 +1,8 @@
 import type { Message } from './en';
 
 export const pt: Record<string, Message> = {
+  'chat.viewFullFile.title': 'Ver arquivo completo na aba Arquivos',
+  'chat.viewFullFile.aria': 'Ver arquivo completo na aba Arquivos: {value0}',
   'projects.synchronize.harness.repository.83a0c1': 'Sincronizar repositório de Harness',
   'projects.portable.migration.required.83a0c2': 'Este Harness legado precisa ser migrado antes de ativar a sincronização.',
   'projects.portable.migration.files.83a0c3': 'arquivos inventariados',
@@ -891,7 +893,6 @@ export const pt: Record<string, Message> = {
   'console.memory.curation.role.10b92e': 'Função de cura de memória',
   'console.not.configured.7cc6b8': 'Não configurado',
   'console.operational.memory.ai.memory.1c2fdf': 'Memória operacional — memória',
-  'console.investigative.memory.mempalace.d0bbdd': 'Memória de investigação — MemPalace',
   'console.summary.no.provider.access.e071d9': 'Sumário — Sem acesso do fornecedor',
   'console.restricts.tools.during.curation.runs.does.not.grant.agent.2e18e1':
     'Restringe as ferramentas durante as operações de cura; não concede permissões ao agente ou altera o usuário-alvo ou projeto.',
@@ -1893,7 +1894,7 @@ export const pt: Record<string, Message> = {
   'memories.could.not.query.the.evidence.ef8dea': 'Não foi possível consultar as provas.',
   'memories.loading.evidence.0dde14': 'A carregar provas...',
   'memories.chronicles.organizes.events.and.decisions.extraction.uses.ai.memory.26b92d':
-    'Crônicas organiza eventos e decisões. Extração utiliza ai-memory e MemPalace independentemente da geração de Crônica.',
+    'Crônicas organiza eventos e decisões. A extração usa ai-memory independentemente da geração de Crônica.',
   'memories.loading.settings.3be2d1': 'Carregando as configurações...',
   'memories.i.authorize.processing.texts.and.images.using.the.models.b7dcda':
     'Autorizei o processamento de textos e imagens usando os modelos configurados nas agências, incluindo fornecedores remotos.',
@@ -1978,11 +1979,11 @@ export const pt: Record<string, Message> = {
   'memories.add.binding.23d644': 'Adicionar ligação',
   'memories.bytes.new.server.writes.attempt.to.free.old.sources.713f3d':
     'bytes. O novo servidor escreve tentativa de libertar fontes antigas; a entrega permanece pendente se o espaço for insuficiente. Os arquivos não indexados e as filas locais também usam espaço. A redução da fila ou a expiração das fontes não exclui as memórias derivadas.',
-  'memories.ai.memory.maintains.this.project.s.operational.context.mempalace.a73f2d':
-    'a ai-memory mantém o contexto operacional desse projeto; MemPalace preserva evidências investigativas detalhadas em uma loja física separada.',
+  'memories.ai.memory.maintains.project.context.a73f2d':
+    'A ai-memory mantém o contexto operacional e investigativo desse projeto em uma única loja com escopo definido.',
   'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b':
-    'Cada usuário tem lojas privadas separadas: ai-memory para operações diárias e MemPalace para recuperação profunda.',
-  'memories.how.the.two.memory.stores.work.dc301a': 'Como funcionam as duas lojas de memória',
+    'Cada usuário tem uma loja privada ai-memory para operações diárias e recuperação profunda.',
+  'memories.how.the.two.memory.stores.work.dc301a': 'Como funciona a memória',
   'memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86':
     'Briefings e recuperação relevante digitem execuções internas e ACP como contexto digitado. Não existe um Perfil de Memória paralelo.',
   'memories.user.and.project.remain.physically.separate.only.explicit.triggers.7c131f':
@@ -1995,7 +1996,6 @@ export const pt: Record<string, Message> = {
   'memories.no.active.memory.to.inject.into.this.context.b92411': 'Não há memória ativa para injectar neste contexto.',
   'memories.select.a.target.to.view.memories.in.this.scope.7b4557': 'Selecione um alvo para visualizar memórias neste escopo.',
   'memories.ai.memory.primary.operational.memory.88a5d3': 'ai-memória · memória operacional primária',
-  'memories.mempalace.investigative.memory.0dbee2': 'MemPalace · memória investigativa',
   'memories.not.installed.3c75a0': 'não instalado',
   'memories.store.not.initialized.yet.lilka.has.recorded.no.memory.460761':
     'Logar ainda não inicializado. Lilka não gravou escreve nenhuma memória; abrir esta tela não cria dados.',
@@ -2029,10 +2029,8 @@ export const pt: Record<string, Message> = {
   'memories.residual.copies.confirmed.physical.erasure.pending.b0b827': 'Cópias residuais confirmadas; cancelamento físico pendente',
   'memories.no.residue.found.in.this.provider.e51035': 'Nenhum resíduo encontrado neste fornecedor',
   'memories.residual.copies.not.yet.verified.510d5b': 'Cópias residuais ainda não verificadas',
-  'memories.ai.memory.injects.relevant.operational.context.mempalace.remains.available.700a6d':
-    'a ai-memory injeta contexto operacional relevante; MemPalace permanece disponível para investigação profunda sob demanda.',
-  'memories.detailed.evidence.chronology.decisions.and.corrections.stay.in.mempalace.2cbfee':
-    'Evidências detalhadas, cronologia, decisões e correções permanecem em MemPalace e não são duplicadas no briefing operacional.',
+  'memories.ai.memory.injects.context.deep.investigation.700a6d':
+    'A ai-memory injeta contexto operacional relevante e permanece disponível para investigação profunda sob demanda.',
   'memories.project.memory.98a4a4': 'Memória do projeto',
   'memories.owned.by.the.project.stored.in.lilka.memory.and.87c528':
     'Propriedade do projeto · armazenado em .lilka/memória e compartilhado entre árvores de trabalho.',
@@ -2358,6 +2356,9 @@ export const pt: Record<string, Message> = {
   'task-workflow.describe.the.task.for.the.agency.977041': 'Descreva a tarefa da agência...',
   'task-workflow.context.command.or.data.for.the.task.c436de': 'Contexto, comando ou dados para a tarefa',
   'task-workflow.run.task.7579ac': 'Executar a tarefa',
+  'task-workflow.run.short': 'Rodar',
+  'task-workflow.run.and.add.short': 'Rodar e adicionar',
+  'task-workflow.run.locally.short': 'Rodar localmente',
   'task-workflow.can.be.left.empty.the.task.will.start.with.925d29':
     'Pode ser deixado vazio; a tarefa começará com o contexto da agência e coluna selecionada.',
   'task-workflow.configure.execution.and.attachments.a0b790': 'Configurar a execução e os anexos',
@@ -2365,6 +2366,8 @@ export const pt: Record<string, Message> = {
   'task-workflow.hide.bases.e18a86': 'Esconder as bases',
   'task-workflow.advanced.edit.bases.53a3c8': 'Bases de edição avançadas ·',
   'task-workflow.uses.the.project.s.current.workspace.b4f684': 'Usa o espaço de trabalho atual do projeto.',
+  'task-workflow.creates.isolated.worktree.short': 'Cria uma worktree isolada para esta task.',
+  'task-workflow.advanced.options.short': 'Opções avançadas',
   'task-workflow.task.without.explicit.input.3b22c2': 'Tarefa sem entrada explícita',
   'task-workflow.until.6a471d': 'até',
   'task-workflow.there.are.no.previous.tasks.to.wait.for.create.575fa4': 'Não há tarefas anteriores para esperar. Crie uma tarefa sem dependências primeiro.',
@@ -3248,7 +3251,7 @@ export const pt: Record<string, Message> = {
   'components.app.window.identifier.ea6f5a': 'Identificador da aplicação/janela',
   'components.observed.usage.exceeds.the.limit.by.d1f933': 'A utilização observada excede o limite',
   'components.ai.memory.operational.405dae': 'Memória operacional',
-  'components.mempalace.investigative.82eaaf': 'MemPalace · investigação',
+  'components.ai.memory.80fc0c': 'ai-memory',
   'components.scope.baad90': 'Âmbito de aplicação',
   'components.target.58a82d': 'Alvo',
   'components.fixed.scope.a1e7ca': 'Âmbito de aplicação fixo',
@@ -3962,7 +3965,6 @@ export const pt: Record<string, Message> = {
   'sideChats.new.aria': 'Criar uma nova conversa lateral a partir desta conversa',
   'sideChats.close.tab.aria': 'Fechar página de bate-papo lateral',
   'sideChats.empty.title': 'Sem conversas laterais ainda',
-  'sideChats.empty.description': 'Abra um chat lateral para trabalhar em paralelo com uma cópia do contexto desta conversa.',
   'sideChats.loading': 'Carregando chats laterais...',
   'sideChats.pane.loading': 'Carregando chat lateral...',
   'sideChats.starting': 'Começando uma conversa secundária...',
@@ -4052,7 +4054,7 @@ export const pt: Record<string, Message> = {
   'projects.hook.workflow.simple.a1b2e9': 'Simples (passos seleccionados)',
   'projects.hook.workflow.steps.a1b2ea': 'Etapas do fluxo de trabalho',
   'projects.hook.prompt.a1b2eb': 'Prompt de Gancho',
-  'projects.hook.prompt.placeholder.a1b2ec': 'Diga ao agente o que extrair e se salvar em Ai-memory, MemPalace, ou ambos.',
+  'projects.hook.prompt.placeholder.a1b2ec': 'Diga ao agente o que extrair e salvar na ai-memory.',
   'projects.hook.command.a1b2ed': 'Comando',
   'projects.hook.command.help.a1c023':
     'Script de shell opcional para ganchos personalizados avançados (requer LILKA_HOOK_ALLOW_SHELL). Comportamentos nativos e contexto de sessão não usam comandos.',
@@ -4236,4 +4238,21 @@ export const pt: Record<string, Message> = {
   'components.reasoning.count.9b3c4d': '{value0} raciocínio',
   'settings.reasoning.and.tools.are.grouped.in.a.collapsible.activity.dropdown.7f1a2b':
     'As chamadas de ferramentas razoáveis e bem sucedidas são agrupadas numa suspensão de Atividades colapsáveis durante o chat. As falhas e as ações necessárias permanecem visíveis. Esta preferência pertence a este perfil neste dispositivo.',
+  'memories.history.simple.description': 'O Histórico do Computador captura atividades neste dispositivo. As Crônicas transformam evidências capturadas ou vinculadas em uma linha do tempo concisa de eventos e decisões.',
+  'memories.history.computer.help': 'Captura de forma privada a atividade da tela ou janela selecionada neste dispositivo.',
+  'memories.history.capture.status': 'Status da captura:',
+  'memories.history.chronicles.project.help': 'Cria uma linha do tempo legível de eventos, decisões, resultados e pendências deste projeto.',
+  'memories.history.chronicles.personal.help': 'Cria uma linha do tempo legível de eventos, decisões, resultados e pendências do seu histórico pessoal.',
+  'memories.history.last.updated': 'Última atualização: {value0}',
+  'memories.history.none.generated': 'Nenhuma Crônica foi gerada ainda.',
+  'memories.history.processing.consent': 'Permitir que os modelos configurados nas agências, incluindo provedores remotos, processem textos e imagens capturados ao ativar um recurso.',
+  'memories.history.choose.window': 'Escolha uma janela ou tela',
+  'memories.history.advanced': 'Configurações avançadas e diagnósticos',
+  'memories.history.recent.title': 'Crônicas recentes',
+  'memories.history.recent.help': 'Um histórico legível do que aconteceu e do que ainda precisa de atenção.',
+  'memories.history.shown': '{value0} exibidas',
+  'memories.history.empty': 'Ainda não há Crônicas. Ative Crônicas acima; novas entradas aparecerão após o processamento das evidências.',
+  'memories.history.timeline.label': 'Linha do tempo pessoal',
+  'memories.history.training.title': 'Ajude a melhorar a Lilka',
+  'memories.history.training.description': 'Permita que dados tratados e anonimizados ajudem a treinar e melhorar nossos modelos. Você pode desativar quando quiser.',
 };
