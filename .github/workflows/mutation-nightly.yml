@@ -44,22 +44,6 @@ jobs:
           LILKA_TEST_TIMEOUT_MS: "1800000"
           LILKA_TEST_MAX_RSS_MIB: "4096"
         run: bun test/scripts/run-mutation-suite.mjs
-      - name: Upload mutation reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          retention-days: 7
-          name: mutation-reports
-          path: reports/mutation/
-          if-no-files-found: warn
-      - name: Upload test reports
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          retention-days: 7
-          name: test-reports
-          path: reports/test/
-          if-no-files-found: ignore
 concurrency:
   group: mutation-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

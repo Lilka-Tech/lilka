@@ -105,12 +105,6 @@ jobs:
       - run: node scripts/ci/coverage.mjs coverage-input
         env:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: coverage-summary
-          path: reports/coverage/
-          retention-days: 7
   cloud:
     concurrency:
       group: ci-cloud-${{ github.ref }}
@@ -154,12 +148,6 @@ jobs:
       - run: bun run test:bounded -- bunx playwright test --config src/infrastructure/repo/playwright.ci.config.ts
       - if: always()
         run: node scripts/ci/junit-summary.mjs UI reports/ui/junit.xml
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: ui-reports
-          path: reports/ui/
-          retention-days: 7
   security:
     concurrency:
       group: ci-security-${{ github.ref }}

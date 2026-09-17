@@ -27,9 +27,3 @@ jobs:
       - run: bun scripts/ci/run-media.mjs
       - if: always()
         run: node scripts/ci/junit-summary.mjs Media reports/media
-      - if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: media-reports
-          path: reports/media/
-          retention-days: 7
