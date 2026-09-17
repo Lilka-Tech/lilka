@@ -1,0 +1,6 @@
+{
+  "minimumScore": 49,
+  "platform": "linux",
+  "measured": { "caught": 206, "missed": 213, "unviable": 14, "total": 433 },
+  "toolVersion": "25.3.1"
+}

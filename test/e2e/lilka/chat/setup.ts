@@ -1,4 +1,7 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import * as path from 'node:path';
+import { join } from 'node:path';
 import { type INestApplication, Injectable } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -23,6 +26,8 @@ import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
+import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
+import { LinkAgentToProjectUseCase } from '@/server/lilka/projects/domain/use-cases/link-agent-to-project.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ProvidersModule } from '@/server/lilka/providers/providers.module';
@@ -87,26 +92,23 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
 
   // Expose mock control endpoints
   const httpAdapter = app.getHttpAdapter();
-  httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', () => {
-      const { agentName, fixture } = JSON.parse(body);
-      mockAi.registerFixture(agentName, fixture);
-      res.statusCode = 200;
-      res.end('ok');
-    });
+  httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    const { agentName, fixture } = JSON.parse(body);
+    mockAi.registerFixture(agentName, fixture);
+    res.code(200);
+    res.send('ok');
   });
-  httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
+  httpAdapter.post('/__e2e/fixtures/clear', async (_req: any, res: any) => {
     mockAi.clearFixtures();
-    clearConversationState(app)
+    return clearConversationState(app)
       .then(() => {
-        res.statusCode = 200;
-        res.end('ok');
+        res.code(200);
+        res.send('ok');
       })
       .catch((error) => {
-        res.statusCode = 500;
-        res.end(error instanceof Error ? error.message : String(error));
+        res.code(500);
+        res.send(error instanceof Error ? error.message : String(error));
       });
   });
 
@@ -142,5 +144,10 @@ async function configureDefaultAgentModel(app: INestApplication): Promise<void> 
   const defaultAgent = agents.find((agent) => agent.name === 'Assistente Geral') ?? agents[0];
   if (defaultAgent) {
     await app.get(UpdateAgentUseCase).execute(defaultAgent.id, { modelId: model.id });
+    const db = app.get(DataSource);
+    const project = (await db.getRepository('ProjectEntity').find())[0];
+    await db.getRepository('ProjectEntity').update(project.id, { localFolderPath: mkdtempSync(join(tmpdir(), 'lilka-chat-e2e-')) });
+    app.get(EnsureDefaultProjectUseCase).execute = async () => (await db.getRepository('ProjectEntity').findOneByOrFail({ id: project.id })) as never;
+    await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: defaultAgent.id });
   }
 }

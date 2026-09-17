@@ -13,5 +13,8 @@ export function parseHookCommandOutput(stdout: string, limit = 12_000): string {
 }
 
 export function mergeHookContexts(chunks: string[]): string {
-  return chunks.map((chunk) => chunk.trim()).filter(Boolean).join('\n\n---\n\n');
+  return chunks
+    .map((chunk) => chunk.trim())
+    .filter(Boolean)
+    .join('\n\n---\n\n');
 }

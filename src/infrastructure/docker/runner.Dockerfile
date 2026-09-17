@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.0 AS build
+FROM oven/bun:1.4.2 AS build
 RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends \
     python3 make g++ libx11-dev libxtst-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -13,7 +13,7 @@ RUN bun build --target=bun --outdir=./dist \
     --external @fastify/view \
     ./src/server/runner/main.ts
 
-FROM oven/bun:1.4.0
+FROM oven/bun:1.4.2
 RUN groupadd --system --gid 10001 lilka && useradd --system --uid 10001 --gid lilka --no-create-home lilka
 WORKDIR /app
 COPY --from=build --chown=lilka:lilka /app/dist ./dist

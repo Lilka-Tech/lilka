@@ -97,7 +97,8 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
   if (compact) {
     return (
       <div style={{ position: 'relative', minWidth: 0, display: 'flex', alignItems: 'center' }}>
-        <select className="lk-select lk-control-compact"
+        <select
+          className="lk-select lk-control-compact"
           value={value ?? ''}
           onChange={(event) => {
             if (!event.target.value) return;

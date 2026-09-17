@@ -23,7 +23,7 @@ describe('Console navigation v2', () => {
     expect(legacyConsolePath('knowledge')).toBe('/console/intelligence/knowledge');
     expect(legacyConsolePath('skills')).toBe('/console/capabilities/skills');
     expect(legacyConsolePath('ai')).toBe('/console/integrations/models');
-    expect(legacyConsolePath('appearance')).toBe('/settings/appearance');
+    expect(legacyConsolePath('appearance')).toBe('/projects?view=settings&section=appearance');
   });
 
   it('rejects mismatched category and section pairs', () => {

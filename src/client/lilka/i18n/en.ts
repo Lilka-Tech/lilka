@@ -31,6 +31,11 @@ export const en: Record<string, Message> = {
   'chat.transition.generic.changed': 'Changed from {from} to {to}.',
 
   ...productEnglish,
+  'components.optional.qualifier': '(optional)',
+  'agents.type.llm': 'LLM',
+  'agents.type.acp': 'ACP',
+  'schedule.timezone.example': 'America/Sao_Paulo',
+  'harness.chronicles.count': 'Chronicles ({count})',
   'sideChats.title': 'Side chats',
   'sideChats.open': 'Side chats',
   'sideChats.open.aria': 'Open side chats for this conversation',

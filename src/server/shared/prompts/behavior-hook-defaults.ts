@@ -114,7 +114,7 @@ export function shouldMigrateBehaviorHookHandlers(
 export function applyBehaviorHookDefaults(
   binding: {
     behaviorKey: BehaviorHookKey;
-    nativeKey: string | null | undefined;
+    nativeKey?: string | null;
     event: LifecycleHookEvent;
     kind: 'native' | 'custom';
     handlers: HookHandler[];
@@ -138,7 +138,7 @@ export function applyBehaviorHookDefaults(
 
 export function restoreBehaviorHookBinding(binding: {
   behaviorKey: BehaviorHookKey;
-  nativeKey: string | null | undefined;
+  nativeKey?: string | null;
   event: LifecycleHookEvent;
   kind: 'native' | 'custom';
 }): Pick<BehaviorHookDefault, 'enabled' | 'cronExpression' | 'timezone' | 'matcher'> & { handlers: HookHandler[] } {

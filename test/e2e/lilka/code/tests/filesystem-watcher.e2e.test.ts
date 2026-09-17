@@ -4,11 +4,11 @@ import { expect, test } from '../code-fixture';
 import { expandExplorerFolder, waitForCodeExplorer } from '../helpers/code-ui';
 
 function explorerFile(page: import('@playwright/test').Page, fileName: string) {
-  return page.getByRole('button', { name: `Abrir arquivo ${fileName}` });
+  return page.getByRole('button', { name: `Open file ${fileName}` });
 }
 
 function explorerFolder(page: import('@playwright/test').Page, folderName: string) {
-  return page.getByRole('button', { name: new RegExp(`pasta ${folderName}$`) });
+  return page.getByRole('button', { name: new RegExp(`folder ${folderName}$`) });
 }
 
 test.describe('Code: Filesystem Watcher', () => {

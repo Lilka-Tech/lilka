@@ -327,11 +327,7 @@ export class SystemAgenciesSeed {
     }
     await this.wireSeedSteps(agency.id, definition);
 
-    if (
-      definition.name !== MEMORY_EXTRACTION_AGENCY_NAME &&
-      definition.name !== 'Chronicle Curation' &&
-      definition.name !== 'Conversation Titles'
-    )
+    if (definition.name !== MEMORY_EXTRACTION_AGENCY_NAME && definition.name !== 'Chronicle Curation' && definition.name !== 'Conversation Titles')
       await this.createTriggerUseCase.execute({
         projectId,
         type: TriggerType.CRON,

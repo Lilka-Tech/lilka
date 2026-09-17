@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import type { TriggerExecutionEnvelope, TriggerSourceRefs } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
-import type { TriggerExecutionEnvelope, TriggerSourceRefs } from '@/server/lilka/triggers/domain/types/trigger-execution.types';
 
 export function createHookTriggerExecutionEnvelope(input: {
   hookBindingId: string;

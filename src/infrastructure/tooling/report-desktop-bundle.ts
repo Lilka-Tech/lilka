@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from 'node:zlib';
+import { assertBudget } from '../../../scripts/ci/budgets.mjs';
 
 const root = path.resolve(process.cwd());
 const targets = ['dist', 'dist-lilka-runtime', 'src/client/lilka/dist-electron', 'dist-electron-out'];
@@ -46,6 +47,12 @@ const sections = targets.map((target) => {
 });
 
 const manifestPath = path.join(root, 'dist/.vite/manifest.json');
+if (!existsSync(manifestPath)) throw new Error('Renderer manifest missing; build the desktop before reporting');
+const runtimeManifestPath = path.join(root, 'dist-lilka-runtime/runtime-manifest.json');
+if (!existsSync(runtimeManifestPath)) throw new Error('Runtime manifest missing');
+const runtimeManifest = JSON.parse(readFileSync(runtimeManifestPath, 'utf8'));
+const installers = collect(path.join(root, 'dist-electron-out')).filter((file) => /\.(exe|dmg|zip|AppImage)$/.test(file.path));
+if (installers.length === 0) throw new Error('No desktop installers found');
 const initialRendererFiles = new Set<string>();
 if (existsSync(manifestPath)) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, { file: string; imports?: string[]; isEntry?: boolean }>;
@@ -59,7 +66,15 @@ if (existsSync(manifestPath)) {
 }
 
 const forbiddenInitialChunks = [...initialRendererFiles].filter((file) => /monaco|viewer-(?:pdf|office|spreadsheet)/i.test(file));
+const metrics = {
+  rendererBytes: [...initialRendererFiles].reduce((sum, file) => sum + statSync(path.join(root, 'dist', file)).size, 0),
+  coreBytes: runtimeManifest.coreBytes,
+  copilotBytes: runtimeManifest.copilotBytes,
+  installerBytes: Math.max(...installers.map((file) => file.bytes)),
+};
+const baselinePath = path.join(root, `src/infrastructure/repo/bundle-baselines/${process.platform}-${process.arch}.json`);
 const report = {
+  metrics,
   generatedAt: new Date().toISOString(),
   platform: process.platform,
   arch: process.arch,
@@ -71,3 +86,8 @@ const output = path.join(root, 'dist-bundle-report.json');
 writeFileSync(output, `${JSON.stringify(report, null, 2)}\n`);
 console.info(JSON.stringify(report, null, 2));
 if (forbiddenInitialChunks.length > 0) throw new Error(`Heavy viewer chunks leaked into renderer startup: ${forbiddenInitialChunks.join(', ')}`);
+
+if (process.env.LILKA_BUNDLE_MEASURE_ONLY !== 'true') {
+  if (!existsSync(baselinePath)) throw new Error(`Bundle baseline missing: ${baselinePath}`);
+  assertBudget(metrics, JSON.parse(readFileSync(baselinePath, 'utf8')), 0.05);
+}

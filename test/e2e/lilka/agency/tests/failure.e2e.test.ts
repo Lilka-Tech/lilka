@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { errorResponse, textResponse } from '../helpers/fixture-builders';
+import { errorResponse, sendTaskResponse, textResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Step Failure Propagation', () => {
   test('error in middle step causes task to fail', async ({ agencyApi }) => {
@@ -13,7 +13,7 @@ test.describe('Agency: Step Failure Propagation', () => {
       ],
     });
 
-    await agencyApi.registerStepFixture(seed.stepIds.Step1, textResponse('Step 1 output'));
+    await agencyApi.registerStepFixture(seed.stepIds.Step1, sendTaskResponse('Step 1 output', seed.stepIds.FailStep));
     await agencyApi.registerStepFixture(seed.stepIds.FailStep, errorResponse('Provider connection timeout'));
     // Step3 should never run
     await agencyApi.registerStepFixture(seed.stepIds.Step3, textResponse('Should not reach here'));
@@ -70,6 +70,7 @@ test.describe('Agency: Step Failure Propagation', () => {
         {
           name: 'ParallelGroup',
           order: 0,
+          allowedNextStepNames: ['Finalizado'],
           parallelChildren: [
             { name: 'OkChild', order: 0, agentName: 'OkAgent' },
             { name: 'ErrorChild', order: 1, agentName: 'ErrorAgent' },
@@ -88,6 +89,6 @@ test.describe('Agency: Step Failure Propagation', () => {
 
     // The error child should be marked as failed
     const errorChild = (result.stepExecutions ?? []).find((s) => s.stepName === 'ErrorChild');
-    expect(errorChild?.status).toBe('failed');
+    expect(errorChild?.status, JSON.stringify(result)).toBe('failed');
   });
 });

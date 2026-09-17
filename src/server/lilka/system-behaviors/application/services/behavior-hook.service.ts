@@ -4,10 +4,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { resolveBehaviorHookSeed, restoreBehaviorHookBinding } from '@/server/shared/prompts/behavior-hook-defaults';
 import {
-  BehaviorHookBindingSchema,
-  type BehaviorHookBinding,
-  type BehaviorHookKey,
   BEHAVIOR_HOOK_KEYS,
+  type BehaviorHookBinding,
+  BehaviorHookBindingSchema,
+  type BehaviorHookKey,
   HookHandlerSchema,
   LifecycleHookEventSchema,
   NATIVE_HOOK_CATALOG,

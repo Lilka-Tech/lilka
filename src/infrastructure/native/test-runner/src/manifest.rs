@@ -6,6 +6,8 @@ use std::path::Path;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Batch {
     pub id: String,
+    #[serde(default)]
+    pub shard: Option<u32>,
     pub tier: String,
     pub mode: String,
     pub paths: Vec<String>,

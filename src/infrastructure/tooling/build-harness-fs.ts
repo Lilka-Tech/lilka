@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
 const harnessRoot = resolve('src/infrastructure/native/harness-fs');
@@ -23,6 +23,20 @@ function collectHarnessSources(directory: string): string[] {
 
 function computeFingerprint(): string {
   const hash = createHash('sha256');
+  const toolchain = spawnSync('rustc', ['-vV'], { encoding: 'utf8' });
+  if (toolchain.status !== 0) throw new Error('Rust toolchain is required to identify native build artifacts');
+  hash.update(
+    JSON.stringify({
+      platform: process.platform,
+      arch: process.arch,
+      bun: Bun.version,
+      toolchain: toolchain.stdout,
+      target: process.env.CARGO_BUILD_TARGET,
+      flags: process.env.RUSTFLAGS,
+      encodedFlags: process.env.CARGO_ENCODED_RUSTFLAGS,
+    }),
+  );
+  hash.update(readFileSync(resolve('src/infrastructure/tooling/build-harness-fs.ts')));
   hash.update(readFileSync(resolve(harnessRoot, 'Cargo.lock')));
   for (const file of collectHarnessSources(harnessRoot).sort()) {
     hash.update(relative(harnessRoot, file));
@@ -38,20 +52,26 @@ function cacheArtifactsExist(cacheDirectory: string): boolean {
   return true;
 }
 
+function copyArtifact(source: string, destination: string): void {
+  const temporary = `${destination}.${process.pid}.tmp`;
+  copyFileSync(source, temporary);
+  renameSync(temporary, destination);
+}
+
 function copyArtifacts(sourceDirectory: string, destinationDirectory: string): void {
   mkdirSync(destinationDirectory, { recursive: true });
-  copyFileSync(resolve(sourceDirectory, 'harness-fs.node'), resolve(destinationDirectory, 'harness-fs.node'));
+  copyArtifact(resolve(sourceDirectory, 'harness-fs.node'), resolve(destinationDirectory, 'harness-fs.node'));
   if (process.platform === 'linux') {
-    copyFileSync(resolve(sourceDirectory, 'memory-sandbox'), resolve(destinationDirectory, 'memory-sandbox'));
+    copyArtifact(resolve(sourceDirectory, 'memory-sandbox'), resolve(destinationDirectory, 'memory-sandbox'));
     chmodSync(resolve(destinationDirectory, 'memory-sandbox'), 0o755);
   }
 }
 
 function materializeReleaseArtifacts(): void {
   mkdirSync(output, { recursive: true });
-  copyFileSync(resolve(output, 'release', library), resolve(output, 'harness-fs.node'));
+  copyArtifact(resolve(output, 'release', library), resolve(output, 'harness-fs.node'));
   if (process.platform === 'linux') {
-    copyFileSync(resolve(output, 'release', 'memory-sandbox'), resolve(output, 'memory-sandbox'));
+    copyArtifact(resolve(output, 'release', 'memory-sandbox'), resolve(output, 'memory-sandbox'));
     chmodSync(resolve(output, 'memory-sandbox'), 0o755);
   }
 }

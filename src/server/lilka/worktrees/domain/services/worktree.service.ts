@@ -113,10 +113,13 @@ export class WorktreeService {
               worktrees.map(async (worktree) => ({
                 ...worktree,
                 repositoryRelativePath: normalizeRelative(relative(root, repositoryPath)),
-                assignedTo: assignments
-                  .filter((assignment) => assignment.worktreePath === worktree.worktreePath)
-                  .map(({ worktreePath: _, ...rest }) => rest),
-                clean: worktree.isMain ? undefined : await this.worktreeState(worktree.worktreePath).then((state) => state.clean, () => undefined),
+                assignedTo: assignments.filter((assignment) => assignment.worktreePath === worktree.worktreePath).map(({ worktreePath: _, ...rest }) => rest),
+                clean: worktree.isMain
+                  ? undefined
+                  : await this.worktreeState(worktree.worktreePath).then(
+                      (state) => state.clean,
+                      () => undefined,
+                    ),
               })),
             ),
           };
@@ -734,14 +737,10 @@ export class WorktreeService {
   }
 
   private async listRepositoryBranches(repositoryPath: string): Promise<string[]> {
-    const result = await ExecHelper.execFile(
-      'git',
-      ['for-each-ref', '--sort=refname', '--format=%(refname)', 'refs/heads', 'refs/remotes'],
-      {
-        cwd: repositoryPath,
-        timeout: GIT_TIMEOUT_MS,
-      },
-    );
+    const result = await ExecHelper.execFile('git', ['for-each-ref', '--sort=refname', '--format=%(refname)', 'refs/heads', 'refs/remotes'], {
+      cwd: repositoryPath,
+      timeout: GIT_TIMEOUT_MS,
+    });
     if (result.exitCode !== 0) throw new Error(result.stderr || 'Não foi possível listar as branches.');
     return parseGitRepositoryBranchListing(result.stdout);
   }

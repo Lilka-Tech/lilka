@@ -513,7 +513,11 @@ function ThemeSurfaceEditorBody({
         </label>
         <label style={fieldLabelStyle}>
           {uiText('components.mode.0efb19')}
-          <select className="lk-select lk-control-compact" value={draft.modeHint} onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])}>
+          <select
+            className="lk-select lk-control-compact"
+            value={draft.modeHint}
+            onChange={(event) => update('modeHint', event.target.value as ThemeDraft['modeHint'])}
+          >
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
@@ -526,7 +530,6 @@ function ThemeSurfaceEditorBody({
           value={draft.description}
           onChange={(event) => update('description', event.target.value)}
           placeholder={uiText('components.recommended.use.or.theme.source.095038')}
-         
         />
       </label>
 
@@ -538,10 +541,10 @@ function ThemeSurfaceEditorBody({
         <ColorField label={uiText('components.border.b903e2')} value={draft.border} onChange={(value) => update('border', value)} />
         <label style={fieldLabelStyle}>
           {uiText('components.image.fit.b28f16')}
-          <select className="lk-select lk-control-compact"
+          <select
+            className="lk-select lk-control-compact"
             value={draft.backgroundFit}
             onChange={(event) => update('backgroundFit', event.target.value as ThemeDraft['backgroundFit'])}
-           
           >
             <option value="cover">Cover</option>
             <option value="contain">Contain</option>
@@ -552,18 +555,17 @@ function ThemeSurfaceEditorBody({
 
       <label style={fieldLabelStyle}>
         {uiText('components.background.image.167b6f')}
-        <input
-          value={draft.backgroundImage}
-          onChange={(event) => update('backgroundImage', event.target.value)}
-          placeholder="https://host/imagem.png"
-         
-        />
+        <input value={draft.backgroundImage} onChange={(event) => update('backgroundImage', event.target.value)} placeholder="https://host/imagem.png" />
       </label>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))', gap: 10 }}>
         <label style={fieldLabelStyle}>
           {uiText('components.texture.fa191d')}
-          <select className="lk-select lk-control-compact" value={draft.texture} onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])}>
+          <select
+            className="lk-select lk-control-compact"
+            value={draft.texture}
+            onChange={(event) => update('texture', event.target.value as ThemeDraft['texture'])}
+          >
             <option value="none">{uiText('console.none.761716')}</option>
             <option value="grid">Grid</option>
             <option value="dots">Dots</option>

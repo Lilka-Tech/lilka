@@ -670,7 +670,11 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
           {!isCloudTask && (
             <Section title={uiText('chat.validation.a5089c')}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
-                <select className="lk-select lk-control-compact" value={validationStatus} onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)}>
+                <select
+                  className="lk-select lk-control-compact"
+                  value={validationStatus}
+                  onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)}
+                >
                   <option value="pending">{uiText('components.pending.87d9a8')}</option>
                   <option value="approved">{uiText('components.approved.74eebf')}</option>
                   <option value="changes_requested">{uiText('components.request.changes.113f94')}</option>

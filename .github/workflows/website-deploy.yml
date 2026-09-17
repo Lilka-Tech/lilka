@@ -1,141 +1,73 @@
-name: production-deploy
-
+name: validated-delivery
 on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
+  workflow_call:
+    inputs:
+      website: {type: boolean, required: true}
+      api: {type: boolean, required: true}
+      desktop: {type: boolean, required: true}
+permissions:
+  contents: read
 concurrency:
   group: lilka-production
   cancel-in-progress: false
-
 jobs:
   website:
+    if: inputs.website && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, linux, x64, lilka-vps]
-    permissions:
-      contents: read
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.4.0'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - run: bun install --frozen-lockfile
-      - run: bun run check:runtime-policy
-      - name: Refresh public contributor credits
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {name: website, path: dist/website}
+      - name: Reject obsolete or unvalidated promotion
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/website/sync-contributors.mjs
-      - run: bun run test:website
-      - name: Build website
-        run: bun run build:website
-      - run: node scripts/website/check-bundle.mjs
-      - name: Validate website bundle
-        shell: bash
-        run: |
-          test -f dist/website/index.html
-          test -d dist/website/assets
-          test -d dist/website/images
-      - name: Promote website atomically
-        env:
-          RELEASE_ID: ${{ github.sha }}-${{ github.run_attempt }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          release="/srv/lilka-website/releases/${RELEASE_ID}"
-          install -d "$release"
-          cp -a dist/website/. "$release/"
-          test -f "$release/index.html"
-          test -d "$release/assets"
-          test -d "$release/images"
-          ln -s "$release" /srv/lilka-website/current.next
-          mv -Tf /srv/lilka-website/current.next /srv/lilka-website/current
-      - name: Verify production website
-        shell: bash
-        run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/ > /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/privacy > /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/terms > /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/retention > /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/contribute > /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/contributors > /dev/null
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/robots.txt | grep --quiet 'Sitemap: https://lilka.tech/sitemap.xml'
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://lilka.tech/sitemap.xml | grep --quiet '<loc>https://lilka.tech/</loc>'
-          curl --fail --silent --show-error --range 0-31 https://lilka.tech/assets/tours/transparency.mp4 > /dev/null
-
+          CI_GATE: success
+        run: node scripts/ci/assert-current-main.mjs
+      - run: bash scripts/ci/promote-website.sh
   remote-api:
+    if: inputs.api && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: [self-hosted, linux, x64, lilka-vps]
-    permissions:
-      contents: read
+    timeout-minutes: 20
     env:
       API_ENV_FILE: /opt/lilka-api/.env
       API_IMAGE: lilka-api:${{ github.sha }}
       API_COMPOSE_PROJECT: lilka-api
     steps:
-      - uses: actions/checkout@v7
-      - name: Validate API deployment prerequisites
-        shell: bash
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with: {name: api-image}
+      - name: Load validated image
         run: |
-          set -euo pipefail
-          test -s "$API_ENV_FILE"
-          docker version
-          docker compose version
-          docker compose \
-            --project-name "$API_COMPOSE_PROJECT" \
-            --env-file "$API_ENV_FILE" \
-            -f src/infrastructure/docker/compose.hostinger.yml \
-            config --quiet
-      - name: Build immutable API image
-        shell: bash
-        run: |
-          set -euo pipefail
-          docker build \
-            --file src/infrastructure/docker/api.Dockerfile \
-            --tag "$API_IMAGE" \
-            .
-      - name: Deploy and verify remote API
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          compose=(
-            docker compose
-            --project-name "$API_COMPOSE_PROJECT"
-            --env-file "$API_ENV_FILE"
-            -f src/infrastructure/docker/compose.hostinger.yml
-          )
-          previous_container="$("${compose[@]}" ps --quiet lilka-api || true)"
-          previous_image=""
-          if test -n "$previous_container"; then
-            previous_image="$(docker inspect --format '{{.Config.Image}}' "$previous_container")"
-          fi
-
-          rollback() {
-            if test -z "$previous_image"; then
-              echo 'API deployment failed and no previous image was available for rollback.' >&2
-              return
-            fi
-            echo "Rolling API back to $previous_image"
-            LILKA_API_IMAGE="$previous_image" "${compose[@]}" up --detach --no-deps lilka-api
-          }
-          trap rollback ERR
-
-          LILKA_API_IMAGE="$API_IMAGE" "${compose[@]}" up --detach --no-deps lilka-api
-
-          ready=false
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error http://127.0.0.1:3001/ready | grep --quiet '"status":"ready"'; then
-              ready=true
-              break
-            fi
-            echo "Waiting for the API to become ready ($attempt/30)..."
-            sleep 2
-          done
-          test "$ready" = true
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://api.lilka.tech/health | grep --quiet '"service":"lilka-api"'
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 https://api.lilka.tech/ready | grep --quiet '"status":"ready"'
-
-          trap - ERR
-          echo "API deployment completed with image $API_IMAGE"
+          gunzip -c api-image.tar.gz | docker load
+          test "$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$API_IMAGE")" = "$GITHUB_SHA"
+      - name: Reject obsolete or unvalidated promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_GATE: success
+        run: node scripts/ci/assert-current-main.mjs
+      - run: bash scripts/ci/promote-api.sh
+  desktop:
+    if: inputs.desktop && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: {persist-credentials: false}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with: {bun-version: '1.4.2'}
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: desktop-*
+          path: validated-desktop
+      - name: Reject obsolete or unvalidated promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_GATE: success
+        run: node scripts/ci/assert-current-main.mjs
+      - name: Publish validated platform artifacts
+        env:
+          GH_TOKEN: ${{ secrets.LILKA_RELEASES_TOKEN }}
+        run: bun scripts/ci/publish-validated-desktop.mjs

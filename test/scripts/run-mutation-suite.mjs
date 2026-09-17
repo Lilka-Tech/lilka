@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
+import { changedFiles } from '../../scripts/ci/impact.mjs';
+import { mutationImpact } from '../../scripts/ci/mutation-impact.mjs';
 
 const boundedEnv = {
   ...process.env,
@@ -19,10 +21,15 @@ function runBounded(command, ...args) {
 
 mkdirSync('reports/mutation', { recursive: true });
 
-console.log('[mutation-suite] Running TypeScript mutation (Stryker)…');
-runBounded('bunx', 'stryker', 'run', 'test/stryker.config.mjs');
+const impact = mutationImpact(changedFiles(process.env.CI_BASE_SHA));
+if (impact.typescript) {
+  console.log('[mutation-suite] Running TypeScript mutation (Stryker)…');
+  runBounded('bunx', 'stryker', 'run', 'test/stryker.config.mjs');
 
-console.log('[mutation-suite] Running native harness-fs mutation (cargo-mutants)…');
-runBounded('bun', 'test/scripts/run-harness-fs-mutation.mjs');
-
-console.log('[mutation-suite] Mutation suite passed.');
+  runBounded('bun', 'scripts/ci/check-mutation.mjs');
+}
+if (impact.native) {
+  console.log('[mutation-suite] Running native harness-fs mutation (cargo-mutants)…');
+  runBounded('bun', 'test/scripts/run-harness-fs-mutation.mjs');
+}
+console.log('[mutation-suite] Mutation suite passed.', impact);

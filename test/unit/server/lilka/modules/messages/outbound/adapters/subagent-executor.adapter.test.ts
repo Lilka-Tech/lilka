@@ -50,6 +50,38 @@ describe('SubagentExecutorAdapter', () => {
       mockAdvisorExecutor,
     );
 
+  it('keeps objective, task order and active execution scope when starting a team leader', async () => {
+    const service = createService();
+    const executionContext = { projectId: 'active-project', conversationId: 'active-conversation' };
+    const abortSignal = new AbortController().signal;
+    let received: any;
+    (service as any).executeSubagentStream = async function* (params: any) {
+      received = params;
+      yield { type: 'text-delta', text: 'leader output' };
+      return { text: 'done' };
+    };
+    const stream = service.executeTeamStream({
+      parentAgent: { id: 'parent' } as any,
+      model: {} as any,
+      objective: 'Ship a scoped fix',
+      suggestedTasks: ['Reproduce', 'Verify'],
+      leaderSystemPrompt: 'Stay within the project',
+      depth: 1,
+      userSettings: mockUserSettings,
+      executionContext,
+      abortSignal,
+    });
+    expect((await stream.next()).value).toEqual({ type: 'text-delta', text: 'leader output' });
+    expect((await stream.next()).value).toEqual({ text: 'done' });
+    expect(received).toMatchObject({
+      role: 'team-leader',
+      prompt: '## Objective\nShip a scoped fix\n\n## Suggested Tasks\n1. Reproduce\n2. Verify',
+      systemPrompt: 'Stay within the project',
+      executionContext,
+      abortSignal,
+    });
+  });
+
   it('uses the authoritative execution project instead of the agent ownership project', async () => {
     let received: any;
     const builder = {
@@ -66,6 +98,7 @@ describe('SubagentExecutorAdapter', () => {
       1,
       'worker',
       { toolPermissions: [], skills: [] },
+      undefined,
       undefined,
       undefined,
       { projectId: 'active-project', conversationId: 'active-conversation' },
@@ -92,6 +125,7 @@ describe('SubagentExecutorAdapter', () => {
       { toolPermissions: [], skills: [] },
       undefined,
       undefined,
+      undefined,
       { projectId: null },
     );
     expect(received.projectId).toBeUndefined();
@@ -116,6 +150,7 @@ describe('SubagentExecutorAdapter', () => {
       { toolPermissions: permissions, skills: [] },
       undefined,
       undefined,
+      undefined,
       { projectId: null },
     );
     expect(received.map((p: any) => p.tool.name)).toEqual(['other_tool']);
@@ -126,6 +161,7 @@ describe('SubagentExecutorAdapter', () => {
       1,
       'worker',
       { toolPermissions: permissions, skills: [] },
+      undefined,
       undefined,
       undefined,
       { projectId: 'active-project' },
@@ -147,7 +183,7 @@ describe('SubagentExecutorAdapter', () => {
       return { text: 'done' };
     };
     const context = { projectId: 'active-project', conversationId: 'active-conversation' };
-    const discovery = (service as any).buildSubagentDiscovery({ id: 'parent' }, {}, mockUserSettings, 1, undefined, undefined, context);
+    const discovery = (service as any).buildSubagentDiscovery({ id: 'parent' }, {}, mockUserSettings, 1, undefined, undefined, undefined, context);
     for (const name of ['spawn_subagent', 'spawn_subagent_team']) {
       const args = { prompt: 'read history', systemPrompt: 'scoped', objective: 'history', suggestedTasks: ['read'], leaderSystemPrompt: 'scoped' };
       await discovery.executeSubagent(name, args);

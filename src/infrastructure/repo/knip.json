@@ -25,7 +25,8 @@
     "test/scripts/*.{ts,mjs}",
     "test/integration/server/lilka/fixtures/history-quota-writer.ts",
     "src/client/lilka/features/projects/views/sections/ProjectTriggersSection.tsx",
-    "test/e2e/**/*.browser.mjs"
+    "test/e2e/**/*.browser.mjs",
+    "src/infrastructure/repo/playwright.ci.config.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}", "test/**/*.mjs"],
   "ignoreFiles": [

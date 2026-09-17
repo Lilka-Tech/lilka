@@ -8,13 +8,13 @@ import { FolderPickerDialog } from '@/client/lilka/components/molecules/FolderPi
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
-import { t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
 import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
 import { SessionContextSection } from '@/client/lilka/features/projects/harness/sections/SessionContextSection';
+import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
+import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
+import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
@@ -185,6 +185,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setFormHydrated(true);
   }, [project]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset mutation status when switching projects.
   useEffect(() => {
     resetUpdateMutation();
   }, [project?.id, resetUpdateMutation]);
@@ -233,6 +234,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setHarnessRepoPath(project?.harnessRepositoryPath ?? '');
   }, [project?.harnessRepositoryPath]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: allow one disk adoption attempt per project.
   useEffect(() => {
     ensureSharingAttemptedRef.current = null;
   }, [projectId]);
@@ -244,16 +246,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     if (ensureSharingAttemptedRef.current === projectId || isEnsureSharingPending) return;
     ensureSharingAttemptedRef.current = projectId;
     ensureSharingFromDiskMutate({ projectId });
-  }, [
-    projectId,
-    project?.localFolderPath,
-    project?.harnessRepositoryPath,
-    project?.harnessSharingEnabled,
-    project?.harnessAdoptionStatus,
-    project?.workspaceKind,
-    isEnsureSharingPending,
-    ensureSharingFromDiskMutate,
-  ]);
+  }, [projectId, project, isEnsureSharingPending, ensureSharingFromDiskMutate]);
 
   const saveStatus: FormSaveStatus = updateMutation.isPending
     ? 'saving'
@@ -318,7 +311,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
         saveTimerRef.current = null;
       }
     };
-  }, [isDirty, flushSave, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext]);
+  }, [isDirty, flushSave]);
 
   useEffect(() => {
     return () => {
@@ -340,13 +333,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
   const headerActions = useMemo(
     () => (
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={flushSave}
-        disabled={saveStatus !== 'dirty' && saveStatus !== 'error'}
-        style={{ height: 28, fontSize: 11 }}
-      >
+      <Button variant="ghost" size="sm" onClick={flushSave} disabled={saveStatus !== 'dirty' && saveStatus !== 'error'} style={{ height: 28, fontSize: 11 }}>
         <Icon name="Check" size="sm" />
         {saveLabel}
       </Button>
@@ -574,9 +561,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                       variant="accent"
                       style={compactButtonStyle}
                       disabled={
-                        project.harnessSharingEnabled ||
-                        setHarnessRepository.isPending ||
-                        harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
+                        project.harnessSharingEnabled || setHarnessRepository.isPending || harnessRepoPath.trim() === (project?.harnessRepositoryPath ?? '')
                       }
                       onClick={() => setHarnessRepository.mutate({ projectId, repositoryPath: harnessRepoPath.trim() })}
                     >
@@ -627,10 +612,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
               helpText={uiText('projects.inject.memory.context.help.a1c035')}
               onChange={setInjectMemoryContext}
             />
-            <BehaviorAgencyRunningIndicator
-              agencyId={memoryExtractionAgencyId}
-              label={uiText('projects.memory.extraction.running.label.a1c038')}
-            />
+            <BehaviorAgencyRunningIndicator agencyId={memoryExtractionAgencyId} label={uiText('projects.memory.extraction.running.label.a1c038')} />
           </div>
           <SessionContextSection projectId={projectId} />
         </div>

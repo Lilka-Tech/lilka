@@ -59,7 +59,12 @@ export function SessionContextSection({ projectId }: SessionContextSectionProps)
   );
 
   if (query.isLoading) return <InlineStatus compact>{uiText('projects.loading.behavior.de2822')}</InlineStatus>;
-  if (query.isError) return <InlineStatus tone="error" compact>{uiText('projects.failed.to.load.behavior.743617')}</InlineStatus>;
+  if (query.isError)
+    return (
+      <InlineStatus tone="error" compact>
+        {uiText('projects.failed.to.load.behavior.743617')}
+      </InlineStatus>
+    );
   if (!serverHook) return <InlineStatus compact>{uiText('projects.hook.event.missing.a1c014')}</InlineStatus>;
 
   return (

@@ -52,7 +52,7 @@ fn filter_batches(manifest: &TestManifest) -> (Vec<manifest::Batch>, u32, u32, u
             skipped_before_start += 1;
             continue;
         }
-        if batch_in_shard(&batch.id, shard_index, shard_count) {
+        if batch.shard.map(|assigned| assigned == shard_index).unwrap_or_else(|| batch_in_shard(&batch.id, shard_index, shard_count)) {
             selected.push(batch.clone());
         }
     }
@@ -88,17 +88,17 @@ async fn main() {
         }
         Commands::VerifyCoverage => {
             if let Err(error) = manifest.verify_coverage() {
-                eprintln!("coverage verification failed: {error}");
+                eprintln!("test inventory verification failed: {error}");
                 process::exit(1);
             }
             println!(
-                "coverage ok: {} files across {} batches",
+                "test inventory ok: {} files across {} batches",
                 manifest.total_files, manifest.total_batches
             );
         }
         Commands::Run { junit, summary } => {
             if let Err(error) = manifest.verify_coverage() {
-                eprintln!("coverage verification failed: {error}");
+                eprintln!("test inventory verification failed: {error}");
                 process::exit(1);
             }
 

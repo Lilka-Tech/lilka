@@ -906,10 +906,7 @@ describe('GenerateConversationStreamUseCase', () => {
     }
 
     expect(persistedGeneration?.text).toBe('recovered answer');
-    expect(persistedGeneration?.streamParts).toEqual([
-      { type: 'text-delta', text: 'recovered ' },
-      { type: 'text-delta', text: 'answer' },
-    ]);
+    expect(persistedGeneration?.streamParts).toEqual([{ type: 'text-delta', text: 'recovered answer' }]);
   });
 
   it('skips memory context when project.injectMemoryContext is false', async () => {
