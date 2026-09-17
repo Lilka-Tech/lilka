@@ -1,20 +1,14 @@
-/* ------------------------------------------------------------------
-   Landing: "the record"
-   A light, cool sheet on which the dark product recordings sit as the
-   evidence. IBM Plex Sans carries the argument; Plex Mono is reserved
-   for data that really is data (tool names, timings, paths).
-   Font faces are declared once in globals.css.
-   ------------------------------------------------------------------ */
+/* Landing ---------------------------------------------------------- */
 .site-shell.landing {
-  --paper: #f4f5f7;
-  --sheet: #ffffff;
-  --ink: #14171c;
-  --ink-2: #4d5561;
-  --ink-3: #7b838f;
-  --rule: #d9dde3;
-  --rule-strong: #b9c0c9;
-  --accent: #0a5bdb;
-  --accent-ink: #0847a8;
+  --paper: var(--lk-bg);
+  --sheet: var(--lk-panel);
+  --ink: var(--lk-text);
+  --ink-2: var(--lk-muted);
+  --ink-3: var(--lk-dim);
+  --rule: var(--lk-border);
+  --rule-strong: var(--lk-border-strong);
+  --accent: var(--lk-accent-soft);
+  --accent-ink: #78b7ff;
   --ok: #1f8a4c;
   --err: #c2410c;
   --sans: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
@@ -31,7 +25,7 @@
   -webkit-font-smoothing: antialiased;
 }
 html:has(.landing) {
-  background: #f4f5f7;
+  background: var(--lk-bg);
 }
 .landing *,
 .landing *::before,
@@ -65,7 +59,7 @@ html:has(.landing) {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgb(244 245 247 / 88%);
+  background: rgb(18 18 20 / 88%);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--rule);
 }
@@ -86,7 +80,7 @@ html:has(.landing) {
   display: block;
   width: 100px;
   height: 20px;
-  background: var(--ink);
+  background: var(--lk-text);
   -webkit-mask-image: url("@brand/logo-wordmark.jpeg");
   mask-image: url("@brand/logo-wordmark.jpeg");
   -webkit-mask-mode: luminance;
@@ -193,17 +187,11 @@ html:has(.landing) {
 
 /* Hero ------------------------------------------------------------ */
 .landing .hero {
-  display: grid;
-  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  gap: clamp(40px, 6vw, 96px);
-  align-items: start;
   padding-block: clamp(64px, 9vw, 128px) 0;
 }
 .landing .hero-statement {
   padding-top: 8px;
-}
-.landing .hero-statement h1 {
-  max-width: 12ch;
+  max-width: 900px;
 }
 .landing .hero-lede {
   margin-top: 28px;
@@ -217,124 +205,6 @@ html:has(.landing) {
   justify-content: flex-start;
   gap: 28px;
   margin-top: 36px;
-}
-
-/* The run ledger: real tool calls from the demo run --------------- */
-.ledger {
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--sheet);
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--ink);
-  box-shadow: 0 1px 0 rgb(20 23 28 / 3%);
-}
-.ledger-head {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 12px;
-  padding: 16px 20px 14px;
-  border-bottom: 1px solid var(--rule);
-}
-.ledger-agent {
-  font-weight: 500;
-}
-.ledger-project {
-  color: var(--ink-3);
-}
-.ledger-title {
-  grid-column: 1 / -1;
-  margin: 0;
-  font-family: var(--sans);
-  font-size: 15px;
-  color: var(--ink-2);
-}
-.ledger-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-.ledger-table th {
-  padding: 10px 20px 8px;
-  font-weight: 400;
-  color: var(--ink-3);
-  text-align: left;
-  border-bottom: 1px solid var(--rule);
-}
-.ledger-table th:first-child,
-.ledger-table td:first-child {
-  width: 26%;
-}
-.ledger-table th:last-child,
-.ledger-table td:last-child {
-  width: 22%;
-  text-align: right;
-}
-.ledger-table td {
-  padding: 7px 20px;
-  color: var(--ink-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ledger-table td:nth-child(2) {
-  color: var(--ink);
-}
-.ledger-table .ledger-more td {
-  color: var(--ink-3);
-  text-align: left;
-  padding-top: 9px;
-  padding-bottom: 9px;
-}
-.ledger-status {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 10px;
-  border-radius: 50%;
-  background: var(--ok);
-  vertical-align: 1px;
-}
-.ledger-status.is-error {
-  background: var(--err);
-}
-.ledger-foot {
-  padding: 14px 20px 18px;
-  border-top: 1px solid var(--rule);
-}
-.ledger-summary {
-  margin: 0 0 10px;
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--ink-3);
-}
-.ledger-verdict {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: 15px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-.landing .ledger-verdict strong {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-/* The one orchestrated motion moment: the run plays back once on load. */
-@keyframes ledger-appear {
-  from {
-    opacity: 0;
-    transform: translateY(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.ledger-row,
-.ledger-foot {
-  animation: ledger-appear 320ms ease-out both;
-  animation-delay: calc(var(--delay, 0ms) + 500ms);
 }
 
 /* Chapters -------------------------------------------------------- */
@@ -387,7 +257,7 @@ html:has(.landing) {
   border-radius: 10px;
   border: 1px solid var(--rule-strong);
   background: #121214;
-  box-shadow: 0 30px 60px -30px rgb(20 23 28 / 35%);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 80%);
 }
 .tour-frame video,
 .tour-frame img {
@@ -584,12 +454,6 @@ html:has(.landing) {
 
 /* Responsive ------------------------------------------------------ */
 @media (max-width: 1023px) {
-  .landing .hero {
-    grid-template-columns: 1fr;
-  }
-  .landing .hero-statement h1 {
-    max-width: 14ch;
-  }
   .chapter-grid {
     grid-template-columns: 1fr;
     gap: 20px;
@@ -619,21 +483,6 @@ html:has(.landing) {
   .landing .hero-actions {
     flex-wrap: wrap;
     gap: 20px;
-  }
-  .ledger {
-    font-size: 12px;
-  }
-  .ledger-table th,
-  .ledger-table td {
-    padding-inline: 14px;
-  }
-  .ledger-table th:first-child,
-  .ledger-table td:first-child {
-    width: 22%;
-  }
-  .ledger-table th:last-child,
-  .ledger-table td:last-child {
-    width: 26%;
   }
   .chapter-evidence {
     margin-top: 32px;
@@ -669,10 +518,6 @@ html:has(.landing) {
 @media (prefers-reduced-motion: reduce) {
   html:has(.landing) {
     scroll-behavior: auto;
-  }
-  .ledger-row,
-  .ledger-foot {
-    animation: none;
   }
   .landing-button,
   .landing-link,

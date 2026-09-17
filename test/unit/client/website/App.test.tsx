@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { App } from '@/client/website/App';
 import { landingCopy, landingSectionOrder } from '@/client/website/copy/landing.en';
-import { runLedger } from '@/client/website/copy/run-ledger.generated';
 import { tourScenes } from '@/client/website/landing-media';
 
 const ORIGINAL_ENV = {
@@ -60,14 +59,12 @@ describe('website App links', () => {
     expect(html).not.toContain('id="remotion"');
   });
 
-  it('opens with the real run ledger from the demo conversation', () => {
+  it('keeps the hero focused on the product story without a run ledger', () => {
     const html = renderHome();
-    expect(runLedger.calls.length).toBeGreaterThan(5);
-    expect(runLedger.calls.every((call) => call.durationMs > 0 && call.offsetMs >= 0)).toBe(true);
-    expect(html).toContain(runLedger.title);
-    expect(html).toContain(runLedger.calls[0].tool);
-    expect(html).toContain(landingCopy.hero.ledger.summary(runLedger.calls.length, runLedger.totalSeconds));
-    expect(html).toContain(landingCopy.hero.ledger.verdictLabel);
+    expect(html).toContain(landingCopy.hero.title);
+    expect(html).not.toContain('class="ledger"');
+    expect(html).not.toContain('Where do invoice totals get rounded?');
+    expect(html).not.toContain('tool calls in');
   });
 
   it('bundles provenance metadata for every product tour', async () => {

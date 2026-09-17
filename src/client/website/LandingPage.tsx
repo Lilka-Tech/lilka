@@ -1,7 +1,6 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { getWebsiteConfig } from './config';
 import { landingCopy } from './copy/landing.en';
-import { runLedger } from './copy/run-ledger.generated';
 import './landing.css';
 import { type TourScene, tourAsset, tourFrame } from './landing-media';
 
@@ -80,73 +79,6 @@ function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt:
         <span className="tour-note">{copy.tourNote}</span>
       </figcaption>
     </figure>
-  );
-}
-
-const ledgerPlaybackMs = 2600;
-const ledgerVisibleRows = 8;
-const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-const millis = (ms: number) => `${ms} ms`;
-
-/**
- * The hero's evidence: the real tool trail of the demo run. Rows appear in the order and relative
- * timing the agent produced them (compressed to a few seconds); the verdict follows.
- */
-function RunLedger() {
-  const { verdict, totalSeconds, agent, project, title } = runLedger;
-  const calls = runLedger.calls.slice(0, ledgerVisibleRows);
-  const rest = runLedger.calls.slice(ledgerVisibleRows);
-  const span = Math.max(calls.at(-1)?.offsetMs ?? 1, 1) - (calls[0]?.offsetMs ?? 0);
-  return (
-    <section className="ledger" aria-label={copy.hero.ledger.heading}>
-      <header className="ledger-head">
-        <span className="ledger-agent">{agent}</span>
-        <span className="ledger-project">{project}</span>
-        <p className="ledger-title">{title}</p>
-      </header>
-      <table className="ledger-table">
-        <thead>
-          <tr>
-            <th scope="col">{copy.hero.ledger.columns.time}</th>
-            <th scope="col">{copy.hero.ledger.columns.tool}</th>
-            <th scope="col">{copy.hero.ledger.columns.duration}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {calls.map((call) => (
-            <tr
-              key={`${call.tool}-${call.offsetMs}`}
-              className="ledger-row"
-              style={{ '--delay': `${Math.round(((call.offsetMs - calls[0].offsetMs) / span) * ledgerPlaybackMs)}ms` } as CSSProperties}
-            >
-              <td>{seconds(call.offsetMs)}</td>
-              <td>
-                <span className={`ledger-status${call.ok ? '' : ' is-error'}`} aria-hidden="true" />
-                {call.tool}
-                <span className="visually-hidden">{call.ok ? ' completed' : ' failed'}</span>
-              </td>
-              <td>{millis(call.durationMs)}</td>
-            </tr>
-          ))}
-          {rest.length > 0 && (
-            <tr className="ledger-row ledger-more" style={{ '--delay': `${ledgerPlaybackMs + 120}ms` } as CSSProperties}>
-              <td colSpan={3}>
-                {copy.hero.ledger.more(
-                  rest.length,
-                  rest.every((call) => call.ok),
-                )}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      <footer className="ledger-foot" style={{ '--delay': `${ledgerPlaybackMs + 360}ms` } as CSSProperties}>
-        <p className="ledger-summary">{copy.hero.ledger.summary(runLedger.calls.length, totalSeconds)}</p>
-        <p className="ledger-verdict">
-          <strong>{copy.hero.ledger.verdictLabel}</strong> {verdict}
-        </p>
-      </footer>
-    </section>
   );
 }
 
@@ -267,7 +199,6 @@ export function LandingPage() {
               </a>
             </div>
           </div>
-          <RunLedger />
         </section>
 
         <Chapter

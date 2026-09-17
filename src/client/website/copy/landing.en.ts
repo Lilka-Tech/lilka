@@ -9,13 +9,6 @@ export const landingCopy = {
     title: 'See what your agents actually do.',
     subtitle: 'Lilka is a desktop workspace for designing, running, and improving AI agents — with nothing hidden and nothing left to chance.',
     ctaSecondary: 'Follow the story',
-    ledger: {
-      heading: 'One run, as recorded',
-      columns: { time: 'at', tool: 'tool', duration: 'took' },
-      summary: (calls: number, seconds: number) => `${calls} tool calls in ${seconds} s, then the answer.`,
-      more: (count: number, allOk: boolean) => `${count} more ${count === 1 ? 'call' : 'calls'}${allOk ? ', all completed' : ''}`,
-      verdictLabel: 'Verdict',
-    },
   },
   transparency: {
     id: 'transparency',
