@@ -90,6 +90,7 @@ import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.a
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
+import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
 
 @Module({
@@ -152,6 +153,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpWarmSessionService,
     AiStreamMapper,
     AiStreamLogRedactorService,
+    MessageAuthorshipMigrationSeed,
     MessageRouter,
 
     { provide: AiContract, useClass: AiAdapter },

@@ -76,6 +76,7 @@ export type AcpGenerateStreamParams = {
   agent: AgentEntity;
   history: MessageEntity[];
   userPrompt: string;
+  images?: Array<{ data: string; mimeType: string }>;
   workspaceCwd?: string;
   projectId?: string;
   abortSignal?: AbortSignal;

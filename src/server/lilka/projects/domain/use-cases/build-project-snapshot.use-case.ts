@@ -20,13 +20,13 @@ import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recor
 import { SkillRepository } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
-import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolPackEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { buildHarnessRef, type HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
 import {
@@ -37,6 +37,7 @@ import {
 } from '@/server/shared/helpers/project-snapshot-security.helper';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectRepository } from '../repositories/project.repository';
 import { ProjectWorkspaceSnapshotRepository } from '../repositories/project-workspace-snapshot.repository';
@@ -327,6 +328,8 @@ export class BuildProjectSnapshotUseCase {
                 input: m.input ?? null,
                 output: m.output ?? null,
                 streamParts: portableStreamParts(m.streamParts),
+                authorId: m.actorUserId ?? null,
+                authorName: portableAuthorName(m.authorName),
                 createdAt: m.createdAt.toISOString(),
               })),
           ),
@@ -343,6 +346,7 @@ export class BuildProjectSnapshotUseCase {
     const traceRefs = await this.portableRefs(projectId, 'trace', traces);
     const traceContentById = await this.buildTraceContent(traces.map((t) => t.id));
     const taskIds = tasks.map((t) => t.id);
+    const taskAuthorById = await this.buildTaskAuthorMap(taskIds);
     const comments = taskIds.length ? await this.comments.createQueryBuilder('comment').where('comment.taskId IN (:...taskIds)', { taskIds }).getMany() : [];
     const commentRefs = await this.portableRefs(projectId, 'task-comment', comments);
     const recordings = await this.recordings.find({ where: { projectId } });
@@ -564,6 +568,8 @@ export class BuildProjectSnapshotUseCase {
           status: t.status,
           input: t.input ?? null,
           output: t.output ?? null,
+          authorId: taskAuthorById.get(t.id)?.authorId ?? t.userProfileId ?? null,
+          authorName: portableAuthorName(taskAuthorById.get(t.id)?.authorName ?? null),
           agencyRef: t.agencyId ? (agencyRefs.get(t.agencyId) ?? null) : null,
           traceRef: t.debugTraceId ? (traceRefs.get(t.debugTraceId) ?? null) : null,
           createdAt: t.createdAt.toISOString(),
@@ -700,6 +706,28 @@ export class BuildProjectSnapshotUseCase {
   }
 
   /**
+   * Derives per-task authorship from the earliest user message of each task, so
+   * the exported task carries the same frozen author the user saw at send time.
+   * Falls back silently (empty map) when the message repository is unavailable.
+   */
+  private async buildTaskAuthorMap(taskIds: string[]): Promise<Map<string, { authorId: string | null; authorName: string | null }>> {
+    const result = new Map<string, { authorId: string | null; authorName: string | null }>();
+    if (!this.messages || taskIds.length === 0) return result;
+    const rows = await this.messages
+      .createQueryBuilder('message')
+      .where('message.taskId IN (:...taskIds)', { taskIds })
+      .andWhere('message.role = :role', { role: MessageRole.USER })
+      .orderBy('message.taskId', 'ASC')
+      .addOrderBy('message.createdAt', 'ASC')
+      .getMany();
+    for (const row of rows) {
+      if (!row.taskId || result.has(row.taskId)) continue;
+      result.set(row.taskId, { authorId: row.actorUserId ?? null, authorName: row.authorName ?? null });
+    }
+    return result;
+  }
+
+  /**
    * Load the ordered execution activity for each trace and return a
    * secret-safe, size-bounded portable form. Historical only: the recipient
    * reads this to understand what happened, never to resume execution.
@@ -746,6 +774,13 @@ function sanitizeObject(value: Record<string, unknown> | null | undefined): Reco
 }
 function relativePattern(pattern: string | null): string | null {
   return pattern && !pattern.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(pattern) ? pattern : null;
+}
+/** Exports an author display name only when it is short and secret-free. No avatar/photo is ever exported. */
+function portableAuthorName(name: string | null | undefined): string | null {
+  const trimmed = name?.trim();
+  if (!trimmed) return null;
+  if (!isSafeText(trimmed)) return null;
+  return trimmed.slice(0, 200);
 }
 function localFilename(value: string): string {
   return value.split(/[\\/]/).filter(Boolean).at(-1) ?? 'recording';

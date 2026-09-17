@@ -20,7 +20,27 @@ export const GuideResponseSchema = z.object({
   estimatedTokens: z.number().int(),
   available: z.boolean(),
   bindings: z.array(z.object({ id: z.uuid(), agentId: z.uuid(), mode: GuideBindingModeSchema })),
-  revisions: z.array(z.object({ version: z.number().int(), contentHash: z.string(), createdAt: z.string() })),
+  revisions: z.array(
+    z.object({
+      version: z.number().int(),
+      contentHash: z.string(),
+      snapshot: z
+        .object({
+          name: z.string(),
+          description: z.string(),
+          kind: GuideKindSchema,
+          sourceType: GuideSourceTypeSchema,
+          sourcePath: z.string().nullable(),
+          loading: GuideLoadingSchema,
+          matchers: GuideMatchersSchema,
+          isPublic: z.boolean(),
+          isActive: z.boolean(),
+          bindings: z.array(z.object({ agentId: z.uuid(), mode: GuideBindingModeSchema })),
+        })
+        .nullable(),
+      createdAt: z.string(),
+    }),
+  ),
   createdAt: z.string(),
   updatedAt: z.string(),
 });

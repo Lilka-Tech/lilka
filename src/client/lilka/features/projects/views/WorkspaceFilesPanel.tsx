@@ -1,5 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -14,7 +15,6 @@ import { trpc, trpcClient } from '@/client/lilka/service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
-import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
 import { SideChatsPanel } from './SideChatsPanel';
 
 const explorerShellStyle: CSSProperties = {
@@ -275,6 +275,7 @@ export function WorkspaceFilesPanel({
           }}
           aria-label={uiText('projects.workspace.files.705374')}
         >
+          <div className="lk-work-side-panel__band" aria-hidden="true" />
           <WorkspaceFilesPanelContent showChangesOption={showChangesOption} />
         </aside>
       </EditorProvider>

@@ -491,7 +491,7 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'memories':
       return <HarnessMemoriesContent />;
     case 'guides':
-      return <HarnessGuidesContent />;
+      return <HarnessGuidesContent toast={toast} />;
     case 'skills':
       return <HarnessSkillsContent />;
     case 'chronicles':

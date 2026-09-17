@@ -11,25 +11,25 @@ import {
   MessageCommentContext,
   type ResponseCommentWrapper,
 } from '@/client/lilka/components/molecules/AgentMsg';
+import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
-import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
-import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
-import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
-import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
-import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
-import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
-import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import {
   conversationTransitionAriaLabel,
   conversationTransitionLabel,
   providerFallbackAriaLabel,
   providerFallbackLabel,
 } from '@/client/lilka/features/chat/conversation-transition-label';
+import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
+import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
+import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
+import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import type { ConversationTransition } from '@/server/shared/types/conversation-transition.type';
+import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
 import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 
 export interface MessagesListProps {
@@ -367,13 +367,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                       <div style={transitionStackStyle}>
                         {persistedFallbacks.map((event, fi) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                          <ProviderFallbackDivider
-                            key={`fb-${fi}`}
-                            from={event.from}
-                            to={event.to}
-                            providerType={event.providerType}
-                            reason={event.reason}
-                          />
+                          <ProviderFallbackDivider key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                         ))}
                       </div>
                     )}
@@ -381,35 +375,35 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                       conversationId={conversation.id}
                       parentConversationId={conversation.parentConversationId ?? conversation.id}
                       messageId={msg.id}
-                      disabled={streaming && i === lastAssistantIndex}
+                      disabled={Boolean(streaming && i === lastAssistantIndex)}
                     >
                       <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (segmentWrapperByMessageId.get(msg.id) ?? null)}>
                         <AgentMsg
-                        executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
-                        executionStatus={
-                          msg.lifecycleStatus === 'failed'
-                            ? 'error'
-                            : msg.lifecycleStatus === 'accepted'
-                              ? 'pending'
-                              : msg.lifecycleStatus === 'generating'
-                                ? 'running'
-                                : msg.lifecycleStatus === 'legacy'
-                                  ? undefined
-                                  : msg.lifecycleStatus
-                        }
-                        agentName={messageAgent.name}
-                        agentColor={messageAgent.color}
-                        agentAvatar={messageAgent.avatar}
-                        body={msg.content}
-                        tools={tools}
-                        parts={parts}
-                        handoff={msg.handoff}
-                        activitySummary={typeof msg.providerMetadata?.activitySummary === 'string' ? msg.providerMetadata.activitySummary : null}
-                        usage={msg.usage as AgentMsgProps['usage']}
-                        generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
-                        duration={messageRecordedDuration(msg)}
-                        groupByAgent={conversation.kind === 'agency'}
-                        hideIdentity={conversation.kind !== 'agency'}
+                          executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
+                          executionStatus={
+                            msg.lifecycleStatus === 'failed'
+                              ? 'error'
+                              : msg.lifecycleStatus === 'accepted'
+                                ? 'pending'
+                                : msg.lifecycleStatus === 'generating'
+                                  ? 'running'
+                                  : msg.lifecycleStatus === 'legacy'
+                                    ? undefined
+                                    : msg.lifecycleStatus
+                          }
+                          agentName={messageAgent.name}
+                          agentColor={messageAgent.color}
+                          agentAvatar={messageAgent.avatar}
+                          body={msg.content}
+                          tools={tools}
+                          parts={parts}
+                          handoff={msg.handoff}
+                          activitySummary={typeof msg.providerMetadata?.activitySummary === 'string' ? msg.providerMetadata.activitySummary : null}
+                          usage={msg.usage as AgentMsgProps['usage']}
+                          generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
+                          duration={messageRecordedDuration(msg)}
+                          groupByAgent={conversation.kind === 'agency'}
+                          hideIdentity={conversation.kind !== 'agency'}
                         />
                       </MessageCommentContext.Provider>
                     </MessageSelectionLayer>

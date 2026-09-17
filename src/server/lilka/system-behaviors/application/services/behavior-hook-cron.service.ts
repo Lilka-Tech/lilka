@@ -1,10 +1,11 @@
-import { Injectable, Optional, type OnModuleInit } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { CronJobRegistryContract } from '@/server/lilka/scheduler/domain/contracts/cron-job-registry.contract';
 import type { CronTickEvent } from '@/server/lilka/scheduler/domain/contracts/cron-tick-handler.contract';
 import type { LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import { HOOKABLE_BEHAVIOR_KEYS } from '@/server/shared/types/lifecycle-hook';
 import { behaviorHookCronSubscriberId } from '@/shared/helpers/cron-schedule.helper';
 import { BehaviorHookBindingEntity } from '../../domain/entities/behavior-hook-binding.entity';
 import { LifecycleHookExecutorService } from './lifecycle-hook-executor.service';
@@ -54,8 +55,9 @@ export class BehaviorHookCronService implements OnModuleInit {
     const bindingId = event.subscriberId.slice('behavior-hook:'.length);
     const binding = await this.repository.findOne({ where: { id: bindingId } });
     if (!binding?.enabled || binding.event !== 'Cron') return;
+    if (!HOOKABLE_BEHAVIOR_KEYS.includes(binding.behaviorKey)) return;
 
-    const behavior = await this.behaviors?.resolve(binding.behaviorKey, binding.projectId);
+    const behavior = await this.behaviors?.resolve(binding.behaviorKey as never, binding.projectId);
     if (!behavior?.enabled) return;
 
     const payload: LifecycleHookPayload = {
@@ -69,10 +71,7 @@ export class BehaviorHookCronService implements OnModuleInit {
       try {
         await this.executor?.execute(binding, handler, payload);
       } catch (error) {
-        this.logger.warn(
-          { bindingId: binding.id, error: error instanceof Error ? error.message : String(error) },
-          'Behavior hook cron handler failed',
-        );
+        this.logger.warn({ bindingId: binding.id, error: error instanceof Error ? error.message : String(error) }, 'Behavior hook cron handler failed');
       }
     }
   }

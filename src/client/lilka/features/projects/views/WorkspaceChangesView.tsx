@@ -279,44 +279,47 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
           </button>
         </div>
       ) : null}
-      <WorkspaceChangesBar
-        repositories={repositories}
-        activeRepository={activeRepository}
-        activeMember={activeMember}
-        showRepositoryPicker={hasMultipleRepositories}
-        actionsDisabled={setProjectWorkspace.isPending || createWorktree.isPending || deleteWorktree.isPending}
-        onSelectRepository={setSelectedRepositoryPath}
-        onSelectWorktree={choose}
-        onActivateWorkspace={(worktree) => {
-          const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
-          if (!next) return;
-          setProjectWorkspace.mutate(
-            { projectId, selection: next },
-            {
-              onSuccess: () => {
-                setReviewWorktreePaths((current) => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
+      <div className="lk-worktree-bar-band">
+        <WorkspaceChangesBar
+          hideSelectors
+          repositories={repositories}
+          activeRepository={activeRepository}
+          activeMember={activeMember}
+          showRepositoryPicker={hasMultipleRepositories}
+          actionsDisabled={setProjectWorkspace.isPending || createWorktree.isPending || deleteWorktree.isPending}
+          onSelectRepository={setSelectedRepositoryPath}
+          onSelectWorktree={choose}
+          onActivateWorkspace={(worktree) => {
+            const next = selectProjectWorkspace(selection ?? fallbackSelection, repositories, worktree);
+            if (!next) return;
+            setProjectWorkspace.mutate(
+              { projectId, selection: next },
+              {
+                onSuccess: () => {
+                  setReviewWorktreePaths((current) => ({ ...current, [worktree.repositoryPath]: worktree.worktreePath }));
+                },
               },
-            },
-          );
-        }}
-        onCreateWorktree={(repositoryPath, branch) => createWorktree.mutate({ projectId, repositoryPath, baseBranch: branch, branchName: branch })}
-        onDeleteWorktree={(worktree) => {
-          if (!window.confirm(uiText('projects.confirm.delete.worktree.and.branch.d5e2f8', { value0: worktree.branch || worktree.worktreePath }))) return;
-          deleteWorktree.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath, deleteBranch: true });
-        }}
-        trailingToolbar={
-          <ReviewPanelViewToggle
-            view={auxiliaryView}
-            onViewChange={(view) => setAuxiliaryView(view)}
-            showChangesOption={showChangesOption}
-            showSideChatsOption={Boolean(activeConversationId)}
-            onSideChatsClick={() => setAuxiliaryView('sidechats')}
-            filesToolbarSlotRef={handleFilesToolbarSlotRef}
-            onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
-            expandToFill
-          />
-        }
-      />
+            );
+          }}
+          onCreateWorktree={(repositoryPath, branch) => createWorktree.mutate({ projectId, repositoryPath, baseBranch: branch, branchName: branch })}
+          onDeleteWorktree={(worktree) => {
+            if (!window.confirm(uiText('projects.confirm.delete.worktree.and.branch.d5e2f8', { value0: worktree.branch || worktree.worktreePath }))) return;
+            deleteWorktree.mutate({ projectId, repositoryPath: worktree.repositoryPath, worktreePath: worktree.worktreePath, deleteBranch: true });
+          }}
+          trailingToolbar={
+            <ReviewPanelViewToggle
+              view={auxiliaryView}
+              onViewChange={(view) => setAuxiliaryView(view)}
+              showChangesOption={showChangesOption}
+              showSideChatsOption={Boolean(activeConversationId)}
+              onSideChatsClick={() => setAuxiliaryView('sidechats')}
+              filesToolbarSlotRef={handleFilesToolbarSlotRef}
+              onNavigateToFilesRoot={() => navigateToFilesRootRef.current?.()}
+              expandToFill
+            />
+          }
+        />
+      </div>
     </aside>
   );
 }

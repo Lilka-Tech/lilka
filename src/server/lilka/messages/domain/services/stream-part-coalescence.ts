@@ -136,7 +136,7 @@ export function mergeReasoningStreamParts(parts: StoredStreamPart[]): StoredStre
       merged.push(part);
       continue;
     }
-    const text = narrativePartText(part).trim();
+    const text = narrativePartText(part);
     if (!text) continue;
     const previous = merged.at(-1);
     if (previous && isReasoningPartType(previous.type)) {

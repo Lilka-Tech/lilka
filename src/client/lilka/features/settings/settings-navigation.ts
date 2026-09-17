@@ -23,12 +23,13 @@ export const parseProjectsHubView = (value: string | null | undefined): Projects
   return 'projects';
 };
 
-export const parsePersonalSettingsSection = (value: string | null | undefined): PersonalSettingsSection =>
-  isPersonalSettingsSection(value ?? undefined) ? value! : DEFAULT_PERSONAL_SETTINGS_SECTION;
+export const parsePersonalSettingsSection = (value: string | null | undefined): PersonalSettingsSection => {
+  const candidate = value ?? undefined;
+  return isPersonalSettingsSection(candidate) ? candidate : DEFAULT_PERSONAL_SETTINGS_SECTION;
+};
 
 /** Personal settings live inside the projects hub so the main sidebar stays available. */
-export const personalSettingsPath = (section: PersonalSettingsSection = DEFAULT_PERSONAL_SETTINGS_SECTION) =>
-  `/projects?view=settings&section=${section}`;
+export const personalSettingsPath = (section: PersonalSettingsSection = DEFAULT_PERSONAL_SETTINGS_SECTION) => `/projects?view=settings&section=${section}`;
 
 export const projectsHubPath = (view: ProjectsHubView = 'projects', section?: PersonalSettingsSection | string): string => {
   if (view === 'projects') return '/projects';

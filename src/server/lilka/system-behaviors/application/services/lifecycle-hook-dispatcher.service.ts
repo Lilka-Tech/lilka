@@ -1,11 +1,12 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { HOOKABLE_BEHAVIOR_KEYS, type BehaviorHookKey, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
-import { SystemBehaviorService } from './system-behavior.service';
+import { type BehaviorHookKey, HOOKABLE_BEHAVIOR_KEYS, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorHookService } from './behavior-hook.service';
-import { lifecycleHookMatches } from './lifecycle-hook-matcher';
 import { LifecycleHookCoalescer } from './lifecycle-hook-coalescer.service';
 import { LifecycleHookExecutorService } from './lifecycle-hook-executor.service';
+import { lifecycleHookMatches } from './lifecycle-hook-matcher';
+import { SystemBehaviorService } from './system-behavior.service';
 
 @Injectable()
 export class LifecycleHookDispatcher {
@@ -33,7 +34,8 @@ export class LifecycleHookDispatcher {
 
   private async dispatchAsync(payload: LifecycleHookPayload, behaviorKeys: BehaviorHookKey[]): Promise<void> {
     for (const behaviorKey of behaviorKeys) {
-      const behavior = await this.behaviors!.resolve(behaviorKey, payload.projectId);
+      if (!HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) continue;
+      const behavior = await this.behaviors!.resolve(behaviorKey as SystemBehaviorKey, payload.projectId);
       if (!behavior.enabled) continue;
       const bindings = await this.behaviorHooks!.findEnabled(payload.projectId, behaviorKey, payload.hookEvent);
       for (const binding of bindings) {

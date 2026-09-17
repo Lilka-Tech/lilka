@@ -13,9 +13,16 @@ export abstract class MessagesRepository {
     prompt: ParsedUserPrompt[],
     actorUserId?: UUID | null,
     generationRunId?: string,
+    authorName?: string | null,
   ): Promise<MessageEntity>;
   abstract createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;
-  abstract createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity>;
+  abstract createUserTaskMessage(
+    taskId: UUID,
+    stepId: UUID | null,
+    prompt: ParsedUserPrompt[],
+    actorUserId?: UUID | null,
+    authorName?: string | null,
+  ): Promise<MessageEntity>;
   abstract createAssistantTaskMessage(taskId: UUID, stepId: UUID | null, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;
   abstract updateMessage(id: UUID, data: DeepPartial<MessageEntity>): Promise<MessageEntity>;
   abstract deleteConversationMessagesFrom(message: MessageEntity): Promise<number>;

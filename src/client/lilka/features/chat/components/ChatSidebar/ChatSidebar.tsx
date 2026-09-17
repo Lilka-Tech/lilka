@@ -373,8 +373,8 @@ export function ChatSidebar({
   );
 
   return (
-    <WorkspaceSidebar title="Chat" ariaLabel={uiText('components.conversation.list.69f77b')} hideHeader>
-      {header ? <div style={{ flexShrink: 0, padding: '10px 10px 4px' }}>{header}</div> : null}
+    <WorkspaceSidebar title="Chat" ariaLabel={uiText('components.conversation.list.69f77b')} minWidth={280} hideHeader>
+      {header ? <div style={{ flexShrink: 0 }}>{header}</div> : null}
       <div style={listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>

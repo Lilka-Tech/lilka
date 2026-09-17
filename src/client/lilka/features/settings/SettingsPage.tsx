@@ -13,7 +13,7 @@ import { OwnershipChip } from '@/client/lilka/features/console/components/Owners
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
-import { t as uiText } from '@/client/lilka/i18n';
+import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ConversationPresentationSettings } from './ConversationPresentationSettings';
@@ -106,6 +106,112 @@ function PersonalContent({ title, description, icon, children }: { title: string
   );
 }
 
+/**
+ * Editable local display name used as the author of your messages and tasks in
+ * shared harnesses. When signed in, the account name is authoritative and this
+ * field is shown read-only. No avatar/photo is ever collected.
+ */
+function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; accountName: string | null }) {
+  const utils = trpc.useUtils();
+  const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
+    onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate(),
+  });
+  const [draft, setDraft] = useState('');
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (query.data) setDraft(query.data.localDisplayName ?? '');
+  }, [query.data]);
+
+  if (signedIn) {
+    return (
+      <label style={{ display: 'grid', gap: 5, fontSize: 12, maxWidth: 420 }}>
+        <strong>{uiText('settings.username.label')}</strong>
+        <input value={accountName ?? ''} readOnly disabled style={{ minHeight: 36, padding: '0 10px', opacity: 0.8 }} />
+        <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.username.account.help')}</span>
+      </label>
+    );
+  }
+
+  const save = () => {
+    if (!query.data) return;
+    const next = draft.trim();
+    update.mutate({ id: query.data.id, localDisplayName: next.length ? next : null }, { onSuccess: () => setSaved(true) });
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: 6, maxWidth: 420 }}>
+      <label style={{ display: 'grid', gap: 5, fontSize: 12 }}>
+        <strong>{uiText('settings.username.label')}</strong>
+        <input
+          value={draft}
+          placeholder={uiText('settings.username.placeholder')}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            setSaved(false);
+          }}
+          maxLength={80}
+          style={{ minHeight: 36, padding: '0 10px' }}
+        />
+        <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.username.help')}</span>
+      </label>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <Button variant="default" disabled={update.isPending || !query.data} onClick={save}>
+          {uiText('settings.username.save')}
+        </Button>
+        {saved && !update.isPending ? (
+          <InlineStatus compact tone="success">
+            {uiText('settings.username.saved')}
+          </InlineStatus>
+        ) : null}
+      </div>
+      {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+    </div>
+  );
+}
+
+function InterfaceLanguageField() {
+  const utils = trpc.useUtils();
+  const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
+    onSuccess: async (settings) => {
+      await utils.userSettingsRouter.queryUserSettings.invalidate();
+      if (!settings || !isUiLanguage(settings.interfaceLanguage)) return;
+      setUiLanguage(settings.interfaceLanguage);
+      window.location.reload();
+    },
+  });
+  const selected = query.data?.interfaceLanguage ?? UI_LANGUAGE;
+  useEffect(() => {
+    const persisted = query.data?.interfaceLanguage;
+    if (!persisted || persisted === UI_LANGUAGE || !isUiLanguage(persisted)) return;
+    setUiLanguage(persisted);
+    window.location.reload();
+  }, [query.data?.interfaceLanguage]);
+
+  return (
+    <label style={{ display: 'grid', gap: 5, fontSize: 12, maxWidth: 420 }}>
+      <strong>{uiText('settings.language.label')}</strong>
+      <select
+        aria-label={uiText('settings.language.label')}
+        value={selected}
+        disabled={!query.data || update.isPending}
+        onChange={(event) => {
+          if (!query.data || !isUiLanguage(event.target.value)) return;
+          update.mutate({ id: query.data.id, interfaceLanguage: event.target.value as UiLanguage });
+        }}
+        style={{ minHeight: 36, padding: '0 10px' }}
+      >
+        <option value="en">{uiText('settings.language.en')}</option>
+        <option value="pt">{uiText('settings.language.pt')}</option>
+        <option value="es">{uiText('settings.language.es')}</option>
+      </select>
+      <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('settings.language.help')}</span>
+      {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+    </label>
+  );
+}
+
 function AccountSettings() {
   const auth = useAuth();
   const name = auth.user?.name ?? null;
@@ -136,6 +242,8 @@ function AccountSettings() {
             ? uiText('settings.connected.account.preferences.and.private.memory.are.separated.by.5f7803')
             : uiText('settings.local.profile.works.offline.and.is.not.sent.to.f350c1')}
         </InlineStatus>
+        <LocalUsernameField signedIn={auth.isAuthenticated && !auth.isMockAuth} accountName={name} />
+        <InterfaceLanguageField />
         {name || email ? (
           <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10 }}>
             <strong>{name ?? uiText('settings.lilka.profile.c3a837')}</strong>

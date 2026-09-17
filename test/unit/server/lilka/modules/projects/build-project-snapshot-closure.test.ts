@@ -115,6 +115,58 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     expect(JSON.stringify(snapshot)).not.toContain('PRIVATE_EVIDENCE');
     expect(JSON.stringify(snapshot)).not.toContain('UNKNOWN_EVIDENCE');
   });
+  it('exports embedded authorship on conversation messages and derives task authorship from the first user message', async () => {
+    const useCase = createUseCase();
+    const now = new Date();
+    const authorId = '11111111-1111-4111-8111-111111111111';
+    useCase.tasks = { find: async () => [{ id: 'ordinary-task', type: 'agency', status: 'completed', userProfileId: 'profile-1', createdAt: now, updatedAt: now }] };
+    const conversation = {
+      id: 'conversation',
+      title: 'Safe title',
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: now,
+      messages: [{ id: 'authored', role: 'user', content: 'hi', actorUserId: authorId, authorName: 'Ada Lovelace', createdAt: now }],
+    };
+    useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
+    useCase.messages = {
+      createQueryBuilder: () => ({
+        where: () => ({
+          andWhere: () => ({
+            orderBy: () => ({
+              addOrderBy: () => ({
+                getMany: async () => [{ taskId: 'ordinary-task', role: 'user', actorUserId: authorId, authorName: 'Ada Lovelace', createdAt: now }],
+              }),
+            }),
+          }),
+        }),
+      }),
+    };
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.conversations.items[0].messages[0]).toMatchObject({ authorId, authorName: 'Ada Lovelace' });
+    expect(snapshot.tasks.items[0]).toMatchObject({ authorId, authorName: 'Ada Lovelace' });
+  });
+
+  it('drops an author name that looks like a secret while keeping the author id', async () => {
+    const useCase = createUseCase();
+    const now = new Date();
+    const authorId = '11111111-1111-4111-8111-111111111111';
+    useCase.tasks = { find: async () => [] };
+    const conversation = {
+      id: 'conversation',
+      title: 'Safe title',
+      kind: 'agent',
+      surface: 'chat',
+      updatedAt: now,
+      messages: [{ id: 'authored', role: 'user', content: 'hi', actorUserId: authorId, authorName: 'api_key=leak', createdAt: now }],
+    };
+    useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.conversations.items[0].messages[0].authorId).toBe(authorId);
+    expect(snapshot.conversations.items[0].messages[0].authorName).toBeNull();
+    expect(JSON.stringify(snapshot)).not.toContain('api_key=leak');
+  });
+
   it('exports ACP requirements without launch secrets and preserves their portable identity on reexport', async () => {
     const useCase = createUseCase();
     const local = '00000000-0000-4000-8000-000000000081';

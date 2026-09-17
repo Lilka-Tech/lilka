@@ -188,6 +188,7 @@ export class AcpStreamAdapter {
     agent: AgentEntity;
     history: MessageEntity[];
     userPrompt: string;
+    images?: Array<{ data: string; mimeType: string }>;
     workspaceCwd?: string;
     projectId?: string;
     abortSignal?: AbortSignal;
@@ -485,9 +486,12 @@ export class AcpStreamAdapter {
             ...(connection.customToolResolutions?.length ? { customToolResolutions: connection.customToolResolutions } : {}),
           },
         });
+        if (params.images?.length && this.asRecord(connection.discovery.agentCapabilities?.promptCapabilities)?.image !== true) {
+          throw new Error('Este agente ACP não aceita imagens. Selecione um agente com suporte a imagens e envie novamente.');
+        }
         const promptRequest = connection.writeRequest('session/prompt', {
           sessionId: connection.sessionId,
-          prompt: [{ type: 'text', text: promptText }],
+          prompt: [{ type: 'text', text: promptText }, ...(params.images ?? []).map((image) => ({ type: 'image', ...image }))],
         });
         let cancelForCompaction = false;
         for await (const chunk of this.readPromptTurn(connection.iterator, promptRequest, connection.handleClientRequest, {
@@ -951,7 +955,7 @@ export class AcpStreamAdapter {
       const sessionId = this.extractSessionId(sessionResult);
       requestContext.sessionId = sessionId;
 
-      await this.applySavedAcpOptions({
+      const applied = await this.applySavedAcpOptions({
         sessionId,
         sessionResult,
         acpOptions: agent.acpOptions,
@@ -959,7 +963,27 @@ export class AcpStreamAdapter {
         readUntilResponse: (request) => this.readUntilResponsePaused(runId, iterator, request, handleClientRequest),
       });
 
-      const discovery: AcpDiscoveryResult = { ok: true, error: null, ...this.parseDiscoveryOptions(sessionResult), availableCommands };
+      // Prefer the option set that reflects the applied saved options (model-dependent params
+      // included); fall back to the initial session/new discovery when nothing was applied.
+      const baseDiscovery = this.parseDiscoveryOptions(sessionResult);
+      const appliedDiscovery = applied
+        ? {
+            configOptions: applied.configOptions,
+            modes: this.hasConfigModeOption(applied.configOptions)
+              ? null
+              : applied.modeApplied && baseDiscovery.modes
+                ? { ...baseDiscovery.modes, currentModeId: applied.modeApplied }
+                : baseDiscovery.modes,
+          }
+        : baseDiscovery;
+
+      const discovery: AcpDiscoveryResult = {
+        ok: true,
+        error: null,
+        ...appliedDiscovery,
+        availableCommands,
+        agentCapabilities: this.asRecord(this.asRecord(initializeResult)?.agentCapabilities),
+      };
 
       return {
         acpProcess,
@@ -1817,32 +1841,69 @@ export class AcpStreamAdapter {
     acpOptions?: Record<string, unknown> | null;
     writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
     readUntilResponse: (request: JsonRpcRequest) => Promise<unknown>;
-  }): Promise<void> {
+  }): Promise<{ configOptions: AcpConfigOption[]; modeApplied: string | null } | null> {
     const { sessionId, sessionResult, acpOptions, writeRequest, readUntilResponse } = params;
-    if (!acpOptions || Object.keys(acpOptions).length === 0) return;
+    if (!acpOptions || Object.keys(acpOptions).length === 0) return null;
 
-    const configOptions = this.parseConfigOptions(sessionResult);
-    for (const option of configOptions) {
+    // The set of config options is model-dependent: the params a model exposes (reasoning effort,
+    // context window, thinking, …) only appear AFTER the model is selected. So we apply the model
+    // option first, refresh the option set from its response, then apply the remaining options
+    // against that refreshed set. `session/set_config_option` returns the complete updated list.
+    let configOptions = this.parseConfigOptions(sessionResult);
+    const isModelOption = (option: AcpConfigOption): boolean =>
+      (option.category ?? '').trim().toLowerCase() === 'model' || option.id.trim().toLowerCase() === 'model';
+
+    const applyOption = async (option: AcpConfigOption): Promise<void> => {
       const savedValue = acpOptions[option.id];
-      if (savedValue === undefined || savedValue === null || savedValue === option.currentValue) continue;
+      if (savedValue === undefined || savedValue === null || savedValue === option.currentValue) return;
       try {
         const request = writeRequest('session/set_config_option', this.buildSetConfigOptionParams(sessionId, option, savedValue));
-        await readUntilResponse(request);
+        const response = await readUntilResponse(request);
+        const refreshed = this.parseConfigOptions(response);
+        if (refreshed.length > 0) configOptions = refreshed;
       } catch (error) {
         this.logger.warn(`ACP session/set_config_option("${option.id}") failed: ${this.errorMessage(error)}`);
       }
+    };
+
+    // 1) Model first (unlocks the model-specific options in the refreshed set).
+    const modelOption = configOptions.find(isModelOption);
+    if (modelOption) await applyOption(modelOption);
+
+    // 2) Remaining config options, resolved against the (possibly refreshed) option set. Iterate by
+    // saved key so newly-exposed options (effort/context/thinking) are applied even though they were
+    // absent from the initial session/new response. `mode` is applied here when the ACP exposes it
+    // as a config option; otherwise it falls back to the legacy `session/set_mode` surface below.
+    const modeConfigOption = configOptions.find(
+      (option) => (option.category ?? '').trim().toLowerCase() === 'mode' || option.id.trim().toLowerCase() === 'mode',
+    );
+    for (const key of Object.keys(acpOptions)) {
+      if (key === 'mode' && !modeConfigOption) continue;
+      const option = configOptions.find((candidate) => candidate.id === key);
+      if (!option || isModelOption(option)) continue;
+      await applyOption(option);
     }
 
     const modes = this.hasConfigModeOption(configOptions) ? null : this.parseSessionModes(sessionResult);
     const savedModeId = acpOptions.mode;
-    if (modes && typeof savedModeId === 'string' && savedModeId !== modes.currentModeId && modes.availableModes.some((mode) => mode.id === savedModeId)) {
+    let modeApplied: string | null = null;
+    if (
+      !modeConfigOption &&
+      modes &&
+      typeof savedModeId === 'string' &&
+      savedModeId !== modes.currentModeId &&
+      modes.availableModes.some((mode) => mode.id === savedModeId)
+    ) {
       try {
         const request = writeRequest('session/set_mode', { sessionId, modeId: savedModeId });
         await readUntilResponse(request);
+        modeApplied = savedModeId;
       } catch (error) {
         this.logger.warn(`ACP session/set_mode("${savedModeId}") failed: ${this.errorMessage(error)}`);
       }
     }
+
+    return { configOptions, modeApplied };
   }
 
   /**

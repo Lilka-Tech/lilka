@@ -106,11 +106,11 @@ export function ReviewPanelViewToggle({
             </button>
           ) : null}
         </div>
-        <div style={filesGroupStyle(expandToFill)}>
+        <div style={filesGroupStyle(expandToFill && view === 'files')}>
           <button
             type="button"
             className="lk-btn lk-ghost"
-            style={modeButtonStyle(view === 'files', true)}
+            style={modeButtonStyle(view === 'files', view === 'files')}
             onClick={handleFilesClick}
             aria-pressed={view === 'files'}
             aria-label={uiText('components.files.be74c5')}
@@ -152,10 +152,11 @@ const viewToggleRowStyle: CSSProperties = {
 const groupShellStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  height: 22,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 3,
-  overflow: 'hidden',
+  gap: 2,
+  height: 28,
+  border: 0,
+  borderRadius: 6,
+  overflow: 'visible',
   boxSizing: 'border-box',
   flexShrink: 0,
 };
@@ -175,26 +176,25 @@ function filesGroupStyle(expandToFill: boolean): CSSProperties {
 
 const filesToolbarSlotStyle: CSSProperties = {
   display: 'flex',
-  alignItems: 'stretch',
-  gap: 0,
+  alignItems: 'center',
+  gap: 4,
   minWidth: 0,
   flex: 1,
-  height: 22,
+  height: 28,
   padding: 0,
   boxSizing: 'border-box',
 };
 
-function modeButtonStyle(active: boolean, showDivider: boolean): CSSProperties {
+function modeButtonStyle(active: boolean, _showDivider: boolean): CSSProperties {
   return {
     width: 28,
-    height: 22,
+    height: 28,
     minWidth: 28,
-    minHeight: 22,
+    minHeight: 28,
     padding: 0,
     border: 'none',
-    borderRight: showDivider ? '1px solid var(--lk-border)' : 'none',
     boxShadow: 'none',
-    borderRadius: 0,
+    borderRadius: 6,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',

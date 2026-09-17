@@ -26,7 +26,7 @@ const triggerStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  height: 24,
+  height: 28,
   padding: '0 8px',
   borderRadius: 6,
   border: 'none',

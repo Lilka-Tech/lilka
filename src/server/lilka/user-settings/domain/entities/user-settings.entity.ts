@@ -9,6 +9,18 @@ export class UserSettingsEntity {
   @Column({ type: 'varchar', nullable: true })
   activeAccountId?: string | null;
 
+  /** Display name of the authenticated account, cached locally for authorship without a round-trip. */
+  @Column({ type: 'varchar', nullable: true })
+  activeAccountName?: string | null;
+
+  /** User-editable local username used as message/task authorship when signed out. No avatar/photo. */
+  @Column({ type: 'varchar', nullable: true })
+  localDisplayName?: string | null;
+
+  /** Lilka interface language selected for this local user profile. */
+  @Column({ type: 'varchar', default: 'en' })
+  interfaceLanguage!: string;
+
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;
 

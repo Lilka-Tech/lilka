@@ -72,7 +72,7 @@ const menuItemStyle: CSSProperties = {
 const editOverlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 80,
+  zIndex: 1200,
   display: 'grid',
   placeItems: 'center',
   background: 'oklch(0.12 0.01 300 / 0.62)',

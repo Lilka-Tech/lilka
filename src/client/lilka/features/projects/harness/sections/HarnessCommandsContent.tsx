@@ -6,6 +6,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import styles from '../HarnessEditorial.module.css';
 
 type Command = { id: string; name: string; description: string; inputTemplate?: string | null };
 
@@ -56,7 +57,7 @@ export function HarnessCommandsContent() {
             {uiText('projects.create.a.reusable.shortcut.for.this.project.s.agents.ef2a95')}
           </p>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(140px, 1fr) minmax(220px, 2fr) auto', gap: 8, alignItems: 'end' }}>
+        <div className={styles.commandForm}>
           <label style={{ display: 'grid', gap: 4 }}>
             <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-3)' }}>{uiText('account.name.13030d')}</span>
             <input
@@ -129,10 +130,18 @@ export function HarnessCommandsContent() {
           return (
             <div
               key={command.id}
-              style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, background: 'var(--lk-bg-2)', display: 'grid', gap: 8 }}
+              className={styles.entityRow}
+              style={{
+                border: '1px solid var(--harness-row-border, var(--lk-border))',
+                borderRadius: 8,
+                padding: '14px 16px',
+                background: 'var(--lk-panel)',
+                display: 'grid',
+                gap: 8,
+              }}
             >
               {isEditing ? (
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(130px, 1fr) minmax(220px, 2fr)', gap: 8 }}>
+                <div className={styles.commandForm}>
                   <input
                     aria-label={uiText('projects.command.name.7e4141')}
                     name={`command-name-${current.id}`}

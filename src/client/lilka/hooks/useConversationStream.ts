@@ -869,13 +869,14 @@ export function useConversationStream({
     [conversationId, replaceAcpUserPrompt],
   );
 
+  const conversationMessages = ((conversation.data as { messages?: ConversationMessage[] } | undefined)?.messages ?? []) as ConversationMessage[];
   return {
-    messages: mergePendingUserMessage((conversation.data?.messages ?? []) as unknown as ConversationMessage[], pendingUserMessage),
+    messages: mergePendingUserMessage(conversationMessages, pendingUserMessage),
     streaming,
     isGenerating,
     error,
     resend: canResend && lastSentRef.current ? resend : null,
-    isLoading: conversation.isLoading && (conversation.data?.messages?.length ?? 0) === 0,
+    isLoading: conversation.isLoading && conversationMessages.length === 0,
     send,
     queue,
     steer,

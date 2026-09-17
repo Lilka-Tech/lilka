@@ -9,7 +9,7 @@ import type { SnapshotSectionConflict } from '../sync/mergeProjectSnapshots';
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 80,
+  zIndex: 1200,
   display: 'grid',
   placeItems: 'center',
   padding: 16,

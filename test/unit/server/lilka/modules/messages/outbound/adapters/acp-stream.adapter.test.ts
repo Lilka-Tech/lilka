@@ -1947,3 +1947,27 @@ it('aborts a silent borrowed ACP prompt without waiting for another protocol mes
   const result = await Promise.race([next, new Promise((resolve) => setTimeout(() => resolve('still waiting on provider'), 100))]);
   expect(result).toBe('AbortError');
 });
+
+it('sends image bytes as ACP image blocks with the text prompt', async () => {
+  const { process, received } = createScriptedAgent([
+    (msg, write) => write({ jsonrpc: '2.0', id: msg.id, result: { agentCapabilities: { promptCapabilities: { image: true } } } }),
+    respondSessionNew(),
+    respondOk(),
+  ]);
+  const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+  const image = { data: Buffer.from('image-bytes').toString('base64'), mimeType: 'image/png' };
+  await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'Describe this image', images: [image] }));
+  expect(received.find((message) => message.method === 'session/prompt').params.prompt).toEqual([
+    { type: 'text', text: expect.stringContaining('Describe this image') },
+    { type: 'image', ...image },
+  ]);
+});
+
+it('rejects images visibly when the ACP does not support image prompts', async () => {
+  const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+  const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+  await expect(
+    drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'Describe', images: [{ mimeType: 'image/png', data: 'aW1hZ2U=' }] })),
+  ).rejects.toThrow('não aceita imagens');
+  expect(received.some((message) => message.method === 'session/prompt')).toBe(false);
+});

@@ -343,6 +343,7 @@ export class ConversationGenerationRunService {
         for await (const chunk of this.generateConversationStreamUseCase.execute({
           ...input,
           generationRunId: run.runId,
+          requestStartedAt: new Date(run.startedAt).getTime(),
           abortSignal: run.controller.signal,
         })) {
           this.captureConversationId(run, chunk);

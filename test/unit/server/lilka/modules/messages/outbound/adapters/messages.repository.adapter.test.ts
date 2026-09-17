@@ -53,4 +53,47 @@ describe('MessagesRepositoryAdapter conversation context persistence', () => {
     });
     expect(completeHistory[1]).toMatchObject({ role: MessageRole.ASSISTANT, conversationId, contextExcluded: false });
   });
+
+  it('persists a never-null author id and frozen author name on user messages', async () => {
+    const rows: any[] = [];
+    const repository = {
+      save: async (data: any) => {
+        const row = { id: `message-${rows.length + 1}`, contextExcluded: false, createdAt: new Date(rows.length), ...data };
+        rows.push(row);
+        return row;
+      },
+      update: async () => ({ affected: 1 }),
+      find: async () => rows,
+    };
+    const adapter = new MessagesRepositoryAdapter(repository as any, createPinoLoggerMock() as any);
+    const conversationId = '00000000-0000-0000-0000-000000000001' as any;
+    const localAuthorId = '11111111-1111-4111-8111-111111111111' as any;
+
+    const created = await adapter.createUserConversationMessage(conversationId, [{ type: 'text', text: 'hi' }], localAuthorId, undefined, 'Local user');
+
+    expect(created).toMatchObject({ role: MessageRole.USER, actorUserId: localAuthorId, authorName: 'Local user' });
+    expect(rows[0].actorUserId).toBe(localAuthorId);
+    expect(rows[0].authorName).toBe('Local user');
+  });
+
+  it('persists author id and frozen author name on user task messages', async () => {
+    const rows: any[] = [];
+    const repository = {
+      save: async (data: any) => {
+        const row = { id: `message-${rows.length + 1}`, contextExcluded: false, createdAt: new Date(rows.length), ...data };
+        rows.push(row);
+        return row;
+      },
+      update: async () => ({ affected: 1 }),
+      find: async () => rows,
+    };
+    const adapter = new MessagesRepositoryAdapter(repository as any, createPinoLoggerMock() as any);
+    const taskId = '00000000-0000-0000-0000-0000000000aa' as any;
+    const accountId = '22222222-2222-4222-8222-222222222222' as any;
+
+    const created = await adapter.createUserTaskMessage(taskId, null, [{ type: 'text', text: 'do it' }], accountId, 'Ada Lovelace');
+
+    expect(created).toMatchObject({ role: MessageRole.USER, actorUserId: accountId, authorName: 'Ada Lovelace', taskId });
+    expect(rows[0].authorName).toBe('Ada Lovelace');
+  });
 });

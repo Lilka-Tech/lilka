@@ -371,6 +371,13 @@ export const ConversationMessageSnapshotSchema = z.object({
   input: SafeTextSchema.nullable().optional(),
   output: SafeTextSchema.nullable().optional(),
   /**
+   * Embedded, frozen authorship for this message. Optional and additive: older
+   * packages omit it. `authorId` is a stable, installation-local or account id;
+   * `authorName` is the display name captured at send time. No avatar/photo.
+   */
+  authorId: z.string().max(512).nullable().optional(),
+  authorName: z.string().max(200).nullable().optional(),
+  /**
    * Portable record of the streamed assistant activity for this message,
    * including `tool-call`/`tool-result`/`tool-error` parts. Optional and
    * additive: older packages omit it. Values are secret-redacted and
@@ -401,6 +408,9 @@ export const TaskSnapshotSchema = z.object({
   status: z.enum([TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED]),
   input: SafeTextSchema.nullable().optional(),
   output: SafeTextSchema.nullable().optional(),
+  /** Embedded, frozen authorship for the task originator. Optional/additive; no avatar/photo. */
+  authorId: z.string().max(512).nullable().optional(),
+  authorName: z.string().max(200).nullable().optional(),
   agencyRef: RefSchema.nullable().optional(),
   traceRef: RefSchema.nullable().optional(),
   createdAt: z.string(),

@@ -53,4 +53,32 @@ describe('GuideService workspace boundaries', () => {
     await expect(service.create(workspaceGuide('../secret.md'))).rejects.toThrow();
     await expect(service.create(workspaceGuide('linked.md'))).rejects.toThrow('Guide file escapes the project workspace');
   });
+
+  it('rejects required-on-match guides without a deterministic matcher', async () => {
+    const { service } = await fixture();
+    await expect(
+      service.create({
+        ...workspaceGuide('unused.md'),
+        sourceType: 'managed',
+        sourcePath: null,
+        managedContent: '# Managed',
+        loading: 'required-on-match',
+        matchers: { intents: [], paths: [], tools: [] },
+      }),
+    ).rejects.toThrow('need at least one intent');
+  });
+
+  it('rejects required path matchers that escape the workspace namespace', async () => {
+    const { service } = await fixture();
+    await expect(
+      service.create({
+        ...workspaceGuide('unused.md'),
+        sourceType: 'managed',
+        sourcePath: null,
+        managedContent: '# Managed',
+        loading: 'required-on-match',
+        matchers: { intents: [], paths: ['../outside/**'], tools: [] },
+      }),
+    ).rejects.toThrow('must stay relative');
+  });
 });

@@ -45,6 +45,16 @@ function mergeByRef<T extends RefEntity>(localItems: T[], remoteItems: T[]): T[]
   return [...byRef.values()];
 }
 
+function mergeSessionContextHooks(
+  localItems: ProjectSnapshot['harness']['sessionContextHooks'],
+  remoteItems: ProjectSnapshot['harness']['sessionContextHooks'],
+): ProjectSnapshot['harness']['sessionContextHooks'] {
+  const identity = (item: ProjectSnapshot['harness']['sessionContextHooks'][number]) => item.nativeKey ?? `${item.event}:${item.name}`;
+  const byIdentity = new Map(remoteItems.map((item) => [identity(item), item]));
+  for (const item of localItems) if (!byIdentity.has(identity(item))) byIdentity.set(identity(item), item);
+  return [...byIdentity.values()];
+}
+
 function mergeArtifacts<T extends { delivery: 'embedded' | 'marketplace' }>(
   localItems: T[],
   remoteItems: T[],
@@ -222,6 +232,7 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
     meta: mergeMeta(local, remote, conflicts),
     harness: {
       behaviors: mergeBehaviors(local, remote, conflicts),
+      sessionContextHooks: mergeSessionContextHooks(local.harness.sessionContextHooks ?? [], remote.harness.sessionContextHooks ?? []),
       guides: mergeByRef(local.harness.guides ?? [], remote.harness.guides ?? []),
       acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),

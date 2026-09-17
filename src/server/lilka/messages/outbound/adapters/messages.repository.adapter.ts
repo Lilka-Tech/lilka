@@ -75,6 +75,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     prompt: ParsedUserPrompt[],
     actorUserId?: UUID | null,
     generationRunId?: string,
+    authorName?: string | null,
   ): Promise<MessageEntity> {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
@@ -83,6 +84,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       this.messageRepo.save({
         role: MessageRole.USER,
         actorUserId: actorUserId ?? null,
+        authorName: authorName ?? null,
         generationRunId: generationRunId ?? null,
         content: prompt,
         input: this.stringifyPrompt(prompt),
@@ -134,13 +136,20 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return message;
   }
 
-  async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity> {
+  async createUserTaskMessage(
+    taskId: UUID,
+    stepId: UUID | null,
+    prompt: ParsedUserPrompt[],
+    actorUserId?: UUID | null,
+    authorName?: string | null,
+  ): Promise<MessageEntity> {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
     const result = await this.saveTaskMessage(taskId, {
       role: MessageRole.USER,
       actorUserId: actorUserId ?? null,
+      authorName: authorName ?? null,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       taskId,

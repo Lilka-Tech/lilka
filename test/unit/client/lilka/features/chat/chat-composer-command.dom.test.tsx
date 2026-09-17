@@ -167,3 +167,16 @@ it('keeps the agent visible and selectable after sending and with an unavailable
   );
   expect(container.querySelector<HTMLButtonElement>('[aria-label="Trocar agente"]')!.disabled).toBe(true);
 });
+
+it('attaches a pasted image and submits its File bytes with an image-only message', async () => {
+  const onSend = mock(async () => undefined);
+  await act(async () => root.render(<ChatComposer onSend={onSend} />));
+  const file = new File(['pixels'], 'clipboard.png', { type: 'image/png' });
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', { value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }] } });
+  await act(async () => container.querySelector('textarea')!.dispatchEvent(event));
+  expect(event.defaultPrevented).toBe(true);
+  expect(container.textContent).toContain('clipboard.png');
+  await send();
+  expect(onSend).toHaveBeenCalledWith('', [expect.objectContaining({ file, mimeType: 'image/png' })], undefined);
+});

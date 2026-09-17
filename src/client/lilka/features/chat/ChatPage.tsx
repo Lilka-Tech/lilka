@@ -182,7 +182,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
   const activePaneMenuRef = useRef<((action: ChatAction) => void) | null>(null);
   const [internalChatCategory, setInternalChatCategory] = useState<ChatCategory>('all');
   const chatCategory = category ?? internalChatCategory;
-  const { chatSidebarHidden } = useWorkspaceChrome();
+  const { chatSidebarHidden, workLeftSidebarHidden } = useWorkspaceChrome();
+  // Inside the project work layout (hideContextNav), the unified left-sidebar
+  // toggle owns visibility; standalone chat keeps its own chatSidebarHidden.
+  const leftSidebarHidden = hideContextNav ? workLeftSidebarHidden : chatSidebarHidden;
   const {
     activeConversationId,
     setActiveConversationId: setShellActiveConversationId,
@@ -798,7 +801,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // Determine which sidebar to render
   const renderSidebar = () => {
-    if (chatSidebarHidden) return null;
+    if (leftSidebarHidden) return null;
     const worktreeRepositories = projectScope ? (chatWorktrees.data?.repositories ?? []) : [];
     const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
     const worktreeDisabledReason =
@@ -899,7 +902,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       <div data-work-surface="chat" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
         {renderSidebar()}
-        <div className={mainColumnClassName}>
+        <div className={mainColumnClassName} data-work-main>
           {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
           <main
             className={`${mainClassName} flex-1 min-h-0`}
@@ -1400,6 +1403,7 @@ function ActiveChatPane({
           updatedAt: conversation.updatedAt,
           messages,
           contextCheckpoints: [],
+          transitions: [],
         };
         if (action === 'export-json') exportConversationAsJson(snapshot as unknown as ConversationResponse);
         else exportConversationAsMarkdown(snapshot as unknown as ConversationResponse);
@@ -1576,7 +1580,12 @@ function ActiveChatPaneWithChanges({
   error: any;
   resend: (() => Promise<void>) | null;
   isLoading: boolean;
-  send: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation, options?: { editFromMessageId?: string }) => Promise<void>;
+  send: (
+    text: string,
+    attachments?: ConversationStreamAttachmentInput[],
+    command?: CommandInvocation,
+    options?: { editFromMessageId?: string },
+  ) => Promise<void>;
   queue: (text: string, attachments?: ConversationStreamAttachmentInput[], command?: CommandInvocation) => Promise<void>;
   steer: (queuedMessageId: string) => Promise<void>;
   queuedMessages: import('@/client/lilka/hooks/useConversationStream').QueuedConversationMessage[];

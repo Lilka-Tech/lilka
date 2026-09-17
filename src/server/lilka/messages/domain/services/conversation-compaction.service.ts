@@ -40,10 +40,10 @@ export class ConversationCompactionService {
     private readonly checkpoints: ContextCheckpointService,
     @InjectPinoLogger(ConversationCompactionService.name)
     private readonly logger: PinoLogger,
+    private readonly moduleRef: ModuleRef,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
-    private readonly moduleRef: ModuleRef,
   ) {}
 
   async compact(input: {

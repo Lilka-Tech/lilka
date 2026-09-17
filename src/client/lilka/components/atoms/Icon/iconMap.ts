@@ -18,6 +18,7 @@ import {
   ChevronRight,
   Circle,
   CircleCheck,
+  CircleHelp,
   CirclePlay,
   CircleStop,
   CircleX,
@@ -192,6 +193,7 @@ export const iconMap = {
   Record: Circle,
   CircleCheck,
   CircleX,
+  Info: CircleHelp,
   TriangleAlert,
 
   // Layout / structure

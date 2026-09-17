@@ -36,6 +36,7 @@ describe('MessagesList context checkpoints', () => {
         { id: 'm-2', role: 'assistant', content: 'mensagem preservada', createdAt: new Date('2026-08-30T11:30:00.000Z') },
       ],
       contextCheckpoints: [{ ...checkpoint, createdAt: new Date(checkpoint.createdAt) }],
+      transitions: [],
     } as any;
     const streaming = {
       text: '',

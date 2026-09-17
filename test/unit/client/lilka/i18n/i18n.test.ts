@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'bun:test';
-import { createTranslator, formatDate, formatNumber, UI_LOCALE } from '@/client/lilka/i18n';
+import { createTranslator, formatDate, formatNumber, setUiLanguage, t, UI_LOCALE } from '@/client/lilka/i18n';
+import { en, type Message } from '@/client/lilka/i18n/en';
+import { es } from '@/client/lilka/i18n/es';
+import { pt } from '@/client/lilka/i18n/pt';
+
+const placeholders = (message: Message): string[] => (JSON.stringify(message).match(/\{[a-zA-Z][\w]*\}/g) ?? []).sort();
 
 describe('English UI catalog', () => {
   it('uses English as default without inspecting the operating system language', () => {
@@ -21,6 +26,34 @@ describe('English UI catalog', () => {
   });
   it('preserves literal template markers when no interpolation value is supplied', () => {
     expect(createTranslator({ hint: 'Use {tool} and {{input}}' })('hint')).toBe('Use {tool} and {{input}}');
+  });
+  it('switches among complete English, Portuguese, and Spanish catalogs', () => {
+    setUiLanguage('pt');
+    expect(t('settings.language.label')).toBe('Idioma');
+    expect(t('settings.username.save')).toBe('Salvar nome');
+    expect(t('components.tool.run.shell.4a1b2c')).toBe('Executar Shell');
+    expect(UI_LOCALE).toBe('pt-BR');
+
+    setUiLanguage('es');
+    expect(t('settings.username.save')).toBe('Guardar nombre');
+    expect(UI_LOCALE).toBe('es-ES');
+    setUiLanguage('en');
+  });
+  it('keeps Portuguese and Spanish complete and interpolation-safe', () => {
+    for (const catalog of [pt, es]) {
+      expect(Object.keys(catalog).sort()).toEqual(Object.keys(en).sort());
+      for (const key of Object.keys(en)) {
+        expect(catalog[key]).toBeTruthy();
+        expect(placeholders(catalog[key]!)).toEqual(placeholders(en[key]!));
+        if (typeof en[key] === 'object') expect(Object.keys(catalog[key]!).sort()).toEqual(Object.keys(en[key]!).sort());
+      }
+    }
+  });
+  it('uses localized language names and weekday abbreviations', () => {
+    expect(pt['settings.language.en']).toBe('Inglês');
+    expect(es['settings.language.en']).toBe('Inglés');
+    expect(pt['cron.schedule.day.short.wed.a1c013']).toBe('Qa');
+    expect(es['cron.schedule.day.short.wed.a1c013']).toBe('Mi');
   });
 });
 

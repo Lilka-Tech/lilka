@@ -26,7 +26,9 @@ export class GuideMigrationSeed implements OnModuleInit {
       await manager.query('CREATE INDEX IF NOT EXISTS "IDX_guide_read_project_guide_created" ON "guide_read_entity" ("projectId", "guideId", "createdAt")');
       await manager.query(`CREATE TABLE IF NOT EXISTS "guide_revision_entity" (
         "id" varchar PRIMARY KEY NOT NULL, "projectId" varchar NOT NULL, "guideId" varchar NOT NULL, "version" integer NOT NULL,
-        "contentHash" varchar NOT NULL, "createdAt" datetime NOT NULL DEFAULT (datetime('now')))`);
+        "contentHash" varchar NOT NULL, "snapshot" text, "createdAt" datetime NOT NULL DEFAULT (datetime('now')))`);
+      const revisionColumns = new Set((await manager.query('PRAGMA table_info("guide_revision_entity")')).map((column: { name: string }) => column.name));
+      if (!revisionColumns.has('snapshot')) await manager.query('ALTER TABLE "guide_revision_entity" ADD COLUMN "snapshot" text');
       await manager.query('CREATE UNIQUE INDEX IF NOT EXISTS "UQ_guide_revision_version" ON "guide_revision_entity" ("guideId", "version")');
     });
   }

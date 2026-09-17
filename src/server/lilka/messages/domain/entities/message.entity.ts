@@ -20,6 +20,10 @@ export class MessageEntity {
   @ZodColumn({ type: 'varchar', nullable: true }, UuidSchema.nullable().optional())
   actorUserId?: UUID | null;
 
+  /** Frozen display name of the author at send time. No avatar/photo is ever stored. */
+  @ZodColumn({ type: 'varchar', nullable: true }, z.string().nullable().optional())
+  authorName?: string | null;
+
   @ZodColumn({ type: 'varchar' }, z.enum(MessageRole))
   role!: MessageRole;
 

@@ -44,6 +44,7 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter 
   const update = trpc.conversationRouter.updateConversation.useMutation({
     onSuccess: (conversation) => {
       invalidate();
+      void utils.conversationRouter.queryConversationById.invalidate({ id: conversation.id });
       markConversationProjectDirty(conversation);
     },
   });

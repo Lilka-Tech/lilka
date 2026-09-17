@@ -20,9 +20,14 @@ export const UpdateUserSettingsSchema = z.object({
   contextWindowCapTokens: z.number().int().positive().nullable().optional(),
   transcriptionWhisperModel: z.enum(['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3']).optional(),
   transcriptionLanguage: z.string().trim().min(2).max(35).nullable().optional(),
+  localDisplayName: z.string().trim().min(1).max(80).nullable().optional(),
+  interfaceLanguage: z.enum(['en', 'pt', 'es']).optional(),
 });
 
-export const SyncActiveAccountSchema = z.object({ userId: z.uuid().nullable() });
+export const SyncActiveAccountSchema = z.object({
+  userId: z.uuid().nullable(),
+  displayName: z.string().trim().min(1).max(200).nullable().optional(),
+});
 
 export const AddModelPreferenceSchema = z.object({
   settingsId: z.uuid(),
@@ -41,6 +46,9 @@ export const QueryModelPreferencesSchema = z.uuid();
 export const UserSettingsResponseSchema = z.object({
   id: z.uuid(),
   activeAccountId: z.uuid().nullable(),
+  activeAccountName: z.string().nullable(),
+  localDisplayName: z.string().nullable(),
+  interfaceLanguage: z.enum(['en', 'pt', 'es']),
   defaultTemperature: z.number().nullable(),
   defaultTopP: z.number().nullable(),
   defaultPresencePenalty: z.number().nullable(),
@@ -97,6 +105,9 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
   return {
     id: entity.id,
     activeAccountId: entity.activeAccountId ?? null,
+    activeAccountName: entity.activeAccountName ?? null,
+    localDisplayName: entity.localDisplayName ?? null,
+    interfaceLanguage: (entity.interfaceLanguage || 'en') as UserSettingsResponse['interfaceLanguage'],
     defaultTemperature: entity.defaultTemperature ?? null,
     defaultTopP: entity.defaultTopP ?? null,
     defaultPresencePenalty: entity.defaultPresencePenalty ?? null,

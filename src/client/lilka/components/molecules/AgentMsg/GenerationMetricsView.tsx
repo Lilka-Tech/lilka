@@ -1,71 +1,90 @@
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useConversationPresentation } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { metricNumber } from '@/shared/generation-metrics';
+import styles from './GenerationMetricsView.module.css';
+import { type MetricsUsage, resolveGenerationMetrics } from './resolve-generation-metrics';
 
-type Usage = { inputTokens?: number; outputTokens?: number; costUsd?: number; costStatus?: 'local' | 'calculated' | 'unavailable' };
-const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined);
-const formatCost = (value: number) =>
-  value > 0 && value < 0.00000001 ? '< 0.00000001' : new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 8 }).format(value);
-const format = (value: number | undefined, suffix = '') =>
-  value === undefined ? uiText('components.unavailable.92e0e0') : `${new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: 2 }).format(value)}${suffix}`;
+const format = (value: number, decimals = 1) => new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: decimals }).format(value);
+const time = (value: number) => (value < 1000 ? `${format(value, 0)} ms` : `${format(value / 1000)} s`);
 
-export function GenerationMetricsView({
-  telemetry,
-  usage,
-  duration,
-  streaming,
-}: {
-  telemetry?: unknown;
-  usage?: Usage | null;
-  duration?: string;
-  streaming: boolean;
-}) {
+export function GenerationMetricsView(props: { telemetry?: unknown; usage?: MetricsUsage | null; duration?: string; outputText?: string; streaming: boolean }) {
   const preference = useConversationPresentation();
-  if (!preference?.showMetrics) return null;
-  const raw = telemetry && typeof telemetry === 'object' ? (telemetry as Record<string, unknown>) : {};
-  const measured = raw.version === 1 && raw.source === 'lilka-observed-ai-stream' ? raw : {};
-  const interval = number(measured.generationIntervalMs);
-  const output = number(measured.outputTokens);
-  const rate = !streaming && interval !== undefined && interval > 0 && output !== undefined ? output / (interval / 1000) : undefined;
-  const first = !streaming ? number(measured.timeToFirstDeltaMs) : undefined;
+  if (!preference?.showMetrics || props.streaming) return null;
+  const metrics = resolveGenerationMetrics(props);
+  const costValue = metricNumber(props.usage?.costUsd);
   const cost =
-    usage?.costStatus === 'local'
+    props.usage?.costStatus === 'local'
       ? uiText('components.local.no.per.token.charge.92b5c8')
-      : usage?.costStatus !== 'unavailable' && usage && number(usage.costUsd) !== undefined
-        ? uiText('components.estimated.us.9c8a84', { value0: formatCost(number(usage.costUsd) ?? 0) })
-        : uiText('components.unavailable.92e0e0');
+      : props.usage?.costStatus !== 'unavailable' && costValue !== undefined
+        ? `${props.usage?.costStatus === 'calculated' ? '≈ ' : ''}US$ ${costValue > 0 && costValue < 0.00000001 ? '< 0.00000001' : format(costValue, 8)}`
+        : undefined;
+  const rateTitle = uiText(`metrics.rate.${metrics.rateBasis}`);
+  const tokenTitle = uiText(metrics.estimatedOutput ? 'metrics.tokens.estimated' : 'metrics.tokens.reported');
+  const firstTitle = uiText(`metrics.first.${metrics.firstTokenBasis}`);
+  const values = [
+    ...(metrics.rate !== undefined
+      ? [{ label: uiText('metrics.speed'), value: `${metrics.estimatedRate ? '≈ ' : ''}${format(metrics.rate)} tokens/s`, title: rateTitle }]
+      : []),
+    ...(metrics.output !== undefined
+      ? [{ label: uiText('metrics.output'), value: `${metrics.estimatedOutput ? '≈ ' : ''}${format(metrics.output, 0)}`, title: tokenTitle }]
+      : []),
+    ...(metrics.firstToken !== undefined ? [{ label: uiText('metrics.first'), value: time(metrics.firstToken), title: firstTitle }] : []),
+    ...(metrics.duration !== undefined ? [{ label: uiText('metrics.duration'), value: time(metrics.duration), title: uiText('metrics.duration.help') }] : []),
+    ...(metrics.input !== undefined ? [{ label: uiText('metrics.input'), value: format(metrics.input, 0), title: uiText('metrics.input.help') }] : []),
+    ...(cost !== undefined ? [{ label: uiText('components.cost.3f2c8b'), value: cost, title: uiText('metrics.cost.help') }] : []),
+  ];
   return (
-    <details
-      aria-label={uiText('components.generation.metrics.4d92a9')}
-      style={{ fontSize: 12, color: 'var(--lk-fg-2)', minWidth: 0, overflowWrap: 'anywhere' }}
-    >
-      <summary
-        style={{ cursor: 'pointer', minHeight: 32 }}
-        title={uiText('components.final.average.of.provider.reported.output.tokens.during.observed.acb523')}
-      >
-        {uiText('components.metrics.92e3ba')}{' '}
-        {streaming
-          ? uiText('components.awaiting.completion.d11283')
-          : rate === undefined
-            ? uiText('components.tokens.s.unavailable.ad4beb')
-            : uiText('components.tokens.s.final.average.3edc8d', { value0: format(rate) })}
+    <details className={styles.metrics} aria-label={uiText('components.generation.metrics.4d92a9')}>
+      <summary className={styles.summary}>
+        <span className={styles.heading}>
+          <Icon name="Zap" size="sm" />
+          {uiText('metrics.title')}
+        </span>
+        <span className={styles.highlights}>
+          {metrics.rate !== undefined && (
+            <span title={rateTitle}>
+              {metrics.estimatedRate ? '≈ ' : ''}
+              {format(metrics.rate)} <span className={styles.muted}>tokens/s</span>
+            </span>
+          )}
+          {metrics.output !== undefined && (
+            <span title={tokenTitle}>
+              {metrics.estimatedOutput ? '≈ ' : ''}
+              {format(metrics.output, 0)} <span className={styles.muted}>{uiText('metrics.tokens')}</span>
+            </span>
+          )}
+          {metrics.firstToken !== undefined && (
+            <span title={firstTitle}>
+              {time(metrics.firstToken)} <span className={styles.muted}>TTFT</span>
+            </span>
+          )}
+          {metrics.duration !== undefined && (
+            <span title={uiText('metrics.duration.help')}>
+              {time(metrics.duration)} <span className={styles.muted}>{uiText('metrics.total')}</span>
+            </span>
+          )}
+          {values.length === 0 && <span className={styles.muted}>{uiText('metrics.no.data')}</span>}
+        </span>
+        <span className={styles.chevron}>
+          <Icon name="Chev" size="sm" />
+        </span>
       </summary>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8, margin: '8px 0' }}>
-        <dt>{uiText('components.recorded.execution.time.dab942')}</dt>
-        <dd style={{ margin: 0 }}>{duration ?? uiText('components.unavailable.92e0e0')}</dd>
-        <dt>{uiText('components.time.to.first.token.55ade6')}</dt>
-        <dd style={{ margin: 0 }}>{format(first, ' ms')}</dd>
-        <dt>{uiText('components.input.tokens.provider.16e2af')}</dt>
-        <dd style={{ margin: 0 }}>{format(number(usage?.inputTokens))}</dd>
-        <dt>{uiText('components.output.tokens.provider.4b7a15')}</dt>
-        <dd style={{ margin: 0 }}>{format(number(usage?.outputTokens))}</dd>
-        <dt>{uiText('components.cost.3f2c8b')}</dt>
-        <dd style={{ margin: 0 }}>{cost}</dd>
-        <dt>{uiText('components.output.tokens.in.measured.interval.1b7796')}</dt>
-        <dd style={{ margin: 0 }}>{format(output)}</dd>
-        <dt>{uiText('components.measured.emission.interval.046dad')}</dt>
-        <dd style={{ margin: 0 }}>{format(interval, ' ms')}</dd>
-      </dl>
-      <p style={{ margin: '8px 0' }}>{uiText('components.source.provider.reported.tokens.timing.observed.locally.by.lilka.9ffe48')}</p>
+      <div className={styles.body}>
+        <dl className={styles.grid}>
+          {values.map((metric) => (
+            <div key={metric.label} title={metric.title} className={styles.metric}>
+              <dt>{metric.label}</dt>
+              <dd>{metric.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={styles.note}>
+          {metrics.estimatedOutput ? uiText('metrics.tokens.estimated') : uiText('metrics.tokens.reported')}
+          {metrics.rate !== undefined && ` ${rateTitle}`}
+          {metrics.firstToken === undefined && ` ${uiText('metrics.first.missing')}`}
+        </p>
+      </div>
     </details>
   );
 }

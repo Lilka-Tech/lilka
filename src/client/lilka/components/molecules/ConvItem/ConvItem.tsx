@@ -63,15 +63,13 @@ export function ConvItem({ id, title, active = false, generating = false, unread
     >
       {inWorktree ? <Icon name="Branch" size="sm" aria-hidden style={{ flexShrink: 0, color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} /> : null}
       <span
+        className="lk-conv-item__title"
         style={{
           flex: 1,
           minWidth: 0,
           fontSize: 12,
           fontWeight: active || unread ? 600 : 500,
           fontStyle: muted && !active ? 'italic' : 'normal',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
         }}
       >
         {safeTitle}

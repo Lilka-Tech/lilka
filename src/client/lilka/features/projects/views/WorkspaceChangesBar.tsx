@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
-import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
+import { isUserFacingGitBranch } from '@/server/shared/helpers/git-branch.helper';
 
 // ─── Repository / worktree shapes (subset consumed by the bar) ───────────────────
 
@@ -430,10 +430,10 @@ const segmentBaseStyle: CSSProperties = {
   alignItems: 'center',
   gap: 4,
   maxWidth: 200,
-  height: 22,
-  padding: '0 6px',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 3,
+  height: 28,
+  padding: '0 8px',
+  border: 0,
+  borderRadius: 6,
   background: 'transparent',
   color: 'var(--lk-fg-2)',
   fontFamily: 'var(--lk-ff)',
@@ -596,6 +596,8 @@ export interface WorkspaceChangesBarProps {
   onDeleteWorktree?: (worktree: WorktreeDescriptor) => void;
   /** View toggles aligned to the right of the bar (diff / files / terminal). */
   trailingToolbar?: ReactNode;
+  /** Hide the repository/branch selectors (they live in the titlebar now). */
+  hideSelectors?: boolean;
 }
 
 export function WorkspaceChangesBar({
@@ -610,6 +612,7 @@ export function WorkspaceChangesBar({
   onCreateWorktree,
   onDeleteWorktree,
   trailingToolbar,
+  hideSelectors = false,
 }: WorkspaceChangesBarProps) {
   if (!activeRepository) return null;
 
@@ -662,7 +665,7 @@ export function WorkspaceChangesBar({
   return (
     // biome-ignore lint/a11y/useSemanticElements: role="group" labels this cluster of controls; no native element fits.
     <div style={barStyle} role="group" aria-label={uiText('projects.worktree.repository.and.workspace.2f9e32')}>
-      {showRepoSegment ? (
+      {!hideSelectors && showRepoSegment ? (
         <>
           <InlinePopover
             ariaLabel={uiText('projects.select.repository.ab595a')}
@@ -696,51 +699,53 @@ export function WorkspaceChangesBar({
         </>
       ) : null}
 
-      <InlinePopover
-        ariaLabel={uiText('projects.select.branch.or.workspace.5e8dc1')}
-        trigger={({ open, toggle, ref }) => (
-          <BarSegment
-            icon="GitCommit"
-            label={branchLabel}
-            triggerRef={ref}
-            onClick={toggle}
-            open={open}
-            ariaLabel={uiText('components.branch.or.workspace.b59acf')}
-            segment="branch"
-          />
-        )}
-      >
-        {branchEntries.map(({ branch, worktree }) => (
-          <PopoverRow key={branch}>
-            <PopoverRadioItem
-              active={Boolean(worktree) && worktree?.worktreePath === activeMember?.worktreePath}
-              icon="Git"
-              label={branch}
-              hint={worktree ? worktreeHint(worktree) : undefined}
-              disabled={actionsDisabled || !worktree}
-              onClick={() => {
-                if (worktree) activateWorktree(worktree);
-              }}
+      {!hideSelectors ? (
+        <InlinePopover
+          ariaLabel={uiText('projects.select.branch.or.workspace.5e8dc1')}
+          trigger={({ open, toggle, ref }) => (
+            <BarSegment
+              icon="GitCommit"
+              label={branchLabel}
+              triggerRef={ref}
+              onClick={toggle}
+              open={open}
+              ariaLabel={uiText('components.branch.or.workspace.b59acf')}
+              segment="branch"
             />
-            {worktree ? (
-              renderDeleteAction(worktree)
-            ) : onCreateWorktree ? (
-              <PopoverRowAction
-                icon="FolderPlus"
-                label={uiText('projects.create.worktree.for.branch.c4d1e7')}
-                disabled={actionsDisabled}
-                onClick={() => onCreateWorktree(activeRepository.repositoryPath, branch)}
+          )}
+        >
+          {branchEntries.map(({ branch, worktree }) => (
+            <PopoverRow key={branch}>
+              <PopoverRadioItem
+                active={Boolean(worktree) && worktree?.worktreePath === activeMember?.worktreePath}
+                icon="Git"
+                label={branch}
+                hint={worktree ? worktreeHint(worktree) : undefined}
+                disabled={actionsDisabled || !worktree}
+                onClick={() => {
+                  if (worktree) activateWorktree(worktree);
+                }}
               />
-            ) : null}
-          </PopoverRow>
-        ))}
-        {extraWorktrees.length > 0 ? (
-          <>
-            <PopoverSeparator />
-            {extraWorktrees.map(renderWorktreeItem)}
-          </>
-        ) : null}
-      </InlinePopover>
+              {worktree ? (
+                renderDeleteAction(worktree)
+              ) : onCreateWorktree ? (
+                <PopoverRowAction
+                  icon="FolderPlus"
+                  label={uiText('projects.create.worktree.for.branch.c4d1e7')}
+                  disabled={actionsDisabled}
+                  onClick={() => onCreateWorktree(activeRepository.repositoryPath, branch)}
+                />
+              ) : null}
+            </PopoverRow>
+          ))}
+          {extraWorktrees.length > 0 ? (
+            <>
+              <PopoverSeparator />
+              {extraWorktrees.map(renderWorktreeItem)}
+            </>
+          ) : null}
+        </InlinePopover>
+      ) : null}
 
       {trailingToolbar ? <div style={barTrailingStyle}>{trailingToolbar}</div> : null}
     </div>

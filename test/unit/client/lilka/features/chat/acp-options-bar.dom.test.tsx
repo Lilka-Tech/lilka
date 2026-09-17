@@ -27,13 +27,17 @@ const setWarmSessionConfigOption = mock(async () => ({
   availableCommands: [],
 }));
 
+const updateConversation = mock(async () => ({}));
+const updateAgent = mock(async () => ({}));
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({ agentRouter: { queryAgentById: { invalidate: mock(async () => {}) } } }),
     agentRouter: { queryAgentById: { useQuery: () => ({ data: { acpOptions: {} } }) } },
   },
   trpcClient: {
-    agentRouter: { updateAgent: { mutate: mock(async () => ({})) } },
+    agentRouter: { updateAgent: { mutate: updateAgent } },
+    conversationRouter: { updateConversation: { mutate: updateConversation } },
     acpRouter: { setWarmSessionConfigOption: { mutate: setWarmSessionConfigOption } },
   },
 }));
@@ -92,7 +96,6 @@ it('renders ACP model and mode selectors inline in chat when the session is read
     await act(async () => retry.click());
     expect(refresh).toHaveBeenCalledTimes(1);
 
-    // While warming, show an animated dots loader (with an accessible label) instead of raw text.
     await act(async () =>
       root.render(
         <MemoryRouter>
@@ -100,13 +103,8 @@ it('renders ACP model and mode selectors inline in chat when the session is read
         </MemoryRouter>,
       ),
     );
-    expect(container.textContent).not.toContain('Warming up session');
-    const loader = container.querySelector('.lk-acp-warming-dots');
-    expect(loader).not.toBeNull();
-    expect(loader?.getAttribute('aria-label')).toBe('Warming up session…');
-    expect(loader?.querySelectorAll('span').length).toBe(3);
-    // The provider name still prefixes the loader.
-    expect(container.textContent).toContain('ACP QA');
+    expect(container.textContent).toBe('');
+    expect(container.querySelector('.lk-acp-warming-dots')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();
@@ -550,6 +548,164 @@ it('keeps the user selection visible immediately while the config change is in f
     await act(async () => {
       await Promise.resolve();
     });
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('shows options disabled (not selectable) while the session is busy, keeping current values', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear();
+  const props = {
+    agentId: 'agent-a',
+    conversationId: 'conv-a',
+    projectId: 'project-a',
+    acpProvider: { id: 'p', name: 'Cursor', command: 'cursor-agent' },
+    warmSessionId: 'warm-1',
+    onDiscoveryUpdate: () => {},
+    discovery: {
+      ok: true,
+      modes: null,
+      configOptions: [
+        {
+          id: 'effort',
+          name: 'Effort',
+          category: 'thought_level',
+          type: 'select',
+          currentValue: 'high',
+          options: [
+            { value: 'high', name: 'High' },
+            { value: 'medium', name: 'Medium' },
+          ],
+        },
+      ],
+    },
+    warmStatus: 'busy',
+    onRefresh: () => {},
+  } as any;
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...props} />
+        </MemoryRouter>,
+      ),
+    );
+    const effort = container.querySelector('select[aria-label="Effort"]') as HTMLSelectElement;
+    // Visible with its current value, but disabled.
+    expect(effort).not.toBeNull();
+    expect(effort.value).toBe('high');
+    expect(effort.disabled).toBe(true);
+    // Attempting to change it does nothing (no mutation).
+    await act(async () => {
+      effort.value = 'medium';
+      effort.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(setWarmSessionConfigOption).toHaveBeenCalledTimes(0);
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('persists selections per conversation (updateConversation), not on the shared agent', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  setWarmSessionConfigOption.mockClear();
+  updateConversation.mockClear();
+  updateAgent.mockClear();
+  setWarmSessionConfigOption.mockImplementationOnce(async () => ({
+    ok: true,
+    error: null,
+    warmSessionId: 'warm-1',
+    status: 'ready',
+    configOptions: [
+      {
+        id: 'model',
+        category: 'model',
+        type: 'select',
+        name: 'Model',
+        currentValue: 'composer-2.5',
+        options: [
+          { value: 'claude-fable-5-1', name: 'Fable' },
+          { value: 'composer-2.5', name: 'Composer' },
+        ],
+      },
+      { id: 'fast', category: 'model_config', type: 'boolean', name: 'Fast', currentValue: true },
+    ],
+    modes: null,
+    availableCommands: [],
+  }));
+  const props = {
+    agentId: 'agent-a',
+    conversationId: 'conv-b',
+    projectId: 'project-a',
+    acpProvider: { id: 'p', name: 'Cursor', command: 'cursor-agent' },
+    warmSessionId: 'warm-1',
+    onDiscoveryUpdate: () => {},
+    discovery: {
+      ok: true,
+      modes: null,
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          category: 'model',
+          type: 'select',
+          currentValue: 'claude-fable-5-1',
+          options: [
+            { value: 'claude-fable-5-1', name: 'Fable' },
+            { value: 'composer-2.5', name: 'Composer' },
+          ],
+        },
+      ],
+    },
+    warmStatus: 'ready',
+    onRefresh: () => {},
+  } as any;
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <AcpOptionsBar {...props} />
+        </MemoryRouter>,
+      ),
+    );
+    const modelSelect = container.querySelector('select[aria-label="Model"]') as HTMLSelectElement;
+    await act(async () => {
+      modelSelect.value = 'composer-2.5';
+      modelSelect.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    // Persisted to the conversation, not the shared agent.
+    expect(updateConversation).toHaveBeenCalledTimes(1);
+    expect(updateConversation.mock.calls[0]?.[0]).toMatchObject({ id: 'conv-b' });
+    expect(updateAgent).toHaveBeenCalledTimes(0);
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

@@ -5,14 +5,10 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import {
-  applyBehaviorHookDefaults,
-  resolveBehaviorHookSeed,
-  shouldMigrateBehaviorHookHandlers,
-} from '@/server/shared/prompts/behavior-hook-defaults';
+import { applyBehaviorHookDefaults, resolveBehaviorHookSeed, shouldMigrateBehaviorHookHandlers } from '@/server/shared/prompts/behavior-hook-defaults';
 import { BEHAVIOR_HOOK_KEYS, HOOKABLE_BEHAVIOR_KEYS, NATIVE_HOOK_CATALOG } from '@/server/shared/types/lifecycle-hook';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { behaviorAgentId } from '../../application/services/behavior-prompt';
@@ -282,7 +278,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
           event: row.event,
           kind: row.kind,
         });
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         row.matcher = null;
         if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
         if (!row.timezone && seed.timezone) row.timezone = seed.timezone;
@@ -312,7 +308,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
           event: row.event,
           kind: row.kind,
         });
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         if (seed.enabled) row.enabled = true;
         if (seed.matcher) row.matcher = seed.matcher;
         if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
@@ -343,7 +339,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
           event: row.event,
           kind: row.kind,
         });
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         if (!row.cronExpression && seed.cronExpression) row.cronExpression = seed.cronExpression;
         await repo.save(row);
         updated += 1;
@@ -412,7 +408,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
       let updated = 0;
       for (const row of rows) {
         if (!shouldMigrateBehaviorHookHandlers(row.behaviorKey, row.nativeKey, row.handlers)) continue;
-        row.handlers = applyBehaviorHookDefaults(row, { force: true });
+        row.handlers = applyBehaviorHookDefaults({ ...row, nativeKey: row.nativeKey }, { force: true });
         await repo.save(row);
         updated += 1;
       }
@@ -472,10 +468,7 @@ export class SystemBehaviorMigrationSeed implements OnModuleInit {
       }
 
       if (addedSessionContext || addedSessionContextCwd) {
-        this.logger.info(
-          { addedSessionContext, addedSessionContextCwd },
-          'Repaired conversation session context columns',
-        );
+        this.logger.info({ addedSessionContext, addedSessionContextCwd }, 'Repaired conversation session context columns');
       }
     });
   }

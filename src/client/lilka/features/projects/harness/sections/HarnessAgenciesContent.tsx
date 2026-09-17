@@ -8,6 +8,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectAgenciesPath, projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
+import styles from '../HarnessEditorial.module.css';
 
 interface HarnessAgenciesContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
@@ -46,13 +47,16 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
 
       <div style={harnessEntityGridStyle}>
         {linkedAgencies.map((agency) => (
-          <div key={agency.id} style={harnessLinkedEntityStyle}>
+          <div key={agency.id} className={styles.entityRow} style={harnessLinkedEntityStyle}>
             <div style={harnessLinkedEntityHeaderStyle}>
+              <span className={styles.entityIcon}>
+                <Icon name="Agency" size="sm" />
+              </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {agency.name}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div style={{ fontSize: 12, lineHeight: 1.5, marginTop: 4, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
                   {agency.description || uiText('console.no.description.583d8a')}
                 </div>
               </div>

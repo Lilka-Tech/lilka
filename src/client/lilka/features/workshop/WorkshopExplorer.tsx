@@ -5,6 +5,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView/NewAgentDialog';
 import harnessStyles from '@/client/lilka/features/projects/harness/HarnessEditorial.module.css';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -247,6 +248,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const [contextMenu, setContextMenu] = useState<ContextMenuState>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
   const utils = trpc.useUtils();
+  const { toggleWorkshopExplorerHidden } = useWorkspaceChrome();
 
   const createAgency = trpc.agencyRouter.createAgency.useMutation({
     onSuccess: (agency) => {

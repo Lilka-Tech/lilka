@@ -52,6 +52,7 @@ export class GuideService {
   async create(input: GuideCreateInput): Promise<GuideEntity> {
     await this.project(input.projectId);
     this.assertSource(input);
+    this.assertMatchers(input);
     if (input.sourceType === 'workspace-file') await this.readWorkspaceFile(input.projectId, input.sourcePath ?? '');
     const entity = this.guides.create({
       ...input,
@@ -72,13 +73,15 @@ export class GuideService {
     if (guide.isProtected) throw new BadRequestException('Protected guides must be edited at their workspace source');
     const next = { ...guide, ...input } as GuideEntity;
     this.assertSource(next);
+    this.assertMatchers(next);
     const content =
       next.sourceType === 'managed' ? (next.managedContent ?? '') : (await this.readWorkspaceFile(input.projectId, next.sourcePath ?? '')).content;
     const nextHash = hash(content);
-    if (nextHash !== guide.contentHash) next.version += 1;
+    const behaviorChanged = nextHash !== guide.contentHash || this.behaviorSignature(next) !== this.behaviorSignature(guide);
+    if (behaviorChanged) next.version += 1;
     next.contentHash = nextHash;
     const saved = await this.guides.save(next);
-    if (nextHash !== guide.contentHash) await this.recordRevision(saved);
+    if (behaviorChanged) await this.recordRevision(saved);
     return saved;
   }
 
@@ -89,16 +92,19 @@ export class GuideService {
   }
 
   async bind(projectId: string, guideId: string, agentId: string, mode: 'available' | 'required'): Promise<void> {
-    await this.owned(guideId, projectId);
+    const guide = await this.owned(guideId, projectId);
     const agent = await this.agents.findOne({ where: { id: agentId as never } });
     if (!agent || agent.scopeProjectId !== projectId) throw new NotFoundException('Agent not found in active project');
     const existing = await this.bindings.findOne({ where: { guideId, agentId } });
+    if (existing?.mode === mode) return;
     await this.bindings.save(existing ? { ...existing, mode } : this.bindings.create({ guideId, agentId, mode }));
+    await this.recordBehaviorChange(guide);
   }
 
   async unbind(projectId: string, guideId: string, agentId: string): Promise<void> {
-    await this.owned(guideId, projectId);
-    await this.bindings.delete({ guideId, agentId });
+    const guide = await this.owned(guideId, projectId);
+    const result = await this.bindings.delete({ guideId, agentId });
+    if (result.affected) await this.recordBehaviorChange(guide);
   }
 
   async content(guide: GuideEntity): Promise<string> {
@@ -184,6 +190,38 @@ export class GuideService {
     if (input.sourceType === 'workspace-file' && !input.sourcePath?.trim()) throw new BadRequestException('Workspace guide path is required');
   }
 
+  private assertMatchers(input: { loading?: string; matchers?: { intents?: string[]; paths?: string[]; tools?: string[] } | null }) {
+    if (input.loading !== 'required-on-match') return;
+    const matchers = input.matchers;
+    if (![...(matchers?.intents ?? []), ...(matchers?.paths ?? []), ...(matchers?.tools ?? [])].some((value) => value.trim())) {
+      throw new BadRequestException('Required-on-match guides need at least one intent, path glob, or tool matcher');
+    }
+    if ((matchers?.paths ?? []).some((value) => isAbsolute(value) || value.split(/[\\/]+/).includes('..'))) {
+      throw new BadRequestException('Guide path matchers must stay relative to the project workspace');
+    }
+  }
+
+  private behaviorSignature(guide: GuideEntity): string {
+    return JSON.stringify({
+      name: guide.name,
+      description: guide.description,
+      kind: guide.kind,
+      sourceType: guide.sourceType,
+      sourcePath: guide.sourcePath,
+      loading: guide.loading,
+      matchers: guide.matchers,
+      isPublic: guide.isPublic,
+      isActive: guide.isActive,
+    });
+  }
+
+  private async recordBehaviorChange(guide: GuideEntity): Promise<void> {
+    guide.version += 1;
+    const saved = await this.guides.save(guide);
+    saved.bindings = await this.bindings.find({ where: { guideId: guide.id } });
+    await this.recordRevision(saved);
+  }
+
   private async project(id: string): Promise<ProjectEntity> {
     const project = await this.projects.findOne({ where: { id } });
     if (!project) throw new NotFoundException('Project not found');
@@ -214,7 +252,24 @@ export class GuideService {
     const existing = await this.revisions.findOne({ where: { guideId: guide.id, version: guide.version } });
     if (!existing) {
       await this.revisions.save(
-        this.revisions.create({ projectId: guide.projectId, guideId: guide.id, version: guide.version, contentHash: guide.contentHash }),
+        this.revisions.create({
+          projectId: guide.projectId,
+          guideId: guide.id,
+          version: guide.version,
+          contentHash: guide.contentHash,
+          snapshot: {
+            name: guide.name,
+            description: guide.description,
+            kind: guide.kind,
+            sourceType: guide.sourceType,
+            sourcePath: guide.sourcePath,
+            loading: guide.loading,
+            matchers: guide.matchers,
+            isPublic: guide.isPublic,
+            isActive: guide.isActive,
+            bindings: (guide.bindings ?? []).map(({ agentId, mode }) => ({ agentId, mode })),
+          },
+        }),
       );
     }
   }

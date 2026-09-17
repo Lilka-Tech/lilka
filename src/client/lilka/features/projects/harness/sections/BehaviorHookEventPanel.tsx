@@ -129,7 +129,7 @@ export function BehaviorHookEventPanel({
 
       {hook.kind === 'native' && onRestoreDefault ? (
         <div>
-          <Button type="button" variant="secondary" size="sm" disabled={disabled} onClick={onRestoreDefault}>
+          <Button type="button" variant="default" size="sm" disabled={disabled} onClick={onRestoreDefault}>
             {uiText('projects.restore.default.a1c024')}
           </Button>
         </div>

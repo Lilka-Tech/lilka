@@ -19,7 +19,7 @@ const backdropStyle: CSSProperties = {
   placeItems: 'center',
   padding: 16,
   overflow: 'auto',
-  zIndex: 75,
+  zIndex: 1200,
 };
 
 const modalStyle: CSSProperties = {

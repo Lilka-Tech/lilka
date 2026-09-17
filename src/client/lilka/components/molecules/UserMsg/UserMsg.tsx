@@ -7,8 +7,8 @@ import { MessageContent, type RenderableMessageContent } from '../MessageContent
 export interface UserMsgProps {
   /** Message body. Plain text — no markdown rendering for user messages. */
   text: RenderableMessageContent;
-  /** Two-letter author initials rendered in the right-side avatar circle. */
-  authorInitials?: string;
+  /** Author display name, surfaced on hover so shared harnesses show who sent it. No avatar/photo. */
+  authorName?: string | null;
   /** When the message was sent; shown on hover. */
   createdAt?: string | Date;
   /** Plain-text body used to seed the inline editor. */
@@ -43,9 +43,9 @@ const actionButtonStyle: React.CSSProperties = {
  * and the sent time. Editing truncates everything after this message and resends
  * the edited text (handled by the parent via onEdit).
  */
-export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN', createdAt, editableText, onEdit }: UserMsgProps) {
+export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, editableText, onEdit }: UserMsgProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
-  const initials = authorInitials.trim().slice(0, 2).toUpperCase() || 'YN';
+  const author = authorName?.trim() || null;
   const [hovered, setHovered] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
@@ -82,7 +82,8 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN', crea
 
   return (
     <article
-      aria-label={uiText('components.user.message.a2dafa')}
+      aria-label={author ? uiText('components.user.message.by.author.3f1a2b', { author }) : uiText('components.user.message.a2dafa')}
+      title={author ?? undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
@@ -143,9 +144,7 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN', crea
               textAlign: 'left',
               alignSelf: 'flex-end',
               maxWidth: '100%',
-              // Borderless, translucent highlight: keeps the message subtly set
-              // apart from the background without a hard bordered bubble.
-              background: 'color-mix(in oklab, var(--lk-fg) 8%, transparent)',
+              background: 'var(--lk-chat-user-bg)',
               borderRadius: 14,
               color: 'var(--lk-fg)',
             }}
@@ -184,24 +183,6 @@ export const UserMsg = memo(function UserMsg({ text, authorInitials = 'YN', crea
             )}
           </div>
         )}
-      </div>
-      <div
-        style={{
-          width: 26,
-          height: 26,
-          borderRadius: 999,
-          background: 'var(--lk-fg)',
-          color: 'var(--lk-bg)',
-          display: 'grid',
-          placeItems: 'center',
-          fontSize: 11,
-          fontWeight: 600,
-          flexShrink: 0,
-        }}
-        title={uiText('components.you.281007')}
-        aria-hidden="true"
-      >
-        {initials}
       </div>
     </article>
   );

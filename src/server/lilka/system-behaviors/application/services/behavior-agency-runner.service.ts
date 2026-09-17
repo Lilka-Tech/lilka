@@ -1,8 +1,9 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import type { BehaviorHookKey, HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
+import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
+import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorBindingService } from './behavior-binding.service';
 import { createHookTriggerExecutionEnvelope } from './lifecycle-hook-trigger-envelope';
 
@@ -15,7 +16,7 @@ export class BehaviorAgencyRunnerService {
     @Optional() private readonly binding?: BehaviorBindingService,
   ) {}
 
-  async run(binding: BehaviorHookBindingEntity, behaviorKey: BehaviorHookKey, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
+  async run(binding: BehaviorHookBindingEntity, behaviorKey: SystemBehaviorKey, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
     if (!this.taskExecution || !this.binding) return;
     const bound = await this.binding.resolve(behaviorKey, binding.projectId);
     if (!bound.agencyId) {

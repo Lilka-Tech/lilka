@@ -83,7 +83,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
     const useRtk = await this.resolveProjectRtkPreference(input.projectId);
-    const fingerprint = await this.buildFingerprint(agent, useRtk, input.projectId);
+    const conversationAcpOptions = await this.resolveConversationAcpOptions(input.conversationId);
+    const fingerprint = await this.buildFingerprint(agent, useRtk, input.projectId, conversationAcpOptions);
 
     const existingId = this.keyIndex.get(key);
     if (existingId) {
@@ -118,7 +119,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     this.sessions.set(warmSessionId, entry);
     this.keyIndex.set(key, warmSessionId);
 
-    entry.warmPromise = this.warmSession(entry, agent, input, useRtk).finally(() => {
+    entry.warmPromise = this.warmSession(entry, agent, input, useRtk, conversationAcpOptions).finally(() => {
       entry.warmPromise = null;
     });
 
@@ -155,8 +156,9 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
     const agent = await this.agentService.queryAgentById(scope.agentId);
     const useRtk = await this.resolveProjectRtkPreference(scope.projectId);
+    const conversationAcpOptions = await this.resolveConversationAcpOptions(scope.conversationId);
     if (
-      entry.fingerprint !== (await this.buildFingerprint(agent, useRtk, scope.projectId)) ||
+      entry.fingerprint !== (await this.buildFingerprint(agent, useRtk, scope.projectId, conversationAcpOptions)) ||
       (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)
     ) {
       await this.release(warmSessionId);
@@ -250,7 +252,13 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
-  private async warmSession(entry: WarmSessionEntry, agent: AgentEntity, input: EnsureAcpWarmSessionInput, useRtk: boolean): Promise<AcpWarmSessionSnapshot> {
+  private async warmSession(
+    entry: WarmSessionEntry,
+    agent: AgentEntity,
+    input: EnsureAcpWarmSessionInput,
+    useRtk: boolean,
+    conversationAcpOptions: Record<string, unknown> | null,
+  ): Promise<AcpWarmSessionSnapshot> {
     try {
       const [{ skills }, selection] = await Promise.all([
         this.capabilityResolver.resolve(input.agentId, input.projectId),
@@ -265,8 +273,13 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
       this.logger.info(`Warming ACP session warmSessionId="${entry.warmSessionId}" agentId="${input.agentId}" conversationId="${input.conversationId}"`);
 
+      // Per-conversation ACP options take precedence over the agent defaults, so each chat keeps
+      // its own model/effort/context/mode selections. Applied via the standard applySavedAcpOptions
+      // path by overriding the agent object we hand to openConnection for this session only.
+      const sessionAgent = conversationAcpOptions ? ({ ...agent, acpOptions: conversationAcpOptions } as AgentEntity) : agent;
+
       const connection = await this.acpStream.openConnection({
-        agent,
+        agent: sessionAgent,
         projectId: input.projectId,
         useRtk,
         // The server-owned conversation worktree is authoritative. The client still
@@ -274,7 +287,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         // project root and must never replace the isolated chat workspace.
         workspaceCwd,
         skills,
-        permittedMcps: this.resolvePermittedMcps(agent),
+        permittedMcps: this.resolvePermittedMcps(sessionAgent),
         acpCommand: provider.command,
         acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
         acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
@@ -313,7 +326,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return `${input.projectId}:${input.conversationId}:${input.agentId}`;
   }
 
-  private async buildFingerprint(agent: AgentEntity, useRtk = false, projectId?: UUID): Promise<string> {
+  private async buildFingerprint(
+    agent: AgentEntity,
+    useRtk = false,
+    projectId?: UUID,
+    conversationAcpOptions?: Record<string, unknown> | null,
+  ): Promise<string> {
     const provider = this.resolvePrimaryProvider(agent);
     const pluginDigests = await this.resolvePluginDigests(agent);
     const customToolConfiguration = await this.resolveCustomToolConfiguration(agent);
@@ -331,7 +349,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
             }))
             .sort((a, b) => a.id.localeCompare(b.id)),
           provider: provider ? { id: provider.id, command: provider.command, args: provider.args, envData: provider.envData } : null,
-          acpOptions: agent.acpOptions ?? {},
+          acpOptions: conversationAcpOptions ?? agent.acpOptions ?? {},
           pluginDigests,
           customToolConfiguration,
           useRtk,
@@ -428,6 +446,28 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       return (await projects.findById(projectId))?.useRtk ?? false;
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * Reads the per-conversation ACP option selections. These take precedence over the agent's
+   * defaults so each chat keeps its own model/effort/context/mode choices. Returns null when the
+   * conversation has none, letting callers fall back to the agent defaults.
+   */
+  private async resolveConversationAcpOptions(conversationId: UUID): Promise<Record<string, unknown> | null> {
+    if (!this.moduleRef) return null;
+    try {
+      const { DataSource } = await import('typeorm');
+      const dataSource = this.moduleRef.get(DataSource, { strict: false });
+      const rows = (await dataSource.query('SELECT acpOptions FROM conversation_entity WHERE id = ? LIMIT 1', [conversationId])) as Array<{
+        acpOptions: string | null;
+      }>;
+      const raw = rows[0]?.acpOptions;
+      if (!raw) return null;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0 ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
     }
   }
 

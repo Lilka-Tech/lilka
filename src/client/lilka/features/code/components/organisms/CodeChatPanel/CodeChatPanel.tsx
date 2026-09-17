@@ -545,6 +545,7 @@ export function CodeChatPanel({
             acpDiscovery={draftAcpWarm.discovery}
             acpWarmStatus={draftAcpWarm.status}
             acpWarmSessionId={draftAcpWarm.warmSessionId}
+            acpConversationId={draftConversationId}
             onAcpRefresh={draftAcpWarm.refresh}
             onAcpDiscoveryUpdate={draftAcpWarm.patchDiscovery}
           />
@@ -749,6 +750,7 @@ function ActiveAgentChat({
         }
         acpWarmStatus={isGenerating ? 'busy' : acpWarm.status}
         acpWarmSessionId={acpWarm.warmSessionId}
+        acpConversationId={conversationId}
         onAcpRefresh={acpWarm.refresh}
         onAcpDiscoveryUpdate={acpWarm.patchDiscovery}
       />
