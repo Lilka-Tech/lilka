@@ -69,5 +69,7 @@ export abstract class AiContract {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
     };
+    /** Execution trace for cognitive-runtime shadow telemetry. */
+    traceId?: string;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
 }

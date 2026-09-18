@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CognitiveRuntimeModule } from '@/server/lilka/cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
@@ -115,6 +116,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,
+    CognitiveRuntimeModule,
     TaskCommentsModule,
     WorktreesModule,
   ],

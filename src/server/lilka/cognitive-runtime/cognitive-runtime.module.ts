@@ -7,7 +7,9 @@ import { DecisionModelRegistryService } from './application/services/decision-mo
 import { DecisionTelemetryService } from './application/services/decision-telemetry.service';
 import { DecisionModelEntity } from './domain/entities/decision-model.entity';
 import { DecisionCandidateBuilderService } from './domain/services/decision-candidate-builder.service';
+import { DecisionMaterializationService } from './domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from './domain/services/decision-orchestrator.service';
+import { DecisionValidationService } from './domain/services/decision-validation.service';
 import { RuntimeStateBuilderService } from './domain/services/runtime-state-builder.service';
 import { FakeDecisionModelAdapter } from './outbound/adapters/fake-decision-model.adapter';
 import { JevDecisionModelAdapter } from './outbound/adapters/jev-decision-model.adapter';
@@ -21,6 +23,8 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     DecisionModelsSeed,
     RuntimeStateBuilderService,
     DecisionCandidateBuilderService,
+    DecisionValidationService,
+    DecisionMaterializationService,
     DecisionOrchestratorService,
     DecisionModelRegistryService,
     DecisionTelemetryService,
@@ -28,6 +32,13 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     JevDecisionModelAdapter,
     CognitiveRuntimeTurnCoordinator,
   ],
-  exports: [DecisionOrchestratorService, CognitiveRuntimeTurnCoordinator, DecisionModelRegistryService, DecisionModelsSeed],
+  exports: [
+    DecisionOrchestratorService,
+    DecisionValidationService,
+    DecisionMaterializationService,
+    CognitiveRuntimeTurnCoordinator,
+    DecisionModelRegistryService,
+    DecisionModelsSeed,
+  ],
 })
 export class CognitiveRuntimeModule {}
