@@ -114,7 +114,7 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 | -------------- | ----- | ----- | ------ |
 | ROLE-01 | P1: Gerenciar papéis | Execute | In progress (T3) |
 | ROLE-02 | P1: Gerenciar papéis | Design | Pending |
-| ROLE-03 | P1: Gerenciar papéis | Design | Pending |
+| ROLE-03 | P1: Gerenciar papéis | Execute | Done (T4) |
 | ROLE-04 | P1: Gerenciar papéis | Design | Pending |
 | ROLE-05 | P1: Fronteira de permissão | Execute | Done (T1) |
 | ROLE-06 | P1: Fronteira de permissão | Execute | Done (T1) |

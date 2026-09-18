@@ -138,7 +138,7 @@ T7 → T8
 
 ---
 
-### T4: Owner joins as manager on project creation
+### T4: Owner joins as manager on project creation ✅ Done
 
 **What**: Ensure `createWithOwnerMember` assigns the owner member row `role='manager'`.
 **Where**: `src/server/api/projects/domain/use-cases/create-project.use-case.ts` and the repository adapter (modify)
@@ -151,10 +151,12 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] Owner member row is created with `manager`
-- [ ] Unit test asserts owner role is `manager` on create
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥1 new test passes (no silent deletions)
+- [x] Owner member row is created with `manager`
+- [x] Unit test asserts owner role is `manager` on create
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥1 new test passes (no silent deletions)
+
+**Note**: The owner-row value migrated `owner`→`manager` in the adapter during T3 (compilation). T4 adds the behavioral assertion: new `test/unit/server/api/projects/outbound/adapters/typeorm-project.repository.test.ts` asserts the constructed owner member equals `{ projectId, userId, role: 'manager' }`. Two pre-existing tests under `test/unit/server/marketplace/projects` that exercise the same api/projects source were migrated to the new vocabulary (owner-row assertion `owner`→`manager`; the removed `viewer` sync guard test replaced with a `non_manager`-can-sync test per AD-001) to keep the suite green.
 
 **Tests**: unit
 **Gate**: quick

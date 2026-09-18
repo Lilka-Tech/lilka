@@ -21,8 +21,8 @@ describe('TypeOrmProjectRepository', () => {
 
       expect(projectRepository.create).toHaveBeenCalledWith({ name: 'Shared workspace' });
       expect(projectRepository.save).toHaveBeenCalledWith({ name: 'Shared workspace', entity: 'project' });
-      expect(memberRepository.create).toHaveBeenCalledWith({ projectId: 'project-1', userId: 'owner-1', role: 'owner' });
-      expect(memberRepository.save).toHaveBeenCalledWith({ projectId: 'project-1', userId: 'owner-1', role: 'owner', entity: 'member' });
+      expect(memberRepository.create).toHaveBeenCalledWith({ projectId: 'project-1', userId: 'owner-1', role: 'manager' });
+      expect(memberRepository.save).toHaveBeenCalledWith({ projectId: 'project-1', userId: 'owner-1', role: 'manager', entity: 'member' });
       return result;
     });
     const projectRepo = {

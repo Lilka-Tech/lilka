@@ -109,13 +109,20 @@ describe('Project membership use-cases', () => {
     await expect(useCase.execute('user-2', { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT })).rejects.toThrow(NotFoundException);
   });
 
-  it('blocks viewers from changing a project snapshot', async () => {
+  it('allows non_manager members to change a project snapshot', async () => {
+    const project = { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT };
     const repository = {
-      findById: async () => ({ id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT }),
-      findMember: async () => ({ projectId: 'project-1', userId: 'viewer-1', role: 'viewer' }),
+      findById: async () => project,
+      findMember: async () => ({ projectId: 'project-1', userId: 'member-1', role: 'non_manager' }),
+      updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: typeof EMPTY_PROJECT_SNAPSHOT) => ({
+        ...project,
+        version: expectedVersion + 1,
+        snapshot,
+      }),
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
-    await expect(useCase.execute('viewer-1', { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT })).rejects.toThrow(ForbiddenException);
+    const result = await useCase.execute('member-1', { id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT });
+    expect(result).toEqual({ status: 'ok', version: 2, snapshot: EMPTY_PROJECT_SNAPSHOT });
   });
 
   it('returns a conflict when a member syncs with a stale version', async () => {
