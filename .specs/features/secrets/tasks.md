@@ -228,10 +228,10 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] Cache entity + table created via idempotent seed
-- [ ] Unit test asserts seed idempotency + table presence
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/secrets`
-- [ ] Test count: ≥2 tests pass (no silent deletions)
+- [x] Cache entity + table created via idempotent seed
+- [x] Unit test asserts seed idempotency + table presence
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/secrets`
+- [x] Test count: ≥2 tests pass (no silent deletions) — 2 tests pass
 
 **Tests**: unit
 **Gate**: full

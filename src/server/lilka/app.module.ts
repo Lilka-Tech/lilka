@@ -50,6 +50,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
+import { SecretsModule } from './secrets/secrets.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { SystemBehaviorsModule } from './system-behaviors/system-behaviors.module';
@@ -132,6 +133,7 @@ const DomainModules = [
   ProvidersModule,
   RecordingsModule,
   SchedulerModule,
+  SecretsModule,
   SkillsModule,
   StepsModule,
   SystemBehaviorsModule,
