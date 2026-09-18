@@ -137,14 +137,14 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 | SEC-08 | P1: Uso em runtime | T9 | Done |
 | SEC-09 | P1: Uso em runtime | T9 | Done |
 | SEC-10 | P2: Gating/downgrade | T1, T2 | Done |
-| SEC-11 | P2: Gating/downgrade | T2, T4 (no delete on downgrade) | In Progress |
+| SEC-11 | P2: Gating/downgrade | T2, T4 (no delete on downgrade) | Done |
 | SEC-12 | P2: Verificação de vínculo | T9 | Done |
 | SEC-13 | P2: Verificação de vínculo | T9 | Done |
 | SEC-14 | Edge: vault indisponível | T4 | Done |
 | SEC-15 | Edge: keychain indisponível | T8 | Done |
 | SEC-16 | Edge: rebaixamento | T9 | Done |
 
-**Coverage:** 16 total, 14 done (SEC-01,02,03,04,05,07,08,09,10,12,13,14,15,16), 1 in progress (SEC-11: data preserved on downgrade; cloud read still entitlement-gated — spec-precision note), 1 pending (SEC-06: runtime log/export redaction, out of T1–T9 task scope)
+**Coverage:** 16 total, 15 done (SEC-01,02,03,04,05,07,08,09,10,11,12,13,14,15,16), 1 pending (SEC-06: runtime log/export redaction, out of T1–T9 task scope). SEC-11: read (list/reveal) authorizes by role only, write (create/revoke) requires the `project_secrets` entitlement, so downgrade keeps secrets read-only (AD-011).
 
 **Spike:** SEC-SPIKE-01 — compartilhamento de projeto Pro sem repositório git, via repositório remoto hospedado no Lilka Cloud (registrado em STATE AD-004; investigação futura, não bloqueia o MVP).
 
