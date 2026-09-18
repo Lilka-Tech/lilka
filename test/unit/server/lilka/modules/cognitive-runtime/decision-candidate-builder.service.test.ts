@@ -1,0 +1,125 @@
+import { describe, expect, test } from 'bun:test';
+import { DecisionCandidateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/decision-candidate-builder.service';
+import {
+  DECISION_DOMAIN_KNOWLEDGE_GATE,
+  DECISION_DOMAIN_MEMORY_ROUTING,
+  DECISION_DOMAIN_SUBAGENT_ROUTING,
+  DECISION_DOMAIN_TOOL_ARGS_CLOSED,
+  DECISION_DOMAIN_TOOL_ROUTING,
+  DECISION_DOMAIN_WORKFLOW_TRANSITION,
+  MEMORY_ACTION_IGNORE,
+  ROUTING_ACTION_DELEGATE,
+  ROUTING_ACTION_DONE,
+  ROUTING_ACTION_INVOKE_TOOL,
+  ROUTING_ACTION_SYSTEM_2,
+  type RuntimeStateSnapshot,
+} from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
+
+const baseState = (): RuntimeStateSnapshot => ({
+  stateVersion: 'state-v1',
+  goal: 'read auth service',
+  availableTools: [
+    { name: 'read_file', description: 'Read a file' },
+    { name: 'grep', description: 'Search code' },
+  ],
+  permissions: { toolUseMode: 'direct', toolPermissionCount: 2 },
+});
+
+describe('DecisionCandidateBuilderService', () => {
+  const builder = new DecisionCandidateBuilderService();
+
+  test('builds tool routing space from authorized tools only', () => {
+    const space = builder.buildToolRoutingSpace(baseState());
+    const routing = space.questions.find((item) => item.id === 'routing_action');
+    const tools = space.questions.find((item) => item.id === 'tool_choice');
+
+    expect(routing?.options.map((item) => item.id)).toEqual([
+      ROUTING_ACTION_INVOKE_TOOL,
+      ROUTING_ACTION_DELEGATE,
+      ROUTING_ACTION_SYSTEM_2,
+      ROUTING_ACTION_DONE,
+    ]);
+    expect(tools?.options.map((item) => item.id)).toEqual(['tool:read_file', 'tool:grep']);
+    expect(space.candidateSetVersion).toMatch(/^[a-f0-9]{16}$/);
+  });
+
+  test('closed args space includes only enum parameters', () => {
+    const space = builder.buildClosedArgsSpace(
+      {
+        ...baseState(),
+        toolArgumentSchemas: {
+          grep: {
+            type: 'object',
+            properties: {
+              directory: { type: 'string', enum: ['src', 'test'] },
+              query: { type: 'string' },
+            },
+          },
+        },
+      },
+      'grep',
+    );
+
+    expect(space.domain).toBe(DECISION_DOMAIN_TOOL_ARGS_CLOSED);
+    expect(space.questions.map((item) => item.id)).toEqual(['arg:directory']);
+    expect(space.questions[0]?.options.some((item) => item.id === 'value:src')).toBe(true);
+  });
+
+  test('subagent routing uses only available agents', () => {
+    const space = builder.build(DECISION_DOMAIN_SUBAGENT_ROUTING, {
+      ...baseState(),
+      availableAgents: [{ agentId: 'sub-1' as never, name: 'Reviewer' }],
+    });
+    const choice = space.questions.find((item) => item.id === 'subagent_choice');
+    expect(choice?.options.map((item) => item.id)).toEqual(['agent:sub-1', ROUTING_ACTION_SYSTEM_2]);
+  });
+
+  test('subagent routing with no agents offers SYSTEM_2 only', () => {
+    const space = builder.buildSubagentRoutingSpace(baseState());
+    const choice = space.questions.find((item) => item.id === 'subagent_choice');
+    expect(choice?.options.map((item) => item.id)).toEqual([ROUTING_ACTION_SYSTEM_2]);
+  });
+
+  test('memory routing excludes unauthorized scopes', () => {
+    const space = builder.build(DECISION_DOMAIN_MEMORY_ROUTING, {
+      ...baseState(),
+      memoryCandidates: [
+        { scope: 'PROJECT', authorized: true },
+        { scope: 'USER', authorized: false },
+      ],
+    });
+    const scope = space.questions.find((item) => item.id === 'memory_scope');
+    expect(scope?.options.map((item) => item.id)).toEqual(['scope:PROJECT', ROUTING_ACTION_SYSTEM_2]);
+  });
+
+  test('knowledge gate lists chunk candidates', () => {
+    const space = builder.build(DECISION_DOMAIN_KNOWLEDGE_GATE, {
+      ...baseState(),
+      knowledgeCandidates: [
+        { chunkId: 'c1' as never, score: 0.9, sourceTitle: 'Doc A' },
+        { chunkId: 'c2' as never, score: 0.8, sourceTitle: 'Doc B' },
+      ],
+    });
+    const gate = space.questions[0];
+    expect(gate?.options.map((item) => item.id)).toEqual(['chunk:c1', 'chunk:c2', MEMORY_ACTION_IGNORE, ROUTING_ACTION_SYSTEM_2]);
+  });
+
+  test('knowledge gate with zero chunks offers escalation only', () => {
+    const space = builder.buildKnowledgeGateSpace(baseState());
+    expect(space.questions[0]?.options.map((item) => item.id)).toEqual([ROUTING_ACTION_SYSTEM_2]);
+  });
+
+  test('workflow transition maps allowed next steps', () => {
+    const space = builder.build(DECISION_DOMAIN_WORKFLOW_TRANSITION, {
+      ...baseState(),
+      workflowTransitions: [
+        { kind: 'CONTINUE', targetStepId: 'step-b', label: 'Go to B' },
+        { kind: 'CONTINUE', targetStepId: 'step-c', label: 'Go to C' },
+      ],
+    });
+    const transition = space.questions[0];
+    expect(transition?.options.some((item) => item.id === 'step:step-b')).toBe(true);
+    expect(transition?.options.some((item) => item.id === 'step:step-c')).toBe(true);
+    expect(transition?.options.some((item) => item.id === ROUTING_ACTION_SYSTEM_2)).toBe(true);
+  });
+});
