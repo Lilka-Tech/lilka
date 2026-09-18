@@ -135,9 +135,9 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Campos do design (id, tenantId, projectId, path, objectKey, checksum, size, version, state, timestamps)
-- [ ] `@Unique(['projectId','path'])`
-- [ ] `bun run typecheck` sem erros
+- [x] Campos do design (id, tenantId, projectId, path, objectKey, checksum, size, version, state, timestamps)
+- [x] `@Unique(['projectId','path'])`
+- [x] `bun run typecheck` sem erros
 
 **Tests**: none
 **Gate**: build
