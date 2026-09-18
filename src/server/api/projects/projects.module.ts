@@ -6,6 +6,7 @@ import { ProjectEntity } from './domain/entities/project.entity';
 import { ProjectInviteEntity } from './domain/entities/project-invite.entity';
 import { ProjectMemberEntity } from './domain/entities/project-member.entity';
 import { ProjectRepository } from './domain/repositories/project.repository';
+import { ProjectMembershipService } from './domain/services/project-membership.service';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { CreateProjectInviteUseCase } from './domain/use-cases/create-project-invite.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
@@ -31,6 +32,7 @@ import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.re
   providers: [
     ProjectRouter,
     { provide: ProjectRepository, useClass: TypeOrmProjectRepository },
+    ProjectMembershipService,
     CreateProjectUseCase,
     CreateProjectInviteUseCase,
     RevokeProjectInviteUseCase,

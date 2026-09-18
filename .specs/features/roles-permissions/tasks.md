@@ -90,7 +90,7 @@ T7 → T8
 
 ---
 
-### T2: Create ProjectMembershipService
+### T2: Create ProjectMembershipService ✅ Done
 
 **What**: Service that resolves a user's project role and enforces a permission (fail-closed).
 **Where**: `src/server/api/projects/domain/services/project-membership.service.ts`
@@ -103,11 +103,11 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] `resolveRole` returns role or null; `require` throws `ForbiddenException` when denied
-- [ ] Fail-closed when membership unresolved (ROLE-13)
-- [ ] Unit tests cover allow, deny, and unresolved-membership branches
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥5 tests pass (no silent deletions)
+- [x] `resolveRole` returns role or null; `require` throws `ForbiddenException` when denied
+- [x] Fail-closed when membership unresolved (ROLE-13)
+- [x] Unit tests cover allow, deny, and unresolved-membership branches
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥5 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick

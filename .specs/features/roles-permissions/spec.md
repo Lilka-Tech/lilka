@@ -120,11 +120,11 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 | ROLE-06 | P1: Fronteira de permissão | Execute | Done (T1) |
 | ROLE-07 | P1: Fronteira de permissão | Execute | Done (T1) |
 | ROLE-08 | P1: Fronteira de permissão | Execute | Done (T1) |
-| ROLE-09 | P1: Enforcement na requisição | Design | Pending |
-| ROLE-10 | P1: Enforcement na requisição | Design | Pending |
-| ROLE-11 | P2: Enforcement local | Design | Pending |
-| ROLE-12 | P2: Enforcement local | Design | Pending |
-| ROLE-13 | Edge: fail-closed | Design | Pending |
+| ROLE-09 | P1: Enforcement na requisição | Execute | Done (T2) |
+| ROLE-10 | P1: Enforcement na requisição | Execute | Done (T2) |
+| ROLE-11 | P2: Enforcement local | Execute | Done (T2) |
+| ROLE-12 | P2: Enforcement local | Execute | Done (T2) |
+| ROLE-13 | Edge: fail-closed | Execute | Done (T2) |
 | ROLE-14 | Edge: último Manager | Design | Pending |
 | ROLE-15 | Edge: remoção de membro | Design | Pending |
 
