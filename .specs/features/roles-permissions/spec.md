@@ -122,13 +122,13 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 | ROLE-08 | P1: Fronteira de permissão | Execute | Done (T1) |
 | ROLE-09 | P1: Enforcement na requisição | Execute | Done (T2) |
 | ROLE-10 | P1: Enforcement na requisição | Execute | Done (T2) |
-| ROLE-11 | P2: Enforcement local | Execute | Done (T2) |
-| ROLE-12 | P2: Enforcement local | Execute | Done (T2) |
+| ROLE-11 | P2: Enforcement local | Execute | Deferred (secrets/desktop) |
+| ROLE-12 | P2: Enforcement local | Execute | Deferred (secrets/desktop) |
 | ROLE-13 | Edge: fail-closed | Execute | Done (T2) |
 | ROLE-14 | Edge: último Manager | Execute | Done (T5) |
 | ROLE-15 | Edge: remoção de membro | Execute | Done (T5) |
 
-**Coverage:** 15 total, 15 mapped to tasks, 0 unmapped ✅
+**Coverage:** 15 total, 13 verified in this feature, 2 deferred (ROLE-11, ROLE-12 — local/desktop enforcement is delivered by the secrets feature via link verification + local gating (SEC-08/09/12/13/16) plus desktop work; see design.md "local `lilka/projects` has no role/auth layer" risk row, out of scope here).
 
 ---
 
