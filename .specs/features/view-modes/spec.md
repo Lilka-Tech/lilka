@@ -98,7 +98,7 @@ Perfis diferentes querem ver o projeto de formas diferentes: dev quer todos os a
 | VIEW-01 | P1: Filtrar por tipo | Design | Pending |
 | VIEW-02 | P1: Filtrar por tipo | Design | Pending |
 | VIEW-03 | P1: Filtrar por tipo | Design | Pending |
-| VIEW-04 | P1: Filtrar por tipo | Design | Pending |
+| VIEW-04 | P1: Filtrar por tipo | T3 | Done |
 | VIEW-05 | P1: Presets | Design | Pending |
 | VIEW-06 | P1: Presets | Design | Pending |
 | VIEW-07 | P1: Presets | Design | Pending |
@@ -108,7 +108,7 @@ Perfis diferentes querem ver o projeto de formas diferentes: dev quer todos os a
 | VIEW-11 | Edge: pasta vazia | Design | Pending |
 | VIEW-12 | Edge: sem extensão | T1 | Done |
 
-**Coverage:** 12 total, 1 mapped to tasks (VIEW-12 done in T1), 11 pending ⚠️
+**Coverage:** 12 total, 2 mapped to tasks (VIEW-04 in T3, VIEW-12 in T1), 10 pending ⚠️
 
 ---
 

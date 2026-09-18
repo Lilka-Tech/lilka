@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { AuthorIdentityMigrationSeed } from './author-identity-migration.seed';
 import { ContextWindowCapMigrationSeed } from './context-window-cap-migration.seed';
+import { FileViewPreferenceMigrationSeed } from './file-view-preference-migration.seed';
 import { InterfaceLanguageMigrationSeed } from './interface-language-migration.seed';
 import { TranscriptionSettingsMigrationSeed } from './transcription-settings-migration.seed';
 import { UserSettingsRecoveryMigrationSeed } from './user-settings-recovery-migration.seed';
@@ -17,6 +18,7 @@ export class UserSettingsSchemaMigrationSeed implements OnModuleInit {
     private readonly transcriptionSettingsMigration: TranscriptionSettingsMigrationSeed,
     private readonly authorIdentityMigration: AuthorIdentityMigrationSeed,
     private readonly interfaceLanguageMigration: InterfaceLanguageMigrationSeed,
+    private readonly fileViewPreferenceMigration: FileViewPreferenceMigrationSeed,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -25,5 +27,6 @@ export class UserSettingsSchemaMigrationSeed implements OnModuleInit {
     await this.transcriptionSettingsMigration.run();
     await this.authorIdentityMigration.run();
     await this.interfaceLanguageMigration.run();
+    await this.fileViewPreferenceMigration.run();
   }
 }

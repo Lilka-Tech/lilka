@@ -14,6 +14,7 @@ import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settin
 import { UserSettingsRouter } from './inbound/routers/user-settings.router';
 import { AuthorIdentityMigrationSeed } from './outbound/seed/author-identity-migration.seed';
 import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
+import { FileViewPreferenceMigrationSeed } from './outbound/seed/file-view-preference-migration.seed';
 import { IdentityLinkMigrationSeed } from './outbound/seed/identity-link-migration.seed';
 import { InterfaceLanguageMigrationSeed } from './outbound/seed/interface-language-migration.seed';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
@@ -35,6 +36,7 @@ import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-s
     AuthorIdentityMigrationSeed,
     IdentityLinkMigrationSeed,
     InterfaceLanguageMigrationSeed,
+    FileViewPreferenceMigrationSeed,
     GetOrCreateDefaultUserSettingsUseCase,
     GetUserSettingsByIdUseCase,
     UpdateUserSettingsUseCase,

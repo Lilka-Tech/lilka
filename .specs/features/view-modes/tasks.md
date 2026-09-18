@@ -117,11 +117,11 @@ T1 → T4
 - Skill: NONE
 
 **Done when**:
-- [ ] Update + response schemas include the fields; mapper defaults applied
-- [ ] Migration seed idempotently adds columns; registered in schema-migration seed
-- [ ] Unit test asserts seed idempotency + persistence roundtrip via update use-case
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/user-settings`
-- [ ] Test count: ≥2 tests pass (no silent deletions)
+- [x] Update + response schemas include the fields; mapper defaults applied
+- [x] Migration seed idempotently adds columns; registered in schema-migration seed
+- [x] Unit test asserts seed idempotency + persistence roundtrip via update use-case
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/user-settings`
+- [x] Test count: ≥2 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: full

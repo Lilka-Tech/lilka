@@ -22,6 +22,11 @@ export const UpdateUserSettingsSchema = z.object({
   transcriptionLanguage: z.string().trim().min(2).max(35).nullable().optional(),
   localDisplayName: z.string().trim().min(1).max(80).nullable().optional(),
   interfaceLanguage: z.enum(['en', 'pt', 'es']).optional(),
+  fileViewPreset: z.enum(['ide', 'finder', 'doc']).optional(),
+  fileViewTypes: z
+    .array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other']))
+    .nullable()
+    .optional(),
 });
 
 export const SyncActiveAccountSchema = z.object({
@@ -67,6 +72,8 @@ export const UserSettingsResponseSchema = z.object({
   contextWindowCapTokens: z.number().int().positive().nullable(),
   transcriptionWhisperModel: z.enum(['tiny', 'base', 'small', 'medium', 'large', 'large-v2', 'large-v3']),
   transcriptionLanguage: z.string().nullable(),
+  fileViewPreset: z.enum(['ide', 'finder', 'doc']),
+  fileViewTypes: z.array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other'])).nullable(),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -126,6 +133,8 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     contextWindowCapTokens: entity.contextWindowCapTokens ?? null,
     transcriptionWhisperModel: (entity.transcriptionWhisperModel || 'base') as UserSettingsResponse['transcriptionWhisperModel'],
     transcriptionLanguage: entity.transcriptionLanguage?.trim() || null,
+    fileViewPreset: (entity.fileViewPreset || 'finder') as UserSettingsResponse['fileViewPreset'],
+    fileViewTypes: entity.fileViewTypes ?? null,
   };
 }
 
