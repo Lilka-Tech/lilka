@@ -3,6 +3,7 @@ import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CurrentTenantContract } from '@/server/api/tenancy/domain/contracts/current-tenant.contract';
 import { CurrentApiUserContract } from '@/server/api/users/domain/contracts/current-api-user.contract';
 import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
+import { ProjectMembershipService } from '../../domain/services/project-membership.service';
 import { CreateProjectUseCase } from '../../domain/use-cases/create-project.use-case';
 import { CreateProjectInviteUseCase } from '../../domain/use-cases/create-project-invite.use-case';
 import { DeleteProjectUseCase } from '../../domain/use-cases/delete-project.use-case';
@@ -65,6 +66,7 @@ export class ProjectRouter {
     private readonly rotateProjectInviteUseCase: RotateProjectInviteUseCase,
     private readonly currentApiUser: CurrentApiUserContract,
     private readonly currentTenant: CurrentTenantContract,
+    private readonly membership: ProjectMembershipService,
   ) {}
 
   @Mutation({ input: CreateProjectInputSchema, output: ProjectOutputSchema })
@@ -110,6 +112,7 @@ export class ProjectRouter {
   @Mutation({ input: ProjectIdInputSchema, output: CreatedProjectInviteOutputSchema })
   async createProjectInvite(@Ctx() ctx: MarketplaceContextData, @Input() projectId: ProjectIdInput) {
     const userId = await this.currentApiUser.requireUserId(ctx);
+    await this.membership.require(userId, projectId, 'members:manage');
     const { invite, token } = await this.createProjectInviteUseCase.execute(userId, projectId);
     return { ...toProjectInviteOutput(invite), token };
   }
@@ -124,6 +127,7 @@ export class ProjectRouter {
   @Mutation({ input: RevokeProjectInviteInputSchema, output: MutationSuccessResponseSchema })
   async revokeProjectInvite(@Ctx() ctx: MarketplaceContextData, @Input() input: RevokeProjectInviteInput) {
     const userId = await this.currentApiUser.requireUserId(ctx);
+    await this.membership.require(userId, input.projectId, 'members:manage');
     await this.revokeProjectInviteUseCase.execute(userId, input.projectId, input.inviteId);
     return toMutationSuccessOutput();
   }
@@ -131,6 +135,7 @@ export class ProjectRouter {
   @Mutation({ input: RotateProjectInviteInputSchema, output: CreatedProjectInviteOutputSchema })
   async rotateProjectInvite(@Ctx() ctx: MarketplaceContextData, @Input() input: RotateProjectInviteInput) {
     const userId = await this.currentApiUser.requireUserId(ctx);
+    await this.membership.require(userId, input.projectId, 'members:manage');
     const { invite, token } = await this.rotateProjectInviteUseCase.execute(userId, input.projectId, input.inviteId);
     return { ...toProjectInviteOutput(invite), token };
   }
@@ -152,6 +157,7 @@ export class ProjectRouter {
   @Mutation({ input: ManageProjectMemberInputSchema, output: MutationSuccessResponseSchema })
   async setProjectMemberRole(@Ctx() ctx: MarketplaceContextData, @Input() input: ManageProjectMemberInput) {
     const userId = await this.currentApiUser.requireUserId(ctx);
+    await this.membership.require(userId, input.projectId, 'members:manage');
     await this.manageProjectMemberUseCase.setRole(userId, input.projectId, input.userId, input.role);
     return toMutationSuccessOutput();
   }
@@ -159,6 +165,7 @@ export class ProjectRouter {
   @Mutation({ input: RemoveProjectMemberInputSchema, output: MutationSuccessResponseSchema })
   async removeProjectMember(@Ctx() ctx: MarketplaceContextData, @Input() input: RemoveProjectMemberInput) {
     const userId = await this.currentApiUser.requireUserId(ctx);
+    await this.membership.require(userId, input.projectId, 'members:manage');
     await this.manageProjectMemberUseCase.remove(userId, input.projectId, input.userId);
     return toMutationSuccessOutput();
   }

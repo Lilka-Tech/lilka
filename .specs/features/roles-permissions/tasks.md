@@ -191,7 +191,7 @@ T7 → T8
 
 ---
 
-### T6: Gate ProjectRouter mutations by manager role
+### T6: Gate ProjectRouter mutations by manager role ✅ Done
 
 **What**: Add `membership.require(...)` at the top of member/invite procedures and update the role input zod schema to `ProjectRole`.
 **Where**: `src/server/api/projects/inbound/routers/project.router.ts` (modify) + router test
@@ -204,11 +204,13 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] Each mutating procedure calls `membership.require` (or `currentTenant.require`) first
-- [ ] Role input schema uses `ProjectRole`
-- [ ] Router test asserts denied path for Non-Manager
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥2 tests pass (no silent deletions)
+- [x] Each mutating procedure calls `membership.require` (or `currentTenant.require`) first
+- [x] Role input schema uses `ProjectRole`
+- [x] Router test asserts denied path for Non-Manager
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥2 tests pass (no silent deletions)
+
+**Note**: `membership.require(userId, projectId, 'members:manage')` gates `createProjectInvite`, `revokeProjectInvite`, `rotateProjectInvite`, `setProjectMemberRole`, `removeProjectMember`. `ManageProjectMemberInputSchema.role` migrated to `z.enum(['manager','non_manager'])`. Router injects `ProjectMembershipService` (registered in T2).
 
 **Tests**: unit
 **Gate**: full
