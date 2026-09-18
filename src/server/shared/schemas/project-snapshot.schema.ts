@@ -3,6 +3,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -289,6 +290,12 @@ export const AgentSnapshotSchema = z.preprocess(
       toolPermissionRefs: BoundedRefsSchema.default([]),
       mcpRefs: BoundedRefsSchema.default([]),
       skillRefs: BoundedRefsSchema.default([]),
+      // decisionModelRef points at a global decision-model catalog row, portable as
+      // `decision-model:<backendKind>` (see resolveDecisionModelRef in apply-project-snapshot).
+      // Absent on pre-System-1 snapshots; import never assigns a decision backend by default.
+      decisionModelRef: RefSchema.nullable().optional().default(null),
+      decisionMode: z.enum(DecisionMode).optional().default(DecisionMode.NONE),
+      decisionPolicy: BoundedUnknownObjectSchema.nullable().optional().default(null),
     })
     .strict(),
 );

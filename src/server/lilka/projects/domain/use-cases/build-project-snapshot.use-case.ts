@@ -1,10 +1,11 @@
 import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import type { Repository } from 'typeorm';
+import { In, type Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -86,6 +87,7 @@ export class BuildProjectSnapshotUseCase {
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHooks?: Repository<BehaviorHookBindingEntity>,
     @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
     @Optional() private readonly guides?: GuideService,
+    @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -155,6 +157,13 @@ export class BuildProjectSnapshotUseCase {
     const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
     const mcpRefs = await this.portableRefs(projectId, 'mcp', [...mcpsById.values()]);
     const skillRefs = await this.portableRefs(projectId, 'skill', [...skillsById.values()]);
+    // DecisionModelEntity (System 1 / cognitive runtime) is a global catalog row, not
+    // project-scoped, so it is not registered through HarnessRefResolverService like
+    // agents/models/etc. Represent it portably as `decision-model:<backendKind>` instead,
+    // which import resolves back to a local row by backendKind (see apply-project-snapshot).
+    const decisionModelIds = unique(agents.flatMap((agent) => (agent.decisionModelId ? [agent.decisionModelId] : [])));
+    const decisionModelsById = this.decisionModels && decisionModelIds.length ? await this.decisionModels.find({ where: { id: In(decisionModelIds) } }) : [];
+    const decisionModelRefById = new Map(decisionModelsById.map((model) => [model.id, `decision-model:${model.backendKind}`]));
     const agentRefs = new Map<string, string>();
     const serializedAgents = await Promise.all(
       agents.map(async (agent) => {
@@ -193,6 +202,9 @@ export class BuildProjectSnapshotUseCase {
           skillRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.skillId && skillsById.has(permission.skillId) ? [skillRefs.get(permission.skillId)!] : [],
           ),
+          decisionModelRef: agent.decisionModelId ? (decisionModelRefById.get(agent.decisionModelId) ?? null) : null,
+          decisionMode: agent.decisionMode,
+          decisionPolicy: agent.decisionPolicy ?? null,
         };
       }),
     );

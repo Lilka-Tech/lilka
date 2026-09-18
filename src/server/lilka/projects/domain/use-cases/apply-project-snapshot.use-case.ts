@@ -8,6 +8,7 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -101,6 +102,7 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
     @Optional() private readonly guides?: GuideService,
     @Optional() private readonly skillMutations?: SkillMutationService,
+    @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
   ) {}
 
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
@@ -325,6 +327,18 @@ export class ApplyProjectSnapshotUseCase {
         remoteRef: item.ref,
       });
     }
+    // DecisionModelEntity (System 1) is a global catalog row keyed by backendKind, not a
+    // project-scoped harness resource, so it is resolved by backendKind rather than through
+    // HarnessRefResolverService. A backendKind with no local row (e.g. importing onto an
+    // environment that never seeded it) never assigns a decision model — it just stays null.
+    const localDecisionModels = this.decisionModels ? await this.decisionModels.find() : [];
+    const localDecisionModelIdByBackendKind = new Map(localDecisionModels.map((model) => [model.backendKind, model.id]));
+    const resolveDecisionModelRef = (ref: string | null | undefined): UUID | null => {
+      if (!ref) return null;
+      const [kind, backendKind] = ref.split(':', 2);
+      if (kind !== 'decision-model' || !backendKind) return null;
+      return (localDecisionModelIdByBackendKind.get(backendKind as never) as UUID | undefined) ?? null;
+    };
     for (const item of snapshot.harness.agents) {
       const existingId = await this.resolveExistingAgent(projectId, item.ref);
       const projectAgents = typeof this.agents.findByProjectId === 'function' ? await this.agents.findByProjectId(projectId as UUID) : [];
@@ -355,6 +369,9 @@ export class ApplyProjectSnapshotUseCase {
               },
         ),
         model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
+        decisionModelId: resolveDecisionModelRef(item.decisionModelRef),
+        decisionMode: item.decisionMode,
+        decisionPolicy: item.decisionPolicy ?? null,
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
       ids.set(item.ref, created.id);

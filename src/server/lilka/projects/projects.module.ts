@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
+import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { SystemBehaviorsModule } from '@/server/lilka/system-behaviors/system-behaviors.module';
@@ -121,6 +122,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
       CustomToolPackEntity,
       CustomToolRevisionEntity,
       CustomToolApprovalEntity,
+      DecisionModelEntity,
     ]),
     forwardRef(() => AgencyCoreModule),
     forwardRef(() => AgencyModule),

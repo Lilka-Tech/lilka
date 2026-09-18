@@ -73,6 +73,55 @@ describe('CopyAgentToProjectUseCase', () => {
     ]);
   });
 
+  it('carries the fast decision model reference, mode, and policy across the project boundary', async () => {
+    let created: Record<string, unknown> | undefined;
+    const sourceWithDecision = {
+      ...source,
+      decisionModelId: 'decision-model-a',
+      decisionMode: 'authority',
+      decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] },
+    };
+    const useCase = new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      { findAgentById: async () => sourceWithDecision, findByProjectId: async () => [] } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
+    );
+
+    await useCase.execute('agent-a' as never, 'project-b' as never);
+
+    expect(created).toMatchObject({
+      decisionModelId: 'decision-model-a',
+      decisionMode: 'authority',
+      decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] },
+    });
+  });
+
+  it('carries a null decision model as none, without inventing a default backend', async () => {
+    let created: Record<string, unknown> | undefined;
+    const useCase = new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      {
+        findAgentById: async () => ({ ...source, decisionModelId: null, decisionMode: 'none', decisionPolicy: null }),
+        findByProjectId: async () => [],
+      } as never,
+      {
+        execute: async (input: Record<string, unknown>) => {
+          created = input;
+          return { ...input, id: 'agent-copy' };
+        },
+      } as never,
+    );
+
+    await useCase.execute('agent-a' as never, 'project-b' as never);
+
+    expect(created).toMatchObject({ decisionModelId: null, decisionMode: 'none', decisionPolicy: null });
+  });
+
   it('does not carry credentials in legacy ACP launch fields, options or prompt text', async () => {
     const secret = 'QA_CLONE_SECRET_SENTINEL';
     let created: Record<string, unknown> | undefined;
@@ -490,6 +539,9 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     contextStrategy: 'copy',
     injectSkillMarkdown: 'copy',
     injectKnowledgeContext: 'copy',
+    decisionModelId: 'global-reference',
+    decisionMode: 'copy',
+    decisionPolicy: 'copy',
     toolCallPermissions: 'new-owned-mapped-rows',
     knowledgeLabIds: 'empty',
     knowledgeLabBindings: 'empty',
