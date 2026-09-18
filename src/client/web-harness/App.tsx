@@ -1,7 +1,13 @@
-// Web harness shell (WHARN-01). The Vite target mounts this under
-// TRPCProvider + AuthProvider (see main.tsx), pointing the tRPC client at the
-// Cloud API. Routing and the mounted HarnessLayout are wired in later tasks
-// (T6). This root only establishes the target so it builds and boots.
+import { WebHarnessRoutes } from './WebHarnessRoutes';
+
+// Web harness shell (WHARN-01/05). Mounted under TRPCProvider + AuthProvider +
+// BrowserRouter (see main.tsx). It renders only the harness routes — the
+// project picker and the reused HarnessLayout under ActiveProjectProvider and
+// the access guard. Chat and the desktop home are never routed here (WHARN-06).
 export function App() {
-  return <div data-web-harness-root />;
+  return (
+    <div data-web-harness-root>
+      <WebHarnessRoutes />
+    </div>
+  );
 }
