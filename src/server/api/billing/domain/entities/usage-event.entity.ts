@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
-export type UsageMetric = 'run' | 'compute_ms' | 'memory_mib_ms' | 'input_tokens' | 'output_tokens' | 'egress_bytes' | 'trigger';
+export type UsageMetric = 'run' | 'compute_ms' | 'memory_mib_ms' | 'input_tokens' | 'output_tokens' | 'egress_bytes' | 'trigger' | 'storage_byte_hours';
 @Entity('billing_usage_event')
 @Index(['tenantId', 'occurredAt'])
 export class UsageEventEntity {
