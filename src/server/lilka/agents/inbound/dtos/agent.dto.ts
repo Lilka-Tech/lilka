@@ -1,10 +1,13 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -122,6 +125,15 @@ const AcpProviderRefSchema = z
   .nullable()
   .optional();
 
+const DecisionModelRefSchema = z
+  .object({
+    id: UuidSchema,
+    name: z.string(),
+    backendKind: z.enum(DecisionBackendKind),
+  })
+  .nullable()
+  .optional();
+
 export const AgentResponseSchema = z.object({
   id: UuidSchema,
   type: z.enum(AgentType),
@@ -167,6 +179,10 @@ export const AgentResponseSchema = z.object({
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
   injectSkillMarkdown: z.boolean(),
   injectKnowledgeContext: z.boolean(),
+  decisionModelId: UuidSchema.nullable().optional(),
+  decisionMode: z.enum(DecisionMode).default(DecisionMode.NONE),
+  decisionPolicy: DecisionPolicySchema.nullable().optional(),
+  decisionModel: DecisionModelRefSchema,
   copyReport: z
     .object({
       copiedPermissionCount: z.number().int().nonnegative(),
@@ -259,6 +275,12 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     reasoningEffort: entity.reasoningEffort ?? null,
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
+    decisionModelId: entity.decisionModelId ?? null,
+    decisionMode: entity.decisionMode ?? DecisionMode.NONE,
+    decisionPolicy: entity.decisionPolicy ?? null,
+    decisionModel: entity.decisionModel
+      ? { id: entity.decisionModel.id, name: entity.decisionModel.name, backendKind: entity.decisionModel.backendKind }
+      : null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings

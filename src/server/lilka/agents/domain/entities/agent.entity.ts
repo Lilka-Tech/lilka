@@ -1,6 +1,8 @@
 import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -9,7 +11,6 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -162,6 +163,9 @@ export class AgentEntity {
   /** Per-agent System 1 thresholds, enabled domains, and runtime tuning. Null uses module defaults. */
   @ZodColumn({ type: 'simple-json', nullable: true }, DecisionPolicySchema.nullable().optional())
   decisionPolicy?: z.infer<typeof DecisionPolicySchema> | null;
+
+  /** Hydrated at query time from `decisionModelId` — not persisted. */
+  decisionModel?: Relation<DecisionModelEntity> | null;
 
   @OneToMany(
     () => ToolCallPermissionEntity,
