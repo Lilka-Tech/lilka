@@ -2,7 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { TenantStatusContract } from '../contracts/tenant-status.contract';
 import { BillingRepository } from '../repositories/billing.repository';
 
-export type PaidCapability = 'cloud_runs' | 'webhooks';
+export type PaidCapability = 'cloud_runs' | 'webhooks' | 'project_secrets';
 @Injectable()
 export class EntitlementPolicy {
   constructor(
