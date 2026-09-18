@@ -105,6 +105,8 @@ export class ProjectSecretService {
     secretId: string,
     details: Record<string, unknown>,
   ): Promise<void> {
-    await this.audit.save(this.audit.create({ projectId, actorUserId, action, secretId, details }));
+    // SEC-04: every audit event carries actor, secret, action and a timestamp. Stamp it at record
+    // time so the guarantee is enforced by the service, not only by the DB @CreateDateColumn.
+    await this.audit.save(this.audit.create({ projectId, actorUserId, action, secretId, details, createdAt: new Date() }));
   }
 }

@@ -77,7 +77,8 @@ describe('ProjectSecretService', () => {
     expect(revealed.value).toBe('super-secret-value');
     expect(audit.saved).toHaveLength(1);
     expect(audit.saved[0]).toMatchObject({ projectId: PROJECT, actorUserId: ACTOR, action: 'secret.reveal', secretId: 'secret-1' });
-    // Timestamp is stamped by @CreateDateColumn on persistence; the audit entity carries it.
+    // SEC-04: the audit event carries a timestamp in addition to actor/secret/action.
+    expect(audit.saved[0].createdAt).toBeInstanceOf(Date);
     expect(audit.save).toHaveBeenCalled();
   });
 
