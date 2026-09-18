@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableConfigurationStore } from './portable-configuration-store.service';
 
-const stableId = (ref: string): string => ref.includes(':') ? ref.slice(ref.indexOf(':') + 1).toLocaleLowerCase() : ref.toLocaleLowerCase();
+const stableId = (ref: string): string => (ref.includes(':') ? ref.slice(ref.indexOf(':') + 1).toLocaleLowerCase() : ref.toLocaleLowerCase());
 
 @Injectable()
 export class PortableConfigurationProjectionService {
@@ -22,7 +22,10 @@ export class PortableConfigurationProjectionService {
       if (!projectedTypes.has(guide.kind)) {
         await this.store.writeGuideType(root, {
           slug: guide.kind,
-          displayName: guide.kind.split('-').map((word) => `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)}`).join(' '),
+          displayName: guide.kind
+            .split('-')
+            .map((word) => `${word.slice(0, 1).toLocaleUpperCase()}${word.slice(1)}`)
+            .join(' '),
           description: '',
         });
         projectedTypes.add(guide.kind);
