@@ -113,9 +113,9 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
 | ROLE-01 | P1: Gerenciar papéis | Execute | In progress (T3) |
-| ROLE-02 | P1: Gerenciar papéis | Design | Pending |
+| ROLE-02 | P1: Gerenciar papéis | Execute | Done (T5) |
 | ROLE-03 | P1: Gerenciar papéis | Execute | Done (T4) |
-| ROLE-04 | P1: Gerenciar papéis | Design | Pending |
+| ROLE-04 | P1: Gerenciar papéis | Execute | Done (T5) |
 | ROLE-05 | P1: Fronteira de permissão | Execute | Done (T1) |
 | ROLE-06 | P1: Fronteira de permissão | Execute | Done (T1) |
 | ROLE-07 | P1: Fronteira de permissão | Execute | Done (T1) |
@@ -125,8 +125,8 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 | ROLE-11 | P2: Enforcement local | Execute | Done (T2) |
 | ROLE-12 | P2: Enforcement local | Execute | Done (T2) |
 | ROLE-13 | Edge: fail-closed | Execute | Done (T2) |
-| ROLE-14 | Edge: último Manager | Design | Pending |
-| ROLE-15 | Edge: remoção de membro | Design | Pending |
+| ROLE-14 | Edge: último Manager | Execute | Done (T5) |
+| ROLE-15 | Edge: remoção de membro | Execute | Done (T5) |
 
 **Coverage:** 15 total, 0 mapped to tasks, 15 unmapped ⚠️
 

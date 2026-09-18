@@ -163,7 +163,7 @@ T7 → T8
 
 ---
 
-### T5: Rewrite ManageProjectMemberUseCase for role-based enforcement
+### T5: Rewrite ManageProjectMemberUseCase for role-based enforcement ✅ Done
 
 **What**: Replace `assertOwner` with `ProjectMembershipService.require('members:manage')`; change `setRole` signature to `ProjectRole`; guard last-Manager and owner.
 **Where**: `src/server/api/projects/domain/use-cases/manage-project-member.use-case.ts` (modify) + its test file
@@ -176,11 +176,13 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] Manager can set roles; Non-Manager is denied (`ForbiddenException`)
-- [ ] Promote/demote works; last-Manager self-demote rejected (ROLE-14); owner not removable (ROLE-15)
-- [ ] Existing test rewritten to `manager/non_manager` (no `admin/editor/viewer` left)
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥7 tests pass (no silent deletions)
+- [x] Manager can set roles; Non-Manager is denied (`ForbiddenException`)
+- [x] Promote/demote works; last-Manager self-demote rejected (ROLE-14); owner not removable (ROLE-15)
+- [x] Existing test rewritten to `manager/non_manager` (no `admin/editor/viewer` left)
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥7 tests pass (no silent deletions)
+
+**Note**: The `project-sharing-v0.use-cases.test.ts` (marketplace path, same api source) was migrated to the new constructor signature (`repository`, `membership`) and `non_manager` vocabulary.
 
 **Tests**: unit
 **Gate**: full

@@ -20,8 +20,13 @@ describe('Marketplace project sharing v0', () => {
     const revoke = new RevokeProjectInviteUseCase({ findById: async () => sharedProject, revokeInvite: async () => true } as any);
     await expect(revoke.execute('member-1', 'project-1', 'invite-1')).rejects.toThrow(ForbiddenException);
 
-    const members = new ManageProjectMemberUseCase({ findById: async () => sharedProject, updateMemberRole: async () => true } as any);
-    await expect(members.setRole('member-1', 'project-1', 'user-2', 'viewer')).rejects.toThrow(ForbiddenException);
+    const denyMembership = {
+      require: async () => {
+        throw new ForbiddenException('Project permission denied');
+      },
+    } as any;
+    const members = new ManageProjectMemberUseCase({ findById: async () => sharedProject, updateMemberRole: async () => true } as any, denyMembership);
+    await expect(members.setRole('member-1', 'project-1', 'user-2', 'non_manager')).rejects.toThrow(ForbiddenException);
   });
 
   it('rejects invites for private projects', async () => {
@@ -58,9 +63,10 @@ describe('Marketplace project sharing v0', () => {
   });
 
   it('does not allow an owner to remove or demote themselves', async () => {
-    const useCase = new ManageProjectMemberUseCase({ findById: async () => sharedProject } as any);
+    const allowMembership = { require: async () => ({ role: 'manager' as const }) } as any;
+    const useCase = new ManageProjectMemberUseCase({ findById: async () => sharedProject, findMembers: async () => [{ userId: 'owner-1', role: 'manager' }] } as any, allowMembership);
     await expect(useCase.remove('owner-1', 'project-1', 'owner-1')).rejects.toThrow();
-    await expect(useCase.setRole('owner-1', 'project-1', 'owner-1', 'viewer')).rejects.toThrow();
+    await expect(useCase.setRole('owner-1', 'project-1', 'owner-1', 'non_manager')).rejects.toThrow();
   });
 
   it('rotates an invite by revoking it before revealing the replacement', async () => {
