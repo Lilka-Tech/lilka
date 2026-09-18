@@ -157,9 +157,9 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Entidade com status/readOnlySince/retentionEndsAt
-- [ ] Porta abstrata `put/read/delete` definida
-- [ ] `bun run typecheck` sem erros
+- [x] Entidade com status/readOnlySince/retentionEndsAt
+- [x] Porta abstrata `put/read/delete` definida
+- [x] `bun run typecheck` sem erros
 
 **Tests**: none
 **Gate**: build
