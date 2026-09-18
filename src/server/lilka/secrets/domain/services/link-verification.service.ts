@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CloudSecretClientPort, type ProjectLinkVerification } from '../ports/cloud-secret-client.port';
 import { LocalSecretCacheService } from './local-secret-cache.service';
@@ -23,7 +23,9 @@ export class LinkVerificationService {
 
   /**
    * Downloads a secret and populates the local cache, but only after the link verifies. Returns the
-   * cached plaintext for immediate runtime use. Never logs the value (SEC-09).
+   * cached plaintext for immediate runtime use. Never logs the value (SEC-09). If the vault is
+   * unavailable during the read, falls back to a valid local cache entry when one exists; otherwise
+   * denies without exposing sensitive error data (SEC-14).
    */
   async downloadAndCache(projectId: string, secretId: string): Promise<string> {
     const verification = await this.cloud.verifyLink(projectId);
@@ -32,7 +34,20 @@ export class LinkVerificationService {
       await this.cache.evict(projectId, secretId);
       throw new ForbiddenException('Project link verification failed');
     }
-    const { value, version } = await this.cloud.downloadSecret(projectId, secretId);
+    let value: string;
+    let version: number;
+    try {
+      ({ value, version } = await this.cloud.downloadSecret(projectId, secretId));
+    } catch {
+      // Vault unavailable during the read: use a valid local cache if present, else deny without
+      // surfacing the underlying error (SEC-14).
+      const cached = await this.cache.read(projectId, secretId);
+      if (cached !== null) {
+        this.logger?.debug({ projectId, secretId, source: 'cache-fallback' }, 'served project secret from cache while vault unavailable');
+        return cached;
+      }
+      throw new ServiceUnavailableException('Secret value is currently unavailable');
+    }
     await this.cache.store(projectId, secretId, value, version);
     // Value-free observability: identifiers and version only, never the plaintext (SEC-09).
     this.logger?.debug({ projectId, secretId, version }, 'cached project secret for runtime');

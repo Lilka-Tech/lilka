@@ -1,5 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import type { CloudSecretClientPort } from '@/server/lilka/secrets/domain/ports/cloud-secret-client.port';
 import { LinkVerificationService } from '@/server/lilka/secrets/domain/services/link-verification.service';
 import type { LocalSecretCacheService } from '@/server/lilka/secrets/domain/services/local-secret-cache.service';
@@ -98,6 +98,39 @@ describe('LinkVerificationService', () => {
 
     expect(value).toBe('plaintext-value');
     expect(JSON.stringify(logger.calls)).not.toContain('plaintext-value');
+  });
+
+  it('serves a valid local cache when the vault read fails but a cache entry exists (SEC-14)', async () => {
+    const client = cloud({
+      downloadSecret: mock(async () => {
+        throw new Error('vault unavailable');
+      }) as any,
+    });
+    const cache = cacheService(); // read() returns 'plaintext-value' (a valid cached entry)
+    const service = new LinkVerificationService(client, cache);
+
+    const value = await service.downloadAndCache('p1', 's1');
+
+    // Link verified, vault failed, valid cache present -> return the cached value, never store again.
+    expect(client.downloadSecret).toHaveBeenCalledWith('p1', 's1');
+    expect(cache.read).toHaveBeenCalledWith('p1', 's1');
+    expect(cache.store).not.toHaveBeenCalled();
+    expect(value).toBe('plaintext-value');
+  });
+
+  it('denies without exposing the vault error when the vault is unavailable and no cache exists (SEC-14)', async () => {
+    const client = cloud({
+      downloadSecret: mock(async () => {
+        throw new Error('vault://ref internal decryption failure');
+      }) as any,
+    });
+    const cache = cacheService();
+    cache.read = mock(async () => null); // cache miss
+    const service = new LinkVerificationService(client, cache);
+
+    await expect(service.downloadAndCache('p1', 's1')).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(service.downloadAndCache('p1', 's1')).rejects.not.toThrow('internal decryption failure');
+    expect(cache.store).not.toHaveBeenCalled();
   });
 
   it('evicts cached secrets on demotion/downgrade/revoke (SEC-16)', async () => {
