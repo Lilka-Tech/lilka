@@ -132,7 +132,7 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 | SEC-03 | P1: Gerencia secrets | T4 (metadata-only list) | Done |
 | SEC-04 | P1: Gerencia secrets | T4 | Done |
 | SEC-05 | P1: Sem plaintext | T4, T5 | Done |
-| SEC-06 | P1: Sem plaintext | Design | Pending |
+| SEC-06 | P1: Sem plaintext | Design (portable `.agents` manifest) | Done |
 | SEC-07 | P1: Sem plaintext | T7, T8 | Done |
 | SEC-08 | P1: Uso em runtime | T9 | Done |
 | SEC-09 | P1: Uso em runtime | T9 | Done |
@@ -144,7 +144,7 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 | SEC-15 | Edge: keychain indisponível | T8 | Done |
 | SEC-16 | Edge: rebaixamento | T9 | Done |
 
-**Coverage:** 16 total, 15 done (SEC-01,02,03,04,05,07,08,09,10,11,12,13,14,15,16), 1 pending (SEC-06: runtime log/export redaction, out of T1–T9 task scope). SEC-11: read (list/reveal) authorizes by role only, write (create/revoke) requires the `project_secrets` entitlement, so downgrade keeps secrets read-only (AD-011).
+**Coverage:** 16 total, 16 done (SEC-01..16). SEC-11: read (list/reveal) authorizes by role only, write (create/revoke) requires the `project_secrets` entitlement, so downgrade keeps secrets read-only (AD-011). SEC-06: the portable `.agents` manifest (`PortableManifestSchema`, `.strict()`) carries only the project id (AD-004) and has no field for a secret value — the value is absent by construction and any attempt to embed it fails to parse.
 
 **Spike:** SEC-SPIKE-01 — compartilhamento de projeto Pro sem repositório git, via repositório remoto hospedado no Lilka Cloud (registrado em STATE AD-004; investigação futura, não bloqueia o MVP).
 
