@@ -325,9 +325,9 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Providers e entidades registrados
-- [ ] `bun run generate` atualiza `src/client/lilka/trpc/*` com o novo router
-- [ ] `bun run typecheck && bun run lint` sem erros
+- [x] Providers e entidades registrados
+- [x] `bun run generate` atualiza `src/client/lilka/trpc/*` com o novo router
+- [x] `bun run typecheck && bun run lint` sem erros
 
 **Tests**: none
 **Gate**: build

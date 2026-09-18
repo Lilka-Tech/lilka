@@ -17,6 +17,7 @@ import { AgencyCatalogEntryIdInputSchema, AgencyCatalogEntryOutputSchema, Browse
 import { AppearanceCatalogListingOutputSchema, AppearanceIconPayloadSchema, AppearanceIconResponseSchema, AppearanceThemePayloadSchema, AppearanceThemeResponseSchema, BrowseAppearanceInputSchema } from "../../../server/api/appearance/inbound/routers/../dtos/appearance.dto";
 import { AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignInWithGoogleInputSchema, SignOutInputSchema, SignOutResponseSchema } from "../../../server/api/auth/inbound/routers/../dtos/auth.dto";
 import { CheckoutInputSchema, EntitlementOutputSchema, PortalInputSchema, QuotaStatusOutputSchema, ReplayBillingEventInputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, SuccessOutputSchema, UrlOutputSchema, UsageInputSchema, UsageOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
+import { DeleteProjectFilesInputSchema, DeleteProjectFilesOutputSchema, PublishProjectFilesInputSchema, PublishProjectFilesOutputSchema, PullProjectFilesInputSchema, PullProjectFilesOutputSchema, PushProjectFileInputSchema, PushProjectFileOutputSchema } from "../../../server/api/cloud/inbound/dtos/cloud-project-files.dto";
 import { CloudTaskCommentListResponseSchema, CloudTaskListResponseSchema, CloudTaskLiveEventSchema, QueryCloudTaskCommentsInput, QueryCloudTasksByAgencyInput, SubscriptionAgencyCloudTasksInput } from "../../../server/api/cloud-tasks/inbound/routers/../dtos/cloud-task.dto";
 import { CreatedProjectSecretOutputSchema, CreateProjectSecretInputSchema, ListProjectSecretsInputSchema, ProjectSecretIdInputSchema, ProjectSecretMetadataOutputSchema, ProjectSecretMutationSuccessSchema, RevealProjectSecretOutputSchema } from "../../../server/api/projects/inbound/routers/../dtos/project-secret.dto";
 import { CreatedProjectInviteOutputSchema, CreateProjectInputSchema, DeleteProjectInputSchema, JoinByInviteInputSchema, ManageProjectMemberInputSchema, MutationSuccessResponseSchema, ProjectIdInputSchema, ProjectInviteOutputSchema, ProjectMemberOutputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, RemoveProjectMemberInputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
@@ -105,6 +106,24 @@ const appRouter = t.router({
     replayStripeEvent: publicProcedure
       .input(ReplayBillingEventInputSchema)
       .output(SuccessOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  cloudProjectFilesRouter: t.router({
+    publish: publicProcedure
+      .input(PublishProjectFilesInputSchema)
+      .output(PublishProjectFilesOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    pull: publicProcedure
+      .input(PullProjectFilesInputSchema)
+      .output(PullProjectFilesOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    push: publicProcedure
+      .input(PushProjectFileInputSchema)
+      .output(PushProjectFileOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    delete: publicProcedure
+      .input(DeleteProjectFilesInputSchema)
+      .output(DeleteProjectFilesOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   cloudTasks: t.router({

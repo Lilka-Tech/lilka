@@ -61,6 +61,6 @@ import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.re
     JoinProjectByInviteUseCase,
     SyncProjectUseCase,
   ],
-  exports: [ProjectRepository],
+  exports: [ProjectRepository, ProjectMembershipService],
 })
 export class ProjectsModule {}

@@ -23,7 +23,9 @@ import {
   CloudRunEventEntity,
   CloudRunOutboxEntity,
 } from '../cloud/domain/entities/cloud-execution.entity';
+import { CloudProjectFileEntity } from '../cloud/domain/entities/cloud-project-file.entity';
 import { CloudAuditEventEntity, CloudCallbackDeliveryEntity, CloudDeadLetterEntity, CloudKillSwitchEntity } from '../cloud/domain/entities/operations.entity';
+import { ProjectSharingStateEntity } from '../cloud/domain/entities/project-sharing-state.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '../cloud/domain/entities/secret-metadata.entity';
 import { WebhookDeliveryEntity } from '../cloud/domain/entities/webhook-delivery.entity';
 import { WebhookEndpointEntity } from '../cloud/domain/entities/webhook-endpoint.entity';
@@ -65,6 +67,8 @@ export const API_ENTITIES = [
   CloudKillSwitchEntity,
   CloudDeadLetterEntity,
   CloudCallbackDeliveryEntity,
+  CloudProjectFileEntity,
+  ProjectSharingStateEntity,
   SecretMetadataEntity,
   SecretBindingEntity,
   WebhookDeliveryEntity,
