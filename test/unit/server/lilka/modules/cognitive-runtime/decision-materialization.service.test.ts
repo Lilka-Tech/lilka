@@ -8,6 +8,7 @@ import {
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   MEMORY_ACTION_SEARCH,
   ROUTING_ACTION_INVOKE_TOOL,
+  ROUTING_ACTION_SYSTEM_2,
   SUBAGENT_STRATEGY_PARALLEL,
 } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
@@ -38,6 +39,62 @@ describe('DecisionMaterializationService', () => {
       closedArgs: { directory: 'src' },
     });
     expect(args).toEqual({ directory: 'src' });
+  });
+
+  test('applyToolRouting returns null for a domain other than tool_routing', () => {
+    const plan = service.applyToolRouting({
+      ...baseResult,
+      domain: DECISION_DOMAIN_TOOL_ARGS_CLOSED,
+      routingAction: ROUTING_ACTION_INVOKE_TOOL,
+      selectedToolName: 'grep',
+    });
+    expect(plan).toBeNull();
+  });
+
+  test('applyToolRouting returns null when SYSTEM_2 was selected (escalation, no invoke)', () => {
+    const plan = service.applyToolRouting({
+      ...baseResult,
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      routingAction: ROUTING_ACTION_SYSTEM_2,
+    });
+    expect(plan).toBeNull();
+  });
+
+  test('applyToolRouting returns null when INVOKE_TOOL is selected without a resolved tool name', () => {
+    const plan = service.applyToolRouting({
+      ...baseResult,
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      routingAction: ROUTING_ACTION_INVOKE_TOOL,
+    });
+    expect(plan).toBeNull();
+  });
+
+  test('applyToolRouting carries closed args through without touching open args', () => {
+    const plan = service.applyToolRouting({
+      ...baseResult,
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      routingAction: ROUTING_ACTION_INVOKE_TOOL,
+      selectedToolName: 'grep',
+      closedArgs: { caseSensitive: 'false' },
+    });
+    expect(plan).toEqual({ toolName: 'grep', skipLlmToolSelection: true, closedArgs: { caseSensitive: 'false' } });
+  });
+
+  test('applyClosedArgs returns empty map for a domain other than tool_args_closed', () => {
+    const args = service.applyClosedArgs({
+      ...baseResult,
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      closedArgs: { directory: 'src' },
+    });
+    expect(args).toEqual({});
+  });
+
+  test('applyClosedArgs returns empty map when no closed args were produced', () => {
+    const args = service.applyClosedArgs({
+      ...baseResult,
+      domain: DECISION_DOMAIN_TOOL_ARGS_CLOSED,
+    });
+    expect(args).toEqual({});
   });
 
   test('applySubagentRouting builds plan from selections', () => {
