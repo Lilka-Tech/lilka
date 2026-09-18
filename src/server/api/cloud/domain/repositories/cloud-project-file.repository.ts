@@ -25,4 +25,5 @@ export abstract class CloudProjectFileRepository {
     expectedVersion: number,
     update: UpdateFileVersionInput,
   ): Promise<CloudProjectFileEntity | null>;
+  abstract deleteAllByProject(projectId: string): Promise<void>;
 }

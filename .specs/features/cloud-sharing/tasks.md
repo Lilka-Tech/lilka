@@ -274,12 +274,12 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Publish exige Pro (`cloud_sharing`) + `project:manage`; Push exige `resources:write`; Delete exige `project:manage`
-- [ ] Secrets nunca escritos como arquivo (guard explícito)
-- [ ] Cada operação registra evento de auditoria
-- [ ] Teste unit: negação sem plano; negação de papel; auditoria emitida
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-files.use-cases.test.ts`
-- [ ] Test count: 6 tests pass (no silent deletions)
+- [x] Publish exige Pro (`cloud_sharing`) + `project:manage`; Push exige `resources:write`; Delete exige `project:manage`
+- [x] Secrets nunca escritos como arquivo (guard explícito)
+- [x] Cada operação registra evento de auditoria
+- [x] Teste unit: negação sem plano; negação de papel; auditoria emitida
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-files.use-cases.test.ts`
+- [x] Test count: 6 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick

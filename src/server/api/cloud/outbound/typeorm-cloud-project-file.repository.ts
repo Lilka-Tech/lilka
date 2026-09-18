@@ -38,4 +38,8 @@ export class TypeOrmCloudProjectFileRepository extends CloudProjectFileRepositor
     if (!result.affected) return null;
     return this.findByPath(projectId, path);
   }
+
+  async deleteAllByProject(projectId: string): Promise<void> {
+    await this.fileRepo.delete({ projectId });
+  }
 }
