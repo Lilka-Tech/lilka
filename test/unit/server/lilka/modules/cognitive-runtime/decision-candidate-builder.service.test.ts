@@ -17,6 +17,10 @@ import {
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
   type RuntimeStateSnapshot,
+  WORKFLOW_TRANSITION_ASK_HUMAN,
+  WORKFLOW_TRANSITION_CONTINUE,
+  WORKFLOW_TRANSITION_DONE,
+  WORKFLOW_TRANSITION_SYSTEM_2,
 } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 
 const baseState = (): RuntimeStateSnapshot => ({
@@ -199,5 +203,17 @@ describe('DecisionCandidateBuilderService', () => {
     expect(transition?.options.some((item) => item.id === 'step:step-b')).toBe(true);
     expect(transition?.options.some((item) => item.id === 'step:step-c')).toBe(true);
     expect(transition?.options.some((item) => item.id === ROUTING_ACTION_SYSTEM_2)).toBe(true);
+  });
+
+  test('workflow transition always includes ASK_HUMAN, DONE, and SYSTEM_2 escalation candidates', () => {
+    const space = builder.buildWorkflowTransitionSpace(baseState());
+    const transition = space.questions[0];
+
+    expect(transition?.options.map((item) => item.id)).toEqual([
+      WORKFLOW_TRANSITION_ASK_HUMAN,
+      WORKFLOW_TRANSITION_CONTINUE,
+      WORKFLOW_TRANSITION_DONE,
+      WORKFLOW_TRANSITION_SYSTEM_2,
+    ]);
   });
 });
