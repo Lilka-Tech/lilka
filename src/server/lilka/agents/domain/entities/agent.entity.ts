@@ -9,6 +9,8 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -149,6 +151,17 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
   contextStrategy!: AgentContextStrategy;
+
+  /** Optional fast decision model (System 1). Null preserves legacy generative-only behavior. */
+  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
+  decisionModelId?: UUID | null;
+
+  @ZodColumn({ type: 'varchar', default: DecisionMode.NONE }, z.enum(DecisionMode).default(DecisionMode.NONE))
+  decisionMode!: DecisionMode;
+
+  /** Per-agent System 1 thresholds, enabled domains, and runtime tuning. Null uses module defaults. */
+  @ZodColumn({ type: 'simple-json', nullable: true }, DecisionPolicySchema.nullable().optional())
+  decisionPolicy?: z.infer<typeof DecisionPolicySchema> | null;
 
   @OneToMany(
     () => ToolCallPermissionEntity,
