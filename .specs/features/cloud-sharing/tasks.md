@@ -203,11 +203,11 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] `listByProject`, `findByPath`, `insertInitial`, `updateIfVersionMatches` implementados
-- [ ] `updateIfVersionMatches` retorna null quando a versão base não casa
-- [ ] Teste unit: match incrementa versão; mismatch retorna null
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-file.repository.test.ts`
-- [ ] Test count: 3 tests pass (no silent deletions)
+- [x] `listByProject`, `findByPath`, `insertInitial`, `updateIfVersionMatches` implementados
+- [x] `updateIfVersionMatches` retorna null quando a versão base não casa
+- [x] Teste unit: match incrementa versão; mismatch retorna null
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-file.repository.test.ts`
+- [x] Test count: 3 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick
