@@ -2,6 +2,10 @@ import { afterEach, beforeEach, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
+// Start from a clean module-mock registry so this file is order-independent
+// when the whole web-harness suite runs in one process.
+mock.restore();
+
 // The web harness reuses the desktop AuthContext unchanged. These tests confirm
 // its session flow resolves authenticated/unauthenticated state in a plain
 // browser environment (localStorage + tRPC) with no Electron dependency —

@@ -1,6 +1,10 @@
 import { beforeEach, expect, it, mock } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 
+// Start from a clean module-mock registry so this file is order-independent
+// when the whole web-harness suite runs in one process.
+mock.restore();
+
 // Guard decision inputs, mutated per test. The guard is UX-only (AD-014); these
 // tests assert each branch's rendered outcome for WHARN-02/03/04.
 let authState: { isAuthenticated: boolean; isLoading: boolean };

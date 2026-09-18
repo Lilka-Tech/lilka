@@ -2,6 +2,10 @@ import { afterEach, beforeEach, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
+// Start from a clean module-mock registry so this file is order-independent
+// when the whole web-harness suite runs in one process.
+mock.restore();
+
 // listMyProjects result, mutated per test. WHARN-04/AD-015: only cloud
 // (visibility === 'shared') projects may appear or be selectable.
 let projectsResult: { data: Array<{ id: string; name: string; visibility: string }>; isLoading: boolean; isError: boolean };

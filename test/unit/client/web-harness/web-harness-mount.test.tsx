@@ -2,6 +2,10 @@ import { afterEach, beforeEach, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
+// Start from a clean module-mock registry so this file is order-independent
+// when the whole web-harness suite runs in one process.
+mock.restore();
+
 // The reused harness subtree is exercised by its own desktop tests; here we
 // verify the WEB WIRING only (WHARN-05/07/17): the /:projectId/harness route
 // mounts ActiveProjectProvider → WebHarnessAccessGuard → HarnessLayout, and an
