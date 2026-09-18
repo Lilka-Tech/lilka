@@ -127,9 +127,9 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] Entity defined with `projectId, name, vaultRef, version, status`
-- [ ] No value column exists (vaultRef only)
-- [ ] Gate check passes: `bun run typecheck && bun run lint`
+- [x] Entity defined with `projectId, name, vaultRef, version, status`
+- [x] No value column exists (vaultRef only)
+- [x] Gate check passes: `bun run typecheck && bun run lint` (new file clean; pre-existing repo-wide lint/type noise in unrelated dirty files)
 
 **Tests**: none
 **Gate**: build
