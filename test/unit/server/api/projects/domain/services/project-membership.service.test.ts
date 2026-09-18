@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { ForbiddenException } from '@nestjs/common';
 import { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
 
 const OWNER_ID = 'owner-uuid';
@@ -78,6 +79,27 @@ describe('ProjectMembershipService', () => {
       const service = new ProjectMembershipService(repository);
 
       await expect(service.require(MEMBER_ID, PROJECT_ID, 'resources:write')).rejects.toThrow('Project permission denied');
+    });
+
+    // ROLE-09 / ROLE-10: role is re-evaluated per request (fresh resolveRole), not cached.
+    // A member who is manager on the first sensitive call and is demoted to non_manager
+    // before the next call SHALL be denied on that immediately following call.
+    it('re-evaluates the role on each request: denies members:manage after a demotion following a first-call success', async () => {
+      const findMember = mock(async () => ({ userId: MEMBER_ID, role: 'manager' }));
+      const repository = {
+        findById: mock(async () => project),
+        findMember,
+      } as any;
+      const service = new ProjectMembershipService(repository);
+
+      // First request: member is a manager -> members:manage is allowed.
+      expect(await service.require(MEMBER_ID, PROJECT_ID, 'members:manage')).toEqual({ role: 'manager' });
+
+      // Demotion happens between requests: the repository now resolves non_manager.
+      findMember.mockImplementation(async () => ({ userId: MEMBER_ID, role: 'non_manager' }));
+
+      // Next request: because the role is resolved fresh (not cached), the same call is denied.
+      await expect(service.require(MEMBER_ID, PROJECT_ID, 'members:manage')).rejects.toThrow(ForbiddenException);
     });
   });
 });
