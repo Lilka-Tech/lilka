@@ -25,7 +25,7 @@ describe('QueryProjectByIdUseCase', () => {
   it('returns a project for members', async () => {
     const repository = {
       findById: async () => project,
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'non_manager' }),
     } as any;
     const useCase = new QueryProjectByIdUseCase(logger, repository);
 

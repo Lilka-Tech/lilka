@@ -246,7 +246,7 @@ T7 → T8
 
 ---
 
-### T8: Sweep remaining admin/editor/viewer references and regenerate tRPC
+### T8: Sweep remaining admin/editor/viewer references and regenerate tRPC ✅ Done
 
 **What**: Remove all lingering `admin|editor|viewer` references (DTOs, mappers, seeds, fixtures); regenerate tRPC artifacts.
 **Where**: `src/server/api/projects/**` (DTOs/mappers), any seed/fixtures, `src/client/lilka/trpc` (generated)
@@ -259,9 +259,11 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] No `admin|editor|viewer` role references remain in projects module (grep clean)
-- [ ] tRPC artifacts regenerated (`bun run generate`) and committed
-- [ ] Gate check passes: `bun run typecheck && bun run lint`
+- [x] No `admin|editor|viewer` role references remain in projects module (grep clean)
+- [x] tRPC artifacts regenerated (`bun run generate`) and committed
+- [x] Gate check passes: `bun run typecheck && bun run lint`
+
+**Note**: Swept the last source reference (`ProjectOutputSchema.role` enum → `['manager','non_manager']`), removed the T3 `invite.role as ProjectRole` bridge cast, and migrated stale `role: 'editor'` member fixtures + a stale test title across the marketplace/projects test tree to `non_manager`. Cross-module consequence: `cloud-tasks` `TypeOrmCloudProjectMembershipAdapter.ROLE_RANK` referenced the retired `owner/admin/editor/viewer` ranks; after the entity migration `manager/non_manager` were unranked (rank 0), which would have denied all cloud-task project access. Remapped `ROLE_RANK` to `{ manager: 4, non_manager: 2 }` (non_manager satisfies the `editor`/`viewer` minimums per AD-001) to preserve authorization behavior. `bun run generate` ran successfully; it produced NO change to `src/client/lilka/trpc/api.ts` (the generator references DTO schemas by import rather than inlining role literals) and no feature-attributable change to `server.ts` — the only `server.ts` diff is a pre-existing, unrelated chat/messages change that must not be committed by this feature. No generated artifact was therefore staged.
 
 **Tests**: none
 **Gate**: build

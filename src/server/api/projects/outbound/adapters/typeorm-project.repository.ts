@@ -138,7 +138,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
         .createQueryBuilder()
         .insert()
         .into(ProjectMemberEntity)
-        .values({ projectId: project.id, userId, role: invite.role as ProjectRole })
+        .values({ projectId: project.id, userId, role: invite.role })
         .orIgnore()
         .execute();
       return inserted.identifiers.length > 0 ? { status: 'joined' as const, project } : { status: 'already-member' as const, project };

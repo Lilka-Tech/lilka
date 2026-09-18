@@ -112,7 +112,7 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| ROLE-01 | P1: Gerenciar papéis | Execute | In progress (T3) |
+| ROLE-01 | P1: Gerenciar papéis | Execute | Done (T3, T8) |
 | ROLE-02 | P1: Gerenciar papéis | Execute | Done (T5) |
 | ROLE-03 | P1: Gerenciar papéis | Execute | Done (T4) |
 | ROLE-04 | P1: Gerenciar papéis | Execute | Done (T5) |
@@ -128,7 +128,7 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 | ROLE-14 | Edge: último Manager | Execute | Done (T5) |
 | ROLE-15 | Edge: remoção de membro | Execute | Done (T5) |
 
-**Coverage:** 15 total, 0 mapped to tasks, 15 unmapped ⚠️
+**Coverage:** 15 total, 15 mapped to tasks, 0 unmapped ✅
 
 ---
 

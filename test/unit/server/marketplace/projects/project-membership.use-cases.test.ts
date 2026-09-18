@@ -129,7 +129,7 @@ describe('Project membership use-cases', () => {
     const project = { id: 'project-1', version: 3, snapshot: EMPTY_PROJECT_SNAPSHOT };
     const repository = {
       findById: async () => project,
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'non_manager' }),
       updateSnapshotIfVersionMatches: async () => {
         throw new Error('should not update');
       },
@@ -156,7 +156,7 @@ describe('Project membership use-cases', () => {
     };
     const repository = {
       findById: async () => project,
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'non_manager' }),
       updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: typeof EMPTY_PROJECT_SNAPSHOT) => ({
         ...project,
         version: expectedVersion + 1,
@@ -196,7 +196,7 @@ describe('Project membership use-cases', () => {
               },
             };
       },
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'non_manager' }),
       updateSnapshotIfVersionMatches: async () => null,
     } as any;
     const useCase = new SyncProjectUseCase(logger, repository);
@@ -236,7 +236,7 @@ describe('Project membership use-cases', () => {
     });
     const repository = {
       findById: async () => ({ ...project, snapshot: { ...project.snapshot } }),
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'non_manager' }),
       updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: typeof EMPTY_PROJECT_SNAPSHOT) => {
         updateCalls += 1;
         if (updateCalls === 2) releaseUpdates();
@@ -286,7 +286,7 @@ describe('Project membership use-cases', () => {
     await expect(useCase.execute('user-2', 'project-1')).rejects.toThrow(ForbiddenException);
   });
 
-  it('joins a shared project through an active hashed invite as editor', async () => {
+  it('joins a shared project through an active hashed invite as non_manager', async () => {
     let receivedHash = '';
     const repository = {
       joinByActiveInvite: async (tokenHash: string) => {

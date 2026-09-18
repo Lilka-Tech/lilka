@@ -4,10 +4,8 @@ import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { CloudProjectMembershipContract, type CloudProjectMinRole } from '../domain/contracts/cloud-project-membership.contract';
 
 const ROLE_RANK: Record<string, number> = {
-  owner: 4,
-  admin: 3,
-  editor: 2,
-  viewer: 1,
+  manager: 4,
+  non_manager: 2,
 };
 
 @Injectable()
