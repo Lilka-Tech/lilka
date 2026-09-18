@@ -8,7 +8,7 @@ export function useProjectMembership(remoteProjectId: string | null, enabled = t
   const myUserId = profileQuery.data?.id ?? null;
   const isOwner = Boolean(remoteProject && myUserId && remoteProject.ownerId === myUserId);
   const myRole = isOwner ? 'owner' : (remoteProject?.role ?? null);
-  const isAdmin = isOwner || myRole === 'admin';
+  const isAdmin = isOwner || myRole === 'manager';
 
   return {
     isOwner,
