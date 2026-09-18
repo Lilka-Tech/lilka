@@ -125,14 +125,16 @@ const AcpProviderRefSchema = z
   .nullable()
   .optional();
 
-const DecisionModelRefSchema = z
-  .object({
-    id: UuidSchema,
-    name: z.string(),
-    backendKind: z.enum(DecisionBackendKind),
-  })
-  .nullable()
-  .optional();
+const DecisionModelListItemSchema = z.object({
+  id: UuidSchema,
+  name: z.string(),
+  backendKind: z.enum(DecisionBackendKind),
+});
+const DecisionModelRefSchema = DecisionModelListItemSchema.nullable().optional();
+
+/** Global System 1 backend catalog (e.g. Fake, Jev) — for the ConfigTab decision model selector. */
+export const DecisionModelListResponseSchema = z.array(DecisionModelListItemSchema);
+export type DecisionModelListResponse = z.infer<typeof DecisionModelListResponseSchema>;
 
 export const AgentResponseSchema = z.object({
   id: UuidSchema,

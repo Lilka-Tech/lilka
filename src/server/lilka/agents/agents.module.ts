@@ -18,6 +18,7 @@ import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { QueryAgentsByIdsUseCase } from './domain/use-cases/query-agents-by-ids.use-case';
+import { QueryDecisionModelsUseCase } from './domain/use-cases/query-decision-models.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
@@ -45,6 +46,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
     QueryAgentsByIdsUseCase,
+    QueryDecisionModelsUseCase,
     CreateAgentUseCase,
     UpdateAgentUseCase,
     DeleteAgentUseCase,

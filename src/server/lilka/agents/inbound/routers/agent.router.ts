@@ -9,12 +9,14 @@ import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case
 import { QueryAgentByIdUseCase } from '../../domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { QueryAgentsByIdsUseCase } from '../../domain/use-cases/query-agents-by-ids.use-case';
+import { QueryDecisionModelsUseCase } from '../../domain/use-cases/query-decision-models.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import type {
   AgentListResponse,
   AgentResponse,
   CopyAgentToProjectInput,
   CreateAgentInput,
+  DecisionModelListResponse,
   DeleteAgentInput,
   QueryAgentByIdInput,
   QueryAgentsByIdsInput,
@@ -26,6 +28,7 @@ import {
   AgentResponseSchema,
   CopyAgentToProjectSchema,
   CreateAgentSchema,
+  DecisionModelListResponseSchema,
   DeleteAgentSchema,
   QueryAgentByIdSchema,
   QueryAgentsByIdsSchema,
@@ -47,6 +50,7 @@ export class AgentRouter {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
+    private readonly queryDecisionModelsUseCase: QueryDecisionModelsUseCase,
   ) {}
 
   @Query({
@@ -154,6 +158,17 @@ export class AgentRouter {
     });
 
     return toAgentResponse(agent);
+  }
+
+  @Query({
+    output: DecisionModelListResponseSchema,
+  })
+  async queryDecisionModels(): Promise<DecisionModelListResponse> {
+    this.logger.info('Querying decision models');
+
+    const models = await this.queryDecisionModelsUseCase.execute();
+
+    return models.map((model) => ({ id: model.id, name: model.name, backendKind: model.backendKind }));
   }
 }
 

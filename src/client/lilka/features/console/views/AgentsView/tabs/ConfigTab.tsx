@@ -17,6 +17,7 @@ import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
@@ -91,6 +92,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const models = (modelsQuery.data ?? []) as ModelItem[];
 
+  const decisionModelsQuery = trpc.agentRouter.queryDecisionModels.useQuery();
+  const decisionModels = decisionModelsQuery.data ?? [];
+
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{
     id: string;
@@ -122,6 +126,10 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? false);
+  const [decisionModelId, setDecisionModelId] = useState<string | null>(agent.decisionModelId ?? null);
+  const [decisionMode, setDecisionMode] = useState<DecisionMode>(agent.decisionMode ?? DecisionMode.NONE);
+  const [decisionPolicyText, setDecisionPolicyText] = useState<string>(() => JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
+  const [decisionPolicyError, setDecisionPolicyError] = useState<string | null>(null);
 
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
@@ -138,6 +146,10 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? false);
+    setDecisionModelId(agent.decisionModelId ?? null);
+    setDecisionMode(agent.decisionMode ?? DecisionMode.NONE);
+    setDecisionPolicyText(JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
+    setDecisionPolicyError(null);
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -752,6 +764,112 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               updateField('injectSkillMarkdown', next as never);
             }}
           />
+        </div>
+      </CollapsibleCard>
+
+      <CollapsibleCard defaultExpanded={false} title={uiText('agents.decisionModel.title')} subtitle={uiText('agents.decisionModel.subtitle')}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Row label={uiText('agents.decisionModel.select.label')}>
+            <select
+              aria-label={uiText('agents.decisionModel.select.aria')}
+              value={decisionModelId ?? 'none'}
+              onChange={(e) => {
+                const value = e.target.value;
+                const nextId = value === 'none' ? null : value;
+                setDecisionModelId(nextId);
+                updateField('decisionModelId', nextId as never);
+                if (nextId === null) {
+                  setDecisionMode(DecisionMode.NONE);
+                  updateField('decisionMode', DecisionMode.NONE);
+                } else if (decisionMode === DecisionMode.NONE) {
+                  setDecisionMode(DecisionMode.SHADOW);
+                  updateField('decisionMode', DecisionMode.SHADOW);
+                }
+              }}
+              style={inputStyle}
+            >
+              <option value="none">{uiText('agents.decisionModel.none')}</option>
+              {decisionModels.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.name}
+                </option>
+              ))}
+            </select>
+          </Row>
+
+          {decisionModelId ? (
+            <>
+              <Row label={uiText('agents.decisionModel.mode.label')}>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {[DecisionMode.SHADOW, DecisionMode.AUTHORITY].map((mode) => {
+                    const selected = decisionMode === mode;
+                    return (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          setDecisionMode(mode);
+                          updateField('decisionMode', mode);
+                        }}
+                        style={{
+                          flex: 1,
+                          textAlign: 'center',
+                          border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                          background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
+                          color: 'var(--lk-fg)',
+                          borderRadius: 8,
+                          padding: '8px 12px',
+                          fontSize: 12.5,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {mode === DecisionMode.SHADOW ? uiText('agents.decisionModel.mode.shadow') : uiText('agents.decisionModel.mode.authority')}
+                      </button>
+                    );
+                  })}
+                </div>
+              </Row>
+              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>
+                {decisionMode === DecisionMode.SHADOW ? uiText('agents.decisionModel.mode.shadow.help') : uiText('agents.decisionModel.mode.authority.help')}
+              </div>
+
+              <details>
+                <summary style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--lk-fg-2)', cursor: 'pointer' }}>
+                  {uiText('agents.decisionModel.policy.advanced')}
+                </summary>
+                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <textarea
+                    aria-label={uiText('agents.decisionModel.policy.aria')}
+                    rows={6}
+                    className="lk-mono"
+                    style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, height: 'auto', padding: '10px 12px' }}
+                    value={decisionPolicyText}
+                    onChange={(e) => {
+                      const text = e.target.value;
+                      setDecisionPolicyText(text);
+                      if (text.trim() === '') {
+                        setDecisionPolicyError(null);
+                        updateField('decisionPolicy', null as never);
+                        return;
+                      }
+                      try {
+                        const parsed = JSON.parse(text);
+                        setDecisionPolicyError(null);
+                        updateField('decisionPolicy', parsed as never);
+                      } catch {
+                        setDecisionPolicyError(uiText('agents.decisionModel.policy.invalidJson'));
+                      }
+                    }}
+                  />
+                  {decisionPolicyError ? <InlineStatus tone="error">{decisionPolicyError}</InlineStatus> : null}
+                </div>
+              </details>
+            </>
+          ) : null}
+
+          {decisionModelsQuery.isLoading ? <InlineStatus compact>{uiText('agents.decisionModel.loading')}</InlineStatus> : null}
         </div>
       </CollapsibleCard>
 
