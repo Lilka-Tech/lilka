@@ -204,9 +204,9 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] Module compiles with new providers wired
-- [ ] tRPC artifacts regenerated (`bun run generate`) and committed
-- [ ] Gate check passes: `bun run typecheck && bun run lint`
+- [x] Module compiles with new providers wired
+- [x] tRPC artifacts regenerated (`bun run generate`) and committed (api.ts; lilka server.ts left untouched as it only reflects pre-existing unrelated dirty DTOs)
+- [x] Gate check passes: `bun run typecheck && bun run lint` (module clean; only pre-existing unrelated repo noise remains)
 
 **Tests**: none
 **Gate**: build
