@@ -143,13 +143,13 @@ T1 → T4
 - Skill: NONE
 
 **Done when**:
-- [ ] Doc preset shows only `.md`; ide shows all (VIEW-02, VIEW-05, VIEW-06)
-- [ ] Filter hides non-matching nodes without moving files (VIEW-03, VIEW-10)
-- [ ] Empty-after-filter folders hidden (VIEW-11)
-- [ ] Editing a visible file remains allowed; secrets never shown (VIEW-08, VIEW-09)
-- [ ] Unit tests cover preset mapping, filter hide, and no-move assertions
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/client/lilka`
-- [ ] Test count: ≥5 tests pass (no silent deletions)
+- [x] Doc preset shows only `.md`; ide shows all (VIEW-02, VIEW-05, VIEW-06)
+- [x] Filter hides non-matching nodes without moving files (VIEW-03, VIEW-10)
+- [x] Empty-after-filter folders hidden (VIEW-11)
+- [x] Editing a visible file remains allowed; secrets never shown (VIEW-08, VIEW-09)
+- [x] Unit tests cover preset mapping, filter hide, and no-move assertions
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/client/lilka`
+- [x] Test count: ≥5 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: full
