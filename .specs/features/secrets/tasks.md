@@ -149,13 +149,13 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] `create/list/reveal/revoke/download` implemented against the vault
-- [ ] Reveal writes an audit event (actor, secret, timestamp)
-- [ ] Revoke deletes vault ref + marks metadata revoked
-- [ ] Vault-unavailable read path handled without leaking (SEC-14)
-- [ ] Unit tests cover happy + revoke + reveal-audit + vault-unavailable branches
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥5 tests pass (no silent deletions)
+- [x] `create/list/reveal/revoke/download` implemented against the vault
+- [x] Reveal writes an audit event (actor, secret, timestamp)
+- [x] Revoke deletes vault ref + marks metadata revoked
+- [x] Vault-unavailable read path handled without leaking (SEC-14)
+- [x] Unit tests cover happy + revoke + reveal-audit + vault-unavailable branches
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥5 tests pass (no silent deletions) — 6 tests pass
 
 **Tests**: unit
 **Gate**: full

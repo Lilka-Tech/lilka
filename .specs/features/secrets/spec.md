@@ -127,11 +127,11 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| SEC-01 | P1: Gerencia secrets | Design | Pending |
-| SEC-02 | P1: Gerencia secrets | Design | Pending |
-| SEC-03 | P1: Gerencia secrets | Design | Pending |
-| SEC-04 | P1: Gerencia secrets | Design | Pending |
-| SEC-05 | P1: Sem plaintext | Design | Pending |
+| SEC-01 | P1: Gerencia secrets | T3, T4 | Done |
+| SEC-02 | P1: Gerencia secrets | T4 | Done |
+| SEC-03 | P1: Gerencia secrets | T4 (metadata-only list) | Done |
+| SEC-04 | P1: Gerencia secrets | T4 | Done |
+| SEC-05 | P1: Sem plaintext | T4 (service) | In Progress |
 | SEC-06 | P1: Sem plaintext | Design | Pending |
 | SEC-07 | P1: Sem plaintext | Design | Pending |
 | SEC-08 | P1: Uso em runtime | Design | Pending |
@@ -140,11 +140,11 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 | SEC-11 | P2: Gating/downgrade | Design | Pending |
 | SEC-12 | P2: Verificação de vínculo | Design | Pending |
 | SEC-13 | P2: Verificação de vínculo | Design | Pending |
-| SEC-14 | Edge: vault indisponível | Design | Pending |
+| SEC-14 | Edge: vault indisponível | T4 | Done |
 | SEC-15 | Edge: keychain indisponível | Design | Pending |
 | SEC-16 | Edge: rebaixamento | Design | Pending |
 
-**Coverage:** 16 total, 1 done (SEC-10 via T1+T2), 15 pending ⚠️
+**Coverage:** 16 total, 6 done (SEC-01,02,03,04,10,14), 1 in progress (SEC-05), 9 pending ⚠️
 
 **Spike:** SEC-SPIKE-01 — compartilhamento de projeto Pro sem repositório git, via repositório remoto hospedado no Lilka Cloud (registrado em STATE AD-004; investigação futura, não bloqueia o MVP).
 
