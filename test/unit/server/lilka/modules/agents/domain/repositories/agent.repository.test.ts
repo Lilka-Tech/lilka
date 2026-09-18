@@ -30,12 +30,16 @@ describe('AgentRepositoryAdapter', () => {
     const acpProviderRepository = {
       find: mock(async () => []),
     };
+    const decisionModelRepository = {
+      find: mock(async () => []),
+    };
 
     const repository = new AgentRepositoryAdapter(
       agentRepository as any,
       permissionRepository as any,
       modelRepository as any,
       acpProviderRepository as any,
+      decisionModelRepository as any,
       createPinoLoggerMock() as any,
     );
 
@@ -85,12 +89,16 @@ describe('AgentRepositoryAdapter', () => {
     const acpProviderRepository = {
       find: mock(async () => []),
     };
+    const decisionModelRepository = {
+      find: mock(async () => []),
+    };
 
     const repository = new AgentRepositoryAdapter(
       agentRepository as any,
       permissionRepository as any,
       modelRepository as any,
       acpProviderRepository as any,
+      decisionModelRepository as any,
       createPinoLoggerMock() as any,
     );
 
