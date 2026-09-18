@@ -26,6 +26,18 @@ function cacheService(): LocalSecretCacheService & { store: any; read: any; evic
   } as any;
 }
 
+// Captures every argument passed to any logger method so a test can assert the secret value is
+// never handed to the logger on the runtime read path (SEC-09).
+function loggerSpy() {
+  const calls: unknown[][] = [];
+  const record =
+    () =>
+    (...args: unknown[]) => {
+      calls.push(args);
+    };
+  return { calls, trace: mock(record()), debug: mock(record()), info: mock(record()), warn: mock(record()), error: mock(record()) } as any;
+}
+
 describe('LinkVerificationService', () => {
   it('downloads and caches only after the link verifies successfully (SEC-12)', async () => {
     const client = cloud();
@@ -63,14 +75,29 @@ describe('LinkVerificationService', () => {
     expect(cache.store).not.toHaveBeenCalled();
   });
 
-  it('returns the decrypted value from the cache for runtime use (SEC-08/SEC-09)', async () => {
+  it('returns the decrypted value from the cache for runtime use without logging the value (SEC-08/SEC-09)', async () => {
     const cache = cacheService();
-    const service = new LinkVerificationService(cloud(), cache);
+    const logger = loggerSpy();
+    const service = new LinkVerificationService(cloud(), cache, logger);
 
     const value = await service.readForRuntime('p1', 's1');
 
     expect(cache.read).toHaveBeenCalledWith('p1', 's1');
     expect(value).toBe('plaintext-value');
+    // SEC-09: the decrypted value must never be handed to any logger call on the read path.
+    const everyLoggedArg = JSON.stringify(logger.calls);
+    expect(everyLoggedArg).not.toContain('plaintext-value');
+  });
+
+  it('never logs the value while downloading and caching a secret for runtime (SEC-09)', async () => {
+    const cache = cacheService();
+    const logger = loggerSpy();
+    const service = new LinkVerificationService(cloud(), cache, logger);
+
+    const value = await service.downloadAndCache('p1', 's1');
+
+    expect(value).toBe('plaintext-value');
+    expect(JSON.stringify(logger.calls)).not.toContain('plaintext-value');
   });
 
   it('evicts cached secrets on demotion/downgrade/revoke (SEC-16)', async () => {

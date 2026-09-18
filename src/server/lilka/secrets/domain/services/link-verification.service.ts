@@ -1,4 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CloudSecretClientPort, type ProjectLinkVerification } from '../ports/cloud-secret-client.port';
 import { LocalSecretCacheService } from './local-secret-cache.service';
 
@@ -13,6 +14,7 @@ export class LinkVerificationService {
   constructor(
     private readonly cloud: CloudSecretClientPort,
     private readonly cache: LocalSecretCacheService,
+    @Optional() @InjectPinoLogger(LinkVerificationService.name) private readonly logger?: PinoLogger,
   ) {}
 
   verify(projectId: string): Promise<ProjectLinkVerification> {
@@ -32,12 +34,17 @@ export class LinkVerificationService {
     }
     const { value, version } = await this.cloud.downloadSecret(projectId, secretId);
     await this.cache.store(projectId, secretId, value, version);
+    // Value-free observability: identifiers and version only, never the plaintext (SEC-09).
+    this.logger?.debug({ projectId, secretId, version }, 'cached project secret for runtime');
     return value;
   }
 
   /** Runtime read of a cached secret value; returns null on miss. Value is never logged (SEC-08/09). */
-  readForRuntime(projectId: string, secretId: string): Promise<string | null> {
-    return this.cache.read(projectId, secretId);
+  async readForRuntime(projectId: string, secretId: string): Promise<string | null> {
+    const value = await this.cache.read(projectId, secretId);
+    // Value-free observability: identifiers and a hit/miss flag only, never the plaintext (SEC-09).
+    this.logger?.debug({ projectId, secretId, hit: value !== null }, 'runtime secret read');
+    return value;
   }
 
   /** Evicts cached secrets when the member is demoted, the plan is downgraded, or a secret is revoked (SEC-16). */
