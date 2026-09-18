@@ -26,6 +26,8 @@ export type ShadowDecisionContext = {
   availableTools: Array<{ name: string; description: string }>;
   conversationId?: string;
   taskId?: string;
+  stepId?: string;
+  agencyId?: string;
   projectId?: string;
   modelCallId?: string;
   traceId?: string | null;
@@ -167,7 +169,7 @@ export class DecisionOrchestratorService {
         };
       }
 
-      const validation = this.validation.revalidateBeforeMaterialize(input.domain, result, input.state, space);
+      const validation = this.validation.revalidateBeforeMaterialize(input.domain, result, input.state, space, input.context);
       if (!validation.stale) break;
       await this.telemetry.recordStale({
         traceId: input.traceId,
@@ -209,7 +211,7 @@ export class DecisionOrchestratorService {
 
     let materialized = false;
     if (!shadowOnly && !fallbackSystem2 && input.agent.decisionMode === DecisionMode.AUTHORITY) {
-      materialized = this.tryMaterialize(input.domain, result);
+      materialized = this.tryMaterialize(input.domain, result, input.state);
       if (materialized) {
         await this.telemetry.recordAuthorityMaterialized({
           traceId: input.traceId,
@@ -282,14 +284,14 @@ export class DecisionOrchestratorService {
     };
   }
 
-  private tryMaterialize(domain: DecisionDomain, result: DecisionResult): boolean {
+  private tryMaterialize(domain: DecisionDomain, result: DecisionResult, state: RuntimeStateSnapshot): boolean {
     switch (domain) {
       case 'tool_routing':
         return Boolean(this.materialization.applyToolRouting(result));
       case 'tool_args_closed':
         return Object.keys(this.materialization.applyClosedArgs(result)).length > 0;
       case 'subagent_routing':
-        return Boolean(this.materialization.applySubagentRouting(result));
+        return Boolean(this.materialization.applySubagentRouting(result, state.constraints?.maxParallelSubagents));
       case 'memory_routing':
         return Boolean(this.materialization.applyMemoryRouting(result));
       case 'workflow_transition':
