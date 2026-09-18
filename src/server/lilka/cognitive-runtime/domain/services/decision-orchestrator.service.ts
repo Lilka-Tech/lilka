@@ -12,8 +12,10 @@ import {
   type DecisionResult,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
+  type MemoryScopeCandidate,
   type RuntimeStateSnapshot,
   type ShadowDecisionRecord,
+  type SubagentCandidate,
 } from '../types/decision.types';
 import { DecisionCandidateBuilderService } from './decision-candidate-builder.service';
 import { DecisionMaterializationService } from './decision-materialization.service';
@@ -32,6 +34,8 @@ export type ShadowDecisionContext = {
   modelCallId?: string;
   traceId?: string | null;
   toolPermissionCount: number;
+  availableAgents?: SubagentCandidate[];
+  memoryCandidates?: MemoryScopeCandidate[];
   abortSignal?: AbortSignal;
 };
 

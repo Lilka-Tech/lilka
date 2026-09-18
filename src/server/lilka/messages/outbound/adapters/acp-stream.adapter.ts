@@ -15,6 +15,10 @@ import {
   CognitiveRuntimeTurnCoordinator,
   type TurnPrepareResult,
 } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import {
+  resolveMemoryCandidates,
+  resolveSubagentCandidates,
+} from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -44,6 +48,7 @@ import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../../domain/entities/message.entity';
+import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
@@ -187,6 +192,7 @@ export class AcpStreamAdapter {
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     private readonly curationPolicy?: CurationTaskToolPolicyService,
     @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
+    @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
   ) {}
 
   async *generateStream(params: {
@@ -245,18 +251,28 @@ export class AcpStreamAdapter {
     // accumulated context/capabilities. Leave the borrowed connection untouched.
     const existingConnection = privateCuration ? undefined : suppliedConnection;
     const keepAlive = privateCuration ? false : requestedKeepAlive;
-    const [useRtk, activeProject] = await Promise.all([this.resolveProjectRtkPreference(params.projectId), this.resolveActiveProject(params.projectId)]);
+    const [useRtk, activeProject, resolvedCapabilities] = await Promise.all([
+      this.resolveProjectRtkPreference(params.projectId),
+      this.resolveActiveProject(params.projectId),
+      this.agentCapabilityResolver?.resolve(agent.id, params.projectId as UUID).catch(() => undefined),
+    ]);
     const cognitiveModelCallId = params.generationRunId ?? randomUUID();
     const cognitiveTurnPromise = this.startCognitiveTurn({
       agent,
       goal: userPrompt,
       availableTools: permittedMcps.map((mcp) => ({ name: mcp.name, description: `MCP server: ${mcp.name}` })),
+      availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities?.toolPermissions }),
+      memoryCandidates: resolveMemoryCandidates({
+        projectId: params.projectId,
+        memoryContext,
+        conversationId: params.conversationId,
+      }),
       conversationId: params.conversationId,
       taskId: params.taskId,
       projectId: params.projectId,
       modelCallId: cognitiveModelCallId,
       traceId: params.traceId,
-      toolPermissionCount: permittedMcps.length,
+      toolPermissionCount: resolvedCapabilities?.toolPermissions.length ?? permittedMcps.length,
       abortSignal,
     });
 
@@ -1558,6 +1574,8 @@ export class AcpStreamAdapter {
     agent: AgentEntity;
     goal: string;
     availableTools: Array<{ name: string; description: string }>;
+    availableAgents?: ReturnType<typeof resolveSubagentCandidates>;
+    memoryCandidates?: ReturnType<typeof resolveMemoryCandidates>;
     conversationId?: string;
     taskId?: string;
     projectId?: string;
@@ -1574,6 +1592,8 @@ export class AcpStreamAdapter {
       agent: input.agent,
       goal: input.goal,
       availableTools: input.availableTools,
+      availableAgents: input.availableAgents,
+      memoryCandidates: input.memoryCandidates,
       conversationId: input.conversationId,
       taskId: input.taskId,
       projectId: input.projectId,

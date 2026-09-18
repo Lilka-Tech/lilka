@@ -9,6 +9,10 @@ import {
   CognitiveRuntimeTurnCoordinator,
   type TurnPrepareResult,
 } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import {
+  resolveMemoryCandidates,
+  resolveSubagentCandidates,
+} from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
@@ -299,6 +303,8 @@ export class AiAdapter implements AiContract {
           modelCallId,
           traceId: params.traceId,
           toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+          toolPermissions: resolvedCapabilities.toolPermissions,
+          memoryContext: params.memoryContext,
           abortSignal: params.abortSignal,
         });
         // AUTHORITY agents can only skip the LLM's own tool-routing decision if we know the
@@ -1374,6 +1380,8 @@ export class AiAdapter implements AiContract {
     modelCallId: string;
     traceId?: string;
     toolPermissionCount: number;
+    toolPermissions: ResolvedAgentCapabilities['toolPermissions'];
+    memoryContext?: MemoryContextBundle;
     abortSignal?: AbortSignal;
   }): Promise<TurnPrepareResult | null> | null {
     if (!this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
@@ -1400,6 +1408,12 @@ export class AiAdapter implements AiContract {
       goal: input.goal,
       availableTools,
       toolArgumentSchemas,
+      availableAgents: resolveSubagentCandidates({ toolPermissions: input.toolPermissions }),
+      memoryCandidates: resolveMemoryCandidates({
+        projectId: input.projectId,
+        memoryContext: input.memoryContext,
+        conversationId: input.conversationId,
+      }),
       conversationId: input.conversationId,
       taskId: input.taskId,
       projectId: input.projectId,

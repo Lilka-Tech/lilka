@@ -4,6 +4,10 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveRuntimeTurnCoordinator } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import {
+  resolveMemoryCandidates,
+  resolveSubagentCandidates,
+} from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { WORKFLOW_TRANSITION_CONTINUE, type WorkflowTransitionCandidate } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -351,11 +355,19 @@ export class GenerateTaskStepMessageUseCase {
 
     if (this.cognitiveCoordinator?.shouldParticipate(agent)) {
       const workflowCandidates = this.buildWorkflowTransitionCandidates(step.allowedNextStepIds, stepCatalog);
+      const resolvedCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, (input.projectId ?? undefined) as UUID | undefined);
       try {
         const cognitiveTurn = await this.cognitiveCoordinator.prepareTurn({
           agent,
           goal: input.input,
           availableTools: [],
+          availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities.toolPermissions }),
+          memoryCandidates: resolveMemoryCandidates({
+            injectMemory,
+            projectId: taskProjectId,
+            memoryContext,
+            agencyId: step.agencyId ?? undefined,
+          }),
           workflowTransitions: workflowCandidates,
           taskId: input.taskId,
           stepId: step.id,
@@ -363,7 +375,7 @@ export class GenerateTaskStepMessageUseCase {
           projectId: input.projectId ?? undefined,
           modelCallId: generationRunId,
           traceId: taskTrace?.id,
-          toolPermissionCount: 0,
+          toolPermissionCount: resolvedCapabilities.toolPermissions.length,
           abortSignal: input.abortSignal,
         });
         const materializedWorkflow = this.materializeWorkflowSendTask({

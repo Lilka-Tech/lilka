@@ -9,7 +9,9 @@ import {
   DECISION_DOMAIN_TOOL_ROUTING,
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   type MaterializedToolRouting,
+  type MemoryScopeCandidate,
   type ShadowDecisionRecord,
+  type SubagentCandidate,
   type WorkflowTransitionCandidate,
   type WorkflowTransitionPlan,
 } from '../../domain/types/decision.types';
@@ -20,6 +22,8 @@ export type TurnPrepareInput = {
   goal?: string;
   availableTools: Array<{ name: string; description: string }>;
   toolArgumentSchemas?: Record<string, ToolParametersSchema>;
+  availableAgents?: SubagentCandidate[];
+  memoryCandidates?: MemoryScopeCandidate[];
   knowledgeCandidates?: NonNullable<ShadowDecisionRecord['state']['knowledgeCandidates']>;
   workflowTransitions?: WorkflowTransitionCandidate[];
   conversationId?: string;
@@ -77,6 +81,8 @@ export class CognitiveRuntimeTurnCoordinator {
       agent: input.agent,
       goal: input.goal,
       availableTools: input.availableTools,
+      availableAgents: input.availableAgents,
+      memoryCandidates: input.memoryCandidates,
       conversationId: input.conversationId,
       taskId: input.taskId,
       stepId: input.stepId,
@@ -89,6 +95,8 @@ export class CognitiveRuntimeTurnCoordinator {
     const enrichedState = {
       ...state,
       toolArgumentSchemas: input.toolArgumentSchemas,
+      availableAgents: input.availableAgents ?? state.availableAgents,
+      memoryCandidates: input.memoryCandidates ?? state.memoryCandidates,
       knowledgeCandidates: input.knowledgeCandidates,
       workflowTransitions: input.workflowTransitions,
     };
