@@ -250,11 +250,11 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Metering: `Math.floor`, pula quantity ≤0, idempotencyKey por período; nunca bloqueia escrita
-- [ ] Lifecycle: `enterReadOnly` marca estado + retentionEndsAt; `archiveIfRetentionElapsed` arquiva após retenção; leitura mantida durante retenção
-- [ ] Teste unit: metering pula 0/negativo e grava positivo; lifecycle read-only→retenção→arquivamento
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/project-storage-metering.service.test.ts test/unit/server/api/cloud/cloud-project-sharing-lifecycle.service.test.ts`
-- [ ] Test count: 6 tests pass (no silent deletions)
+- [x] Metering: `Math.floor`, pula quantity ≤0, idempotencyKey por período; nunca bloqueia escrita
+- [x] Lifecycle: `enterReadOnly` marca estado + retentionEndsAt; `archiveIfRetentionElapsed` arquiva após retenção; leitura mantida durante retenção
+- [x] Teste unit: metering pula 0/negativo e grava positivo; lifecycle read-only→retenção→arquivamento
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/project-storage-metering.service.test.ts test/unit/server/api/cloud/cloud-project-sharing-lifecycle.service.test.ts`
+- [x] Test count: 6 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick
