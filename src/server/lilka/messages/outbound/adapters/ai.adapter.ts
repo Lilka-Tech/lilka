@@ -5,6 +5,10 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
+import {
+  CognitiveRuntimeTurnCoordinator,
+  type TurnPrepareResult,
+} from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
@@ -126,6 +130,7 @@ interface GenerateStreamParams {
     toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
     activeTools?: string[];
   };
+  traceId?: string;
 }
 
 type ToolContextSnapshot = {
@@ -163,6 +168,7 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
+    @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
   ) {}
 
   async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -278,6 +284,23 @@ export class AiAdapter implements AiContract {
         );
         const logicalMessages = this.toModelMessages(parsedPrompt, historyWindow);
 
+        const goalText = parsedPrompt
+          .map((part) => (part.type === 'text' ? part.text : ''))
+          .join('\n')
+          .trim();
+        const turnPromise = this.startCognitiveTurn({
+          agent,
+          goal: goalText,
+          tools,
+          conversationId: params.conversationId,
+          taskId: params.taskId,
+          projectId: params.projectId,
+          modelCallId,
+          traceId: params.traceId,
+          toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+          abortSignal: params.abortSignal,
+        });
+
         const result = await this.buildStreamResult(settings, logicalMessages, model, tools, systemPrompt, instructionBlocks, providerOptions, {
           contextWindow: effectiveContextWindow,
           userPrompt: parsedPrompt
@@ -390,6 +413,8 @@ export class AiAdapter implements AiContract {
         );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
+
+        await this.finalizeCognitiveTurn(turnPromise, agent, state, modelCallId, params.traceId);
 
         this.logger.debug(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
         return this.aiStreamMapper.toGenerationResult(state);
@@ -1329,6 +1354,74 @@ export class AiAdapter implements AiContract {
       return;
     }
     this.logger.info(message);
+  }
+
+  private startCognitiveTurn(input: {
+    agent: AgentEntity;
+    goal: string;
+    tools: ToolSet;
+    conversationId?: string;
+    taskId?: string;
+    projectId?: string;
+    modelCallId: string;
+    traceId?: string;
+    toolPermissionCount: number;
+    abortSignal?: AbortSignal;
+  }): Promise<TurnPrepareResult | null> | null {
+    if (!this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
+      return null;
+    }
+
+    const availableTools = Object.entries(input.tools).map(([name, tool]) => {
+      const snapshot = tool as ToolContextSnapshot;
+      return {
+        name,
+        description: snapshot.description ?? '',
+      };
+    });
+
+    const toolArgumentSchemas = Object.fromEntries(
+      Object.entries(input.tools).map(([name, tool]) => {
+        const snapshot = tool as ToolContextSnapshot;
+        return [name, (snapshot.parameters ?? snapshot.inputSchema ?? {}) as Record<string, unknown>];
+      }),
+    );
+
+    return this.cognitiveCoordinator.prepareTurn({
+      agent: input.agent,
+      goal: input.goal,
+      availableTools,
+      toolArgumentSchemas,
+      conversationId: input.conversationId,
+      taskId: input.taskId,
+      projectId: input.projectId,
+      modelCallId: input.modelCallId,
+      traceId: input.traceId,
+      toolPermissionCount: input.toolPermissionCount,
+      abortSignal: input.abortSignal,
+    });
+  }
+
+  private async finalizeCognitiveTurn(
+    turnPromise: Promise<TurnPrepareResult | null> | null,
+    agent: AgentEntity,
+    state: AiStreamState,
+    modelCallId: string,
+    traceId?: string,
+  ): Promise<void> {
+    if (!turnPromise || !this.cognitiveCoordinator) return;
+
+    const turn = await turnPromise;
+    if (!turn) return;
+
+    const firstToolCall = state.streamParts.find((part) => part.type === 'tool-call') as { toolName?: string } | undefined;
+    await this.cognitiveCoordinator.finalizeShadow({
+      agent,
+      shadowRecords: turn.shadowRecords,
+      actualToolName: firstToolCall?.toolName ?? null,
+      traceId,
+      modelCallId,
+    });
   }
 }
 
