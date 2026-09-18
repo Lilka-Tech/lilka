@@ -179,11 +179,11 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] `put` grava atômico e retorna `{objectKey, checksum, size}`
-- [ ] `read` valida escopo + checksum + size (lança em mismatch)
-- [ ] Teste unit: put→read round-trip; erro em checksum/size/escopo inválidos
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-file.store.test.ts`
-- [ ] Test count: 4 tests pass (no silent deletions)
+- [x] `put` grava atômico e retorna `{objectKey, checksum, size}`
+- [x] `read` valida escopo + checksum + size (lança em mismatch)
+- [x] Teste unit: put→read round-trip; erro em checksum/size/escopo inválidos
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-file.store.test.ts`
+- [x] Test count: 4 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick
