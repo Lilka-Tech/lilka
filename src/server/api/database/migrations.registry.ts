@@ -13,6 +13,7 @@ import { ToolMarketplaceArtifacts1730000002000 } from './migrations/173000000200
 import { UserPreferencesRevision1730000002100 } from './migrations/1730000002100-UserPreferencesRevision';
 import { CloudTaskMirror1730000002200 } from './migrations/1730000002200-CloudTaskMirror';
 import { CloudHarnessExecutionState1730000002300 } from './migrations/1730000002300-CloudHarnessExecutionState';
+import { CloudProjectSharing1730000002400 } from './migrations/1730000002400-CloudProjectSharing';
 
 export const API_MIGRATIONS = [
   InitialApiSchema1730000000000,
@@ -30,4 +31,5 @@ export const API_MIGRATIONS = [
   UserPreferencesRevision1730000002100,
   CloudTaskMirror1730000002200,
   CloudHarnessExecutionState1730000002300,
+  CloudProjectSharing1730000002400,
 ];

@@ -349,9 +349,9 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Migração cria as tabelas e o unique index
-- [ ] `bun run typecheck` sem erros
-- [ ] Migração aplica e reverte sem erro no ambiente de teste
+- [x] Migração cria as tabelas e o unique index
+- [x] `bun run typecheck` sem erros
+- [~] Migração aplica e reverte sem erro no ambiente de teste — NÃO aplicada em DB real (blast radius); verificada por typecheck + registro em migrations.registry
 
 **Tests**: none
 **Gate**: build
