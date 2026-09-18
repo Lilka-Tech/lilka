@@ -227,10 +227,10 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] `publish` grava versão inicial; `pull` retorna manifest atual; `push` aceita se base casa, senão `conflict`
-- [ ] Teste unit: push base-atual aceita e versiona; push base-desatualizada → conflict; push concorrente só o 1º casa
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-file.service.test.ts`
-- [ ] Test count: 5 tests pass (no silent deletions)
+- [x] `publish` grava versão inicial; `pull` retorna manifest atual; `push` aceita se base casa, senão `conflict`
+- [x] Teste unit: push base-atual aceita e versiona; push base-desatualizada → conflict; push concorrente só o 1º casa
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-file.service.test.ts`
+- [x] Test count: 5 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick
