@@ -112,10 +112,10 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] `'cloud_sharing'` no union `PaidCapability`
-- [ ] Teste unit: `require(tenant, 'cloud_sharing')` nega sem a capability e permite com ela
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/billing/entitlement-cloud-sharing.test.ts`
-- [ ] Test count: 2 tests pass (no silent deletions)
+- [x] `'cloud_sharing'` no union `PaidCapability`
+- [x] Teste unit: `require(tenant, 'cloud_sharing')` nega sem a capability e permite com ela
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/billing/entitlement-cloud-sharing.test.ts`
+- [x] Test count: 2 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick
