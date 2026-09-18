@@ -219,7 +219,7 @@ T7 → T8
 
 ---
 
-### T7: Default invite role to non_manager
+### T7: Default invite role to non_manager ✅ Done
 
 **What**: Change the created invite's default role from `editor` to `non_manager`.
 **Where**: `src/server/api/projects/domain/use-cases/create-project-invite.use-case.ts` (modify) + its test
@@ -232,10 +232,12 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] Invite default role is `non_manager`
-- [ ] Unit test asserts the invite role default
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥1 new test passes (no silent deletions)
+- [x] Invite default role is `non_manager`
+- [x] Unit test asserts the invite role default
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥1 new test passes (no silent deletions)
+
+**Note**: Also migrated `ProjectInviteEntity.role` type/default (`editor`→`non_manager`, typed `ProjectRole`) and `ProjectInviteOutputSchema.role` literal (`editor`→`non_manager`) so the invite carries the canonical vocabulary end to end.
 
 **Tests**: unit
 **Gate**: quick

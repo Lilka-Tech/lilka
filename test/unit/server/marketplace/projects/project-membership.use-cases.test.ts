@@ -92,7 +92,7 @@ describe('Project membership use-cases', () => {
     expect(saved.tokenHash).toBe(hashProjectInviteToken(result.token));
     expect(saved.tokenHash).not.toBe(result.token);
     expect(saved.expiresAt).toEqual(new Date(now.getTime() + PROJECT_INVITE_TTL_MS));
-    expect(saved.role).toBe('editor');
+    expect(saved.role).toBe('non_manager');
   });
 
   it('blocks sync for users outside the project membership', async () => {

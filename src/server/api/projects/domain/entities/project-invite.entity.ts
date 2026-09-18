@@ -1,5 +1,6 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
 import { UserEntity } from '../../../users/domain/entities/user.entity';
+import type { ProjectRole } from '../policies/project-access.policy';
 import { ProjectEntity } from './project.entity';
 
 /** A reusable, owner-managed project access secret. The raw token is never persisted. */
@@ -23,8 +24,8 @@ export class ProjectInviteEntity {
   @Column()
   createdById!: string;
 
-  @Column({ type: 'varchar', default: 'editor' })
-  role!: 'editor';
+  @Column({ type: 'varchar', default: 'non_manager' })
+  role!: ProjectRole;
 
   @Column()
   expiresAt!: Date;

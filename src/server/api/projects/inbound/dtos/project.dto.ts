@@ -85,7 +85,7 @@ export type RotateProjectInviteInput = z.infer<typeof RotateProjectInviteInputSc
 
 export const ProjectInviteOutputSchema = z.object({
   id: z.string(),
-  role: z.literal('editor'),
+  role: z.literal('non_manager'),
   expiresAt: z.string(),
   revokedAt: z.string().nullable(),
   createdAt: z.string(),
