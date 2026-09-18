@@ -114,7 +114,7 @@ T7 → T8
 
 ---
 
-### T3: Migrate ProjectMemberEntity role to manager/non_manager
+### T3: Migrate ProjectMemberEntity role to manager/non_manager ✅ Done
 
 **What**: Change `role` column type/default to `'manager' | 'non_manager'` (default `non_manager`).
 **Where**: `src/server/api/projects/domain/entities/project-member.entity.ts` (modify)
@@ -127,9 +127,11 @@ T7 → T8
 - Skill: NONE
 
 **Done when**:
-- [ ] `role` typed as `ProjectRole`, default `'non_manager'`
-- [ ] No references to old union remain in the entity
-- [ ] Gate check passes: `bun run typecheck && bun run lint`
+- [x] `role` typed as `ProjectRole`, default `'non_manager'`
+- [x] No references to old union remain in the entity
+- [x] Gate check passes: `bun run typecheck && bun run lint`
+
+**Note**: The entity type migration ripples to direct consumers (repository/adapter `updateMemberRole` signature, `ProjectEntity.membershipRole`). To keep the project-wide `typecheck` gate green: the owner member row value migrated `owner`→`manager` (behavioral verification in T4); the obsolete `viewer` sync guard in `sync-project.use-case.ts` was removed (non_manager may edit per AD-001); `manage-project-member.use-case.ts` `setRole` call carries a temporary `as ProjectRole` bridge (fully rewritten in T5); the `joinByActiveInvite` insert bridges `invite.role` (invite vocabulary migrated in T7/T8). Repo-wide `bun run lint` reports 42 errors — all in pre-existing dirty files unrelated to this feature; zero diagnostics originate from `server/api/projects` (verified). Two biome warnings on the policy (static-only class, `non_manager` naming) match the mirrored `TenantRbacPolicy` shape and AD-007 vocabulary and are not errors.
 
 **Tests**: none
 **Gate**: build

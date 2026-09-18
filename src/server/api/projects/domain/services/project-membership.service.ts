@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { type ProjectPermission, ProjectAccessPolicy, type ProjectRole } from '../policies/project-access.policy';
+import { ProjectAccessPolicy, type ProjectPermission, type ProjectRole } from '../policies/project-access.policy';
 import { ProjectRepository } from '../repositories/project.repository';
 
 @Injectable()

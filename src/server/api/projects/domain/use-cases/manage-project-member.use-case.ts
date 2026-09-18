@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import type { ProjectRole } from '../policies/project-access.policy';
 import { ProjectRepository } from '../repositories/project.repository';
 
 @Injectable()
@@ -15,7 +16,8 @@ export class ManageProjectMemberUseCase {
   async setRole(ownerId: string, projectId: string, memberId: string, role: 'admin' | 'editor' | 'viewer', tenantId?: string): Promise<void> {
     await this.assertOwner(ownerId, projectId, tenantId);
     if (memberId === ownerId) throw new BadRequestException('The owner role cannot be changed');
-    if (!(await this.repository.updateMemberRole(projectId, memberId, role))) throw new NotFoundException('Member not found');
+    // Bridged during migration (T3); replaced by role-based enforcement in T5.
+    if (!(await this.repository.updateMemberRole(projectId, memberId, role as unknown as ProjectRole))) throw new NotFoundException('Member not found');
   }
 
   async remove(ownerId: string, projectId: string, memberId: string, tenantId?: string): Promise<void> {

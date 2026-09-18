@@ -112,7 +112,7 @@ Um projeto Lilka pode ser compartilhado entre pessoas, mas não há hoje um mode
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| ROLE-01 | P1: Gerenciar papéis | Design | Pending |
+| ROLE-01 | P1: Gerenciar papéis | Execute | In progress (T3) |
 | ROLE-02 | P1: Gerenciar papéis | Design | Pending |
 | ROLE-03 | P1: Gerenciar papéis | Design | Pending |
 | ROLE-04 | P1: Gerenciar papéis | Design | Pending |

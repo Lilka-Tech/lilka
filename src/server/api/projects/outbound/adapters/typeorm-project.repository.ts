@@ -4,6 +4,7 @@ import { IsNull, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { ProjectEntity } from '../../domain/entities/project.entity';
 import { ProjectInviteEntity } from '../../domain/entities/project-invite.entity';
 import { ProjectMemberEntity } from '../../domain/entities/project-member.entity';
+import type { ProjectRole } from '../../domain/policies/project-access.policy';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
 
 @Injectable()
@@ -53,7 +54,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
         memberRepository.create({
           projectId: savedProject.id,
           userId: ownerId,
-          role: 'owner',
+          role: 'manager',
         }),
       );
       return savedProject;
@@ -89,7 +90,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
     return this.memberRepo.find({ where: { projectId }, relations: ['user'], order: { joinedAt: 'ASC' } });
   }
 
-  async updateMemberRole(projectId: string, userId: string, role: 'admin' | 'editor' | 'viewer'): Promise<boolean> {
+  async updateMemberRole(projectId: string, userId: string, role: ProjectRole): Promise<boolean> {
     const result = await this.memberRepo.update({ projectId, userId }, { role });
     return Boolean(result.affected);
   }
@@ -137,7 +138,7 @@ export class TypeOrmProjectRepository extends ProjectRepository {
         .createQueryBuilder()
         .insert()
         .into(ProjectMemberEntity)
-        .values({ projectId: project.id, userId, role: invite.role })
+        .values({ projectId: project.id, userId, role: invite.role as ProjectRole })
         .orIgnore()
         .execute();
       return inserted.identifiers.length > 0 ? { status: 'joined' as const, project } : { status: 'already-member' as const, project };

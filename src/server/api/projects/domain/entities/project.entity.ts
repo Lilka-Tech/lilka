@@ -1,9 +1,10 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 import { UserEntity } from '../../../users/domain/entities/user.entity';
+import type { ProjectRole } from '../policies/project-access.policy';
 
 @Entity('api_project')
 export class ProjectEntity {
-  membershipRole?: 'owner' | 'admin' | 'editor' | 'viewer';
+  membershipRole?: ProjectRole;
 
   @PrimaryGeneratedColumn('uuid')
   id!: string;
