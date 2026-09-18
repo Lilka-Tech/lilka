@@ -299,11 +299,11 @@ T11 -> T12
 - Skill: NONE
 
 **Done when**:
-- [ ] Procedures publish/pull/push/delete com DTOs zod
-- [ ] Não-membro → 403 (Forbidden) no pull/push
-- [ ] Teste unit: happy path por procedure; 403 de não-membro; conflito propagado no push
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-files.router.test.ts`
-- [ ] Test count: 5 tests pass (no silent deletions)
+- [x] Procedures publish/pull/push/delete com DTOs zod
+- [x] Não-membro → 403 (Forbidden) no pull/push
+- [x] Teste unit: happy path por procedure; 403 de não-membro; conflito propagado no push
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/cloud/cloud-project-files.router.test.ts`
+- [x] Test count: 5 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: quick
