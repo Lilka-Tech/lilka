@@ -279,13 +279,13 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] Download only after successful link verification (SEC-12)
-- [ ] Failed verification denies download, no cache populated (SEC-13)
-- [ ] Runtime read returns decrypted value without rendering/logging (SEC-08, SEC-09)
-- [ ] Evict on demotion/downgrade/revoke (SEC-16)
-- [ ] Unit tests cover verify-pass, verify-fail, evict branches
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/secrets`
-- [ ] Test count: ≥4 tests pass (no silent deletions)
+- [x] Download only after successful link verification (SEC-12)
+- [x] Failed verification denies download, no cache populated (SEC-13)
+- [x] Runtime read returns decrypted value without rendering/logging (SEC-08, SEC-09)
+- [x] Evict on demotion/downgrade/revoke (SEC-16)
+- [x] Unit tests cover verify-pass, verify-fail, evict branches
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/secrets`
+- [x] Test count: ≥4 tests pass (no silent deletions) — 5 tests pass
 
 **Tests**: unit
 **Gate**: full
