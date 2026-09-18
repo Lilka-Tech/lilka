@@ -22,7 +22,7 @@ const PRO_PLAN = {
   code: 'pro',
   version: 1,
   name: 'Pro',
-  capabilities: ['cloud_runs', 'webhooks'],
+  capabilities: ['cloud_runs', 'webhooks', 'project_secrets'],
   limits: { webhookEndpoints: 20, monthlyTriggers: 10_000, concurrentRuns: 5, monthlyComputeMs: 36_000_000, monthlyBudgetCents: 10_000 },
   active: true,
 };

@@ -104,10 +104,10 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] Pro plan lists `project_secrets` in capabilities
-- [ ] Unit test asserts the Pro plan grants `project_secrets`
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/billing`
-- [ ] Test count: ≥1 test passes (no silent deletions)
+- [x] Pro plan lists `project_secrets` in capabilities
+- [x] Unit test asserts the Pro plan grants `project_secrets`
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/billing`
+- [x] Test count: ≥1 test passes (no silent deletions) — 2 tests pass
 
 **Tests**: unit
 **Gate**: quick
