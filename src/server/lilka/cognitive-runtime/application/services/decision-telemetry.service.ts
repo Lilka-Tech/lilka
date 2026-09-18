@@ -49,6 +49,7 @@ export class DecisionTelemetryService {
         stateVersion: input.state.stateVersion,
         candidateSetVersion: input.space.candidateSetVersion,
         stale: input.result.stale ?? false,
+        fanOutUsed: input.result.fanOutUsed ?? false,
         selections: input.result.selections.map((item) => ({
           questionId: item.questionId,
           candidateId: item.candidateId,
