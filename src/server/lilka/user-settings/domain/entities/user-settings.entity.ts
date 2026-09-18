@@ -86,4 +86,8 @@ export class UserSettingsEntity {
   /** Explicit file-type categories the tree shows. Null lets the active preset decide. */
   @Column({ type: 'simple-json', nullable: true })
   fileViewTypes?: FileTypeCategory[] | null;
+
+  /** Whether the first-run view-preference onboarding prompt has already run (ONB-01). Seeds view preset only; never a role (AD-006). */
+  @Column({ type: 'boolean', default: false })
+  onboardingCompleted!: boolean;
 }
