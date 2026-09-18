@@ -1,0 +1,252 @@
+import { z } from 'zod';
+import type { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import type { UUID } from '@/server/shared/types/uuid';
+
+export const DECISION_DOMAIN_TOOL_ROUTING = 'tool_routing' as const;
+export const DECISION_DOMAIN_TOOL_ARGS_CLOSED = 'tool_args_closed' as const;
+export const DECISION_DOMAIN_SUBAGENT_ROUTING = 'subagent_routing' as const;
+export const DECISION_DOMAIN_MEMORY_ROUTING = 'memory_routing' as const;
+export const DECISION_DOMAIN_KNOWLEDGE_GATE = 'knowledge_gate' as const;
+export const DECISION_DOMAIN_WORKFLOW_TRANSITION = 'workflow_transition' as const;
+
+export const DECISION_DOMAINS = [
+  DECISION_DOMAIN_TOOL_ROUTING,
+  DECISION_DOMAIN_TOOL_ARGS_CLOSED,
+  DECISION_DOMAIN_SUBAGENT_ROUTING,
+  DECISION_DOMAIN_MEMORY_ROUTING,
+  DECISION_DOMAIN_KNOWLEDGE_GATE,
+  DECISION_DOMAIN_WORKFLOW_TRANSITION,
+] as const;
+
+export type DecisionDomain = (typeof DECISION_DOMAINS)[number];
+
+export const ROUTING_ACTION_INVOKE_TOOL = 'INVOKE_TOOL' as const;
+export const ROUTING_ACTION_SYSTEM_2 = 'SYSTEM_2' as const;
+export const ROUTING_ACTION_DONE = 'DONE' as const;
+export const ROUTING_ACTION_DELEGATE = 'DELEGATE' as const;
+
+export type RoutingAction =
+  | typeof ROUTING_ACTION_INVOKE_TOOL
+  | typeof ROUTING_ACTION_SYSTEM_2
+  | typeof ROUTING_ACTION_DONE
+  | typeof ROUTING_ACTION_DELEGATE;
+
+export const MEMORY_ACTION_SEARCH = 'SEARCH' as const;
+export const MEMORY_ACTION_STORE = 'STORE' as const;
+export const MEMORY_ACTION_UPDATE = 'UPDATE' as const;
+export const MEMORY_ACTION_MERGE = 'MERGE' as const;
+export const MEMORY_ACTION_IGNORE = 'IGNORE' as const;
+
+export type MemoryAction =
+  | typeof MEMORY_ACTION_SEARCH
+  | typeof MEMORY_ACTION_STORE
+  | typeof MEMORY_ACTION_UPDATE
+  | typeof MEMORY_ACTION_MERGE
+  | typeof MEMORY_ACTION_IGNORE;
+
+export type MemoryScope = 'USER' | 'PROJECT' | 'AGENT' | 'AGENCY' | 'SESSION';
+
+export const SUBAGENT_STRATEGY_PARALLEL = 'parallel' as const;
+export const SUBAGENT_STRATEGY_SEQUENTIAL = 'sequential' as const;
+
+export type SubagentStrategy = typeof SUBAGENT_STRATEGY_PARALLEL | typeof SUBAGENT_STRATEGY_SEQUENTIAL;
+
+export const WORKFLOW_TRANSITION_CONTINUE = 'CONTINUE' as const;
+export const WORKFLOW_TRANSITION_RETRY = 'RETRY' as const;
+export const WORKFLOW_TRANSITION_BACKOFF = 'BACKOFF' as const;
+export const WORKFLOW_TRANSITION_LOOPBACK = 'LOOPBACK' as const;
+export const WORKFLOW_TRANSITION_DELEGATE = 'DELEGATE' as const;
+export const WORKFLOW_TRANSITION_ASK_HUMAN = 'ASK_HUMAN' as const;
+export const WORKFLOW_TRANSITION_DONE = 'DONE' as const;
+export const WORKFLOW_TRANSITION_SYSTEM_2 = 'SYSTEM_2' as const;
+
+export type WorkflowTransitionKind =
+  | typeof WORKFLOW_TRANSITION_CONTINUE
+  | typeof WORKFLOW_TRANSITION_RETRY
+  | typeof WORKFLOW_TRANSITION_BACKOFF
+  | typeof WORKFLOW_TRANSITION_LOOPBACK
+  | typeof WORKFLOW_TRANSITION_DELEGATE
+  | typeof WORKFLOW_TRANSITION_ASK_HUMAN
+  | typeof WORKFLOW_TRANSITION_SYSTEM_2
+  | typeof WORKFLOW_TRANSITION_DONE
+  | typeof ROUTING_ACTION_SYSTEM_2;
+
+export const DecisionPolicySchema = z
+  .object({
+    enabledDomains: z.array(z.enum(DECISION_DOMAINS)).optional(),
+    thresholds: z
+      .object({
+        default: z.number().min(0).max(1).optional(),
+      })
+      .catchall(z.number().min(0).max(1))
+      .optional(),
+    preferSpeculativeFanOut: z.boolean().optional(),
+    maxStaleRetries: z.number().int().min(0).max(5).optional(),
+    inlineTimeoutMs: z.number().int().min(100).max(30_000).optional(),
+  })
+  .strict();
+
+export type DecisionPolicy = z.infer<typeof DecisionPolicySchema>;
+
+export type DecisionCandidate = {
+  id: string;
+  label: string;
+  kind: string;
+  metadata?: Record<string, unknown>;
+};
+
+export type DecisionQuestion = {
+  id: string;
+  instruction: string;
+  kind: 'choice';
+  options: DecisionCandidate[];
+  speculative?: boolean;
+  parentQuestionId?: string;
+  parentOptionId?: string;
+};
+
+export type DecisionSpace = {
+  domain: DecisionDomain;
+  candidateSetVersion: string;
+  questions: DecisionQuestion[];
+};
+
+export type DecisionSelection = {
+  questionId: string;
+  candidateId: string;
+  label: string;
+  probability?: number;
+};
+
+export type SubagentRoutingPlan = {
+  agentIds: UUID[];
+  strategy: SubagentStrategy;
+  count: number;
+};
+
+export type MemoryRoutingPlan = {
+  action: MemoryAction;
+  scope: MemoryScope;
+};
+
+export type WorkflowTransitionPlan = {
+  kind: WorkflowTransitionKind;
+  targetStepId?: string;
+};
+
+export type DecisionResult = {
+  domain: DecisionDomain;
+  selections: DecisionSelection[];
+  routingAction?: RoutingAction;
+  selectedToolName?: string;
+  closedArgs?: Record<string, unknown>;
+  selectedChunkIds?: string[];
+  subagentPlan?: SubagentRoutingPlan;
+  memoryAction?: MemoryRoutingPlan;
+  workflowTransition?: WorkflowTransitionPlan;
+  confidence?: number;
+  alternatives?: Array<{ candidateId: string; probability?: number }>;
+  backend: DecisionBackendKind | string;
+  durationMs: number;
+  stale?: boolean;
+  fanOutUsed?: boolean;
+  raw?: Record<string, unknown>;
+};
+
+export type DecisionRequest = {
+  domain: DecisionDomain;
+  state: RuntimeStateSnapshot;
+  space: DecisionSpace;
+  backendConfig?: Record<string, unknown>;
+  externalModelId?: string;
+  apiKey?: string;
+  timeoutMs?: number;
+  abortSignal?: AbortSignal;
+};
+
+export type SubagentCandidate = {
+  agentId: UUID;
+  name: string;
+  description?: string;
+};
+
+export type MemoryScopeCandidate = {
+  scope: MemoryScope;
+  authorized: boolean;
+};
+
+export type KnowledgeChunkCandidate = {
+  chunkId: UUID;
+  score: number;
+  sourceTitle?: string;
+};
+
+export type WorkflowTransitionCandidate = {
+  kind: WorkflowTransitionKind;
+  targetStepId?: string;
+  label: string;
+};
+
+export type RuntimeConstraints = {
+  maxSubagentDepth?: number;
+  maxParallelSubagents?: number;
+  contextWindowBudget?: number;
+};
+
+export type RuntimeArtifactSummary = {
+  kind: string;
+  summary: string;
+};
+
+export type RuntimeStateSnapshot = {
+  stateVersion: string;
+  goal?: string;
+  conversationId?: string;
+  taskId?: string;
+  stepId?: string;
+  agencyId?: string;
+  projectId?: string;
+  agentId?: string;
+  modelCallId?: string;
+  availableTools: Array<{ name: string; description: string }>;
+  toolArgumentSchemas?: Record<string, ToolParametersSchema>;
+  availableAgents?: SubagentCandidate[];
+  memoryCandidates?: MemoryScopeCandidate[];
+  knowledgeCandidates?: KnowledgeChunkCandidate[];
+  workflowTransitions?: WorkflowTransitionCandidate[];
+  permissions: {
+    toolUseMode: string;
+    toolPermissionCount: number;
+    sandboxFlags?: string[];
+  };
+  constraints?: RuntimeConstraints;
+  artifacts?: RuntimeArtifactSummary[];
+};
+
+export type ShadowDecisionRecord = {
+  result: DecisionResult;
+  space: DecisionSpace;
+  state: RuntimeStateSnapshot;
+  domain: DecisionDomain;
+};
+
+export type DecisionDivergence = {
+  domain: DecisionDomain;
+  shadowRoutingAction?: RoutingAction;
+  shadowToolName?: string;
+  actualToolName?: string;
+  match: boolean;
+};
+
+export type MaterializedToolRouting = {
+  toolName: string;
+  skipLlmToolSelection: boolean;
+  closedArgs?: Record<string, unknown>;
+};
+
+export type ClassifiedParameter = {
+  name: string;
+  closed: boolean;
+  enumValues?: string[];
+};
