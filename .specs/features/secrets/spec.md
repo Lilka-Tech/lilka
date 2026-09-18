@@ -133,7 +133,7 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 | SEC-04 | P1: Gerencia secrets | T4 | Done |
 | SEC-05 | P1: Sem plaintext | T4, T5 | Done |
 | SEC-06 | P1: Sem plaintext | Design | Pending |
-| SEC-07 | P1: Sem plaintext | T7 (table) | In Progress |
+| SEC-07 | P1: Sem plaintext | T7, T8 | Done |
 | SEC-08 | P1: Uso em runtime | Design | Pending |
 | SEC-09 | P1: Uso em runtime | Design | Pending |
 | SEC-10 | P2: Gating/downgrade | T1, T2 | Done |
@@ -141,10 +141,10 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 | SEC-12 | P2: Verificação de vínculo | Design | Pending |
 | SEC-13 | P2: Verificação de vínculo | Design | Pending |
 | SEC-14 | Edge: vault indisponível | T4 | Done |
-| SEC-15 | Edge: keychain indisponível | Design | Pending |
+| SEC-15 | Edge: keychain indisponível | T8 | Done |
 | SEC-16 | Edge: rebaixamento | Design | Pending |
 
-**Coverage:** 16 total, 7 done (SEC-01,02,03,04,05,10,14), 1 in progress (SEC-07 via T7), 8 pending ⚠️
+**Coverage:** 16 total, 9 done (SEC-01,02,03,04,05,07,10,14,15), 7 pending ⚠️
 
 **Spike:** SEC-SPIKE-01 — compartilhamento de projeto Pro sem repositório git, via repositório remoto hospedado no Lilka Cloud (registrado em STATE AD-004; investigação futura, não bloqueia o MVP).
 

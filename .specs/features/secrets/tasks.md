@@ -253,11 +253,11 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] `store` encrypts via `safeStorage.encryptString`; `read` decrypts
-- [ ] If `safeStorage` unavailable, refuses to cache (no plaintext) (SEC-15)
-- [ ] Unit tests cover encrypt/decrypt roundtrip + unavailable branch (safeStorage mocked)
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/secrets`
-- [ ] Test count: ≥3 tests pass (no silent deletions)
+- [x] `store` encrypts via `safeStorage.encryptString`; `read` decrypts
+- [x] If `safeStorage` unavailable, refuses to cache (no plaintext) (SEC-15)
+- [x] Unit tests cover encrypt/decrypt roundtrip + unavailable branch (safeStorage mocked)
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/secrets`
+- [x] Test count: ≥3 tests pass (no silent deletions) — 4 tests pass
 
 **Tests**: unit
 **Gate**: full
