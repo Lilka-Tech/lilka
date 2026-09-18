@@ -167,6 +167,9 @@ describe("cloud lilka bundle", () => {
 					toolExecutionMode: "require-approval",
 					executionSequence: [],
 					generation: {},
+					decisionModelRef: null,
+					decisionMode: "none",
+					decisionPolicy: null,
 				},
 			}),
 		);
