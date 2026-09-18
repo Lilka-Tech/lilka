@@ -342,6 +342,7 @@ export class GenerateTaskStepMessageUseCase {
         agentId: step.agentId as UUID,
         projectId: (input.projectId ?? null) as UUID | null,
         query: input.input,
+        agent,
       }),
     ]);
     const linkedKnowledgeContext = preparedKnowledge.context;

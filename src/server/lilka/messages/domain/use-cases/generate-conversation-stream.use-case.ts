@@ -328,7 +328,7 @@ export class GenerateConversationStreamUseCase {
             query: input.userPrompt,
           })
         : Promise.resolve(GenerateConversationStreamUseCase.EMPTY_MEMORY_CONTEXT),
-      prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt }),
+      prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt, agent }),
     ]);
     const linkedKnowledgeContext = preparedKnowledge.context;
     // Editing a past user message resends an edited prompt: supersede that
@@ -556,6 +556,7 @@ export class GenerateConversationStreamUseCase {
                 onProviderRequest: () => this.markJournalCallSent(journalState),
                 conversationId,
                 agentId: input.agentId,
+                traceId: conversationTrace?.id,
                 onContextReady: (contextSnapshot) =>
                   this.captureConversationTraceContext(
                     conversationTrace?.id,
@@ -582,7 +583,7 @@ export class GenerateConversationStreamUseCase {
               guardedStream,
               async (chunk) => {
                 observedMetrics.capture(chunk);
-                await journalState.buffer?.append(chunk);
+                journalState.buffer?.append(chunk);
                 if (this.shouldTrackPartialStreamPart(chunk)) {
                   partialStreamParts.push(chunk as StoredStreamPart);
                 }
@@ -727,7 +728,7 @@ export class GenerateConversationStreamUseCase {
           const warning = { type: 'text-delta' as const, text: citationValidation.warning };
           generation.text += warning.text;
           generation.streamParts.push(warning);
-          await journalState.buffer?.append(warning);
+          journalState.buffer?.append(warning);
           yield warning;
         }
       }
