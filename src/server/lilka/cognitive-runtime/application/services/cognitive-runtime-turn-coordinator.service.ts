@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { PreparedKnowledgeContext } from '@/server/lilka/messages/domain/contracts/knowledge-context.contract';
 import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
@@ -37,7 +36,13 @@ export type TurnPrepareInput = {
 export type TurnPrepareResult = {
   materializedToolRouting?: MaterializedToolRouting;
   prefilledToolArgs?: Record<string, unknown>;
-  knowledgeContext?: PreparedKnowledgeContext;
+  /**
+   * Chunk ids the `knowledge_gate` domain chose to keep in generative context. Only the ids are
+   * exposed here (not rendered content/citations) because this coordinator only knows about
+   * `KnowledgeChunkCandidate` (id/score/title); `KnowledgeContextAdapter` owns the full retrieval
+   * result and is responsible for filtering it down and formatting citation markers.
+   */
+  gatedKnowledgeChunkIds?: string[];
   materializedWorkflowTransition?: WorkflowTransitionPlan;
   shadowRecords: ShadowDecisionRecord[];
 };
@@ -91,7 +96,7 @@ export class CognitiveRuntimeTurnCoordinator {
     const shadowRecords: ShadowDecisionRecord[] = [];
     let materializedToolRouting: MaterializedToolRouting | undefined;
     let prefilledToolArgs: Record<string, unknown> | undefined;
-    let knowledgeContext: PreparedKnowledgeContext | undefined;
+    let gatedKnowledgeChunkIds: string[] | undefined;
     let materializedWorkflowTransition: WorkflowTransitionPlan | undefined;
     let selectedToolName: string | undefined;
 
@@ -126,13 +131,11 @@ export class CognitiveRuntimeTurnCoordinator {
         prefilledToolArgs = this.materialization.applyClosedArgs(outcome.result);
       }
 
-      if (outcome.domain === DECISION_DOMAIN_KNOWLEDGE_GATE && outcome.materialized && input.knowledgeCandidates) {
-        const selected = new Set(outcome.result.selectedChunkIds ?? []);
-        const gated = input.knowledgeCandidates.filter((chunk) => selected.has(String(chunk.chunkId)));
-        knowledgeContext = {
-          context: gated.map((chunk) => chunk.sourceTitle ?? String(chunk.chunkId)).join('\n'),
-          citations: [],
-        };
+      // `tryMaterialize` in the orchestrator has no AUTHORITY branch for `knowledge_gate` (it is a
+      // filter, not an action to apply), so gate on "did not fall back to System 2" — same rule the
+      // `tool_args_closed` branch above uses — rather than the `materialized` flag.
+      if (outcome.domain === DECISION_DOMAIN_KNOWLEDGE_GATE && !outcome.shadowOnly && !outcome.fallbackSystem2) {
+        gatedKnowledgeChunkIds = outcome.result.selectedChunkIds ?? [];
       }
 
       if (outcome.domain === DECISION_DOMAIN_WORKFLOW_TRANSITION && outcome.materialized) {
@@ -140,7 +143,7 @@ export class CognitiveRuntimeTurnCoordinator {
       }
     }
 
-    return { materializedToolRouting, prefilledToolArgs, knowledgeContext, materializedWorkflowTransition, shadowRecords };
+    return { materializedToolRouting, prefilledToolArgs, gatedKnowledgeChunkIds, materializedWorkflowTransition, shadowRecords };
   }
 
   async finalizeShadow(input: TurnFinalizeInput): Promise<void> {
