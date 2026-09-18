@@ -23,6 +23,7 @@ import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/ent
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
@@ -300,6 +301,15 @@ export class AiAdapter implements AiContract {
           toolPermissionCount: resolvedCapabilities.toolPermissions.length,
           abortSignal: params.abortSignal,
         });
+        // AUTHORITY agents can only skip the LLM's own tool-routing decision if we know the
+        // materialized choice before the provider request goes out, so this is the one path that
+        // awaits the cognitive turn inline. SHADOW/NONE stay non-blocking: turnPromise is only
+        // consumed later, in finalizeCognitiveTurn, once the stream has already completed.
+        const authorityTurn = turnPromise && agent.decisionMode === DecisionMode.AUTHORITY ? await turnPromise : null;
+        const forcedToolName =
+          !params.streamControls?.toolChoice && !params.streamControls?.activeTools ? authorityTurn?.materializedToolRouting?.toolName : undefined;
+        const effectiveToolChoice = forcedToolName ? ({ type: 'tool' as const, toolName: forcedToolName } as const) : params.streamControls?.toolChoice;
+        const effectiveActiveTools = forcedToolName ? [forcedToolName] : params.streamControls?.activeTools;
 
         const result = await this.buildStreamResult(settings, logicalMessages, model, tools, systemPrompt, instructionBlocks, providerOptions, {
           contextWindow: effectiveContextWindow,
@@ -315,8 +325,8 @@ export class AiAdapter implements AiContract {
           projectId: params.projectId,
           modelId: model.id,
           providerKind: model.provider?.name ?? null,
-          toolChoice: params.streamControls?.toolChoice,
-          activeTools: params.streamControls?.activeTools,
+          toolChoice: effectiveToolChoice,
+          activeTools: effectiveActiveTools,
           onProviderRequest: async () => {
             await params.onProviderRequest?.();
             state.generationMetrics?.sent();
@@ -355,10 +365,8 @@ export class AiAdapter implements AiContract {
                   sendSystemPrompt: !this.usesOAuthAccountProvider(model),
                   systemMessageMode: resolveSystemMessageMode(model.provider?.name),
                   ...(Object.keys(snapshotProviderOptions).length ? { providerOptions: snapshotProviderOptions } : {}),
-                  toolChoice: params.streamControls?.toolChoice ?? 'auto',
-                  ...((params.streamControls?.activeTools ?? Object.keys(tools)).length
-                    ? { activeTools: params.streamControls?.activeTools ?? Object.keys(tools) }
-                    : {}),
+                  toolChoice: effectiveToolChoice ?? 'auto',
+                  ...((effectiveActiveTools ?? Object.keys(tools)).length ? { activeTools: effectiveActiveTools ?? Object.keys(tools) } : {}),
                 },
                 ...(customToolResolutions.size ? { customToolResolutions: [...customToolResolutions.values()] } : {}),
                 ...(params.guideContext

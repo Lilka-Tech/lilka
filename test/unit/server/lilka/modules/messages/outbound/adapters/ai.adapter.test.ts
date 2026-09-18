@@ -1337,4 +1337,150 @@ describe('AiAdapter', () => {
     expect(next.value.text).toBe('');
     expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'post_task_comment' })]));
   });
+
+  describe('CognitiveRuntimeTurnCoordinator integration', () => {
+    const createAdapterWithCoordinator = (mapper: AiStreamMapper, cognitiveCoordinator: unknown) =>
+      new AiAdapter(
+        createPinoLoggerMock() as any,
+        { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
+        { buildToolSet: async () => ({}) } as any,
+        { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+        { consultAdvisorStream: () => {} } as any,
+        progressiveInstructions,
+        mapper,
+        historyWindow,
+        new AiStreamLogRedactorService(),
+        defaultBindingResolver as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        cognitiveCoordinator as any,
+      );
+
+    const finishedStream = (mapper: AiStreamMapper) => {
+      mapper.buildStreamResult = (buildInput: any) => {
+        captured.buildInput = buildInput;
+        return {
+          fullStream: (async function* () {
+            yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+          })(),
+          text: Promise.resolve('done'),
+        } as any;
+      };
+    };
+    let captured: { buildInput?: any } = {};
+
+    it('forces toolChoice to the materialized tool and restricts activeTools in AUTHORITY mode', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      const coordinator = {
+        shouldParticipate: () => true,
+        prepareTurn: async () => ({ materializedToolRouting: { toolName: 'grep', skipLlmToolSelection: true }, shadowRecords: [] }),
+        finalizeShadow: async () => {},
+      };
+      const adapter = createAdapterWithCoordinator(mapper, coordinator);
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', decisionMode: 'authority', decisionModelId: 'dm-1' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(captured.buildInput.toolChoice).toEqual({ type: 'tool', toolName: 'grep' });
+      expect(captured.buildInput.activeTools).toEqual(['grep']);
+    });
+
+    it('does not override an explicit caller-provided toolChoice even when a tool is materialized', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      const coordinator = {
+        shouldParticipate: () => true,
+        prepareTurn: async () => ({ materializedToolRouting: { toolName: 'grep', skipLlmToolSelection: true }, shadowRecords: [] }),
+        finalizeShadow: async () => {},
+      };
+      const adapter = createAdapterWithCoordinator(mapper, coordinator);
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', decisionMode: 'authority', decisionModelId: 'dm-1' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+        streamControls: { toolChoice: 'none' },
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(captured.buildInput.toolChoice).toBe('none');
+      expect(captured.buildInput.activeTools).toBeUndefined();
+    });
+
+    it('does not block generation on the cognitive turn in SHADOW mode', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      let resolvePrepare: (() => void) | undefined;
+      const pending = new Promise<void>((resolve) => {
+        resolvePrepare = resolve;
+      });
+      const coordinator = {
+        shouldParticipate: () => true,
+        prepareTurn: async () => {
+          await pending;
+          return { shadowRecords: [] };
+        },
+        finalizeShadow: async () => {},
+      };
+      const adapter = createAdapterWithCoordinator(mapper, coordinator);
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', decisionMode: 'shadow', decisionModelId: 'dm-1' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+      } as any);
+
+      // The provider request already went out (buildInput captured) even though prepareTurn's
+      // promise has not resolved yet, proving SHADOW mode does not await the cognitive turn before
+      // generation starts. Finishing the generator itself still awaits finalizeShadow (it needs the
+      // shadow records), so resolve `pending` before draining the rest of the stream.
+      const first = await stream.next();
+      expect(first.done).toBe(false);
+      expect(captured.buildInput.toolChoice).toBeUndefined();
+
+      resolvePrepare?.();
+      let next = first;
+      while (!next.done) next = await stream.next();
+    });
+
+    it('leaves toolChoice/activeTools untouched for legacy agents with no coordinator injected', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      const adapter = createAdapter({ mapper });
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(captured.buildInput.toolChoice).toBeUndefined();
+      expect(captured.buildInput.activeTools).toBeUndefined();
+    });
+  });
 });
