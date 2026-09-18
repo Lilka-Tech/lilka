@@ -144,6 +144,8 @@ function createAcpStreamAdapter(
     contextCheckpoints?: any;
     dataSource?: any;
     customToolRuntime?: any;
+    curationPolicy?: any;
+    cognitiveCoordinator?: any;
   } = {},
 ) {
   return new AcpStreamAdapter(
@@ -159,7 +161,28 @@ function createAcpStreamAdapter(
     overrides.contextCheckpoints,
     overrides.dataSource,
     overrides.customToolRuntime,
+    overrides.curationPolicy,
+    overrides.cognitiveCoordinator,
   );
+}
+
+/** Minimal fake mirroring `CognitiveRuntimeTurnCoordinator`'s public surface for T20 parity tests. */
+function createFakeCognitiveCoordinator(overrides: { participates?: boolean; shadowRecords?: any[] } = {}) {
+  const prepareTurnCalls: any[] = [];
+  const finalizeShadowCalls: any[] = [];
+  const participates = overrides.participates ?? true;
+  return {
+    shouldParticipate: () => participates,
+    prepareTurn: async (input: any) => {
+      prepareTurnCalls.push(input);
+      return { shadowRecords: overrides.shadowRecords ?? [] };
+    },
+    finalizeShadow: async (input: any) => {
+      finalizeShadowCalls.push(input);
+    },
+    prepareTurnCalls,
+    finalizeShadowCalls,
+  };
 }
 
 function orchestration(overrides: Record<string, unknown> = {}) {
@@ -237,6 +260,83 @@ describe('AcpStreamAdapter', () => {
         { disableNativeFs: true },
       );
       expect(capabilities).toEqual({});
+    });
+  });
+
+  describe('cognitive runtime coordinator parity (T20)', () => {
+    it('never invokes the coordinator when the agent has no System 1 configured (unchanged path)', async () => {
+      const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+      const coordinator = createFakeCognitiveCoordinator({ participates: false });
+      const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process), cognitiveCoordinator: coordinator as any });
+
+      const { chunks, result } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'hi' }));
+
+      expect(coordinator.prepareTurnCalls).toHaveLength(0);
+      expect(coordinator.finalizeShadowCalls).toHaveLength(0);
+      expect(result.finishReason).toBe('stop');
+      expect(chunks.some((chunk) => chunk.type === 'finish')).toBe(true);
+    });
+
+    it('completes generation normally when no coordinator is wired at all (backwards compatible)', async () => {
+      const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+      const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+
+      const { result } = await drain(adapter.generateStream({ agent: createAgent(), history: [], userPrompt: 'hi' }));
+
+      expect(result.finishReason).toBe('stop');
+    });
+
+    it('prepares a shadow turn eagerly and finalizes it with the first observed tool call', async () => {
+      const { process } = createScriptedAgent([
+        respondOk(),
+        respondSessionNew(),
+        (msg, write) => {
+          write({
+            jsonrpc: '2.0',
+            method: 'session/update',
+            params: { update: { sessionUpdate: 'tool_call', toolCallId: 'call-1', title: 'read_file', rawInput: { path: '/tmp/a.txt' } } },
+          });
+          write({ jsonrpc: '2.0', id: msg.id, result: {} });
+        },
+      ]);
+      const shadowRecords = [{ result: { domain: 'tool_routing' }, space: { domain: 'tool_routing' }, state: {}, domain: 'tool_routing' }];
+      const coordinator = createFakeCognitiveCoordinator({ participates: true, shadowRecords });
+      const permittedMcps = [{ name: 'search', transport: McpTransport.HTTP, url: 'https://example.com/mcp' }];
+      const adapter = createAcpStreamAdapter({
+        processManager: createProcessManager(process),
+        cognitiveCoordinator: coordinator as any,
+        curationPolicy: { allowedTools: async () => null } as any,
+      });
+
+      await drain(
+        adapter.generateStream({
+          agent: createAgent(),
+          history: [],
+          userPrompt: 'inspect the file',
+          permittedMcps: permittedMcps as any,
+          taskId: 'task-1',
+          traceId: 'trace-1',
+          generationRunId: 'run-1' as any,
+        }),
+      );
+
+      expect(coordinator.prepareTurnCalls).toHaveLength(1);
+      expect(coordinator.prepareTurnCalls[0]).toMatchObject({
+        goal: 'inspect the file',
+        availableTools: [{ name: 'search', description: 'MCP server: search' }],
+        taskId: 'task-1',
+        traceId: 'trace-1',
+        modelCallId: 'run-1',
+        toolPermissionCount: 1,
+      });
+
+      expect(coordinator.finalizeShadowCalls).toHaveLength(1);
+      expect(coordinator.finalizeShadowCalls[0]).toMatchObject({
+        actualToolName: 'read_file',
+        traceId: 'trace-1',
+        modelCallId: 'run-1',
+        shadowRecords,
+      });
     });
   });
 

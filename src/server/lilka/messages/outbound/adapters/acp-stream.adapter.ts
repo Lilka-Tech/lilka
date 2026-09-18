@@ -11,6 +11,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import {
+  CognitiveRuntimeTurnCoordinator,
+  type TurnPrepareResult,
+} from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -182,6 +186,7 @@ export class AcpStreamAdapter {
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     private readonly curationPolicy?: CurationTaskToolPolicyService,
+    @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
   ) {}
 
   async *generateStream(params: {
@@ -212,6 +217,7 @@ export class AcpStreamAdapter {
     taskId?: string;
     stepId?: string | null;
     generationRunId?: UUID;
+    traceId?: string;
     onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const {
@@ -240,6 +246,19 @@ export class AcpStreamAdapter {
     const existingConnection = privateCuration ? undefined : suppliedConnection;
     const keepAlive = privateCuration ? false : requestedKeepAlive;
     const [useRtk, activeProject] = await Promise.all([this.resolveProjectRtkPreference(params.projectId), this.resolveActiveProject(params.projectId)]);
+    const cognitiveModelCallId = params.generationRunId ?? randomUUID();
+    const cognitiveTurnPromise = this.startCognitiveTurn({
+      agent,
+      goal: userPrompt,
+      availableTools: permittedMcps.map((mcp) => ({ name: mcp.name, description: `MCP server: ${mcp.name}` })),
+      conversationId: params.conversationId,
+      taskId: params.taskId,
+      projectId: params.projectId,
+      modelCallId: cognitiveModelCallId,
+      traceId: params.traceId,
+      toolPermissionCount: permittedMcps.length,
+      abortSignal,
+    });
 
     let connection =
       existingConnection ??
@@ -597,6 +616,9 @@ export class AcpStreamAdapter {
     if (connection.stderrOutput.trim()) {
       this.logger.warn(`ACP stderr: ${connection.stderrOutput.trim()}`);
     }
+
+    const firstToolCall = streamParts.find((part) => part.type === 'tool-call') as { toolName?: string } | undefined;
+    await this.finalizeCognitiveTurn(cognitiveTurnPromise, agent, firstToolCall?.toolName ?? null, cognitiveModelCallId, params.traceId);
 
     return {
       text: accumulatedText,
@@ -1524,6 +1546,63 @@ export class AcpStreamAdapter {
     const handle = typeof terminalId === 'string' ? context.terminals.get(terminalId) : undefined;
     if (!handle) throw new Error(`Unknown terminalId "${String(terminalId)}"`);
     return handle;
+  }
+
+  /**
+   * Parity with `AiAdapter`'s cognitive turn hook (T17): when the agent has System 1
+   * configured, fire an async decision cycle in the background. ACP owns tool execution
+   * itself, so only `tool_routing` shadow observation is meaningful here — materialized
+   * outcomes are never applied, keeping the ACP transport byte-for-byte unchanged.
+   */
+  private startCognitiveTurn(input: {
+    agent: AgentEntity;
+    goal: string;
+    availableTools: Array<{ name: string; description: string }>;
+    conversationId?: string;
+    taskId?: string;
+    projectId?: string;
+    modelCallId: string;
+    traceId?: string;
+    toolPermissionCount: number;
+    abortSignal?: AbortSignal;
+  }): Promise<TurnPrepareResult | null> | null {
+    if (!this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
+      return null;
+    }
+
+    return this.cognitiveCoordinator.prepareTurn({
+      agent: input.agent,
+      goal: input.goal,
+      availableTools: input.availableTools,
+      conversationId: input.conversationId,
+      taskId: input.taskId,
+      projectId: input.projectId,
+      modelCallId: input.modelCallId,
+      traceId: input.traceId,
+      toolPermissionCount: input.toolPermissionCount,
+      abortSignal: input.abortSignal,
+    });
+  }
+
+  private async finalizeCognitiveTurn(
+    turnPromise: Promise<TurnPrepareResult | null> | null,
+    agent: AgentEntity,
+    actualToolName: string | null,
+    modelCallId: string,
+    traceId?: string,
+  ): Promise<void> {
+    if (!turnPromise || !this.cognitiveCoordinator) return;
+
+    const turn = await turnPromise;
+    if (!turn) return;
+
+    await this.cognitiveCoordinator.finalizeShadow({
+      agent,
+      shadowRecords: turn.shadowRecords,
+      actualToolName,
+      traceId,
+      modelCallId,
+    });
   }
 
   private async resolveProjectRtkPreference(projectId?: string): Promise<boolean> {
