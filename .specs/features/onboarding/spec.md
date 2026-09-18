@@ -77,16 +77,16 @@ No primeiro acesso, queremos ajustar a experiência de visualização de arquivo
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| ONB-01 | P1: Escolher perfil | Execute (T1) | Column added |
-| ONB-02 | P1: Escolher perfil | Design | Pending |
-| ONB-03 | P1: Escolher perfil | Design | Pending |
-| ONB-04 | P1: Escolher perfil | Design | Pending |
-| ONB-05 | P2: Reversível | Execute (T2) | Persisted + default false |
-| ONB-06 | P2: Reversível | Design | Pending |
-| ONB-07 | Edge: pular e reabrir | Design | Pending |
+| ONB-01 | P1: Escolher perfil | Execute (T1/T3) | Column added; prompt gated |
+| ONB-02 | P1: Escolher perfil | Execute (T3) | dev→ide |
+| ONB-03 | P1: Escolher perfil | Execute (T3) | não-dev→finder |
+| ONB-04 | P1: Escolher perfil | Execute (T3) | No role (discriminating test) |
+| ONB-05 | P2: Reversível | Execute (T2/T3) | Persisted; skip→finder + completed |
+| ONB-06 | P2: Reversível | Execute (T3) | Editable via user-settings update path |
+| ONB-07 | Edge: pular e reabrir | Execute (T3) | Default held; marks completed |
 | ONB-08 | Edge: segundo workspace | Execute (T2) | Column persists across workspaces |
 
-**Coverage:** 8 total, 0 mapped to tasks, 8 unmapped ⚠️
+**Coverage:** 8 total, 8 mapped to tasks, 0 unmapped ✅
 
 ---
 

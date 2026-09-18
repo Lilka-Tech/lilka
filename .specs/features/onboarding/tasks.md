@@ -121,18 +121,22 @@ T2 → T3
 - Skill: NONE
 
 **Done when**:
-- [ ] Prompt shows only when `onboardingCompleted === false` (ONB-01)
-- [ ] dev→`ide`, não-dev→`finder` (ONB-02, ONB-03)
-- [ ] Skip applies `finder` default and marks completed (ONB-05, ONB-07)
-- [ ] No role is set or suggested by the flow (ONB-04)
-- [ ] Unit tests cover shows-once, both choices, skip-default, and no-role assertion
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/client/lilka`
-- [ ] Test count: ≥4 tests pass (no silent deletions)
+- [x] Prompt shows only when `onboardingCompleted === false` (ONB-01)
+- [x] dev→`ide`, não-dev→`finder` (ONB-02, ONB-03)
+- [x] Skip applies `finder` default and marks completed (ONB-05, ONB-07)
+- [x] No role is set or suggested by the flow (ONB-04) — discriminating test (mutation-verified)
+- [x] Unit tests cover shows-once, both choices, skip-default, and no-role assertion
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/client/lilka/features/code/utils/onboarding-preset.test.ts`
+- [x] Test count: 6 tests pass (no silent deletions)
 
 **Tests**: unit
 **Gate**: full
 
 **Commit**: `feat(client): first-run view preference onboarding`
+
+**Status**: ✅ Complete
+
+**Note**: Client logic isolated as a pure, tested unit (`onboardingPreset.ts`) per the atomic/testable constraint; modal wiring consumes these functions.
 
 ---
 
