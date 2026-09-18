@@ -1,0 +1,145 @@
+import { Injectable } from '@nestjs/common';
+import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { PreparedKnowledgeContext } from '@/server/lilka/messages/domain/contracts/knowledge-context.contract';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import {
+  DECISION_DOMAIN_KNOWLEDGE_GATE,
+  DECISION_DOMAIN_TOOL_ROUTING,
+  type MaterializedToolRouting,
+  type ShadowDecisionRecord,
+} from '../../domain/types/decision.types';
+import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
+import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';
+import { DecisionTelemetryService } from './decision-telemetry.service';
+
+export type TurnPrepareInput = {
+  agent: AgentEntity;
+  goal?: string;
+  availableTools: Array<{ name: string; description: string }>;
+  toolArgumentSchemas?: Record<string, ToolParametersSchema>;
+  knowledgeCandidates?: NonNullable<ShadowDecisionRecord['state']['knowledgeCandidates']>;
+  conversationId?: string;
+  taskId?: string;
+  projectId?: string;
+  modelCallId?: string;
+  traceId?: string | null;
+  toolPermissionCount: number;
+  abortSignal?: AbortSignal;
+};
+
+export type TurnPrepareResult = {
+  materializedToolRouting?: MaterializedToolRouting;
+  prefilledToolArgs?: Record<string, unknown>;
+  knowledgeContext?: PreparedKnowledgeContext;
+  shadowRecords: ShadowDecisionRecord[];
+};
+
+export type TurnFinalizeInput = {
+  agent: AgentEntity;
+  shadowRecords: ShadowDecisionRecord[];
+  actualToolName?: string | null;
+  traceId?: string | null;
+  modelCallId?: string;
+};
+
+@Injectable()
+export class CognitiveRuntimeTurnCoordinator {
+  private readonly materialization = new DecisionMaterializationService();
+
+  constructor(
+    private readonly orchestrator: DecisionOrchestratorService,
+    private readonly telemetry: DecisionTelemetryService,
+  ) {}
+
+  shouldParticipate(agent: AgentEntity): boolean {
+    return this.orchestrator.shouldParticipate(agent);
+  }
+
+  async prepareTurn(input: TurnPrepareInput): Promise<TurnPrepareResult> {
+    if (!this.orchestrator.shouldParticipate(input.agent)) {
+      return { shadowRecords: [] };
+    }
+
+    const state = this.orchestrator.buildState({
+      agent: input.agent,
+      goal: input.goal,
+      availableTools: input.availableTools,
+      conversationId: input.conversationId,
+      taskId: input.taskId,
+      projectId: input.projectId,
+      modelCallId: input.modelCallId,
+      toolPermissionCount: input.toolPermissionCount,
+    });
+
+    const enrichedState = {
+      ...state,
+      toolArgumentSchemas: input.toolArgumentSchemas,
+      knowledgeCandidates: input.knowledgeCandidates,
+    };
+
+    const shadowRecords: ShadowDecisionRecord[] = [];
+    let materializedToolRouting: MaterializedToolRouting | undefined;
+    let prefilledToolArgs: Record<string, unknown> | undefined;
+    let knowledgeContext: PreparedKnowledgeContext | undefined;
+    let selectedToolName: string | undefined;
+
+    for (const domain of this.orchestrator.orderedDomains(input.agent)) {
+      const outcome = await this.orchestrator.runDomainCycle({
+        agent: input.agent,
+        domain,
+        state: enrichedState,
+        traceId: input.traceId,
+        modelCallId: input.modelCallId,
+        abortSignal: input.abortSignal,
+        context: { selectedToolName },
+      });
+
+      if (!outcome?.result || !outcome.space) continue;
+
+      shadowRecords.push({
+        result: outcome.result,
+        space: outcome.space,
+        state: enrichedState,
+        domain: outcome.domain,
+      });
+
+      if (outcome.domain === DECISION_DOMAIN_TOOL_ROUTING && outcome.result.selectedToolName) {
+        selectedToolName = outcome.result.selectedToolName;
+        if (outcome.materialized) {
+          materializedToolRouting = this.materialization.applyToolRouting(outcome.result) ?? undefined;
+        }
+      }
+
+      if (outcome.domain === 'tool_args_closed' && outcome.materialized) {
+        prefilledToolArgs = this.materialization.applyClosedArgs(outcome.result);
+      }
+
+      if (outcome.domain === DECISION_DOMAIN_KNOWLEDGE_GATE && outcome.materialized && input.knowledgeCandidates) {
+        const selected = new Set(outcome.result.selectedChunkIds ?? []);
+        const gated = input.knowledgeCandidates.filter((chunk) => selected.has(String(chunk.chunkId)));
+        knowledgeContext = {
+          context: gated.map((chunk) => chunk.sourceTitle ?? String(chunk.chunkId)).join('\n'),
+          citations: [],
+        };
+      }
+    }
+
+    return { materializedToolRouting, prefilledToolArgs, knowledgeContext, shadowRecords };
+  }
+
+  async finalizeShadow(input: TurnFinalizeInput): Promise<void> {
+    if (input.agent.decisionMode !== DecisionMode.SHADOW) return;
+
+    const toolShadow = input.shadowRecords.find((record) => record.domain === DECISION_DOMAIN_TOOL_ROUTING);
+    if (!toolShadow) return;
+
+    const divergence = this.orchestrator.compareWithActualTool(toolShadow, input.actualToolName ?? null);
+    await this.telemetry.recordShadowDivergence({
+      traceId: input.traceId,
+      modelCallId: input.modelCallId,
+      shadow: toolShadow,
+      divergence,
+    });
+  }
+}
