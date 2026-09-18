@@ -43,6 +43,40 @@ describe('DecisionCandidateBuilderService', () => {
     expect(space.candidateSetVersion).toMatch(/^[a-f0-9]{16}$/);
   });
 
+  test('tool_choice question is speculative and conditioned on INVOKE_TOOL', () => {
+    const space = builder.buildToolRoutingSpace(baseState());
+    const tools = space.questions.find((item) => item.id === 'tool_choice');
+
+    expect(tools?.speculative).toBe(true);
+    expect(tools?.parentQuestionId).toBe('routing_action');
+    expect(tools?.parentOptionId).toBe(ROUTING_ACTION_INVOKE_TOOL);
+  });
+
+  test('always includes SYSTEM_2 escalation candidate in routing_action options', () => {
+    const space = builder.buildToolRoutingSpace(baseState());
+    const routing = space.questions.find((item) => item.id === 'routing_action');
+
+    expect(routing?.options.map((item) => item.id)).toContain(ROUTING_ACTION_SYSTEM_2);
+  });
+
+  test('candidateSetVersion is deterministic for the same state', () => {
+    const state = baseState();
+    const first = builder.buildToolRoutingSpace(state);
+    const second = builder.buildToolRoutingSpace(state);
+
+    expect(first.candidateSetVersion).toBe(second.candidateSetVersion);
+  });
+
+  test('candidateSetVersion changes when available tools change', () => {
+    const first = builder.buildToolRoutingSpace(baseState());
+    const second = builder.buildToolRoutingSpace({
+      ...baseState(),
+      availableTools: [{ name: 'read_file', description: 'Read a file' }],
+    });
+
+    expect(first.candidateSetVersion).not.toBe(second.candidateSetVersion);
+  });
+
   test('closed args space includes only enum parameters', () => {
     const space = builder.buildClosedArgsSpace(
       {
