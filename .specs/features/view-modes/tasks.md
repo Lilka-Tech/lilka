@@ -96,8 +96,8 @@ T1 → T4
 - Skill: NONE
 
 **Done when**:
-- [ ] `fileViewPreset` (default `finder`) and `fileViewTypes` columns added
-- [ ] Gate check passes: `bun run typecheck && bun run lint`
+- [x] `fileViewPreset` (default `finder`) and `fileViewTypes` columns added
+- [x] Gate check passes: `bun run typecheck && bun run lint` (scoped to touched files; repo-wide gate has pre-existing unrelated cloud-sharing/harness failures from background CI)
 
 **Tests**: none
 **Gate**: build

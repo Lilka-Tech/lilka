@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import type { FileTypeCategory, FileViewPreset } from '@/shared/helpers/file-type-classifier.helper';
 
 @Entity()
 export class UserSettingsEntity {
@@ -77,4 +78,12 @@ export class UserSettingsEntity {
   /** Optional Whisper language hint. Null keeps automatic language detection. */
   @Column({ type: 'varchar', nullable: true })
   transcriptionLanguage?: string | null;
+
+  /** Active file-tree view preset. Drives the type filter applied client-side (AD-009/AD-010). */
+  @Column({ type: 'varchar', default: 'finder' })
+  fileViewPreset!: FileViewPreset;
+
+  /** Explicit file-type categories the tree shows. Null lets the active preset decide. */
+  @Column({ type: 'simple-json', nullable: true })
+  fileViewTypes?: FileTypeCategory[] | null;
 }

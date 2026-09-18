@@ -10,6 +10,14 @@ export type FileTypeCategory = 'markdown' | 'image' | 'video' | 'office' | 'code
 
 export const FILE_TYPE_CATEGORIES: readonly FileTypeCategory[] = ['markdown', 'image', 'video', 'office', 'code', 'other'] as const;
 
+/**
+ * View presets aligned with the onboarding profiles (spec: Presets de perfil).
+ * `ide` shows all types, `doc` shows only markdown, `finder` shows an enxuto set.
+ */
+export type FileViewPreset = 'ide' | 'finder' | 'doc';
+
+export const FILE_VIEW_PRESETS: readonly FileViewPreset[] = ['ide', 'finder', 'doc'] as const;
+
 const MARKDOWN_EXTENSIONS = new Set(['md', 'markdown', 'mdx', 'mdc']);
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'tiff', 'tif', 'avif', 'heic']);
