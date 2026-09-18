@@ -99,6 +99,32 @@ describe('DecisionCandidateBuilderService', () => {
     expect(space.questions[0]?.options.some((item) => item.id === 'value:src')).toBe(true);
   });
 
+  test('closed args space falls back to escalation-only when tool has no closed parameters', () => {
+    const space = builder.buildClosedArgsSpace(
+      {
+        ...baseState(),
+        toolArgumentSchemas: {
+          grep: {
+            type: 'object',
+            properties: {
+              query: { type: 'string' },
+            },
+          },
+        },
+      },
+      'grep',
+    );
+
+    expect(space.questions).toEqual([
+      {
+        id: 'closed_args',
+        instruction: 'No closed parameters for selected tool',
+        kind: 'choice',
+        options: [{ id: ROUTING_ACTION_SYSTEM_2, label: 'Escalate to generative model', kind: 'escalation' }],
+      },
+    ]);
+  });
+
   test('subagent routing uses only available agents', () => {
     const space = builder.build(DECISION_DOMAIN_SUBAGENT_ROUTING, {
       ...baseState(),
