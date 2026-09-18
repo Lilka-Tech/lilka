@@ -8,6 +8,10 @@ import {
   DECISION_DOMAIN_TOOL_ROUTING,
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   MEMORY_ACTION_IGNORE,
+  MEMORY_ACTION_MERGE,
+  MEMORY_ACTION_SEARCH,
+  MEMORY_ACTION_STORE,
+  MEMORY_ACTION_UPDATE,
   ROUTING_ACTION_DELEGATE,
   ROUTING_ACTION_DONE,
   ROUTING_ACTION_INVOKE_TOOL,
@@ -150,6 +154,20 @@ describe('DecisionCandidateBuilderService', () => {
     });
     const scope = space.questions.find((item) => item.id === 'memory_scope');
     expect(scope?.options.map((item) => item.id)).toEqual(['scope:PROJECT', ROUTING_ACTION_SYSTEM_2]);
+  });
+
+  test('memory routing offers all five actions plus SYSTEM_2 escalation', () => {
+    const space = builder.buildMemoryRoutingSpace(baseState());
+    const action = space.questions.find((item) => item.id === 'memory_action');
+
+    expect(action?.options.map((item) => item.id)).toEqual([
+      MEMORY_ACTION_SEARCH,
+      MEMORY_ACTION_STORE,
+      MEMORY_ACTION_UPDATE,
+      MEMORY_ACTION_MERGE,
+      MEMORY_ACTION_IGNORE,
+      ROUTING_ACTION_SYSTEM_2,
+    ]);
   });
 
   test('knowledge gate lists chunk candidates', () => {
