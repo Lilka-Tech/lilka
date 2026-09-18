@@ -27,6 +27,7 @@ export const UpdateUserSettingsSchema = z.object({
     .array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other']))
     .nullable()
     .optional(),
+  onboardingCompleted: z.boolean().optional(),
 });
 
 export const SyncActiveAccountSchema = z.object({
@@ -74,6 +75,7 @@ export const UserSettingsResponseSchema = z.object({
   transcriptionLanguage: z.string().nullable(),
   fileViewPreset: z.enum(['ide', 'finder', 'doc']),
   fileViewTypes: z.array(z.enum(['markdown', 'image', 'video', 'office', 'code', 'other'])).nullable(),
+  onboardingCompleted: z.boolean(),
 });
 
 export const ModelPreferenceResponseSchema = z.object({
@@ -135,6 +137,7 @@ export function toUserSettingsResponse(entity: UserSettingsEntity): UserSettings
     transcriptionLanguage: entity.transcriptionLanguage?.trim() || null,
     fileViewPreset: (entity.fileViewPreset || 'finder') as UserSettingsResponse['fileViewPreset'],
     fileViewTypes: entity.fileViewTypes ?? null,
+    onboardingCompleted: entity.onboardingCompleted ?? false,
   };
 }
 

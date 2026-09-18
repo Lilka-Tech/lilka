@@ -93,16 +93,18 @@ T2 → T3
 - Skill: NONE
 
 **Done when**:
-- [ ] Update + response schemas include `onboardingCompleted`; mapper defaults `false`
-- [ ] Migration seed idempotently adds the column; registered in schema-migration seed
-- [ ] Unit test asserts seed idempotency + persistence roundtrip
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/user-settings`
-- [ ] Test count: ≥2 tests pass (no silent deletions)
+- [x] Update + response schemas include `onboardingCompleted`; mapper defaults `false`
+- [x] Migration seed idempotently adds the column; registered in schema-migration seed (+ module provider)
+- [x] Unit test asserts seed idempotency + persistence roundtrip
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/lilka/user-settings` (38 pass)
+- [x] Test count: 7 new tests pass (3 seed + 4 DTO)
 
 **Tests**: unit
 **Gate**: full
 
 **Commit**: `feat(user-settings): persist onboarding completion flag`
+
+**Status**: ✅ Complete
 
 ---
 

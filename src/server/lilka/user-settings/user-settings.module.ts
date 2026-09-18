@@ -18,6 +18,7 @@ import { FileViewPreferenceMigrationSeed } from './outbound/seed/file-view-prefe
 import { IdentityLinkMigrationSeed } from './outbound/seed/identity-link-migration.seed';
 import { InterfaceLanguageMigrationSeed } from './outbound/seed/interface-language-migration.seed';
 import { ModelPreferenceSeed } from './outbound/seed/model-preference.seed';
+import { OnboardingCompletionMigrationSeed } from './outbound/seed/onboarding-completion-migration.seed';
 import { TranscriptionSettingsMigrationSeed } from './outbound/seed/transcription-settings-migration.seed';
 import { UserSettingsRecoveryMigrationSeed } from './outbound/seed/user-settings-recovery-migration.seed';
 import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-schema-migration.seed';
@@ -37,6 +38,7 @@ import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-s
     IdentityLinkMigrationSeed,
     InterfaceLanguageMigrationSeed,
     FileViewPreferenceMigrationSeed,
+    OnboardingCompletionMigrationSeed,
     GetOrCreateDefaultUserSettingsUseCase,
     GetUserSettingsByIdUseCase,
     UpdateUserSettingsUseCase,

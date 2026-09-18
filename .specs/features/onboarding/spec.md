@@ -81,10 +81,10 @@ No primeiro acesso, queremos ajustar a experiência de visualização de arquivo
 | ONB-02 | P1: Escolher perfil | Design | Pending |
 | ONB-03 | P1: Escolher perfil | Design | Pending |
 | ONB-04 | P1: Escolher perfil | Design | Pending |
-| ONB-05 | P2: Reversível | Design | Pending |
+| ONB-05 | P2: Reversível | Execute (T2) | Persisted + default false |
 | ONB-06 | P2: Reversível | Design | Pending |
 | ONB-07 | Edge: pular e reabrir | Design | Pending |
-| ONB-08 | Edge: segundo workspace | Design | Pending |
+| ONB-08 | Edge: segundo workspace | Execute (T2) | Column persists across workspaces |
 
 **Coverage:** 8 total, 0 mapped to tasks, 8 unmapped ⚠️
 
