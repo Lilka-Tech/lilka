@@ -177,12 +177,12 @@ T8 → T9
 - Skill: NONE
 
 **Done when**:
-- [ ] Non-Manager denied on every procedure (no plaintext returned) (SEC-05)
-- [ ] Non-Pro tenant blocked from create/edit/revoke; read-only preserved (SEC-10)
-- [ ] Reveal returns value only for authorized Manager
-- [ ] Router test asserts denied + not-gated paths
-- [ ] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
-- [ ] Test count: ≥4 tests pass (no silent deletions)
+- [x] Non-Manager denied on every procedure (no plaintext returned) (SEC-05)
+- [x] Non-Pro tenant blocked from create/edit/revoke; read-only preserved (SEC-10)
+- [x] Reveal returns value only for authorized Manager
+- [x] Router test asserts denied + not-gated paths
+- [x] Gate check passes: `bun run test:bounded -- bun test test/unit/server/api/projects`
+- [x] Test count: ≥4 tests pass (no silent deletions) — 6 tests pass
 
 **Tests**: unit
 **Gate**: full
