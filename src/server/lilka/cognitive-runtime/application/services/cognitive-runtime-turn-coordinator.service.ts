@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import type { PreparedKnowledgeContext } from '@/server/lilka/messages/domain/contracts/knowledge-context.contract';
-import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
+import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';
 import {
   DECISION_DOMAIN_KNOWLEDGE_GATE,
   DECISION_DOMAIN_TOOL_ROUTING,
+  DECISION_DOMAIN_WORKFLOW_TRANSITION,
   type MaterializedToolRouting,
   type ShadowDecisionRecord,
+  type WorkflowTransitionCandidate,
+  type WorkflowTransitionPlan,
 } from '../../domain/types/decision.types';
-import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
-import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';
 import { DecisionTelemetryService } from './decision-telemetry.service';
 
 export type TurnPrepareInput = {
@@ -19,8 +22,11 @@ export type TurnPrepareInput = {
   availableTools: Array<{ name: string; description: string }>;
   toolArgumentSchemas?: Record<string, ToolParametersSchema>;
   knowledgeCandidates?: NonNullable<ShadowDecisionRecord['state']['knowledgeCandidates']>;
+  workflowTransitions?: WorkflowTransitionCandidate[];
   conversationId?: string;
   taskId?: string;
+  stepId?: string;
+  agencyId?: string;
   projectId?: string;
   modelCallId?: string;
   traceId?: string | null;
@@ -32,6 +38,7 @@ export type TurnPrepareResult = {
   materializedToolRouting?: MaterializedToolRouting;
   prefilledToolArgs?: Record<string, unknown>;
   knowledgeContext?: PreparedKnowledgeContext;
+  materializedWorkflowTransition?: WorkflowTransitionPlan;
   shadowRecords: ShadowDecisionRecord[];
 };
 
@@ -67,6 +74,8 @@ export class CognitiveRuntimeTurnCoordinator {
       availableTools: input.availableTools,
       conversationId: input.conversationId,
       taskId: input.taskId,
+      stepId: input.stepId,
+      agencyId: input.agencyId,
       projectId: input.projectId,
       modelCallId: input.modelCallId,
       toolPermissionCount: input.toolPermissionCount,
@@ -76,12 +85,14 @@ export class CognitiveRuntimeTurnCoordinator {
       ...state,
       toolArgumentSchemas: input.toolArgumentSchemas,
       knowledgeCandidates: input.knowledgeCandidates,
+      workflowTransitions: input.workflowTransitions,
     };
 
     const shadowRecords: ShadowDecisionRecord[] = [];
     let materializedToolRouting: MaterializedToolRouting | undefined;
     let prefilledToolArgs: Record<string, unknown> | undefined;
     let knowledgeContext: PreparedKnowledgeContext | undefined;
+    let materializedWorkflowTransition: WorkflowTransitionPlan | undefined;
     let selectedToolName: string | undefined;
 
     for (const domain of this.orchestrator.orderedDomains(input.agent)) {
@@ -123,9 +134,13 @@ export class CognitiveRuntimeTurnCoordinator {
           citations: [],
         };
       }
+
+      if (outcome.domain === DECISION_DOMAIN_WORKFLOW_TRANSITION && outcome.materialized) {
+        materializedWorkflowTransition = this.materialization.applyWorkflowTransition(outcome.result) ?? undefined;
+      }
     }
 
-    return { materializedToolRouting, prefilledToolArgs, knowledgeContext, shadowRecords };
+    return { materializedToolRouting, prefilledToolArgs, knowledgeContext, materializedWorkflowTransition, shadowRecords };
   }
 
   async finalizeShadow(input: TurnFinalizeInput): Promise<void> {

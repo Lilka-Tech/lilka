@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CognitiveRuntimeTurnCoordinator } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import { WORKFLOW_TRANSITION_CONTINUE, type WorkflowTransitionCandidate } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { JournalPartBuffer } from '@/server/lilka/execution-traces/application/services/journal-part-buffer';
@@ -48,7 +50,7 @@ import { LocalAttachmentResolverService } from '../services/local-attachment-res
 import { MessageStreamService } from '../services/message-stream.service';
 import { ObservedGenerationMetrics } from '../services/observed-generation-metrics';
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
-import { buildSendTaskRouteCatalog } from '../services/send-task-route-validation';
+import { buildSendTaskRouteCatalog, type SendTaskRouteCatalogEntry, validateSendTaskRoute } from '../services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
 import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
@@ -114,6 +116,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
+    @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
   ) {}
 
   private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
@@ -122,6 +125,47 @@ export class GenerateTaskStepMessageUseCase {
     if (!projectId || !this.projects) return true;
     const project = await this.projects.findOne({ where: { id: projectId as never }, select: { injectMemoryContext: true } });
     return project?.injectMemoryContext ?? true;
+  }
+
+  /**
+   * Builds the `workflow_transition` decision candidates strictly from the step's
+   * legal `allowedNextStepIds` — any step outside that authorized list is never a
+   * candidate, so an illegal transition has no way to surface from System 1 (CR-24, CR-25).
+   */
+  private buildWorkflowTransitionCandidates(allowedNextStepIds: string[] | undefined, catalog: SendTaskRouteCatalogEntry[]): WorkflowTransitionCandidate[] {
+    return (allowedNextStepIds ?? []).map((stepId) => ({
+      kind: WORKFLOW_TRANSITION_CONTINUE,
+      targetStepId: stepId,
+      label: catalog.find((entry) => entry.id === stepId)?.name ?? stepId,
+    }));
+  }
+
+  /**
+   * Revalidates a System-1-materialized workflow transition through the same
+   * deterministic `validateSendTaskRoute` guard the real `send_task` tool call uses.
+   * Returns `null` when the plan is absent or fails validation — the runtime never
+   * trusts System 1 to bypass the sovereign route validator (CR-24).
+   */
+  private materializeWorkflowSendTask(input: {
+    targetStepId?: string;
+    completionMode: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
+    finalStepId?: string | null;
+    failStepId?: string | null;
+    allowedNextStepIds?: string[];
+    catalog: SendTaskRouteCatalogEntry[];
+  }): { resolvedStepId: string; label: string } | null {
+    if (!input.targetStepId) return null;
+    const validation = validateSendTaskRoute({
+      completionMode: input.completionMode,
+      finalStepId: input.finalStepId,
+      failStepId: input.failStepId,
+      allowedNextStepIds: input.allowedNextStepIds,
+      targetStepId: input.targetStepId,
+      catalog: input.catalog,
+    });
+    if (!validation.success) return null;
+    const label = input.catalog.find((entry) => entry.id === validation.resolvedStepId)?.name ?? validation.resolvedStepId;
+    return { resolvedStepId: validation.resolvedStepId, label };
   }
 
   async execute(input: {
@@ -254,7 +298,7 @@ export class GenerateTaskStepMessageUseCase {
       finalStepId: step.finalStepId,
       failStepId: step.failStepId,
     });
-    const agencyContext = this.formatAgencySystemContext({
+    let agencyContext = this.formatAgencySystemContext({
       baseSystemPrompt: agent.systemPrompt,
       stepName: step.name,
       stepDescription: step.description,
@@ -303,6 +347,39 @@ export class GenerateTaskStepMessageUseCase {
     const linkedKnowledgeContext = preparedKnowledge.context;
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
     const generationRunId = userTaskMessage.id as UUID;
+
+    if (this.cognitiveCoordinator?.shouldParticipate(agent)) {
+      const workflowCandidates = this.buildWorkflowTransitionCandidates(step.allowedNextStepIds, stepCatalog);
+      try {
+        const cognitiveTurn = await this.cognitiveCoordinator.prepareTurn({
+          agent,
+          goal: input.input,
+          availableTools: [],
+          workflowTransitions: workflowCandidates,
+          taskId: input.taskId,
+          stepId: step.id,
+          agencyId: step.agencyId ?? undefined,
+          projectId: input.projectId ?? undefined,
+          modelCallId: generationRunId,
+          traceId: taskTrace?.id,
+          toolPermissionCount: 0,
+          abortSignal: input.abortSignal,
+        });
+        const materializedWorkflow = this.materializeWorkflowSendTask({
+          targetStepId: cognitiveTurn.materializedWorkflowTransition?.targetStepId,
+          completionMode,
+          finalStepId: step.finalStepId,
+          failStepId: step.failStepId,
+          allowedNextStepIds: step.allowedNextStepIds,
+          catalog: stepCatalog,
+        });
+        if (materializedWorkflow) {
+          agencyContext = `${agencyContext}\n\nSystem 1 routing directive: prefer send_task to step "${materializedWorkflow.resolvedStepId}" (${materializedWorkflow.label}) unless it is clearly wrong for the current goal.`;
+        }
+      } catch (error) {
+        this.logger.warn(`Cognitive runtime workflow cycle failed for task ${input.taskId}: ${this.errorMessage(error)}`);
+      }
+    }
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
