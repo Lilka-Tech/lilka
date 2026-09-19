@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-19T18:52:59.869Z",
-  "totalFiles": 1263,
-  "totalBatches": 1169,
+  "generatedAt": "2026-09-19T19:06:27.993Z",
+  "totalFiles": 1264,
+  "totalBatches": 1170,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -5007,6 +5007,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/chronicle-upgrade.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/cognitive-journal-propagation.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/cognitive-journal-propagation.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/cognitive-journal-propagation.integration.test.ts"
       ]
     },
     {

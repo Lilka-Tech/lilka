@@ -383,6 +383,7 @@ Guidelines: CONTRIBUTING.md and src/infrastructure/repo/rules/CONTRIBUTING.md; p
 | API/persistence | integration | Save/reload/null/invalid/migration/clone/portable | test/integration/server/lilka | bun run test:bounded -- bun test <task files> |
 | Context and execution | integration | Real effects and actual engine request context | test/integration/server/lilka/cognitive-runtime | bun run test:bounded -- bun test <task files> |
 | Client | unit and e2e | Preset/custom/errors/reload/events | test/unit/client and test/e2e/lilka | bun run test:bounded -- bun test <task files>; bun run test:e2e:strategies |
+| Generated API contract | none | Deterministic generation, exported DTO types and clean build; no duplicate generated-code unit test | src/client/lilka/trpc | bun run generate:check; bun run check; bun run build |
 
 ### Gate Check Commands (evolution)
 
@@ -409,7 +410,7 @@ T20 -> T21 -> T22 -> T23 -> T24 -> T25
 ### Phase 7: Product and verification
 
 ```text
-T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T31
+T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T31
 ```
 
 ## Evolution Task Breakdown
@@ -611,11 +612,40 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Gate**: build
 **Status:** Implemented. Full suite 1,169/1,169 batches (1,263 files), followed by focused final boundary gates: children/Copilot 60 tests / 284 assertions, integrated legacy 13 / 72, external-model capabilities 77 / 240, Client 14 / 81 and actual Qwen 4 / 15. Actual Cursor/Kiro repeat 10 / 90 and memory lifecycle 1 / 22 pass. Final full check and Client/website/runner build pass; generation, migration, portable, browser and mutation evidence is retained. Stryker 64.50% and Linux native 50.84% exceed unchanged floors. REG-026–040 document repaired failures. Exact per-outcome assertion evidence, red/green logs and quality decisions are in t30-regression-evidence.md and quality-review-cognitive-policy.md. Independent T31 verification remains pending.
 
+### T32: Align consumers with committed API contracts
+
+**What**: Make the snapshot self-contained by aligning generated DTO references and journal consumers with the committed API contracts, preserving unrelated local work.
+**Where**: `src/client/lilka/trpc/server.ts`, `src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts` and its regression tests
+**Depends on**: T30
+**Requirement**: CRU-08, CRU-28
+**Done when**:
+- [x] The committed contract imports only exported committed DTOs and repeated generation is unchanged.
+- [x] Journal append failures are awaited and propagate through the existing durable execution error path.
+- [x] Clean committed-source typecheck, quality and build gates pass.
+**Tests**: integration (journal error propagation), compiler and generator consistency checks
+**Gate**: build
+**Status:** Implemented. The clean snapshot now generates only references exported by committed DTOs; the unrelated local focus feature remains untouched. Both journal append calls honor the committed asynchronous contract. Rejected append promises reproduced two missing failure outcomes before the fix; the production Nest/SQLite regression now proves original error propagation, failed message/trace/model-call persistence and no fallback or duplicate effect (2 tests / 18 assertions; affected clean gate 35 / 153). The test lives in integration and is discovered automatically. Clean generation, full check and Client/website/runner build pass. Evidence: t32-contract-evidence.md.
+
+### T33: Reject failed or empty streamed engine output
+
+**What**: Apply the same failure semantics to streamed and nonstreamed output, allowing only declared recovery before any substantive output and never replaying after output.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service.ts`
+**Depends on**: T32
+**Requirement**: CRU-07, CRU-13, CRU-26
+**Done when**:
+- [ ] Error finish and empty stop/EOF reject instead of reporting completed.
+- [ ] Configured fallback recovers before output; absent fallback stays terminal.
+- [ ] Errors after published content propagate with rejected telemetry and no replay.
+- [ ] Focused regression and clean quality/build gates pass.
+**Tests**: unit and integration
+**Gate**: build
+**Status:** In progress. Independent negative probes show that streamed error finish and empty stop/EOF incorrectly complete the first engine while the equivalent nonstreamed route recovers through its configured fallback.
+
 ### T31: Independent final verification
 
 **What**: Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T30
+**Depends on**: T33
 **Requirement**: CRU-28, CRU-29
 **Done when**:
 - [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
@@ -643,7 +673,9 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T28 | T27 | T27 | Match |
 | T29 | T28 | T28 | Match |
 | T30 | T29 | T29 | Match |
-| T31 | T30 | T30 | Match |
+| T32 | T30 | T30 | Match |
+| T33 | T32 | T32 | Match |
+| T31 | T33 | T33 | Match |
 
 ## Evolution Test Co-location Validation
 
@@ -655,6 +687,8 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T21-T25 | Runtime | integration actual context/effects | Match |
 | T26-T27 | Client/events | unit DOM and event values | Match |
 | T28-T31 | Portable/product/verification | integration and e2e | Match |
+| T32 | Generated API contract | integration, compiler, generation and build | Match |
+| T33 | Runtime stream routing | unit error, empty output and no replay outcomes | Match |
 
 ## Evolution progress evidence
 

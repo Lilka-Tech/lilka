@@ -658,7 +658,7 @@ export class GenerateConversationStreamUseCase {
               async (chunk) => {
                 observedMetrics.capture(chunk);
                 if (chunk.type !== 'cognitive-operation') observedStreamParts.push(chunk as StoredStreamPart);
-                journalState.buffer?.append(chunk);
+                await journalState.buffer?.append(chunk);
                 if (this.shouldTrackPartialStreamPart(chunk)) {
                   partialStreamParts.push(chunk as StoredStreamPart);
                 }
@@ -819,7 +819,7 @@ export class GenerateConversationStreamUseCase {
           const warning = { type: 'text-delta' as const, text: citationValidation.warning };
           generation.text += warning.text;
           generation.streamParts.push(warning);
-          journalState.buffer?.append(warning);
+          await journalState.buffer?.append(warning);
           yield warning;
         }
       }
