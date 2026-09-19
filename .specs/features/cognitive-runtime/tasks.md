@@ -527,11 +527,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T23
 **Requirement**: CRU-19, CRU-20, CRU-21
 **Done when**:
-- [ ] Selected citations only, zero selection honored, explicit no-engine/failure outcome, real grounded task completed.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Selected citations only, zero selection honored, explicit no-engine/failure outcome, real grounded task completed.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Production ingestion, publication, Agent binding/reload, retrieval, exact cited subset and response use pass with real Qwen3-4B. The same end-to-end scenario verifies retrieval_order without a selector, configured model selection, skip producing UNKNOWN, and Kiro controlling the loop while Qwen selects Knowledge (59 assertions). Unbound and irrelevant records are absent from context and answers; inference has no stubs. Retrieval used the available FTS5 lexical path; embedding availability is not claimed. Combined memory/Knowledge rerun: 2 pass / 71 assertions. The optional second-stage context selector retains only offered memory entries and Knowledge fragments and preserves mandatory runtime context.
 
 ### T25: Preserve child and Agency policies
 
