@@ -10,6 +10,7 @@ import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/do
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../entities/message.entity';
@@ -184,7 +185,7 @@ export class ConversationCompactionService {
     const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt, taskPrompt);
     const failures: SummaryAttemptFailure[] = [];
 
-    if (agentModel) {
+    if (agentModel && !isSystem2Forbidden()) {
       const call = await this.startCompactionCall(audit, 'agent-model', userPrompt, 1);
       try {
         const { generateText } = await loadAiRuntime();

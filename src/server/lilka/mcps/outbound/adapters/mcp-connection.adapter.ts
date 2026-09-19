@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, InternalServerErrorException, type OnA
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { isRemoteMcpTransport, McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { lazyModule } from '@/server/shared/helpers/lazy-module.helper';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract, type McpDiscoveredTool } from '../../domain/contracts/mcp-connection.contract';
 import { McpEntity } from '../../domain/entities/mcp.entity';
@@ -70,6 +71,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
   }
 
   async callTool(mcpId: UUID, sourceName: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
+    assertSystem2Allowed('opaque_mcp_tool');
     this.logger.info({ mcpId, sourceName }, 'Calling MCP tool');
 
     const client = this.clients.get(mcpId);

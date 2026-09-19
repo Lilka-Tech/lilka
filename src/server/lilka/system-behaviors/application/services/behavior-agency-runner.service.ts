@@ -2,6 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { TaskExecutionContract } from '@/server/lilka/triggers/domain/contracts/task-execution.contract';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorBindingService } from './behavior-binding.service';
@@ -17,6 +18,7 @@ export class BehaviorAgencyRunnerService {
   ) {}
 
   async run(binding: BehaviorHookBindingEntity, behaviorKey: SystemBehaviorKey, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
+    assertSystem2Allowed('behavior_agency_execution');
     if (!this.taskExecution || !this.binding) return;
     const bound = await this.binding.resolve(behaviorKey, binding.projectId);
     if (!bound.agencyId) {

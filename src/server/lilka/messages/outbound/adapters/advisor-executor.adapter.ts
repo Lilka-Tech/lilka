@@ -15,6 +15,7 @@ import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
   AdvisorGenerationResult,
@@ -54,6 +55,8 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
   ) {}
 
   async *consultAdvisorStream(params: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown> {
+    if (params.callerAgent?.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_advisor');
+    assertSystem2Allowed('generative_advisor');
     const advisorSessionId = randomUUID();
     const { callerAgent, advisorRef, question, context, depth, userSettings } = params;
 

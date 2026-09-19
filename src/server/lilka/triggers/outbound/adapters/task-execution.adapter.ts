@@ -4,6 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { Result } from '@/server/shared/types/result-helper.type';
 import { TaskExecutionContract } from '../../domain/contracts/task-execution.contract';
 import type { TriggeredTaskContext } from '../../domain/types/trigger-execution.types';
@@ -17,6 +18,7 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   ) {}
 
   async createAgencyTask(agencyId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>> {
+    assertSystem2Allowed('queued_task_dispatch');
     this.logger.info({ agencyId, input }, 'Creating agency task');
     try {
       const result = await this.createTaskUseCase().execute({
@@ -42,6 +44,7 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   }
 
   async createAgentTask(agentId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>> {
+    assertSystem2Allowed('queued_task_dispatch');
     this.logger.info({ agentId, input }, 'Creating agent task');
     try {
       const result = await this.createTaskUseCase().execute({
@@ -65,6 +68,7 @@ export class TaskExecutionAdapter implements TaskExecutionContract {
   }
 
   executeSafely(taskId: string): void {
+    assertSystem2Allowed('queued_task_dispatch');
     this.logger.info({ taskId }, 'Executing task safely');
     void this.execute(taskId).catch((err) => {
       const stack = err instanceof Error ? err.stack || err.message : String(err);

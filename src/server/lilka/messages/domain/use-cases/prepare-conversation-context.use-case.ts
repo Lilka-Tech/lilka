@@ -8,6 +8,7 @@ import { ModelsRepository } from '@/server/lilka/models/domain/repositories/mode
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -186,7 +187,7 @@ export class PrepareConversationContextUseCase {
     if (excluded.length === 0) return activeCheckpoint;
 
     let agentModel: LanguageModel | null = null;
-    if (backend === 'model' && model) {
+    if (!isSystem2Forbidden() && backend === 'model' && model) {
       try {
         agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
       } catch (error) {
@@ -206,7 +207,7 @@ export class PrepareConversationContextUseCase {
         behaviorSystemPrompt = behavior.prompts.systemPrompt ?? behavior.prompts.conversation;
         behaviorTaskPrompt = behavior.prompts.taskPrompt;
         const behaviorModelId = behavior.prompts.modelId;
-        if (behaviorModelId && this.modelsRepository) {
+        if (!isSystem2Forbidden() && behaviorModelId && this.modelsRepository) {
           const configured = await this.modelsRepository.findById(behaviorModelId);
           if (configured) behaviorModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(configured));
         }

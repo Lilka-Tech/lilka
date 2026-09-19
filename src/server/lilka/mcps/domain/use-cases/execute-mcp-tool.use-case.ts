@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpToolRepository } from '../repositories/mcp-tool.repository';
 
@@ -14,6 +15,7 @@ export class ExecuteMcpToolUseCase {
   ) {}
 
   async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal, mcpId?: string): Promise<unknown> {
+    assertSystem2Allowed('opaque_mcp_tool');
     this.logger.info(`Executing MCP tool ${name}`);
 
     const tool = mcpId ? await this.mcpToolRepository.findByName(name, mcpId) : await this.mcpToolRepository.findByName(name);

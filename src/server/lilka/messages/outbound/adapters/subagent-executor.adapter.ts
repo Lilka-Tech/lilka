@@ -16,6 +16,7 @@ import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
   AttachedSkillMetadata,
@@ -142,6 +143,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
+    if (params.parentAgent.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_subagent');
+    assertSystem2Allowed('generative_subagent');
     const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext, guideContext } = params;
     const subagentId = randomUUID();
 

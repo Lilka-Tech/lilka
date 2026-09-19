@@ -330,11 +330,20 @@ T14 -> T15
 **Depends on**: T12
 **Requirement**: CRP-30, CRP-31, CRP-33, CRP-36, CRP-37
 **Done when**:
-- [ ] Direct and indirect generative calls, fallback transports and unsafe queued/opaque dispatch cannot escape the restriction.
-- [ ] Context preparation and retrieval remain useful without generation; concurrent unrelated runs retain generation permission.
-- [ ] Restrictions preserve existing behavior outside S1 Only and do not affect caller operational data.
+- [x] Direct and indirect generative calls, fallback transports and unsafe queued/opaque dispatch cannot escape the restriction.
+- [x] Context preparation and retrieval remain useful without generation; concurrent unrelated runs retain generation permission.
+- [x] Restrictions preserve existing behavior outside S1 Only and do not affect caller operational data.
 **Tests**: unit/integration
 **Gate**: full
+
+**Gate / adequacy:** 24 affected suites run in isolated children: 244 distinct tests / 783 assertions pass, including final refcount/cached-model reruns. Typecheck, focused formatter/lint (29 files) and diff check pass. Two pre-existing dirty sources staged through incremental patches only. No old test was weakened or deleted.
+
+| Criterion | Assertion evidence | Expected outcome |
+| --- | --- | --- |
+| Scope and transport | `test/unit/server/lilka/modules/cognitive-runtime/system1-only-boundaries.test.ts:54`/`:74` concurrent scope; `:84` transports/children; policy tests `:120`/`:121` structured error and zero effects, `:125` HTTP and `:148` cached OAuth | CRP-30/37; inherited prohibition with unrelated runs unaffected |
+| Capability filtering | `test/unit/server/lilka/modules/cognitive-runtime/system1-only-boundaries.test.ts:177`–`:181` exact tools and effect; `:101` queued/opaque dispatch | CRP-30/36; no unsafe candidates or deferred escape |
+| Deterministic preparation | Boundary tests `:241`–`:245` zero model resolutions; `:275`–`:278` literal checkpoint; `:297`–`:311` activity | CRP-33/36; retrieval/context remain, generative auxiliary behavior skipped |
+| Durable failure | `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts` unsupported cases assert failed state, failedAt, exact code/reason and retained tool-result | CRP-31; failure before first effect is visible and previous effects preserved |
 
 ### T15: Offline persisted proof and final verification
 

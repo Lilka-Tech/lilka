@@ -6,6 +6,7 @@ import { asSchema } from 'ai';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 // biome-ignore lint/style/useImportType: Nest needs the runtime class for constructor injection metadata.
 import { GitHubCopilotRuntimeService } from '@/server/lilka/oauth-connections/domain/services/github-copilot-runtime.service';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 
 type StreamChunk = TextStreamPart<ToolSet>;
@@ -51,6 +52,7 @@ export class GitHubCopilotStreamAdapter {
     abortSignal?: AbortSignal;
     onProviderRequest?: () => Promise<void> | void;
   }): AsyncGenerator<StreamChunk> {
+    assertSystem2Allowed('copilot_transport');
     const client = this.runtime.createClient(input.workingDirectory);
     let session: CopilotSession | undefined;
     const queue = new AsyncChunkQueue();

@@ -24,6 +24,7 @@ import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/
 import { isNonPublicAddress } from '@/server/shared/helpers/public-network-address.helper';
 import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { serverMessage } from '@/server/shared/i18n/server-messages';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { CustomToolExecutor, ToolPermissionManifest } from '@/server/shared/schemas/custom-tool.schema';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 
@@ -149,6 +150,7 @@ export class CustomToolRuntimeService {
     identity: ExecutionIdentity = { source: 'agent', actor: null },
     observeEnforcement?: EnforcementObserver,
   ): Promise<unknown> {
+    assertSystem2Allowed('opaque_custom_tool');
     let entity: ToolEntity = initialEntity;
 
     let executionKey: string | undefined;

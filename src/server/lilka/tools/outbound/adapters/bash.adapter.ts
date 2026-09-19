@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { redactSecrets, summarizeCommand, summarizeCommandWithArgs } from '@/server/shared/helpers/log-redaction.helper';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 interface CommandParseResult {
@@ -31,6 +32,7 @@ export class BashAdapter {
   ) {}
 
   async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal, cwd?: string): Promise<string> {
+    assertSystem2Allowed('opaque_process_execution');
     this.logger.info(`command=${summarizeCommand(command)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
@@ -56,6 +58,7 @@ export class BashAdapter {
   }
 
   async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal, cwd?: string): Promise<string> {
+    assertSystem2Allowed('opaque_process_execution');
     this.logger.info(`command=${summarizeCommandWithArgs(command, args)} timeout=${timeout}`);
     try {
       this.validateCommand(command);

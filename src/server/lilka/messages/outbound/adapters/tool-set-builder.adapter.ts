@@ -16,6 +16,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -51,6 +52,19 @@ const MEMORY_CURATION_WRITE_TOOL_NAMES = [
   'read_reassessment_record',
 ] as const;
 const GUIDE_ACCESS_TOOL_NAMES = ['list_guides', 'search_guides', 'read_guide'] as const;
+// These catalog operations execute opaque code or dispatch future runs whose policy is not durable.
+const OPEN_EXECUTION_TOOL_NAMES = new Set([
+  'run_shell',
+  'http_request',
+  'execute_skill_script',
+  'run_validation',
+  'create_task',
+  'execute_task',
+  'create_trigger',
+  'update_trigger',
+  'schedule_sleep',
+]);
+const OPEN_EXECUTION_TOOL_GROUPS = new Set(['git', 'debug', 'code_mode']);
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -77,6 +91,21 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     let options: ToolSetBuildOptions | undefined = initialOptions;
 
     let permissions: ToolCallPermissionEntity[] = initialPermissions;
+    if (isSystem2Forbidden()) {
+      permissions = permissions.filter(
+        (permission) => (!permission.kind || permission.kind === ToolCallPermissionKind.TOOL) && Boolean(permission.tool) && permission.tool?.kind !== 'custom',
+      );
+      // Schemas of already granted tools are runtime data; discovering them needs no generated query.
+      options = {
+        ...options,
+        toolUseMode: AgentCapabilityMode.DIRECT,
+        skillUseMode: AgentCapabilityMode.DIRECT,
+        subagentToolNames: [],
+        subagentDiscovery: undefined,
+        advisorBindings: undefined,
+        toolExecutionMode: ToolExecutionMode.SYNC,
+      };
+    }
 
     const curationAllowed = await this.curationPolicy?.allowedTools(options?.taskContext?.taskId);
     if (curationAllowed) {
@@ -404,6 +433,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         ? (customDefinitions.get(customEntity.id) ?? null)
         : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
+      if (
+        isSystem2Forbidden() &&
+        (isStreamInterceptedToolName(name) || OPEN_EXECUTION_TOOL_NAMES.has(name) || OPEN_EXECUTION_TOOL_GROUPS.has(definition.group))
+      )
+        continue;
 
       const isSubagentTool = isStreamInterceptedToolName(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);

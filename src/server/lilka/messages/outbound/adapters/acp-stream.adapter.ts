@@ -40,6 +40,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
+import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
@@ -225,6 +226,8 @@ export class AcpStreamAdapter {
     traceId?: string;
     onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    if (params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) throw new System1OnlyUnsupportedError('acp_transport');
+    assertSystem2Allowed('acp_transport');
     const {
       agent,
       history,

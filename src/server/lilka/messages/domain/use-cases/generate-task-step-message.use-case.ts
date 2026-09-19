@@ -20,8 +20,10 @@ import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import { isSystem2Forbidden, System1OnlyUnsupportedError, withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 import type {
   AssistantGenerationResult,
   LocalAttachmentRef,
@@ -218,6 +220,17 @@ export class GenerateTaskStepMessageUseCase {
       label?: import('@/server/shared/constants/agency-final-step.constants').AgencyOutcomeLabel | null;
     }>;
   }> {
+    const step = await this.resolveStepContext(input);
+    const agent = await this.agentService.queryAgentById(step.agentId);
+    const run = () => this.executeForAgent(input, step, agent);
+    return isSystem2Forbidden() || agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ? withoutSystem2(run) : run();
+  }
+
+  private async executeForAgent(
+    input: Parameters<GenerateTaskStepMessageUseCase['execute']>[0],
+    step: Awaited<ReturnType<GenerateTaskStepMessageUseCase['resolveStepContext']>>,
+    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+  ): ReturnType<GenerateTaskStepMessageUseCase['execute']> {
     const observedMetrics = new ObservedGenerationMetrics();
     this.logger.info(
       `Generating task message stream: ${JSON.stringify({
@@ -239,10 +252,8 @@ export class GenerateTaskStepMessageUseCase {
     let completedGeneration: AssistantGenerationResult | undefined;
     let continuationState: FallbackContinuationState = this.fallbackContinuation.createEmpty();
 
-    const step = await this.resolveStepContext(input);
     const streamStepId = step.id;
     const persistedStepId = input.stepId ? (input.stepId as UUID) : null;
-    const agent = await this.agentService.queryAgentById(step.agentId);
     this.logger.info(
       `Loaded agent for task step message: ${JSON.stringify({ taskId: input.taskId, stepId: step.id, agentId: step.agentId, model: agent.model?.name })}`,
     );
@@ -455,7 +466,11 @@ export class GenerateTaskStepMessageUseCase {
         const runtimeAgencyContext = this.fallbackContinuation.appendToConversationContext(agencyContext, continuationHandoff) ?? agencyContext;
 
         try {
-          await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
+          await startJournalAttempt(
+            index + 1,
+            isSystem2Forbidden() ? 'system1' : entry.type,
+            isSystem2Forbidden() ? (agent.decisionModelId ?? undefined) : entry.type === 'model' ? entry.entity.id : entry.entity.name,
+          );
           if (entry.type === 'acp') {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
@@ -773,9 +788,17 @@ export class GenerateTaskStepMessageUseCase {
     } catch (error) {
       if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
       await this.recordTraceFailure(input.taskId, persistedStepId, error);
-      if (!assistantPersisted && (partialText.trim().length > 0 || partialStreamParts.length > 0 || continuationState.partialStreamParts.length > 0)) {
-        const mergedText = `${continuationState.partialText}${partialText}`;
-        const mergedParts = mergePersistableStreamParts([...continuationState.partialStreamParts, ...partialStreamParts]);
+      const unsupported = error instanceof System1OnlyUnsupportedError;
+      if (
+        !assistantPersisted &&
+        (unsupported || partialText.trim().length > 0 || partialStreamParts.length > 0 || continuationState.partialStreamParts.length > 0)
+      ) {
+        const mergedText = `${continuationState.partialText}${partialText}` || (unsupported ? this.errorMessage(error) : '');
+        const mergedParts = mergePersistableStreamParts([
+          ...continuationState.partialStreamParts,
+          ...partialStreamParts,
+          ...(unsupported ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
+        ]);
         const failedMessage = await this.messagesRepository.createAssistantTaskMessage(
           input.taskId as UUID,
           persistedStepId,

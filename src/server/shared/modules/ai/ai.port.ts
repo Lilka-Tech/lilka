@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.port';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
@@ -21,13 +22,31 @@ export class AiPort {
   ) {}
 
   async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {
+    assertSystem2Allowed('provider_resolution');
     this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
       const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
-      if (instance) return instance;
+      if (instance) return this.protectModel(instance);
       throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
     }
-    return this.createModelInstance(model);
+    return this.protectModel(await this.createModelInstance(model));
+  }
+
+  /** Protect cached instances too: the caller may enter a closed run after resolution. */
+  private protectModel(model: LanguageModel): LanguageModel {
+    if (typeof model === 'string') return model;
+    return new Proxy(model, {
+      get(target, property) {
+        const value = Reflect.get(target, property, target);
+        if ((property === 'doGenerate' || property === 'doStream') && typeof value === 'function') {
+          return (...args: unknown[]) => {
+            assertSystem2Allowed('provider_generation');
+            return Reflect.apply(value, target, args);
+          };
+        }
+        return value;
+      },
+    });
   }
 
   private async createModelInstance(model: AiModelConfig): Promise<LanguageModel> {

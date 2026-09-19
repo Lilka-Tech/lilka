@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
@@ -17,6 +18,7 @@ export class FireEventTriggerUseCase {
   ) {}
 
   async execute(event: { type: TriggerType; projectId: string; context?: string; source?: TriggerSourceRefs; firedAt?: Date }): Promise<void> {
+    if (isSystem2Forbidden()) return;
     const { type: eventType, projectId, context } = event;
     const triggers = await this.triggerRepository.findByProjectAndType(projectId, eventType);
     if (!triggers.length) return;

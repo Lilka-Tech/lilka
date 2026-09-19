@@ -27,11 +27,13 @@ import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contra
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import { bindWithoutSystem2, isSystem2Forbidden, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import type {
@@ -134,6 +136,18 @@ export class GenerateConversationStreamUseCase {
     generationRunId?: UUID;
     requestStartedAt?: number;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
+    const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
+    const agent = await this.agentService.queryAgentById(input.agentId);
+    const stream = this.executeForAgent(scopedInput, agent);
+    return yield* isSystem2Forbidden() || agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY
+      ? bindWithoutSystem2(stream, scopedInput.generationRunId)
+      : stream;
+  }
+
+  private async *executeForAgent(
+    input: Parameters<GenerateConversationStreamUseCase['execute']>[0],
+    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+  ): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const observedMetrics = new ObservedGenerationMetrics(Date.now, input.requestStartedAt);
     this.logger.info(
       `Generating conversation message stream: ${JSON.stringify({
@@ -164,7 +178,6 @@ export class GenerateConversationStreamUseCase {
     let completedGeneration: AssistantGenerationResult | undefined;
     let continuationState: FallbackContinuationState = this.fallbackContinuation.createEmpty();
 
-    const agent = await this.agentService.queryAgentById(input.agentId);
     const existingConversation = input.conversationId ? await this.conversationService.queryById(input.conversationId) : null;
     if (existingConversation && input.projectId !== undefined && input.projectId !== existingConversation.projectId) {
       throw new BadRequestException('A conversa pertence a outro projeto.');
@@ -447,7 +460,11 @@ export class GenerateConversationStreamUseCase {
           const continuationHandoff = this.fallbackContinuation.toHandoff(continuationState);
 
           try {
-            await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
+            await startJournalAttempt(
+              index + 1,
+              isSystem2Forbidden() ? 'system1' : entry.type,
+              isSystem2Forbidden() ? (agent.decisionModelId ?? undefined) : entry.type === 'model' ? entry.entity.id : entry.entity.name,
+            );
 
             if (entry.type === 'acp') {
               const handoffHistory = this.fallbackContinuation.prependHandoffHistory(executionContextHistory, continuationHandoff);
@@ -848,10 +865,18 @@ export class GenerateConversationStreamUseCase {
           sessionId: resolvedConversationId ?? undefined,
         });
       }
-      const interruptedGeneration = this.resolvePersistedGeneration(undefined, `${continuationState.partialText}${partialText}`, [
+      const unsupported = error instanceof System1OnlyUnsupportedError;
+      const interruptionParts: StoredStreamPart[] = [
         ...continuationState.partialStreamParts,
         ...partialStreamParts,
-      ]);
+        ...(unsupported ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
+      ];
+      const interruptedText = `${continuationState.partialText}${partialText}`;
+      const interruptedGeneration = this.resolvePersistedGeneration(
+        undefined,
+        interruptedText || (unsupported ? this.errorMessage(error) : ''),
+        interruptionParts,
+      );
       if (!assistantPersisted && resolvedConversationId && interruptedGeneration) {
         interruptedGeneration.providerMetadata = { ...interruptedGeneration.providerMetadata, lilkaGenerationMetrics: observedMetrics.result() };
         const failedMessage = await this.messagesRepository.createAssistantConversationMessage(

@@ -8,6 +8,7 @@ import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.e
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { isSystem2Forbidden, isSystem2ForbiddenForRun } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { STATUS_AGENT_PROMPT } from './behavior-prompt';
@@ -28,8 +29,10 @@ export class ActivityMessageService {
   ) {}
 
   async generate(runId: string): Promise<{ text: string | null; runId: string }> {
+    if (isSystem2Forbidden() || isSystem2ForbiddenForRun(runId)) return { text: null, runId };
     const run = await this.db.getRepository(ConversationGenerationRunEntity).findOne({ where: { id: runId as never }, relations: { conversation: true } });
     if (!run || !['pending', 'running'].includes(run.status) || !run.conversation?.projectId) return { text: null, runId };
+    if (await this.isClosedRun(run.agentId)) return { text: null, runId };
     const behavior = await this.behaviors.resolve('streaming-status', run.conversation.projectId);
     // Only the generated ("agent") mode produces model-written messages; fixed phrases are handled client-side.
     if (!behavior.enabled || behavior.mode !== 'agent') return { text: null, runId };
@@ -68,6 +71,9 @@ export class ActivityMessageService {
    * persists the result so the Activity header can show it without re-running.
    */
   async summarizeCompleted(input: { runId: string; conversationId: string | null; projectId: string; finalText?: string }): Promise<string | null> {
+    if (isSystem2Forbidden() || isSystem2ForbiddenForRun(input.runId)) return null;
+    const run = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: input.runId as never });
+    if (run && (await this.isClosedRun(run.agentId))) return null;
     const behavior = await this.behaviors.resolve('streaming-status', input.projectId);
     if (!behavior.enabled || behavior.mode !== 'agent') return null;
     const executorKind = behavior.prompts.executorKind === 'acp' ? 'acp' : 'model';
@@ -98,6 +104,13 @@ export class ActivityMessageService {
     } catch {
       return null;
     }
+  }
+
+  private async isClosedRun(agentId: string): Promise<boolean> {
+    if (isSystem2Forbidden()) return true;
+    if (!agentId) return false;
+    const agent = await this.db.getRepository(AgentEntity).findOneBy({ id: agentId as UUID });
+    return agent?.executionStrategy === 'system_1_only';
   }
 
   /** Collects recent activity signals (tool calls, reasoning, partial text) from the in-progress generation. */

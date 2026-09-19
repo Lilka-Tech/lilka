@@ -11,6 +11,7 @@ import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constant
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../contracts/agency.contract';
@@ -80,6 +81,7 @@ export class ExecuteTaskUseCase {
   ) {}
 
   async execute(taskId: string): Promise<void> {
+    assertSystem2Allowed('queued_task_execution');
     this.logger.debug(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
     if (!task || task.status !== TaskStatus.PENDING) {

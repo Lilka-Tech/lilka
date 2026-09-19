@@ -1,4 +1,5 @@
 import { fetch as undiciFetch } from 'undici';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 
 /**
  * Keep remote provider streams outside Bun's native fetch implementation.
@@ -9,5 +10,7 @@ import { fetch as undiciFetch } from 'undici';
  * preventing provider fallback. Undici turns the same transport failures into
  * ordinary rejected promises that the generation pipeline can recover from.
  */
-export const providerFetch = ((input: Parameters<typeof globalThis.fetch>[0], init?: Parameters<typeof globalThis.fetch>[1]) =>
-  undiciFetch(input as Parameters<typeof undiciFetch>[0], init as Parameters<typeof undiciFetch>[1])) as unknown as typeof globalThis.fetch;
+export const providerFetch = ((input: Parameters<typeof globalThis.fetch>[0], init?: Parameters<typeof globalThis.fetch>[1]) => {
+  assertSystem2Allowed('provider_request');
+  return undiciFetch(input as Parameters<typeof undiciFetch>[0], init as Parameters<typeof undiciFetch>[1]);
+}) as unknown as typeof globalThis.fetch;
