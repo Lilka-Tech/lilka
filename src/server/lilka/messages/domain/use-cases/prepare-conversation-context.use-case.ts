@@ -39,6 +39,7 @@ export class PrepareConversationContextUseCase {
     backend: 'model' | 'acp';
     model?: ModelEntity;
     projectId?: UUID | null;
+    focusInstruction?: string;
     cognitivePolicy?: CognitivePolicy | null;
   }): Promise<ContextCheckpointEntity | null> {
     const durableHistory = (await this.messagesRepository.findHistoryByConversationId(input.conversationId)).filter(
@@ -65,6 +66,7 @@ export class PrepareConversationContextUseCase {
       input.model,
       input.projectId,
       null,
+      input.focusInstruction,
       input.cognitivePolicy,
     );
     if (!checkpoint || checkpoint.id === activeCheckpoint?.id) return checkpoint;
@@ -194,6 +196,7 @@ export class PrepareConversationContextUseCase {
     model?: ModelEntity,
     projectId?: UUID | null,
     traceId?: string | null,
+    focusInstruction?: string,
     cognitivePolicy?: CognitivePolicy | null,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
@@ -232,6 +235,7 @@ export class PrepareConversationContextUseCase {
       agentModel: behaviorModel ?? agentModel,
       compressionSystemPrompt: behaviorSystemPrompt,
       compressionTaskPrompt: behaviorTaskPrompt,
+      focusInstruction,
       modelMetadata: this.compactionModelMetadata(backend, model, deterministic),
       projectId,
       traceId,

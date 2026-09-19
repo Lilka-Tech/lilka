@@ -96,3 +96,76 @@ describe('ConversationCompactionService checkpoints', () => {
     expect(appended[1]).toMatchObject({ reason: 'conversation-context-window-fallback' });
   });
 });
+
+describe('ConversationCompactionService focus instruction', () => {
+  function serviceCapturingPrompt() {
+    const service = new ConversationCompactionService(
+      {
+        estimateMessagesTokens: () => 12,
+        estimateTextTokens: (text: string) => Math.ceil(text.length / 4),
+      } as any,
+      { append: async (input: Record<string, unknown>) => ({ id: 'checkpoint-1', version: 1, ...input }) } as any,
+      createPinoLoggerMock() as any,
+    );
+    const capturedPrompts: string[] = [];
+    const model = {
+      specificationVersion: 'v3',
+      provider: 'test',
+      modelId: 'echo-model',
+      supportedUrls: {},
+      doGenerate: async (options: any) => {
+        const promptText = options.prompt
+          .flatMap((entry: any) => (Array.isArray(entry.content) ? entry.content.map((part: any) => part.text ?? '') : [entry.content ?? '']))
+          .join('');
+        capturedPrompts.push(promptText);
+        return {
+          content: [{ type: 'text', text: 'summary text' }],
+          finishReason: 'stop',
+          usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+          warnings: [],
+        };
+      },
+      doStream: async () => {
+        throw new Error('not used');
+      },
+    } as any;
+    return { service, capturedPrompts, model };
+  }
+
+  it('appends a focus block after the task prompt when a focus instruction is provided', async () => {
+    const { service, capturedPrompts, model } = serviceCapturingPrompt();
+
+    await service.compact({
+      conversationId: 'conversation-id' as any,
+      existingCheckpoint: null,
+      messages: [message('message-1', 'new context')],
+      agentModel: model,
+      compressionTaskPrompt: 'Base task instructions',
+      focusInstruction: 'Foque na fase de testes de smoke',
+    });
+
+    expect(capturedPrompts).toHaveLength(1);
+    const prompt = capturedPrompts[0]!;
+    expect(prompt).toContain('Base task instructions');
+    expect(prompt).toContain('Foque na fase de testes de smoke');
+    // Focus block appears after the base task prompt.
+    expect(prompt.indexOf('Base task instructions')).toBeLessThan(prompt.indexOf('Foque na fase de testes de smoke'));
+  });
+
+  it('omits the focus block when the focus instruction is empty or whitespace', async () => {
+    const { service, capturedPrompts, model } = serviceCapturingPrompt();
+
+    await service.compact({
+      conversationId: 'conversation-id' as any,
+      existingCheckpoint: null,
+      messages: [message('message-1', 'new context')],
+      agentModel: model,
+      compressionTaskPrompt: 'Base task instructions',
+      focusInstruction: '   ',
+    });
+
+    const prompt = capturedPrompts[0]!;
+    expect(prompt).toContain('Base task instructions');
+    expect(prompt).not.toContain('Focus for this compaction');
+  });
+});

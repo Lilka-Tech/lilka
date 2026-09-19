@@ -18,7 +18,10 @@ import { createLilkaSqliteDataSource } from '../../../../shared/lilka-sqlite-tes
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
 
 for (const controller of ['generative', 'closed'] as const) {
-  test(`manual compaction outside ALS preserves a real checkpoint without borrowing models for ${controller} policy (CRU-04/27)`, async () => {
+  test.each([
+    undefined,
+    'Summarize with global model',
+  ])(`manual compaction outside ALS preserves a real checkpoint without borrowing models for ${controller} policy, focus %s (CRU-04/27)`, async (focusInstruction) => {
     const db = await createLilkaSqliteDataSource().initialize();
     try {
       const logger = createPinoLoggerMock();
@@ -91,7 +94,7 @@ for (const controller of ['generative', 'closed'] as const) {
         prepare,
         { findConversationById: async () => conversation } as never,
       );
-      const result = await router.compactConversationContextNow({ conversationId: conversation.id });
+      const result = await router.compactConversationContextNow({ conversationId: conversation.id, focusInstruction });
       expect(modelResolutions).toBe(0);
       expect(globalModelLookups).toBe(0);
       expect(result?.summary).toContain('COPPER-417');

@@ -54,6 +54,7 @@ export class ConversationCompactionService {
     agentModel?: LanguageModel | null;
     compressionSystemPrompt?: string;
     compressionTaskPrompt?: string;
+    focusInstruction?: string;
     modelMetadata?: Record<string, unknown> | null;
     projectId?: UUID | null;
     traceId?: string | null;
@@ -91,6 +92,7 @@ export class ConversationCompactionService {
       input.agentModel ?? null,
       systemPrompt,
       taskPrompt,
+      input.focusInstruction,
       { traceId: input.traceId ?? null, idempotencyKey: rangeKey, modelMetadata: input.modelMetadata ?? null },
     );
     const summary = summaryResult.summary;
@@ -180,9 +182,10 @@ export class ConversationCompactionService {
     agentModel: LanguageModel | null,
     configuredPrompt: string | undefined,
     taskPrompt: string | undefined,
+    focusInstruction: string | undefined,
     audit: { traceId: string | null; idempotencyKey: string; modelMetadata: Record<string, unknown> | null },
   ): Promise<SummaryResult> {
-    const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt, taskPrompt);
+    const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt, taskPrompt, focusInstruction);
     const failures: SummaryAttemptFailure[] = [];
 
     if (agentModel && !isSystem2Forbidden()) {
@@ -247,10 +250,18 @@ export class ConversationCompactionService {
     await this.executionJournal.closeModelCall(modelCallId, 'completed', payload);
   }
 
-  private buildPrompt(existingSummary: string | null, messages: MessageEntity[], configuredPrompt?: string, taskPrompt?: string): string {
+  private buildPrompt(
+    existingSummary: string | null,
+    messages: MessageEntity[],
+    configuredPrompt?: string,
+    taskPrompt?: string,
+    focusInstruction?: string,
+  ): string {
+    const focus = focusInstruction?.trim();
     return [
       configuredPrompt ?? CODEX_COMPACTION_PROMPT,
       taskPrompt?.trim() ? taskPrompt.trim() : '',
+      focus ? `## Focus for this compaction (prioritize and preserve detail on this)\n${focus}` : '',
       existingSummary ? `## Previous compaction summary (integrate still-relevant parts)\n${existingSummary}` : '',
       `## Messages to incorporate into the new summary\n${this.formatMessages(messages)}`,
     ]

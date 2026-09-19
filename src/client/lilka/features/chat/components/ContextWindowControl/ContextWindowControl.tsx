@@ -35,6 +35,8 @@ export function ContextWindowControl({
     onSuccess: () => void utils.conversationRouter.queryConversationById.invalidate({ id: conversationId }),
   });
   const [open, setOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [focusText, setFocusText] = useState('');
   const rootRef = useRef<HTMLDivElement>(null);
   const declaredWindow = usage?.contextWindow ?? fallbackContextWindow ?? null;
   const configuredCap = settings.data?.contextWindowCapTokens ?? null;
@@ -143,8 +145,59 @@ export function ContextWindowControl({
           <div style={{ borderTop: '1px solid var(--lk-border)', padding: 6 }}>
             <button
               type="button"
+              aria-expanded={focusOpen}
+              onClick={() => setFocusOpen((value) => !value)}
+              style={{
+                width: '100%',
+                border: 0,
+                borderRadius: 7,
+                padding: '7px 10px',
+                textAlign: 'left',
+                background: 'transparent',
+                color: 'var(--lk-fg-2)',
+                cursor: 'pointer',
+                fontSize: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <span>{uiText('components.compaction.focus.toggle')}</span>
+              <span aria-hidden="true" style={{ transform: focusOpen ? 'rotate(90deg)' : 'none', transition: 'transform 120ms' }}>
+                ›
+              </span>
+            </button>
+            {focusOpen && (
+              <textarea
+                aria-label={uiText('components.compaction.focus.label')}
+                placeholder={uiText('components.compaction.focus.placeholder')}
+                value={focusText}
+                maxLength={500}
+                onChange={(event) => setFocusText(event.target.value)}
+                rows={3}
+                style={{
+                  width: '100%',
+                  resize: 'vertical',
+                  margin: '2px 0 6px',
+                  padding: '7px 9px',
+                  borderRadius: 7,
+                  border: '1px solid var(--lk-border)',
+                  background: 'var(--lk-bg-2)',
+                  color: 'var(--lk-fg)',
+                  fontSize: 12,
+                  fontFamily: 'inherit',
+                  boxSizing: 'border-box',
+                }}
+              />
+            )}
+            {focusOpen && <p style={{ margin: '2px 0 8px', color: 'var(--lk-fg-3)', fontSize: 11 }}>{uiText('components.compaction.focus.help')}</p>}
+            <button
+              type="button"
               disabled={disabled || compactNow.isPending}
-              onClick={() => void compactNow.mutateAsync({ conversationId })}
+              onClick={() => {
+                const focusInstruction = focusText.trim();
+                void compactNow.mutateAsync({ conversationId, ...(focusInstruction ? { focusInstruction } : {}) });
+              }}
               style={{
                 width: '100%',
                 border: 0,

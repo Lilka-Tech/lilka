@@ -78,6 +78,9 @@ it('hides the focus textarea until the disclosure is expanded, then sends the fo
 
   const textarea = container.querySelector('textarea') as HTMLTextAreaElement;
   expect(textarea).not.toBeNull();
+  expect(container.textContent).toContain(
+    'Focus applies to model-generated summaries. Deterministic checkpoints preserve history without applying this instruction.',
+  );
 
   await act(async () => {
     Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'foque na fase de testes de smoke');

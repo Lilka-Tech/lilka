@@ -3716,6 +3716,8 @@ export const pt: Record<string, Message> = {
   'components.conversation.list.69f77b': 'Lista de conversas',
   'components.compressing.f9453e': 'Comprimindo...',
   'components.compress.now.f09886': 'Comprimir agora',
+  'components.compaction.focus.help':
+    'O foco se aplica a resumos gerados por modelo. Checkpoints determinísticos preservam o histórico sem aplicar esta instrução.',
   'components.compaction.focus.toggle': 'Focar esta compactação',
   'components.compaction.focus.label': 'Foco da compactação',
   'components.compaction.focus.placeholder': 'ex.: foque na fase de testes de smoke',

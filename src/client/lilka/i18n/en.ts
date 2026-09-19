@@ -151,6 +151,8 @@ export const en: Record<string, Message> = {
   'agents.cognitive.trigger.invalid_decision': 'Invalid decision',
   'agents.cognitive.trigger.stale': 'Stale candidates',
   'agents.cognitive.trigger.unsupported': 'Unsupported operation',
+  'components.compaction.focus.help':
+    'Focus applies to model-generated summaries. Deterministic checkpoints preserve history without applying this instruction.',
   'components.compaction.focus.toggle': 'Focus this compaction',
   'components.compaction.focus.label': 'Compaction focus',
   'components.compaction.focus.placeholder': 'e.g. focus on the smoke testing phase',

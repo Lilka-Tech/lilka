@@ -98,6 +98,10 @@ export const ConversationGenerationSubscriptionSchema = ConversationGenerationRu
   fromEventIndex: z.number().int().min(0).optional(),
 });
 export const ConversationGenerationConversationIdSchema = z.object({ conversationId: UuidSchema });
+export const CompactConversationContextInputSchema = z.object({
+  conversationId: UuidSchema,
+  focusInstruction: z.string().trim().max(500).optional(),
+});
 export const ActiveConversationGenerationsInputSchema = z.object({ conversationIds: z.array(UuidSchema).max(500) });
 export const ActiveConversationGenerationsResponseSchema = z.object({ conversationIds: z.array(UuidSchema) });
 export const ConversationGenerationRunSchema = z.object({
@@ -178,6 +182,7 @@ export type CancelConversationGenerationInput = z.infer<typeof CancelConversatio
 export type QueryConversationGenerationRunsByAgentInput = z.infer<typeof QueryConversationGenerationRunsByAgentInputSchema>;
 export type ConversationGenerationSubscriptionInput = z.infer<typeof ConversationGenerationSubscriptionSchema>;
 export type ConversationGenerationConversationInput = z.infer<typeof ConversationGenerationConversationIdSchema>;
+export type CompactConversationContextInput = z.infer<typeof CompactConversationContextInputSchema>;
 export type ActiveConversationGenerationsInput = z.infer<typeof ActiveConversationGenerationsInputSchema>;
 export type ConversationGenerationRunResponse = z.infer<typeof ConversationGenerationRunSchema>;
 export type StartConversationGenerationResponse = z.infer<typeof StartConversationGenerationResponseSchema>;

@@ -342,6 +342,9 @@ A single strategy and decision backend cannot express how each Agent selects mem
 
 ### Edge Cases
 
+- With memory.writeMode=tools, absent memory_write preserves the normal controller/tool argument flow; an explicitly empty route rejects open argument authoring, while fully closed arguments need no dedicated writer. Disabling managed writes requires writeMode=disabled. The Client must explain these distinct states and allow restoration of an absent route after customization.
+- Existing manual compaction focus is optional, trimmed and capped at 500 characters; automatic compaction does not inherit it. Explicit cognitive policies retain deterministic compaction and do not authorize a global model merely by submitting a focus instruction.
+
 - IF a partial patch sets cognitivePolicy to null THEN the runtime SHALL restore legacy interpretation without rewriting the preserved legacy fields.
 - IF a denied engine also appears in a fallback list THEN validation SHALL reject the policy.
 - IF a generative model cannot guarantee confidence THEN its catalog SHALL not advertise calibrated confidence or silently fabricate it.

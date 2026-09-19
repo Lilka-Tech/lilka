@@ -3739,6 +3739,8 @@ export const es: Record<string, Message> = {
   'components.conversation.list.69f77b': 'Lista de conversaciones',
   'components.compressing.f9453e': 'Comprimiendo...',
   'components.compress.now.f09886': 'Comprimir ahora',
+  'components.compaction.focus.help':
+    'El enfoque se aplica a resúmenes generados por un modelo. Los checkpoints deterministas conservan el historial sin aplicar esta instrucción.',
   'components.compaction.focus.toggle': 'Enfocar esta compactación',
   'components.compaction.focus.label': 'Enfoque de la compactación',
   'components.compaction.focus.placeholder': 'p. ej. enfócate en la fase de pruebas de humo',

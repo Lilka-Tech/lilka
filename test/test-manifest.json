@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-19T19:06:27.993Z",
-  "totalFiles": 1264,
-  "totalBatches": 1170,
+  "generatedAt": "2026-09-19T19:26:07.969Z",
+  "totalFiles": 1265,
+  "totalBatches": 1171,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -9363,6 +9363,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/generation-metrics.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/inbound/dtos/compact-conversation-context.dto.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/inbound/dtos/compact-conversation-context.dto.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/inbound/dtos/compact-conversation-context.dto.test.ts"
       ]
     },
     {

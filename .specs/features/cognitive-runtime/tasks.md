@@ -410,7 +410,7 @@ T20 -> T21 -> T22 -> T23 -> T24 -> T25
 ### Phase 7: Product and verification
 
 ```text
-T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T31
+T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T35 -> T36 -> T31
 ```
 
 ## Evolution Task Breakdown
@@ -654,11 +654,41 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Gate**: full
 **Status:** Implemented. Two large scenarios exercise explicit Adapter/UseCase/MemoryContextService selection with user+project and project-only scopes. Exact consulted scopes and retained selected IDs, multiple entries per source, nonempty aggregate content between 80% and 100% of each query/briefing budget, omitted/overflow marker exclusion and absent legacy profile are asserted. No production defect was found. Clean focused gate passes 37 tests / 131 assertions across four files; full check passes without new findings or baseline changes. Independent mutation discrimination remains T31. Evidence: t34-memory-budget-evidence.md.
 
+### T35: Complete the existing manual compaction focus flow
+
+**What**: Include the existing local focus implementation required by the pre-existing committed DOM test, preserving the same manual API behavior and explicit-policy cognitive boundaries.
+**Where**: `src/client/lilka/features/chat/components/ContextWindowControl/ContextWindowControl.tsx` and its existing DTO/router/use-case/service flow and tests
+**Depends on**: T34
+**Requirement**: CRU-01, CRU-27, CRU-28
+**Done when**:
+- [x] The unchanged committed focus DOM test passes in a clean checkout.
+- [x] Manual focus reaches the compaction prompt, is trimmed/bounded, and is absent from automatic compaction.
+- [x] Explicit-policy manual compaction remains deterministic without any global model invocation.
+- [x] Clean generated contracts, affected tests, check and build pass.
+**Tests**: unit and integration
+**Gate**: build
+**Status:** Implemented. The unchanged pre-existing failing DOM behavior now passes in the clean checkout (2 tests / 8 assertions, with an additive explanation assertion). The existing focus UI/DTO/router/use-case/service path and its tests are integrated narrowly. The API trims/caps optional focus at 500 characters; automatic compaction omits it. Four persisted explicit-policy cases cover generative/closed controllers with and without focus while preserving all original no-global-model/checkpoint assertions; legacy override remains tested. Backend gate: 22 tests / 78 assertions. Repeated generation is byte-identical; clean check/build pass without new findings or baseline changes. Full clean suite repeats after all fixes in T31. Evidence: t35-focus-evidence.md.
+
+### T36: Expose memory writer default and disabled states
+
+**What**: Make absent, empty and configured memory writer routes inspectable and editable, and distinguish the global write disable switch.
+**Where**: `src/client/lilka/features/console/views/AgentsView/tabs/CognitivePolicyEditor.tsx`
+**Depends on**: T35
+**Requirement**: CRU-05, CRU-17, CRU-25
+**Done when**:
+- [ ] An absent memory_write route describes the normal controller/tool argument flow rather than claiming every write fails.
+- [ ] The editor can configure a dedicated writer, explicitly leave no open-argument writer, and restore the absent route with an exact saved payload.
+- [ ] Fully closed arguments and disabled managed writes are explained without implying a hidden fallback or a grant of permission.
+- [ ] Localized Client assertions, routing regressions and clean check/build pass.
+**Tests**: unit DOM and integration
+**Gate**: build
+**Status:** In progress. Read-only review found the editor conflated absent and explicitly empty routes and could not restore absence after selecting a writer. The runtime already distinguishes these states; this task corrects product representation and serialization, not runtime semantics.
+
 ### T31: Independent final verification
 
 **What**: Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T34
+**Depends on**: T36
 **Requirement**: CRU-28, CRU-29
 **Done when**:
 - [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
@@ -689,7 +719,9 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T32 | T30 | T30 | Match |
 | T33 | T32 | T32 | Match |
 | T34 | T33 | T33 | Match |
-| T31 | T34 | T34 | Match |
+| T35 | T34 | T34 | Match |
+| T36 | T35 | T35 | Match |
+| T31 | T36 | T36 | Match |
 
 ## Evolution Test Co-location Validation
 
@@ -704,6 +736,8 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T32 | Generated API contract | integration, compiler, generation and build | Match |
 | T33 | Runtime stream routing | unit error, empty output and no replay outcomes | Match |
 | T34 | Memory context | unit aggregate budgets and authorized selection | Match |
+| T35 | Compaction compatibility | unit DOM/API and integration policy boundary | Match |
+| T36 | Writer editor | DOM exact state/payload and existing routing regression | Match |
 
 ## Evolution progress evidence
 
