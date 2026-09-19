@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
-import { PortableAgencyCodec, PortableAgentCodec, PortableGuideCodec, type PortableAgencyDocument, type PortableAgentDocument, type PortableGuideDocument } from './portable-resource.codecs';
+import {
+  PortableAgencyCodec,
+  type PortableAgencyDocument,
+  PortableAgentCodec,
+  type PortableAgentDocument,
+  PortableGuideCodec,
+  type PortableGuideDocument,
+} from './portable-resource.codecs';
 
 export type PortableConfigurationImport =
   | { kind: 'instructions'; id: 'project-instructions'; path: 'agents.md'; digest: string; content: string; trustReviewRequired: false }
@@ -33,10 +40,13 @@ export class PortableConfigurationImportService {
       imports.push(value);
     };
 
-    const hasInstructions = await this.filesystem.stat(root, 'agents.md').then((value) => value.isFile()).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    });
+    const hasInstructions = await this.filesystem
+      .stat(root, 'agents.md')
+      .then((value) => value.isFile())
+      .catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      });
     if (hasInstructions) {
       const content = await this.filesystem.readText(root, 'agents.md');
       add({ kind: 'instructions', id: 'project-instructions', path: 'agents.md', digest: this.digest(content), content, trustReviewRequired: false });
@@ -46,8 +56,17 @@ export class PortableConfigurationImportService {
     for (const id of [...new Set(skillFiles.map((path) => path.split('/')[1]))].sort()) {
       const packageFiles = skillFiles.filter((path) => path.startsWith(`skills/${id}/`));
       if (!packageFiles.some((path) => path.toLocaleLowerCase() === `skills/${id}/skill.md`)) throw new Error(`Portable Skill ${id} has no skill.md`);
-      const contents = await Promise.all(packageFiles.map(async (path) => ({ path: path.slice(`skills/${id}/`.length), content: await this.filesystem.readText(root, path) })));
-      add({ kind: 'skill', id, path: `skills/${id}`, digest: this.digest(contents.map((file) => `${file.path}\0${file.content}`).join('\0')), files: contents, trustReviewRequired: true });
+      const contents = await Promise.all(
+        packageFiles.map(async (path) => ({ path: path.slice(`skills/${id}/`.length), content: await this.filesystem.readText(root, path) })),
+      );
+      add({
+        kind: 'skill',
+        id,
+        path: `skills/${id}`,
+        digest: this.digest(contents.map((file) => `${file.path}\0${file.content}`).join('\0')),
+        files: contents,
+        trustReviewRequired: true,
+      });
     }
 
     for (const path of files.filter((value) => /^guides\/[^/]+\/[^/]+\.md$/.test(value) && !value.endsWith('/_type.md'))) {
@@ -60,8 +79,23 @@ export class PortableConfigurationImportService {
     for (const path of files.filter((value) => /^lilka-agents\/[^/]+\/agent\.md$/.test(value))) {
       const source = await this.filesystem.readText(root, path);
       const document = PortableAgentCodec.parse(source);
-      const refs = [...document.config.backendRequirements, ...document.config.modelRequirements, ...document.config.skillRefs, ...document.config.mcpRefs, ...document.config.toolRefs];
-      add({ kind: 'agent', id: document.metadata.id, path, digest: this.digest(source), document, unresolvedReferences: this.unresolved(refs, installedReferences), trustReviewRequired: true });
+      const refs = [
+        ...document.config.backendRequirements,
+        ...document.config.modelRequirements,
+        ...document.config.skillRefs,
+        ...document.config.mcpRefs,
+        ...document.config.toolRefs,
+        ...(document.config.decisionModelRef ? [document.config.decisionModelRef] : []),
+      ];
+      add({
+        kind: 'agent',
+        id: document.metadata.id,
+        path,
+        digest: this.digest(source),
+        document,
+        unresolvedReferences: this.unresolved(refs, installedReferences),
+        trustReviewRequired: true,
+      });
     }
 
     for (const path of files.filter((value) => /^agencies\/[^/]+\/agency\.md$/.test(value))) {
@@ -69,7 +103,15 @@ export class PortableConfigurationImportService {
       const document = PortableAgencyCodec.parse(source);
       this.assertAgencyReferences(document);
       const refs = document.config.steps.flatMap((step) => [step.agentRef, step.subAgencyRef].filter((value): value is string => Boolean(value)));
-      add({ kind: 'agency', id: document.metadata.id, path, digest: this.digest(source), document, unresolvedReferences: this.unresolved(refs, installedReferences), trustReviewRequired: true });
+      add({
+        kind: 'agency',
+        id: document.metadata.id,
+        path,
+        digest: this.digest(source),
+        document,
+        unresolvedReferences: this.unresolved(refs, installedReferences),
+        trustReviewRequired: true,
+      });
     }
     return imports;
   }

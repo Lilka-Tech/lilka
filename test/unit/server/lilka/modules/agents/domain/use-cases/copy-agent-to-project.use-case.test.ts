@@ -77,6 +77,7 @@ describe('CopyAgentToProjectUseCase', () => {
     let created: Record<string, unknown> | undefined;
     const sourceWithDecision = {
       ...source,
+      executionStrategy: 'system_1_first',
       decisionModelId: 'decision-model-a',
       decisionMode: 'authority',
       decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] },
@@ -95,6 +96,7 @@ describe('CopyAgentToProjectUseCase', () => {
     await useCase.execute('agent-a' as never, 'project-b' as never);
 
     expect(created).toMatchObject({
+      executionStrategy: 'system_1_first',
       decisionModelId: 'decision-model-a',
       decisionMode: 'authority',
       decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] },
@@ -119,7 +121,7 @@ describe('CopyAgentToProjectUseCase', () => {
 
     await useCase.execute('agent-a' as never, 'project-b' as never);
 
-    expect(created).toMatchObject({ decisionModelId: null, decisionMode: 'none', decisionPolicy: null });
+    expect(created).toMatchObject({ decisionModelId: null, decisionMode: 'none', decisionPolicy: null, executionStrategy: null });
   });
 
   it('does not carry credentials in legacy ACP launch fields, options or prompt text', async () => {
@@ -541,6 +543,7 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     injectKnowledgeContext: 'copy',
     decisionModelId: 'global-reference',
     decisionMode: 'copy',
+    executionStrategy: 'copy',
     decisionPolicy: 'copy',
     toolCallPermissions: 'new-owned-mapped-rows',
     knowledgeLabIds: 'empty',

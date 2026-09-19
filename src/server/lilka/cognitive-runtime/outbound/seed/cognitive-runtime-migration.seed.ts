@@ -29,6 +29,9 @@ export class CognitiveRuntimeMigrationSeed implements OnModuleInit {
 
       const agentColumns = (await manager.query('PRAGMA table_info("agent_entity")')) as Array<{ name: string }>;
       const existing = new Set(agentColumns.map(({ name }) => name));
+      if (!existing.has('executionStrategy')) {
+        await manager.query('ALTER TABLE "agent_entity" ADD COLUMN "executionStrategy" varchar');
+      }
       if (!existing.has('decisionModelId')) {
         await manager.query('ALTER TABLE "agent_entity" ADD COLUMN "decisionModelId" varchar');
       }
@@ -43,7 +46,7 @@ export class CognitiveRuntimeMigrationSeed implements OnModuleInit {
         COGNITIVE_RUNTIME_MIGRATION_ID,
         JSON.stringify({
           table: 'decision_model_entity',
-          agentColumns: ['decisionModelId', 'decisionMode', 'decisionPolicy'],
+          agentColumns: ['executionStrategy', 'decisionModelId', 'decisionMode', 'decisionPolicy'],
         }),
       ]);
     });

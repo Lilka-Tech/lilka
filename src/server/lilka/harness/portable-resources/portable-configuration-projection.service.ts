@@ -75,12 +75,10 @@ export class PortableConfigurationProjectionService {
             frequencyPenalty: agent.frequencyPenalty,
             reasoningEffort: agent.reasoningEffort,
           },
-          // Harness markdown projection is a read path for humans/editors, not the System 1
-          // config authority (that's the DB + tRPC agent DTO). Project neutral v2 defaults here;
-          // T23 covers round-tripping actual decision fields through the full project snapshot.
-          decisionModelRef: null,
-          decisionMode: 'none',
-          decisionPolicy: null,
+          executionStrategy: agent.executionStrategy ?? null,
+          decisionModelRef: agent.decisionModelRef ?? null,
+          decisionMode: agent.decisionMode,
+          decisionPolicy: agent.decisionPolicy ?? null,
         },
       });
     }

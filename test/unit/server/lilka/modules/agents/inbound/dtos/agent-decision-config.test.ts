@@ -8,6 +8,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 
 const agentId = '00000000-0000-4000-8000-000000000501';
 const decisionModelId = '00000000-0000-4000-8000-000000000502';
@@ -108,5 +109,27 @@ describe('Agent decision config DTOs', () => {
     expect(response.decisionMode).toBe(DecisionMode.AUTHORITY);
     expect(response.decisionModel).toEqual({ id: decisionModelId, name: 'Jev Fast Router', backendKind: DecisionBackendKind.JEV });
     expect(AgentResponseSchema.safeParse(response).success).toBe(true);
+  });
+});
+
+describe('Agent execution strategy configuration (CRP-17)', () => {
+  it.each(Object.values(ExecutionStrategy))('preserves %s through create, patch and response', (executionStrategy) => {
+    const created = CreateAgentSchema.parse({ name: 'Strategy agent', executionStrategy });
+    const updated = UpdateAgentSchema.parse({ id: agentId, executionStrategy });
+    expect(created.executionStrategy).toBe(executionStrategy);
+    expect(updated.executionStrategy).toBe(executionStrategy);
+    expect(toAgentResponse(buildBaseAgent(created as Partial<AgentEntity>)).executionStrategy).toBe(executionStrategy);
+  });
+
+  it('preserves nullable legacy resolution and does not reset strategy in unrelated patches', () => {
+    expect(CreateAgentSchema.parse({ name: 'Legacy' }).executionStrategy).toBeUndefined();
+    expect(UpdateAgentSchema.parse({ id: agentId, executionStrategy: null }).executionStrategy).toBeNull();
+    expect(toAgentResponse(buildBaseAgent()).executionStrategy).toBeNull();
+    expect('executionStrategy' in UpdateAgentSchema.parse({ id: agentId, name: 'Renamed' })).toBe(false);
+  });
+
+  it('rejects unknown strategies before persistence', () => {
+    expect(CreateAgentSchema.safeParse({ name: 'Invalid', executionStrategy: 'invented' }).success).toBe(false);
+    expect(UpdateAgentSchema.safeParse({ id: agentId, executionStrategy: 'invented' }).success).toBe(false);
   });
 });

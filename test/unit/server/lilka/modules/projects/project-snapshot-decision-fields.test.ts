@@ -4,8 +4,9 @@ import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
-import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
+import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 const logger = { info: () => undefined, debug: () => undefined } as any;
 const projectId = '00000000-0000-4000-8000-000000000001';
@@ -324,4 +325,19 @@ describe('project snapshot decision fields (System 1) — import', () => {
       decisionPolicy: null,
     });
   });
+});
+
+it.each(Object.values(ExecutionStrategy))('round-trips %s through snapshot export/import (CRP-17)', async (executionStrategy) => {
+  const builder = createBuildUseCase({ executionStrategy, decisionModelId: fakeDecisionModelId, decisionMode: DecisionMode.AUTHORITY });
+  const snapshot = await builder.execute(projectId);
+  expect(snapshot.harness.agents[0].executionStrategy).toBe(executionStrategy);
+  const { useCase, created } = createApplyUseCase({ localDecisionModels: [{ id: 'local-fake-id', backendKind: 'fake' }] });
+  await useCase.execute(projectId, snapshot);
+  expect(created[0]).toMatchObject({ executionStrategy, decisionModelId: 'local-fake-id' });
+});
+
+it('rejects an unknown strategy in a project snapshot before import (CRP-17)', async () => {
+  const snapshot = await createBuildUseCase().execute(projectId);
+  snapshot.harness.agents[0].executionStrategy = 'invented';
+  expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
 });

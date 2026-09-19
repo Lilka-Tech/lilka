@@ -36,6 +36,12 @@ export const en: Record<string, Message> = {
   'components.optional.qualifier': '(optional)',
   'agents.type.llm': 'LLM',
   'agents.type.acp': 'ACP',
+  'agents.executionStrategy.label': 'Execution strategy',
+  'agents.executionStrategy.help':
+    'System 2 Only uses the generative model. System 1 First routes each step and calls System 2 for open reasoning. System 2 First uses System 1 for closed decisions.',
+  'agents.executionStrategy.system1Requirements':
+    'System 1 First requires a decision model in authority mode. Without a backend, execution uses System 2 Only; shadow keeps System 2 in control.',
+  'agents.executionStrategy.remoteFallback': 'ACP and Copilot use System 2 First because their loops are controlled by the remote runtime.',
   'agents.decisionModel.title': 'Fast decision model (System 1)',
   'agents.decisionModel.subtitle': 'Optional low-latency model that can shadow or take over specific in-turn decisions.',
   'agents.decisionModel.select.label': 'Decision model',

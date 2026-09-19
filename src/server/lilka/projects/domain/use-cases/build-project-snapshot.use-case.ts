@@ -202,6 +202,7 @@ export class BuildProjectSnapshotUseCase {
           skillRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.skillId && skillsById.has(permission.skillId) ? [skillRefs.get(permission.skillId)!] : [],
           ),
+          executionStrategy: agent.executionStrategy ?? null,
           decisionModelRef: agent.decisionModelId ? (decisionModelRefById.get(agent.decisionModelId) ?? null) : null,
           decisionMode: agent.decisionMode,
           decisionPolicy: agent.decisionPolicy ?? null,

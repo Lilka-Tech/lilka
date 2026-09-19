@@ -369,6 +369,7 @@ export class ApplyProjectSnapshotUseCase {
               },
         ),
         model: item.modelRef ? ({ id: this.requiredMapping(ids, item.modelRef, 'agent model') } as never) : null,
+        executionStrategy: item.executionStrategy ?? null,
         decisionModelId: resolveDecisionModelRef(item.decisionModelRef),
         decisionMode: item.decisionMode,
         decisionPolicy: item.decisionPolicy ?? null,

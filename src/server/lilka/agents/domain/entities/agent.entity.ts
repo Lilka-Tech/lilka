@@ -12,6 +12,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -152,6 +153,10 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
   contextStrategy!: AgentContextStrategy;
+
+  /** Null preserves the existing controller choice for legacy agents. */
+  @ZodColumn({ type: 'varchar', nullable: true }, z.enum(ExecutionStrategy).nullable().optional())
+  executionStrategy?: ExecutionStrategy | null;
 
   /** Optional fast decision model (System 1). Null preserves legacy generative-only behavior. */
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)

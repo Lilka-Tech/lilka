@@ -8,6 +8,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -181,6 +182,7 @@ export const AgentResponseSchema = z.object({
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
   injectSkillMarkdown: z.boolean(),
   injectKnowledgeContext: z.boolean(),
+  executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
   decisionModelId: UuidSchema.nullable().optional(),
   decisionMode: z.enum(DecisionMode).default(DecisionMode.NONE),
   decisionPolicy: DecisionPolicySchema.nullable().optional(),
@@ -277,6 +279,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     reasoningEffort: entity.reasoningEffort ?? null,
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
+    executionStrategy: entity.executionStrategy ?? null,
     decisionModelId: entity.decisionModelId ?? null,
     decisionMode: entity.decisionMode ?? DecisionMode.NONE,
     decisionPolicy: entity.decisionPolicy ?? null,

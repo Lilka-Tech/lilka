@@ -17,6 +17,12 @@ export const es: Record<string, Message> = {
   'components.tool.agent.tool.5c6d7e': 'Herramienta del agente',
   'projects.activity.summary.7f2e10': 'Resumen de actividades',
   'projects.behavior.executor.required.a1c026': 'Seleccione un modelo LLM o un agente ACP para guardar',
+  'agents.executionStrategy.label': 'Estrategia de ejecución',
+  'agents.executionStrategy.help':
+    'System 2 Only usa el modelo generativo. System 1 First decide cada paso y llama a System 2 para razonamiento abierto. System 2 First usa System 1 para decisiones cerradas.',
+  'agents.executionStrategy.system1Requirements':
+    'System 1 First requiere un modelo de decisión en modo autoridad. Sin backend, la ejecución usa System 2 Only; en sombra, System 2 mantiene el control.',
+  'agents.executionStrategy.remoteFallback': 'ACP y Copilot usan System 2 First porque sus ciclos son controlados por el runtime remoto.',
   'agents.decisionModel.title': 'Modelo de decisión rápida (Sistema 1)',
   'agents.decisionModel.subtitle': 'Modelo opcional de baja latencia que puede observar o asumir decisiones específicas durante el turno.',
   'agents.decisionModel.select.label': 'Modelo de decisión',
@@ -4278,14 +4284,16 @@ export const es: Record<string, Message> = {
   'components.reasoning.count.9b3c4d': '{value0} razonamiento',
   'settings.reasoning.and.tools.are.grouped.in.a.collapsible.activity.dropdown.7f1a2b':
     'Las llamadas de herramientas razonadas y exitosas se agrupan en una desplegable Actividad colapsable durante el chat. Los fallos y las acciones requeridas permanecen visibles. Esta preferencia pertenece a este perfil en este dispositivo.',
-  'memories.history.simple.description': 'El Historial del Computador captura actividad en este dispositivo. Las Crónicas convierten evidencias capturadas o vinculadas en una línea de tiempo concisa de eventos y decisiones.',
+  'memories.history.simple.description':
+    'El Historial del Computador captura actividad en este dispositivo. Las Crónicas convierten evidencias capturadas o vinculadas en una línea de tiempo concisa de eventos y decisiones.',
   'memories.history.computer.help': 'Captura de forma privada la actividad de la pantalla o ventana seleccionada en este dispositivo.',
   'memories.history.capture.status': 'Estado de captura:',
   'memories.history.chronicles.project.help': 'Crea una línea de tiempo legible de eventos, decisiones, resultados y pendientes de este proyecto.',
   'memories.history.chronicles.personal.help': 'Crea una línea de tiempo legible de eventos, decisiones, resultados y pendientes de tu historial personal.',
   'memories.history.last.updated': 'Última actualización: {value0}',
   'memories.history.none.generated': 'Todavía no se generó ninguna Crónica.',
-  'memories.history.processing.consent': 'Permitir que los modelos configurados en las agencias, incluidos proveedores remotos, procesen textos e imágenes capturados al activar una función.',
+  'memories.history.processing.consent':
+    'Permitir que los modelos configurados en las agencias, incluidos proveedores remotos, procesen textos e imágenes capturados al activar una función.',
   'memories.history.choose.window': 'Elige una ventana o pantalla',
   'memories.history.advanced': 'Configuración avanzada y diagnósticos',
   'memories.history.recent.title': 'Crónicas recientes',
@@ -4294,5 +4302,6 @@ export const es: Record<string, Message> = {
   'memories.history.empty': 'Todavía no hay Crónicas. Activa Crónicas arriba; las nuevas entradas aparecerán después de procesar la evidencia.',
   'memories.history.timeline.label': 'Línea de tiempo personal',
   'memories.history.training.title': 'Ayuda a mejorar Lilka',
-  'memories.history.training.description': 'Permite que datos tratados y anonimizados ayuden a entrenar y mejorar nuestros modelos. Puedes desactivarlo cuando quieras.',
+  'memories.history.training.description':
+    'Permite que datos tratados y anonimizados ayuden a entrenar y mejorar nuestros modelos. Puedes desactivarlo cuando quieras.',
 };

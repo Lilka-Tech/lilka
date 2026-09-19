@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { PortableAgentCodec, type PortableAgentDocument } from '@/server/shared/portable/portable-resource.codecs';
 import { PORTABLE_AGENT_SCHEMA_VERSION, PortableAgentConfigSchema, PortableAgentMetadataSchema } from '@/server/shared/portable/portable-resource.schemas';
 
@@ -122,4 +123,15 @@ describe('portable agent config v2 (System 1 decision fields)', () => {
     expect(parsed.decisionMode).toBe('shadow');
     expect(parsed.decisionPolicy).toBeNull();
   });
+});
+
+it.each(Object.values(ExecutionStrategy))('preserves %s through portable Markdown (CRP-17)', (executionStrategy) => {
+  const document = v1Document();
+  const value = { ...document, config: { ...document.config, executionStrategy } };
+  expect(PortableAgentCodec.parse(PortableAgentCodec.serialize(value)).config.executionStrategy).toBe(executionStrategy);
+});
+
+it('rejects unknown portable execution strategies while preserving legacy absence (CRP-17)', () => {
+  expect(PortableAgentConfigSchema.safeParse({ ...baseConfig, executionStrategy: 'invented' }).success).toBe(false);
+  expect(PortableAgentConfigSchema.parse(baseConfig).executionStrategy).toBeUndefined();
 });

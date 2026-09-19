@@ -248,6 +248,7 @@ export class CopyAgentToProjectUseCase {
         contextStrategy: source.contextStrategy,
         // The fast decision model (System 1) is a global catalog row, like model/acpProvider —
         // its ID is portable across projects as-is. Mode and policy are per-agent scalars/JSON.
+        executionStrategy: source.executionStrategy ?? null,
         decisionModelId: source.decisionModelId ?? null,
         decisionMode: source.decisionMode,
         decisionPolicy: source.decisionPolicy ?? null,

@@ -16,8 +16,10 @@ import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { resolveExecutionStrategy } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
@@ -126,6 +128,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? false);
+  const [executionStrategy, setExecutionStrategy] = useState<ExecutionStrategy | null>(agent.executionStrategy ?? null);
   const [decisionModelId, setDecisionModelId] = useState<string | null>(agent.decisionModelId ?? null);
   const [decisionMode, setDecisionMode] = useState<DecisionMode>(agent.decisionMode ?? DecisionMode.NONE);
   const [decisionPolicyText, setDecisionPolicyText] = useState<string>(() => JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
@@ -146,6 +149,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? false);
+    setExecutionStrategy(agent.executionStrategy ?? null);
     setDecisionModelId(agent.decisionModelId ?? null);
     setDecisionMode(agent.decisionMode ?? DecisionMode.NONE);
     setDecisionPolicyText(JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
@@ -769,6 +773,28 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
       <CollapsibleCard defaultExpanded={false} title={uiText('agents.decisionModel.title')} subtitle={uiText('agents.decisionModel.subtitle')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <Row label={uiText('agents.executionStrategy.label')}>
+            <select
+              aria-label={uiText('agents.executionStrategy.label')}
+              value={executionStrategy ?? resolveExecutionStrategy({ decisionModelId, decisionMode })}
+              onChange={(event) => {
+                const next = event.target.value as ExecutionStrategy;
+                setExecutionStrategy(next);
+                updateField('executionStrategy', next);
+              }}
+              style={inputStyle}
+            >
+              <option value={ExecutionStrategy.SYSTEM_2_ONLY}>System 2 Only</option>
+              <option value={ExecutionStrategy.SYSTEM_1_FIRST}>System 1 First</option>
+              <option value={ExecutionStrategy.SYSTEM_2_FIRST}>System 2 First</option>
+            </select>
+          </Row>
+          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{uiText('agents.executionStrategy.help')}</div>
+          {executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST ? (
+            <InlineStatus compact>
+              {uiText('agents.executionStrategy.system1Requirements')} {uiText('agents.executionStrategy.remoteFallback')}
+            </InlineStatus>
+          ) : null}
           <Row label={uiText('agents.decisionModel.select.label')}>
             <select
               aria-label={uiText('agents.decisionModel.select.aria')}

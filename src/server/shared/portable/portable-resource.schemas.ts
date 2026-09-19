@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 
 export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected a lowercase kebab-case slug');
 export const PortableIdSchema = z.string().trim().min(1).max(200);
@@ -51,6 +52,7 @@ export const PortableAgentConfigSchema = z
     // v2 (System 1 / cognitive runtime): absent on v1 documents. A missing field defaults to
     // "no decision model configured", so importing a v1 agent never silently assigns a decision
     // backend (e.g. Jev) — it stays exactly as portable as before.
+    executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
     decisionModelRef: ReferenceSchema.nullable().default(null),
     decisionMode: z.string().min(1).default('none'),
     decisionPolicy: JsonValueSchema.nullable().default(null),

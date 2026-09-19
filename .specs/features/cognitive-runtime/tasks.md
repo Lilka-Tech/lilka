@@ -1,0 +1,127 @@
+# Cognitive Runtime pivot tasks
+
+## Execution Protocol
+
+Usar tlc-spec-driven. Spec/design anteriores arquivados como `*.pre-pivot.md`. Escopo atual é o pivot. Sem benchmark ou tokens externos. Commits locais por tarefa; nenhum push.
+
+## Test Coverage Matrix
+
+Guidelines: package.json, test/test-manifest.json e suites Bun existentes; asserts por AC e edge case, sem testes de implementação tautológicos.
+
+| Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
+| --- | --- | --- | --- | --- |
+| Strategy/decision/controller | unit | Todos ACs e erros/stale/cancel | test/unit/server/lilka/modules/cognitive-runtime | bun run test:bounded -- bun test <files> |
+| Streaming adapter | unit | SDK real com fake, ordem e efeitos | test/unit/server/lilka/modules/messages | bun run test:bounded -- bun test <files> |
+| Config/portable/UI | unit | Legacy, todas strategies, inválidos, round-trip | test/unit | bun run test:bounded -- bun test <files> |
+
+## Gate Check Commands
+
+| Gate Level | When to Use | Command |
+| --- | --- | --- |
+| Quick | Tarefas unit | bun run test:bounded -- bun test <arquivos da tarefa sem benchmark> |
+| Full | Integração no loop | Mesmo quick + suites ai.adapter/mapper/ACP e handoff |
+| Build | Final | bun run typecheck; bun run lint; bunx biome check --write --config-path src/infrastructure/repo/biome.json <arquivos alterados>; testes relevantes sem benchmark |
+
+## Execution Plan
+
+### Phase 1: Pivot
+
+```text
+T1 -> T3
+T2 -> T3
+T3 -> T4
+T4 -> T5
+```
+
+## Task Breakdown
+
+### T1: Configuração de execution strategy
+
+**What**: Enum/resolver e round-trip entity/DTO/copy/snapshot/portable/UI preservam legacy; migração idempotente.
+**Where**: `src/server/lilka/agents/domain/entities/agent.entity.ts`
+**Depends on**: None
+**Requirement**: CRP-01, CRP-02, CRP-04, CRP-17, CRP-18
+**Done when**:
+- [x] Enum/resolver e round-trip entity/DTO/copy/snapshot/portable/UI preservam legacy; migração idempotente.
+- [x] Gate da tarefa passa, sem remover ou enfraquecer testes.
+**Tests**: unit
+**Gate**: quick
+
+**Status:** Verified. Gate offline: 57 server/config/portable tests + 4 DOM + 40 regression tests passed (101 total). Formatter executed for all T1 files; pre-existing reconciliation formatting preserved to keep the diff focused. Focused lint passed; existing warnings were not changed. Global typecheck observed only concurrent T3/T4 incomplete types, reserved for T5.
+
+**Post-Gate adequacy (all paths relative to `test/unit/`):**
+
+| Criterion | Evidence and assertion | Spec outcome | Covered |
+| --- | --- | --- | --- |
+| CRP-01/02/04 resolver | `server/lilka/modules/cognitive-runtime/execution-strategy.test.ts:13`, `expect(shouldUseSystem1({ ...config, executionStrategy })).toBe(false)`; matrix also asserts all active strategies and shadow | Legacy preserved; no backend/none/S2 Only disables System 1 | Yes |
+| CRP-17 nullable persistence and idempotency | `server/lilka/modules/cognitive-runtime/cognitive-runtime-migration.seed.test.ts:12`, `expect(await source.query('SELECT executionStrategy, decisionMode FROM agent_entity')).toEqual([{ executionStrategy: null, decisionMode: 'none' }])`; line 15 preserves configured value after rerun | Null migration; no reset on rerun | Yes |
+| CRP-17 DTO/copy | `server/lilka/modules/agents/inbound/dtos/agent-decision-config.test.ts:119`, `expect(created.executionStrategy).toBe(executionStrategy)`; `server/lilka/modules/agents/domain/use-cases/copy-agent-to-project.use-case.test.ts:98`, `expect(created).toMatchObject({ executionStrategy: 'system_1_first', decisionModelId: 'decision-model-a', decisionMode: 'authority', decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] } })` | Every strategy accepted; legacy/null preserved; copy retains selection | Yes |
+| CRP-17 snapshot | `server/lilka/modules/projects/project-snapshot-decision-fields.test.ts:336`, `expect(created[0]).toMatchObject({ executionStrategy, decisionModelId: 'local-fake-id' })`; line 342 rejects invalid enum | Round-trip every strategy; invalid rejected | Yes |
+| CRP-17 portable | `server/lilka/shared/portable/portable-agent-decision-config.test.ts:131`, `expect(PortableAgentCodec.parse(PortableAgentCodec.serialize(value)).config.executionStrategy).toBe(executionStrategy)`; `server/lilka/modules/harness/portable-execution-strategy.test.ts:69`, `expect(reconciled.snapshot.harness.agents[0]).toMatchObject({ executionStrategy: 'system_2_first', decisionModelRef: 'decision-model:fake', decisionMode: 'shadow', decisionPolicy: { thresholds: { default: 0.8 } } })` | Real markdown retains strategy and backend, edits import with reference checks | Yes |
+| CRP-18 UI | `client/lilka/features/console/views/AgentsView/config-tab-decision.dom.test.tsx:229`, option value/label equality; line 246 `expect(updateCalls.at(-1)?.executionStrategy).toBe(value)`; lines 240-241 explain authority and ACP/Copilot | Three options saved; fallback requirements visible | Yes |
+
+| New test group | Requirement | Necessary |
+| --- | --- | --- |
+| Resolver matrix, authority, legacy, shadow | CRP-01/02/04 | Yes |
+| SQLite migration and rerun | CRP-17 idempotent persistence | Yes |
+| DTO create/patch/null/invalid; copy metadata policy | CRP-17 | Yes |
+| Snapshot and portable all-strategy/invalid round-trip; real filesystem reconciliation | CRP-17 | Yes |
+| DOM selector, persisted values, authority/transport explanation | CRP-18 | Yes |
+
+Adequacy: PASS. New assertions derive from the spec, assert payload values, preserve existing tests, and use the existing Bun/DOM locations and bounded runner. Loop behavior remains T3/T4.
+
+### T2: Decisões validadas e fan-out genérico
+
+**What**: Timeout/cancelamento, valid=false, snapshot fresco, respostas consistentes e fan-out capability/sequencial verificados.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service.ts`
+**Depends on**: None
+**Requirement**: CRP-10, CRP-11, CRP-12, CRP-13, CRP-14, CRP-15
+**Done when**:
+- [ ] Timeout/cancelamento, valid=false, snapshot fresco, respostas consistentes e fan-out capability/sequencial verificados.
+- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+**Tests**: unit
+**Gate**: quick
+
+### T3: Controller por etapa no coordinator
+
+**What**: Estado completo e planos genéricos; args fechados tipados; sem capacidades inventadas.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service.ts`
+**Depends on**: T1, T2
+**Requirement**: CRP-05, CRP-06, CRP-07, CRP-16
+**Done when**:
+- [ ] Estado completo e planos genéricos; args fechados tipados; sem capacidades inventadas.
+- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+**Tests**: unit
+**Gate**: quick
+
+### T4: Integração das strategies no loop compartilhado
+
+**What**: SDK real com fakes prova S1-tool-S1-S2-S1-DONE e S2 Only/First; ACP/Copilot fallback explícito.
+**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts`
+**Depends on**: T3
+**Requirement**: CRP-03, CRP-06, CRP-07, CRP-08, CRP-09, CRP-19
+**Done when**:
+- [ ] SDK real com fakes prova S1-tool-S1-S2-S1-DONE e S2 Only/First; ACP/Copilot fallback explícito.
+- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+**Tests**: unit
+**Gate**: full
+
+### T5: Regressões e verificação final
+
+**What**: Formatter, lint, typecheck e testes relevantes passam; Verifier independente e sensor documentados.
+**Where**: `src/server/lilka/test/unit/server/lilka/modules/cognitive-runtime/`
+**Depends on**: T4
+**Requirement**: CRP-20
+**Done when**:
+- [ ] Formatter, lint, typecheck e testes relevantes passam; Verifier independente e sensor documentados.
+- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+**Tests**: unit
+**Gate**: build
+
+## Diagram-Definition Cross-Check
+
+T3 depende T1/T2; T4 depende T3; T5 depende T4. Todas arestas correspondem ao diagrama.
+
+## Test Co-location Validation
+
+T1 a T5 incluem testes no mesmo commit da implementação. Todos usam unit/integration fixtures offline.

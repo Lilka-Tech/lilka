@@ -1,0 +1,132 @@
+# Cognitive Runtime — execution strategies
+
+**Status:** Implementing. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
+**Skill:** `.cursor/skills/tlc-spec-driven/SKILL.md`.
+
+## Problem Statement
+
+O runtime existente usa System 1 antes de uma chamada generativa para forçar uma tool; o AI SDK ainda controla todas as iterações. O mesmo Agent precisa alternar o controlador sem duplicar o loop ou transformar Jev em conceito de domínio.
+
+## Goals
+
+- [ ] Suportar `system_2_only`, `system_1_first`, `system_2_first` no mesmo Agent.
+- [ ] Reusar o loop de tools, executor, validação, journal, compaction e fallback existentes.
+- [ ] System 1 First executa decisões fechadas sem chamada generativa e retoma controle após cognição aberta.
+- [ ] Validar localmente com fakes/mocks e verificação independente.
+
+## Out of Scope
+
+| Feature | Reason |
+| --- | --- |
+| Benchmark, tuning de latência/custo | Explicitamente adiado pelo usuário |
+| Chamada real Jev e tokens externos | Não necessários para entregar ou testar |
+| Reescrita do loop e três tipos de Agent | Contraria o pivot |
+| Controlar iterações privadas do processo ACP | ACP não oferece seam de uma etapa; manter compatibilidade e fallback explícito para S2 First nesse transporte |
+| Publicação remota, comentários, deploy | Não solicitados |
+
+## Assumptions & Open Questions
+
+| Assumption / decision | Chosen default | Rationale | Confirmed? |
+| --- | --- | --- | --- |
+| Campo ausente em agentes antigos | Resolver S2 First se backend + modo ativos; senão S2 Only | Preservar comportamento existente | Decided |
+| Strategy independente de shadow/authority | `executionStrategy` nullable; S1 First requer backend e authority; shadow mantém S2 no controle | Shadow não pode executar decisões | Decided |
+| S2 continua normal | Usar o modelo generativo e fallbacks já configurados | Pedido explícito | Decided |
+| Ação com argumentos abertos | S1 seleciona tool/args fechados; S2 preenche conteúdo aberto com escolhas fechadas preservadas | S1 não inventa conteúdo | Decided |
+| DONE | Só oferecer quando há resultado da execução atual; se indisponível ou falho após resposta final, conservar a resposta | Evitar conclusão vazia e loop sem progresso | Decided |
+| ACP | S1 First solicitado usa S2 First efetivo com motivo observável; UI explica a limitação | Loop remoto não controlado pelo harness | Decided |
+| Persistência | Campo opcional em entity/DTO/copy/snapshot/portable, migração idempotente | Compatibilidade sem migração destrutiva | Decided |
+| Spec anterior | Preservar histórico, substituir itens de benchmark/Notion por validação local do pivot | Escopo atual do usuário prevalece | Decided |
+
+**Open questions:** none. Jev real é validação futura, não blocker.
+
+## User Stories
+
+### P1: Estratégia intercambiável e compatibilidade
+
+**User Story:** Como operador, escolho o controlador do Agent sem recriá-lo.
+
+**Acceptance Criteria**:
+1. WHEN `executionStrategy=system_2_only` THEN o runtime SHALL executar o loop generativo sem invocar System 1, inclusive gates de knowledge/workflow. (CRP-01)
+2. WHEN strategy está ausente THEN o runtime SHALL preservar S2 First para System 1 ativo e S2 Only sem backend/modo. (CRP-02)
+3. WHEN `system_2_first` está ativo THEN o runtime SHALL preservar o coprocessador de decisões fechadas e shadow sem transferir o controlador principal. (CRP-03)
+4. IF System 1 não está disponível ou não tem autoridade THEN o runtime SHALL manter execução generativa compatível. (CRP-04)
+
+### P2: System 1 First controla etapas
+
+**User Story:** Como operador, quero decisões fechadas executadas pelo runtime e S2 reservado à cognição aberta.
+
+**Acceptance Criteria**:
+1. WHEN uma etapa S1 First começa THEN o runtime SHALL consultar S1 com objetivo, resultados anteriores, capabilities, constraints e candidatos válidos antes de chamar S2. (CRP-05)
+2. WHEN S1 seleciona tool e todos os argumentos necessários são fechados válidos THEN o runtime SHALL executar pelo mesmo tool executor sem chamar o modelo generativo. (CRP-06)
+3. WHEN S1 escala ou faltam argumentos abertos THEN o runtime SHALL usar o S2 configurado, preservar os argumentos fechados validados e devolver resultado/estado ao S1. (CRP-07)
+4. WHEN S2 produz resposta final THEN o runtime SHALL devolver esse resultado ao S1 antes de concluir ou selecionar uma próxima ação. (CRP-08)
+5. The runtime SHALL manter um único loop de execução de tools para as três strategies. (CRP-09)
+6. IF backend falha, expira, retorna decisão inválida ou confiança baixa THEN o runtime SHALL fazer fallback S2 sem executar a escolha inválida. (CRP-10)
+7. IF a execução é cancelada THEN o runtime SHALL interromper antes de executar uma nova ação. (CRP-11)
+
+### P3: Backend genérico e decisões seguras
+
+**User Story:** Como mantenedor, substituo Jev sem mudar Agent/Harness.
+
+**Acceptance Criteria**:
+1. The System 1 contract SHALL manter estado/espaço/seleções genéricos e speculative fan-out como capability do backend. (CRP-12)
+2. WHEN a capability de fan-out está habilitada THEN o runtime SHALL avaliar perguntas condicionais e materializar somente branches selecionados; sem capability SHALL decidir sequencialmente. (CRP-13)
+3. WHEN capacidades, schemas ou permissões mudam durante uma decisão THEN o runtime SHALL rejeitar decisão stale antes da execução e usar retry limitado/fallback. (CRP-14)
+4. The runtime SHALL rejeitar IDs, argumentos e planos que não correspondem aos candidatos autorizados, incluindo todos os agentes selecionados. (CRP-15)
+5. WHEN decisões de memory, knowledge, subagents ou workflow são preparadas THEN o runtime SHALL manter os domínios genéricos e seus limites; geração de missão/conteúdo aberto permanece com S2. (CRP-16)
+
+### P4: Configuração e evidência
+
+**User Story:** Como operador, configuro e transporto strategies sem perder compatibilidade.
+
+**Acceptance Criteria**:
+1. WHEN Agent é salvo, copiado, exportado ou importado THEN o runtime SHALL preservar `executionStrategy` e interpretar campo ausente sem ativar Jev. (CRP-17)
+2. WHEN a UI edita um Agent THEN a UI SHALL oferecer as três strategies e informar que S1 First precisa de backend com authority. (CRP-18)
+3. WHEN S1 First é solicitado no transporte ACP THEN o runtime SHALL usar S2 First efetivo, informar o motivo e preservar a execução ACP existente. (CRP-19)
+4. The verification SHALL executar formatter/lint/typecheck/testes relevantes sem tokens externos nem benchmark. (CRP-20)
+
+## Edge Cases
+
+- IF não há tools executáveis THEN o runtime SHALL oferecer apenas escalada/conclusão permitida, sem inventar capabilities.
+- IF DONE é selecionado antes de resultado atual THEN o runtime SHALL escalar para gerar resultado útil.
+- IF um argumento fechado representa boolean/number/null THEN o runtime SHALL preservar o tipo JSON real.
+- IF o caller restringe tools ou força uma tool THEN o runtime SHALL respeitar essas constraints.
+- IF send_task conclui handoff THEN o runtime SHALL preservar a parada determinística existente.
+- IF S1 falha após resposta textual final de S2 THEN o runtime SHALL preservar essa resposta sem repetir a geração.
+
+## Implicit requirements
+
+Validação/bounds: candidatos fechados, schema de tool e limite de etapas existente. Falhas externas: timeout e fallback locais. Idempotência: não repetir ações quando muda o controlador; migração idempotente. Auth: executor/permissions existentes e revalidação. Concorrência: snapshot novo e detecção de drift. Lifecycle: config nullable persistida, sem retenção nova. Observabilidade: eventos de decisão existentes e estratégia efetiva. State transitions: S1→S2→S1; handoff e cancelamento terminais. Payments/rate limits N/A porque nenhum fluxo de pagamento ou quota é alterado.
+
+## Requirement Traceability
+
+| Requirement ID | Story | Status |
+| --- | --- | --- |
+| CRP-01 | P1 | T1 resolver verified; runtime T3/T4 implementing |
+| CRP-02 | P1 | T1 resolver verified; runtime T3/T4 implementing |
+| CRP-03 | P1 | Implementing |
+| CRP-04 | P1 | T1 resolver verified; runtime T3/T4 implementing |
+| CRP-05 | P2 | Implementing |
+| CRP-06 | P2 | Implementing |
+| CRP-07 | P2 | Implementing |
+| CRP-08 | P2 | Implementing |
+| CRP-09 | P2 | Implementing |
+| CRP-10 | P2 | Implementing |
+| CRP-11 | P2 | Implementing |
+| CRP-12 | P3 | Implementing |
+| CRP-13 | P3 | Implementing |
+| CRP-14 | P3 | Implementing |
+| CRP-15 | P3 | Implementing |
+| CRP-16 | P3 | Implementing |
+| CRP-17 | P4 | Verified T1: nullable config, copy, SQLite rerun, snapshot and portable round-trip |
+| CRP-18 | P4 | Verified T1: three-option DOM selector and authority/transport explanation |
+| CRP-19 | P4 | Implementing |
+| CRP-20 | P4 | Implementing |
+
+## Success Criteria
+
+- [ ] Gates TCL de spec/tasks/state passam.
+- [ ] Testes demonstram S1→tool→S1 e S1→S2→S1, falhas, stale, cancelamento e compatibilidade.
+- [ ] Configuração e portability verificadas.
+- [ ] Verifier independente registra evidência e sensor em `validation.md`.
+- [ ] Pendências Jev real explicitadas, sem benchmark executado.

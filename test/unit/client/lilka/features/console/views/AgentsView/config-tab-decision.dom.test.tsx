@@ -207,3 +207,47 @@ it('selecting "None" again resets mode to none and hides the advanced policy edi
     }
   });
 });
+
+it('offers all strategies, persists the selected controller, and explains authority/remote-loop requirements (CRP-18)', async () => {
+  updateCalls = [];
+  await withDom(async (browser) => {
+    const { ConfigTab } = await import('@/client/lilka/features/console/views/AgentsView/tabs/ConfigTab');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(
+          <MemoryRouter>
+            <ConfigTab agent={baseAgent} />
+          </MemoryRouter>,
+        ),
+      );
+      await expandDecisionModelCard(container);
+      const select = container.querySelector('select[aria-label="Execution strategy"]') as HTMLSelectElement;
+      expect(select.value).toBe('system_2_only');
+      expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+        ['system_2_only', 'System 2 Only'],
+        ['system_1_first', 'System 1 First'],
+        ['system_2_first', 'System 2 First'],
+      ]);
+      for (const value of ['system_1_first', 'system_2_first', 'system_2_only']) {
+        await act(async () => {
+          select.value = value;
+          select.dispatchEvent(new browser.Event('change', { bubbles: true }) as unknown as Event);
+        });
+        if (value === 'system_1_first') {
+          expect(container.textContent).toContain('System 1 First requires a decision model in authority mode.');
+          expect(container.textContent).toContain('ACP and Copilot use System 2 First');
+        }
+        await act(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 850));
+        });
+        expect(updateCalls.at(-1)?.executionStrategy).toBe(value);
+      }
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+});
