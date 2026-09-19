@@ -147,13 +147,13 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 | CRP-26 | P6 | Verified PASS — validation.md |
 | CRP-27 | P6 | Verified PASS — validation.md |
 | CRP-28 | P7 | Configuration verified T12; final runtime verification pending |
-| CRP-29 | P7 | Implementing T13 |
+| CRP-29 | P7 | Task verified T13; final validation pending |
 | CRP-30 | P7 | Implementing T14 |
 | CRP-31 | P7 | Implementing T13/T14 |
 | CRP-32 | P7 | Resolver verified T12; runtime pending |
 | CRP-33 | P7 | Implementing T13/T14 |
-| CRP-34 | P7 | Implementing T13 |
-| CRP-35 | P7 | Implementing T13 |
+| CRP-34 | P7 | Task verified T13; final validation pending |
+| CRP-35 | P7 | Task verified T13; final validation pending |
 | CRP-36 | P7 | Implementing T13/T14 |
 | CRP-37 | P7 | Configuration verified T12; final regressions pending |
 
@@ -233,7 +233,6 @@ The fresh independent verifier covers **27 ACs and eight edge cases**, executes 
 **Additional edge cases:** DONE antes de resultado continua proibido; ausência de tools oferece unsupported; rejeitar argumento forjado, schema que muda durante inferência e decisão inválida mesmo após resultado útil; manter aprovação de tools e limite de etapas do SDK; uma execução S1 Only não pode contaminar a política de outra execução concorrente. Recuperação após falha permanece seleção fechada ou encerramento explícito, nunca fallback implícito.
 
 **Scope:** Reutilizar `DecisionModelContract`, Candidate Builder, coordinator, validação e speculative fan-out. Jev não recebe semântica especial. Retrieval determinístico e embeddings de busca não são geração aberta. Executors atuais de subagent/advisor que sempre geram conteúdo não se tornam fechados apenas porque seus argumentos são conhecidos. Ampliar candidatos de arquivos/recursos, delegação fechada e propagação durável por filas são melhorias futuras quando não houver contrato existente seguro; não simular tais capacidades nesta entrega.
-
 
 ## Configurable Cognitive Policy evolution (active scope, 2026-09-19)
 

@@ -7,6 +7,7 @@ import {
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   type DecisionResult,
   type MaterializedToolRouting,
+  MEMORY_ACTION_IGNORE,
   type MemoryRoutingPlan,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
@@ -59,7 +60,7 @@ export class DecisionMaterializationService {
 
     const action = result.selections.find((item) => item.questionId === 'memory_action')?.candidateId;
     const scopeId = result.selections.find((item) => item.questionId === 'memory_scope')?.candidateId;
-    if (!action || action === ROUTING_ACTION_SYSTEM_2) return null;
+    if (!action || action === ROUTING_ACTION_SYSTEM_2 || action === MEMORY_ACTION_IGNORE) return null;
 
     const scope = scopeId?.replace(/^scope:/, '') as MemoryRoutingPlan['scope'];
     if (!scope) return null;

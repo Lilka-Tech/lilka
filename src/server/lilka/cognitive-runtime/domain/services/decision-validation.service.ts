@@ -13,6 +13,7 @@ import {
   MEMORY_ACTION_IGNORE,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
+  ROUTING_ACTION_UNSUPPORTED,
   type RoutingAction,
   type RuntimeStateSnapshot,
   SUBAGENT_STRATEGY_PARALLEL,
@@ -128,7 +129,8 @@ export class DecisionValidationService {
   private closedArguments(selections: DecisionSelection[], option: (id: string) => DecisionCandidate | undefined): Record<string, unknown> | null {
     const args: Record<string, unknown> = {};
     for (const selection of selections) {
-      if (!selection.questionId.startsWith('arg:') || selection.candidateId === ROUTING_ACTION_SYSTEM_2) continue;
+      if (!selection.questionId.startsWith('arg:') || selection.candidateId === ROUTING_ACTION_SYSTEM_2 || selection.candidateId === ROUTING_ACTION_UNSUPPORTED)
+        continue;
       const candidate = option(selection.questionId);
       if (!candidate) return null;
       args[selection.questionId.slice(4)] =
@@ -146,13 +148,27 @@ export class DecisionValidationService {
     const ids = selections
       .filter((item) => (item.questionId === 'subagent_choice' || item.questionId.startsWith('subagent_choice:')) && item.candidateId.startsWith('agent:'))
       .map((item) => item.candidateId.slice(6));
-    if (ids.length === 0 || strategy === ROUTING_ACTION_SYSTEM_2 || countOption?.id === ROUTING_ACTION_SYSTEM_2) return undefined;
+    if (
+      ids.length === 0 ||
+      strategy === ROUTING_ACTION_SYSTEM_2 ||
+      strategy === ROUTING_ACTION_UNSUPPORTED ||
+      countOption?.id === ROUTING_ACTION_SYSTEM_2 ||
+      countOption?.id === ROUTING_ACTION_UNSUPPORTED
+    )
+      return undefined;
     if (ids.length !== count || new Set(ids).size !== ids.length) return null;
     return { agentIds: ids as never, count, strategy: (strategy ?? SUBAGENT_STRATEGY_PARALLEL) as NonNullable<DecisionResult['subagentPlan']>['strategy'] };
   }
 
   private memoryAction(action: string | undefined, scope: string | undefined): DecisionResult['memoryAction'] {
-    if (!action || action === ROUTING_ACTION_SYSTEM_2 || action === MEMORY_ACTION_IGNORE || !scope?.startsWith('scope:')) return undefined;
+    if (
+      !action ||
+      action === ROUTING_ACTION_SYSTEM_2 ||
+      action === ROUTING_ACTION_UNSUPPORTED ||
+      action === MEMORY_ACTION_IGNORE ||
+      !scope?.startsWith('scope:')
+    )
+      return undefined;
     return {
       action: action as NonNullable<DecisionResult['memoryAction']>['action'],
       scope: scope.slice(6) as NonNullable<DecisionResult['memoryAction']>['scope'],
@@ -160,7 +176,7 @@ export class DecisionValidationService {
   }
 
   private workflowTransition(selected: DecisionCandidate | undefined): DecisionResult['workflowTransition'] {
-    if (!selected || selected.id === ROUTING_ACTION_SYSTEM_2) return undefined;
+    if (!selected || selected.id === ROUTING_ACTION_SYSTEM_2 || selected.id === ROUTING_ACTION_UNSUPPORTED) return undefined;
     return {
       kind: (selected.metadata?.kind ?? (selected.id.startsWith('step:') ? WORKFLOW_TRANSITION_CONTINUE : selected.id)) as NonNullable<
         DecisionResult['workflowTransition']
@@ -232,6 +248,12 @@ export class DecisionValidationService {
     liveState: RuntimeStateSnapshot,
     context?: RevalidateContext,
   ): DecisionValidationOutcome | null {
+    if (
+      liveState.constraints?.allowSystem2 === false &&
+      (result.routingAction === ROUTING_ACTION_SYSTEM_2 || result.selections.some((selection) => selection.candidateId === ROUTING_ACTION_SYSTEM_2))
+    ) {
+      return { valid: false, stale: true, reason: 'system_2_not_allowed' };
+    }
     switch (domain) {
       case DECISION_DOMAIN_TOOL_ROUTING:
         return this.driftToolRouting(result, liveState);

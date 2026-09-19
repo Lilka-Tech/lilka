@@ -33,6 +33,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { bindWithoutSystem2, isSystem2Forbidden, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
@@ -56,6 +57,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { createSystem1RuntimeModel } from '../../domain/services/agent-execution-sequence';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
@@ -178,8 +180,20 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
   ) {}
 
-  async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const models = this.resolveModelSequence(params.model, params.agent.fallbackModels ?? []);
+  generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    const stream = this.generateStreamInternal(params);
+    return params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY || isSystem2Forbidden() ? bindWithoutSystem2(stream) : stream;
+  }
+
+  private async *generateStreamInternal(inputParams: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    let params = inputParams;
+    const system1Only = params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY;
+    if (isSystem2Forbidden() && !system1Only) throw new System1OnlyUnsupportedError('generative_agent');
+    if (system1Only) {
+      if (!shouldUseSystem1(params.agent) || !this.cognitiveCoordinator) throw new System1OnlyUnsupportedError('decision_configuration');
+      params = { ...params, model: createSystem1RuntimeModel(params.agent) };
+    }
+    const models = system1Only ? [params.model] : this.resolveModelSequence(params.model, params.agent.fallbackModels ?? []);
     this.logger.info(
       `taskId=${params.taskId ?? '<none>'} agent=${params.agent.name} model=${params.model.name} fallbackModels=[${models
         .slice(1)
@@ -188,7 +202,7 @@ export class AiAdapter implements AiContract {
     );
     const { agent, userSettings, parsedPrompt, history } = params;
     const compressionBehavior = await this.systemBehaviors?.resolve('context-compression', params.projectId);
-    const compressionEnabled = compressionBehavior?.enabled !== false;
+    const compressionEnabled = !system1Only && compressionBehavior?.enabled !== false;
     let resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const useRtk = await this.resolveProjectRtkPreference(params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
@@ -278,7 +292,7 @@ export class AiAdapter implements AiContract {
       try {
         const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
         const tools = index === 0 ? preBuiltTools : await buildTools(resolvedCapabilities);
-        const providerOptions = this.buildProviderOptions(model, agent);
+        const providerOptions = system1Only ? {} : this.buildProviderOptions(model, agent);
         const toolOverhead = Object.keys(tools).length * 500;
         const historyWindow = this.conversationHistoryWindow.bound({
           history,
@@ -340,7 +354,7 @@ export class AiAdapter implements AiContract {
         };
         attachSubagentExecutors(tools);
         const turnPromise =
-          executionStrategy !== ExecutionStrategy.SYSTEM_1_FIRST
+          executionStrategy !== ExecutionStrategy.SYSTEM_1_FIRST && !system1Only
             ? this.startCognitiveTurn({
                 agent,
                 goal: goalText,
@@ -374,6 +388,7 @@ export class AiAdapter implements AiContract {
             .join('\n')
             .trim(),
           useCompaction: compressionEnabled,
+          allowSystem2: !system1Only,
           preflightPrompt: compressionBehavior?.prompts.preflight,
           taskId: params.taskId,
           stepId: params.taskContext?.stepId,
@@ -389,7 +404,7 @@ export class AiAdapter implements AiContract {
               (previousStrategyState.accumulatedText.trim() || previousStrategyState.streamParts.some((part) => part.type === 'tool-result')),
           ),
           decideExecution:
-            executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST && this.cognitiveCoordinator
+            (executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST || system1Only) && this.cognitiveCoordinator
               ? async (step) =>
                   this.prepareExecutionStep({
                     step,
@@ -518,7 +533,7 @@ export class AiAdapter implements AiContract {
         return this.aiStreamMapper.toGenerationResult(state);
       } catch (error) {
         lastError = error instanceof AiModelFallbackError ? error.originalError : error;
-        if (this.canTryNextModel(error, index, models.length)) {
+        if (!system1Only && this.canTryNextModel(error, index, models.length)) {
           if (resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_1_FIRST) {
             previousStrategyState = state;
             strategyHistory = this.toAssistantHistoryMessages(
@@ -756,10 +771,11 @@ export class AiAdapter implements AiContract {
       workingDirectory?: string;
       abortSignal?: AbortSignal;
       hasPriorExecutionResult?: boolean;
+      allowSystem2?: boolean;
       decideExecution?: (input: ExecutionDecisionInput) => Promise<ExecutionDecision>;
     },
   ) {
-    if (model.provider?.name === 'github-copilot-account') {
+    if (options?.allowSystem2 !== false && model.provider?.name === 'github-copilot-account') {
       return {
         fullStream: this.githubCopilotStream.stream({
           model: model.name,
@@ -774,19 +790,22 @@ export class AiAdapter implements AiContract {
         text: Promise.resolve(''),
       } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
     }
-    const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    const modelInstance = options?.allowSystem2 === false ? undefined : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    const executionModel = options?.decideExecution
+      ? await createCognitiveExecutionModel({
+          model: modelInstance,
+          allowSystem2: options.allowSystem2,
+          tools,
+          decide: options.decideExecution,
+          hasPriorExecutionResult: options.hasPriorExecutionResult,
+          onProviderRequest: options.onProviderRequest,
+          abortSignal: options.abortSignal,
+        })
+      : modelInstance;
+    if (!executionModel) throw new System1OnlyUnsupportedError('decision_configuration');
     const buildInput = {
       settings,
-      model: options?.decideExecution
-        ? await createCognitiveExecutionModel({
-            model: modelInstance,
-            tools,
-            decide: options.decideExecution,
-            hasPriorExecutionResult: options.hasPriorExecutionResult,
-            onProviderRequest: options.onProviderRequest,
-            abortSignal: options.abortSignal,
-          })
-        : modelInstance,
+      model: executionModel,
       providerOptions,
       systemPrompt,
       instructionBlocks,
@@ -799,17 +818,18 @@ export class AiAdapter implements AiContract {
       activeTools: options?.activeTools,
       initialToolChoiceOnly: options?.initialToolChoiceOnly,
       onProviderRequest: options?.decideExecution ? undefined : options?.onProviderRequest,
-      recoverFromContextBudget: options?.useCompaction
-        ? (error: AiContextBudgetExceededError) =>
-            this.compactInitialMessages(buildInput.messages, modelInstance, error, options.preflightPrompt, {
-              taskId: options.taskId,
-              stepId: options.stepId,
-              conversationId: options.conversationId,
-              projectId: options.projectId,
-              modelId: options.modelId,
-              providerKind: options.providerKind,
-            })
-        : undefined,
+      recoverFromContextBudget:
+        options?.useCompaction && modelInstance
+          ? (error: AiContextBudgetExceededError) =>
+              this.compactInitialMessages(buildInput.messages, modelInstance, error, options.preflightPrompt, {
+                taskId: options.taskId,
+                stepId: options.stepId,
+                conversationId: options.conversationId,
+                projectId: options.projectId,
+                modelId: options.modelId,
+                providerKind: options.providerKind,
+              })
+          : undefined,
     };
 
     if (options?.useCompaction && options.contextWindow && options.contextWindow > 0 && options.userPrompt) {
@@ -1513,6 +1533,7 @@ export class AiAdapter implements AiContract {
     refreshTools: () => Promise<ResolvedAgentCapabilities>;
   }): Promise<ExecutionDecision> {
     const { step, params } = input;
+    const system1Only = params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY;
     const coordinator = this.cognitiveCoordinator;
     if (!coordinator) return { kind: 'system2' };
     const permittedTools = (step.params.tools ?? []).filter((tool) => tool.type === 'function');
@@ -1562,7 +1583,7 @@ export class AiAdapter implements AiContract {
       modelCallId: input.modelCallId,
       traceId: params.traceId,
       abortSignal: step.abortSignal,
-      constraints: { allowCompletion: step.allowCompletion, maxSubagentDepth: 3, maxParallelSubagents: 3 },
+      constraints: { allowCompletion: step.allowCompletion, ...(system1Only ? { allowSystem2: false } : {}), maxSubagentDepth: 3, maxParallelSubagents: 3 },
       artifacts: step.params.prompt
         .filter((message) => message.role !== 'system')
         .slice(-12)
@@ -1572,6 +1593,7 @@ export class AiAdapter implements AiContract {
         })),
       refreshCapabilities,
     });
+    if (system1Only && turn.unsupportedReason) return { kind: 'unsupported', reason: turn.unsupportedReason };
     if (turn.routingAction === 'DONE' && step.allowCompletion) return { kind: 'done' };
     const toolName = turn.materializedToolRouting?.toolName;
     const closedArgs = turn.prefilledToolArgs ?? {};
@@ -1581,8 +1603,10 @@ export class AiAdapter implements AiContract {
       if (input.tools[toolName].execute && required.every((name) => typeof name === 'string' && Object.hasOwn(closedArgs, name))) {
         return { kind: 'tool', toolName, input: closedArgs };
       }
+      if (system1Only) return { kind: 'unsupported', reason: input.tools[toolName].execute ? 'open_arguments' : 'unsupported_executor', toolName };
       return { kind: 'system2', toolName, closedArgs };
     }
+    if (system1Only) return { kind: 'unsupported', reason: turn.routingAction === 'UNSUPPORTED' ? 'unsupported_action' : 'decision_unavailable' };
     const guidance = JSON.stringify({
       subagents: turn.materializedSubagentRouting,
       memory: turn.materializedMemoryRouting,

@@ -303,15 +303,25 @@ T14 -> T15
 ### T13: Closed decisions in the shared runtime loop
 
 **What**: Reuse candidate/coordinator/SDK bridge with unsupported decisions, no generative fallback or model resolution, validated closed arguments and same-loop effects.
-**Where**: cognitive-runtime domain/coordinator, cognitive-execution-model, AiAdapter, execution-sequence and corresponding tests.
+**Where**: cognitive-runtime domain/coordinator, cognitive-execution-model, AiAdapter, execution-sequence, agent loading, shared execution-policy primitive and corresponding tests.
 **Depends on**: T12
 **Requirement**: CRP-29, CRP-31, CRP-32, CRP-33, CRP-34, CRP-35, CRP-36
 **Done when**:
-- [ ] Closed tools execute and feed new state to S1 without provider creation; valid completion follows actual progress.
-- [ ] Open/unsafe/invalid/stale/unavailable outcomes stop explicitly and preserve prior effects, cancellation and approvals.
-- [ ] Generic fan-out/typed arguments and all three previous strategies retain behavior.
+- [x] Closed tools execute and feed new state to S1 without provider creation; valid completion follows actual progress.
+- [x] Open/unsafe/invalid/stale/unavailable outcomes stop explicitly and preserve prior effects, cancellation and approvals.
+- [x] Generic fan-out/typed arguments and all three previous strategies retain behavior.
 **Tests**: unit/integration
 **Gate**: full
+
+**Gate / adequacy:** 193 candidate/coordinator tests (550 assertions; explicit manifest excludes benchmark) plus 64 shared SDK/adapter/sequence/agent tests (206 assertions) pass. Policy primitive: seven tests/32 assertions. Focused Biome and typecheck pass. No tests removed. Open/invalid decisions, provider initialization, current-turn completion, prior effects, cancellation and SDK approvals are asserted on actual state/effects.
+
+| Criterion | Evidence / assertion | Expected outcome |
+| --- | --- | --- |
+| Shared closed loop | `test/unit/server/lilka/modules/messages/outbound/adapters/ai-execution-strategies.test.ts` closed-mode cases assert provider/model counters zero and exact tool/result/decision order | CRP-29/33; same executor advances without generative model |
+| Typed and open inputs | `test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-execution-model.test.ts` exact typed args/effects and unsupported error code; candidate suite `system-1-only-decisions.test.ts` exact choices | CRP-31/34; required open and forged optional open values never execute |
+| Runtime authority | `test/unit/server/lilka/modules/cognitive-runtime/system-1-only-decisions.test.ts` confidence/stale/invalid/backend assertions and no materialization | CRP-32/35; no SYSTEM_2 candidates/fallback; generic fan-out retained |
+| Provider-free entry | `test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-agent.test.ts` same Agent returned and ACP resolve false; sequence test one provider-free entry | CRP-33 |
+| Safe domain limits | Candidate suite IGNORE/knowledge tests and adapter unsupported executor cases | CRP-36; no fabricated memory plan or S2 guidance |
 
 ### T14: Block indirect generative execution
 
@@ -338,7 +348,6 @@ T14 -> T15
 - [ ] Fresh verifier checks AC assertions and behavioral mutations; spec documents actual closed capabilities and remaining limits.
 **Tests**: unit/integration/e2e/DOM/smoke
 **Gate**: build
-
 
 ## Cognitive Policy evolution execution protocol (active)
 

@@ -15,6 +15,7 @@ import {
   type MemoryScopeCandidate,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
+  ROUTING_ACTION_UNSUPPORTED,
   type RuntimeStateSnapshot,
   type ShadowDecisionRecord,
   type SubagentCandidate,
@@ -62,6 +63,7 @@ export type DomainCycleOutcome = {
   state: RuntimeStateSnapshot;
   materialized: boolean;
   fallbackSystem2: boolean;
+  unsupportedReason?: string;
   shadowOnly: boolean;
 };
 
@@ -110,8 +112,12 @@ export class DecisionOrchestratorService {
   }
 
   async runDomainCycle(input: DomainCycleInput): Promise<DomainCycleOutcome | null> {
-    if (!this.shouldParticipate(input.agent) || !input.agent.decisionModelId) {
-      return null;
+    if (
+      !this.shouldParticipate(input.agent) ||
+      !input.agent.decisionModelId ||
+      (input.state.constraints?.allowSystem2 === false && input.agent.decisionMode !== DecisionMode.AUTHORITY)
+    ) {
+      return input.state.constraints?.allowSystem2 === false ? this.failedOutcome(input, input.state, 'system_1_unavailable') : null;
     }
 
     input.abortSignal?.throwIfAborted();
@@ -128,13 +134,7 @@ export class DecisionOrchestratorService {
         code: 'decision_model_resolution_failed',
         message: error instanceof Error ? error.message : String(error),
       });
-      return {
-        domain: input.domain,
-        state: input.state,
-        materialized: false,
-        fallbackSystem2: true,
-        shadowOnly: input.agent.decisionMode === DecisionMode.SHADOW,
-      };
+      return this.failedOutcome(input, input.state, 'decision_model_resolution_failed');
     }
     if (!resolved) {
       await this.telemetry.recordError({
@@ -143,7 +143,7 @@ export class DecisionOrchestratorService {
         code: 'decision_model_not_found',
         message: `Decision model ${input.agent.decisionModelId} not found`,
       });
-      return null;
+      return input.state.constraints?.allowSystem2 === false ? this.failedOutcome(input, input.state, 'decision_model_not_found') : null;
     }
 
     input.abortSignal?.throwIfAborted();
@@ -193,6 +193,7 @@ export class DecisionOrchestratorService {
         state = freshState;
         valid = validation.valid;
         if (validation.result) result = validation.result;
+        else if (!Array.isArray(result.selections)) result = { ...result, selections: [] };
         if (!validation.stale) break;
         await this.telemetry.recordStale({
           traceId: input.traceId,
@@ -208,7 +209,7 @@ export class DecisionOrchestratorService {
         const message = error instanceof Error ? error.message : 'unknown_error';
         this.logger.warn(`Decision failed (${input.domain}): ${message}`);
         await this.telemetry.recordError({ traceId: input.traceId, modelCallId: input.modelCallId, code: 'decision_invoke_failed', message });
-        return { domain: input.domain, state, materialized: false, fallbackSystem2: true, shadowOnly };
+        return this.failedOutcome(input, state, 'decision_invoke_failed');
       }
     }
 
@@ -220,15 +221,38 @@ export class DecisionOrchestratorService {
     const selectsSystem2 =
       result.routingAction === ROUTING_ACTION_SYSTEM_2 ||
       (Array.isArray(result.selections) && result.selections.some((item) => item.candidateId === ROUTING_ACTION_SYSTEM_2));
+    const selectsUnsupported =
+      result.routingAction === ROUTING_ACTION_UNSUPPORTED ||
+      (Array.isArray(result.selections) && result.selections.some((item) => item.candidateId === ROUTING_ACTION_UNSUPPORTED));
     const belowThreshold = confidence < threshold;
-    const fallbackSystem2 = !valid || selectsSystem2 || belowThreshold || Boolean(result.stale);
+    const rejected = !valid || selectsSystem2 || selectsUnsupported || belowThreshold || Boolean(result.stale);
+    const reason = result.stale
+      ? 'stale'
+      : !valid
+        ? 'invalid_decision'
+        : belowThreshold
+          ? 'confidence'
+          : selectsUnsupported
+            ? 'unsupported_action'
+            : 'system2_selection';
+    const unsupportedReason = state.constraints?.allowSystem2 === false && rejected ? reason : undefined;
+    const fallbackSystem2 = state.constraints?.allowSystem2 !== false && rejected;
 
     if (fallbackSystem2) {
       await this.telemetry.recordFallbackSystem2({
         traceId: input.traceId,
         modelCallId: input.modelCallId,
         domain: input.domain,
-        trigger: result.stale ? 'stale' : !valid ? 'invalid_decision' : belowThreshold ? 'confidence' : 'system2_selection',
+        trigger: reason,
+      });
+    }
+
+    if (unsupportedReason) {
+      await this.telemetry.recordError({
+        traceId: input.traceId,
+        modelCallId: input.modelCallId,
+        code: 'system_1_only_unsupported',
+        message: unsupportedReason,
       });
     }
 
@@ -242,7 +266,7 @@ export class DecisionOrchestratorService {
 
     input.abortSignal?.throwIfAborted();
     let materialized = false;
-    if (!shadowOnly && !fallbackSystem2 && input.agent.decisionMode === DecisionMode.AUTHORITY) {
+    if (!shadowOnly && !fallbackSystem2 && !unsupportedReason && input.agent.decisionMode === DecisionMode.AUTHORITY) {
       materialized = this.tryMaterialize(input.domain, result, state);
       if (materialized) {
         await this.telemetry.recordAuthorityMaterialized({
@@ -267,7 +291,20 @@ export class DecisionOrchestratorService {
       state,
       materialized,
       fallbackSystem2,
+      unsupportedReason,
       shadowOnly,
+    };
+  }
+
+  private failedOutcome(input: DomainCycleInput, state: RuntimeStateSnapshot, reason: string): DomainCycleOutcome {
+    const closed = state.constraints?.allowSystem2 === false;
+    return {
+      domain: input.domain,
+      state,
+      materialized: false,
+      fallbackSystem2: !closed,
+      unsupportedReason: closed ? reason : undefined,
+      shadowOnly: input.agent.decisionMode === DecisionMode.SHADOW,
     };
   }
 

@@ -17,6 +17,7 @@ import {
   ROUTING_ACTION_DONE,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
+  ROUTING_ACTION_UNSUPPORTED,
   type RuntimeStateSnapshot,
   SUBAGENT_STRATEGY_PARALLEL,
   SUBAGENT_STRATEGY_SEQUENTIAL,
@@ -53,7 +54,13 @@ export class DecisionCandidateBuilderService {
       id: `tool:${tool.name}`,
       label: tool.name,
       kind: 'tool',
-      metadata: { toolName: tool.name, description: tool.description },
+      metadata: {
+        toolName: tool.name,
+        description: tool.description,
+        ...(state.constraints?.allowSystem2 === false && state.toolArgumentSchemas?.[tool.name]
+          ? { openArgumentNames: this.argumentClassification.openRequiredParameters(state.toolArgumentSchemas[tool.name]) }
+          : {}),
+      },
     }));
 
     const routingOptions = [
@@ -275,7 +282,20 @@ export class DecisionCandidateBuilderService {
     return this.finalizeSpace(DECISION_DOMAIN_WORKFLOW_TRANSITION, state, questions);
   }
 
-  private finalizeSpace(domain: DecisionDomain, state: RuntimeStateSnapshot, questions: DecisionSpace['questions']): DecisionSpace {
+  private finalizeSpace(domain: DecisionDomain, state: RuntimeStateSnapshot, inputQuestions: DecisionSpace['questions']): DecisionSpace {
+    const questions =
+      state.constraints?.allowSystem2 === false
+        ? inputQuestions.map((question) => ({
+            ...question,
+            options: question.options
+              .map((option) =>
+                option.id === ROUTING_ACTION_SYSTEM_2 || option.metadata?.kind === WORKFLOW_TRANSITION_SYSTEM_2
+                  ? { id: ROUTING_ACTION_UNSUPPORTED, label: 'Cannot continue within the closed action space', kind: 'escalation' }
+                  : option,
+              )
+              .filter((option, index, options) => options.findIndex((candidate) => candidate.id === option.id) === index),
+          }))
+        : inputQuestions;
     const candidateSetVersion = createHash('sha256')
       .update(JSON.stringify({ domain, stateVersion: state.stateVersion, questions }))
       .digest('hex')

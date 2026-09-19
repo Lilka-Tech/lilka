@@ -5,6 +5,7 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../../domain/contracts/agent.contract';
 
@@ -25,6 +26,8 @@ export class AgentAdapter implements AgentContract {
         this.logger.debug(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
+      // The closed runtime uses only its decision backend, not model/ACP bindings.
+      if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) return agent as AgentEntity & { model: ModelEntity | null };
       const usesExternalAcp = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
       if (!agent.model && !usesExternalAcp) {
         this.logger.debug(`completed (model not found)`);

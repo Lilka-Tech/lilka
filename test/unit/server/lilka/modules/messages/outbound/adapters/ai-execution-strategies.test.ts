@@ -27,6 +27,8 @@ function fixture(
     blockRefresh?: boolean;
     memoryDisabled?: boolean;
     revokeMemory?: boolean;
+    decisionMode?: string;
+    noDecisionModel?: boolean;
   } = {},
 ) {
   const actions: string[] = [];
@@ -84,7 +86,9 @@ function fixture(
                 : summary?.includes('finished')
                   ? 'DONE'
                   : summary?.includes('checked')
-                    ? 'SYSTEM_2'
+                    ? strategy === ExecutionStrategy.SYSTEM_1_ONLY
+                      ? 'DONE'
+                      : 'SYSTEM_2'
                     : 'INVOKE_TOOL';
               actions.push(request.domain === 'tool_routing' ? `s1:${route}` : 's1:args');
               const selections =
@@ -217,6 +221,7 @@ function fixture(
     memoryScopes,
     snapshots,
     refreshStarted,
+    inspect: () => ({ providerCalls, providerRequests, modelInstances, executed }),
     run: async (abortSignal?: AbortSignal) => {
       const stream = adapter.generateStream({
         abortSignal,
@@ -228,8 +233,8 @@ function fixture(
           toolUseMode: 'direct',
           executionStrategy: strategy,
           fallbackModels: options.failPrimary ? [{ id: 'fallback', name: 'fallback-model' }] : [],
-          decisionModelId: 'fake',
-          decisionMode: 'authority',
+          decisionModelId: options.noDecisionModel ? undefined : 'fake',
+          decisionMode: options.decisionMode ?? 'authority',
           decisionPolicy: { enabledDomains: ['tool_routing', 'tool_args_closed'], maxStaleRetries: 0 },
         },
         model: { id: 'm', name: 'configured-model', ...(options.copilot ? { provider: { name: 'github-copilot-account' } } : {}) },
@@ -329,6 +334,45 @@ describe('real adapter execution strategies, fake backends (CRP-01/03/06/07/08/0
     expect(output.result.text).toBe('finished');
     expect(output.providerCalls).toBe(1);
     expect(output.executed).toBe(false);
+  });
+});
+
+describe('System 1 Only shares the adapter loop without resolving System 2 (CRP-29/30/32/33/37)', () => {
+  test.each([false, true])('closed action works even with Copilot configuration=%s', async (copilot) => {
+    const f = fixture(ExecutionStrategy.SYSTEM_1_ONLY, { copilot });
+    const output = await f.run();
+    expect(f.inspect()).toEqual({ providerCalls: 0, providerRequests: 0, modelInstances: 0, executed: true });
+    expect(f.actions.filter((action) => action !== 's1:args')).toEqual(['s1:INVOKE_TOOL', 'tool:true', 's1:DONE']);
+    expect(output.result.streamParts.filter((part) => part.type === 'tool-result')).toMatchObject([
+      { toolName: 'check', output: { status: 'checked', enabled: true } },
+    ]);
+    expect(f.snapshots[0].requestMetadata.executionStrategy).toEqual({ requested: 'system_1_only', effective: 'system_1_only' });
+  });
+
+  test.each([
+    { failDecision: true },
+    { revoke: true },
+    { changeSchema: true },
+    { delegateTool: 'spawn_subagent' },
+    { delegateTool: 'ask_advisor_reviewer' },
+    { decisionMode: 'shadow' },
+    { decisionMode: 'none' },
+    { noDecisionModel: true },
+  ])('fails closed without provider fallback or child effects: %j', async (options) => {
+    const f = fixture(ExecutionStrategy.SYSTEM_1_ONLY, { ...options, failPrimary: true });
+    await expect(f.run()).rejects.toThrow('SYSTEM_1_ONLY_UNSUPPORTED');
+    expect(f.inspect()).toEqual({ providerCalls: 0, providerRequests: 0, modelInstances: 0, executed: false });
+    expect(f.actions.some((action) => ['s2', 'child', 'copilot'].includes(action))).toBe(false);
+  });
+
+  test('cancellation interrupts closed execution before a blocked refresh can act', async () => {
+    const f = fixture(ExecutionStrategy.SYSTEM_1_ONLY, { blockRefresh: true });
+    const controller = new AbortController();
+    const pending = f.run(controller.signal);
+    await f.refreshStarted;
+    controller.abort(new Error('cancel closed refresh'));
+    await expect(pending).rejects.toThrow('cancel closed refresh');
+    expect(f.inspect()).toEqual({ providerCalls: 0, providerRequests: 0, modelInstances: 0, executed: false });
   });
 });
 

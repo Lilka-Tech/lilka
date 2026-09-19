@@ -10,10 +10,13 @@ import type {
 import { asSchema, generateId, type LanguageModel, type LanguageModelMiddleware, type ToolSet, wrapLanguageModel, wrapProvider } from 'ai';
 import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
+import { ArgumentClassificationService } from '@/server/lilka/cognitive-runtime/domain/services/argument-classification.service';
+import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 
 export type ExecutionDecision =
   | { kind: 'tool'; toolName: string; input: Record<string, unknown> }
   | { kind: 'system2'; toolName?: string; closedArgs?: Record<string, unknown>; guidance?: string }
+  | { kind: 'unsupported'; reason: string; toolName?: string }
   | { kind: 'done' };
 
 export interface ExecutionDecisionInput {
@@ -23,7 +26,9 @@ export interface ExecutionDecisionInput {
 }
 
 interface CognitiveExecutionModelOptions {
-  model: LanguageModel;
+  model?: LanguageModel;
+  /** Closed-world execution must not resolve or invoke a generative provider. */
+  allowSystem2?: boolean;
   tools: ToolSet;
   decide: (input: ExecutionDecisionInput) => Promise<ExecutionDecision>;
   onProviderRequest?: () => void | Promise<void>;
@@ -87,6 +92,15 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
 
   async function validInput(tool: LanguageModelV3FunctionTool, input: unknown): Promise<boolean> {
     try {
+      if (options.allowSystem2 === false) {
+        const closed = new Set(
+          new ArgumentClassificationService()
+            .classifyToolParameters({ ...tool.inputSchema })
+            .filter((parameter) => parameter.closed)
+            .map((parameter) => parameter.name),
+        );
+        if (!input || typeof input !== 'object' || Object.keys(input).some((key) => !closed.has(key))) return false;
+      }
       if (!validJson(tool.inputSchema, input)) return false;
       const runtimeSchema = asSchema(tools[tool.name].inputSchema);
       if (!validJson(await runtimeSchema.jsonSchema, input)) return false;
@@ -104,6 +118,7 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       return decision;
     } catch {
       params.abortSignal?.throwIfAborted();
+      if (options.allowSystem2 === false) return { kind: 'unsupported', reason: 'decision_unavailable' };
       return { kind: 'system2' };
     }
   }
@@ -181,6 +196,12 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       const call = await selectedCall(params, decision);
       if (call) return synthetic(call);
       if (decision.kind === 'done' && allowCompletion && params.toolChoice?.type !== 'tool' && params.toolChoice?.type !== 'required') return synthetic();
+      if (decision.kind === 'unsupported') throw new System1OnlyUnsupportedError(decision.reason);
+      if (options.allowSystem2 === false) {
+        throw new System1OnlyUnsupportedError(
+          decision.kind === 'done' ? 'completion_without_result' : decision.kind === 'tool' ? 'invalid_action' : 'generation_required',
+        );
+      }
 
       const generate = async (params: LanguageModelV3CallOptions, decision: ExecutionDecision, canContinue: boolean): Promise<LanguageModelV3StreamResult> => {
         const permitted = effectiveParams(params);
@@ -283,7 +304,24 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
     },
   };
 
-  if (typeof options.model === 'string') throw new Error('Cognitive execution requires the configured, resolved language model.');
+  if (options.allowSystem2 === false) {
+    // This protocol facade supplies SDK metadata only. The middleware chooses every step;
+    // there is no provider, credential or model lookup behind it.
+    const closedModel: LanguageModelV3 = {
+      specificationVersion: 'v3',
+      provider: 'cognitive-runtime',
+      modelId: 'system_1_only',
+      supportedUrls: {},
+      doGenerate: async () => {
+        throw new System1OnlyUnsupportedError('generation_required');
+      },
+      doStream: async () => {
+        throw new System1OnlyUnsupportedError('generation_required');
+      },
+    };
+    return wrapLanguageModel({ model: closedModel, middleware });
+  }
+  if (!options.model || typeof options.model === 'string') throw new Error('Cognitive execution requires the configured, resolved language model.');
   if (options.model.specificationVersion === 'v3') return wrapLanguageModel({ model: options.model, middleware });
   const model = options.model;
   return wrapProvider({

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type {
   KnowledgeChunkCandidate,
@@ -34,6 +35,7 @@ export type RuntimeStateInput = {
 
 export class RuntimeStateBuilderService {
   build(input: RuntimeStateInput): RuntimeStateSnapshot {
+    const constraints = input.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ? { ...input.constraints, allowSystem2: false } : input.constraints;
     const fingerprint = {
       agentId: input.agent.id,
       goal: input.goal ?? '',
@@ -54,7 +56,7 @@ export class RuntimeStateBuilderService {
       modelCallId: input.modelCallId ?? '',
       toolPermissionCount: input.toolPermissionCount,
       sandboxFlags: (input.sandboxFlags ?? []).slice().sort(),
-      constraints: input.constraints ?? {},
+      constraints: constraints ?? {},
       artifacts: input.artifacts ?? [],
     };
 
@@ -89,7 +91,7 @@ export class RuntimeStateBuilderService {
       memoryCandidates: input.memoryCandidates,
       knowledgeCandidates: input.knowledgeCandidates,
       workflowTransitions: input.workflowTransitions,
-      constraints: input.constraints,
+      constraints,
       artifacts: input.artifacts,
       permissions: {
         toolUseMode: input.agent.toolUseMode,

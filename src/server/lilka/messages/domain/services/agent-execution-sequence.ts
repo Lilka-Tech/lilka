@@ -1,4 +1,6 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -24,6 +26,10 @@ function parseOptionalJsonRecord(value?: string | null): Record<string, string> 
 
 /** Resolves the ordered execution backends for an agent, including implicit ACP/model fallbacks. */
 export function resolveAgentExecutionEntries(agent: AgentEntity): ResolvedExecutionEntry[] {
+  if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) {
+    const runtime = createSystem1RuntimeModel(agent);
+    return [{ type: 'model', id: runtime.id, entity: runtime }];
+  }
   if (agent.resolvedExecutionSequence?.length) return agent.resolvedExecutionSequence;
 
   const entries: ResolvedExecutionEntry[] = [];
@@ -52,4 +58,14 @@ export function resolveAgentExecutionEntries(agent: AgentEntity): ResolvedExecut
   }
 
   return entries;
+}
+
+/** Metadata for the shared local executor, never a persisted or resolved generative model. */
+export function createSystem1RuntimeModel(agent: Pick<AgentEntity, 'id' | 'decisionModelId'>): ModelEntity {
+  return Object.assign(new ModelEntity(), {
+    id: agent.decisionModelId ?? agent.id,
+    name: 'System 1 Only',
+    supportsTools: true,
+    supportsStreaming: true,
+  });
 }

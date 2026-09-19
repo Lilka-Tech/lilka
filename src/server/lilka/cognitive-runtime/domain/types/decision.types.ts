@@ -25,8 +25,14 @@ export const ROUTING_ACTION_INVOKE_TOOL = 'INVOKE_TOOL' as const;
 export const ROUTING_ACTION_SYSTEM_2 = 'SYSTEM_2' as const;
 export const ROUTING_ACTION_DONE = 'DONE' as const;
 export const ROUTING_ACTION_DELEGATE = 'DELEGATE' as const;
+export const ROUTING_ACTION_UNSUPPORTED = 'UNSUPPORTED' as const;
 
-export type RoutingAction = typeof ROUTING_ACTION_INVOKE_TOOL | typeof ROUTING_ACTION_SYSTEM_2 | typeof ROUTING_ACTION_DONE | typeof ROUTING_ACTION_DELEGATE;
+export type RoutingAction =
+  | typeof ROUTING_ACTION_INVOKE_TOOL
+  | typeof ROUTING_ACTION_SYSTEM_2
+  | typeof ROUTING_ACTION_DONE
+  | typeof ROUTING_ACTION_DELEGATE
+  | typeof ROUTING_ACTION_UNSUPPORTED;
 
 export const MEMORY_ACTION_SEARCH = 'SEARCH' as const;
 export const MEMORY_ACTION_STORE = 'STORE' as const;
@@ -187,6 +193,8 @@ export type WorkflowTransitionCandidate = {
 };
 
 export type RuntimeConstraints = {
+  /** Closed-world executions must never request generative escalation. */
+  allowSystem2?: boolean;
   /** A controller can only finish after the current execution has a useful result. */
   allowCompletion?: boolean;
   maxSubagentDepth?: number;

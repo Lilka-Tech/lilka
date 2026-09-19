@@ -7,6 +7,12 @@ export class ArgumentClassificationService {
     return Object.entries(properties).map(([name, node]) => this.classifyNode(name, node));
   }
 
+  openRequiredParameters(schema: ToolParametersSchema): string[] {
+    const classified = this.classifyToolParameters(schema);
+    const required = Array.isArray(schema.required) ? schema.required : [];
+    return required.filter((name): name is string => typeof name === 'string' && !classified.some((parameter) => parameter.name === name && parameter.closed));
+  }
+
   isClosedParameter(schemaNode: unknown): boolean {
     return this.classifyNode('param', schemaNode).closed;
   }
@@ -31,6 +37,8 @@ export class ArgumentClassificationService {
       return this.closedValues(name, record.enum);
     }
 
+    if (record.type === 'null') return this.closedValues(name, [null]);
+
     if (record.type === 'boolean') {
       return this.closedValues(name, [true, false]);
     }
@@ -50,9 +58,19 @@ export class ArgumentClassificationService {
     const hasMin = record.minimum !== undefined || record.exclusiveMinimum !== undefined;
     const hasMax = record.maximum !== undefined || record.exclusiveMaximum !== undefined;
     if (!hasMin || !hasMax) return undefined;
-    const minimum = typeof record.minimum === 'number' ? Math.ceil(record.minimum) : Math.floor(Number(record.exclusiveMinimum)) + 1;
-    const maximum = typeof record.maximum === 'number' ? Math.floor(record.maximum) : Math.ceil(Number(record.exclusiveMaximum)) - 1;
+    const minimum = Math.max(
+      typeof record.minimum === 'number' ? Math.ceil(record.minimum) : Number.NEGATIVE_INFINITY,
+      typeof record.exclusiveMinimum === 'number' ? Math.floor(record.exclusiveMinimum) + 1 : Number.NEGATIVE_INFINITY,
+    );
+    const maximum = Math.min(
+      typeof record.maximum === 'number' ? Math.floor(record.maximum) : Number.POSITIVE_INFINITY,
+      typeof record.exclusiveMaximum === 'number' ? Math.ceil(record.exclusiveMaximum) - 1 : Number.POSITIVE_INFINITY,
+    );
     if (!Number.isSafeInteger(minimum) || !Number.isSafeInteger(maximum) || maximum < minimum || maximum - minimum >= 100) return undefined;
-    return Array.from({ length: maximum - minimum + 1 }, (_, index) => minimum + index);
+    const multipleOf = record.multipleOf;
+    if (multipleOf !== undefined && (typeof multipleOf !== 'number' || !Number.isFinite(multipleOf) || multipleOf <= 0)) return undefined;
+    return Array.from({ length: maximum - minimum + 1 }, (_, index) => minimum + index).filter(
+      (value) => multipleOf === undefined || Number.isInteger(value / multipleOf),
+    );
   }
 }

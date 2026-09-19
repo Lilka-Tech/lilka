@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
+import { ArgumentClassificationService } from '../../domain/services/argument-classification.service';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
 import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';
@@ -10,12 +12,17 @@ import {
   DECISION_DOMAIN_KNOWLEDGE_GATE,
   DECISION_DOMAIN_TOOL_ROUTING,
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
+  type DecisionDomain,
   type MaterializedToolRouting,
   type MemoryRoutingPlan,
   type MemoryScopeCandidate,
+  ROUTING_ACTION_DELEGATE,
+  ROUTING_ACTION_DONE,
+  ROUTING_ACTION_UNSUPPORTED,
   type RoutingAction,
   type RuntimeArtifactSummary,
   type RuntimeConstraints,
+  type RuntimeStateSnapshot,
   type ShadowDecisionRecord,
   type SubagentCandidate,
   type SubagentRoutingPlan,
@@ -52,6 +59,8 @@ export type TurnPrepareInput = {
 
 export type TurnPrepareResult = {
   routingAction?: RoutingAction;
+  /** A closed-world execution must stop instead of invoking a generative fallback. */
+  unsupportedReason?: string;
   materializedSubagentRouting?: SubagentRoutingPlan;
   materializedMemoryRouting?: MemoryRoutingPlan;
   materializedToolRouting?: MaterializedToolRouting;
@@ -78,6 +87,7 @@ export type TurnFinalizeInput = {
 @Injectable()
 export class CognitiveRuntimeTurnCoordinator {
   private readonly materialization = new DecisionMaterializationService();
+  private readonly argumentClassification = new ArgumentClassificationService();
 
   constructor(
     private readonly orchestrator: DecisionOrchestratorService,
@@ -89,8 +99,9 @@ export class CognitiveRuntimeTurnCoordinator {
   }
 
   async prepareTurn(input: TurnPrepareInput): Promise<TurnPrepareResult> {
-    if (!this.shouldParticipate(input.agent)) {
-      return { shadowRecords: [] };
+    const closed = input.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY || input.constraints?.allowSystem2 === false;
+    if (!this.shouldParticipate(input.agent) || (closed && input.agent.decisionMode !== DecisionMode.AUTHORITY)) {
+      return closed ? { routingAction: ROUTING_ACTION_UNSUPPORTED, unsupportedReason: 'system_1_unavailable', shadowRecords: [] } : { shadowRecords: [] };
     }
 
     let currentInput = input;
@@ -105,6 +116,7 @@ export class CognitiveRuntimeTurnCoordinator {
     let enrichedState = buildState();
 
     const shadowRecords: ShadowDecisionRecord[] = [];
+    const unsupported = (reason: string): TurnPrepareResult => ({ routingAction: ROUTING_ACTION_UNSUPPORTED, unsupportedReason: reason, shadowRecords });
     let materializedToolRouting: MaterializedToolRouting | undefined;
     let prefilledToolArgs: Record<string, unknown> | undefined;
     let gatedKnowledgeChunkIds: string[] | undefined;
@@ -115,6 +127,7 @@ export class CognitiveRuntimeTurnCoordinator {
     let materializedMemoryRouting: MemoryRoutingPlan | undefined;
 
     for (const domain of this.orchestrator.orderedDomains(input.agent)) {
+      if (closed && !this.isClosedDomainApplicable(domain, enrichedState, selectedToolName, routingAction)) continue;
       const outcome = await this.orchestrator.runDomainCycle({
         agent: input.agent,
         domain,
@@ -127,6 +140,9 @@ export class CognitiveRuntimeTurnCoordinator {
       });
 
       if (outcome) enrichedState = outcome.state;
+      if (closed && (!outcome || outcome.unsupportedReason || outcome.fallbackSystem2 || outcome.shadowOnly)) {
+        return unsupported(outcome?.unsupportedReason ?? 'system_1_unavailable');
+      }
       if (!outcome?.result || !outcome.space) continue;
 
       shadowRecords.push({
@@ -141,6 +157,11 @@ export class CognitiveRuntimeTurnCoordinator {
       }
       if (outcome.domain === DECISION_DOMAIN_TOOL_ROUTING && !outcome.fallbackSystem2 && outcome.result.selectedToolName) {
         selectedToolName = outcome.result.selectedToolName;
+        if (closed) {
+          const schema = enrichedState.toolArgumentSchemas?.[selectedToolName];
+          if (!schema) return unsupported('tool_schema_unavailable');
+          if (this.argumentClassification.openRequiredParameters(schema).length) return unsupported('open_arguments');
+        }
         if (outcome.materialized) {
           materializedToolRouting = this.materialization.applyToolRouting(outcome.result) ?? undefined;
         }
@@ -183,7 +204,7 @@ export class CognitiveRuntimeTurnCoordinator {
           code: 'decision_capability_refresh_failed',
           message: error instanceof Error ? error.message : String(error),
         });
-        return { shadowRecords };
+        return closed ? unsupported('decision_capability_refresh_failed') : { shadowRecords };
       }
       const changed = shadowRecords.find((record) => record.state.stateVersion !== finalState.stateVersion);
       if (changed) {
@@ -194,13 +215,14 @@ export class CognitiveRuntimeTurnCoordinator {
           expectedVersion: changed.state.stateVersion,
           actualVersion: finalState.stateVersion,
         });
-        await this.telemetry.recordFallbackSystem2({
-          traceId: input.traceId,
-          modelCallId: input.modelCallId,
-          domain: changed.domain,
-          trigger: 'state_changed_after_domain',
-        });
-        return { shadowRecords };
+        if (!closed)
+          await this.telemetry.recordFallbackSystem2({
+            traceId: input.traceId,
+            modelCallId: input.modelCallId,
+            domain: changed.domain,
+            trigger: 'state_changed_after_domain',
+          });
+        return closed ? unsupported('state_changed_after_domain') : { shadowRecords };
       }
     }
 
@@ -214,6 +236,26 @@ export class CognitiveRuntimeTurnCoordinator {
       materializedSubagentRouting,
       shadowRecords,
     };
+  }
+
+  private isClosedDomainApplicable(domain: DecisionDomain, state: RuntimeStateSnapshot, selectedToolName?: string, routingAction?: RoutingAction): boolean {
+    switch (domain) {
+      case 'knowledge_gate':
+        return Boolean(state.knowledgeCandidates?.length);
+      case 'memory_routing':
+        return Boolean(state.memoryCandidates?.some((candidate) => candidate.authorized));
+      case 'workflow_transition':
+        return Boolean(state.workflowTransitions?.length);
+      case 'subagent_routing':
+        return routingAction === ROUTING_ACTION_DELEGATE && Boolean(state.availableAgents?.length);
+      case 'tool_args_closed': {
+        if (!selectedToolName || routingAction === ROUTING_ACTION_DONE) return false;
+        const schema = state.toolArgumentSchemas?.[selectedToolName];
+        return Boolean(schema && this.argumentClassification.classifyToolParameters(schema).some((parameter) => parameter.closed));
+      }
+      default:
+        return true;
+    }
   }
 
   async finalizeShadow(input: TurnFinalizeInput): Promise<void> {
