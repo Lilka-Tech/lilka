@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  resolveMemoryCandidates,
-  resolveSubagentCandidates,
-} from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 
 describe('runtime-state-candidate-resolver', () => {

@@ -51,7 +51,9 @@
     "build:website": "node scripts/website/tours/check.mjs --integrity-only && node scripts/contributions/build-agreement.mjs --check && bunx vite build --config src/client/website/vite.config.ts",
     "ci:impact": "bun scripts/ci/impact.mjs",
     "ci:local": "bun scripts/ci/local.mjs",
-    "ci:full": "bun scripts/ci/local.mjs --full"
+    "ci:full": "bun scripts/ci/local.mjs --full",
+    "test:cognitive-runtime:smoke": "bun run test:bounded -- bun test/e2e/lilka/cognitive-runtime/smoke.ts",
+    "test:e2e:strategies": "bun run test:bounded -- playwright test --config src/infrastructure/repo/playwright.strategies.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.58",

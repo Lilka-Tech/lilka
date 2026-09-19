@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
 import { ProjectSecretAuditEventEntity } from '../entities/project-secret-audit-event.entity';
 import { ProjectSecretMetadataEntity } from '../entities/project-secret-metadata.entity';
 

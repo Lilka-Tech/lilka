@@ -64,7 +64,10 @@ describe('Marketplace project sharing v0', () => {
 
   it('does not allow an owner to remove or demote themselves', async () => {
     const allowMembership = { require: async () => ({ role: 'manager' as const }) } as any;
-    const useCase = new ManageProjectMemberUseCase({ findById: async () => sharedProject, findMembers: async () => [{ userId: 'owner-1', role: 'manager' }] } as any, allowMembership);
+    const useCase = new ManageProjectMemberUseCase(
+      { findById: async () => sharedProject, findMembers: async () => [{ userId: 'owner-1', role: 'manager' }] } as any,
+      allowMembership,
+    );
     await expect(useCase.remove('owner-1', 'project-1', 'owner-1')).rejects.toThrow();
     await expect(useCase.setRole('owner-1', 'project-1', 'owner-1', 'non_manager')).rejects.toThrow();
   });

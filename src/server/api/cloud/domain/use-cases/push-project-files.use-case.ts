@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
+import { CloudProjectMembershipContract, CloudSharingEntitlementContract } from '../contracts/cloud-project-access.contract';
 import { CloudProjectFileService, type FileInput, type PushResult } from '../services/cloud-project-file.service';
 import { CloudProjectAuditPort } from './cloud-project-audit.port';
 import { assertNoSecretFiles } from './project-file-secret.guard';
@@ -12,13 +12,15 @@ import { assertNoSecretFiles } from './project-file-secret.guard';
 @Injectable()
 export class PushProjectFilesUseCase {
   constructor(
-    private readonly membership: ProjectMembershipService,
+    private readonly membership: CloudProjectMembershipContract,
     private readonly files: CloudProjectFileService,
     private readonly audit: CloudProjectAuditPort,
+    private readonly entitlement: CloudSharingEntitlementContract,
   ) {}
 
   async execute(userId: string, tenantId: string, projectId: string, file: FileInput, baseVersion: number): Promise<PushResult> {
     await this.membership.require(userId, projectId, 'resources:write', tenantId);
+    await this.entitlement.require(tenantId, 'cloud_sharing');
     assertNoSecretFiles([file]);
     const result = await this.files.push(tenantId, projectId, file, baseVersion);
     await this.audit.record({

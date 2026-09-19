@@ -1,6 +1,5 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { Injectable } from '@nestjs/common';
 import type { PortableTombstone } from '@/server/lilka/harness/portable/portable-manifest.schema';
 import { PortableJournalService } from './portable-journal.service';
 
@@ -19,7 +18,6 @@ export type PortableJournalReconciliation =
       reason: 'prior-line-mutation' | 'independent-ordering' | 'git-markers' | 'stale-generation';
     };
 
-@Injectable()
 export class PortableJournalReconciliationService {
   constructor(private readonly journals: PortableJournalService) {}
 

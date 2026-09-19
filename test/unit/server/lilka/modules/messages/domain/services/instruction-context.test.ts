@@ -32,36 +32,59 @@ describe('Lilka instruction context', () => {
 
   it('delimits the complete project name separately from its description', () => {
     const name = 'Review 21 A';
-    const block = lilkaExecutionInstructionBlock({ agentName: '', project: { name, description: 'B is a separate project' }, hasWorkspace: false });
+    const block = lilkaExecutionInstructionBlock({
+      agentName: '',
+      project: { name, description: 'B is a separate project' },
+      hasWorkspace: false,
+    });
     expect(block.content).toContain(`Active project name (exact): ${JSON.stringify(name)}.`);
     expect(block.content).toContain('Project description: "B is a separate project".');
     expect(block.content).toContain('Tools (none): none');
-    const escaped = lilkaExecutionInstructionBlock({ agentName: '', project: { name: 'Project "A"\nsecond line' }, hasWorkspace: false });
+    const escaped = lilkaExecutionInstructionBlock({
+      agentName: '',
+      project: { name: 'Project "A"\nsecond line' },
+      hasWorkspace: false,
+    });
     expect(escaped.content).toContain(`Active project name (exact): ${JSON.stringify('Project "A"\nsecond line')}.`);
   });
 
   it('keeps USER and PROJECT memory in separate, provenance-labelled blocks', () => {
     const blocks = memoryInstructionBlocks({
-      userMemory: { scopeType: 'user', scopeId: 'private-id', entries: [{ id: 'u1', title: 'Preference', content: 'Concise.' }] },
-      projectMemory: { scopeType: 'project', scopeId: 'project-id', entries: [{ id: 'p1', title: 'Rule', content: 'Run bounded tests.' }] },
+      userMemory: {
+        scopeType: 'user',
+        scopeId: 'private-id',
+        entries: [{ id: 'u1', title: 'Preference', content: 'Concise.' }],
+      },
+      projectMemory: {
+        scopeType: 'project',
+        scopeId: 'project-id',
+        entries: [{ id: 'p1', title: 'Rule', content: 'Run bounded tests.' }],
+      },
     });
     const serialized = JSON.stringify(blocks);
 
     expect(blocks).toHaveLength(2);
-    expect(blocks[0]).toMatchObject({ source: 'memory:user', private: true, content: expect.stringContaining('USER memory') });
-    expect(blocks[1]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('PROJECT memory') });
+    expect(blocks[0]).toMatchObject({
+      source: 'memory:user',
+      private: true,
+      content: expect.stringContaining('USER memory'),
+    });
+    expect(blocks[1]).toMatchObject({
+      source: 'memory:project',
+      content: expect.stringContaining('PROJECT memory'),
+    });
     expect(blocks[1].private).toBeUndefined();
     expect(serialized.includes('project-id')).toBe(false);
     expect(serialized.includes('private-id')).toBe(false);
   });
 
-  it('treats AGENTS.md as typed project instructions without merging it into the agent system prompt', () => {
+  it('treats portable agents.md as typed project instructions without merging it into the agent system prompt', () => {
     const block = projectInstructionsInstructionBlock('Run the focused checks before finishing.');
 
     expect(block).toEqual({
       source: 'project-instructions',
       content: [
-        'Project instructions loaded by Lilka from the active workspace AGENTS.md.',
+        'Project instructions loaded by Lilka from the active portable root agents.md.',
         'Follow these instructions for work in this project. More specific instructions override broader ones.',
         'Run the focused checks before finishing.',
       ].join('\n'),

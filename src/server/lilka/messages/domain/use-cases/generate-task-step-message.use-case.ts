@@ -4,10 +4,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveRuntimeTurnCoordinator } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
-import {
-  resolveMemoryCandidates,
-  resolveSubagentCandidates,
-} from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { WORKFLOW_TRANSITION_CONTINUE, type WorkflowTransitionCandidate } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';

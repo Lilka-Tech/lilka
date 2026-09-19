@@ -1,5 +1,5 @@
-import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MemoryScopeCandidate, SubagentCandidate } from '../../domain/types/decision.types';

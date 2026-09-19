@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
+import { CloudStorageLedgerContract } from '../contracts/cloud-storage-ledger.contract';
 import { ProjectStorageMeteringPort } from './cloud-project-file.service';
 
 /**
@@ -9,7 +9,7 @@ import { ProjectStorageMeteringPort } from './cloud-project-file.service';
  */
 @Injectable()
 export class ProjectStorageMeteringService extends ProjectStorageMeteringPort {
-  constructor(private readonly ledger: UsageLedgerService) {
+  constructor(private readonly ledger: CloudStorageLedgerContract) {
     super();
   }
 

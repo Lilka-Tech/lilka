@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
 import { CloudProjectFileStorePort } from '../cloud-project-file.port';
+import { CloudProjectMembershipContract } from '../contracts/cloud-project-access.contract';
 import { CloudProjectFileRepository } from '../repositories/cloud-project-file.repository';
 import { CloudProjectAuditPort } from './cloud-project-audit.port';
 
@@ -12,7 +12,7 @@ import { CloudProjectAuditPort } from './cloud-project-audit.port';
 @Injectable()
 export class DeleteProjectFilesUseCase {
   constructor(
-    private readonly membership: ProjectMembershipService,
+    private readonly membership: CloudProjectMembershipContract,
     private readonly repository: CloudProjectFileRepository,
     private readonly store: CloudProjectFileStorePort,
     private readonly audit: CloudProjectAuditPort,

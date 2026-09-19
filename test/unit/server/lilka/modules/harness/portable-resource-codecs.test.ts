@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableConfigurationStore } from '@/server/lilka/harness/portable-resources/portable-configuration-store.service';
 import { PortableAgencyCodec, PortableAgentCodec, PortableGuideCodec } from '@/server/lilka/harness/portable-resources/portable-resource.codecs';
 import { PortableResourcePaths } from '@/server/lilka/harness/portable-resources/portable-resource.paths';
-import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
@@ -44,8 +44,28 @@ describe('portable configuration codecs', () => {
         entryStepId: 'prepare',
         output: { path: 'out.md', format: 'md' },
         steps: [
-          { id: 'prepare', name: 'Prepare', description: null, kind: 'normal', agentRef: 'agent:missing', subAgencyRef: null, parentId: null, allowedNextStepIds: ['verify'], maxRetries: 2 },
-          { id: 'verify', name: 'Verify', description: null, kind: 'normal', agentRef: null, subAgencyRef: 'agency:qa', parentId: null, allowedNextStepIds: [], maxRetries: 3 },
+          {
+            id: 'prepare',
+            name: 'Prepare',
+            description: null,
+            kind: 'normal',
+            agentRef: 'agent:missing',
+            subAgencyRef: null,
+            parentId: null,
+            allowedNextStepIds: ['verify'],
+            maxRetries: 2,
+          },
+          {
+            id: 'verify',
+            name: 'Verify',
+            description: null,
+            kind: 'normal',
+            agentRef: null,
+            subAgencyRef: 'agency:qa',
+            parentId: null,
+            allowedNextStepIds: [],
+            maxRetries: 3,
+          },
         ],
       },
     };
@@ -85,7 +105,13 @@ describe('portable configuration codecs', () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-portable-config-'));
     roots.push(root);
     const store = new PortableConfigurationStore(new PortableFilesystem());
-    await store.writeSkill(root, { id: 'Deploy', files: [{ path: 'SKILL.md', content: '# Deploy' }, { path: 'references/runbook.md', content: 'v1' }] });
+    await store.writeSkill(root, {
+      id: 'Deploy',
+      files: [
+        { path: 'SKILL.md', content: '# Deploy' },
+        { path: 'references/runbook.md', content: 'v1' },
+      ],
+    });
     await writeFile(join(root, 'skills/deploy/references/runbook.md'), 'v2');
     expect(await store.readSkill(root, 'deploy')).toEqual({
       id: 'deploy',
@@ -100,7 +126,9 @@ describe('portable configuration codecs', () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-portable-config-'));
     roots.push(root);
     const store = new PortableConfigurationStore(new PortableFilesystem());
-    const document = PortableAgencyCodec.parse(`---\nid: broken\nname: Broken\ndescription: Broken graph\nlilka-schema: 1\nversion: 1\n---\n\n# Lilka workflow\n\n\`\`\`json lilka-agency-config\n{"entryStepId":"a","output":{"path":null,"format":"md"},"steps":[{"id":"a","name":"A","description":null,"kind":"normal","agentRef":null,"subAgencyRef":null,"parentId":null,"allowedNextStepIds":["missing"],"maxRetries":3}]}\n\`\`\`\n`);
+    const document = PortableAgencyCodec.parse(
+      `---\nid: broken\nname: Broken\ndescription: Broken graph\nlilka-schema: 1\nversion: 1\n---\n\n# Lilka workflow\n\n\`\`\`json lilka-agency-config\n{"entryStepId":"a","output":{"path":null,"format":"md"},"steps":[{"id":"a","name":"A","description":null,"kind":"normal","agentRef":null,"subAgencyRef":null,"parentId":null,"allowedNextStepIds":["missing"],"maxRetries":3}]}\n\`\`\`\n`,
+    );
     expect(() => store.writeAgency(root, document)).toThrow('missing next step');
   });
 });

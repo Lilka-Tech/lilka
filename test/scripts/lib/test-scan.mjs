@@ -14,6 +14,7 @@ export const EXPLICIT_E2E_FILES = [
   'test/e2e/lilka/triggers.e2e.test.ts',
   'test/e2e/lilka/user-settings.e2e.test.ts',
   'test/e2e/lilka/server-workflows.e2e.test.ts',
+  'test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts',
 ];
 
 /**

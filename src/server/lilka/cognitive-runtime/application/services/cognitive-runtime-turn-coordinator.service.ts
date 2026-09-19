@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
 import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';

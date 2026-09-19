@@ -1,4 +1,4 @@
-import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { ClassifiedParameter } from '../types/decision.types';
 
 export class ArgumentClassificationService {
@@ -35,30 +35,24 @@ export class ArgumentClassificationService {
       return this.closedValues(name, [true, false]);
     }
 
-    if (Array.isArray(record.oneOf)) {
-      const literals = record.oneOf
-        .map((item) => (item && typeof item === 'object' ? (item as Record<string, unknown>).const : undefined))
-        .filter((value): value is string | number | boolean => value !== undefined);
-      if (literals.length === record.oneOf.length && literals.length > 0) {
-        return this.closedValues(name, literals);
-      }
-    }
+    const values = this.literalAlternatives(record.oneOf) ?? this.boundedIntegers(record);
+    return values ? this.closedValues(name, values) : { name, closed: false };
+  }
 
-    if (record.type === 'integer' || record.type === 'number') {
-      const hasMin = record.minimum !== undefined || record.exclusiveMinimum !== undefined;
-      const hasMax = record.maximum !== undefined || record.exclusiveMaximum !== undefined;
-      if (hasMin && hasMax && record.type === 'integer') {
-        const minimum = typeof record.minimum === 'number' ? Math.ceil(record.minimum) : Math.floor(Number(record.exclusiveMinimum)) + 1;
-        const maximum = typeof record.maximum === 'number' ? Math.floor(record.maximum) : Math.ceil(Number(record.exclusiveMaximum)) - 1;
-        if (Number.isSafeInteger(minimum) && Number.isSafeInteger(maximum) && maximum >= minimum && maximum - minimum < 100) {
-          return this.closedValues(
-            name,
-            Array.from({ length: maximum - minimum + 1 }, (_, index) => minimum + index),
-          );
-        }
-      }
-    }
+  private literalAlternatives(oneOf: unknown): unknown[] | undefined {
+    if (!Array.isArray(oneOf) || oneOf.length === 0) return undefined;
+    const values = oneOf.map((item) => (item && typeof item === 'object' ? (item as Record<string, unknown>).const : undefined));
+    return values.every((value) => value !== undefined) ? values : undefined;
+  }
 
-    return { name, closed: false };
+  private boundedIntegers(record: Record<string, unknown>): number[] | undefined {
+    if (record.type !== 'integer') return undefined;
+    const hasMin = record.minimum !== undefined || record.exclusiveMinimum !== undefined;
+    const hasMax = record.maximum !== undefined || record.exclusiveMaximum !== undefined;
+    if (!hasMin || !hasMax) return undefined;
+    const minimum = typeof record.minimum === 'number' ? Math.ceil(record.minimum) : Math.floor(Number(record.exclusiveMinimum)) + 1;
+    const maximum = typeof record.maximum === 'number' ? Math.floor(record.maximum) : Math.ceil(Number(record.exclusiveMaximum)) - 1;
+    if (!Number.isSafeInteger(minimum) || !Number.isSafeInteger(maximum) || maximum < minimum || maximum - minimum >= 100) return undefined;
+    return Array.from({ length: maximum - minimum + 1 }, (_, index) => minimum + index);
   }
 }

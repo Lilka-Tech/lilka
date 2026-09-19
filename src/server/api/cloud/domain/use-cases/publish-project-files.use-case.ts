@@ -1,6 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
-import { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
+import { CloudProjectMembershipContract, CloudSharingEntitlementContract } from '../contracts/cloud-project-access.contract';
 import { CloudProjectFileService, type FileInput, type PublishResult } from '../services/cloud-project-file.service';
 import { CloudProjectAuditPort } from './cloud-project-audit.port';
 import { assertNoSecretFiles } from './project-file-secret.guard';
@@ -13,8 +12,8 @@ import { assertNoSecretFiles } from './project-file-secret.guard';
 @Injectable()
 export class PublishProjectFilesUseCase {
   constructor(
-    private readonly entitlement: EntitlementPolicy,
-    private readonly membership: ProjectMembershipService,
+    private readonly entitlement: CloudSharingEntitlementContract,
+    private readonly membership: CloudProjectMembershipContract,
     private readonly files: CloudProjectFileService,
     private readonly audit: CloudProjectAuditPort,
   ) {}

@@ -39,7 +39,20 @@ export function readShardConfig(env = process.env) {
 }
 
 /**
- * @param {{ id: string, concurrency: number, paths: string[] }} batch
+ * SQLite entity metadata is selected when modules load, before a test creates its database.
+ * Keep the parent connection available for later PostgreSQL batches without leaking it into other tiers.
+ * @param {{ tier?: string }} batch
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {NodeJS.ProcessEnv}
+ */
+export function batchEnvironment(batch, env = process.env) {
+  const childEnv = { ...env };
+  if (batch.tier !== 'postgres') delete childEnv.DATABASE_URL;
+  return childEnv;
+}
+
+/**
+ * @param {{ id: string, tier: string, concurrency: number, paths: string[] }} batch
  * @returns {Promise<{ exitCode: number, output: string }>}
  */
 function spawnBatch(batch) {
@@ -56,7 +69,7 @@ function spawnBatch(batch) {
 
     const child = spawn(process.execPath, args, {
       cwd: process.cwd(),
-      env: process.env,
+      env: batchEnvironment(batch),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
@@ -81,7 +94,7 @@ function spawnBatch(batch) {
 }
 
 /**
- * @param {{ id: string, concurrency: number, paths: string[] }} batch
+ * @param {{ id: string, tier: string, concurrency: number, paths: string[] }} batch
  * @returns {Promise<number>}
  */
 async function runBatchWithRetry(batch) {
@@ -102,7 +115,7 @@ async function runBatchWithRetry(batch) {
 }
 
 /**
- * @param {Array<{ id: string, concurrency: number, paths: string[], files: string[] }>} batches
+ * @param {Array<{ id: string, tier: string, concurrency: number, paths: string[], files: string[] }>} batches
  * @param {{ startAt?: number, onProgress?: (completed: number, total: number, batch: { id: string }) => void }} [options]
  * @returns {Promise<{ passed: number, failed: boolean }>}
  */

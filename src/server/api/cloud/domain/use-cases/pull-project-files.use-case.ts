@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
+import { CloudProjectMembershipContract } from '../contracts/cloud-project-access.contract';
 import { CloudProjectFileService, type ProjectFileManifestEntry } from '../services/cloud-project-file.service';
 
 /**
@@ -10,7 +10,7 @@ import { CloudProjectFileService, type ProjectFileManifestEntry } from '../servi
 @Injectable()
 export class PullProjectFilesUseCase {
   constructor(
-    private readonly membership: ProjectMembershipService,
+    private readonly membership: CloudProjectMembershipContract,
     private readonly files: CloudProjectFileService,
   ) {}
 

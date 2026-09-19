@@ -32,13 +32,6 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     JevDecisionModelAdapter,
     CognitiveRuntimeTurnCoordinator,
   ],
-  exports: [
-    DecisionOrchestratorService,
-    DecisionValidationService,
-    DecisionMaterializationService,
-    CognitiveRuntimeTurnCoordinator,
-    DecisionModelRegistryService,
-    DecisionModelsSeed,
-  ],
+  exports: [CognitiveRuntimeTurnCoordinator],
 })
 export class CognitiveRuntimeModule {}

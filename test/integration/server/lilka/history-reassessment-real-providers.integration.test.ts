@@ -27,7 +27,7 @@ import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
 import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 
-(process.env.LILKA_HISTORY_REAL_PROVIDERS ? it : it.skip)('publishes, applies and finalizes replacement/removal through both real providers', async () => {
+(process.env.LILKA_HISTORY_REAL_PROVIDERS ? it : it.skip)('persists replacement/removal through the real ai-memory provider', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'lilka-reassessment-real-'));
   const logger = { info() {}, warn() {}, error() {}, debug() {} };
   const runtimes = new MemoryRuntimeInstallService(logger as any, new MemoryRuntimeCatalogService());
@@ -51,7 +51,7 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
     },
   });
   try {
-    for (const backend of [MemoryBackendKind.OPERATIONAL, MemoryBackendKind.INVESTIGATIVE]) {
+    for (const backend of [MemoryBackendKind.OPERATIONAL]) {
       const principalId = randomUUID(),
         deviceId = randomUUID();
       const scope = { type: MemoryStoreScopeType.USER, id: principalId };
@@ -76,7 +76,7 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
           screenshot: null,
         }),
       } as any;
-      const reassessment = new HistoryReassessmentService(taskDb, history, gateway);
+      const reassessment = new HistoryReassessmentService(taskDb, new CurationBatchService(db), history, gateway);
       let loseMutationResponse = false,
         mutationCalls = 0;
       const interruptedGateway = new Proxy(gateway, {
@@ -126,11 +126,8 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
         state: 'available',
       });
       await gateway.listTools({ backend, scope, access: ['read', 'write'] });
-      const request =
-        backend === MemoryBackendKind.OPERATIONAL
-          ? { path: 'facts/reassessment.md', body: 'Original synthetic fact.' }
-          : { wing: 'validation', room: 'reassessment', content: 'Original synthetic fact.' };
-      const operation = backend === MemoryBackendKind.OPERATIONAL ? 'memory_write_page' : 'mempalace_add_drawer';
+      const request = { path: 'facts/reassessment.md', body: 'Original synthetic fact.' };
+      const operation = 'memory_write_page';
       await gateway.callTool({ backend, scope, access: ['write'], name: operation, args: request });
       const audits = db.getRepository(MemoryCurationWriteEntity);
       let current = await audits.save({
@@ -172,7 +169,7 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
           outcome === 'replace'
             ? { outcome, content: 'Reassessed synthetic fact. Ação 🧠|x.', sourceIds: [retained.id], reviewedSourceIds: [retained.id] }
             : { outcome, reason: 'Synthetic fixture exercises no supported content', reviewedSourceIds: [retained.id] };
-        const staged = await new HistoryReassessmentService(db, history).enqueue(deletion.id, current.id);
+        const staged = await new HistoryReassessmentService(db, new CurationBatchService(db), history).enqueue(deletion.id, current.id);
         const batchId = staged.id;
         let taskId = '';
         const modules = {
@@ -186,7 +183,7 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
                   tasks.set(taskId, { ...created, id: taskId, status: 'pending' });
                   expect(created.input).toContain('publish_reassessment_decision');
                   expect(created.triggerExecution.curation.reassessment).toEqual({ deletionId: deletion.id, writeId: current.id });
-                  return tasks.get(taskId);
+                  return { task: tasks.get(taskId) };
                 },
               };
             if (token === ExecuteTaskUseCase)
@@ -238,7 +235,9 @@ import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execut
           const recovered = await db.getRepository(CurationBatchEntity).findOneByOrFail({ id: batchId });
           expect(recovered.reassessmentDecision).toEqual(interrupted.reassessmentDecision);
           expect(recovered.reassessmentApplication).toEqual(interrupted.reassessmentApplication);
-          const retry = await new HistoryReassessmentService(db, history).enqueue(deletion.id, current.id, { resumeInterrupted: true });
+          const retry = await new HistoryReassessmentService(db, new CurationBatchService(db), history).enqueue(deletion.id, current.id, {
+            resumeInterrupted: true,
+          });
           expect(retry.id).toBe(batchId);
           expect(retry.reassessmentDecision).toEqual(interrupted.reassessmentDecision);
           expect(await runner.runReassessment(batchId)).toEqual({ processed: 1 });

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve, sep } from 'node:path';
-import { Injectable } from '@nestjs/common';
 import type { PortableJournalRecord } from './portable-journal.schema';
 import { PortableJournalRecordSchema } from './portable-journal.schema';
 import { PortableJournalService } from './portable-journal.service';
@@ -18,7 +17,6 @@ interface OutboxEntry {
  * inside/after their database transaction and acknowledge only after append.
  * Replaying pending entries is idempotent, so either crash ordering converges.
  */
-@Injectable()
 export class PortableJournalOutbox {
   constructor(private readonly journals: PortableJournalService) {}
 

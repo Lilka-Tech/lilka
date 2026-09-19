@@ -184,10 +184,12 @@ T7 -> T8 -> T9
 **Depends on**: None
 **Requirement**: CRP-23, CRP-27
 **Done when**:
-- [ ] Global checks and affected regression tests pass without weakening assertions.
-- [ ] Regression evidence and task gate are recorded before atomic commit.
+- [x] Global checks and affected regression tests pass without weakening assertions.
+- [x] Regression evidence and task gate are recorded before atomic commit.
 **Tests**: unit/integration
 **Gate**: build
+
+**Gate / adequacy:** `bun run check` passed all stages (runtime-policy, typecheck, lint, Knip, dependency-cruiser, health). Health scores 100/94/66.6 retain floors 100/94/66.1; 121 pre-existing diagnostics were reviewed individually with real assertion references in `quality-review.md`, rather than disabling rules. Cloud authorization was reproduced red/green. ACP hook tests cover 8 lifecycle outcomes; independent A→B→A repro passed after the fix. Desktop boot and mixed-database runner regressions have real smoke/subprocess proof. Formatter/fixture changes preserve current supported contracts; retired documentation/backend assumptions are explicitly replaced. Full global rerun belongs to T9.
 
 ### T7: Realistic local Jev protocol and runtime harness
 

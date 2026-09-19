@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
 
 const baseAgent = { id: 'agent-1', toolUseMode: 'direct' } as AgentEntity;
 

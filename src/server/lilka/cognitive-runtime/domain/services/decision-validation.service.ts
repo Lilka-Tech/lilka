@@ -5,6 +5,7 @@ import {
   DECISION_DOMAIN_TOOL_ARGS_CLOSED,
   DECISION_DOMAIN_TOOL_ROUTING,
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
+  type DecisionCandidate,
   type DecisionDomain,
   type DecisionResult,
   type DecisionSelection,
@@ -98,64 +99,79 @@ export class DecisionValidationService {
         break;
       }
       case DECISION_DOMAIN_TOOL_ARGS_CLOSED: {
-        normalized.closedArgs = {};
-        for (const selection of result.selections) {
-          if (!selection.questionId.startsWith('arg:') || selection.candidateId === ROUTING_ACTION_SYSTEM_2) continue;
-          const candidate = option(selection.questionId);
-          if (!candidate) return null;
-          normalized.closedArgs[selection.questionId.slice(4)] =
-            candidate.metadata && 'value' in candidate.metadata ? candidate.metadata.value : candidate.id.replace(/^value:/, '');
-        }
+        const args = this.closedArguments(result.selections, option);
+        if (!args) return null;
+        normalized.closedArgs = args;
         break;
       }
       case DECISION_DOMAIN_SUBAGENT_ROUTING: {
-        const strategy = choice('subagent_strategy')?.candidateId;
-        const countOption = option('subagent_count');
-        const count = countOption ? Number(countOption.metadata?.count ?? countOption.id.replace(/^count:/, '')) : 1;
-        const ids = result.selections
-          .filter((item) => (item.questionId === 'subagent_choice' || item.questionId.startsWith('subagent_choice:')) && item.candidateId.startsWith('agent:'))
-          .map((item) => item.candidateId.slice(6));
-        if (ids.length > 0 && strategy !== ROUTING_ACTION_SYSTEM_2 && countOption?.id !== ROUTING_ACTION_SYSTEM_2) {
-          if (ids.length !== count || new Set(ids).size !== ids.length) return null;
-          normalized.subagentPlan = {
-            agentIds: ids as never,
-            count,
-            strategy: (strategy ?? SUBAGENT_STRATEGY_PARALLEL) as NonNullable<DecisionResult['subagentPlan']>['strategy'],
-          };
-        }
+        const plan = this.subagentPlan(result.selections, choice('subagent_strategy')?.candidateId, option('subagent_count'));
+        if (plan === null) return null;
+        normalized.subagentPlan = plan;
         break;
       }
-      case DECISION_DOMAIN_MEMORY_ROUTING: {
-        const action = choice('memory_action')?.candidateId;
-        const scope = choice('memory_scope')?.candidateId;
-        if (action && action !== ROUTING_ACTION_SYSTEM_2 && action !== MEMORY_ACTION_IGNORE && scope?.startsWith('scope:')) {
-          normalized.memoryAction = {
-            action: action as NonNullable<DecisionResult['memoryAction']>['action'],
-            scope: scope.slice(6) as NonNullable<DecisionResult['memoryAction']>['scope'],
-          };
-        }
+      case DECISION_DOMAIN_MEMORY_ROUTING:
+        normalized.memoryAction = this.memoryAction(choice('memory_action')?.candidateId, choice('memory_scope')?.candidateId);
         break;
-      }
       case DECISION_DOMAIN_KNOWLEDGE_GATE:
         normalized.selectedChunkIds = result.selections
           .filter((item) => (item.questionId === 'knowledge_gate' || item.questionId.startsWith('knowledge_chunk:')) && item.candidateId.startsWith('chunk:'))
           .map((item) => item.candidateId.slice(6));
         break;
-      case DECISION_DOMAIN_WORKFLOW_TRANSITION: {
-        const selected = option('workflow_transition');
-        if (selected && selected.id !== ROUTING_ACTION_SYSTEM_2) {
-          normalized.workflowTransition = {
-            kind: (selected.metadata?.kind ?? (selected.id.startsWith('step:') ? WORKFLOW_TRANSITION_CONTINUE : selected.id)) as NonNullable<
-              DecisionResult['workflowTransition']
-            >['kind'],
-            ...(selected.id.startsWith('step:') ? { targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)) } : {}),
-          };
-        }
+      case DECISION_DOMAIN_WORKFLOW_TRANSITION:
+        normalized.workflowTransition = this.workflowTransition(option('workflow_transition'));
         break;
-      }
     }
+    return this.payloadMatchesCandidates(result, normalized) ? normalized : null;
+  }
+
+  private closedArguments(selections: DecisionSelection[], option: (id: string) => DecisionCandidate | undefined): Record<string, unknown> | null {
+    const args: Record<string, unknown> = {};
+    for (const selection of selections) {
+      if (!selection.questionId.startsWith('arg:') || selection.candidateId === ROUTING_ACTION_SYSTEM_2) continue;
+      const candidate = option(selection.questionId);
+      if (!candidate) return null;
+      args[selection.questionId.slice(4)] =
+        candidate.metadata && 'value' in candidate.metadata ? candidate.metadata.value : candidate.id.replace(/^value:/, '');
+    }
+    return args;
+  }
+
+  private subagentPlan(
+    selections: DecisionSelection[],
+    strategy: string | undefined,
+    countOption: DecisionCandidate | undefined,
+  ): DecisionResult['subagentPlan'] | null {
+    const count = countOption ? Number(countOption.metadata?.count ?? countOption.id.replace(/^count:/, '')) : 1;
+    const ids = selections
+      .filter((item) => (item.questionId === 'subagent_choice' || item.questionId.startsWith('subagent_choice:')) && item.candidateId.startsWith('agent:'))
+      .map((item) => item.candidateId.slice(6));
+    if (ids.length === 0 || strategy === ROUTING_ACTION_SYSTEM_2 || countOption?.id === ROUTING_ACTION_SYSTEM_2) return undefined;
+    if (ids.length !== count || new Set(ids).size !== ids.length) return null;
+    return { agentIds: ids as never, count, strategy: (strategy ?? SUBAGENT_STRATEGY_PARALLEL) as NonNullable<DecisionResult['subagentPlan']>['strategy'] };
+  }
+
+  private memoryAction(action: string | undefined, scope: string | undefined): DecisionResult['memoryAction'] {
+    if (!action || action === ROUTING_ACTION_SYSTEM_2 || action === MEMORY_ACTION_IGNORE || !scope?.startsWith('scope:')) return undefined;
+    return {
+      action: action as NonNullable<DecisionResult['memoryAction']>['action'],
+      scope: scope.slice(6) as NonNullable<DecisionResult['memoryAction']>['scope'],
+    };
+  }
+
+  private workflowTransition(selected: DecisionCandidate | undefined): DecisionResult['workflowTransition'] {
+    if (!selected || selected.id === ROUTING_ACTION_SYSTEM_2) return undefined;
+    return {
+      kind: (selected.metadata?.kind ?? (selected.id.startsWith('step:') ? WORKFLOW_TRANSITION_CONTINUE : selected.id)) as NonNullable<
+        DecisionResult['workflowTransition']
+      >['kind'],
+      ...(selected.id.startsWith('step:') ? { targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)) } : {}),
+    };
+  }
+
+  private payloadMatchesCandidates(result: DecisionResult, normalized: DecisionResult): boolean {
     for (const key of ['routingAction', 'selectedToolName', 'subagentPlan', 'memoryAction', 'selectedChunkIds', 'workflowTransition'] as const) {
-      if (result[key] !== undefined && !this.sameValue(result[key], normalized[key])) return null;
+      if (result[key] !== undefined && !this.sameValue(result[key], normalized[key])) return false;
     }
     if (
       result.closedArgs &&
@@ -165,8 +181,8 @@ export class DecisionValidationService {
         return !this.sameValue(value, normalized.closedArgs[key]) && value !== String(normalized.closedArgs[key]);
       })
     )
-      return null;
-    return normalized;
+      return false;
+    return true;
   }
 
   private sameValue(left: unknown, right: unknown): boolean {

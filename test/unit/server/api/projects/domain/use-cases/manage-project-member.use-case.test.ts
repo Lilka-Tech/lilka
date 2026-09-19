@@ -1,5 +1,5 @@
-import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, mock } from 'bun:test';
+import { ForbiddenException } from '@nestjs/common';
 import { ManageProjectMemberUseCase } from '@/server/api/projects/domain/use-cases/manage-project-member.use-case';
 
 const OWNER_ID = 'owner-uuid';

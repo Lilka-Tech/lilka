@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { SafeStoragePort } from '../../domain/ports/safe-storage.port';
 
 type ElectronSafeStorage = {
@@ -16,7 +16,7 @@ type ElectronSafeStorage = {
 export class ElectronSafeStorageAdapter extends SafeStoragePort {
   private readonly safeStorage: ElectronSafeStorage | null;
 
-  constructor(safeStorage?: ElectronSafeStorage | null) {
+  constructor(@Optional() safeStorage?: ElectronSafeStorage | null) {
     super();
     this.safeStorage = safeStorage ?? loadElectronSafeStorage();
   }

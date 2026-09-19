@@ -86,3 +86,10 @@ export function tierConcurrency(tier) {
 export function tierExecutionOrder() {
   return ['pure', 'sqlite', 'postgres', 'native-history', 'e2e'];
 }
+
+/** Keep opt-in exclusions explicit while leaving the default suite unchanged. */
+export function includeTestBatch(batch, { excludePostgres = false, excludeMedia = false, excludeBenchmark = false, mediaTests = new Set() } = {}) {
+  if (excludePostgres && batch.tier === 'postgres') return false;
+  if (excludeMedia && batch.files.some((file) => mediaTests.has(file))) return false;
+  return !excludeBenchmark || !batch.files.some((file) => file.includes('/benchmark/'));
+}

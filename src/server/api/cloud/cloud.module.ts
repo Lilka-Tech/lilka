@@ -2,15 +2,20 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
 import { BillingModule } from '../billing/billing.module';
+import { EntitlementPolicy } from '../billing/domain/services/entitlement.policy';
+import { UsageLedgerService } from '../billing/domain/services/usage-ledger.service';
 import { CloudTasksModule } from '../cloud-tasks/cloud-tasks.module';
 import { CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
 import { MarketplaceModule } from '../marketplace/marketplace.module';
+import { ProjectMembershipService } from '../projects/domain/services/project-membership.service';
 import { ProjectsModule } from '../projects/projects.module';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { CloudPublishedBundlePort, CloudRunDispatcher, CloudRunQueuePort, DeploymentRevisionReader, TenantLimitReader } from './domain/cloud-ports';
 import { CloudProjectFileStorePort } from './domain/cloud-project-file.port';
 import { CloudArtifactDeletionContract } from './domain/contracts/cloud-artifact-deletion.contract';
 import { CloudMarketplaceAccessContract, CloudQuotaReservationContract } from './domain/contracts/cloud-commerce.contract';
+import { CloudProjectMembershipContract, CloudSharingEntitlementContract } from './domain/contracts/cloud-project-access.contract';
+import { CloudStorageLedgerContract } from './domain/contracts/cloud-storage-ledger.contract';
 import { CloudUsageLedgerContract } from './domain/contracts/cloud-usage-ledger.contract';
 import {
   CloudArtifactEntity,
@@ -38,7 +43,6 @@ import { CloudKillSwitchService } from './domain/services/cloud-kill-switch.serv
 import { CloudMaintenanceWorkerService } from './domain/services/cloud-maintenance-worker.service';
 import { CloudOperationsService } from './domain/services/cloud-operations.service';
 import { CloudProjectFileService, ProjectStorageMeteringPort } from './domain/services/cloud-project-file.service';
-import { CloudProjectSharingLifecycleService, ProjectSharingStateRepository } from './domain/services/cloud-project-sharing-lifecycle.service';
 import { CloudRunBillingService } from './domain/services/cloud-run-billing.service';
 import { EgressPolicyService } from './domain/services/egress-policy.service';
 import { PayloadMapperService } from './domain/services/payload-mapper.service';
@@ -72,7 +76,6 @@ import { CloudUsageLedgerAdapter } from './outbound/cloud-usage-ledger.adapter';
 import { ConfiguredCloudArtifactDeletionAdapter } from './outbound/configured-cloud-artifact-deletion.adapter';
 import { BillingTenantLimitReader, TypeOrmCloudRunDispatcher, TypeOrmDeploymentRevisionReader } from './outbound/typeorm-cloud-control-plane.adapter';
 import { TypeOrmCloudProjectFileRepository } from './outbound/typeorm-cloud-project-file.repository';
-import { TypeOrmProjectSharingStateRepository } from './outbound/typeorm-project-sharing-state.repository';
 
 @Module({
   imports: [
@@ -147,17 +150,18 @@ import { TypeOrmProjectSharingStateRepository } from './outbound/typeorm-project
     { provide: CloudRunDispatcher, useClass: TypeOrmCloudRunDispatcher },
     { provide: DeploymentRevisionReader, useClass: TypeOrmDeploymentRevisionReader },
     { provide: TenantLimitReader, useClass: BillingTenantLimitReader },
+    { provide: CloudProjectMembershipContract, useExisting: ProjectMembershipService },
+    { provide: CloudSharingEntitlementContract, useExisting: EntitlementPolicy },
+    { provide: CloudStorageLedgerContract, useExisting: UsageLedgerService },
     CloudProjectFilesRouter,
     CloudProjectFileService,
     ProjectStorageMeteringService,
-    CloudProjectSharingLifecycleService,
     PublishProjectFilesUseCase,
     PullProjectFilesUseCase,
     PushProjectFilesUseCase,
     DeleteProjectFilesUseCase,
     { provide: ProjectStorageMeteringPort, useExisting: ProjectStorageMeteringService },
     { provide: CloudProjectFileRepository, useClass: TypeOrmCloudProjectFileRepository },
-    { provide: ProjectSharingStateRepository, useClass: TypeOrmProjectSharingStateRepository },
     { provide: CloudProjectAuditPort, useClass: CloudProjectAuditAdapter },
     {
       provide: CloudProjectFileStorePort,

@@ -1,9 +1,11 @@
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
+
 export type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 
 import { z } from 'zod';
 import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 
-export type ToolParametersSchema = Record<string, unknown>;
+export type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 
 export type ToolDbSource = 'internal' | 'instruction';
 

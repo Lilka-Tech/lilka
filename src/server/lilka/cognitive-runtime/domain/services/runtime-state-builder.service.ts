@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type {
   KnowledgeChunkCandidate,
   MemoryScopeCandidate,

@@ -113,7 +113,9 @@ describe('ProjectSecretRouter gating and authorization', () => {
   // SEC-11: on downgrade the tenant loses the project_secrets entitlement (entitlements.require
   // throws), yet a Manager must keep read-only access — list and reveal still return data.
   it('lets a downgraded (non-Pro) Manager still list secrets — read is not entitlement-gated (SEC-11)', async () => {
-    const service = { list: mock(async () => [{ id: 's1', projectId: 'p1', name: 'API_KEY', version: 1, status: 'active', createdAt: new Date(0), updatedAt: new Date(0) }]) };
+    const service = {
+      list: mock(async () => [{ id: 's1', projectId: 'p1', name: 'API_KEY', version: 1, status: 'active', createdAt: new Date(0), updatedAt: new Date(0) }]),
+    };
     const entitlements = deniedEntitlement();
     const membership = managerMembership();
     const self = router({ entitlements, membership, service });

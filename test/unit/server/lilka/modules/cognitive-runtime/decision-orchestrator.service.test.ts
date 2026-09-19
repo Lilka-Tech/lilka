@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
+import { DecisionModelContract } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
 import { DecisionCandidateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/decision-candidate-builder.service';
 import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
 import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
-import { DecisionModelContract } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
 import {
   type DecisionRequest,
   type DecisionResult,
@@ -232,7 +232,13 @@ describe('DecisionOrchestratorService', () => {
       },
     } as unknown as DecisionModelRegistryService;
     const { telemetry, events } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const state = new RuntimeStateBuilderService().build({
       agent: baseAgent(),
@@ -250,7 +256,13 @@ describe('DecisionOrchestratorService', () => {
   test('runDomainCycle returns null and records error when decision model is not found', async () => {
     const registry = { resolve: async () => null } as unknown as DecisionModelRegistryService;
     const { telemetry, events } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'missing-dm' as never });
     const state = new RuntimeStateBuilderService().build({ agent, availableTools: [{ name: 'grep', description: 'search' }], toolPermissionCount: 1 });
@@ -269,7 +281,13 @@ describe('DecisionOrchestratorService', () => {
       }),
     } as unknown as DecisionModelRegistryService;
     const { telemetry, events } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
     const state = new RuntimeStateBuilderService().build({ agent, availableTools: [{ name: 'grep', description: 'search' }], toolPermissionCount: 1 });
@@ -297,7 +315,13 @@ describe('DecisionOrchestratorService', () => {
       }),
     } as unknown as DecisionModelRegistryService;
     const { telemetry, events } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never, decisionPolicy: { thresholds: { default: 0.5 } } });
     const state = new RuntimeStateBuilderService().build({ agent, availableTools: [{ name: 'grep', description: 'search' }], toolPermissionCount: 1 });
@@ -326,7 +350,13 @@ describe('DecisionOrchestratorService', () => {
       }),
     } as unknown as DecisionModelRegistryService;
     const { telemetry, events } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const agent = baseAgent({ decisionMode: DecisionMode.SHADOW, decisionModelId: 'dm-1' as never });
     const state = new RuntimeStateBuilderService().build({ agent, availableTools: [{ name: 'grep', description: 'search' }], toolPermissionCount: 1 });
@@ -354,7 +384,13 @@ describe('DecisionOrchestratorService', () => {
       }),
     } as unknown as DecisionModelRegistryService;
     const { telemetry } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
     const state = new RuntimeStateBuilderService().build({ agent, availableTools: [{ name: 'grep', description: 'search' }], toolPermissionCount: 1 });
@@ -383,7 +419,13 @@ describe('DecisionOrchestratorService', () => {
       }),
     } as unknown as DecisionModelRegistryService;
     const { telemetry, events } = createTelemetryStub();
-    const orchestrator = new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry, telemetry, silentLogger);
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      telemetry,
+      silentLogger,
+    );
 
     const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never, decisionPolicy: { maxStaleRetries: 2 } });
     const state = new RuntimeStateBuilderService().build({ agent, availableTools: [{ name: 'grep', description: 'search' }], toolPermissionCount: 1 });

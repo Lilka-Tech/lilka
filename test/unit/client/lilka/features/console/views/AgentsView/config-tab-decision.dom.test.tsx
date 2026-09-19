@@ -251,3 +251,49 @@ it('offers all strategies, persists the selected controller, and explains author
     }
   });
 });
+
+it('resets the decision configuration when switching agents without saving stale values', async () => {
+  updateCalls = [];
+  await withDom(async () => {
+    const { ConfigTab } = await import('@/client/lilka/features/console/views/AgentsView/tabs/ConfigTab');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    const configured = {
+      ...baseAgent,
+      executionStrategy: 'system_1_first',
+      decisionModelId: 'model-jev',
+      decisionMode: 'authority',
+      decisionPolicy: { thresholds: { default: 0.9 } },
+    } as never;
+    try {
+      await act(async () =>
+        root.render(
+          <MemoryRouter>
+            <ConfigTab agent={configured} />
+          </MemoryRouter>,
+        ),
+      );
+      await expandDecisionModelCard(container);
+      expect((container.querySelector('select[aria-label="Execution strategy"]') as HTMLSelectElement).value).toBe('system_1_first');
+      expect((container.querySelector('select[aria-label="Fast decision model"]') as HTMLSelectElement).value).toBe('model-jev');
+      await act(async () =>
+        root.render(
+          <MemoryRouter>
+            <ConfigTab agent={{ ...baseAgent, id: 'agent-2' } as never} />
+          </MemoryRouter>,
+        ),
+      );
+      expect((container.querySelector('select[aria-label="Execution strategy"]') as HTMLSelectElement).value).toBe('system_2_only');
+      expect((container.querySelector('select[aria-label="Fast decision model"]') as HTMLSelectElement).value).toBe('none');
+      expect(container.textContent).not.toContain('Authority');
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 850));
+      });
+      expect(updateCalls).toEqual([]);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
+  });
+});

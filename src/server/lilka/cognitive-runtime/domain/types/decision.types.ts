@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
 import type { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { UUID } from '@/server/shared/types/uuid';
 
 export const DECISION_DOMAIN_TOOL_ROUTING = 'tool_routing' as const;

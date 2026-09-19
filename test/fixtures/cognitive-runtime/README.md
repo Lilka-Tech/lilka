@@ -18,3 +18,15 @@ The smoke changes the strategy of the same persisted Agent, reads it back, execu
 `startJevHttpStub(options)` returns the loopback URL, recorded Jev/model requests, captured authorization headers, mutable options and `stop()`. Options support a per-question choice function, confidence, delay, HTTP status, malformed response and an arrival callback. `installLocalJevTransport(stub)` returns a restore function and rejects unexpected non-loopback `fetch` requests. This process-scoped transport must be restored after each suite; use isolated processes when running other suites that replace global fetch.
 
 These checks prove wire integration and runtime behavior against a deterministic local server. Real Jev model quality, latency and service compatibility still require future validation with the actual service.
+
+Convenience commands: `bun run test:cognitive-runtime:smoke` and `bun run test:e2e:strategies` (Firefox, isolated app).
+
+For the full suite without the explicitly deferred benchmark, provide a dedicated local test PostgreSQL URL and run:
+
+```sh
+CI=true LILKA_REGENERATE_MANIFEST=true LILKA_TEST_EXCLUDE_BENCHMARK=true LILKA_TEST_RUN_MUTATION=false bun run test
+bun run check
+bun run generate:check
+```
+
+`DATABASE_URL` is passed only to PostgreSQL batches; SQLite and other tiers receive isolated child environments. The optional benchmark exclusion preserves the default suite when unset. Mutation verification is performed separately by the SDD verifier. Native/history opt-ins and platform limits are recorded in the feature validation report.

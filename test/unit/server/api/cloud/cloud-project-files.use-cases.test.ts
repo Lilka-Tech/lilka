@@ -7,6 +7,7 @@ import type { CloudProjectFileService, PushResult } from '@/server/api/cloud/dom
 import type { CloudProjectAuditEvent, CloudProjectAuditPort } from '@/server/api/cloud/domain/use-cases/cloud-project-audit.port';
 import { DeleteProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/delete-project-files.use-case';
 import { PublishProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/publish-project-files.use-case';
+import { PullProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/pull-project-files.use-case';
 import { PushProjectFilesUseCase } from '@/server/api/cloud/domain/use-cases/push-project-files.use-case';
 import type { ProjectMembershipService } from '@/server/api/projects/domain/services/project-membership.service';
 
@@ -90,10 +91,20 @@ describe('PublishProjectFilesUseCase', () => {
 });
 
 describe('PushProjectFilesUseCase', () => {
+  it('denies push after losing cloud_sharing even when project membership still permits writes (CLOUD-10)', async () => {
+    const files = { push: mock(async () => ({ status: 'ok', version: 2 }) as PushResult) } as unknown as CloudProjectFileService;
+    const { audit, events } = auditSpy();
+    const useCase = new PushProjectFilesUseCase(membership(true), files, audit, entitlement(false));
+
+    await expect(useCase.execute('u1', 't1', 'p1', { path: 'a.txt', bytes: bytes('x') }, 1)).rejects.toBeInstanceOf(ForbiddenException);
+    expect((files.push as ReturnType<typeof mock>).mock.calls).toHaveLength(0);
+    expect(events).toEqual([]);
+  });
+
   it('denies push when the member lacks the resources:write role (CLOUD-09/AD-002)', async () => {
     const files = { push: mock(async () => ({ status: 'ok', version: 2 }) as PushResult) } as unknown as CloudProjectFileService;
     const { audit, events } = auditSpy();
-    const useCase = new PushProjectFilesUseCase(membership(false), files, audit);
+    const useCase = new PushProjectFilesUseCase(membership(false), files, audit, entitlement(true));
 
     await expect(useCase.execute('u1', 't1', 'p1', { path: 'a.txt', bytes: bytes('x') }, 1)).rejects.toBeInstanceOf(ForbiddenException);
     expect((files.push as ReturnType<typeof mock>).mock.calls).toHaveLength(0);
@@ -103,7 +114,7 @@ describe('PushProjectFilesUseCase', () => {
   it('records push_accepted on an accepted write and push_conflict on a stale base (CLOUD-07/08/14)', async () => {
     const accepted = { push: mock(async () => ({ status: 'ok', version: 2 }) as PushResult) } as unknown as CloudProjectFileService;
     const acceptedAudit = auditSpy();
-    const acceptedUseCase = new PushProjectFilesUseCase(membership(true), accepted, acceptedAudit.audit);
+    const acceptedUseCase = new PushProjectFilesUseCase(membership(true), accepted, acceptedAudit.audit, entitlement(true));
     const acceptedResult = await acceptedUseCase.execute('u1', 't1', 'p1', { path: 'a.txt', bytes: bytes('x') }, 1);
 
     expect(acceptedResult).toEqual({ status: 'ok', version: 2 });
@@ -111,7 +122,7 @@ describe('PushProjectFilesUseCase', () => {
 
     const conflicted = { push: mock(async () => ({ status: 'conflict', version: 5 }) as PushResult) } as unknown as CloudProjectFileService;
     const conflictAudit = auditSpy();
-    const conflictUseCase = new PushProjectFilesUseCase(membership(true), conflicted, conflictAudit.audit);
+    const conflictUseCase = new PushProjectFilesUseCase(membership(true), conflicted, conflictAudit.audit, entitlement(true));
     const conflictResult = await conflictUseCase.execute('u1', 't1', 'p1', { path: 'a.txt', bytes: bytes('x') }, 1);
 
     expect(conflictResult).toEqual({ status: 'conflict', version: 5 });
@@ -150,4 +161,11 @@ describe('DeleteProjectFilesUseCase', () => {
     expect((repository.deleteAllByProject as ReturnType<typeof mock>).mock.calls).toHaveLength(1);
     expect(events).toEqual([{ tenantId: 't1', projectId: 'p1', actorId: 'u1', action: 'cloud_project.deleted', details: { files: 2 } }]);
   });
+});
+
+it('keeps project reads available to members independently of the paid write entitlement', async () => {
+  const manifest = [{ path: 'a.txt', version: 3, checksum: 'sha256:a', size: 4, state: 'active' }];
+  const files = { pull: async () => manifest } as unknown as CloudProjectFileService;
+  const useCase = new PullProjectFilesUseCase(membership(true), files);
+  expect(await useCase.execute('u1', 't1', 'p1')).toEqual(manifest);
 });

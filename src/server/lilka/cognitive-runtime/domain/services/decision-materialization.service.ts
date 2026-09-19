@@ -1,3 +1,4 @@
+import type { UUID } from '@/server/shared/types/uuid';
 import {
   DECISION_DOMAIN_MEMORY_ROUTING,
   DECISION_DOMAIN_SUBAGENT_ROUTING,
@@ -7,15 +8,14 @@ import {
   type DecisionResult,
   type MaterializedToolRouting,
   type MemoryRoutingPlan,
-  type SubagentRoutingPlan,
-  type WorkflowTransitionPlan,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
   SUBAGENT_STRATEGY_PARALLEL,
   SUBAGENT_STRATEGY_SEQUENTIAL,
+  type SubagentRoutingPlan,
   WORKFLOW_TRANSITION_CONTINUE,
+  type WorkflowTransitionPlan,
 } from '../types/decision.types';
-import type { UUID } from '@/server/shared/types/uuid';
 
 export class DecisionMaterializationService {
   applyToolRouting(result: DecisionResult): MaterializedToolRouting | null {

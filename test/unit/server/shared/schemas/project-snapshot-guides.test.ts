@@ -12,8 +12,12 @@ describe('project snapshot Guides', () => {
       sourceType: 'workspace-file',
       sourcePath: 'docs/release.md',
       content: '# Release safely',
-      loading: 'required-on-match',
-      matchers: { intents: ['deploy'], paths: ['infra/**'], tools: ['release_service'] },
+      loading: 'on-match',
+      matchers: {
+        intents: ['deploy'],
+        paths: ['infra/**'],
+        tools: ['release_service'],
+      },
       isPublic: true,
       contentHash: 'abc123',
       version: 4,
@@ -22,6 +26,33 @@ describe('project snapshot Guides', () => {
 
     const parsed = ProjectSnapshotSchema.parse(snapshot);
     expect(parsed.harness.guides[0]).toEqual(snapshot.harness.guides[0]);
+  });
+
+  it('normalizes legacy required-on-match loading without losing Guide content or bindings', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    const guide = {
+      ref: 'guide:legacy',
+      name: 'Legacy guide',
+      description: '',
+      kind: 'runbook',
+      sourceType: 'managed',
+      sourcePath: 'guides/legacy.md',
+      contentHash: 'legacy-hash',
+      version: 1,
+      content: 'Keep this rule.',
+      loading: 'required-on-match',
+      matchers: { intents: ['deploy'] },
+      isPublic: false,
+      bindings: [{ agentRef: 'agent:release', mode: 'required' }],
+    };
+    const parsed = ProjectSnapshotSchema.parse({
+      ...snapshot,
+      harness: { ...snapshot.harness, guides: [guide] },
+    });
+    expect(parsed.harness.guides[0]).toMatchObject({
+      ...guide,
+      loading: 'on-match',
+    });
   });
 
   it('upgrades v10 snapshots with an empty Guide catalog', () => {

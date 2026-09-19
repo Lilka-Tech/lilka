@@ -26,8 +26,6 @@ import { PortableHistoryBundleService } from './history/portable-history-bundle.
 import { PortableHistoryProjectionService } from './history/portable-history-projection.service';
 import { PortableHistorySanitizer } from './history/portable-history-sanitizer.service';
 import { PortableJournalService } from './history/portable-journal.service';
-import { PortableJournalOutbox } from './history/portable-journal-outbox.service';
-import { PortableJournalReconciliationService } from './history/portable-journal-reconciliation.service';
 import { PortableSnapshotHistoryProjector } from './history/portable-snapshot-history-projector.service';
 import { HarnessHistoryFileController } from './inbound/controllers/harness-history-file.controller';
 import { HarnessRouter } from './inbound/routers/harness.router';
@@ -80,21 +78,13 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     PortableJournalService,
     PortableHistoryProjectionService,
     PortableHistoryBundleService,
-    PortableJournalOutbox,
-    PortableJournalReconciliationService,
     PortableSnapshotHistoryProjector,
   ],
   exports: [
     HarnessFilesystemStore,
     PortableFilesystem,
     PortableRootResolver,
-    PortableMigrationService,
     PortableConfigurationStore,
-    PortableConfigurationProjectionService,
-    PortableConfigurationImportService,
-    PortableConfigurationReconciliationService,
-    PortableManifestStore,
-    PortableSyncStateService,
     HarnessLocationResolver,
     HarnessEventJournal,
     HarnessCheckpointService,
@@ -103,12 +93,6 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
     HarnessMigrationService,
     ProjectHarnessService,
     HarnessCloudBundleService,
-    PortableJournalService,
-    PortableHistoryProjectionService,
-    PortableHistoryBundleService,
-    PortableJournalOutbox,
-    PortableJournalReconciliationService,
-    PortableSnapshotHistoryProjector,
   ],
 })
 export class HarnessModule {}

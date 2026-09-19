@@ -1,4 +1,3 @@
-import { Injectable } from '@nestjs/common';
 import type { ProjectSharingStatus } from '../entities/project-sharing-state.entity';
 
 export interface ProjectSharingStateSnapshot {
@@ -10,8 +9,8 @@ export interface ProjectSharingStateSnapshot {
 }
 
 /**
- * Persistence port for project sharing state. The TypeORM implementation and module wiring live in
- * a later task; the lifecycle service depends only on this abstraction.
+ * Persistence contract for the standalone retention policy. Event-driven runtime integration is
+ * not active; the request boundary independently enforces paid write entitlement.
  */
 export abstract class ProjectSharingStateRepository {
   abstract find(projectId: string): Promise<ProjectSharingStateSnapshot | null>;
@@ -28,7 +27,6 @@ function retentionDays(): number {
  * state + grace-period pattern of CloudDataLifecycleService (not the service itself, which deletes a
  * whole tenant); scoped per project via env CLOUD_PROJECT_RETENTION_DAYS (default 30).
  */
-@Injectable()
 export class CloudProjectSharingLifecycleService {
   constructor(private readonly states: ProjectSharingStateRepository) {}
 
