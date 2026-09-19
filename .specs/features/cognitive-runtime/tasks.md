@@ -353,8 +353,8 @@ T14 -> T15
 **Requirement**: CRP-28, CRP-29, CRP-30, CRP-31, CRP-32, CRP-33, CRP-34, CRP-35, CRP-36, CRP-37
 **Done when**:
 - [x] Same Agent runs all four strategies; local wire/effect/persistence tests prove zero S2 requests for closed success and unsupported/failure paths.
-- [ ] Formatter, lint, typecheck and relevant regression/UI tests pass without benchmark or external credentials.
-- [ ] Fresh verifier checks AC assertions and behavioral mutations; spec documents actual closed capabilities and remaining limits.
+- [x] Formatter, lint, typecheck and relevant regression/UI tests pass without benchmark or external credentials.
+- [x] Fresh verifier checks AC assertions and behavioral mutations; spec documents actual closed capabilities and remaining limits.
 **Tests**: unit/integration/e2e/DOM/smoke
 **Gate**: build
 
@@ -366,6 +366,8 @@ T14 -> T15
 **Closing review fixes (T15, decided):** Reproduced a CRP-36 failure where a selected memory plan without a closed executor was silently ignored while a tool executed; reject such unhandled plans before executing/completing. Independent verifier found knowledge gating silently discarded unsupported decisions and could run unrelated routing domains; project the closed knowledge decision to its enabled domain, preserve explicitly disabled deterministic retrieval, fail closed on rejection, and persist preparation errors through the existing catch. Test the actual rendered subset/empty knowledge context and failure, not just invocation. These fixes remain within CRP-31/32/36. Global quality ratchet also requires reducing complexity introduced by this extension. Its score floors and allowed severities remain unchanged; only three existing critical-method identities are remapped after the scope-wrapper extraction (`execute` → `executeForAgent`, `generateStream` → `generateStreamInternal`).
 
 **T15 discrimination repair:** M1–M6 killed; M7 (Knowledge signal forwarding removed) initially survived. Add exact backend AbortSignal.reason identity assertion; focused 29-test suite passes and unchanged independent M7 must fail. This strengthens CRP-37 without source changes or weakening any test. Final report owns the repeat outcome.
+
+**Final T15 gate / verifier:** PASS. Independent 664 tests / 18,645 assertions / 61 suites, seven killed mutants (M7 initially survived; exact cancellation reason assertion repaired and repeat killed). Same-Agent smoke, 18 persisted E2E and 12 Firefox UI tests pass. Full `bun run check` passes on the isolated extension snapshot, preserving original dirty sources and excluding concurrent unfinished CognitivePolicy files; original live-tree knip failure is disclosed. Typecheck/generation/formatter/lint pass. Source final: `ed483e174`; test adequacy fix: `f87709c20`. Spec/configuration/limits and REG-021–025 reconciled; `validation.md` is the independent evidence. No tests removed, no skips introduced, no external API token used.
 
 ## Cognitive Policy evolution execution protocol (active)
 

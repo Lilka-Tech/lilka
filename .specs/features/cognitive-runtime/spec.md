@@ -1,6 +1,6 @@
 # Cognitive Runtime — execution strategies
 
-**Status:** Pivot and global hardening verified; System 1 Only extension implementing. Solicitação de 2026-09-19 amplia a mesma spec, sem novo tipo de Agent.
+**Status:** Pivot, global hardening and System 1 Only (CRP-01–37) verified. CognitivePolicy/CRU evolution below remains a separate active scope. Solicitação de 2026-09-19 amplia a mesma spec, sem novo tipo de Agent.
 **Skill:** `.cursor/skills/tlc-spec-driven/SKILL.md`.
 
 ## Problem Statement
@@ -13,7 +13,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 - [x] Reusar o loop de tools, executor, validação, journal, compaction e fallback existentes.
 - [x] System 1 First executa decisões fechadas sem chamada generativa e retoma controle após cognição aberta.
 - [x] Validar localmente com fakes/mocks e verificação independente.
-- [ ] Suportar `system_1_only` como execução fechada, sem invocação direta ou indireta de System 2.
+- [x] Suportar `system_1_only` como execução fechada, sem invocação direta ou indireta de System 2.
 
 ## Out of Scope
 
@@ -32,7 +32,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 | Campo ausente em agentes antigos | Resolver S2 First se backend + modo ativos; senão S2 Only | Preservar comportamento existente | Decided |
 | Strategy independente de shadow/authority | `executionStrategy` nullable; S1 First requer backend e authority; shadow mantém S2 no controle | Shadow não pode executar decisões | Decided |
 | S2 continua normal | Usar o modelo generativo e fallbacks já configurados | Pedido explícito | Decided |
-| Ação com argumentos abertos | S1 seleciona tool/args fechados; S2 preenche conteúdo aberto com escolhas fechadas preservadas | S1 não inventa conteúdo | Decided |
+| Ação com argumentos abertos em S1 First | S1 seleciona tool/args fechados; S2 preenche conteúdo aberto com escolhas fechadas preservadas | S1 não inventa conteúdo | Decided |
 | DONE | Só oferecer quando há resultado da execução atual; se indisponível ou falho após resposta final, conservar a resposta | Evitar conclusão vazia e loop sem progresso | Decided |
 | ACP/Copilot | S1 First solicitado usa S2 First efetivo com motivo observável; UI explica a limitação | Loop remoto não controlado pelo harness | Decided |
 | Persistência | Campo opcional em entity/DTO/copy/snapshot/portable, migração idempotente | Compatibilidade sem migração destrutiva | Decided |
@@ -88,7 +88,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 
 **Acceptance Criteria**:
 1. WHEN Agent é salvo, copiado, exportado ou importado THEN o runtime SHALL preservar `executionStrategy` e interpretar campo ausente sem ativar Jev. (CRP-17)
-2. WHEN a UI edita um Agent THEN a UI SHALL oferecer as três strategies e informar que S1 First precisa de backend com authority. (CRP-18)
+2. WHEN a UI edita um Agent THEN a UI SHALL oferecer as quatro strategies e informar que S1 First precisa de backend com authority. (CRP-18)
 3. WHEN S1 First é solicitado no transporte ACP ou Copilot THEN o runtime SHALL usar S2 First efetivo, informar o motivo e preservar a execução ACP existente. (CRP-19)
 4. The verification SHALL executar formatter/lint/typecheck/testes relevantes sem tokens externos nem benchmark. (CRP-20)
 
@@ -102,8 +102,8 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 
 ## Edge Cases
 
-- IF não há tools executáveis THEN o runtime SHALL oferecer apenas escalada/conclusão permitida, sem inventar capabilities.
-- IF DONE é selecionado antes de resultado atual THEN o runtime SHALL escalar para gerar resultado útil.
+- IF não há tools executáveis THEN o runtime SHALL oferecer escalada/conclusão permitida nas strategies generativas ou `UNSUPPORTED`/conclusão permitida em System 1 Only, sem inventar capabilities.
+- IF DONE é selecionado antes de resultado atual THEN o runtime SHALL escalar nas strategies generativas ou encerrar unsupported em System 1 Only.
 - IF um argumento fechado representa boolean/number/null THEN o runtime SHALL preservar o tipo JSON real.
 - IF o caller restringe tools ou força uma tool THEN o runtime SHALL respeitar essas constraints.
 - IF o provider falha após uma tool THEN o modelo fallback SHALL receber o resultado já executado sem reiniciar o estado do turno.
@@ -146,16 +146,16 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 | CRP-25 | P6 | Verified PASS — validation.md |
 | CRP-26 | P6 | Verified PASS — validation.md |
 | CRP-27 | P6 | Verified PASS — validation.md |
-| CRP-28 | P7 | Configuration verified T12; final runtime verification pending |
-| CRP-29 | P7 | Task verified T13; final validation pending |
-| CRP-30 | P7 | Implementing T14 |
-| CRP-31 | P7 | Implementing T13/T14 |
-| CRP-32 | P7 | Resolver verified T12; runtime pending |
-| CRP-33 | P7 | Implementing T13/T14 |
-| CRP-34 | P7 | Task verified T13; final validation pending |
-| CRP-35 | P7 | Task verified T13; final validation pending |
-| CRP-36 | P7 | Implementing T13/T14 |
-| CRP-37 | P7 | Configuration verified T12; final regressions pending |
+| CRP-28 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-29 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-30 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-31 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-32 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-33 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-34 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-35 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-36 | P7 | Verified PASS — System 1 Only section in validation.md |
+| CRP-37 | P7 | Verified PASS — System 1 Only section in validation.md |
 
 ## Success Criteria
 
@@ -233,6 +233,15 @@ The fresh independent verifier covers **27 ACs and eight edge cases**, executes 
 **Additional edge cases:** DONE antes de resultado continua proibido; ausência de tools oferece unsupported; rejeitar argumento forjado, schema que muda durante inferência e decisão inválida mesmo após resultado útil; manter aprovação de tools e limite de etapas do SDK; uma execução S1 Only não pode contaminar a política de outra execução concorrente. Recuperação após falha permanece seleção fechada ou encerramento explícito, nunca fallback implícito.
 
 **Scope:** Reutilizar `DecisionModelContract`, Candidate Builder, coordinator, validação e speculative fan-out. Jev não recebe semântica especial. Retrieval determinístico e embeddings de busca não são geração aberta. Executors atuais de subagent/advisor que sempre geram conteúdo não se tornam fechados apenas porque seus argumentos são conhecidos. Ampliar candidatos de arquivos/recursos, delegação fechada e propagação durável por filas são melhorias futuras quando não houver contrato existente seguro; não simular tais capacidades nesta entrega.
+
+
+**Final verification (System 1 Only):** Independent verifier: 664 tests / 18,645 assertions in 61 explicit suites; 7/7 behavioral mutants killed after one assertion-strengthening iteration. Four-strategy same-Agent smoke and 18 persisted E2E pass; Firefox 12/12 covers save/reload and 390/820/1440px. Formatter, lint, typecheck, generation check and complete repository check pass for the isolated extension snapshot. Live shared-tree `check` remains affected by a different in-progress CognitivePolicy test importing its not-yet-created catalog; that work is not included in this PASS. Scope, original red results and benchmark-fixture incidental invocation are retained in `validation.md` and `regressions.md`.
+
+**Configuration:** Select **System 1 Only** in Agent configuration, or set `executionStrategy: "system_1_only"`, `decisionMode: "authority"` and an existing `decisionModelId`. A generative `modelId` is optional and ignored for execution in this strategy. Missing authority/backend remains an explicit unsupported failure, never an implicit strategy change.
+
+**Delivered capabilities:** Authorized registered tools with validated enum/const/boolean/null/bounded-integer arguments; optional open arguments omitted; deterministic memory/knowledge retrieval; enabled knowledge gating selects exactly its subset (including zero); actual SDK approvals, tool effects/history, bounded iteration and generic decision fan-out. Literal objective and current results reach System 1 directly from runtime data. Unsupported first decisions persist a failed response with code/reason; prior effects survive later failure. Knowledge cancellation preserves the original caller reason through the decision backend.
+
+**Open improvements / future validation:** Enumerate more known resource IDs, paths and reusable content values; recognize further finite JSON Schema union forms; add actual closed executors for memory plans, subagents and workflow routing; propagate restrictions durably before allowing opaque tools/queues. Existing MCP/custom/process and generative delegation are intentionally unavailable in this mode. Open text/code/planning and required non-enumerable arguments stop with `SYSTEM_1_ONLY_UNSUPPORTED`. Real Jev compatibility, confidence quality and fan-out under real service conditions remain unvalidated; no external token was needed for the delivered tests.
 
 ## Configurable Cognitive Policy evolution (active scope, 2026-09-19)
 
