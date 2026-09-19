@@ -1,6 +1,6 @@
 # Cognitive Runtime — execution strategies
 
-**Status:** Implemented; independent verification pending. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
+**Status:** Complete — independently verified PASS. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
 **Skill:** `.cursor/skills/tlc-spec-driven/SKILL.md`.
 
 ## Problem Statement
@@ -12,7 +12,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 - [x] Suportar `system_2_only`, `system_1_first`, `system_2_first` no mesmo Agent.
 - [x] Reusar o loop de tools, executor, validação, journal, compaction e fallback existentes.
 - [x] System 1 First executa decisões fechadas sem chamada generativa e retoma controle após cognição aberta.
-- [ ] Validar localmente com fakes/mocks e verificação independente.
+- [x] Validar localmente com fakes/mocks e verificação independente.
 
 ## Out of Scope
 
@@ -112,37 +112,37 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 
 | Requirement ID | Story | Status |
 | --- | --- | --- |
-| CRP-01 | P1 | Implemented and author gates passed; independent verification pending |
-| CRP-02 | P1 | Implemented and author gates passed; independent verification pending |
-| CRP-03 | P1 | Implemented and author gates passed; independent verification pending |
-| CRP-04 | P1 | Implemented and author gates passed; independent verification pending |
-| CRP-05 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-06 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-07 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-08 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-09 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-10 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-11 | P2 | Implemented and author gates passed; independent verification pending |
-| CRP-12 | P3 | Implemented and author gates passed; independent verification pending |
-| CRP-13 | P3 | Implemented and author gates passed; independent verification pending |
-| CRP-14 | P3 | Implemented and author gates passed; independent verification pending |
-| CRP-15 | P3 | Implemented and author gates passed; independent verification pending |
-| CRP-16 | P3 | Implemented and author gates passed; independent verification pending |
-| CRP-17 | P4 | Implemented and author gates passed; independent verification pending |
-| CRP-18 | P4 | Implemented and author gates passed; independent verification pending |
-| CRP-19 | P4 | Implemented and author gates passed; independent verification pending |
-| CRP-20 | P4 | Implemented and author gates passed; independent verification pending |
+| CRP-01 | P1 | Verified PASS — validation.md |
+| CRP-02 | P1 | Verified PASS — validation.md |
+| CRP-03 | P1 | Verified PASS — validation.md |
+| CRP-04 | P1 | Verified PASS — validation.md |
+| CRP-05 | P2 | Verified PASS — validation.md |
+| CRP-06 | P2 | Verified PASS — validation.md |
+| CRP-07 | P2 | Verified PASS — validation.md |
+| CRP-08 | P2 | Verified PASS — validation.md |
+| CRP-09 | P2 | Verified PASS — validation.md |
+| CRP-10 | P2 | Verified PASS — validation.md |
+| CRP-11 | P2 | Verified PASS — validation.md |
+| CRP-12 | P3 | Verified PASS — validation.md |
+| CRP-13 | P3 | Verified PASS — validation.md |
+| CRP-14 | P3 | Verified PASS — validation.md |
+| CRP-15 | P3 | Verified PASS — validation.md |
+| CRP-16 | P3 | Verified PASS — validation.md |
+| CRP-17 | P4 | Verified PASS — validation.md |
+| CRP-18 | P4 | Verified PASS — validation.md |
+| CRP-19 | P4 | Verified PASS — validation.md |
+| CRP-20 | P4 | Verified PASS — validation.md |
 
-| CRP-21 | P5 | Implemented and author gates passed; independent verification pending |
-| CRP-22 | P5 | Implemented and author gates passed; independent verification pending |
+| CRP-21 | P5 | Verified PASS — validation.md |
+| CRP-22 | P5 | Verified PASS — validation.md |
 
 ## Success Criteria
 
-- [ ] Gates TCL de spec/tasks/state passam.
-- [ ] Testes demonstram S1→tool→S1 e S1→S2→S1, falhas, stale, cancelamento e compatibilidade.
-- [ ] Configuração e portability verificadas.
-- [ ] Verifier independente registra evidência e sensor em `validation.md`.
-- [ ] Pendências Jev real explicitadas, sem benchmark executado.
+- [x] Gates TCL de spec/tasks/state passam.
+- [x] Testes demonstram S1→tool→S1 e S1→S2→S1, falhas, stale, cancelamento e compatibilidade.
+- [x] Configuração e portability verificadas.
+- [x] Verifier independente registra evidência e sensor em `validation.md`.
+- [x] Pendências Jev real explicitadas, sem benchmark executado.
 
 ## Configuration
 
@@ -159,3 +159,7 @@ No editor de Agent, escolher **Execution Strategy**. `system_2_only` usa somente
 ## Deferred validation
 
 Open: smoke test de integração com Jev real (credentials, latência, confidence/calibration e cancelamento HTTP real). Benchmark/custo permanecem explicitamente adiados. ACP/Copilot usam S2 First efetivo enquanto seus transportes não expõem controle por etapa.
+
+## Final verification
+
+Completed: 446 offline tests in 39 suites, typecheck and focused lint passed. Independent verification covered all 22 ACs, reran 154 tests and killed 3/3 behavioral mutants in an isolated worktree. Global lint remains at 46 pre-existing errors; the formatter exception and baseline evidence are in `validation.md`. No external token, live Jev call or benchmark was used.

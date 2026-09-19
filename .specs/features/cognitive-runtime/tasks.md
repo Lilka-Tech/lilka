@@ -154,13 +154,13 @@ All added tests map to these criteria or existing schema/cancellation/compatibil
 **Tests**: unit
 **Gate**: build
 
-**Author gate evidence:** `bun run test:bounded -- bun run typecheck` passed; `bun run test:manifest` regenerated all current tests and the commit indexes only the seven new pivot suites, preserving pre-existing manifest edits. Biome check on 47 changed code/test files passed; `biome lint` on all 48 passed. The only excluded formatter file, `portable-configuration-reconciliation.service.ts`, has two pre-existing format/import diagnostics reproduced from base `e35269257`; its four mappings retain surrounding style to avoid rewriting 463 unrelated lines. Global `bun run lint` ran and reports 46 existing errors across the working checkout. Full suite counts are recorded in `validation.md`; no tests removed/skipped for this pivot.
+**Author gate evidence:** `bun run test:bounded -- bun run typecheck` passed; `bun run test:manifest` regenerated all current tests and the commit indexes only the seven new pivot suites, preserving pre-existing manifest edits. Biome check on 47 changed code/test files passed; `biome lint` on all 48 passed. The only excluded formatter file, `portable-configuration-reconciliation.service.ts`, has two pre-existing format/import diagnostics reproduced from base `e35269257`; its four mappings retain surrounding style to avoid rewriting 463 unrelated lines. Global `bun run lint` ran and reports 46 existing errors across the working checkout. Full suite counts: 446 passed in 39 suites, recorded in `validation.md`; no tests removed/skipped for this pivot.
 
 **Adequacy:** The manifest delta includes exactly the seven added test files. Behavioral assertions are mapped in T1–T4; no new behavior introduced by T5. Feature-level independent verification remains mandatory below.
 
 ## Independent verification
 
-Pending fresh verifier after T5 commit: per-AC assertion evidence, offline build gates, isolated mutation sensor, real-tree isolation check, and `validate_state.py`. Global lint failures are reported as existing repository debt and do not count as a green global lint result.
+PASS after T5 commit: fresh verifier confirmed 22/22 ACs, ran 154 tests in 17 suites, killed 3/3 isolated behavioral mutants and confirmed byte-identical real-tree porcelain. Typecheck, focused gates and `validate_state.py` passed. See `validation.md`. Global lint failures are reported as existing repository debt and do not count as a green global lint result.
 
 ## Diagram-Definition Cross-Check
 
