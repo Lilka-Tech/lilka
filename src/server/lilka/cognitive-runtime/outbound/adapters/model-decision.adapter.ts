@@ -131,6 +131,7 @@ export class ModelDecisionAdapter extends DecisionModelContract {
             model,
             abortSignal: signal,
             maxRetries: 0,
+            temperature: 0,
             // Providers may count reasoning in the output budget before producing the closed JSON answer.
             maxOutputTokens: Math.min(8_192, Math.max(2_048, request.space.questions.length * 120)),
             system:

@@ -1,14 +1,21 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { MemoryBackendKind, MemoryStoreScopeType } from '../memory-runtime.types';
-import type { MemoryContextBundle, MemoryDegradation, MemoryScopeContext } from './memory-context.types';
+import type { MemoryContextBundle, MemoryContextEntry, MemoryDegradation, MemoryScopeContext } from './memory-context.types';
 import { ScopedMemoryMcpGateway } from './scoped-memory-mcp-gateway.service';
 
-export type BuildMemoryContextInput = { userProfileId?: string | null; projectId?: string | null; conversationId?: string | null; query?: string };
+export type BuildMemoryContextInput = {
+  userProfileId?: string | null;
+  projectId?: string | null;
+  conversationId?: string | null;
+  query?: string;
+  preserveEntries?: boolean;
+  abortSignal?: AbortSignal;
+};
 
 /**
  * Injection tuning constants. Deterministic, dependency-free, and centralised
@@ -206,7 +213,12 @@ const STOPWORDS = new Set([
   'nosso',
 ]);
 
-type DiscreteEntry = { id?: string; path?: string; title?: string; content: string };
+type DiscreteEntry = {
+  id?: string;
+  path?: string;
+  title?: string;
+  content: string;
+};
 
 @Injectable()
 export class MemoryContextService {
@@ -217,10 +229,12 @@ export class MemoryContextService {
   ) {}
 
   async build(input: BuildMemoryContextInput): Promise<MemoryContextBundle> {
+    input.abortSignal?.throwIfAborted();
     const [userMemory, projectMemory] = await Promise.all([
-      input.userProfileId ? this.buildScope(MemoryScopeType.USER, input.userProfileId, input.query ?? '') : undefined,
-      input.projectId ? this.buildProjectScope(input.projectId, input.query ?? '') : undefined,
+      input.userProfileId ? this.buildScope(MemoryScopeType.USER, input.userProfileId, input.query ?? '', undefined, input) : undefined,
+      input.projectId ? this.buildProjectScope(input.projectId, input.query ?? '', input) : undefined,
     ]);
+    input.abortSignal?.throwIfAborted();
     const warnings = [userMemory?.degraded, projectMemory?.degraded].filter((degraded): degraded is MemoryDegradation => Boolean(degraded));
     // A degraded scope with no content must not be attached as memory (it would
     // render an empty block and trip hasMemoryContext); its signal still flows
@@ -235,17 +249,35 @@ export class MemoryContextService {
     };
   }
 
-  private async buildProjectScope(projectId: string, query: string): Promise<MemoryScopeContext | undefined> {
-    const project = await this.projects.findOne({ where: { id: projectId as never } });
+  private async buildProjectScope(projectId: string, query: string, options: BuildMemoryContextInput): Promise<MemoryScopeContext | undefined> {
+    const project = await this.projects.findOne({
+      where: { id: projectId as never },
+    });
     if (!project?.localFolderPath) return undefined;
-    return this.buildScope(MemoryScopeType.PROJECT, projectId, query, project);
+    return this.buildScope(MemoryScopeType.PROJECT, projectId, query, project, options);
   }
 
-  private async buildScope(scopeType: MemoryScopeType, scopeId: string, query: string, project?: ProjectEntity): Promise<MemoryScopeContext | undefined> {
+  private async buildScope(
+    scopeType: MemoryScopeType,
+    scopeId: string,
+    query: string,
+    project?: ProjectEntity,
+    options?: BuildMemoryContextInput,
+  ): Promise<MemoryScopeContext | undefined> {
     const budget = this.scopeBudget(scopeType);
     try {
-      const scope = { type: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT, id: scopeId } as const;
-      if (!(await this.gateway.hasStore({ backend: MemoryBackendKind.OPERATIONAL, scope, project }))) return undefined;
+      const scope = {
+        type: scopeType === MemoryScopeType.USER ? MemoryStoreScopeType.USER : MemoryStoreScopeType.PROJECT,
+        id: scopeId,
+      } as const;
+      if (
+        !(await this.gateway.hasStore({
+          backend: MemoryBackendKind.OPERATIONAL,
+          scope,
+          project,
+        }))
+      )
+        return undefined;
       const [briefing, relevant] = await Promise.all([
         this.gateway.callTool({
           backend: MemoryBackendKind.OPERATIONAL,
@@ -253,8 +285,11 @@ export class MemoryContextService {
           project,
           access: ['read'],
           name: 'memory_briefing',
+          abortSignal: options?.abortSignal,
           // Over-fetch recent pages; importance ranking is applied Lilka-side below.
-          args: { recent_pages_limit: MEMORY_INJECTION_TUNING.briefingCandidatePages },
+          args: {
+            recent_pages_limit: MEMORY_INJECTION_TUNING.briefingCandidatePages,
+          },
         }),
         query.trim()
           ? this.gateway.callTool({
@@ -263,10 +298,23 @@ export class MemoryContextService {
               project,
               access: ['read'],
               name: 'memory_query',
-              args: { query, limit: MEMORY_INJECTION_TUNING.relevantCandidateLimit },
+              abortSignal: options?.abortSignal,
+              args: {
+                query,
+                limit: MEMORY_INJECTION_TUNING.relevantCandidateLimit,
+              },
             })
           : null,
       ]);
+      options?.abortSignal?.throwIfAborted();
+
+      if (options?.preserveEntries) {
+        const relevantEntries = this.contextEntries(this.textContent(relevant), `${scopeType}:${scopeId}`, 'query', query, budget.relevantChars);
+        const briefingEntries = this.contextEntries(this.textContent(briefing), `${scopeType}:${scopeId}`, 'briefing', query, budget.briefingChars);
+        const unique = new Map([...relevantEntries, ...briefingEntries].map((entry) => [entry.id, entry]));
+        const entries = [...unique.values()];
+        return entries.length ? { scopeType, scopeId, entries } : undefined;
+      }
 
       const briefingText = this.rankBriefing(this.textContent(briefing), budget.briefingChars);
       const relevantText = this.rankRelevant(this.textContent(relevant), query, budget.relevantChars);
@@ -274,23 +322,90 @@ export class MemoryContextService {
       return {
         scopeType,
         scopeId,
-        ...(briefingText ? { profile: { id: `ai-memory:${scopeId}:briefing`, version: 1, content: briefingText } } : {}),
-        entries: relevantText ? [{ id: `ai-memory:${scopeId}:query`, title: 'Relevant operational memory', content: relevantText }] : [],
+        ...(briefingText
+          ? {
+              profile: {
+                id: `ai-memory:${scopeId}:briefing`,
+                version: 1,
+                content: briefingText,
+              },
+            }
+          : {}),
+        entries: relevantText
+          ? [
+              {
+                id: `ai-memory:${scopeId}:query`,
+                title: 'Relevant operational memory',
+                content: relevantText,
+              },
+            ]
+          : [],
       };
     } catch (error) {
+      options?.abortSignal?.throwIfAborted();
       const reason = error instanceof Error ? error.message : String(error);
       this.logger?.warn?.({ scopeType, scopeId, error: reason }, 'Operational memory context unavailable; continuing without injected memory');
       // Surface a visible degradation signal so upstream can report that memory
       // did not load, without blocking generation.
-      return { scopeType, scopeId, entries: [], degraded: { scopeType, scopeId, reason } };
+      return {
+        scopeType,
+        scopeId,
+        entries: [],
+        degraded: { scopeType, scopeId, reason },
+      };
     }
   }
 
-  private scopeBudget(scopeType: MemoryScopeType): { briefingChars: number; relevantChars: number } {
+  /** Preserve runtime-owned identity for explicit selection while retaining each existing budget. */
+  private contextEntries(text: string, scopeKey: string, source: 'query' | 'briefing', query: string, budgetChars: number): MemoryContextEntry[] {
+    if (!text) return [];
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = undefined;
+    }
+    const list = this.entryList(parsed);
+    if (list?.length === 0) return [];
+    const entries = this.discreteEntries(text) ?? [{ content: this.withoutRecordIds(text) }];
+    const tokens = this.queryTokens(query);
+    const ranked = entries
+      .map((entry, index) => ({
+        entry,
+        index,
+        score: source === 'query' ? this.overlapScore(tokens, entry) : this.importanceScore(entry.content),
+      }))
+      .sort((a, b) => b.score - a.score || a.index - b.index);
+    const result: MemoryContextEntry[] = [];
+    let remaining = budgetChars;
+    for (const { entry, index } of ranked) {
+      if (remaining <= 0) break;
+      const content = this.truncateAtBoundary(this.renderEntry(entry), remaining);
+      if (!content.trim()) continue;
+      result.push({
+        id: `${scopeKey}:${entry.id ?? entry.path ?? `${source}:${index}`}`,
+        title: entry.title ?? entry.path ?? (source === 'query' ? 'Relevant operational memory' : 'Operational briefing'),
+        content,
+      });
+      remaining -= content.length + 1;
+    }
+    return result;
+  }
+
+  private scopeBudget(scopeType: MemoryScopeType): {
+    briefingChars: number;
+    relevantChars: number;
+  } {
     const tuning = MEMORY_INJECTION_TUNING.budget;
     return scopeType === MemoryScopeType.USER
-      ? { briefingChars: tuning.userBriefingChars, relevantChars: tuning.userRelevantChars }
-      : { briefingChars: tuning.projectBriefingChars, relevantChars: tuning.projectRelevantChars };
+      ? {
+          briefingChars: tuning.userBriefingChars,
+          relevantChars: tuning.userRelevantChars,
+        }
+      : {
+          briefingChars: tuning.projectBriefingChars,
+          relevantChars: tuning.projectRelevantChars,
+        };
   }
 
   /**
@@ -305,7 +420,11 @@ export class MemoryContextService {
     const entries = this.discreteEntries(text);
     if (!entries) return this.withoutRecordIds(text).slice(0, budgetChars);
     const ranked = entries
-      .map((entry, index) => ({ entry, index, importance: this.importanceScore(entry.content) }))
+      .map((entry, index) => ({
+        entry,
+        index,
+        importance: this.importanceScore(entry.content),
+      }))
       // Stable sort: higher importance first, recency (original order) as tiebreaker.
       .sort((a, b) => b.importance - a.importance || a.index - b.index)
       .map(({ entry }) => this.renderEntry(entry));
@@ -324,7 +443,11 @@ export class MemoryContextService {
     if (!entries) return this.withoutRecordIds(text).slice(0, budgetChars);
     const tokens = this.queryTokens(query);
     const ranked = entries
-      .map((entry, index) => ({ entry, index, score: this.overlapScore(tokens, entry) }))
+      .map((entry, index) => ({
+        entry,
+        index,
+        score: this.overlapScore(tokens, entry),
+      }))
       // Stable sort: higher overlap first, original order as tiebreaker.
       .sort((a, b) => b.score - a.score || a.index - b.index)
       .slice(0, MEMORY_INJECTION_TUNING.relevantLimit)
@@ -420,7 +543,12 @@ export class MemoryContextService {
     const title = typeof record.title === 'string' ? record.title : undefined;
     const contentSource = ['snippet', 'content', 'text', 'body', 'summary'].map((key) => record[key]).find((value) => typeof value === 'string');
     const content = typeof contentSource === 'string' ? contentSource : this.withoutRecordIds(JSON.stringify(record));
-    return { ...(id ? { id } : {}), ...(path ? { path } : {}), ...(title ? { title } : {}), content };
+    return {
+      ...(id ? { id } : {}),
+      ...(path ? { path } : {}),
+      ...(title ? { title } : {}),
+      content,
+    };
   }
 
   private renderEntry(entry: DiscreteEntry): string {

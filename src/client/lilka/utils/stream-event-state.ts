@@ -224,7 +224,7 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     const toolCall: StreamUiToolCall = {
       id,
       name,
-      input: mergeToolCallInput(existing?.input ?? '', rawInput),
+      input: event.inputReplaced === true ? serializeToolPayload(rawInput) : mergeToolCallInput(existing?.input ?? '', rawInput),
       startedAt: existing?.startedAt ?? (typeof event.occurredAt === 'string' ? event.occurredAt : undefined),
       status: existing?.status ?? 'running',
       rawInput: hasMeaningfulToolPayload(serializeToolPayload(rawInput)) ? rawInput : (existing?.rawInput ?? rawInput),

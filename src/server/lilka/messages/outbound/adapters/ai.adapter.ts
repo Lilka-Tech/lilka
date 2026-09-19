@@ -6,6 +6,7 @@ import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
+import { wrapCognitiveMemoryTools } from '@/server/lilka/cognitive-runtime/application/services/cognitive-memory-write-tools';
 import { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
 import { cognitiveOperationTools } from '@/server/lilka/cognitive-runtime/application/services/cognitive-operation-tools';
 import {
@@ -18,6 +19,7 @@ import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-run
 import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { withDecisionDeadline } from '@/server/lilka/cognitive-runtime/domain/services/decision-deadline';
 import { resolveExecutionStrategy, shouldUseSystem1 } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { resolveMemoryWriteOperation } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
 import type { CognitiveOperation, CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -174,7 +176,8 @@ export class AiAdapter implements AiContract {
     // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
     const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
-    const buildTools = async (capabilities: ResolvedAgentCapabilities) => {
+    const authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>();
+    const buildTools = async (capabilities: ResolvedAgentCapabilities, wrapMemory = true): Promise<ToolSet> => {
       const available = child
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
@@ -215,6 +218,23 @@ export class AiAdapter implements AiContract {
           if (available[name]) throw new CognitiveOperationUnsupportedError('loop', 'reserved_tool_name');
           available[name] = role;
         }
+      }
+      if (wrapMemory && this.cognitiveModels && agent.cognitivePolicy) {
+        return wrapCognitiveMemoryTools({
+          tools: available,
+          policy: agent.cognitivePolicy,
+          models: this.cognitiveModels,
+          traceId: params.traceId,
+          modelCallId: params.modelCallId,
+          abortSignal: params.abortSignal,
+          getCurrentTool: async (name) => {
+            const live = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+            return (await buildTools(live, false))[name];
+          },
+          onArgumentsAuthored: (event) => {
+            authoredArguments.set(event.toolCallId, { toolName: event.toolName, input: event.input });
+          },
+        });
       }
       return available;
     };
@@ -520,6 +540,7 @@ export class AiAdapter implements AiContract {
           params.guideContext,
           sdkSubagentTools,
           child?.delegation === 'caller',
+          authoredArguments,
         );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
@@ -529,6 +550,19 @@ export class AiAdapter implements AiContract {
         this.logger.debug(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
         return this.aiStreamMapper.toGenerationResult(state);
       } catch (error) {
+        yield* this.drainAuthoredArguments(
+          authoredArguments,
+          state,
+          async (part) => {
+            await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, {
+              attempt: index + 1,
+              modelId: model.id,
+              modelName: model.name,
+              modelCallId,
+            });
+          },
+          true,
+        );
         lastError = error instanceof AiModelFallbackError ? error.originalError : error;
         if (!system1Only && this.canTryNextModel(error, index, models.length)) {
           if (resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_1_FIRST) {
@@ -577,8 +611,10 @@ export class AiAdapter implements AiContract {
     guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     sdkSubagentTools = new Set<string>(),
     callerOwnsDelegation = false,
+    authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>(),
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
+      yield* this.drainAuthoredArguments(authoredArguments, state, onStreamPart);
       if (isContextCompactionActivityEvent(chunk)) {
         const activity = chunk as MessageStreamChunk;
         state.streamParts.push({ ...activity, occurredAt: new Date().toISOString() });
@@ -624,6 +660,24 @@ export class AiAdapter implements AiContract {
       const normalized = ['tool-call', 'tool-result', 'tool-error'].includes(mapped.type) ? { ...mapped, occurredAt: new Date().toISOString() } : mapped;
       await onStreamPart?.(normalized);
       yield normalized;
+    }
+  }
+
+  private async *drainAuthoredArguments(
+    authored: Map<string, { toolName: string; input: Record<string, unknown> }>,
+    state: AiStreamState,
+    onStreamPart?: (part: MessageStreamChunk) => Promise<void> | void,
+    force = false,
+  ): AsyncGenerator<MessageStreamChunk> {
+    for (const [toolCallId, value] of authored) {
+      const original = state.streamParts.find((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
+      if (!original && !force) continue;
+      if (original) original.input = value.input;
+      const correction: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: value.toolName, input: value.input, inputReplaced: true };
+      state.streamParts.push(correction);
+      authored.delete(toolCallId);
+      await onStreamPart?.(correction);
+      yield correction;
     }
   }
 
@@ -1662,7 +1716,10 @@ export class AiAdapter implements AiContract {
       if (system1Only) return { kind: 'unsupported', reason: input.tools[toolName].execute ? 'open_arguments' : 'unsupported_executor', toolName };
       if (params.agent.cognitivePolicy) {
         const route = params.agent.cognitivePolicy.routes.tool_arguments;
-        const operation = turn.escalationOperation ?? (route?.fallbackOn.includes('unsupported') ? route.escalateTo : undefined);
+        const operation =
+          (schema ? resolveMemoryWriteOperation(params.agent.cognitivePolicy, toolName, schema) : undefined) ??
+          turn.escalationOperation ??
+          (route?.fallbackOn.includes('unsupported') ? route.escalateTo : undefined);
         if (!operation) throw new CognitiveOperationUnsupportedError('tool_arguments', 'open_arguments');
         return { kind: 'system2', operation, toolName, closedArgs };
       }

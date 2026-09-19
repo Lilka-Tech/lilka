@@ -514,11 +514,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T22
 **Requirement**: CRU-16, CRU-17, CRU-18
 **Done when**:
-- [ ] Real memory persistence and later use; retrieval/scope/selection/write policy enforced before context injection.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Real memory persistence and later use; retrieval/scope/selection/write policy enforced before context injection.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Memory scopes/retrieval/subset selection precede model context; typed memory arguments use the configured writer with schema, fresh capability and exact evidence validation. Actual trigger-created task passed the production curation audit, persisted through ai-memory, restarted its process, reloaded the Agent and recovered the random token in a new conversation (12 assertions). Context/memory regression: 192 pass / 1017 assertions, one packaged-runtime-only case skipped here. Final parser/writer regression: 17 pass / 56 assertions; combined real memory/Knowledge gate: 2 pass / 71 assertions. Relative-path attachment parsing and invented memory source IDs were reproduced and repaired; typed JSON calls now use temperature zero. Typecheck and focused Biome pass. The Knowledge adapter is included as a dependency of the common context-selection contract; its product proof follows in T24.
 
 ### T24: Apply Knowledge policy before context
 

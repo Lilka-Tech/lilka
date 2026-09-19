@@ -27,6 +27,11 @@ export class UserPromptParserService {
 
     for (const match of prompt.matchAll(FileContentHelper.filePathRegex)) {
       const reference = this.toReference(match);
+      // A slash inside an ordinary relative path is not a separate absolute
+      // attachment: preserve e.g. memory arguments.path=notes/fact.md verbatim.
+      const preceding = prompt[reference.start - 1];
+      if (preceding && /[\p{L}\p{N}_.~:/-]/u.test(preceding)) continue;
+      if (references.some((known) => reference.start >= known.start && reference.end <= known.end)) continue;
       if (!this.isUrl(reference.value)) references.push(reference);
     }
 

@@ -203,7 +203,7 @@ export type StoredStreamPart = {
 export type AssistantDomainStreamChunk =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
-  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; acpKind?: string | null }
+  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; inputReplaced?: boolean; acpKind?: string | null }
   | { type: 'tool-result'; toolCallId?: string; toolName?: string; output: unknown }
   | { type: 'tool-error'; toolCallId?: string; toolName?: string; error: unknown }
   | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }

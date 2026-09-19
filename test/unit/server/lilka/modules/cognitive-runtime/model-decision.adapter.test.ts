@@ -145,6 +145,7 @@ describe('CRU-04/05/12/13/15 model-backed closed decisions through the real AI S
     expect(JSON.stringify(calls[0].prompt)).not.toContain('PRIVATE');
     expect(JSON.stringify(calls[0].prompt)).not.toContain('private-provider-token');
     expect(calls[0].tools ?? []).toEqual([]);
+    expect(calls[0].temperature).toBe(0);
     expect(result.selections).toEqual([
       { ...validChoices[0], label: 'Use a tool' },
       { ...validChoices[1], label: 'Record status' },
