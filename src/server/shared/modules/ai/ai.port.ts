@@ -2,9 +2,9 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.port';
+import { assertModelInvocationAllowed } from './closed-model-selection';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
 import { providerFetch } from './provider-fetch';
 
@@ -22,7 +22,7 @@ export class AiPort {
   ) {}
 
   async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {
-    assertSystem2Allowed('provider_resolution');
+    assertModelInvocationAllowed('provider_resolution');
     this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
       const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
@@ -40,7 +40,7 @@ export class AiPort {
         const value = Reflect.get(target, property, target);
         if ((property === 'doGenerate' || property === 'doStream') && typeof value === 'function') {
           return (...args: unknown[]) => {
-            assertSystem2Allowed('provider_generation');
+            assertModelInvocationAllowed('provider_generation');
             return Reflect.apply(value, target, args);
           };
         }

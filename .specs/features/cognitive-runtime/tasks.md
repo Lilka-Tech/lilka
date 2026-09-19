@@ -475,11 +475,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T19
 **Requirement**: CRU-04, CRU-12, CRU-15
 **Done when**:
-- [ ] Translate minimal candidate prompts into selections validated by existing runtime contract; no fabricated confidence.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Translate minimal candidate prompts into selections validated by existing runtime contract; no fabricated confidence.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: unit
 **Gate**: quick
-**Status:** Pending.
+**Status:** Implemented. The model adapter uses only runtime candidate IDs and operation-specific context, validates complete active selections, preserves typed values and never fabricates confidence. Adapter/boundary gates: 24 tests / 72 assertions. Existing provider regressions also pass; typecheck and Biome pass. The scoped provider exception permits closed selection while keeping open and auxiliary generation blocked.
 
 ### T21: Route decision domains through policy
 

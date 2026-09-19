@@ -178,12 +178,15 @@ export type MemoryScopeCandidate = {
   authorized: boolean;
   /** Operations the runtime exposes for this scope; omission permits search/selection only. */
   actions?: MemoryAction[];
+  /** Runtime-owned retrieved entries; present only while selecting injected context. */
+  entries?: Array<{ id: string; title: string; summary: string }>;
 };
 
 export type KnowledgeChunkCandidate = {
   chunkId: UUID;
   score: number;
   sourceTitle?: string;
+  summary?: string;
 };
 
 export type WorkflowTransitionCandidate = {
