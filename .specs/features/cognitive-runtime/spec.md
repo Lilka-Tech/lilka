@@ -33,7 +33,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 | S2 continua normal | Usar o modelo generativo e fallbacks já configurados | Pedido explícito | Decided |
 | Ação com argumentos abertos | S1 seleciona tool/args fechados; S2 preenche conteúdo aberto com escolhas fechadas preservadas | S1 não inventa conteúdo | Decided |
 | DONE | Só oferecer quando há resultado da execução atual; se indisponível ou falho após resposta final, conservar a resposta | Evitar conclusão vazia e loop sem progresso | Decided |
-| ACP | S1 First solicitado usa S2 First efetivo com motivo observável; UI explica a limitação | Loop remoto não controlado pelo harness | Decided |
+| ACP/Copilot | S1 First solicitado usa S2 First efetivo com motivo observável; UI explica a limitação | Loop remoto não controlado pelo harness | Decided |
 | Persistência | Campo opcional em entity/DTO/copy/snapshot/portable, migração idempotente | Compatibilidade sem migração destrutiva | Decided |
 | Spec anterior | Preservar histórico, substituir itens de benchmark/Notion por validação local do pivot | Escopo atual do usuário prevalece | Decided |
 
@@ -82,7 +82,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 **Acceptance Criteria**:
 1. WHEN Agent é salvo, copiado, exportado ou importado THEN o runtime SHALL preservar `executionStrategy` e interpretar campo ausente sem ativar Jev. (CRP-17)
 2. WHEN a UI edita um Agent THEN a UI SHALL oferecer as três strategies e informar que S1 First precisa de backend com authority. (CRP-18)
-3. WHEN S1 First é solicitado no transporte ACP THEN o runtime SHALL usar S2 First efetivo, informar o motivo e preservar a execução ACP existente. (CRP-19)
+3. WHEN S1 First é solicitado no transporte ACP ou Copilot THEN o runtime SHALL usar S2 First efetivo, informar o motivo e preservar a execução ACP existente. (CRP-19)
 4. The verification SHALL executar formatter/lint/typecheck/testes relevantes sem tokens externos nem benchmark. (CRP-20)
 
 ### P5: Seleção de conjuntos fechados
@@ -101,6 +101,7 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 - IF o caller restringe tools ou força uma tool THEN o runtime SHALL respeitar essas constraints.
 - IF o provider falha após uma tool THEN o modelo fallback SHALL receber o resultado já executado sem reiniciar o estado do turno.
 - IF send_task conclui handoff THEN o runtime SHALL preservar a parada determinística existente.
+- IF S2 produz plano e S1 seleciona tool com argumentos abertos THEN o runtime SHALL permitir uma continuação S2; se o provider novamente responder só em prosa, preservar texto e limitar a duas chamadas generativas nessa etapa.
 - IF S1 falha após resposta textual final de S2 THEN o runtime SHALL preservar essa resposta sem repetir a geração.
 
 ## Implicit requirements

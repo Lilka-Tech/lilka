@@ -15,10 +15,8 @@ import {
   CognitiveRuntimeTurnCoordinator,
   type TurnPrepareResult,
 } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
-import {
-  resolveMemoryCandidates,
-  resolveSubagentCandidates,
-} from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import { resolveExecutionStrategy, shouldUseSystem1 } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -37,6 +35,7 @@ import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/servic
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -48,8 +47,8 @@ import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../../domain/entities/message.entity';
-import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { AcpUserPromptCoordinator } from '../../domain/services/acp-user-prompt-coordinator.service';
+import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { contextCompactionThreshold, resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import {
@@ -487,6 +486,14 @@ export class AcpStreamAdapter {
             messages: contextMessages.map(({ role, content, reasoning }) => ({ role, content, ...(reasoning ? { reasoning } : {}) })),
           },
           requestMetadata: {
+            executionStrategy: {
+              requested: resolveExecutionStrategy(params.agent),
+              effective:
+                resolveExecutionStrategy(params.agent) === ExecutionStrategy.SYSTEM_1_FIRST
+                  ? ExecutionStrategy.SYSTEM_2_FIRST
+                  : resolveExecutionStrategy(params.agent),
+              ...(resolveExecutionStrategy(params.agent) === ExecutionStrategy.SYSTEM_1_FIRST ? { fallbackReason: 'transport_owns_loop' } : {}),
+            },
             model: {
               provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
               ...((params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand)
@@ -1584,7 +1591,7 @@ export class AcpStreamAdapter {
     toolPermissionCount: number;
     abortSignal?: AbortSignal;
   }): Promise<TurnPrepareResult | null> | null {
-    if (!this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
+    if (!shouldUseSystem1(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
       return null;
     }
 

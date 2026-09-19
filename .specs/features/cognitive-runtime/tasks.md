@@ -121,10 +121,26 @@ Adequacy: PASS. Assertions derive from spec outcomes; no tests removed/skipped. 
 **Depends on**: T3
 **Requirement**: CRP-03, CRP-06, CRP-07, CRP-08, CRP-09, CRP-19
 **Done when**:
-- [ ] SDK real com fakes prova S1-tool-S1-S2-S1-DONE e S2 Only/First; ACP/Copilot fallback explícito.
-- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+- [x] SDK real com fakes prova S1-tool-S1-S2-S1-DONE e S2 Only/First; ACP/Copilot fallback explícito.
+- [x] Gate da tarefa passa, sem remover ou enfraquecer testes.
 **Tests**: unit
 **Gate**: full
+
+**Verification:** 35 streaming strategy tests passed using real SDK + fake models/backends (115 assertions). Existing adapter/ACP suites run in T5. Formatter/lint passed for all eight adapter/test files (one existing ACP warning).
+
+**Adequacy:** PASS. Paths relative to `test/unit/server/lilka/modules/messages/outbound/adapters/`:
+
+| Requirement / edge | Assertion evidence | Outcome |
+| --- | --- | --- |
+| CRP-01/03/05/06/07/08/09 | `ai-execution-strategies.test.ts:254-260`, `:266`, `:274-277` | Exact S1/tool/S1/S2/S1 order, one real model call, S2 Only skips S1, S2 First retains generative controller |
+| CRP-07/08 open continuation | `cognitive-execution-model.test.ts:201-206` | Plan -> S1 -> configured S2 open content -> executor -> S1; closed typed args and token usage preserved |
+| CRP-07 delegation | `ai-execution-strategies.test.ts:331-338` | Subagent/advisor result reenters same SDK loop; child progress and correlated tool result preserved |
+| CRP-10/11/14 | `ai-execution-strategies.test.ts:293`, `:301`, `:321-323`, `:348-351` | Revocation/schema drift execute no action; failed S1 preserves answer; pending refresh cancels |
+| Fallback retains effects | `ai-execution-strategies.test.ts:284-287` | Tool executes once and fallback receives prior result |
+| Caller constraints and approval | `cognitive-execution-model.test.ts:398-400`, `:612-613` | Forbidden tool never executes; approval request emitted by original SDK executor |
+| CRP-19 external loops | `acp-stream-cognitive.test.ts:316-322`; `ai-execution-strategies.test.ts:309-315` | ACP/Copilot keep external loops and expose effective strategy/reason |
+
+All added tests map to these criteria or existing schema/cancellation/compatibility edge cases. Existing `ai.adapter.test.ts` expected tool lists now include the pre-existing `ask_parent`; ACP shadow fixture explicitly configures the backend it expects to invoke. No assertions weakened or tests removed.
 
 ### T5: Regressões e verificação final
 

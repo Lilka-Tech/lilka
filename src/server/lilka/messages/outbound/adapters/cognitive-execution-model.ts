@@ -1,0 +1,295 @@
+import type {
+  LanguageModelV3,
+  LanguageModelV3CallOptions,
+  LanguageModelV3FunctionTool,
+  LanguageModelV3StreamPart,
+  LanguageModelV3StreamResult,
+  LanguageModelV3ToolCall,
+  LanguageModelV3Usage,
+} from '@ai-sdk/provider';
+import { asSchema, generateId, type LanguageModel, type LanguageModelMiddleware, type ToolSet, wrapLanguageModel, wrapProvider } from 'ai';
+import Ajv from 'ajv';
+import Ajv2020 from 'ajv/dist/2020';
+
+export type ExecutionDecision =
+  | { kind: 'tool'; toolName: string; input: Record<string, unknown> }
+  | { kind: 'system2'; toolName?: string; closedArgs?: Record<string, unknown>; guidance?: string }
+  | { kind: 'done' };
+
+export interface ExecutionDecisionInput {
+  params: LanguageModelV3CallOptions;
+  allowCompletion: boolean;
+  abortSignal?: AbortSignal;
+}
+
+interface CognitiveExecutionModelOptions {
+  model: LanguageModel;
+  tools: ToolSet;
+  decide: (input: ExecutionDecisionInput) => Promise<ExecutionDecision>;
+  onProviderRequest?: () => void | Promise<void>;
+  abortSignal?: AbortSignal;
+  /** Only current-turn results preserved across a configured-model fallback. */
+  hasPriorExecutionResult?: boolean;
+}
+
+const zeroUsage = {
+  inputTokens: { total: 0, noCache: 0, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 0, text: 0, reasoning: 0 },
+};
+
+function combinedUsage(first: LanguageModelV3Usage, second: LanguageModelV3Usage): LanguageModelV3Usage {
+  const add = (a: number | undefined, b: number | undefined) => (a === undefined && b === undefined ? undefined : (a ?? 0) + (b ?? 0));
+  return {
+    inputTokens: {
+      total: add(first.inputTokens.total, second.inputTokens.total),
+      noCache: add(first.inputTokens.noCache, second.inputTokens.noCache),
+      cacheRead: add(first.inputTokens.cacheRead, second.inputTokens.cacheRead),
+      cacheWrite: add(first.inputTokens.cacheWrite, second.inputTokens.cacheWrite),
+    },
+    outputTokens: {
+      total: add(first.outputTokens.total, second.outputTokens.total),
+      text: add(first.outputTokens.text, second.outputTokens.text),
+      reasoning: add(first.outputTokens.reasoning, second.outputTokens.reasoning),
+    },
+  };
+}
+
+/** Changes who chooses each step; streamText remains the sole tool executor and loop. */
+export async function createCognitiveExecutionModel(options: CognitiveExecutionModelOptions): Promise<LanguageModelV3> {
+  const { tools } = options;
+  const emittedToolCalls = new Set<string>();
+  const ajv = new Ajv({ strict: false, validateFormats: false, addUsedSchema: false });
+  const ajv2020 = new Ajv2020({ strict: false, validateFormats: false, addUsedSchema: false });
+
+  function validJson(schema: LanguageModelV3FunctionTool['inputSchema'], value: unknown): boolean {
+    try {
+      const validator = schema.$schema?.includes('2020-12') ? ajv2020 : ajv;
+      return validator.compile(schema)(value) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function effectiveParams(params: LanguageModelV3CallOptions): LanguageModelV3CallOptions {
+    const choice = params.toolChoice;
+    return {
+      ...params,
+      tools: (params.tools ?? []).filter(
+        (tool) =>
+          tool.type === 'function' && tools[tool.name] !== undefined && choice?.type !== 'none' && (choice?.type !== 'tool' || choice.toolName === tool.name),
+      ),
+    };
+  }
+
+  function findTool(params: LanguageModelV3CallOptions, name: string | undefined): LanguageModelV3FunctionTool | undefined {
+    return effectiveParams(params).tools?.find((tool): tool is LanguageModelV3FunctionTool => tool.type === 'function' && tool.name === name);
+  }
+
+  async function validInput(tool: LanguageModelV3FunctionTool, input: unknown): Promise<boolean> {
+    try {
+      if (!validJson(tool.inputSchema, input)) return false;
+      const runtimeSchema = asSchema(tools[tool.name].inputSchema);
+      if (!validJson(await runtimeSchema.jsonSchema, input)) return false;
+      return runtimeSchema.validate ? (await runtimeSchema.validate(input)).success : true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function decide(params: LanguageModelV3CallOptions, allowCompletion: boolean): Promise<ExecutionDecision> {
+    params.abortSignal?.throwIfAborted();
+    try {
+      const decision = await options.decide({ params: effectiveParams(params), allowCompletion, abortSignal: params.abortSignal });
+      params.abortSignal?.throwIfAborted();
+      return decision;
+    } catch {
+      params.abortSignal?.throwIfAborted();
+      return { kind: 'system2' };
+    }
+  }
+
+  async function selectedCall(params: LanguageModelV3CallOptions, decision: ExecutionDecision): Promise<LanguageModelV3ToolCall | undefined> {
+    if (decision.kind !== 'tool') return undefined;
+    const tool = findTool(params, decision.toolName);
+    if (!tool || typeof tools[tool.name]?.execute !== 'function' || !(await validInput(tool, decision.input))) return undefined;
+    params.abortSignal?.throwIfAborted();
+    const toolCallId = generateId();
+    emittedToolCalls.add(toolCallId);
+    return { type: 'tool-call', toolCallId, toolName: tool.name, input: JSON.stringify(decision.input) };
+  }
+
+  function synthetic(call?: LanguageModelV3ToolCall) {
+    return {
+      stream: new ReadableStream<LanguageModelV3StreamPart>({
+        start(controller) {
+          controller.enqueue({ type: 'stream-start', warnings: [] });
+          if (call) controller.enqueue(call);
+          controller.enqueue({ type: 'finish', finishReason: { unified: call ? 'tool-calls' : 'stop', raw: undefined }, usage: zeroUsage });
+          controller.close();
+        },
+      }),
+    };
+  }
+
+  function constrain(params: LanguageModelV3CallOptions, decision: ExecutionDecision) {
+    const selected =
+      decision.kind === 'tool' ? { toolName: decision.toolName, closedArgs: decision.input } : decision.kind === 'system2' ? decision : undefined;
+    const tool = findTool(params, selected?.toolName);
+    if (!tool || !selected) return { params };
+    const closedArgs = selected.closedArgs ?? {};
+    const properties = { ...tool.inputSchema.properties };
+    for (const [key, value] of Object.entries(closedArgs)) {
+      const property = properties[key];
+      if (!property || typeof property !== 'object') return { params };
+      if (
+        !isClosedSchema(property) ||
+        !validJson({ ...tool.inputSchema, properties: { [key]: property }, required: [key], additionalProperties: false }, { [key]: value })
+      ) {
+        return { params };
+      }
+      properties[key] = { ...property, const: value as typeof property.const };
+    }
+    const constrainedTool: LanguageModelV3FunctionTool = {
+      ...tool,
+      inputSchema: { ...tool.inputSchema, properties, required: [...new Set([...(tool.inputSchema.required ?? []), ...Object.keys(closedArgs)])] },
+    };
+    return {
+      params: { ...params, tools: [constrainedTool], toolChoice: { type: 'tool' as const, toolName: tool.name } },
+      tool: constrainedTool,
+      closedArgs,
+    };
+  }
+
+  function isClosedSchema(schema: LanguageModelV3FunctionTool['inputSchema']): boolean {
+    if (schema.enum !== undefined || schema.const !== undefined || schema.type === 'boolean' || schema.type === 'null') return true;
+    const variants = schema.oneOf ?? schema.anyOf;
+    return !!variants?.length && variants.every((variant) => typeof variant === 'object' && isClosedSchema(variant));
+  }
+
+  const middleware: LanguageModelMiddleware = {
+    specificationVersion: 'v3',
+    wrapStream: async ({ model, params: originalParams }) => {
+      const signals = [originalParams.abortSignal, options.abortSignal].filter((signal): signal is AbortSignal => signal !== undefined);
+      const params = { ...originalParams, abortSignal: signals.length > 1 ? AbortSignal.any(signals) : signals[0] };
+      params.abortSignal?.throwIfAborted();
+      const allowCompletion =
+        options.hasPriorExecutionResult === true ||
+        params.prompt.some(
+          (message) => message.role === 'tool' && message.content.some((part) => part.type === 'tool-result' && emittedToolCalls.has(part.toolCallId)),
+        );
+      const decision = await decide(params, allowCompletion);
+      const call = await selectedCall(params, decision);
+      if (call) return synthetic(call);
+      if (decision.kind === 'done' && allowCompletion && params.toolChoice?.type !== 'tool' && params.toolChoice?.type !== 'required') return synthetic();
+
+      const generate = async (params: LanguageModelV3CallOptions, decision: ExecutionDecision, canContinue: boolean): Promise<LanguageModelV3StreamResult> => {
+        const constrained = constrain(params, decision);
+        let providerParams = constrained.params;
+        if (decision.kind === 'system2' && decision.guidance) {
+          const [first, ...rest] = providerParams.prompt;
+          providerParams = {
+            ...providerParams,
+            prompt:
+              first?.role === 'system'
+                ? [{ ...first, content: `${first.content}\n\n${decision.guidance}` }, ...rest]
+                : [{ role: 'system', content: decision.guidance }, ...providerParams.prompt],
+          };
+        }
+        params.abortSignal?.throwIfAborted();
+        await options.onProviderRequest?.();
+        params.abortSignal?.throwIfAborted();
+        const generated = await model.doStream(providerParams);
+        let text = '';
+        let hasToolCall = false;
+        let invalidToolCall = false;
+        const contentPrefix = canContinue ? '' : `${generateId()}:`;
+        return {
+          ...generated,
+          stream: generated.stream.pipeThrough(
+            new TransformStream<LanguageModelV3StreamPart, LanguageModelV3StreamPart>({
+              async transform(chunk, controller) {
+                params.abortSignal?.throwIfAborted();
+                if (invalidToolCall) {
+                  if (chunk.type === 'finish') controller.enqueue({ ...chunk, finishReason: { unified: 'error', raw: undefined } });
+                  return;
+                }
+                if (chunk.type === 'text-delta') text += chunk.delta;
+                if (constrained.tool && (chunk.type === 'tool-input-start' || chunk.type === 'tool-input-delta' || chunk.type === 'tool-input-end')) return;
+                if (chunk.type === 'tool-call') {
+                  let validatedCall = chunk;
+                  if (constrained.tool) {
+                    try {
+                      if (chunk.toolName !== constrained.tool.name) throw new Error('System 2 returned a tool outside the selected decision.');
+                      const input = { ...JSON.parse(chunk.input), ...constrained.closedArgs };
+                      if (!(await validInput(constrained.tool, input))) throw new Error('System 2 returned invalid arguments for the selected tool.');
+                      validatedCall = { ...chunk, input: JSON.stringify(input) };
+                    } catch (error) {
+                      invalidToolCall = true;
+                      controller.enqueue({ type: 'error', error });
+                      return;
+                    }
+                  }
+                  params.abortSignal?.throwIfAborted();
+                  emittedToolCalls.add(validatedCall.toolCallId);
+                  hasToolCall = true;
+                  controller.enqueue(validatedCall);
+                  return;
+                }
+                if (chunk.type === 'finish' && !hasToolCall && text.trim() && chunk.finishReason.unified === 'stop') {
+                  const resumed = { ...params, prompt: [...params.prompt, { role: 'assistant' as const, content: [{ type: 'text' as const, text }] }] };
+                  const nextDecision = await decide(resumed, true);
+                  const next = await selectedCall(resumed, nextDecision);
+                  if (next) {
+                    controller.enqueue(next);
+                    controller.enqueue({ ...chunk, finishReason: { unified: 'tool-calls', raw: undefined } });
+                    return;
+                  }
+                  // One bounded content request can materialize the tool chosen after a plan.
+                  // Plain escalation/failure keeps the existing answer instead of regenerating it.
+                  if (canContinue && constrain(resumed, nextDecision).tool) {
+                    const continuation = await generate(resumed, nextDecision, false);
+                    const reader = continuation.stream.getReader();
+                    try {
+                      while (true) {
+                        const { value, done } = await reader.read();
+                        if (done) break;
+                        params.abortSignal?.throwIfAborted();
+                        if (value.type === 'stream-start') continue;
+                        controller.enqueue(value.type === 'finish' ? { ...value, usage: combinedUsage(chunk.usage, value.usage) } : value);
+                      }
+                    } finally {
+                      reader.releaseLock();
+                    }
+                    return;
+                  }
+                }
+                controller.enqueue(
+                  contentPrefix && 'id' in chunk && (chunk.type.startsWith('text-') || chunk.type.startsWith('reasoning-'))
+                    ? { ...chunk, id: `${contentPrefix}${chunk.id}` }
+                    : chunk,
+                );
+              },
+            }),
+          ),
+        };
+      };
+      return generate(params, decision, true);
+    },
+  };
+
+  if (typeof options.model === 'string') throw new Error('Cognitive execution requires the configured, resolved language model.');
+  if (options.model.specificationVersion === 'v3') return wrapLanguageModel({ model: options.model, middleware });
+  const model = options.model;
+  return wrapProvider({
+    provider: {
+      languageModel: () => model,
+      textEmbeddingModel: () => {
+        throw new Error('Embedding is not supported by the cognitive execution model.');
+      },
+      imageModel: () => {
+        throw new Error('Image generation is not supported by the cognitive execution model.');
+      },
+    },
+    languageModelMiddleware: middleware,
+  }).languageModel(model.modelId);
+}

@@ -310,7 +310,7 @@ describe('AcpStreamAdapter', () => {
 
       await drain(
         adapter.generateStream({
-          agent: createAgent(),
+          agent: createAgent({ decisionModelId: 'fake', decisionMode: 'shadow' }),
           history: [],
           userPrompt: 'inspect the file',
           permittedMcps: permittedMcps as any,

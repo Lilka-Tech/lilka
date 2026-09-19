@@ -16,6 +16,7 @@ Reusar `DecisionModelContract`, registry, candidate builder, validator/materiali
 - Orchestrator: timeout imposto pelo runtime, resultado válido e canonizado, refresh opcional de snapshot antes de materializar, retries limitados, capability fan-out/sequencial.
 - Coordinator: estado completo por etapa, tool routing e args fechados; exposição de routingAction e planos genéricos previamente descartados.
 - Ponte de execução no adapter de messages: usa prompt atualizado/params.tools como estado, ações sintéticas passam pelo SDK, `onProviderRequest` só em chamada real. Normalizar modelos via mecanismo SDK suportado ou suportar V2/V3 sem cast semântico.
+- Delegação em S1 First: handlers existentes de subagent/advisor são conectados como `execute` no ToolSet; resultados preliminares mantêm eventos e o resultado final volta ao histórico SDK. Nos outros modos a interceptação anterior permanece.
 - Config/UI: campo nullable preservado em DTO/entity/copy/portable/snapshot e migração idempotente; seletor de três strategies, modo anterior permanece.
 
 ## Alternatives rejected
@@ -38,3 +39,7 @@ Reusar `DecisionModelContract`, registry, candidate builder, validator/materiali
 ## Validation
 
 Bun bounded com fakes, SDK real com modelo fake, testes de schema/migration/portable/UI. Sem benchmark. Typecheck global, formatter/lint focado e lint global reportado. Verifier independente com mutantes em scratch.
+
+## Bounded continuation
+
+Quando S2 termina um plano e S1 escolhe uma tool que requer conteúdo aberto, a ponte permite uma continuação generativa na mesma etapa; o SDK continua sendo o único executor. Se o provider insiste em prosa em vez da tool solicitada, preserva o texto e conclui após duas chamadas generativas na etapa. Não há repetição ilimitada sem progresso.

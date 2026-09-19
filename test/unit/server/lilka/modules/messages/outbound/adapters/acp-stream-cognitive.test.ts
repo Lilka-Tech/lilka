@@ -14,6 +14,7 @@ import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -287,5 +288,47 @@ describe('AcpStreamAdapter + cognitive runtime shadow mode (T30)', () => {
     expect(events).toHaveLength(0);
     expect(result.finishReason).toBe('stop');
     expect(received.some((message) => message.method === 'session/prompt')).toBe(true);
+  });
+});
+
+describe('ACP execution strategy compatibility (CRP-01/19)', () => {
+  it('reports the external-loop fallback while preserving the ACP result', async () => {
+    const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const { coordinator } = createRealCoordinator();
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process), cognitiveCoordinator: coordinator });
+    const agent = createAgent({
+      decisionMode: DecisionMode.AUTHORITY,
+      decisionModelId: 'dm-1',
+      executionStrategy: ExecutionStrategy.SYSTEM_1_FIRST,
+      decisionPolicy: { enabledDomains: ['tool_routing'] },
+    });
+    let snapshot: any;
+    const { result } = await drain(
+      adapter.generateStream({
+        agent,
+        history: [],
+        userPrompt: 'hi',
+        onContextReady: (value) => {
+          snapshot = value;
+        },
+      }),
+    );
+    expect(result.finishReason).toBe('stop');
+    expect(received.some((message) => message.method === 'session/prompt')).toBe(true);
+    expect(snapshot.requestMetadata.executionStrategy).toEqual({
+      requested: 'system_1_first',
+      effective: 'system_2_first',
+      fallbackReason: 'transport_owns_loop',
+    });
+  });
+
+  it('disables every System 1 request for System 2 Only despite a configured backend', async () => {
+    const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
+    const { coordinator, events } = createRealCoordinator();
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process), cognitiveCoordinator: coordinator });
+    const agent = createAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1', executionStrategy: ExecutionStrategy.SYSTEM_2_ONLY });
+    const { result } = await drain(adapter.generateStream({ agent, history: [], userPrompt: 'hi', traceId: 'disabled' }));
+    expect(events).toEqual([]);
+    expect(result.finishReason).toBe('stop');
   });
 });
