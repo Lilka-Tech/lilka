@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableConfigurationStore } from './portable-configuration-store.service';
 
@@ -54,6 +55,12 @@ export class PortableConfigurationProjectionService {
 
     for (const agent of snapshot.harness.agents) {
       const toolRefs = agent.toolPermissionRefs.filter((ref) => ref.startsWith('tool:'));
+      const decisionRefs = new Set(
+        portableCognitiveEngines(agent.cognitivePolicy)
+          .filter((engine) => engine.kind === 'decision')
+          .map((engine) => engine.ref),
+      );
+      const decisionRequirements = snapshot.harness.decisionModels?.filter((item) => decisionRefs.has(item.ref));
       await this.store.writeAgent(root, {
         metadata: { id: stableId(agent.ref), name: agent.name, description: agent.description, 'lilka-schema': 2, enabled: true },
         systemPrompt: agent.systemPrompt ?? '',
@@ -79,6 +86,8 @@ export class PortableConfigurationProjectionService {
           decisionModelRef: agent.decisionModelRef ?? null,
           decisionMode: agent.decisionMode,
           decisionPolicy: agent.decisionPolicy ?? null,
+          ...(agent.cognitivePolicy !== undefined ? { cognitivePolicy: agent.cognitivePolicy } : {}),
+          ...(decisionRequirements?.length ? { decisionRequirements } : {}),
         },
       });
     }

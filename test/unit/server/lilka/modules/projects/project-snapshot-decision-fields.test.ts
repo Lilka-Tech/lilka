@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
+import { PortableManifestSchema } from '@/server/lilka/harness/portable/portable-manifest.schema';
+import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
+import { PortableConfigurationImportService } from '@/server/lilka/harness/portable-resources/portable-configuration-import.service';
+import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
+import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
+import { PortableConfigurationStore } from '@/server/lilka/harness/portable-resources/portable-configuration-store.service';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
+import { ApplyProjectSnapshotInputSchema, ReconcileHarnessInputSchema } from '@/server/lilka/projects/inbound/dtos/project.dto';
+import { ProjectRouter } from '@/server/lilka/projects/inbound/routers/project.router';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
@@ -340,4 +352,247 @@ it('rejects an unknown strategy in a project snapshot before import (CRP-17)', a
   const snapshot = await createBuildUseCase().execute(projectId);
   snapshot.harness.agents[0].executionStrategy = 'invented';
   expect(ProjectSnapshotSchema.safeParse(snapshot).success).toBe(false);
+});
+
+// CRU-08: the explicit policy uses portable identities per configured engine, not backend kind.
+const secondDecisionId = '00000000-0000-4000-8000-000000000004';
+const targetDecisionId = '00000000-0000-4000-8000-000000000005';
+const secondTargetDecisionId = '00000000-0000-4000-8000-000000000006';
+
+function cognitiveSource() {
+  const cognitivePolicy = {
+    version: 1,
+    controller: 'closed',
+    routes: {
+      tool_selection: {
+        engines: [
+          { kind: 'decision', id: fakeDecisionModelId },
+          { kind: 'decision', id: secondDecisionId },
+        ],
+        fallbackOn: ['error'],
+      },
+    },
+    deniedEngines: [],
+    memory: {},
+    knowledge: {},
+    children: {},
+  };
+  const source = createBuildUseCase({ cognitivePolicy });
+  source.decisionModels = {
+    find: async () => [
+      { id: fakeDecisionModelId, name: 'Primary', backendKind: 'fake', externalModelId: 'same-external', config: { apiKey: 'NEVER_EXPORT_CONFIG' } },
+      { id: secondDecisionId, name: 'Fallback', backendKind: 'fake', externalModelId: 'same-external', config: { apiKey: 'NEVER_EXPORT_CONFIG' } },
+    ],
+  };
+  return source;
+}
+
+it('exports two same-backend policy engines with distinct portable references and no backend configuration (CRU-08)', async () => {
+  const snapshot = await cognitiveSource().execute(projectId);
+  expect(snapshot.harness.decisionModels).toEqual([
+    { ref: `decision-model:${fakeDecisionModelId}`, name: 'Primary', backendKind: 'fake', externalModelId: 'same-external' },
+    { ref: `decision-model:${secondDecisionId}`, name: 'Fallback', backendKind: 'fake', externalModelId: 'same-external' },
+  ]);
+  expect(snapshot.harness.agents[0].cognitivePolicy.routes.tool_selection.engines).toEqual([
+    { kind: 'decision', id: fakeDecisionModelId, ref: `decision-model:${fakeDecisionModelId}` },
+    { kind: 'decision', id: secondDecisionId, ref: `decision-model:${secondDecisionId}` },
+  ]);
+  expect(JSON.stringify(snapshot)).not.toContain('NEVER_EXPORT_CONFIG');
+  expect(JSON.stringify(snapshot.harness.decisionModels)).not.toContain('config');
+});
+
+it('remaps both same-backend policy engines explicitly and strips transport metadata (CRU-08)', async () => {
+  const snapshot = await cognitiveSource().execute(projectId);
+  const { useCase, created } = createApplyUseCase({
+    localDecisionModels: [
+      { id: targetDecisionId, backendKind: 'fake' },
+      { id: secondTargetDecisionId, backendKind: 'fake' },
+    ],
+  });
+  await useCase.execute(projectId, snapshot, {
+    decisionBindings: { [`decision-model:${fakeDecisionModelId}`]: targetDecisionId, [`decision-model:${secondDecisionId}`]: secondTargetDecisionId },
+  });
+  const policy = created[0].cognitivePolicy as any;
+  expect(policy.routes.tool_selection.engines).toEqual([
+    { kind: 'decision', id: targetDecisionId },
+    { kind: 'decision', id: secondTargetDecisionId },
+  ]);
+  expect(policy.routes.tool_selection.fallbackOn).toEqual(['error']);
+  expect(JSON.stringify(policy)).not.toContain(fakeDecisionModelId);
+  expect(JSON.stringify(policy)).not.toContain(secondDecisionId);
+  expect(policy.version).toBe(1);
+});
+
+it('never resolves a missing policy engine by backend kind, and rejects collapsed explicit bindings before writes (CRU-05/08)', async () => {
+  const snapshot = await cognitiveSource().execute(projectId);
+  const { useCase, created } = createApplyUseCase({ localDecisionModels: [{ id: targetDecisionId, backendKind: 'fake' }] });
+  let writes = 0;
+  useCase.projects.update = async () => {
+    writes++;
+  };
+  await expect(useCase.execute(projectId, snapshot)).rejects.toThrow('requires a local binding');
+  await expect(
+    useCase.execute(projectId, snapshot, {
+      decisionBindings: { [`decision-model:${fakeDecisionModelId}`]: targetDecisionId, [`decision-model:${secondDecisionId}`]: targetDecisionId },
+    }),
+  ).rejects.toThrow('cannot share a local binding');
+  expect(writes).toBe(0);
+  expect(created).toEqual([]);
+});
+
+it('rejects unavailable cognitive engines on export and missing policy requirements on import (CRU-05/08)', async () => {
+  const builder = cognitiveSource();
+  const snapshot = await builder.execute(projectId);
+  builder.decisionModels.find = async () => [];
+  await expect(builder.execute(projectId)).rejects.toThrow('unavailable for export');
+  delete snapshot.harness.decisionModels;
+  const { useCase, created } = createApplyUseCase();
+  await expect(useCase.execute(projectId, snapshot)).rejects.toThrow('cognitive decision engine ref is missing');
+  expect(created).toEqual([]);
+});
+
+it('accepts exact existing decision UUIDs while preserving absent/null legacy policy (CRU-01/08)', async () => {
+  const snapshot = await cognitiveSource().execute(projectId);
+  const { useCase, created } = createApplyUseCase({
+    localDecisionModels: [
+      { id: fakeDecisionModelId, backendKind: 'fake' },
+      { id: secondDecisionId, backendKind: 'fake' },
+    ],
+  });
+  await useCase.execute(projectId, snapshot);
+  expect((created[0].cognitivePolicy as any).routes.tool_selection.engines.map((engine: any) => engine.id)).toEqual([fakeDecisionModelId, secondDecisionId]);
+  for (const policy of [undefined, null]) {
+    const legacy = await createBuildUseCase({ cognitivePolicy: policy }).execute(projectId);
+    expect(legacy.harness.agents[0].cognitivePolicy).toBe(policy);
+    const target = createApplyUseCase();
+    await target.useCase.execute(projectId, legacy);
+    expect(target.created[0].cognitivePolicy).toBeNull();
+  }
+});
+
+it('exports models and ACPs used only in policy routes and denied lists, without authentication material (CRU-08)', async () => {
+  const modelId = '00000000-0000-4000-8000-000000000011';
+  const acpId = '00000000-0000-4000-8000-000000000012';
+  const deniedModelId = '00000000-0000-4000-8000-000000000013';
+  const builder = createBuildUseCase({
+    cognitivePolicy: {
+      version: 1,
+      controller: 'generative',
+      routes: {
+        generation: {
+          engines: [
+            { kind: 'model', id: modelId },
+            { kind: 'acp', id: acpId },
+          ],
+        },
+      },
+      deniedEngines: [{ kind: 'model', id: deniedModelId }],
+      memory: {},
+      knowledge: {},
+      children: {},
+    },
+  });
+  const provider = { id: '00000000-0000-4000-8000-000000000014', name: 'Local', baseUrl: 'http://localhost:1234', apiKey: 'NEVER_EXPORT_KEY' };
+  builder.modelsRepository = {
+    findByIds: async (ids: string[]) => ids.map((id) => ({ id, name: id, provider, supportsTools: true, supportsStreaming: true })),
+  };
+  builder.providersRepository = { findById: async () => provider };
+  builder.cognitiveAcpProviders = {
+    findOneBy: async () => ({ id: acpId, name: 'ACP', command: 'NEVER_EXPORT_COMMAND', envData: { secret: 'NEVER_EXPORT_ENV' } }),
+  };
+  const snapshot = await builder.execute(projectId);
+  expect(snapshot.harness.models.map((model: any) => model.ref)).toEqual([`model:${modelId}`, `model:${deniedModelId}`]);
+  expect(snapshot.harness.acpProviders).toEqual([{ ref: `acp-provider:${acpId}`, name: 'ACP' }]);
+  expect(snapshot.harness.agents[0].cognitivePolicy.deniedEngines).toEqual([{ kind: 'model', id: deniedModelId, ref: `model:${deniedModelId}` }]);
+  expect(JSON.stringify(snapshot)).not.toContain('NEVER_EXPORT');
+});
+
+it('applies explicit policy engine bindings through the project API contract and router (CRU-08/25)', async () => {
+  const snapshot = await cognitiveSource().execute(projectId);
+  const decisionBindings = { [`decision-model:${fakeDecisionModelId}`]: targetDecisionId, [`decision-model:${secondDecisionId}`]: secondTargetDecisionId };
+  const data = ApplyProjectSnapshotInputSchema.parse(JSON.parse(JSON.stringify({ projectId, snapshot, decisionBindings })));
+  const target = createApplyUseCase({
+    localDecisionModels: [
+      { id: targetDecisionId, backendKind: 'fake' },
+      { id: secondTargetDecisionId, backendKind: 'fake' },
+    ],
+  });
+  await ProjectRouter.prototype.applyProjectSnapshot.call(
+    { logger, applyProjectSnapshotUseCase: target.useCase, toProjectDetail: (project: unknown) => project } as any,
+    data,
+  );
+  expect((target.created[0].cognitivePolicy as any).routes.tool_selection.engines.map((engine: any) => engine.id)).toEqual([
+    targetDecisionId,
+    secondTargetDecisionId,
+  ]);
+  expect(ReconcileHarnessInputSchema.parse({ projectId, decisionBindings }).decisionBindings).toEqual(decisionBindings);
+  expect(ApplyProjectSnapshotInputSchema.safeParse({ projectId, snapshot, decisionBindings: { 'decision-model:fake': targetDecisionId } }).success).toBe(false);
+  expect(ReconcileHarnessInputSchema.safeParse({ projectId, decisionBindings: { [`decision-model:${fakeDecisionModelId}`]: 'missing' } }).success).toBe(false);
+});
+
+it('describes missing decision bindings explicitly and recognizes only exact local identities (CRU-05/08)', async () => {
+  const snapshot = await cognitiveSource().execute(projectId);
+  const target = createApplyUseCase({
+    localDecisionModels: [
+      { id: fakeDecisionModelId, backendKind: 'fake' },
+      { id: targetDecisionId, backendKind: 'fake' },
+    ],
+  });
+  const descriptions = await target.useCase.describeDecisionBindings(projectId, snapshot.harness.decisionModels);
+  expect(descriptions.map((item: any) => item.localId)).toEqual([fakeDecisionModelId, null]);
+});
+
+it('imports standalone portable Agents into a fresh project, preserving two shared distinct decision engines (CRU-08)', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-policy-standalone-'));
+  try {
+    const snapshot = await cognitiveSource().execute(projectId);
+    snapshot.harness.agents.push({ ...structuredClone(snapshot.harness.agents[0]), ref: 'agent:second', name: 'Second agent' });
+    const fs = new PortableFilesystem();
+    const store = new PortableConfigurationStore(fs);
+    const projection = new PortableConfigurationProjectionService(store);
+    const imports = new PortableConfigurationImportService(fs);
+    const reconciliation = new PortableConfigurationReconciliationService(imports, projection, new PortableManifestStore(fs), fs);
+    await projection.project(root, snapshot);
+    const files = await imports.inspect(root);
+    const agents = files.filter((value) => value.kind === 'agent');
+    expect(agents).toHaveLength(2);
+    for (const agent of agents) expect(agent.document.config.decisionRequirements).toEqual(snapshot.harness.decisionModels);
+    expect(JSON.stringify(agents)).not.toContain('NEVER_EXPORT_CONFIG');
+    const manifest = PortableManifestSchema.parse({
+      schemaVersion: 1,
+      project: { id: projectId },
+      migration: { source: null, sourceVersion: null, migratedAt: null, backupPath: null, incomplete: false },
+      checkpoint: { reconciledAt: null, revision: 0 },
+    });
+    const imported = await reconciliation.reconcile(root, ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT), manifest);
+    expect(imported.conflicts).toEqual([]);
+    expect(await reconciliation.inspectDecisionRequirements(root)).toEqual(snapshot.harness.decisionModels);
+    expect(imported.snapshot.harness.decisionModels).toEqual(snapshot.harness.decisionModels);
+    const target = createApplyUseCase({
+      localDecisionModels: [
+        { id: targetDecisionId, backendKind: 'fake' },
+        { id: secondTargetDecisionId, backendKind: 'fake' },
+      ],
+    });
+    await target.useCase.execute(projectId, imported.snapshot, {
+      decisionBindings: { [`decision-model:${fakeDecisionModelId}`]: targetDecisionId, [`decision-model:${secondDecisionId}`]: secondTargetDecisionId },
+    });
+    expect(target.created).toHaveLength(2);
+    for (const agent of target.created)
+      expect((agent.cognitivePolicy as any).routes.tool_selection.engines.map((engine: any) => engine.id)).toEqual([targetDecisionId, secondTargetDecisionId]);
+    const second = await store.readAgent(root, 'second');
+    const requirements = structuredClone(second.config.decisionRequirements!);
+    requirements[0].externalModelId = 'conflicting-source';
+    await store.writeAgent(root, { ...second, config: { ...second.config, decisionRequirements: requirements } });
+    await expect(reconciliation.reconcile(root, ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT), manifest)).rejects.toThrow(
+      'Conflicting cognitive decision requirement',
+    );
+    await store.writeAgent(root, {
+      ...second,
+      config: { ...second.config, decisionRequirements: [{ ...requirements[0], config: { token: 'secret' } } as any] },
+    });
+    await expect(store.readAgent(root, 'second')).rejects.toThrow();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

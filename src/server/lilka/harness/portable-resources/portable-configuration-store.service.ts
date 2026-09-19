@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import { type PortableInvestigativeMemory, PortableInvestigativeMemoryCodec } from './portable-investigative-memory.codec';
 import { parsePortableMarkdown, serializePortableMarkdown } from './portable-markdown';
@@ -13,7 +14,10 @@ import {
 } from './portable-resource.codecs';
 import { PortableResourcePaths } from './portable-resource.paths';
 
-export type PortableSkillPackage = { id: string; files: Array<{ path: string; content: string }> };
+export type PortableSkillPackage = {
+  id: string;
+  files: Array<{ path: string; content: string }>;
+};
 const GuideTypeMetadataSchema = z.object({ slug: z.string(), name: z.string(), 'lilka-schema': z.literal(1) }).strict();
 
 @Injectable()
@@ -45,7 +49,11 @@ export class PortableConfigurationStore {
     const directory = `skills/${this.segment(id)}`;
     const files = await this.filesystem.list(root, directory);
     const output: PortableSkillPackage = { id: this.segment(id), files: [] };
-    for (const path of files) output.files.push({ path: path.slice(directory.length + 1), content: await this.filesystem.readText(root, path) });
+    for (const path of files)
+      output.files.push({
+        path: path.slice(directory.length + 1),
+        content: await this.filesystem.readText(root, path),
+      });
     if (!output.files.some((file) => file.path.toLocaleLowerCase() === 'skill.md')) throw new Error('Portable Skill requires skill.md');
     return output;
   }
@@ -69,7 +77,11 @@ export class PortableConfigurationStore {
   async readGuideType(root: string, slug: string): Promise<{ slug: string; displayName: string; description: string }> {
     const document = parsePortableMarkdown(await this.filesystem.readText(root, PortableResourcePaths.guideType(slug)), GuideTypeMetadataSchema);
     if (document.attributes.slug !== slug) throw new Error(`Guide type slug does not match its directory: ${slug}`);
-    return { slug, displayName: document.attributes.name, description: document.body };
+    return {
+      slug,
+      displayName: document.attributes.name,
+      description: document.body,
+    };
   }
 
   async readGuide(root: string, typeSlug: string, id: string): Promise<PortableGuideDocument> {
@@ -104,6 +116,7 @@ export class PortableConfigurationStore {
             ...document.config.skillRefs,
             ...document.config.mcpRefs,
             ...document.config.toolRefs,
+            ...portableCognitiveEngines(document.config.cognitivePolicy).map((engine) => engine.ref),
           ]
         : document.config.steps.flatMap((step) => [step.agentRef, step.subAgencyRef].filter((value): value is string => Boolean(value)));
     return [...new Set(refs.filter((ref) => !installed.has(ref)))].sort();

@@ -209,3 +209,56 @@ it('projects ACP requirements as inert metadata and reopens their stable referen
     await rm(f.root, { recursive: true, force: true });
   }
 });
+
+it('writes and reopens distinct cognitive decision requirements and policy as inert Git Harness documents (CRU-08)', async () => {
+  const f = await fixture();
+  try {
+    const first = '00000000-0000-4000-8000-000000000091';
+    const second = '00000000-0000-4000-8000-000000000092';
+    f.snapshot.harness.decisionModels = [first, second].map((id) => ({
+      ref: `decision-model:${id}`,
+      name: id,
+      backendKind: 'fake',
+      externalModelId: 'same-backend',
+    }));
+    f.snapshot.harness.agents = ProjectSnapshotSchema.parse({
+      ...f.snapshot,
+      harness: {
+        ...f.snapshot.harness,
+        agents: [
+          {
+            ref: 'agent:router',
+            name: 'Router',
+            cognitivePolicy: {
+              version: 1,
+              controller: 'closed',
+              routes: {
+                tool_selection: {
+                  engines: [first, second].map((id) => ({ kind: 'decision', id, ref: `decision-model:${id}` })),
+                  fallbackOn: ['error'],
+                },
+              },
+            },
+          },
+        ],
+      },
+    }).harness.agents;
+    await f.migration.migrateV4(f.root, f.snapshot);
+    const files = await f.fs.listResourceFiles(f.root);
+    const decisions = files.filter((path) => path.startsWith('resources/decision-models/'));
+    expect(decisions).toHaveLength(2);
+    const docs = await Promise.all(
+      files
+        .filter((path) => path.startsWith('resources/agents/') || path.startsWith('resources/decision-models/'))
+        .map(async (path) => ({ type: path.startsWith('resources/agents/') ? 'agent' : 'decision-model', value: await f.fs.readResource(f.root, path) })),
+    );
+    const reopened = ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT);
+    (f.reconcile as any).projectDocuments(reopened, docs);
+    expect(reopened.harness.decisionModels).toEqual(f.snapshot.harness.decisionModels);
+    expect(reopened.harness.agents[0].cognitivePolicy).toEqual(f.snapshot.harness.agents[0].cognitivePolicy);
+    expect((await f.fs.readManifest(f.root)).resources['decision-model']).toHaveLength(2);
+    expect(JSON.stringify(docs)).not.toContain('config');
+  } finally {
+    await rm(f.root, { recursive: true, force: true });
+  }
+});

@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
@@ -39,6 +40,26 @@ export class PortableConfigurationReconciliationService {
     private readonly manifests: PortableManifestStore,
     private readonly filesystem: PortableFilesystem,
   ) {}
+
+  async inspectDecisionRequirements(root: string): Promise<NonNullable<ProjectSnapshot['harness']['decisionModels']>> {
+    const requirements = new Map<string, NonNullable<ProjectSnapshot['harness']['decisionModels']>[number]>();
+    for (const document of await this.imports.inspect(root)) {
+      if (document.kind !== 'agent') continue;
+      const refs = new Set(
+        portableCognitiveEngines(document.document.config.cognitivePolicy)
+          .filter((engine) => engine.kind === 'decision')
+          .map((engine) => engine.ref),
+      );
+      for (const requirement of document.document.config.decisionRequirements ?? []) {
+        if (!refs.has(requirement.ref)) continue;
+        const existing = requirements.get(requirement.ref);
+        if (existing && (existing.backendKind !== requirement.backendKind || existing.externalModelId !== requirement.externalModelId))
+          throw new Error(`Conflicting cognitive decision requirement: ${requirement.ref}`);
+        requirements.set(requirement.ref, requirement);
+      }
+    }
+    return [...requirements.values()];
+  }
 
   async previewSnapshot(snapshot: ProjectSnapshot): Promise<
     Array<{
@@ -287,6 +308,21 @@ export class PortableConfigurationReconciliationService {
     } else if (value.kind === 'agent') {
       const current = next.harness.agents.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
       const config = value.document.config;
+      if (config.decisionRequirements?.length) {
+        const requirements = new Map((next.harness.decisionModels ?? []).map((item) => [item.ref, item]));
+        const decisionRefs = new Set(
+          portableCognitiveEngines(config.cognitivePolicy)
+            .filter((engine) => engine.kind === 'decision')
+            .map((engine) => engine.ref),
+        );
+        for (const incoming of config.decisionRequirements.filter((requirement) => decisionRefs.has(requirement.ref))) {
+          const existing = requirements.get(incoming.ref);
+          if (existing && (existing.backendKind !== incoming.backendKind || existing.externalModelId !== incoming.externalModelId))
+            throw new Error(`Conflicting cognitive decision requirement: ${incoming.ref}`);
+          requirements.set(incoming.ref, incoming);
+        }
+        next.harness.decisionModels = [...requirements.values()];
+      }
       const replacement = {
         ref: ref('agent', value.id),
         name: value.document.metadata.name,
@@ -308,12 +344,15 @@ export class PortableConfigurationReconciliationService {
         decisionModelRef: config.decisionModelRef,
         decisionMode: config.decisionMode,
         decisionPolicy: config.decisionPolicy,
+        ...(config.cognitivePolicy !== undefined ? { cognitivePolicy: config.cognitivePolicy } : {}),
         toolPermissionRefs: config.toolRefs,
         mcpRefs: config.mcpRefs,
         skillRefs: config.skillRefs,
       };
-      if (current) Object.assign(current, replacement);
-      else next.harness.agents.push(replacement as never);
+      if (current) {
+        Object.assign(current, replacement);
+        if (config.cognitivePolicy === undefined) delete current.cognitivePolicy;
+      } else next.harness.agents.push(replacement as never);
     } else if (value.kind === 'agency') {
       const current = next.harness.agencies.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
       const config = value.document.config;

@@ -17,10 +17,16 @@ import {
   type HarnessReconciliationResult,
   type HarnessResourceType,
 } from '@/server/shared/schemas/harness-git.schema';
-import { AcpProviderRequirementSchema, type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
+import {
+  AcpProviderRequirementSchema,
+  DecisionModelRequirementSchema,
+  type ProjectSnapshot,
+  snapshotExecutionBackendRef,
+} from '@/server/shared/schemas/project-snapshot.schema';
 
 const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
   'acp-providers': 'acp-provider',
+  'decision-models': 'decision-model',
   providers: 'provider',
   models: 'model',
   agents: 'agent',
@@ -82,8 +88,17 @@ export class HarnessReconciliationService {
             });
         }
     }
-    if (!requirements.size) return analysis.result;
-    return { ...analysis.result, acpBindings: await this.applySnapshot.describeAcpBindings(projectId, [...requirements.values()]) };
+    const decisionRequirements = analysis.documents
+      .filter((item) => item.type === 'decision-model')
+      .flatMap((item) => {
+        const parsed = DecisionModelRequirementSchema.safeParse(item.value);
+        return parsed.success ? [parsed.data] : [];
+      });
+    return {
+      ...analysis.result,
+      ...(requirements.size ? { acpBindings: await this.applySnapshot.describeAcpBindings(projectId, [...requirements.values()]) } : {}),
+      ...(decisionRequirements.length ? { decisionBindings: await this.applySnapshot.describeDecisionBindings(projectId, decisionRequirements) } : {}),
+    };
   }
 
   async reviewOrigin(harnessRoot: string, projectId: string) {
@@ -141,7 +156,12 @@ export class HarnessReconciliationService {
     );
   }
 
-  async apply(projectId: string, harnessRoot: string, acpBindings?: Record<string, string>): Promise<HarnessReconciliationResult> {
+  async apply(
+    projectId: string,
+    harnessRoot: string,
+    acpBindings?: Record<string, string>,
+    decisionBindings?: Record<string, string>,
+  ): Promise<HarnessReconciliationResult> {
     const analysis = await this.analyze(harnessRoot, projectId);
     if (analysis.result.conflicts.length || analysis.result.rejected.length) return analysis.result;
     const approved = analysis.documents.filter((item) => item.approved);
@@ -165,6 +185,7 @@ export class HarnessReconciliationService {
       await this.applySnapshot.execute(projectId, snapshot, {
         reviewedHarness: true,
         ...(acpBindings ? { acpBindings } : {}),
+        ...(decisionBindings ? { decisionBindings } : {}),
       });
       await this.persistStates(projectId, approved, 'applied', null);
     } catch (error) {
@@ -328,6 +349,7 @@ export class HarnessReconciliationService {
     if (grouped.has('provider')) snapshot.harness.providers = merge(snapshot.harness.providers, grouped.get('provider')!);
     if (grouped.has('model')) snapshot.harness.models = merge(snapshot.harness.models, grouped.get('model')!);
     if (grouped.has('acp-provider')) snapshot.harness.acpProviders = merge(snapshot.harness.acpProviders ?? [], grouped.get('acp-provider')!);
+    if (grouped.has('decision-model')) snapshot.harness.decisionModels = merge(snapshot.harness.decisionModels ?? [], grouped.get('decision-model')!);
     if (grouped.has('agent')) snapshot.harness.agents = merge(snapshot.harness.agents, grouped.get('agent')!);
     if (grouped.has('agency')) snapshot.harness.agencies = merge(snapshot.harness.agencies, grouped.get('agency')!);
     if (grouped.has('skill')) snapshot.harness.skills = merge(snapshot.harness.skills, grouped.get('skill')!);

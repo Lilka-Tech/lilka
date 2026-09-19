@@ -14,6 +14,7 @@ import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emoji';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
+import { PortableCognitivePolicySchema } from '@/server/shared/portable/cognitive-policy.schema';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import {
@@ -147,6 +148,18 @@ export const AcpProviderRequirementSchema = z
       .string()
       .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
       .optional(),
+  })
+  .strict();
+
+export const DecisionModelRequirementSchema = z
+  .object({
+    ref: RefSchema.refine(
+      (ref) => ref.startsWith('decision-model:') && z.uuid().safeParse(ref.slice('decision-model:'.length)).success,
+      'Invalid decision model requirement ref',
+    ),
+    name: z.string().min(1).max(200),
+    backendKind: z.string().min(1).max(100),
+    externalModelId: z.string().min(1).max(500),
   })
   .strict();
 
@@ -303,6 +316,7 @@ export const AgentSnapshotSchema = z.preprocess(
       decisionModelRef: RefSchema.nullable().optional().default(null),
       decisionMode: z.enum(DecisionMode).optional().default(DecisionMode.NONE),
       decisionPolicy: BoundedUnknownObjectSchema.nullable().optional().default(null),
+      cognitivePolicy: PortableCognitivePolicySchema.nullable().optional(),
     })
     .strict(),
 );
@@ -666,6 +680,11 @@ const HarnessV5Schema = HarnessV4Schema.extend({
     .array(AcpProviderRequirementSchema)
     .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
     .refine((items) => new Set(items.map((item) => item.ref)).size === items.length, 'Duplicate ACP requirement ref')
+    .optional(),
+  decisionModels: z
+    .array(DecisionModelRequirementSchema)
+    .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
+    .refine((items) => new Set(items.map((item) => item.ref)).size === items.length, 'Duplicate decision model requirement ref')
     .optional(),
   plugins: z.array(PluginRequirementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import {
   PortableAgencyCodec,
@@ -86,6 +87,7 @@ export class PortableConfigurationImportService {
         ...document.config.mcpRefs,
         ...document.config.toolRefs,
         ...(document.config.decisionModelRef ? [document.config.decisionModelRef] : []),
+        ...portableCognitiveEngines(document.config.cognitivePolicy).map((engine) => engine.ref),
       ];
       add({
         kind: 'agent',

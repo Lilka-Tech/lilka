@@ -13,6 +13,7 @@ import { HarnessEventJournal } from './harness-event-journal.service';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 
 const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; values: (snapshot: ProjectSnapshot) => Array<Record<string, unknown>> }> = [
+  { type: 'decision-model', directory: 'decision-models', values: (snapshot) => snapshot.harness.decisionModels ?? [] },
   { type: 'acp-provider', directory: 'acp-providers', values: (snapshot) => snapshot.harness.acpProviders ?? [] },
   { type: 'provider', directory: 'providers', values: (snapshot) => snapshot.harness.providers },
   { type: 'model', directory: 'models', values: (snapshot) => snapshot.harness.models },

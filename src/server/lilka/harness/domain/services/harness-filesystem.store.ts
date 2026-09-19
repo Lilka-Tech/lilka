@@ -10,6 +10,7 @@ export const HARNESS_RESOURCE_DIRECTORIES = [
   'providers',
   'models',
   'acp-providers',
+  'decision-models',
   'agents',
   'agencies',
   'skills',

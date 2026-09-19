@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { DecisionModelRequirementSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { PortableCognitivePolicySchema } from './cognitive-policy.schema';
 
 export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected a lowercase kebab-case slug');
 export const PortableIdSchema = z.string().trim().min(1).max(200);
@@ -56,6 +58,12 @@ export const PortableAgentConfigSchema = z
     decisionModelRef: ReferenceSchema.nullable().default(null),
     decisionMode: z.string().min(1).default('none'),
     decisionPolicy: JsonValueSchema.nullable().default(null),
+    cognitivePolicy: PortableCognitivePolicySchema.nullable().optional(),
+    decisionRequirements: z
+      .array(DecisionModelRequirementSchema)
+      .max(10000)
+      .refine((requirements) => new Set(requirements.map((item) => item.ref)).size === requirements.length, 'Duplicate portable cognitive decision requirement')
+      .optional(),
   })
   .strict();
 

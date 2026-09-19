@@ -579,11 +579,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T27
 **Requirement**: CRU-08
 **Done when**:
-- [ ] Snapshot/portable export-import preserve distinct refs, reject unresolved refs and protect referenced model deletion.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Snapshot/portable export-import preserve distinct refs, reject unresolved refs and protect referenced model deletion.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Snapshot, portable JSON and harness Git preserve typed distinct engine references. Decision-engine remapping requires explicit bindings rather than matching a provider/backend label. Missing refs are rejected with actionable requirements; the Client exposes and retains per-project bindings through polling and API errors. Referenced models cannot be deleted. Final API/portable/DOM gate: 179 tests / 577 assertions across 26 files; no credential is exported and null legacy configurations preserve their original fields.
 
 ### T29: Run real cognitive scenarios
 

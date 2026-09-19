@@ -71,8 +71,8 @@ export class HarnessRouter {
   }
 
   @Mutation({ input: ReconcileHarnessInputSchema, output: HarnessReconciliationResultSchema })
-  reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string> }) {
-    return this.harness.reconcile(input.projectId, input.acpBindings);
+  reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string>; decisionBindings?: Record<string, string> }) {
+    return this.harness.reconcile(input.projectId, input.acpBindings, input.decisionBindings);
   }
 
   @Mutation({ input: DecideHarnessTrustInputSchema, output: HarnessStatusResponseSchema })

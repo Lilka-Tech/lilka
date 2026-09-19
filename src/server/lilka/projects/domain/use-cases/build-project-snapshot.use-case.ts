@@ -2,6 +2,7 @@ import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { In, type Repository } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
@@ -36,6 +37,7 @@ import {
   redactProjectSnapshotText,
   sanitizeHarnessPortableValue,
 } from '@/server/shared/helpers/project-snapshot-security.helper';
+import { cognitivePolicyEngines, serializeCognitivePolicy } from '@/server/shared/portable/cognitive-policy.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
@@ -88,6 +90,7 @@ export class BuildProjectSnapshotUseCase {
     @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
     @Optional() private readonly guides?: GuideService,
     @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
+    @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
   ) {}
 
   async execute(projectId: string): Promise<ProjectSnapshot> {
@@ -100,14 +103,21 @@ export class BuildProjectSnapshotUseCase {
     const linkedAgents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
     // Behavior-owned agents (marker set) travel inside harness.behaviors, never as generic agents.
     const agents = linkedAgents.filter((agent) => !agent.behaviorKey);
+    const policyEngines = agents.flatMap((agent) => cognitivePolicyEngines(agent.cognitivePolicy));
     const acpRefs = new Map<string, string>();
     const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
     for (const agent of agents)
-      for (const entry of agent.executionSequence ?? []) {
+      for (const entry of [
+        ...(agent.executionSequence ?? []),
+        ...cognitivePolicyEngines(agent.cognitivePolicy)
+          .filter((engine) => engine.kind === 'acp')
+          .map((engine) => ({ type: 'acp' as const, id: engine.id })),
+      ]) {
         if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
         const provider =
           agent.resolvedExecutionSequence?.find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??
-          (agent.acpProvider?.id === entry.id ? agent.acpProvider : undefined);
+          (agent.acpProvider?.id === entry.id ? agent.acpProvider : undefined) ??
+          (await this.cognitiveAcpProviders?.findOneBy({ id: entry.id }));
         if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
         acpRefs.set(entry.id, ref);
@@ -117,6 +127,9 @@ export class BuildProjectSnapshotUseCase {
       agents.flatMap((agent) => [
         ...(agent.model?.id ? [agent.model.id] : []),
         ...(agent.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.id] : [])),
+        ...cognitivePolicyEngines(agent.cognitivePolicy)
+          .filter((engine) => engine.kind === 'model')
+          .map((engine) => engine.id),
       ]),
     );
     const models = this.modelsRepository ? await this.modelsRepository.findByIds(modelIds) : [];
@@ -157,13 +170,29 @@ export class BuildProjectSnapshotUseCase {
     const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
     const mcpRefs = await this.portableRefs(projectId, 'mcp', [...mcpsById.values()]);
     const skillRefs = await this.portableRefs(projectId, 'skill', [...skillsById.values()]);
-    // DecisionModelEntity (System 1 / cognitive runtime) is a global catalog row, not
-    // project-scoped, so it is not registered through HarnessRefResolverService like
-    // agents/models/etc. Represent it portably as `decision-model:<backendKind>` instead,
-    // which import resolves back to a local row by backendKind (see apply-project-snapshot).
-    const decisionModelIds = unique(agents.flatMap((agent) => (agent.decisionModelId ? [agent.decisionModelId] : [])));
+    // Preserve the historical backend-kind reference only for legacy decisionModelId.
+    // Explicit policies carry distinct stable catalog references and local import bindings.
+    const decisionModelIds = unique([
+      ...agents.flatMap((agent) => (agent.decisionModelId ? [agent.decisionModelId] : [])),
+      ...policyEngines.filter((engine) => engine.kind === 'decision').map((engine) => engine.id),
+    ]);
     const decisionModelsById = this.decisionModels && decisionModelIds.length ? await this.decisionModels.find({ where: { id: In(decisionModelIds) } }) : [];
     const decisionModelRefById = new Map(decisionModelsById.map((model) => [model.id, `decision-model:${model.backendKind}`]));
+    const cognitiveDecisionRefs = new Map<string, string>();
+    const decisionRequirements: Array<{ ref: string; name: string; backendKind: string; externalModelId: string }> = [];
+    for (const engine of policyEngines) {
+      if (engine.kind !== 'decision' || cognitiveDecisionRefs.has(engine.id)) continue;
+      const model = decisionModelsById.find((candidate) => candidate.id === engine.id);
+      if (!model) throw new NotFoundException(`Cognitive decision engine is unavailable for export: ${engine.id}`);
+      const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'decision-model', model.id);
+      cognitiveDecisionRefs.set(model.id, ref);
+      decisionRequirements.push({ ref, name: model.name, backendKind: model.backendKind, externalModelId: model.externalModelId });
+    }
+    const cognitiveRef = (engine: (typeof policyEngines)[number]): string => {
+      const ref = engine.kind === 'decision' ? cognitiveDecisionRefs.get(engine.id) : engine.kind === 'acp' ? acpRefs.get(engine.id) : modelRefs.get(engine.id);
+      if (!ref) throw new NotFoundException(`Cognitive ${engine.kind} engine is unavailable for export: ${engine.id}`);
+      return ref;
+    };
     const agentRefs = new Map<string, string>();
     const serializedAgents = await Promise.all(
       agents.map(async (agent) => {
@@ -206,6 +235,9 @@ export class BuildProjectSnapshotUseCase {
           decisionModelRef: agent.decisionModelId ? (decisionModelRefById.get(agent.decisionModelId) ?? null) : null,
           decisionMode: agent.decisionMode,
           decisionPolicy: agent.decisionPolicy ?? null,
+          ...(agent.cognitivePolicy !== undefined
+            ? { cognitivePolicy: agent.cognitivePolicy ? serializeCognitivePolicy(agent.cognitivePolicy, cognitiveRef) : null }
+            : {}),
         };
       }),
     );
@@ -461,6 +493,7 @@ export class BuildProjectSnapshotUseCase {
           sortOrder: hook.sortOrder,
         })),
         acpProviders,
+        ...(decisionRequirements.length ? { decisionModels: decisionRequirements } : {}),
         plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
         providers: providers.map((provider) => ({
           ref: providerRefs.get(provider.id) ?? buildHarnessRef('provider', provider.id),

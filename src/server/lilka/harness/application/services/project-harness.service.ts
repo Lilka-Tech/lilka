@@ -250,6 +250,10 @@ export class ProjectHarnessService {
         ? await this.portableConfigurationReconciliation.previewSnapshot(await this.snapshots.execute(projectId))
         : [];
       const sync = await this.portableSyncState?.inspect(portable.project, Boolean(portable.project.harnessSharingEnabled), localResources);
+      const requirements = this.portableConfigurationReconciliation?.inspectDecisionRequirements
+        ? await this.portableConfigurationReconciliation.inspectDecisionRequirements(portable.root)
+        : [];
+      const decisionBindings = requirements.length && this.applySnapshot ? await this.applySnapshot.describeDecisionBindings(projectId, requirements) : [];
       const counts: Record<string, number> = {};
       for (const resource of manifest?.resources ?? []) counts[resource.kind] = (counts[resource.kind] ?? 0) + 1;
       return {
@@ -262,18 +266,20 @@ export class ProjectHarnessService {
         originReview: null,
         manifestVersion: manifest?.schemaVersion ?? 1,
         resourceCounts: counts,
-        reconciliation: sync
-          ? {
-              created: [],
-              updated: [],
-              archived: [],
-              conflicts: [],
-              pendingReview: [],
-              rejected: [],
-              pendingLocalChanges: sync.pendingLocalChanges,
-              pendingFilesystemChanges: sync.pendingFilesystemChanges,
-            }
-          : null,
+        reconciliation:
+          sync || decisionBindings.length
+            ? {
+                created: [],
+                updated: [],
+                archived: [],
+                conflicts: [],
+                pendingReview: [],
+                rejected: [],
+                ...(decisionBindings.length ? { decisionBindings } : {}),
+                pendingLocalChanges: sync?.pendingLocalChanges,
+                pendingFilesystemChanges: sync?.pendingFilesystemChanges,
+              }
+            : null,
         portable: { migrationState: portable.migrationState, root: portable.root, sync },
       };
     }
@@ -314,7 +320,7 @@ export class ProjectHarnessService {
     return { ...(await this.reconciliation.reviewOrigin(harnessRoot, projectId)), trusted: true };
   }
 
-  async reconcile(projectId: string, acpBindings?: Record<string, string>) {
+  async reconcile(projectId: string, acpBindings?: Record<string, string>, decisionBindings?: Record<string, string>) {
     await this.assertSharingEnabled(projectId);
     const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(projectId).catch(() => null) : null;
     if (portable?.migrationState === 'migrated') {
@@ -324,7 +330,7 @@ export class ProjectHarnessService {
       const configuration = await this.portableConfigurationReconciliation.reconcile(portable.root, snapshot, await this.portableManifests.read(portable.root));
       if (configuration.changedSnapshot) {
         if (!this.applySnapshot) throw new ConflictException('Portable configuration importer is unavailable');
-        await this.applySnapshot.execute(projectId, configuration.snapshot, { reviewedHarness: false });
+        await this.applySnapshot.execute(projectId, configuration.snapshot, { reviewedHarness: false, acpBindings, decisionBindings });
       }
       await this.portableManifests.write(portable.root, configuration.manifest);
       const dataRoot = resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka'));
@@ -339,7 +345,7 @@ export class ProjectHarnessService {
       };
     }
     const { harnessRoot } = await this.location.resolve(projectId);
-    const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings);
+    const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings, decisionBindings);
     const adopted = result.conflicts.length === 0 && result.rejected.length === 0 && result.pendingReview.length === 0;
     await this.projects.update(projectId, { harnessAdoptionStatus: adopted ? 'adopted' : 'pending_review' });
     return result;

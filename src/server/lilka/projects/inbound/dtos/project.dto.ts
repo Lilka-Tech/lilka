@@ -3,7 +3,7 @@ import { ProjectSyncStatus } from '@/server/shared/enums/project/project-sync-st
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
 import { GitWorkspaceKind } from '@/server/shared/helpers/git-workspace.helper';
 import { HarnessEventV1Schema, HarnessReconciliationResultSchema } from '@/server/shared/schemas/harness-git.schema';
-import { ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import { DecisionModelRequirementSchema, ProjectGitOriginSchema, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
 export const CreateProjectSchema = z.object({
   name: z.string().min(1).max(100),
@@ -114,10 +114,12 @@ export const SaveRemoteProjectsInputSchema = z.array(SaveRemoteProjectSchema);
 
 export const BuildProjectSnapshotInputSchema = z.object({ projectId: z.uuid() });
 export const AcpBindingSelectionSchema = z.record(z.string().startsWith('acp-provider:').max(512), z.uuid());
+export const DecisionBindingSelectionSchema = z.record(DecisionModelRequirementSchema.shape.ref, z.uuid());
 export const ApplyProjectSnapshotInputSchema = z.object({
   projectId: z.uuid(),
   snapshot: ProjectSnapshotSchema,
   acpBindings: AcpBindingSelectionSchema.optional(),
+  decisionBindings: DecisionBindingSelectionSchema.optional(),
 });
 export const GetProjectSyncStateInputSchema = z.object({ projectId: z.uuid() });
 export const LinkProjectToRemoteInputSchema = z.object({
@@ -241,7 +243,10 @@ export const PortableMigrationPreviewSchema = z.object({
 });
 export const PreviewPortableMigrationInputSchema = InitializeHarnessInputSchema;
 export const ExecutePortableMigrationInputSchema = InitializeHarnessInputSchema;
-export const ReconcileHarnessInputSchema = InitializeHarnessInputSchema.extend({ acpBindings: AcpBindingSelectionSchema.optional() });
+export const ReconcileHarnessInputSchema = InitializeHarnessInputSchema.extend({
+  acpBindings: AcpBindingSelectionSchema.optional(),
+  decisionBindings: DecisionBindingSelectionSchema.optional(),
+});
 export const SetHarnessSharingInputSchema = z.object({ projectId: z.uuid(), enabled: z.boolean() });
 export const SetHarnessSharingResponseSchema = z.object({
   enabled: z.boolean(),

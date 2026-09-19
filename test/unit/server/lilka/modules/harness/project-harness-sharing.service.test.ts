@@ -1,5 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
+import { HarnessRouter } from '@/server/lilka/harness/inbound/routers/harness.router';
+import { ReconcileHarnessInputSchema } from '@/server/lilka/projects/inbound/dtos/project.dto';
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 function serviceFixture(options?: { configured?: boolean; sharingEnabled?: boolean; originId?: string }) {
@@ -262,4 +264,64 @@ describe('ProjectHarnessService sharing consent', () => {
     await expect(service.initialize(project.id)).rejects.toThrow('owned write failure');
     expect(project).toEqual({ id: 'pending', harnessAdoptionStatus: 'absent', harnessSharingEnabled: false });
   });
+});
+
+for (const portable of [false, true]) {
+  it(`forwards explicit cognitive bindings through reconcile API and ${portable ? 'portable' : 'Git Harness'} application (CRU-08/25)`, async () => {
+    const f = serviceFixture({ sharingEnabled: true });
+    const service = f.service as any;
+    const id = '00000000-0000-4000-8000-000000000001';
+    const local = '00000000-0000-4000-8000-000000000002';
+    const input = ReconcileHarnessInputSchema.parse({
+      projectId: id,
+      decisionBindings: { [`decision-model:${id}`]: local },
+      acpBindings: { [`acp-provider:${id}`]: local },
+    });
+    let applied: unknown;
+    if (portable) {
+      service.location.resolvePortable = async () => ({ migrationState: 'migrated', root: '/workspace/.agents' });
+      service.snapshots = { execute: async () => structuredClone(EMPTY_PROJECT_SNAPSHOT) };
+      service.portableConfigurationReconciliation = {
+        reconcile: async (_root: string, snapshot: unknown) => ({ changedSnapshot: true, snapshot, conflicts: [], manifest: {} }),
+      };
+      service.portableManifests = { read: async () => ({}), write: async () => undefined };
+      service.portableHistoryImport = { importProject: async () => ({ conversations: 0, tasks: 0, records: 0 }) };
+      service.applySnapshot = {
+        execute: async (_project: string, _snapshot: unknown, options: unknown) => {
+          applied = options;
+        },
+      };
+    } else {
+      service.reconciliation.apply = async (_project: string, _root: string, acpBindings: unknown, decisionBindings: unknown) => {
+        applied = { acpBindings, decisionBindings };
+        return cleanStatus.reconciliation;
+      };
+    }
+    await HarnessRouter.prototype.reconcile.call({ harness: f.service } as any, input);
+    expect(applied).toMatchObject({ acpBindings: input.acpBindings, decisionBindings: input.decisionBindings });
+  });
+}
+
+it('exposes missing cognitive bindings for portable status without applying imported files (CRU-08/25)', async () => {
+  const f = serviceFixture({ sharingEnabled: true });
+  const service = f.service as any;
+  const id = '00000000-0000-4000-8000-000000000001';
+  const requirement = { ref: `decision-model:${id}`, name: 'Closed decision', backendKind: 'fake', externalModelId: 'fixture' };
+  service.location.resolvePortable = async () => ({ migrationState: 'migrated', root: '/workspace/.agents', project: f.project, mode: 'workspace' });
+  service.snapshots = { execute: async () => structuredClone(EMPTY_PROJECT_SNAPSHOT) };
+  service.portableConfigurationReconciliation = {
+    previewSnapshot: async () => [],
+    inspectDecisionRequirements: async () => [requirement],
+    reconcile: () => {
+      throw new Error('Status cannot apply portable documents');
+    },
+  };
+  service.applySnapshot = {
+    describeDecisionBindings: async () => [{ ...requirement, localId: null }],
+    execute: () => {
+      throw new Error('Status cannot write resources');
+    },
+  };
+  const result = await service.status(id);
+  expect(result.reconciliation.decisionBindings).toEqual([{ ...requirement, localId: null }]);
 });

@@ -7,6 +7,7 @@ export const HARNESS_REF_TYPES = [
   'message',
   'provider',
   'model',
+  'decision-model',
   'acp-provider',
   'mcp',
   'skill',

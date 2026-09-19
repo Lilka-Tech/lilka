@@ -10,6 +10,7 @@ import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/Recordi
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
+import { HarnessDecisionBindings } from '@/client/lilka/features/projects/harness/sections/HarnessDecisionBindings';
 import { SessionContextSection } from '@/client/lilka/features/projects/harness/sections/SessionContextSection';
 import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -575,6 +576,18 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 {uiText('projects.open.profile.51eeda')}
               </Button>
             </InlineStatus>
+          ) : null}
+
+          {harnessStatus.data?.reconciliation?.decisionBindings?.length ? (
+            <HarnessDecisionBindings
+              key={projectId}
+              projectId={projectId}
+              requirements={harnessStatus.data.reconciliation.decisionBindings}
+              onReconciled={async () => {
+                await harnessStatus.refetch();
+                await refetch();
+              }}
+            />
           ) : null}
 
           {harnessStatus.data?.error ? (
