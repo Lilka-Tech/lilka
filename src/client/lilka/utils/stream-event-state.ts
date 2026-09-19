@@ -2,6 +2,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
 import { inferToolOutputStatus } from './infer-tool-output-status';
 
 export interface StreamUiToolCall {
@@ -19,7 +20,7 @@ export interface StreamUiToolCall {
   acpKind?: string | null;
 }
 
-export interface StreamUiActivity {
+export interface StreamUiCompactionActivity {
   id: string;
   kind: 'context-compaction';
   status: 'running' | 'done' | 'error';
@@ -31,6 +32,7 @@ export interface StreamUiActivity {
   fallbackUsed?: boolean;
   error?: string;
 }
+export type StreamUiActivity = StreamUiCompactionActivity | CognitiveOperationActivity;
 
 export interface StreamUiSubagentDialogueEntry {
   questionId: string;
@@ -98,6 +100,7 @@ export type ParsedStreamUiEvent =
   | { type: 'tool-result'; rawEvent: Record<string, unknown> }
   | { type: 'step-start'; rawEvent: Record<string, unknown> }
   | { type: 'context-compaction'; rawEvent: Record<string, unknown> }
+  | { type: 'cognitive-operation'; activity: CognitiveOperationActivity; rawEvent: Record<string, unknown> }
   | { type: 'subagent'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
   | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
@@ -139,6 +142,10 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
     return { type: 'tool-result', rawEvent: event };
   }
   if (type === 'step-start') return { type, rawEvent: event };
+  if (type === 'cognitive-operation') {
+    const activity = parseCognitiveOperationActivity(event);
+    return activity ? { type, activity, rawEvent: event } : null;
+  }
   if (type === 'context-compaction-started' || type === 'context-compaction-completed' || type === 'context-compaction-failed') {
     return { type: 'context-compaction', rawEvent: event };
   }
@@ -206,6 +213,20 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
 
   if (parsed.type === 'reasoning-end') {
     closeReasoningPart(state);
+    return state;
+  }
+
+  if (parsed.type === 'cognitive-operation') {
+    if (state.parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation' && part.activity.id === parsed.activity.id))
+      return state;
+    state.parts.push({
+      type: 'activity',
+      activity: parsed.activity,
+      agentName: getPartAgentName(event) ?? state.currentAgentName,
+      stepName: getPartStepName(event) ?? state.currentStepName,
+    });
+    closeReasoningPart(state);
+    state.currentTextPart = null;
     return state;
   }
 

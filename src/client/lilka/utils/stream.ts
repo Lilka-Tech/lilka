@@ -2,6 +2,7 @@ import type { TextStreamPart, ToolSet } from 'ai';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { ConversationStreamInput } from '@/server/lilka/messages/inbound/dtos/message.dto';
+import type { CognitiveOperationChunk } from '@/server/shared/types/cognitive-operation-event';
 import type { SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
 export {
@@ -18,7 +19,7 @@ export type StreamCallback = (chunk: string) => void;
 export type ErrorCallback = (error: Error) => void;
 
 export type { SubagentStreamEvent };
-export type StreamEvent = TextStreamPart<ToolSet>;
+export type StreamEvent = TextStreamPart<ToolSet> | CognitiveOperationChunk;
 
 export type SubagentEventCallback = (event: SubagentStreamEvent) => void;
 export type StreamEventCallback = (event: StreamEvent) => void;
@@ -182,6 +183,7 @@ export function executeStream({ input, onChunk, onError, onSubagentEvent, onStre
               part.type === 'tool-output-available' ||
               part.type === 'tool-output-error' ||
               part.type === 'tool-output-denied' ||
+              part.type === 'cognitive-operation' ||
               part.type === 'context-compaction-started' ||
               part.type === 'context-compaction-completed' ||
               part.type === 'context-compaction-failed'

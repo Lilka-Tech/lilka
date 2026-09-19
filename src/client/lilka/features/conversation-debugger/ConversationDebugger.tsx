@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -48,6 +49,7 @@ const CATEGORY_PREFIXES: Record<string, string[]> = {
 type DebugCategory = 'model' | 'reasoning' | 'tool' | 'message' | 'compaction' | 'workflow' | 'error' | 'system';
 
 function categoryFor(type: string): string {
+  if (type === 'cognitive.operation') return uiText('cognitive.events.category');
   return Object.entries(CATEGORY_PREFIXES).find(([, prefixes]) => prefixes.some((prefix) => type.includes(prefix)))?.[0] ?? 'system';
 }
 
@@ -58,6 +60,8 @@ function formatTime(value: string | Date): string {
 }
 
 function summaryOf(event: DebugEvent): string {
+  const cognitive = cognitiveEventPresentation(event);
+  if (cognitive) return cognitive.summary;
   const payload = event.payload ?? {};
   const candidate = payload.summary ?? payload.toolName ?? payload.message ?? payload.text ?? payload.error;
   if (typeof candidate === 'string') return candidate;
@@ -124,7 +128,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
     ...(request.mode === 'tail' || request.mode === 'history' ? { beforeSequence: request.sequence, afterSequence: 0 } : { afterSequence: request.sequence }),
     limit: PAGE_SIZE,
     search: search.trim() || undefined,
-    category: category === 'all' ? undefined : (category as 'model' | 'reasoning' | 'tool' | 'message' | 'compaction' | 'workflow' | 'error' | 'system'),
+    category: category === 'all' || category === 'cognitive' ? undefined : (category as DebugCategory),
+    types: category === 'cognitive' ? ['cognitive.operation'] : undefined,
   };
   const page = trpc.executionTraceRouter.listExecutionEvents.useQuery(queryInput, {
     enabled: Boolean(projectId && activeExecutionId),
@@ -135,7 +140,8 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
       projectId,
       executionId: activeExecutionId as string,
       search: search || undefined,
-      category: category === 'all' ? undefined : (category as DebugCategory),
+      category: category === 'all' || category === 'cognitive' ? undefined : (category as DebugCategory),
+      types: category === 'cognitive' ? ['cognitive.operation'] : undefined,
     },
     { enabled: false },
   );
@@ -321,6 +327,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         >
           <option value="all">{uiText('components.all.b3bafc')}</option>
           <option value="message">{uiText('conversation-debugger.messages.d3b297')}</option>
+          <option value="cognitive">{uiText('cognitive.events.category')}</option>
           <option value="model">{uiText('console.model.b3a01b')}</option>
           <option value="reasoning">{uiText('components.reasoning.b25905')}</option>
           <option value="tool">Tools</option>
@@ -448,7 +455,9 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                     {delta !== null && <span style={{ ...mono, color: 'var(--lk-fg-4)' }}>+{delta}ms</span>}
                     <span style={{ marginLeft: 'auto', fontSize: 9, color: 'var(--lk-accent)' }}>{categoryFor(event.type)}</span>
                   </div>
-                  <div style={{ fontSize: 11.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{event.type}</div>
+                  <div style={{ fontSize: 11.5, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {cognitiveEventPresentation(event)?.title ?? event.type}
+                  </div>
                   <div style={{ fontSize: 10, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {summaryOf(event)}
                   </div>
@@ -471,10 +480,11 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
                 </Button>
               )}
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <strong style={{ fontSize: 13 }}>{selected.type}</strong>
+                <strong style={{ fontSize: 13 }}>{cognitiveEventPresentation(selected)?.title ?? selected.type}</strong>
                 <span style={{ ...mono, color: 'var(--lk-fg-3)' }}>#{selected.sequence}</span>
                 {selected.status && <span style={{ fontSize: 10, color: 'var(--lk-accent)' }}>{selected.status}</span>}
               </div>
+              <CognitiveOperationDetails event={selected} />
               <dl style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '5px 10px', margin: '12px 0', fontSize: 11 }}>
                 <dt>{uiText('components.occurred.d3918e')}</dt>
                 <dd style={{ margin: 0 }}>{formatTime(selected.occurredAt)}</dd>
@@ -551,6 +561,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
               </section>
               <section aria-label={uiText('components.causality.fc5c18')} style={{ marginBottom: 12 }}>
                 <strong style={{ fontSize: 11 }}>{uiText('components.causality.fc5c18')}</strong>
+                <CognitiveOperationDetails event={selected} />
                 <dl style={{ display: 'grid', gridTemplateColumns: '90px 1fr', gap: 4, fontSize: 11 }}>
                   <dt>Span</dt>
                   <dd style={{ margin: 0, ...mono }}>{selected.spanId ?? '—'}</dd>

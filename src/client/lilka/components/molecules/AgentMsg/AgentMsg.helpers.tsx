@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 
 export interface AgentMsgToolCall {
@@ -25,7 +26,7 @@ export interface AgentMsgToolCall {
   stepName?: string | null;
 }
 
-export interface AgentMsgActivity {
+export interface AgentMsgCompactionActivity {
   id: string;
   kind: 'context-compaction';
   status: 'running' | 'done' | 'error';
@@ -37,6 +38,7 @@ export interface AgentMsgActivity {
   fallbackUsed?: boolean;
   error?: string;
 }
+export type AgentMsgActivity = AgentMsgCompactionActivity | CognitiveOperationActivity;
 
 export type AgentMsgPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }

@@ -9,12 +9,14 @@ import {
 } from '@/client/lilka/components/molecules/AgentMsg/ExecutionPresentation';
 import { GenerationMetricsView } from '@/client/lilka/components/molecules/AgentMsg/GenerationMetricsView';
 import { ToolErrorControls } from '@/client/lilka/components/molecules/AgentMsg/ToolErrorControls';
+import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { sortStepExecutions } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
@@ -517,6 +519,25 @@ export function expandMessageStreamToTimelineItems(
     if (part.type === 'activity') {
       const occurredAt = new Date(cursor + 1);
       cursor = occurredAt.getTime();
+      if (part.activity.kind === 'cognitive-operation') {
+        if (events.some((event) => event.type === 'cognitive.operation' && event.payload?.eventId === part.activity.id)) continue;
+        const event = { type: 'cognitive.operation', payload: part.activity.payload };
+        const presentation = cognitiveEventPresentation(event);
+        if (presentation)
+          items.push({
+            id: `cognitive:${part.activity.id}`,
+            occurredAt,
+            order: 100_000 + index * 100 + partIndex,
+            stepId,
+            attemptHint,
+            kind: presentation.attention ? 'error' : 'system',
+            attention: presentation.attention,
+            title: presentation.title,
+            preview: presentation.summary,
+            content: <CognitiveOperationDetails event={event} />,
+          });
+        continue;
+      }
       items.push({
         id: `message-${message.id ?? index}:activity:${part.activity.id ?? partIndex}`,
         occurredAt,
@@ -853,6 +874,27 @@ export function expandResponsePartBatches(
 
     flushPendingNarrative();
 
+    if (part.type === 'cognitive-operation') {
+      const activity = parseCognitiveOperationActivity(payload);
+      if (!activity || events.some((event) => event.type === 'cognitive.operation' && event.payload?.eventId === activity.id)) continue;
+      if (items.some((item) => item.id === `cognitive:${activity.id}`)) continue;
+      const event = { type: 'cognitive.operation', payload: activity.payload };
+      const presentation = cognitiveEventPresentation(event);
+      if (presentation)
+        items.push({
+          id: `cognitive:${activity.id}`,
+          occurredAt,
+          order,
+          stepId,
+          kind: presentation.attention ? 'error' : 'system',
+          attention: presentation.attention,
+          title: presentation.title,
+          preview: presentation.summary,
+          content: <CognitiveOperationDetails event={event} />,
+        });
+      continue;
+    }
+
     if (part.type === 'tool-call') {
       const toolCallId = part.toolCallId ?? (typeof payload.toolCallId === 'string' ? payload.toolCallId : undefined);
       const toolName = toolNameFromPayload(payload);
@@ -1044,6 +1086,21 @@ function buildTimeline(
       continue;
     }
     const snapshot = resolveEventSnapshot(event, snapshots);
+    const cognitive = cognitiveEventPresentation(event);
+    if (cognitive) {
+      items.push({
+        id: event.id,
+        occurredAt: new Date(event.occurredAt),
+        order: event.sequence,
+        stepId: event.stepId ?? payloadStepId ?? snapshot?.stepId ?? null,
+        attention: cognitive.attention,
+        kind: cognitive.attention ? 'error' : 'system',
+        title: cognitive.title,
+        preview: cognitive.summary,
+        content: <CognitiveOperationDetails event={event} />,
+      });
+      continue;
+    }
     const isError = event.type.includes('failed') || event.type.includes('error') || event.type === 'generation.interrupted';
     const isModel = event.type === 'model.request' || event.type === 'model.request.prepared';
     const isCompactionCompleted = event.type === 'context.compaction.completed' || event.type === 'context.compacted';

@@ -16,11 +16,13 @@ import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
@@ -488,7 +490,11 @@ function ExecutionActivityDropdown({
     behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
   );
   const persistedSummary = useContext(ActivitySummaryContext);
-  const phrase = ((mode === 'agent' ? persistedSummary?.trim() : '') || summaryPresets[0]) ?? uiText('components.activity.c1076f');
+  // Cognitive audit events alone do not prove code exploration or tool effects.
+  const cognitiveOnly =
+    parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation') && !parts.some((part) => part.type === 'tool-call');
+  const fallbackSummary = cognitiveOnly ? uiText('components.activity.c1076f') : summaryPresets[0];
+  const phrase = ((mode === 'agent' ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>
       <button
@@ -622,6 +628,7 @@ function PartView({
 }
 
 function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity']; segmentKey: string }) {
+  if (activity.kind === 'cognitive-operation') return <CognitiveActivityPart activity={activity} />;
   const statusLabel =
     activity.status === 'running'
       ? uiText('components.in.progress.83fcae')
@@ -657,6 +664,24 @@ function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart
         </details>
       )}
     </div>
+  );
+}
+
+function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActivity }) {
+  const [open, setOpen] = useExecutionDisclosure(activity.status === 'error');
+  const event = { type: 'cognitive.operation', payload: activity.payload };
+  const presentation = cognitiveEventPresentation(event);
+  if (!presentation) return null;
+  return (
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} style={{ fontSize: 12, color: 'var(--lk-fg-2)', lineHeight: 1.5 }}>
+      <summary style={{ cursor: 'pointer', color: presentation.attention ? 'var(--lk-err)' : 'var(--lk-fg-2)' }}>
+        {presentation.title}
+        <span style={{ color: 'var(--lk-fg-3)' }}> · {presentation.summary}</span>
+      </summary>
+      <div style={{ padding: '8px 0' }}>
+        <CognitiveOperationDetails event={event} />
+      </div>
+    </details>
   );
 }
 

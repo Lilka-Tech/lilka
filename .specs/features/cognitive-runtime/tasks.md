@@ -566,11 +566,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T26
 **Requirement**: CRU-07, CRU-26
 **Done when**:
-- [ ] Persist operation/engine/reason/source and render them in existing Client journal/debugger without secrets.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Persist operation/engine/reason/source and render them in existing Client journal/debugger without secrets.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: unit
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Requested/completed/fallback/escalated/rejected operations carry stable IDs, exact engine identity and policy provenance through free conversation streams, persisted messages, project journal and Client debugger. Child events retain their Agent identity. Persisted order matches live reasoning/text/tool chronology; reloading deduplicates by event ID and preserves authoritative authored tool input. Server chronology gate: 38 tests / 122 assertions. Client/event final gate: 42 tests across 14 isolated files pass; the project isolation convention is required because the existing focus test intentionally mocks the full activity timeline. No cognitive-only reply claims code exploration. Real Firefox reload and event evidence is recorded in T29.
 
 ### T28: Round-trip distinct engine references
 

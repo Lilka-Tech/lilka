@@ -25,6 +25,7 @@ import {
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
@@ -602,6 +603,17 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
     const part = raw as Record<string, unknown>;
     const type = typeof part.type === 'string' ? part.type : '';
 
+    if (type === 'cognitive-operation') {
+      const activity = parseCognitiveOperationActivity(part);
+      if (!activity || activityPartById.has(activity.id)) continue;
+      const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+      activityPartById.set(activity.id, next);
+      parts.push(next);
+      currentText = null;
+      currentReasoning = null;
+      continue;
+    }
+
     if (type === 'text-delta' || type === 'text') {
       const text = typeof part.text === 'string' ? part.text : '';
       if (!text) continue;
@@ -722,11 +734,13 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       const observedAt = typeof part.occurredAt === 'string' && Number.isFinite(Date.parse(part.occurredAt)) ? part.occurredAt : undefined;
       if (type === 'tool-call') toolCall.startedAt ??= observedAt;
       else toolCall.completedAt = observedAt;
-      if (bufferedInput) {
+      if (part.inputReplaced === true && id) toolInputBuffer.delete(id);
+      if (bufferedInput && part.inputReplaced !== true) {
         toolCall.input = mergeToolCallInput(toolCall.input, bufferedInput);
       }
       if (part.input !== undefined || part.args !== undefined || part.rawInput !== undefined) {
-        toolCall.input = mergeToolCallInput(toolCall.input, part.input ?? part.args ?? part.rawInput ?? '');
+        const input = part.input ?? part.args ?? part.rawInput ?? '';
+        toolCall.input = part.inputReplaced === true ? stringifyPayload(input) : mergeToolCallInput(toolCall.input, input);
       }
       if (typeof part.acpKind === 'string') toolCall.acpKind = part.acpKind;
       if (type === 'tool-result' || type === 'tool-output-available') {

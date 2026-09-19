@@ -55,17 +55,19 @@ export type MessagePart =
   | { type: 'text'; text: string }
   | {
       type: 'activity';
-      activity: {
-        id: string;
-        kind: 'context-compaction';
-        status: 'running' | 'done' | 'error';
-        scope: 'preflight' | 'mid-generation';
-        iteration: number;
-        estimatedInputTokens?: number;
-        safeInputTokens?: number;
-        summary?: string;
-        fallbackUsed?: boolean;
-        error?: string;
-      };
+      activity:
+        | import('../utils/cognitive-operation-activity').CognitiveOperationActivity
+        | {
+            id: string;
+            kind: 'context-compaction';
+            status: 'running' | 'done' | 'error';
+            scope: 'preflight' | 'mid-generation';
+            iteration: number;
+            estimatedInputTokens?: number;
+            safeInputTokens?: number;
+            summary?: string;
+            fallbackUsed?: boolean;
+            error?: string;
+          };
     }
   | { type: 'subagents'; subagents: Map<string, SubagentState> };
