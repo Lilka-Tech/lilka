@@ -64,13 +64,6 @@ export class CognitiveEngineCatalogService {
         message: `ACP controls its own loop and cannot apply an independent ${operation} route`,
       });
     }
-    if (policy.preset === 'system_1_first' && !policy.routes.generation?.engines.length) {
-      diagnostics.push({
-        operation: 'generation',
-        code: 'COGNITIVE_OPERATION_UNSUPPORTED',
-        message: 'System 1 First requires a model generation route for open-operation escalation; ACP cannot provide this operation',
-      });
-    }
     for (const operation of COGNITIVE_OPERATIONS) {
       const route = policy.routes[operation];
       if (!route?.engines.length) {

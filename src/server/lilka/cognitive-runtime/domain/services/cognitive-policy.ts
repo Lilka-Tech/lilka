@@ -72,7 +72,8 @@ export function createCognitivePreset(preset: ExecutionStrategy, engines: Cognit
       engines: engines.decisionEngine ? [engines.decisionEngine] : [],
       fallbackOn: generation ? decisionFallbacks : [],
       onUnsupported: generation ? 'skip' : 'error',
-      timeoutMs: engines.decisionPolicy?.inlineTimeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS,
+      // Model selection runs a full structured inference request; retain fast adapter defaults for decision backends.
+      timeoutMs: engines.decisionPolicy?.inlineTimeoutMs ?? (engines.decisionEngine?.kind === 'model' ? 30_000 : DEFAULT_DECISION_TIMEOUT_MS),
       maxRetries: engines.decisionPolicy?.maxStaleRetries ?? 1,
       minConfidence:
         engines.decisionSupportsConfidence === false

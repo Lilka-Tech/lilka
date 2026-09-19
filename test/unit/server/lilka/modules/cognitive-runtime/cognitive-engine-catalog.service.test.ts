@@ -194,13 +194,8 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
       'workflow_transition',
     ]);
     const first = createCognitivePreset(ExecutionStrategy.SYSTEM_1_FIRST, { generationEngines: [acpRef], decisionEngine: decisionRef });
-    expect(await catalog().inspect(first)).toEqual([
-      {
-        operation: 'generation',
-        code: 'COGNITIVE_OPERATION_UNSUPPORTED',
-        message: 'System 1 First requires a model generation route for open-operation escalation; ACP cannot provide this operation',
-      },
-    ]);
+    expect(first.routes.generation).toBeUndefined();
+    expect(await catalog().inspect(first)).toEqual([]);
   });
 
   it('rejects confidence thresholds on models instead of fabricating calibrated confidence', async () => {
@@ -237,4 +232,18 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
     const valid = CognitivePolicySchema.parse({ version: 1, controller: 'closed', routes: { loop: { engines: [decisionRef] } } });
     expect(await catalog().inspect(valid)).toEqual([]);
   });
+});
+
+it('treats the preset as provenance after custom escalation changes', async () => {
+  const policy = CognitivePolicySchema.parse({
+    version: 1,
+    preset: ExecutionStrategy.SYSTEM_1_FIRST,
+    controller: 'closed',
+    routes: {
+      loop: { engines: [decisionRef], fallbackOn: ['unsupported'], escalateTo: 'coding' },
+      coding: { engines: [modelRef] },
+    },
+  });
+  expect(policy.routes.generation).toBeUndefined();
+  expect(await catalog().inspect(policy)).toEqual([]);
 });

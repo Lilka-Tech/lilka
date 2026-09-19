@@ -53,6 +53,7 @@ mock.module('@/client/lilka/service', () => ({
     knowledgeLabsRouter: { queryLabs: { useQuery: () => ({ data: [] }) } },
     systemBehaviorRouter: { querySystemBehaviors: { useQuery: () => ({ data: [] }) } },
     agentRouter: {
+      cognitiveEngines: { useQuery: () => ({ data: [], isLoading: false }) },
       queryDecisionModels: { useQuery: () => ({ data: decisionModels, isLoading: false }) },
       updateAgent: {
         useMutation: () => ({

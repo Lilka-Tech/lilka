@@ -134,3 +134,24 @@ it('builds closed model presets without inventing confidence and preserves old d
   }
   expect(createCognitivePreset(ExecutionStrategy.SYSTEM_1_ONLY, { generationEngines: [], decisionEngine: decision }).routes.loop?.minConfidence).toBe(0.7);
 });
+
+it('gives model-backed closed decisions an editable inference deadline while preserving saved and legacy deadlines', () => {
+  const generated = createCognitivePreset(ExecutionStrategy.SYSTEM_1_ONLY, { generationEngines: [], decisionEngine: model, decisionSupportsConfidence: false });
+  expect(generated.routes.loop?.timeoutMs).toBe(30_000);
+  expect(generated.routes.tool_selection?.timeoutMs).toBe(30_000);
+  const custom = createCognitivePreset(ExecutionStrategy.SYSTEM_1_ONLY, {
+    generationEngines: [],
+    decisionEngine: model,
+    decisionSupportsConfidence: false,
+    decisionPolicy: { inlineTimeoutMs: 1500 },
+  });
+  expect(custom.routes.loop?.timeoutMs).toBe(1500);
+  const legacy = resolveCognitivePolicy({
+    executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY,
+    decisionModelId: decision.id,
+    decisionMode: DecisionMode.AUTHORITY,
+  });
+  expect(legacy.policy.routes.loop?.timeoutMs).toBe(2000);
+  generated.routes.loop!.timeoutMs = 900;
+  expect(resolveCognitivePolicy({ cognitivePolicy: generated }).policy.routes.loop?.timeoutMs).toBe(900);
+});

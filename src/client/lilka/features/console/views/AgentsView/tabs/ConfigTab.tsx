@@ -16,11 +16,14 @@ import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { consoleSectionPath } from '@/client/lilka/layouts/ConsoleSidebar';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { createCognitivePreset, resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { resolveExecutionStrategy } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { CognitiveEngineRefSchema, type CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { CognitivePolicyEditor } from './CognitivePolicyEditor';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
@@ -96,6 +99,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
 
   const decisionModelsQuery = trpc.agentRouter.queryDecisionModels.useQuery();
   const decisionModels = decisionModelsQuery.data ?? [];
+  const cognitiveEnginesQuery = trpc.agentRouter.cognitiveEngines.useQuery();
 
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{
@@ -133,6 +137,36 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [decisionMode, setDecisionMode] = useState<DecisionMode>(agent.decisionMode ?? DecisionMode.NONE);
   const [decisionPolicyText, setDecisionPolicyText] = useState<string>(() => JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
   const [decisionPolicyError, setDecisionPolicyError] = useState<string | null>(null);
+  const [cognitivePolicy, setCognitivePolicy] = useState<CognitivePolicy | null>(agent.cognitivePolicy ?? null);
+
+  const legacyPolicy = useMemo(() => {
+    try {
+      const config = {
+        executionSequence,
+        executionStrategy,
+        decisionModelId,
+        decisionMode,
+        decisionPolicy: agent.decisionPolicy,
+        model: typeof agent.model?.id === 'string' ? { id: agent.model.id } : null,
+        fallbackModelIds: agent.fallbackModelIds,
+        acpProvider: agent.acpProvider,
+        fallbackAcpProviderIds: agent.fallbackAcpProviderIds,
+        cognitivePolicy: null,
+      };
+      return {
+        resolved: resolveCognitivePolicy(config),
+        generationEngines:
+          resolveCognitivePolicy({
+            ...config,
+            executionStrategy: ExecutionStrategy.SYSTEM_2_ONLY,
+            decisionModelId: null,
+          }).policy.routes.loop?.engines ?? [],
+        error: null,
+      };
+    } catch (error) {
+      return { resolved: null, generationEngines: [], error: error instanceof Error ? error.message : uiText('agents.cognitive.invalidLegacy') };
+    }
+  }, [agent, executionSequence, executionStrategy, decisionModelId, decisionMode]);
 
   function resetDecisionConfiguration() {
     setExecutionStrategy(agent.executionStrategy ?? null);
@@ -140,6 +174,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setDecisionMode(agent.decisionMode ?? DecisionMode.NONE);
     setDecisionPolicyText(JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
     setDecisionPolicyError(null);
+    setCognitivePolicy(agent.cognitivePolicy ?? null);
   }
 
   // Resync local state when switching agents (not on every tRPC refetch).
@@ -333,385 +368,430 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </Row>
       </CollapsibleCard>
 
-      {/* Unified execution backends section */}
-      <CollapsibleCard
-        defaultExpanded
-        title={uiText('console.execution.backends.67ce66')}
-        subtitle={uiText('console.ordered.list.of.backends.acp.and.llm.used.by.c5dc74')}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {/* Current execution sequence list */}
-          {executionSequence.length > 0 ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {executionSequence.map((entry, index) => (
-                <div
-                  key={`${entry.type}-${entry.id}`}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    minHeight: 40,
-                    padding: '6px 8px',
-                    border: index === 0 ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-                    borderRadius: 8,
-                    background: index === 0 ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-                    minWidth: 0,
-                  }}
-                >
-                  <Chip className="lk-mono" style={{ fontSize: 10, flexShrink: 0 }}>
-                    {entry.type === 'acp' ? 'ACP' : 'LLM'}
-                  </Chip>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={entry.name}>
-                      {entry.name}
-                    </div>
-                    <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {entry.type === 'acp' ? entry.command : providerDisplayName(entry.provider?.name)}
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(-90deg)' }} />}
-                    disabled={index === 0}
-                    aria-label={uiText('console.move.up.c2044f', { value0: entry.name })}
-                    title={uiText('console.move.up.c2044f', { value0: entry.name })}
-                    onClick={() => moveInSequence(index, -1)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(90deg)' }} />}
-                    disabled={index === executionSequence.length - 1}
-                    aria-label={uiText('console.move.down.a11b50', { value0: entry.name })}
-                    title={uiText('console.move.down.a11b50', { value0: entry.name })}
-                    onClick={() => moveInSequence(index, 1)}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    leftIcon={<Icon name="X" size="sm" />}
-                    aria-label={uiText('console.remove.4e5e5e', { value0: entry.name })}
-                    title={uiText('console.remove.4e5e5e', { value0: entry.name })}
-                    onClick={() => removeFromSequence(index)}
-                  />
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, padding: '4px 0' }}>
-              {uiText('console.no.backend.configured.add.an.llm.model.or.acp.c8506e')}
-            </div>
-          )}
+      {legacyPolicy.resolved ? (
+        <CognitivePolicyEditor
+          policy={cognitivePolicy}
+          effectivePolicy={legacyPolicy.resolved.policy}
+          engines={cognitiveEnginesQuery.data ?? []}
+          diagnostics={cognitivePolicy ? [] : legacyPolicy.resolved.diagnostics.map((message) => ({ message }))}
+          onPresetSelection={(preset) => {
+            const configuredDecision =
+              cognitivePolicy?.routes.tool_selection?.engines[0] ??
+              (cognitivePolicy?.controller === 'closed' ? cognitivePolicy.routes.loop?.engines[0] : undefined) ??
+              (decisionModelId ? CognitiveEngineRefSchema.parse({ kind: 'decision', id: decisionModelId }) : undefined);
+            const decisionEngine =
+              configuredDecision ??
+              legacyPolicy.generationEngines.find((ref) =>
+                cognitiveEnginesQuery.data?.some(
+                  (engine) =>
+                    engine.ref.kind === ref.kind &&
+                    engine.ref.id === ref.id &&
+                    engine.capabilities.includes('selection') &&
+                    !engine.capabilities.includes('external_loop'),
+                ),
+              );
+            const descriptor = cognitiveEnginesQuery.data?.find((engine) => engine.ref.kind === decisionEngine?.kind && engine.ref.id === decisionEngine?.id);
+            return createCognitivePreset(preset, {
+              generationEngines: legacyPolicy.generationEngines,
+              decisionEngine,
+              decisionSupportsConfidence: descriptor ? descriptor.capabilities.includes('confidence') : undefined,
+              decisionPolicy: agent.decisionPolicy,
+            });
+          }}
+          onChange={(next) => {
+            setCognitivePolicy(next);
+            updateField('cognitivePolicy', next);
+          }}
+        />
+      ) : (
+        <InlineStatus tone="error">{legacyPolicy.error}</InlineStatus>
+      )}
+      {cognitiveEnginesQuery.isLoading ? <InlineStatus compact>{uiText('agents.cognitive.loadingEngines')}</InlineStatus> : null}
+      {cognitiveEnginesQuery.isError ? <InlineStatus tone="error">{uiText('agents.cognitive.failedEngines')}</InlineStatus> : null}
 
-          {/* Add buttons */}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Button
-              variant={addMode === 'model' ? 'primary' : 'ghost'}
-              size="sm"
-              leftIcon={<Icon name="Model" size="sm" />}
-              onClick={() => setAddMode(addMode === 'model' ? 'none' : 'model')}
-            >
-              {uiText('console.add.model.9964af')}
-            </Button>
-            <Button
-              variant={addMode === 'acp' ? 'primary' : 'ghost'}
-              size="sm"
-              leftIcon={<Icon name="Settings" size="sm" />}
-              onClick={() => setAddMode(addMode === 'acp' ? 'none' : 'acp')}
-            >
-              {uiText('console.add.acp.307c8d')}
-            </Button>
-          </div>
-
-          {/* Model selector panel */}
-          {addMode === 'model' && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                padding: 10,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 8,
-                background: 'var(--lk-bg-2)',
-              }}
-            >
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('console.select.a.model.to.add.to.the.sequence.beeb41')}</div>
-              <div style={{ position: 'relative' }}>
-                <input
-                  aria-label={uiText('console.search.models.1b5d1c')}
-                  value={modelSearch}
-                  onChange={(e) => setModelSearch(e.target.value)}
-                  placeholder={uiText('console.search.by.model.or.provider.e6966b')}
-                  style={{ ...inputStyle, paddingLeft: 10 }}
-                />
-              </div>
-              {modelProviderFilters.length > 1 ? (
-                <fieldset
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                    padding: 10,
-                    border: '1px solid var(--lk-border)',
-                    borderRadius: 8,
-                    background: 'var(--lk-bg-2)',
-                    minWidth: 0,
-                    minInlineSize: 0,
-                    margin: 0,
-                  }}
-                >
-                  <legend style={{ padding: '0 4px', fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
-                    {uiText('console.visible.providers.86c5de')}
-                  </legend>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
-                    <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
-                        {uiText('console.hide.providers.you.do.not.want.to.see.in.1f0ca7')}
+      {/* Legacy backend selection remains available when no explicit policy is saved. */}
+      {!cognitivePolicy ? (
+        <CollapsibleCard
+          defaultExpanded
+          title={uiText('console.execution.backends.67ce66')}
+          subtitle={uiText('console.ordered.list.of.backends.acp.and.llm.used.by.c5dc74')}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {/* Current execution sequence list */}
+            {executionSequence.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {executionSequence.map((entry, index) => (
+                  <div
+                    key={`${entry.type}-${entry.id}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                      minHeight: 40,
+                      padding: '6px 8px',
+                      border: index === 0 ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
+                      borderRadius: 8,
+                      background: index === 0 ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
+                      minWidth: 0,
+                    }}
+                  >
+                    <Chip className="lk-mono" style={{ fontSize: 10, flexShrink: 0 }}>
+                      {entry.type === 'acp' ? 'ACP' : 'LLM'}
+                    </Chip>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={entry.name}>
+                        {entry.name}
+                      </div>
+                      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {entry.type === 'acp' ? entry.command : providerDisplayName(entry.provider?.name)}
                       </div>
                     </div>
-                    <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size === 0} onClick={showAllModelProviders}>
-                      {uiText('console.show.all.c3c304')}
-                    </Button>
-                    <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size >= modelProviderFilters.length} onClick={hideAllModelProviders}>
-                      {uiText('console.hide.all.90fbc0')}
-                    </Button>
-                  </div>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
-                    {modelProviderFilters.map((provider) => {
-                      const visible = !hiddenModelProviderIds.has(provider.key);
-                      return (
-                        <div
-                          key={provider.key}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                            padding: '2px 8px 2px 2px',
-                            border: '1px solid var(--lk-border)',
-                            borderRadius: 8,
-                            background: visible ? 'var(--lk-panel)' : 'var(--lk-bg-3)',
-                            minWidth: 0,
-                            maxWidth: '100%',
-                          }}
-                        >
-                          <Toggle
-                            on={visible}
-                            onChange={(next) => setProviderVisible(provider.key, next)}
-                            ariaLabel={`${visible ? uiText('components.hide.4f5841') : uiText('components.show.906dc6')} provider ${provider.label}`}
-                          />
-                          <span
-                            title={provider.label}
-                            style={{
-                              minWidth: 0,
-                              maxWidth: 180,
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                              fontSize: 11.5,
-                              fontWeight: 600,
-                              color: 'var(--lk-fg)',
-                            }}
-                          >
-                            {provider.label}
-                          </span>
-                          <Chip className="lk-mono">{provider.count}</Chip>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-              ) : null}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2, maxHeight: 320, overflowY: 'auto' }}>
-                {groupedModels.map((group) => (
-                  <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 2px 0', minWidth: 0 }}>
-                      <Icon name="Model" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
-                      <span
-                        title={group.label}
-                        style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)', overflowWrap: 'anywhere' }}
-                      >
-                        {group.label}
-                      </span>
-                      <Chip className="lk-mono">{group.models.length}</Chip>
-                    </div>
-                    {group.models.map((m) => {
-                      const alreadyInSequence = executionSequence.some((e) => e.type === 'model' && e.id === m.id);
-                      const displayProviderName = providerDisplayName(m.provider?.name);
-                      return (
-                        <div
-                          key={m.id}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                            padding: 8,
-                            minHeight: 48,
-                            background: alreadyInSequence ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
-                            border: `1px solid ${alreadyInSequence ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                            borderRadius: 8,
-                            minWidth: 0,
-                            width: '100%',
-                          }}
-                        >
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                              <span
-                                title={m.name}
-                                style={{
-                                  fontWeight: 600,
-                                  fontSize: 13,
-                                  minWidth: 0,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {m.name}
-                              </span>
-                              <Chip
-                                style={{
-                                  flex: '0 1 auto',
-                                  maxWidth: '45%',
-                                  minWidth: 0,
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                  fontSize: 10,
-                                }}
-                                title={displayProviderName}
-                              >
-                                {displayProviderName}
-                              </Chip>
-                            </div>
-                            <div
-                              className="lk-mono"
-                              style={{
-                                marginTop: 3,
-                                fontSize: 10.5,
-                                color: 'var(--lk-fg-3)',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {m.supportsTools ? uiText('console.supports.tools.95834d') : uiText('console.no.tools.3d1bef')} ·{' '}
-                              {m.supportsStreaming ? uiText('console.streaming.ddc139') : uiText('console.no.streaming.6535f3')}
-                              {m.contextWindow ? ` · ${m.contextWindow.toLocaleString(UI_LOCALE)} ctx` : ''}
-                            </div>
-                          </div>
-                          <Button
-                            variant={alreadyInSequence ? 'ghost' : 'primary'}
-                            size="sm"
-                            leftIcon={<Icon name={alreadyInSequence ? 'Check' : 'Plus'} size="sm" />}
-                            disabled={alreadyInSequence}
-                            title={alreadyInSequence ? uiText('console.already.added.to.the.sequence.0f9d6a') : uiText('console.add.to.sequence.78bac1')}
-                            onClick={() => addModelToSequence(m)}
-                          >
-                            {alreadyInSequence ? uiText('components.added.abe29a') : uiText('console.add.fadcf2')}
-                          </Button>
-                        </div>
-                      );
-                    })}
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(-90deg)' }} />}
+                      disabled={index === 0}
+                      aria-label={uiText('console.move.up.c2044f', { value0: entry.name })}
+                      title={uiText('console.move.up.c2044f', { value0: entry.name })}
+                      onClick={() => moveInSequence(index, -1)}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      leftIcon={<Icon name="Arrow" size="sm" style={{ transform: 'rotate(90deg)' }} />}
+                      disabled={index === executionSequence.length - 1}
+                      aria-label={uiText('console.move.down.a11b50', { value0: entry.name })}
+                      title={uiText('console.move.down.a11b50', { value0: entry.name })}
+                      onClick={() => moveInSequence(index, 1)}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      leftIcon={<Icon name="X" size="sm" />}
+                      aria-label={uiText('console.remove.4e5e5e', { value0: entry.name })}
+                      title={uiText('console.remove.4e5e5e', { value0: entry.name })}
+                      onClick={() => removeFromSequence(index)}
+                    />
                   </div>
                 ))}
               </div>
-              {models.length === 0 && modelsQuery.isLoading && <InlineStatus compact>{uiText('console.loading.available.models.7421ed')}</InlineStatus>}
-              {!modelsQuery.isLoading && models.length > 0 && filteredModels.length === 0 && (
-                <EmptyState
-                  icon="Search"
-                  title={uiText('console.no.models.match.your.search.10d06b')}
-                  description={uiText('console.no.models.or.providers.found.for.clear.the.93b91e', { value0: modelSearch.trim() })}
-                  density="inline"
-                  actions={[{ label: uiText('console.clear.search.7a08af'), variant: 'secondary', onClick: () => setModelSearch('') }]}
-                />
-              )}
-              {!modelsQuery.isLoading && models.length === 0 && (
-                <EmptyState
-                  icon="Model"
-                  title={uiText('console.no.models.configured.a9e583')}
-                  description={uiText('console.configure.a.model.in.ai.before.selecting.this.agent.b24204')}
-                  density="inline"
-                />
-              )}
-            </div>
-          )}
+            ) : (
+              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4, padding: '4px 0' }}>
+                {uiText('console.no.backend.configured.add.an.llm.model.or.acp.c8506e')}
+              </div>
+            )}
 
-          {/* ACP selector panel */}
-          {addMode === 'acp' && (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                padding: 10,
-                border: '1px solid var(--lk-border)',
-                borderRadius: 8,
-                background: 'var(--lk-bg-2)',
-              }}
-            >
-              <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
-                {uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                {acpProviders.map((provider) => {
-                  const alreadyInSequence = executionSequence.some((e) => e.type === 'acp' && e.id === provider.id);
-                  return (
-                    <div
-                      key={provider.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        padding: '6px 8px',
-                        borderRadius: 8,
-                        border: alreadyInSequence ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-                        background: alreadyInSequence ? 'var(--lk-accent-soft)' : 'transparent',
-                        minWidth: 0,
-                      }}
-                    >
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{provider.name}</div>
-                        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {provider.command}
-                        </div>
-                      </div>
-                      <Button
-                        variant={alreadyInSequence ? 'ghost' : 'primary'}
-                        size="sm"
-                        leftIcon={<Icon name={alreadyInSequence ? 'Check' : 'Plus'} size="sm" />}
-                        disabled={alreadyInSequence}
-                        title={alreadyInSequence ? uiText('console.already.added.to.the.sequence.0f9d6a') : uiText('console.add.to.sequence.78bac1')}
-                        onClick={() => addAcpToSequence(provider)}
-                      >
-                        {alreadyInSequence ? uiText('components.added.abe29a') : uiText('console.add.fadcf2')}
-                      </Button>
-                    </div>
-                  );
-                })}
-                {acpProviders.length === 0 && (
-                  <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', padding: '8px 0', textAlign: 'center' }}>
-                    {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
-                  </div>
-                )}
-              </div>
+            {/* Add buttons */}
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Button
-                variant="ghost"
+                variant={addMode === 'model' ? 'primary' : 'ghost'}
+                size="sm"
+                leftIcon={<Icon name="Model" size="sm" />}
+                onClick={() => setAddMode(addMode === 'model' ? 'none' : 'model')}
+              >
+                {uiText('console.add.model.9964af')}
+              </Button>
+              <Button
+                variant={addMode === 'acp' ? 'primary' : 'ghost'}
                 size="sm"
                 leftIcon={<Icon name="Settings" size="sm" />}
-                onClick={() => navigate(consoleSectionPath('acp'))}
-                style={{ alignSelf: 'flex-start' }}
+                onClick={() => setAddMode(addMode === 'acp' ? 'none' : 'acp')}
               >
-                {uiText('components.manage.acps.d67b86')}
+                {uiText('console.add.acp.307c8d')}
               </Button>
             </div>
-          )}
-        </div>
-      </CollapsibleCard>
+
+            {/* Model selector panel */}
+            {addMode === 'model' && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  padding: 10,
+                  border: '1px solid var(--lk-border)',
+                  borderRadius: 8,
+                  background: 'var(--lk-bg-2)',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>{uiText('console.select.a.model.to.add.to.the.sequence.beeb41')}</div>
+                <div style={{ position: 'relative' }}>
+                  <input
+                    aria-label={uiText('console.search.models.1b5d1c')}
+                    value={modelSearch}
+                    onChange={(e) => setModelSearch(e.target.value)}
+                    placeholder={uiText('console.search.by.model.or.provider.e6966b')}
+                    style={{ ...inputStyle, paddingLeft: 10 }}
+                  />
+                </div>
+                {modelProviderFilters.length > 1 ? (
+                  <fieldset
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8,
+                      padding: 10,
+                      border: '1px solid var(--lk-border)',
+                      borderRadius: 8,
+                      background: 'var(--lk-bg-2)',
+                      minWidth: 0,
+                      minInlineSize: 0,
+                      margin: 0,
+                    }}
+                  >
+                    <legend style={{ padding: '0 4px', fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+                      {uiText('console.visible.providers.86c5de')}
+                    </legend>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flexWrap: 'wrap' }}>
+                      <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                        <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', lineHeight: 1.35 }}>
+                          {uiText('console.hide.providers.you.do.not.want.to.see.in.1f0ca7')}
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size === 0} onClick={showAllModelProviders}>
+                        {uiText('console.show.all.c3c304')}
+                      </Button>
+                      <Button variant="ghost" size="sm" disabled={hiddenModelProviderIds.size >= modelProviderFilters.length} onClick={hideAllModelProviders}>
+                        {uiText('console.hide.all.90fbc0')}
+                      </Button>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, minWidth: 0 }}>
+                      {modelProviderFilters.map((provider) => {
+                        const visible = !hiddenModelProviderIds.has(provider.key);
+                        return (
+                          <div
+                            key={provider.key}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              padding: '2px 8px 2px 2px',
+                              border: '1px solid var(--lk-border)',
+                              borderRadius: 8,
+                              background: visible ? 'var(--lk-panel)' : 'var(--lk-bg-3)',
+                              minWidth: 0,
+                              maxWidth: '100%',
+                            }}
+                          >
+                            <Toggle
+                              on={visible}
+                              onChange={(next) => setProviderVisible(provider.key, next)}
+                              ariaLabel={`${visible ? uiText('components.hide.4f5841') : uiText('components.show.906dc6')} provider ${provider.label}`}
+                            />
+                            <span
+                              title={provider.label}
+                              style={{
+                                minWidth: 0,
+                                maxWidth: 180,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap',
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                color: 'var(--lk-fg)',
+                              }}
+                            >
+                              {provider.label}
+                            </span>
+                            <Chip className="lk-mono">{provider.count}</Chip>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                ) : null}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingRight: 2, maxHeight: 320, overflowY: 'auto' }}>
+                  {groupedModels.map((group) => (
+                    <div key={group.key} style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 2px 0', minWidth: 0 }}>
+                        <Icon name="Model" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                        <span
+                          title={group.label}
+                          style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)', overflowWrap: 'anywhere' }}
+                        >
+                          {group.label}
+                        </span>
+                        <Chip className="lk-mono">{group.models.length}</Chip>
+                      </div>
+                      {group.models.map((m) => {
+                        const alreadyInSequence = executionSequence.some((e) => e.type === 'model' && e.id === m.id);
+                        const displayProviderName = providerDisplayName(m.provider?.name);
+                        return (
+                          <div
+                            key={m.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: 8,
+                              minHeight: 48,
+                              background: alreadyInSequence ? 'var(--lk-accent-soft)' : 'var(--lk-bg-2)',
+                              border: `1px solid ${alreadyInSequence ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                              borderRadius: 8,
+                              minWidth: 0,
+                              width: '100%',
+                            }}
+                          >
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                                <span
+                                  title={m.name}
+                                  style={{
+                                    fontWeight: 600,
+                                    fontSize: 13,
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {m.name}
+                                </span>
+                                <Chip
+                                  style={{
+                                    flex: '0 1 auto',
+                                    maxWidth: '45%',
+                                    minWidth: 0,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
+                                    fontSize: 10,
+                                  }}
+                                  title={displayProviderName}
+                                >
+                                  {displayProviderName}
+                                </Chip>
+                              </div>
+                              <div
+                                className="lk-mono"
+                                style={{
+                                  marginTop: 3,
+                                  fontSize: 10.5,
+                                  color: 'var(--lk-fg-3)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {m.supportsTools ? uiText('console.supports.tools.95834d') : uiText('console.no.tools.3d1bef')} ·{' '}
+                                {m.supportsStreaming ? uiText('console.streaming.ddc139') : uiText('console.no.streaming.6535f3')}
+                                {m.contextWindow ? ` · ${m.contextWindow.toLocaleString(UI_LOCALE)} ctx` : ''}
+                              </div>
+                            </div>
+                            <Button
+                              variant={alreadyInSequence ? 'ghost' : 'primary'}
+                              size="sm"
+                              leftIcon={<Icon name={alreadyInSequence ? 'Check' : 'Plus'} size="sm" />}
+                              disabled={alreadyInSequence}
+                              title={alreadyInSequence ? uiText('console.already.added.to.the.sequence.0f9d6a') : uiText('console.add.to.sequence.78bac1')}
+                              onClick={() => addModelToSequence(m)}
+                            >
+                              {alreadyInSequence ? uiText('components.added.abe29a') : uiText('console.add.fadcf2')}
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+                {models.length === 0 && modelsQuery.isLoading && <InlineStatus compact>{uiText('console.loading.available.models.7421ed')}</InlineStatus>}
+                {!modelsQuery.isLoading && models.length > 0 && filteredModels.length === 0 && (
+                  <EmptyState
+                    icon="Search"
+                    title={uiText('console.no.models.match.your.search.10d06b')}
+                    description={uiText('console.no.models.or.providers.found.for.clear.the.93b91e', { value0: modelSearch.trim() })}
+                    density="inline"
+                    actions={[{ label: uiText('console.clear.search.7a08af'), variant: 'secondary', onClick: () => setModelSearch('') }]}
+                  />
+                )}
+                {!modelsQuery.isLoading && models.length === 0 && (
+                  <EmptyState
+                    icon="Model"
+                    title={uiText('console.no.models.configured.a9e583')}
+                    description={uiText('console.configure.a.model.in.ai.before.selecting.this.agent.b24204')}
+                    density="inline"
+                  />
+                )}
+              </div>
+            )}
+
+            {/* ACP selector panel */}
+            {addMode === 'acp' && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  padding: 10,
+                  border: '1px solid var(--lk-border)',
+                  borderRadius: 8,
+                  background: 'var(--lk-bg-2)',
+                }}
+              >
+                <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--lk-fg-2)' }}>
+                  {uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {acpProviders.map((provider) => {
+                    const alreadyInSequence = executionSequence.some((e) => e.type === 'acp' && e.id === provider.id);
+                    return (
+                      <div
+                        key={provider.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '6px 8px',
+                          borderRadius: 8,
+                          border: alreadyInSequence ? '1px solid var(--lk-accent)' : '1px solid var(--lk-border)',
+                          background: alreadyInSequence ? 'var(--lk-accent-soft)' : 'transparent',
+                          minWidth: 0,
+                        }}
+                      >
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {provider.name}
+                          </div>
+                          <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {provider.command}
+                          </div>
+                        </div>
+                        <Button
+                          variant={alreadyInSequence ? 'ghost' : 'primary'}
+                          size="sm"
+                          leftIcon={<Icon name={alreadyInSequence ? 'Check' : 'Plus'} size="sm" />}
+                          disabled={alreadyInSequence}
+                          title={alreadyInSequence ? uiText('console.already.added.to.the.sequence.0f9d6a') : uiText('console.add.to.sequence.78bac1')}
+                          onClick={() => addAcpToSequence(provider)}
+                        >
+                          {alreadyInSequence ? uiText('components.added.abe29a') : uiText('console.add.fadcf2')}
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  {acpProviders.length === 0 && (
+                    <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', padding: '8px 0', textAlign: 'center' }}>
+                      {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
+                    </div>
+                  )}
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  leftIcon={<Icon name="Settings" size="sm" />}
+                  onClick={() => navigate(consoleSectionPath('acp'))}
+                  style={{ alignSelf: 'flex-start' }}
+                >
+                  {uiText('components.manage.acps.d67b86')}
+                </Button>
+              </div>
+            )}
+          </div>
+        </CollapsibleCard>
+      ) : null}
 
       <CollapsibleCard
         defaultExpanded
@@ -775,137 +855,139 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </div>
       </CollapsibleCard>
 
-      <CollapsibleCard defaultExpanded={false} title={uiText('agents.decisionModel.title')} subtitle={uiText('agents.decisionModel.subtitle')}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Row label={uiText('agents.executionStrategy.label')}>
-            <select
-              aria-label={uiText('agents.executionStrategy.label')}
-              value={executionStrategy ?? resolveExecutionStrategy({ decisionModelId, decisionMode })}
-              onChange={(event) => {
-                const next = event.target.value as ExecutionStrategy;
-                setExecutionStrategy(next);
-                updateField('executionStrategy', next);
-              }}
-              style={inputStyle}
-            >
-              <option value={ExecutionStrategy.SYSTEM_2_ONLY}>{uiText('agents.executionStrategy.system2Only')}</option>
-              <option value={ExecutionStrategy.SYSTEM_1_FIRST}>{uiText('agents.executionStrategy.system1First')}</option>
-              <option value={ExecutionStrategy.SYSTEM_2_FIRST}>{uiText('agents.executionStrategy.system2First')}</option>
-              <option value={ExecutionStrategy.SYSTEM_1_ONLY}>{uiText('agents.executionStrategy.system1Only')}</option>
-            </select>
-          </Row>
-          <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{uiText('agents.executionStrategy.help')}</div>
-          {executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST ? (
-            <InlineStatus compact>
-              {uiText('agents.executionStrategy.system1Requirements')} {uiText('agents.executionStrategy.remoteFallback')}
-            </InlineStatus>
-          ) : null}
-          {executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ? (
-            <InlineStatus compact>{uiText('agents.executionStrategy.system1OnlyRequirements')}</InlineStatus>
-          ) : null}
-          <Row label={uiText('agents.decisionModel.select.label')}>
-            <select
-              aria-label={uiText('agents.decisionModel.select.aria')}
-              value={decisionModelId ?? 'none'}
-              onChange={(e) => {
-                const value = e.target.value;
-                const nextId = value === 'none' ? null : value;
-                setDecisionModelId(nextId);
-                updateField('decisionModelId', nextId as never);
-                if (nextId === null) {
-                  setDecisionMode(DecisionMode.NONE);
-                  updateField('decisionMode', DecisionMode.NONE);
-                } else if (decisionMode === DecisionMode.NONE) {
-                  setDecisionMode(DecisionMode.SHADOW);
-                  updateField('decisionMode', DecisionMode.SHADOW);
-                }
-              }}
-              style={inputStyle}
-            >
-              <option value="none">{uiText('agents.decisionModel.none')}</option>
-              {decisionModels.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                </option>
-              ))}
-            </select>
-          </Row>
+      {!cognitivePolicy ? (
+        <CollapsibleCard defaultExpanded={false} title={uiText('agents.decisionModel.title')} subtitle={uiText('agents.decisionModel.subtitle')}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <Row label={uiText('agents.executionStrategy.label')}>
+              <select
+                aria-label={uiText('agents.executionStrategy.label')}
+                value={executionStrategy ?? resolveExecutionStrategy({ decisionModelId, decisionMode })}
+                onChange={(event) => {
+                  const next = event.target.value as ExecutionStrategy;
+                  setExecutionStrategy(next);
+                  updateField('executionStrategy', next);
+                }}
+                style={inputStyle}
+              >
+                <option value={ExecutionStrategy.SYSTEM_2_ONLY}>{uiText('agents.executionStrategy.system2Only')}</option>
+                <option value={ExecutionStrategy.SYSTEM_1_FIRST}>{uiText('agents.executionStrategy.system1First')}</option>
+                <option value={ExecutionStrategy.SYSTEM_2_FIRST}>{uiText('agents.executionStrategy.system2First')}</option>
+                <option value={ExecutionStrategy.SYSTEM_1_ONLY}>{uiText('agents.executionStrategy.system1Only')}</option>
+              </select>
+            </Row>
+            <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{uiText('agents.executionStrategy.help')}</div>
+            {executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST ? (
+              <InlineStatus compact>
+                {uiText('agents.executionStrategy.system1Requirements')} {uiText('agents.executionStrategy.remoteFallback')}
+              </InlineStatus>
+            ) : null}
+            {executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ? (
+              <InlineStatus compact>{uiText('agents.executionStrategy.system1OnlyRequirements')}</InlineStatus>
+            ) : null}
+            <Row label={uiText('agents.decisionModel.select.label')}>
+              <select
+                aria-label={uiText('agents.decisionModel.select.aria')}
+                value={decisionModelId ?? 'none'}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  const nextId = value === 'none' ? null : value;
+                  setDecisionModelId(nextId);
+                  updateField('decisionModelId', nextId as never);
+                  if (nextId === null) {
+                    setDecisionMode(DecisionMode.NONE);
+                    updateField('decisionMode', DecisionMode.NONE);
+                  } else if (decisionMode === DecisionMode.NONE) {
+                    setDecisionMode(DecisionMode.SHADOW);
+                    updateField('decisionMode', DecisionMode.SHADOW);
+                  }
+                }}
+                style={inputStyle}
+              >
+                <option value="none">{uiText('agents.decisionModel.none')}</option>
+                {decisionModels.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name}
+                  </option>
+                ))}
+              </select>
+            </Row>
 
-          {decisionModelId ? (
-            <>
-              <Row label={uiText('agents.decisionModel.mode.label')}>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  {[DecisionMode.SHADOW, DecisionMode.AUTHORITY].map((mode) => {
-                    const selected = decisionMode === mode;
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => {
-                          setDecisionMode(mode);
-                          updateField('decisionMode', mode);
-                        }}
-                        style={{
-                          flex: 1,
-                          textAlign: 'center',
-                          border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-                          background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
-                          color: 'var(--lk-fg)',
-                          borderRadius: 8,
-                          padding: '8px 12px',
-                          fontSize: 12.5,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {mode === DecisionMode.SHADOW ? uiText('agents.decisionModel.mode.shadow') : uiText('agents.decisionModel.mode.authority')}
-                      </button>
-                    );
-                  })}
+            {decisionModelId ? (
+              <>
+                <Row label={uiText('agents.decisionModel.mode.label')}>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    {[DecisionMode.SHADOW, DecisionMode.AUTHORITY].map((mode) => {
+                      const selected = decisionMode === mode;
+                      return (
+                        <button
+                          key={mode}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => {
+                            setDecisionMode(mode);
+                            updateField('decisionMode', mode);
+                          }}
+                          style={{
+                            flex: 1,
+                            textAlign: 'center',
+                            border: `1px solid ${selected ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
+                            background: selected ? 'color-mix(in srgb, var(--lk-accent) 12%, var(--lk-bg-2))' : 'var(--lk-bg-2)',
+                            color: 'var(--lk-fg)',
+                            borderRadius: 8,
+                            padding: '8px 12px',
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {mode === DecisionMode.SHADOW ? uiText('agents.decisionModel.mode.shadow') : uiText('agents.decisionModel.mode.authority')}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Row>
+                <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>
+                  {decisionMode === DecisionMode.SHADOW ? uiText('agents.decisionModel.mode.shadow.help') : uiText('agents.decisionModel.mode.authority.help')}
                 </div>
-              </Row>
-              <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>
-                {decisionMode === DecisionMode.SHADOW ? uiText('agents.decisionModel.mode.shadow.help') : uiText('agents.decisionModel.mode.authority.help')}
-              </div>
 
-              <details>
-                <summary style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--lk-fg-2)', cursor: 'pointer' }}>
-                  {uiText('agents.decisionModel.policy.advanced')}
-                </summary>
-                <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <textarea
-                    aria-label={uiText('agents.decisionModel.policy.aria')}
-                    rows={6}
-                    className="lk-mono"
-                    style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, height: 'auto', padding: '10px 12px' }}
-                    value={decisionPolicyText}
-                    onChange={(e) => {
-                      const text = e.target.value;
-                      setDecisionPolicyText(text);
-                      if (text.trim() === '') {
-                        setDecisionPolicyError(null);
-                        updateField('decisionPolicy', null as never);
-                        return;
-                      }
-                      try {
-                        const parsed = JSON.parse(text);
-                        setDecisionPolicyError(null);
-                        updateField('decisionPolicy', parsed as never);
-                      } catch {
-                        setDecisionPolicyError(uiText('agents.decisionModel.policy.invalidJson'));
-                      }
-                    }}
-                  />
-                  {decisionPolicyError ? <InlineStatus tone="error">{decisionPolicyError}</InlineStatus> : null}
-                </div>
-              </details>
-            </>
-          ) : null}
+                <details>
+                  <summary style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--lk-fg-2)', cursor: 'pointer' }}>
+                    {uiText('agents.decisionModel.policy.advanced')}
+                  </summary>
+                  <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <textarea
+                      aria-label={uiText('agents.decisionModel.policy.aria')}
+                      rows={6}
+                      className="lk-mono"
+                      style={{ ...inputStyle, resize: 'vertical', lineHeight: 1.5, height: 'auto', padding: '10px 12px' }}
+                      value={decisionPolicyText}
+                      onChange={(e) => {
+                        const text = e.target.value;
+                        setDecisionPolicyText(text);
+                        if (text.trim() === '') {
+                          setDecisionPolicyError(null);
+                          updateField('decisionPolicy', null as never);
+                          return;
+                        }
+                        try {
+                          const parsed = JSON.parse(text);
+                          setDecisionPolicyError(null);
+                          updateField('decisionPolicy', parsed as never);
+                        } catch {
+                          setDecisionPolicyError(uiText('agents.decisionModel.policy.invalidJson'));
+                        }
+                      }}
+                    />
+                    {decisionPolicyError ? <InlineStatus tone="error">{decisionPolicyError}</InlineStatus> : null}
+                  </div>
+                </details>
+              </>
+            ) : null}
 
-          {decisionModelsQuery.isLoading ? <InlineStatus compact>{uiText('agents.decisionModel.loading')}</InlineStatus> : null}
-        </div>
-      </CollapsibleCard>
+            {decisionModelsQuery.isLoading ? <InlineStatus compact>{uiText('agents.decisionModel.loading')}</InlineStatus> : null}
+          </div>
+        </CollapsibleCard>
+      ) : null}
 
       <CollapsibleCard defaultExpanded title="Knowledge Labs" subtitle={uiText('console.knowledge.labs.tool.access.help.a1c040')}>
         <KnowledgeLabBindings

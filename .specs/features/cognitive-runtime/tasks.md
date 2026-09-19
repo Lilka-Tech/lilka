@@ -553,11 +553,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T25
 **Requirement**: CRU-02, CRU-05, CRU-25
 **Done when**:
-- [ ] Preset/custom route editor saves coherent API payload and exposes incompatibility, deadlines, denies and fallbacks.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Preset/custom route editor saves coherent API payload and exposes incompatibility, deadlines, denies and fallbacks.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: unit
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Client exposes four presets, editable engine routes, ordered fallback, explicit escalation, denied engines, deadlines/confidence, memory/Knowledge controls and capability diagnostics. The model-backed decision preset uses an explicit editable 30-second default; legacy/native decision settings remain unchanged. Preset labels are provenance only and cannot reject a custom coding-only escalation. Final DOM/domain gate: 50 pass / 241 assertions. Actual Firefox flow saved/reloaded all presets, customized timeout/fallback, executed Qwen, displayed exact engine events and restored legacy configuration; backend/Client incompatibility cases remain explicit. Browser evidence is consolidated in T29.
 
 ### T27: Explain cognitive events in execution
 
