@@ -47,6 +47,8 @@ export type PersistedScenario = {
   strategy: ExecutionStrategy;
   agentId?: UUID;
   openContent?: boolean;
+  noGenerativeModel?: boolean;
+  captureFailure?: boolean;
   revokeDuringDecision?: boolean;
   decision?: Omit<JevStubOptions, 'choose'>;
 };
@@ -144,8 +146,11 @@ export async function createPersistedRuntimeHarness() {
       supportsSpeculativeFanOut: true,
     });
     const closedChoices: Record<string, string> = { tool_choice: 'tool:record_status', 'arg:enabled': 'value:true', 'arg:count': 'value:2' };
-    stub.options.choose = (id, question, request) =>
-      id === 'routing_action' ? nextFixtureAction(request.state) : (closedChoices[id] ?? question.options[0]?.id);
+    stub.options.choose = (id, question, request) => {
+      if (id !== 'routing_action') return closedChoices[id] ?? question.options[0]?.id;
+      const action = nextFixtureAction(request.state);
+      return question.options.some((option) => option.id === action) ? action : question.options.find((option) => option.id === 'UNSUPPORTED')?.id;
+    };
     return {
       app,
       db,
@@ -176,7 +181,7 @@ export async function createPersistedRuntimeHarness() {
               name: `Offline ${scenario.strategy} ${crypto.randomUUID()}`,
               description: 'Local protocol fixture',
               systemPrompt: 'Complete the requested action using available tools.',
-              modelId: model.id,
+              ...(scenario.noGenerativeModel ? {} : { modelId: model.id }),
               executionStrategy: scenario.strategy,
               decisionModelId: decision.id,
               decisionMode: DecisionMode.AUTHORITY,
@@ -194,10 +199,16 @@ export async function createPersistedRuntimeHarness() {
           abortSignal,
         });
         const events: MessageStreamChunk[] = [];
-        let next = await stream.next();
-        while (!next.done) {
-          events.push(next.value);
-          next = await stream.next();
+        let failure: unknown;
+        try {
+          let next = await stream.next();
+          while (!next.done) {
+            events.push(next.value);
+            next = await stream.next();
+          }
+        } catch (error) {
+          if (!scenario.captureFailure) throw error;
+          failure = error;
         }
         const created = events.find((event) => event.type === 'conversation-created');
         if (!created || created.type !== 'conversation-created') throw new Error('Conversation creation event missing');
@@ -215,6 +226,7 @@ export async function createPersistedRuntimeHarness() {
           effect,
           toolEffects,
           conversationId,
+          failure,
         };
       },
       async close() {

@@ -14,7 +14,7 @@ try {
     equal(result.assistant?.lifecycleStatus, 'completed');
     equal(result.toolEffects, 1);
     deepStrictEqual(result.effect, { enabled: true, count: 2 });
-    equal(harness.stub.modelRequests.length, strategy === ExecutionStrategy.SYSTEM_1_FIRST ? 0 : 2);
+    equal(harness.stub.modelRequests.length, strategy === ExecutionStrategy.SYSTEM_1_FIRST || strategy === ExecutionStrategy.SYSTEM_1_ONLY ? 0 : 2);
     equal(harness.stub.requests.length === 0, strategy === ExecutionStrategy.SYSTEM_2_ONLY);
     ok(result.assistant?.streamParts?.some((part) => part.type === 'tool-result' && part.toolName === 'record_status'));
     console.log(

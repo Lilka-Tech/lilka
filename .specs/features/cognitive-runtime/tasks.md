@@ -352,11 +352,16 @@ T14 -> T15
 **Depends on**: T13, T14
 **Requirement**: CRP-28, CRP-29, CRP-30, CRP-31, CRP-32, CRP-33, CRP-34, CRP-35, CRP-36, CRP-37
 **Done when**:
-- [ ] Same Agent runs all four strategies; local wire/effect/persistence tests prove zero S2 requests for closed success and unsupported/failure paths.
+- [x] Same Agent runs all four strategies; local wire/effect/persistence tests prove zero S2 requests for closed success and unsupported/failure paths.
 - [ ] Formatter, lint, typecheck and relevant regression/UI tests pass without benchmark or external credentials.
 - [ ] Fresh verifier checks AC assertions and behavioral mutations; spec documents actual closed capabilities and remaining limits.
 **Tests**: unit/integration/e2e/DOM/smoke
 **Gate**: build
+
+
+**Execution evidence:** 18 persisted conversation E2E tests / 184 assertions and two isolation tests / 18 assertions pass; four-strategy same-Agent smoke passes with System 2 counts 2/0/2/0. Firefox strategy/layout suite: 12/12 pass, no retry, at 390/820/1440px. No new visual regression found. New assertions preserve original cancellation semantics and prove durable failed state on unsupported first decisions. Formatter passes. Final independent verifier and repository-wide gate remain the closing step, recorded below rather than claiming historical validation covers this extension.
+
+**Isolation evidence:** Fixture sentinels pass. Browser uses private port5174/data and stops its server. Operational bridge bytes changed concurrently because the preexisting development watcher restarted; current owner was attributed read-only to legitimate port3000/supervisor started on 18 September. No claim of unchanged bridge bytes for this concurrent UI run; no credential values recorded.
 
 ## Cognitive Policy evolution execution protocol (active)
 

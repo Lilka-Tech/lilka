@@ -59,7 +59,7 @@ test.describe('Execution strategies in the project UI', () => {
     expect(response.ok).toBe(true);
   });
 
-  for (const strategy of ['system_2_only', 'system_1_first', 'system_2_first']) {
+  for (const strategy of ['system_2_only', 'system_1_first', 'system_2_first', 'system_1_only']) {
     test(`${strategy}: saves the same agent and survives reload`, async ({ page }) => {
       await openSettings(page);
       const original = await currentAgent();
@@ -77,6 +77,10 @@ test.describe('Execution strategies in the project UI', () => {
       await expect(page.getByLabel('Execution strategy', { exact: true })).toHaveValue(strategy);
       await expect(page.getByLabel('Fast decision model', { exact: true })).toHaveValue(backendId);
       await expect(page.getByRole('button', { name: 'Authority', exact: true })).toHaveAttribute('aria-pressed', 'true');
+      if (strategy === 'system_1_only') {
+        await expect(page.getByText(/System 1 Only never calls System 2/)).toBeVisible();
+        await expect(page.getByText(/Open generation, ACP and Copilot are unsupported; execution stops explicitly/)).toBeVisible();
+      }
     });
   }
 
@@ -94,6 +98,20 @@ test.describe('Execution strategies in the project UI', () => {
       decisionMode: 'none',
     });
     await expect(page.getByRole('button', { name: 'Authority', exact: true })).toHaveCount(0);
+  });
+
+  test('System 1 Only stays selected when the backend is cleared and explains its closed execution requirement', async ({ page }) => {
+    await openSettings(page);
+    await chooseFake(page);
+    await page.getByLabel('Execution strategy', { exact: true }).selectOption('system_1_only');
+    await page.getByLabel('Fast decision model', { exact: true }).selectOption('none');
+    await expect.poll(currentAgent).toMatchObject({ executionStrategy: 'system_1_only', decisionModelId: null, decisionMode: 'none' });
+    await page.reload();
+    await page.getByText('Fast decision model (System 1)', { exact: true }).click();
+    await expect(page.getByLabel('Execution strategy', { exact: true })).toHaveValue('system_1_only');
+    await expect(page.getByText(/System 1 Only never calls System 2/)).toBeVisible();
+    await expect(page.getByText(/Requires a decision model in authority mode/)).toBeVisible();
+    await expect(page.getByText(/Without a backend, execution uses System 2 Only/)).toHaveCount(0);
   });
 
   test('invalid decision JSON is explained and preserves the saved policy', async ({ page }) => {
@@ -115,7 +133,7 @@ test.describe('Execution strategies in the project UI', () => {
     mkdirSync(resolve('output/playwright'), { recursive: true });
     await openSettings(page);
     await chooseFake(page);
-    await page.getByLabel('Execution strategy', { exact: true }).selectOption('system_1_first');
+    await page.getByLabel('Execution strategy', { exact: true }).selectOption('system_1_only');
     for (const width of [1440, 820, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const select = page.getByLabel('Execution strategy', { exact: true });

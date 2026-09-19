@@ -13,7 +13,9 @@ bun run test:bounded -- bun test test/e2e/lilka/cognitive-runtime/strategies.e2e
 bun run test:bounded -- bun test/e2e/lilka/cognitive-runtime/smoke.ts
 ```
 
-The smoke changes the strategy of the same persisted Agent, reads it back, executes each strategy and checks exactly one tool effect. Expected generative requests: System 2 Only = 2, System 1 First with closed inputs = 0, System 2 First = 2. Open content in System 1 First requires one generative request, then control returns to System 1.
+The smoke changes the strategy of the same persisted Agent, reads it back, executes all four strategies and checks exactly one tool effect. Expected generative requests: System 2 Only = 2, System 1 First with closed inputs = 0, System 2 First = 2, System 1 Only = 0. Open content in System 1 First requires one generative request, then control returns to System 1.
+
+System 1 Only scenarios also omit the Agent's generative model, verify that runtime candidates never offer `SYSTEM_2`, and preserve typed closed arguments through the real tool executor. Required open content, unavailable/slow/malformed decisions, low confidence and revoked permission produce `SYSTEM_1_ONLY_UNSUPPORTED`, persisted failure and zero generative requests. A later invalid decision preserves the earlier tool result. Cancellation remains cancellation. `captureFailure` is opt-in on `harness.run`; default scenarios still throw failures immediately.
 
 `startJevHttpStub(options)` returns the loopback URL, recorded Jev/model requests, captured authorization headers, mutable options and `stop()`. Options support a per-question choice function, confidence, delay, HTTP status, malformed response and an arrival callback. `installLocalJevTransport(stub)` returns a restore function and rejects unexpected non-loopback `fetch` requests. This process-scoped transport must be restored after each suite; use isolated processes when running other suites that replace global fetch.
 
