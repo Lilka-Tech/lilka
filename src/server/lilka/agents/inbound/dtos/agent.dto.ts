@@ -1,7 +1,7 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
+import { COGNITIVE_CAPABILITIES, CognitiveEngineRefSchema, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
@@ -135,6 +135,16 @@ const DecisionModelListItemSchema = z.object({
 const DecisionModelRefSchema = DecisionModelListItemSchema.nullable().optional();
 
 /** Global System 1 backend catalog (e.g. Fake, Jev) — for the ConfigTab decision model selector. */
+export const CognitiveEngineListResponseSchema = z.array(
+  z.object({
+    ref: CognitiveEngineRefSchema,
+    name: z.string(),
+    capabilities: z.array(z.enum(COGNITIVE_CAPABILITIES)),
+    unavailableReason: z.string().optional(),
+  }),
+);
+export type CognitiveEngineListResponse = z.infer<typeof CognitiveEngineListResponseSchema>;
+
 export const DecisionModelListResponseSchema = z.array(DecisionModelListItemSchema);
 export type DecisionModelListResponse = z.infer<typeof DecisionModelListResponseSchema>;
 

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
@@ -14,6 +15,7 @@ import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case
 import type {
   AgentListResponse,
   AgentResponse,
+  CognitiveEngineListResponse,
   CopyAgentToProjectInput,
   CreateAgentInput,
   DecisionModelListResponse,
@@ -26,6 +28,7 @@ import type {
 import {
   AgentListResponseSchema,
   AgentResponseSchema,
+  CognitiveEngineListResponseSchema,
   CopyAgentToProjectSchema,
   CreateAgentSchema,
   DecisionModelListResponseSchema,
@@ -51,7 +54,13 @@ export class AgentRouter {
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
     private readonly queryDecisionModelsUseCase: QueryDecisionModelsUseCase,
+    private readonly cognitiveCatalog: CognitiveEngineCatalogService,
   ) {}
+
+  @Query({ output: CognitiveEngineListResponseSchema })
+  async cognitiveEngines(): Promise<CognitiveEngineListResponse> {
+    return this.cognitiveCatalog.list();
+  }
 
   @Query({
     output: AgentListResponseSchema,

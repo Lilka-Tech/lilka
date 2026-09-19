@@ -19,6 +19,10 @@ type FakeDecisionConfig = {
 
 @Injectable()
 export class FakeDecisionModelAdapter extends DecisionModelContract {
+  capabilities(): { confidence: boolean } {
+    return { confidence: true };
+  }
+
   supportsSpeculativeFanOut(): boolean {
     return true;
   }

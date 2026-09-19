@@ -38,6 +38,9 @@ function isMalformedSystemOneResponse(payload: unknown): payload is null | undef
 
 @Injectable()
 export class JevDecisionModelAdapter extends DecisionModelContract {
+  capabilities(): { confidence: boolean } {
+    return { confidence: true };
+  }
   constructor(
     @InjectPinoLogger(JevDecisionModelAdapter.name)
     private readonly logger: PinoLogger,

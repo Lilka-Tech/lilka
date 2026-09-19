@@ -462,11 +462,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T18
 **Requirement**: CRU-04, CRU-05
 **Done when**:
-- [ ] Describe existing decision/model/ACP capabilities without copied configuration; diagnose missing/denied/incompatible refs.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Describe existing decision/model/ACP capabilities without copied configuration; diagnose missing/denied/incompatible refs.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: unit
 **Gate**: quick
-**Status:** Pending.
+**Status:** Implemented. Capability catalog and safe Agent API exposure verified with 28 tests / 66 assertions, including Nest persistence boot. Model capabilities reuse provider/model entities, decision metadata comes from the adapter, and incompatible/missing/denied references are diagnosed. Formatter, typecheck and generated API pass.
 
 ### T20: Validate model-backed closed decisions
 

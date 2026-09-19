@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { CognitiveRuntimeModule } from '@/server/lilka/cognitive-runtime/cognitive-runtime.module';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { CognitivePolicyMigrationSeed } from '@/server/lilka/cognitive-runtime/outbound/seed/cognitive-policy-migration.seed';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
@@ -36,13 +37,13 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 @Module({
   imports: [
     TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity, DecisionModelEntity]),
+    CognitiveRuntimeModule,
     ToolsModule,
     forwardRef(() => ProjectsModule),
     SkillsModule,
     KnowledgeLabsModule,
   ],
   providers: [
-    CognitivePolicyMigrationSeed,
     AgentRouter,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
@@ -53,6 +54,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     UpdateAgentUseCase,
     DeleteAgentUseCase,
     CopyAgentToProjectUseCase,
+    CognitivePolicyMigrationSeed,
     AgentSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
