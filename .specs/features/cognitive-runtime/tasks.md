@@ -338,3 +338,297 @@ T14 -> T15
 - [ ] Fresh verifier checks AC assertions and behavioral mutations; spec documents actual closed capabilities and remaining limits.
 **Tests**: unit/integration/e2e/DOM/smoke
 **Gate**: build
+
+
+## Cognitive Policy evolution execution protocol (active)
+
+Status: In Progress. Active spec: CRU-01 through CRU-29. Existing T1-T15 remain historical/in-progress System 1 compatibility work owned by the preceding task. No task in this evolution is complete from historical PASS evidence. User explicitly authorizes implementation without intermediate approvals. Independent investigation and isolated fixtures run in parallel; dependency-bearing integration and commits remain ordered. Use tlc-spec-driven, spec-derived tests, atomic task commits and independent verifier. Preserve baseline worktree patch `/tmp/lilka-cognitive-policy-baseline.patch`.
+
+### Test Coverage Matrix (evolution)
+
+Guidelines: CONTRIBUTING.md and src/infrastructure/repo/rules/CONTRIBUTING.md; package.json, test/test-manifest.json, current strategy/DTO/migration/portable/DOM/HTTP/E2E tests. Existing tests are a floor; each CRU outcome and listed edge case requires value/effect assertions.
+
+| Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
+| --- | --- | --- | --- | --- |
+| Policy and routing | unit | All CRU branches, exact errors, no hidden fallbacks | test/unit/server/lilka/modules/cognitive-runtime | bun run test:bounded -- bun test <task files> |
+| API/persistence | integration | Save/reload/null/invalid/migration/clone/portable | test/integration/server/lilka | bun run test:bounded -- bun test <task files> |
+| Context and execution | integration | Real effects and actual engine request context | test/integration/server/lilka/cognitive-runtime | bun run test:bounded -- bun test <task files> |
+| Client | unit and e2e | Preset/custom/errors/reload/events | test/unit/client and test/e2e/lilka | bun run test:bounded -- bun test <task files>; bun run test:e2e:strategies |
+
+### Gate Check Commands (evolution)
+
+| Gate Level | When to Use | Command |
+| --- | --- | --- |
+| Quick | Pure domain task | bun run test:bounded -- bun test <task files>; bunx biome check --config-path src/infrastructure/repo/biome.json <task files> |
+| Full | Runtime/API/context task | Quick plus bounded affected integration suites |
+| Build | Integrated completion | bun run check; bun run test; bun run test:e2e; bun run build; bun run generate:check |
+
+## Evolution Execution Plan
+
+### Phase 5: Policy foundation
+
+```text
+T16 -> T17 -> T18 -> T19 -> T20
+```
+
+### Phase 6: Runtime integration
+
+```text
+T20 -> T21 -> T22 -> T23 -> T24 -> T25
+```
+
+### Phase 7: Product and verification
+
+```text
+T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T31
+```
+
+## Evolution Task Breakdown
+
+### T16: Versioned CognitivePolicy schema
+
+**What**: Validate bounded routes, engine refs, denies, defaults and operation capabilities with spec-derived unit assertions.
+**Where**: `src/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types.ts`
+**Depends on**: None
+**Requirement**: CRU-02, CRU-03, CRU-05, CRU-06
+**Done when**:
+- [x] Validate bounded routes, engine refs, denies, defaults and operation capabilities with spec-derived unit assertions.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: unit
+**Gate**: quick
+**Status:** Complete. 13 tests / 70 assertions pass; focused Biome passes.
+
+Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing routes (CRU-06); :37 custom engine order (CRU-02/03); :64 distinct-ref round-trip (CRU-08); :77 exact denied engine error path (CRU-05); :116 strict invalid payload rejection; :133 bounds; :141 cancellation excluded; :153-154 exact memory/Knowledge controls; :161-162 child policy. Every assertion maps to contract criteria; runtime outcomes remain pending.
+
+### T17: Preset and legacy policy resolver
+
+**What**: Expand four presets, preserve exact legacy semantics and resolve disabled/custom operations without an implicit engine.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/cognitive-policy.ts`
+**Depends on**: T16
+**Requirement**: CRU-01, CRU-02, CRU-03
+**Done when**:
+- [ ] Expand four presets, preserve exact legacy semantics and resolve disabled/custom operations without an implicit engine.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: unit
+**Gate**: quick
+**Status:** Pending.
+
+### T18: Persist policy through Agent API
+
+**What**: Nullable idempotent migration, DTO response and clone preserve policy; absent/null legacy behavior and invalid input tested.
+**Where**: `src/server/lilka/agents/domain/entities/agent.entity.ts`
+**Depends on**: T17
+**Requirement**: CRU-08
+**Done when**:
+- [ ] Nullable idempotent migration, DTO response and clone preserve policy; absent/null legacy behavior and invalid input tested.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T19: Project policies over engine catalog
+
+**What**: Describe existing decision/model/ACP capabilities without copied configuration; diagnose missing/denied/incompatible refs.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service.ts`
+**Depends on**: T18
+**Requirement**: CRU-04, CRU-05
+**Done when**:
+- [ ] Describe existing decision/model/ACP capabilities without copied configuration; diagnose missing/denied/incompatible refs.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: unit
+**Gate**: quick
+**Status:** Pending.
+
+### T20: Validate model-backed closed decisions
+
+**What**: Translate minimal candidate prompts into selections validated by existing runtime contract; no fabricated confidence.
+**Where**: `src/server/lilka/cognitive-runtime/outbound/adapters/model-decision.adapter.ts`
+**Depends on**: T19
+**Requirement**: CRU-04, CRU-12, CRU-15
+**Done when**:
+- [ ] Translate minimal candidate prompts into selections validated by existing runtime contract; no fabricated confidence.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: unit
+**Gate**: quick
+**Status:** Pending.
+
+### T21: Route decision domains through policy
+
+**What**: Per-domain engine routes, bounded retry, explicit fallback and no post-cancel effect pass orchestrator regressions.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service.ts`
+**Depends on**: T20
+**Requirement**: CRU-03, CRU-07, CRU-11, CRU-12, CRU-13, CRU-15
+**Done when**:
+- [ ] Per-domain engine routes, bounded retry, explicit fallback and no post-cancel effect pass orchestrator regressions.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T22: Execute policy in shared loop
+
+**What**: Closed/custom controllers and distinct open-operation engines retain executor, closed args, state and permissions.
+**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts`
+**Depends on**: T21
+**Requirement**: CRU-06, CRU-09, CRU-10, CRU-14, CRU-27
+**Done when**:
+- [ ] Closed/custom controllers and distinct open-operation engines retain executor, closed args, state and permissions.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T23: Apply memory policy before context
+
+**What**: Real memory persistence and later use; retrieval/scope/selection/write policy enforced before context injection.
+**Where**: `src/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case.ts`
+**Depends on**: T22
+**Requirement**: CRU-16, CRU-17, CRU-18
+**Done when**:
+- [ ] Real memory persistence and later use; retrieval/scope/selection/write policy enforced before context injection.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T24: Apply Knowledge policy before context
+
+**What**: Selected citations only, zero selection honored, explicit no-engine/failure outcome, real grounded task completed.
+**Where**: `src/server/lilka/messages/outbound/adapters/knowledge-context.adapter.ts`
+**Depends on**: T23
+**Requirement**: CRU-19, CRU-20, CRU-21
+**Done when**:
+- [ ] Selected citations only, zero selection honored, explicit no-engine/failure outcome, real grounded task completed.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T25: Preserve child and Agency policies
+
+**What**: Named child own policy, explicit dynamic inheritance, bounded parallel return and Agency transitions/recovery tested.
+**Where**: `src/server/lilka/messages/outbound/adapters/advisor-executor.adapter.ts`
+**Depends on**: T24
+**Requirement**: CRU-22, CRU-23, CRU-24, CRU-27
+**Done when**:
+- [ ] Named child own policy, explicit dynamic inheritance, bounded parallel return and Agency transitions/recovery tested.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T26: Edit policies progressively in Client
+
+**What**: Preset/custom route editor saves coherent API payload and exposes incompatibility, deadlines, denies and fallbacks.
+**Where**: `src/client/lilka/features/console/views/AgentsView/tabs/CognitivePolicyEditor.tsx`
+**Depends on**: T25
+**Requirement**: CRU-02, CRU-05, CRU-25
+**Done when**:
+- [ ] Preset/custom route editor saves coherent API payload and exposes incompatibility, deadlines, denies and fallbacks.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: unit
+**Gate**: full
+**Status:** Pending.
+
+### T27: Explain cognitive events in execution
+
+**What**: Persist operation/engine/reason/source and render them in existing Client journal/debugger without secrets.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/decision-telemetry.service.ts`
+**Depends on**: T26
+**Requirement**: CRU-07, CRU-26
+**Done when**:
+- [ ] Persist operation/engine/reason/source and render them in existing Client journal/debugger without secrets.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: unit
+**Gate**: full
+**Status:** Pending.
+
+### T28: Round-trip distinct engine references
+
+**What**: Snapshot/portable export-import preserve distinct refs, reject unresolved refs and protect referenced model deletion.
+**Where**: `src/server/lilka/harness/portable-resources/portable-configuration-projection.service.ts`
+**Depends on**: T27
+**Requirement**: CRU-08
+**Done when**:
+- [ ] Snapshot/portable export-import preserve distinct refs, reject unresolved refs and protect referenced model deletion.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T29: Run real cognitive scenarios
+
+**What**: Real configured engines and isolated stores prove later memory use, Knowledge, tools and children; distinguish stubs.
+**Where**: `test/integration/server/lilka/cognitive-runtime/real-engines.integration.test.ts`
+**Depends on**: T28
+**Requirement**: CRU-18, CRU-21, CRU-22, CRU-29
+**Done when**:
+- [ ] Real configured engines and isolated stores prove later memory use, Knowledge, tools and children; distinguish stubs.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: full
+**Status:** Pending.
+
+### T30: Close integrated product regressions
+
+**What**: UI/API/runtime matrix and full checks green; investigate and fix discovered failures, record evidence.
+**Where**: `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts`
+**Depends on**: T29
+**Requirement**: CRU-01, CRU-09, CRU-13, CRU-24, CRU-25, CRU-28, CRU-29
+**Done when**:
+- [ ] UI/API/runtime matrix and full checks green; investigate and fix discovered failures, record evidence.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: build
+**Status:** Pending.
+
+### T31: Independent final verification
+
+**What**: Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
+**Where**: `.specs/features/cognitive-runtime/validation.md`
+**Depends on**: T30
+**Requirement**: CRU-28, CRU-29
+**Done when**:
+- [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
+- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+**Tests**: integration and e2e
+**Gate**: build
+**Status:** Pending.
+
+## Evolution Diagram-Definition Cross-Check
+
+| Task | Depends On | Diagram Shows | Status |
+| --- | --- | --- | --- |
+| T16 | None | None | Match |
+| T17 | T16 | T16 | Match |
+| T18 | T17 | T17 | Match |
+| T19 | T18 | T18 | Match |
+| T20 | T19 | T19 | Match |
+| T21 | T20 | T20 (previous phase) | Match |
+| T22 | T21 | T21 | Match |
+| T23 | T22 | T22 | Match |
+| T24 | T23 | T23 | Match |
+| T25 | T24 | T24 | Match |
+| T26 | T25 | T25 (previous phase) | Match |
+| T27 | T26 | T26 | Match |
+| T28 | T27 | T27 | Match |
+| T29 | T28 | T28 | Match |
+| T30 | T29 | T29 | Match |
+| T31 | T30 | T30 | Match |
+
+## Evolution Test Co-location Validation
+
+| Task | Layer | Required / task test | Status |
+| --- | --- | --- | --- |
+| T16-T17 | Domain | unit with schema/resolver outcomes | Match |
+| T18 | Persistence | integration save/reload/migration | Match |
+| T19-T20 | Catalog/adapter | unit capability/protocol outcomes | Match |
+| T21-T25 | Runtime | integration actual context/effects | Match |
+| T26-T27 | Client/events | unit DOM and event values | Match |
+| T28-T31 | Portable/product/verification | integration and e2e | Match |
+
+## Evolution progress evidence
+
+- Baseline: `56c716a81`; concurrent System 1 Only work observed. Initial bounded cognitive slice: 206 pass, 10 fail in unfinished S1-only coordinator; baseline typecheck 3 errors. These are tracked as integration dependencies, not ignored as unrelated.
+- Spec structural gate: PASS before implementation.
+- Real engine inventory: Cursor and Kiro installed/authenticated, inference pending. LM Studio has only Nomic embedding model installed, no loaded generative model. Jev has no stored credential. Saved Qwen DB names are not availability evidence.

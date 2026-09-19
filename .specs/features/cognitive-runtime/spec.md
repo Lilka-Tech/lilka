@@ -233,3 +233,156 @@ The fresh independent verifier covers **27 ACs and eight edge cases**, executes 
 **Additional edge cases:** DONE antes de resultado continua proibido; ausência de tools oferece unsupported; rejeitar argumento forjado, schema que muda durante inferência e decisão inválida mesmo após resultado útil; manter aprovação de tools e limite de etapas do SDK; uma execução S1 Only não pode contaminar a política de outra execução concorrente. Recuperação após falha permanece seleção fechada ou encerramento explícito, nunca fallback implícito.
 
 **Scope:** Reutilizar `DecisionModelContract`, Candidate Builder, coordinator, validação e speculative fan-out. Jev não recebe semântica especial. Retrieval determinístico e embeddings de busca não são geração aberta. Executors atuais de subagent/advisor que sempre geram conteúdo não se tornam fechados apenas porque seus argumentos são conhecidos. Ampliar candidatos de arquivos/recursos, delegação fechada e propagação durável por filas são melhorias futuras quando não houver contrato existente seguro; não simular tais capacidades nesta entrega.
+
+
+## Configurable Cognitive Policy evolution (active scope, 2026-09-19)
+
+**Status:** Implementing. This section supersedes conflicting scope restrictions in the historical pivot and System 1 Only sections above. Historical PASS reports do not validate this evolution. Existing CRP requirements remain compatibility regression criteria. User explicitly authorized full local implementation, refactors and real validation without intermediate approval. No external communication or publication is authorized.
+
+### Problem Statement
+
+A single strategy and decision backend cannot express how each Agent selects memory, context, tools or children. Some current decisions are merely instructions to a generative model and some fallbacks silently retain unselected context. Users need executable per-operation policy, capability validation and evidence of the actual engine and reason.
+
+### Goals
+
+- [ ] Preserve old Agent semantics when cognitivePolicy is absent.
+- [ ] Expand four strategies into editable policy presets using existing model, ACP and decision model references.
+- [ ] Enforce per-operation routing and explicit fallback without a second tool loop.
+- [ ] Persist, edit and inspect policy and actual execution through the Client.
+- [ ] Prove memory, Knowledge, tools, delegation and Agencies end to end with isolated data and available real engines.
+
+### Out of Scope
+
+| Feature | Reason |
+| --- | --- |
+| New provider credentials store or replacement tool executor | Existing infrastructure remains authoritative |
+| Universal control of private ACP reasoning steps | Transport does not expose these capabilities; reject incompatible explicit policies |
+| Engine quality/cost benchmark | Behavior and regression validation is the requested outcome |
+| Paid external API dependency | Use configured local engines or existing authenticated ACPs |
+| Remote publication | No remote action requested |
+
+### Assumptions & Open Questions
+
+| Assumption / decision | Chosen default | Rationale | Confirmed? |
+| --- | --- | --- | --- |
+| Existing Agents | Null policy resolves the unchanged legacy fields at execution, with an inspectable compatibility source | No destructive rewrite or silent semantic migration | Decided |
+| Existing provider inventory | Engine refs reuse decision/model/acp IDs, no copied credentials | Avoid duplicate provider configuration | Decided |
+| Progressive customization | Preset expands to explicit routes and tuning; editing any route marks Custom | Preset is a starting configuration, not an Agent type | Decided |
+| Missing explicit route | Disabled operation; mandatory operation returns COGNITIVE_OPERATION_UNSUPPORTED | No implicit model substitution | Decided |
+| Fallback | Ordered engines plus named failure triggers; empty fallback stops or explicitly skips optional context | Make engine changes predictable and auditable | Decided |
+| Child policy | Named children use their own saved policy; dynamic children receive a documented snapshot of parent policy | No silent parent/child substitution | Decided |
+| Closed loop | Same SDK loop with synthetic closed calls; no generative provider resolution when generation disabled | Preserve runtime authority and closed execution | Decided |
+| Memory writes | Existing validated memory tools and curation lifecycle remain the persistence authority; policy controls availability and extraction engine | Avoid two competing memory stores | Decided |
+| ACP capabilities | External-loop generation only unless a concrete adapter proves additional operation support | Do not advertise decision/step control that cannot execute | Decided |
+| Real provider availability | Discover and execute configured local/authenticated transports, record unavailable engine reasons | Saved model names alone are not proof of a running model | Decided |
+| Concurrent work | Preserve in-progress System 1 Only work; add policy foundations independently before integrating shared files | Avoid overwriting the active implementation | Decided |
+
+**Open questions:** none affecting initial foundation; concurrent integration is tracked in progress evidence.
+
+### P8: Explicit policy and capability composition
+
+**User Story:** As an Agent owner I choose and inspect which mechanism performs each cognitive operation.
+
+**Acceptance Criteria**:
+1. WHEN an Agent has no cognitivePolicy THEN the runtime SHALL preserve its existing strategy, decision mode, execution sequence and configured fallback semantics. (CRU-01)
+2. WHEN any of the four presets is selected THEN the editor SHALL expand it into an editable policy without changing Agent identity. (CRU-02)
+3. WHEN a route is customized THEN the runtime SHALL execute the configured engine order independently of preset identity. (CRU-03)
+4. The engine catalog SHALL derive supported capabilities from existing adapters/models and never infer capabilities from vendor names. (CRU-04)
+5. IF an explicit route references a missing, denied or incompatible engine THEN validation SHALL identify its operation and engine before an invalid effect occurs. (CRU-05)
+6. IF an operation is unsupported and no configured fallback can perform it THEN the runtime SHALL emit COGNITIVE_OPERATION_UNSUPPORTED with operation and reason without invoking an unconfigured engine. (CRU-06)
+7. WHEN a route fails THEN the runtime SHALL attempt its next configured engine only for an allowed fallback trigger and record source, destination and reason. (CRU-07)
+8. WHEN an Agent is saved, reloaded, cloned, snapshotted or portably exported/imported THEN the system SHALL preserve policy version, routes and distinct engine references without credentials. (CRU-08)
+
+### P9: Runtime authority and actual cognitive operations
+
+**User Story:** As an operator I rely on the runtime to apply selections safely and to explain limitations.
+
+**Acceptance Criteria**:
+1. WHILE a closed controller is active the runtime SHALL execute valid closed tools through the existing executor and reject open generation when no generation route exists. (CRU-09)
+2. WHEN mixed tool arguments require generation THEN the runtime SHALL preserve selected closed values, including bounded integers, and validate the completed schema before execution. (CRU-10)
+3. WHEN permission, schema or candidate state changes during inference THEN the runtime SHALL reject stale effects and apply only bounded policy retry/fallback. (CRU-11)
+4. WHEN a decision engine is invoked THEN it SHALL receive the operation goal, relevant candidates, constraints and provenance without unrelated full conversation content. (CRU-12)
+5. IF the run is cancelled or its route deadline expires THEN the runtime SHALL stop pending inference and prevent subsequent side effects; cancellation SHALL never trigger fallback. (CRU-13)
+6. WHEN reasoning, generation or coding uses a distinct configured engine THEN execution SHALL use that engine and persist the operation and engine identity. (CRU-14)
+7. WHEN a backend lacks speculative fan-out THEN the runtime SHALL produce equivalent validated selected branches using sequential decisions. (CRU-15)
+
+### P10: Effective memory and Knowledge lifecycle
+
+**User Story:** As an Agent owner I control which persisted information influences execution and how new memory is retained.
+
+**Acceptance Criteria**:
+1. WHEN memory retrieval is disabled by policy THEN automatic context building SHALL inject no memory and record the skip. (CRU-16)
+2. WHEN policy restricts memory scopes and selects/ranks candidates THEN the context sent to the configured engine SHALL contain only selected authorized memories within the existing context budget. (CRU-17)
+3. WHEN memory creation, update or merge completes THEN a later independent Agent execution SHALL retrieve and use the persisted value through the existing memory backend. (CRU-18)
+4. WHEN Knowledge candidates are selected THEN generated context SHALL contain only selected chunks with their existing citations and provenance. (CRU-19)
+5. WHEN Knowledge selection has no engine or fails THEN the runtime SHALL apply the explicit retrieval-order, skip or error policy and record that outcome, without silently retaining all chunks. (CRU-20)
+6. WHEN an Agent solves a task requiring bound Knowledge THEN an end-to-end execution SHALL demonstrate a correct answer grounded in the selected document and exclusion of irrelevant candidates. (CRU-21)
+
+### P11: Delegation, workflows and product transparency
+
+**User Story:** As an operator I compose Agents and inspect the cognitive choices that led to the result.
+
+**Acceptance Criteria**:
+1. WHEN a saved child Agent is delegated work THEN it SHALL execute its own cognitive policy and return its result to the parent without silently inheriting the parent's engine. (CRU-22)
+2. WHEN multiple authorized children are selected THEN the runtime SHALL enforce count, uniqueness, concurrency and sequence constraints; open missions SHALL require an explicitly configured generation operation. (CRU-23)
+3. WHEN an Agency executes steps, loopbacks or recovery THEN it SHALL preserve valid transitions and each step Agent's policy through completion. (CRU-24)
+4. WHEN the Client edits policy THEN it SHALL show presets, engine capability compatibility, per-operation routes, thresholds and fallback behavior and save them through the Agent API. (CRU-25)
+5. WHEN execution invokes, skips, falls back or rejects a cognitive operation THEN persisted telemetry and the Client SHALL expose operation, engine, reason and policy source without secrets. (CRU-26)
+6. WHEN a policy forbids an engine THEN direct and indirect execution paths SHALL reject that engine, including auxiliary generation and child dispatch subject to the explicit child policy. (CRU-27)
+7. WHEN final validation runs THEN relevant formatter, lint, typecheck, unit/integration/Client/server/e2e, migration, generation and build checks SHALL pass, with genuine environmental limitations recorded separately from passing evidence. (CRU-28)
+8. WHEN real end-to-end scenarios are reported THEN the report SHALL distinguish actual engines from stubs and include legacy, four presets, custom policy, multiple engines, memory, Knowledge, tools, children, Agencies and failure controls. (CRU-29)
+
+### Edge Cases
+
+- IF a partial patch sets cognitivePolicy to null THEN the runtime SHALL restore legacy interpretation without rewriting the preserved legacy fields.
+- IF a denied engine also appears in a fallback list THEN validation SHALL reject the policy.
+- IF a generative model cannot guarantee confidence THEN its catalog SHALL not advertise calibrated confidence or silently fabricate it.
+- IF two engine references use the same adapter with different configuration THEN serialization SHALL preserve their separate identities.
+- IF an explicit policy requests closed control from an ACP external loop THEN the runtime SHALL reject the unsupported combination rather than downgrade it silently.
+- IF an earlier tool already completed before engine failure THEN recovery SHALL preserve its result and not replay its effect.
+- WHEN a policy explicitly selects zero memory or Knowledge candidates THEN the runtime SHALL honor the empty selection.
+
+### Implicit requirements
+
+All dimensions apply except payments and new rate limits, which are N/A because no billing/quota changes are introduced. Input bounds: strict versioned schema, unique engine lists, bounded deadlines/retries/counts. Partial failure: atomic policy persistence and explicit terminal errors. Retry: only configured triggers, no cancelled replay. Authorization: current runtime checks remain final. Concurrency: immutable policy snapshot per execution and fresh runtime candidates. Lifecycle: nullable additive migration, existing memory persistence. Observability: durable operation events and configuration source. External failure: real transport deadlines and explicit fallback. Transitions: existing task/Agency state machines remain sovereign.
+
+### Requirement Traceability
+
+| Requirement ID | Story | Status |
+| --- | --- | --- |
+| CRU-01 | P8 | Pending |
+| CRU-02 | P8 | Pending |
+| CRU-03 | P8 | Pending |
+| CRU-04 | P8 | Pending |
+| CRU-05 | P8 | Implementing: schema assertions pass; catalog/runtime pending |
+| CRU-06 | P8 | Pending |
+| CRU-07 | P8 | Pending |
+| CRU-08 | P8 | Pending |
+| CRU-09 | P9 | Pending |
+| CRU-10 | P9 | Pending |
+| CRU-11 | P9 | Pending |
+| CRU-12 | P9 | Pending |
+| CRU-13 | P9 | Pending |
+| CRU-14 | P9 | Pending |
+| CRU-15 | P9 | Pending |
+| CRU-16 | P10 | Pending |
+| CRU-17 | P10 | Pending |
+| CRU-18 | P10 | Pending |
+| CRU-19 | P10 | Pending |
+| CRU-20 | P10 | Pending |
+| CRU-21 | P10 | Pending |
+| CRU-22 | P11 | Pending |
+| CRU-23 | P11 | Pending |
+| CRU-24 | P11 | Pending |
+| CRU-25 | P11 | Pending |
+| CRU-26 | P11 | Pending |
+| CRU-27 | P11 | Pending |
+| CRU-28 | P11 | Pending |
+| CRU-29 | P11 | Pending |
+
+### Success Criteria
+
+- [ ] Every active CRU acceptance criterion has spec-derived assertions and concrete execution evidence.
+- [ ] Independent verifier records PASS with file:line evidence and a discrimination sensor.
+- [ ] Real-engine and deterministic protocol validation are separately reported.
+- [ ] No active requirement is marked complete using the previous pivot's historical PASS.
