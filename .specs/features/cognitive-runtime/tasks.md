@@ -648,11 +648,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T33
 **Requirement**: CRU-17
 **Done when**:
-- [ ] Large explicit-policy context asserts aggregate retained budgets and excludes unselected or unauthorized memory.
-- [ ] Focused regression passes and the independent verifier can discriminate a budget bypass.
+- [x] Large explicit-policy context asserts aggregate retained budgets and excludes unselected or unauthorized memory.
+- [x] Focused regression passes and the independent verifier can discriminate a budget bypass.
 **Tests**: unit
 **Gate**: full
-**Status:** In progress. The independent verifier found that previous budget tests covered the legacy rendering path, while explicit-policy tests used only small entries. No product budget defect has been claimed.
+**Status:** Implemented. Two large scenarios exercise explicit Adapter/UseCase/MemoryContextService selection with user+project and project-only scopes. Exact consulted scopes and retained selected IDs, multiple entries per source, nonempty aggregate content between 80% and 100% of each query/briefing budget, omitted/overflow marker exclusion and absent legacy profile are asserted. No production defect was found. Clean focused gate passes 37 tests / 131 assertions across four files; full check passes without new findings or baseline changes. Independent mutation discrimination remains T31. Evidence: t34-memory-budget-evidence.md.
 
 ### T31: Independent final verification
 

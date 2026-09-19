@@ -6,7 +6,7 @@ import { DecisionCandidateBuilderService } from '@/server/lilka/cognitive-runtim
 import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
 import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
 import type { DecisionRequest } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
-import { MemoryContextService } from '@/server/lilka/memories/domain/services/memory-context.service';
+import { MEMORY_INJECTION_TUNING, MemoryContextService } from '@/server/lilka/memories/domain/services/memory-context.service';
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
 import { KnowledgeContextAdapter } from '@/server/lilka/messages/outbound/adapters/knowledge-context.adapter';
@@ -188,6 +188,70 @@ describe('cognitive policy selects actual context (CRU-16/17/19/20)', () => {
       query: 'release',
     });
     expect(renderMemoryContextBundle(context)).toBe('');
+  });
+  test.each([
+    ['user and project', ['user', 'project']],
+    ['project only', ['project']],
+  ] as const)('explicit selected entries preserve aggregate query and briefing budgets for %s (CRU-17)', async (_label, scopes) => {
+    const selectedIds: string[] = [];
+    const f = runtime((_request, question) => {
+      if (question.options[0].label.includes('Exclude')) return 'IGNORE';
+      selectedIds.push(question.options[0].id.slice('memory:'.length));
+      return question.options[0].id;
+    });
+    const calls: Array<{ name: string; scope: { type: string; id: string } }> = [];
+    const service = new MemoryContextService(
+      {
+        hasStore: async () => true,
+        callTool: async (input: (typeof calls)[number]) => {
+          calls.push(input);
+          const source = input.name === 'memory_query' ? 'query' : 'briefing';
+          const content = `Always retain ${input.scope.type} ${source} RELEASE_CONTEXT. ${'bounded content '.repeat(source === 'query' ? 115 : 170)}`;
+          const pages = [
+            { id: `${source}-excluded`, title: 'Release Exclude', content: 'Always exclude OMITTED_ENTRY from the final context.' },
+            ...Array.from({ length: 8 }, (_, index) => ({ id: `${source}-${index}`, title: 'Release retained', content })),
+            { id: `${source}-overflow`, title: 'Release overflow', content: 'Always exclude OUTSIDE_BUDGET from the final context.' },
+          ];
+          return [{ type: 'text', text: JSON.stringify(source === 'query' ? { hits: pages } : { pages }) }];
+        },
+      } as never,
+      { findOne: async () => ({ localFolderPath: '/tmp/authorized-memory-budget' }) } as never,
+    );
+    const adapter = new MemoryContextAdapter(new BuildMemoryContextUseCase(service), f.coordinator, f.telemetry);
+    const context = await adapter.buildContext({
+      agent: agent({ memory: { scopes, maxResults: 100, selectionFallback: 'error' }, routes: { memory_selection: { engines: [engine] } } }),
+      userProfileId: 'user-budget',
+      projectId: 'project-budget' as never,
+      query: 'release',
+      traceId: 'trace',
+    });
+    expect([...new Set(calls.map((call) => call.scope.type))].sort()).toEqual([...scopes].sort());
+    expect(calls).toHaveLength(scopes.length * 2);
+    const keptScopes = [context.userMemory, context.projectMemory].filter((scope) => scope !== undefined);
+    expect(keptScopes.map((scope) => scope.scopeType).sort()).toEqual([...scopes].sort());
+    const allEntries = keptScopes.flatMap((scope) => scope.entries);
+    expect(allEntries.map((entry) => entry.id).sort()).toEqual([...selectedIds].sort());
+    expect(f.requests).toHaveLength(1);
+    expect(f.requests[0].space.questions.some((question) => question.options[0].label.includes('Exclude'))).toBe(true);
+    for (const scope of keptScopes) {
+      expect(scope.profile).toBeUndefined();
+      const limits =
+        scope.scopeType === 'user'
+          ? { query: MEMORY_INJECTION_TUNING.budget.userRelevantChars, briefing: MEMORY_INJECTION_TUNING.budget.userBriefingChars }
+          : { query: MEMORY_INJECTION_TUNING.budget.projectRelevantChars, briefing: MEMORY_INJECTION_TUNING.budget.projectBriefingChars };
+      for (const source of ['query', 'briefing'] as const) {
+        const entries = scope.entries.filter((entry) => entry.id.includes(`:${source}-`));
+        const retained = entries.map((entry) => entry.content).join('\n');
+        expect(entries.length).toBeGreaterThanOrEqual(2);
+        expect(retained.length).toBeGreaterThan(limits[source] * 0.8);
+        expect(retained.length).toBeLessThanOrEqual(limits[source]);
+        expect(retained).toContain(`${scope.scopeType} ${source} RELEASE_CONTEXT`);
+      }
+    }
+    const prompt = renderMemoryContextBundle(context);
+    expect(prompt).not.toContain('OMITTED_ENTRY');
+    expect(prompt).not.toContain('OUTSIDE_BUDGET');
+    expect(allEntries.every((entry) => entry.id.startsWith('user:user-budget:') || entry.id.startsWith('project:project-budget:'))).toBe(true);
   });
   test.each(['skip', 'error'] as const)('missing memory selection engine applies %s instead of retaining everything', async (selectionFallback) => {
     const f = memoryFixture();
