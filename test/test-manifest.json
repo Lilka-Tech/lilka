@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-17T19:03:09.834Z",
-  "totalFiles": 1137,
-  "totalBatches": 1061,
+  "generatedAt": "2026-09-19T07:57:42.916Z",
+  "totalFiles": 1144,
+  "totalBatches": 1068,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -6510,6 +6510,54 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/cognitive-runtime-migration.seed.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/cognitive-runtime-migration.seed.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/cognitive-runtime-migration.seed.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/cognitive-runtime-strategy-coordinator.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/cognitive-runtime-strategy-coordinator.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/cognitive-runtime-strategy-coordinator.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/decision-runtime-safety.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/decision-runtime-safety.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/decision-runtime-safety.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/execution-strategy.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/execution-strategy.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/execution-strategy.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/commands/domain/entities/command.entity.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7143,6 +7191,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/harness/portable-document-codec.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/harness/portable-execution-strategy.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/harness/portable-execution-strategy.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/harness/portable-execution-strategy.test.ts"
       ]
     },
     {
@@ -8622,6 +8682,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/ai-execution-strategies.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/ai-execution-strategies.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/ai-execution-strategies.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/ai-handoff-result.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8643,6 +8715,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/adapters/ai.adapter.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-execution-model.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-execution-model.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-execution-model.test.ts"
       ]
     },
     {

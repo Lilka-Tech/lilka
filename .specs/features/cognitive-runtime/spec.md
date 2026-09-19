@@ -1,6 +1,6 @@
 # Cognitive Runtime — execution strategies
 
-**Status:** Implementing. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
+**Status:** Implemented; independent verification pending. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
 **Skill:** `.cursor/skills/tlc-spec-driven/SKILL.md`.
 
 ## Problem Statement
@@ -9,9 +9,9 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 
 ## Goals
 
-- [ ] Suportar `system_2_only`, `system_1_first`, `system_2_first` no mesmo Agent.
-- [ ] Reusar o loop de tools, executor, validação, journal, compaction e fallback existentes.
-- [ ] System 1 First executa decisões fechadas sem chamada generativa e retoma controle após cognição aberta.
+- [x] Suportar `system_2_only`, `system_1_first`, `system_2_first` no mesmo Agent.
+- [x] Reusar o loop de tools, executor, validação, journal, compaction e fallback existentes.
+- [x] System 1 First executa decisões fechadas sem chamada generativa e retoma controle após cognição aberta.
 - [ ] Validar localmente com fakes/mocks e verificação independente.
 
 ## Out of Scope
@@ -112,29 +112,29 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 
 | Requirement ID | Story | Status |
 | --- | --- | --- |
-| CRP-01 | P1 | T1 resolver verified; runtime T3/T4 implementing |
-| CRP-02 | P1 | T1 resolver verified; runtime T3/T4 implementing |
-| CRP-03 | P1 | Implementing |
-| CRP-04 | P1 | T1 resolver verified; runtime T3/T4 implementing |
-| CRP-05 | P2 | Implementing |
-| CRP-06 | P2 | Implementing |
-| CRP-07 | P2 | Implementing |
-| CRP-08 | P2 | Implementing |
-| CRP-09 | P2 | Implementing |
-| CRP-10 | P2 | Verified (T2 unit) |
-| CRP-11 | P2 | Verified (T2 unit) |
-| CRP-12 | P3 | Verified (T2 unit) |
-| CRP-13 | P3 | Verified (T2 unit) |
-| CRP-14 | P3 | Verified (T2 unit) |
-| CRP-15 | P3 | Verified (T2 unit) |
-| CRP-16 | P3 | Implementing |
-| CRP-17 | P4 | Verified T1: nullable config, copy, SQLite rerun, snapshot and portable round-trip |
-| CRP-18 | P4 | Verified T1: three-option DOM selector and authority/transport explanation |
-| CRP-19 | P4 | Implementing |
-| CRP-20 | P4 | Implementing |
+| CRP-01 | P1 | Implemented and author gates passed; independent verification pending |
+| CRP-02 | P1 | Implemented and author gates passed; independent verification pending |
+| CRP-03 | P1 | Implemented and author gates passed; independent verification pending |
+| CRP-04 | P1 | Implemented and author gates passed; independent verification pending |
+| CRP-05 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-06 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-07 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-08 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-09 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-10 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-11 | P2 | Implemented and author gates passed; independent verification pending |
+| CRP-12 | P3 | Implemented and author gates passed; independent verification pending |
+| CRP-13 | P3 | Implemented and author gates passed; independent verification pending |
+| CRP-14 | P3 | Implemented and author gates passed; independent verification pending |
+| CRP-15 | P3 | Implemented and author gates passed; independent verification pending |
+| CRP-16 | P3 | Implemented and author gates passed; independent verification pending |
+| CRP-17 | P4 | Implemented and author gates passed; independent verification pending |
+| CRP-18 | P4 | Implemented and author gates passed; independent verification pending |
+| CRP-19 | P4 | Implemented and author gates passed; independent verification pending |
+| CRP-20 | P4 | Implemented and author gates passed; independent verification pending |
 
-| CRP-21 | P5 | Verified (T2 unit) |
-| CRP-22 | P5 | Verified (T2 unit) |
+| CRP-21 | P5 | Implemented and author gates passed; independent verification pending |
+| CRP-22 | P5 | Implemented and author gates passed; independent verification pending |
 
 ## Success Criteria
 
@@ -143,3 +143,19 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 - [ ] Configuração e portability verificadas.
 - [ ] Verifier independente registra evidência e sensor em `validation.md`.
 - [ ] Pendências Jev real explicitadas, sem benchmark executado.
+
+## Configuration
+
+No editor de Agent, escolher **Execution Strategy**. `system_2_only` usa somente o modelo generativo. `system_1_first` requer `decisionModelId` configurado e `decisionMode: authority`; `system_2_first` mantém o modelo no controle e usa o backend como coprocessador. O modelo generativo e seus fallbacks permanecem configurados normalmente. Campo ausente/null resolve o comportamento anterior. Shadow conserva S2 no controle.
+
+```json
+{
+  "executionStrategy": "system_1_first",
+  "decisionModelId": "id-do-backend-configurado",
+  "decisionMode": "authority"
+}
+```
+
+## Deferred validation
+
+Open: smoke test de integração com Jev real (credentials, latência, confidence/calibration e cancelamento HTTP real). Benchmark/custo permanecem explicitamente adiados. ACP/Copilot usam S2 First efetivo enquanto seus transportes não expõem controle por etapa.
