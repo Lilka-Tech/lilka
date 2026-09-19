@@ -175,7 +175,13 @@ describe('KnowledgeContextAdapter', () => {
   });
 });
 
-function closedKnowledgeFixture(options: { selection?: 'subset' | 'none' | 'unsupported' | 'missing'; confidence?: number } = {}) {
+function closedKnowledgeFixture(
+  options: {
+    selection?: 'subset' | 'none' | 'unsupported' | 'missing';
+    confidence?: number;
+    decide?: (request: DecisionRequest) => Promise<DecisionResult>;
+  } = {},
+) {
   const requests: DecisionRequest[] = [];
   const telemetry = new DecisionTelemetryService({ appendExecutionEvent: async () => {} } as never);
   const registry = {
@@ -185,6 +191,7 @@ function closedKnowledgeFixture(options: { selection?: 'subset' | 'none' | 'unsu
         supportsSpeculativeFanOut: () => true,
         decide: async (request: DecisionRequest): Promise<DecisionResult> => {
           requests.push(request);
+          if (options.decide) return options.decide(request);
           return {
             domain: request.domain,
             backend: DecisionBackendKind.FAKE,
@@ -299,5 +306,49 @@ describe('System 1 Only knowledge context (CRP-32/36)', () => {
     expect(result.citations.map((citation) => citation.chunkId)).toEqual(['chunk-1', 'chunk-2']);
     expect(result.context).toContain('Excluded content');
     expect(result.context).toContain('Selected content');
+  });
+});
+
+describe('Knowledge cancellation preserves the caller reason (CRP-37)', () => {
+  test('interrupts pending System 1 inference with the original AbortError instead of unsupported', async () => {
+    const started = Promise.withResolvers<void>();
+    const fixture = closedKnowledgeFixture({
+      decide: async () => {
+        started.resolve();
+        return new Promise<DecisionResult>(() => {});
+      },
+    });
+    fixture.input.agent.decisionPolicy = { inlineTimeoutMs: 40 };
+    const controller = new AbortController();
+    const failure = new DOMException('Knowledge request cancelled by user', 'AbortError');
+    const pending = fixture.adapter.prepareContext({ ...fixture.input, abortSignal: controller.signal });
+    await started.promise;
+    controller.abort(failure);
+    await expect(pending).rejects.toBe(failure);
+    expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
+    expect(fixture.requests[0]?.abortSignal?.aborted).toBe(true);
+  });
+
+  test('rejects a pre-aborted request before retrieval or decisions', async () => {
+    const fixture = closedKnowledgeFixture();
+    const failure = new DOMException('Already cancelled', 'AbortError');
+    await expect(fixture.adapter.prepareContext({ ...fixture.input, abortSignal: AbortSignal.abort(failure) })).rejects.toBe(failure);
+    expect(fixture.retrieval.calls.retrieveForAgent).toHaveLength(0);
+    expect(fixture.requests).toHaveLength(0);
+  });
+
+  test('rejects cancellation during retrieval even when knowledge gating is disabled', async () => {
+    const fixture = closedKnowledgeFixture();
+    fixture.input.agent.decisionPolicy = { enabledDomains: ['tool_routing'] };
+    const controller = new AbortController();
+    const failure = new DOMException('Cancelled during retrieval', 'AbortError');
+    const retrieve = fixture.retrieval.retrieveForAgent;
+    fixture.retrieval.retrieveForAgent = async (input) => {
+      controller.abort(failure);
+      return retrieve(input);
+    };
+    await expect(fixture.adapter.prepareContext({ ...fixture.input, abortSignal: controller.signal })).rejects.toBe(failure);
+    expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
+    expect(fixture.requests).toHaveLength(0);
   });
 });

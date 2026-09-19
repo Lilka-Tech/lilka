@@ -400,6 +400,7 @@ export class GenerateTaskStepMessageUseCase {
           projectId: (input.projectId ?? null) as UUID | null,
           query: input.input,
           agent,
+          abortSignal: input.abortSignal,
         }),
       ]);
       const linkedKnowledgeContext = preparedKnowledge.context;

@@ -27,18 +27,28 @@ export class KnowledgeContextAdapter extends KnowledgeContextContract {
   override async prepareContext(input?: ContextInput): Promise<PreparedKnowledgeContext> {
     if (!input || !this.retrieval || !input.projectId) return { context: '', citations: [] };
 
+    const signal = input.abortSignal ?? new AbortController().signal;
+    signal.throwIfAborted();
     const enabled = await this.retrieval.isKnowledgeInjectionEnabled(input.agentId);
+    signal.throwIfAborted();
     if (!enabled) return { context: '', citations: [] };
 
     const result = await this.retrieval.retrieveForAgent({ agentId: input.agentId, projectId: input.projectId, query: input.query });
+    signal.throwIfAborted();
     if (result.citations.length === 0) return { context: '', citations: [] };
 
-    const gated = await this.gateViaCoordinator(input.agent, result, input.query);
+    const gated = await this.gateViaCoordinator(input.agent, result, input.query, signal);
+    signal.throwIfAborted();
     return this.retrieval.prepareContext(gated ?? result);
   }
 
   /** An enabled closed-world gate must materialize a selection before context is exposed. */
-  private async gateViaCoordinator(agent: AgentEntity | undefined, result: KnowledgeRetrievalResult, query: string): Promise<KnowledgeRetrievalResult | null> {
+  private async gateViaCoordinator(
+    agent: AgentEntity | undefined,
+    result: KnowledgeRetrievalResult,
+    query: string,
+    abortSignal: AbortSignal,
+  ): Promise<KnowledgeRetrievalResult | null> {
     const closed = isSystem2Forbidden() || agent?.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY;
     if (!this.isKnowledgeGateEnabled(agent)) return null;
     const gateAgent = this.resolveGateAgent(agent, closed);
@@ -52,11 +62,13 @@ export class KnowledgeContextAdapter extends KnowledgeContextContract {
     const prepared = await this.cognitiveCoordinator.prepareTurn({
       agent: gateAgent,
       goal: query,
+      abortSignal,
       constraints: closed ? { allowSystem2: false } : undefined,
       availableTools: [],
       toolPermissionCount: 0,
       knowledgeCandidates,
     });
+    abortSignal.throwIfAborted();
     return this.materializeKnowledge(result, prepared, closed);
   }
 

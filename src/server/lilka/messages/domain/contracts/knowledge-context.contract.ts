@@ -10,6 +10,7 @@ export type ContextInput = {
   agentId: UUID;
   projectId?: UUID | null;
   query: string;
+  abortSignal?: AbortSignal;
   /**
    * Optional: only present when the caller already resolved the full agent (both use-cases that
    * call `prepareKnowledgeContext` do). Lets `KnowledgeContextAdapter` run the `knowledge_gate`

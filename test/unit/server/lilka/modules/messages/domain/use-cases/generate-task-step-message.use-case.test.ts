@@ -107,6 +107,8 @@ describe('GenerateTaskStepMessageUseCase', () => {
 it('persists a failed task message when closed knowledge selection is unsupported before generation (CRP-31/36)', async () => {
   const messages: Array<Record<string, any>> = [];
   let modelCalls = 0;
+  const controller = new AbortController();
+  let knowledgeSignal: AbortSignal | undefined;
   const failure = new System1OnlyUnsupportedError('confidence');
   const useCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
     logger: { info() {}, warn() {}, error() {} },
@@ -119,7 +121,8 @@ it('persists a failed task message when closed knowledge selection is unsupporte
     userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
     memoryContext: { buildContext: async () => ({}) },
     knowledgeContext: {
-      prepareContext: async () => {
+      prepareContext: async (input: { abortSignal?: AbortSignal }) => {
+        knowledgeSignal = input.abortSignal;
         throw failure;
       },
     },
@@ -144,7 +147,7 @@ it('persists a failed task message when closed knowledge selection is unsupporte
       updateMessage: async (id: string, update: any) => Object.assign(messages.find((message) => message.id === id)!, update),
     },
   }) as GenerateTaskStepMessageUseCase;
-  await expect(useCase.execute({ taskId: 'task-1', agentId: 'agent-1', input: 'Look up the policy' })).rejects.toBe(failure);
+  await expect(useCase.execute({ taskId: 'task-1', agentId: 'agent-1', input: 'Look up the policy', abortSignal: controller.signal })).rejects.toBe(failure);
   expect(messages.map((message) => message.role)).toEqual(['user', 'assistant']);
   expect(messages[1]).toMatchObject({
     lifecycleStatus: 'failed',
@@ -153,4 +156,5 @@ it('persists a failed task message when closed knowledge selection is unsupporte
   });
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);
+  expect(knowledgeSignal).toBe(controller.signal);
 });

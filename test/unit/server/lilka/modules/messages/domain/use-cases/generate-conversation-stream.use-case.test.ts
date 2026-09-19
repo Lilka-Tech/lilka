@@ -945,6 +945,8 @@ describe('GenerateConversationStreamUseCase', () => {
 it('persists a failed conversation message when closed knowledge selection is unsupported before generation (CRP-31/36)', async () => {
   const messages: Array<Record<string, any>> = [];
   let modelCalls = 0;
+  const controller = new AbortController();
+  let knowledgeSignal: AbortSignal | undefined;
   const failure = new System1OnlyUnsupportedError('confidence');
   const useCase = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
     logger: createLogger(),
@@ -961,7 +963,8 @@ it('persists a failed conversation message when closed knowledge selection is un
     userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
     memoryContext: { buildContext: async () => ({}) },
     knowledgeContext: {
-      prepareContext: async () => {
+      prepareContext: async (input: { abortSignal?: AbortSignal }) => {
+        knowledgeSignal = input.abortSignal;
         throw failure;
       },
     },
@@ -993,6 +996,7 @@ it('persists a failed conversation message when closed knowledge selection is un
         conversationId: 'conversation-1' as never,
         agentId: 'agent-1' as never,
         userPrompt: 'Look up the policy',
+        abortSignal: controller.signal,
       })) {
         /* drain */
       }
@@ -1006,4 +1010,5 @@ it('persists a failed conversation message when closed knowledge selection is un
   });
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);
+  expect(knowledgeSignal).toBe(controller.signal);
 });

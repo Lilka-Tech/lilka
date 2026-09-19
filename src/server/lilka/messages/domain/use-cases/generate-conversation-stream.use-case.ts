@@ -420,7 +420,13 @@ export class GenerateConversationStreamUseCase {
               query: input.userPrompt,
             })
           : Promise.resolve(GenerateConversationStreamUseCase.EMPTY_MEMORY_CONTEXT),
-        prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt, agent }),
+        prepareKnowledgeContext(this.knowledgeContext, {
+          agentId: input.agentId,
+          projectId: activeProjectId,
+          query: input.userPrompt,
+          agent,
+          abortSignal: input.abortSignal,
+        }),
       ]);
       const linkedKnowledgeContext = preparedKnowledge.context;
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
