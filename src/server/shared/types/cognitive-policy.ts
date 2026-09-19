@@ -125,12 +125,29 @@ export const CognitivePolicySchema = z
     const denied = new Set(policy.deniedEngines.map((engine) => `${engine.kind}:${engine.id}`));
     for (const operation of COGNITIVE_OPERATIONS) {
       const target = policy.routes[operation]?.escalateTo;
+      if (target && (['memory_selection', 'knowledge_selection', 'context_selection'] as string[]).includes(operation)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['routes', operation, 'escalateTo'],
+          message: 'Context selection cannot escalate to open generation; configure selectionFallback instead',
+        });
+      }
       if (target && (target === operation || !policy.routes[target]?.engines.length)) {
         context.addIssue({
           code: 'custom',
           path: ['routes', operation, 'escalateTo'],
           message: `Escalation from ${operation} requires a distinct configured target route`,
         });
+      }
+      const visited = new Set<string>([operation]);
+      let next = target;
+      while (next) {
+        if (visited.has(next)) {
+          context.addIssue({ code: 'custom', path: ['routes', operation, 'escalateTo'], message: 'Cognitive escalation cycles are not allowed' });
+          break;
+        }
+        visited.add(next);
+        next = policy.routes[next]?.escalateTo;
       }
       policy.routes[operation]?.engines.forEach((engine, index) => {
         const key = `${engine.kind}:${engine.id}`;

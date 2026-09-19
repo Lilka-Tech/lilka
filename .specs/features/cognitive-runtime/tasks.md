@@ -501,11 +501,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T21
 **Requirement**: CRU-06, CRU-09, CRU-10, CRU-14, CRU-27
 **Done when**:
-- [ ] Closed/custom controllers and distinct open-operation engines retain executor, closed args, state and permissions.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Closed/custom controllers and distinct open-operation engines retain executor, closed args, state and permissions.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Configured model/ACP engines execute through the shared loop, closed arguments remain pinned, capability and invocation guards reject unsupported engines, and only explicit escalation authorizes open operations. Focused runtime/adapter gates: 681 tests / 2121 assertions; persisted strategy and custom-policy E2E: 27 tests / 230 assertions; final adapter regression: 36 tests / 170 assertions. Typecheck and focused Biome pass. Real Qwen scenarios exposed and fixed provider-portable tool choice and model-decision output budget; persisted task execution now forwards project and trace. Memory/Knowledge preparation and Client integration continue in the following tasks.
 
 ### T23: Apply memory policy before context
 

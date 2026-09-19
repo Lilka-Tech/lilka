@@ -5,6 +5,13 @@ import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveRuntimeTurnCoordinator } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
 import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import {
+  canFallbackCognitiveLoop,
+  cognitiveFallbackTrigger,
+  hasPublishedCognitiveOutput,
+} from '@/server/lilka/cognitive-runtime/domain/services/cognitive-fallback';
+import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { resolveExecutionStrategy } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { WORKFLOW_TRANSITION_CONTINUE, type WorkflowTransitionCandidate } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -23,6 +30,7 @@ import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } f
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import { withCognitivePolicy } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { isSystem2Forbidden, System1OnlyUnsupportedError, withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 import type {
   AssistantGenerationResult,
@@ -37,6 +45,7 @@ import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
+import { CognitiveContextSelectionContract } from '../contracts/cognitive-context-selection.contract';
 import { KnowledgeContextContract, prepareKnowledgeContext } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { StepContextContract } from '../contracts/step-context.contract';
@@ -120,6 +129,7 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
+    @Optional() private readonly cognitiveContextSelection?: CognitiveContextSelectionContract,
   ) {}
 
   private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
@@ -222,8 +232,8 @@ export class GenerateTaskStepMessageUseCase {
   }> {
     const step = await this.resolveStepContext(input);
     const agent = await this.agentService.queryAgentById(step.agentId);
-    const run = () => this.executeForAgent(input, step, agent);
-    return isSystem2Forbidden() || agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ? withoutSystem2(run) : run();
+    const run = () => withCognitivePolicy(agent.cognitivePolicy ?? null, () => this.executeForAgent(input, step, agent));
+    return isSystem2Forbidden() || resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_1_ONLY ? withoutSystem2(run) : run();
   }
 
   private async executeForAgent(
@@ -386,13 +396,16 @@ export class GenerateTaskStepMessageUseCase {
 
     try {
       const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
-      const [memoryContext, preparedKnowledge] = await Promise.all([
+      let [memoryContext, preparedKnowledge] = await Promise.all([
         injectMemory
           ? this.memoryContext.buildContext({
               userProfileId: privateMemoryPrincipal,
               projectId: taskProjectId,
               conversationId: null,
               query: input.input,
+              agent,
+              abortSignal: input.abortSignal,
+              traceId: taskTrace?.id,
             })
           : Promise.resolve(GenerateTaskStepMessageUseCase.EMPTY_MEMORY_CONTEXT),
         prepareKnowledgeContext(this.knowledgeContext, {
@@ -401,10 +414,23 @@ export class GenerateTaskStepMessageUseCase {
           query: input.input,
           agent,
           abortSignal: input.abortSignal,
+          traceId: taskTrace?.id,
         }),
       ]);
+      if (this.cognitiveContextSelection) {
+        const selected = await this.cognitiveContextSelection.select({
+          agent,
+          memoryContext,
+          knowledge: preparedKnowledge,
+          query: input.input,
+          abortSignal: input.abortSignal,
+          traceId: taskTrace?.id,
+        });
+        memoryContext = selected.memoryContext;
+        preparedKnowledge = selected.knowledge;
+      }
       const linkedKnowledgeContext = preparedKnowledge.context;
-      if (!isSystem2Forbidden() && this.cognitiveCoordinator?.shouldParticipate(agent)) {
+      if (!agent.cognitivePolicy && this.cognitiveCoordinator?.shouldParticipate(agent)) {
         const workflowCandidates = this.buildWorkflowTransitionCandidates(step.allowedNextStepIds, stepCatalog);
         const resolvedCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, (input.projectId ?? undefined) as UUID | undefined);
         try {
@@ -476,6 +502,9 @@ export class GenerateTaskStepMessageUseCase {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
               agent: { ...agent, systemPrompt },
+              engine: { kind: 'acp', id: entry.entity.id },
+              traceId: taskTrace?.id,
+              modelCallId: journalState.call?.id,
               history: [],
               userPrompt: taskPrompt,
               workspaceCwd: input.context?.currentPath,
@@ -549,6 +578,9 @@ export class GenerateTaskStepMessageUseCase {
             usedModelEntity = entry.entity;
             const handoffHistory = this.fallbackContinuation.prependHandoffHistory([], continuationHandoff);
             resultStream = this.aiContract.generateStream({
+              userProfileId: privateMemoryPrincipal,
+              projectId: input.projectId ?? undefined,
+              traceId: taskTrace?.id,
               agent: { ...agent, systemPrompt, fallbackModels: [] },
               userSettings,
               parsedPrompt,
@@ -630,8 +662,27 @@ export class GenerateTaskStepMessageUseCase {
               },
             });
           }
-          const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
+          const canRetry =
+            !input.abortSignal?.aborted &&
+            !this.isAbortError(error) &&
+            nextEntry !== undefined &&
+            this.isRetryableError(error, entry.type) &&
+            canFallbackCognitiveLoop(agent.cognitivePolicy, error, hasPublishedCognitiveOutput(partialText, partialStreamParts));
           if (canRetry) {
+            if (agent.cognitivePolicy && taskTrace && nextEntry) {
+              await this.executionTraces?.appendExecutionEvent(taskTrace.id, {
+                type: 'cognitive.operation',
+                modelCallId: journalState.call?.id ?? null,
+                payload: {
+                  operation: 'loop',
+                  engine: { kind: entry.type, id: entry.entity.id },
+                  destination: { kind: nextEntry.type, id: nextEntry.entity.id },
+                  source: 'explicit',
+                  outcome: 'fallback',
+                  reason: cognitiveFallbackTrigger(error),
+                },
+              });
+            }
             continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, partialStreamParts, {
               name: entryName,
               type: entry.type,
@@ -789,7 +840,7 @@ export class GenerateTaskStepMessageUseCase {
     } catch (error) {
       if (journalState.call) await this.executionJournal?.closeModelCall(journalState.call.id, 'failed', { error }).catch(() => undefined);
       await this.recordTraceFailure(input.taskId, persistedStepId, error);
-      const unsupported = error instanceof System1OnlyUnsupportedError;
+      const unsupported = error instanceof System1OnlyUnsupportedError || error instanceof CognitiveOperationUnsupportedError;
       if (
         !assistantPersisted &&
         (unsupported || partialText.trim().length > 0 || partialStreamParts.length > 0 || continuationState.partialStreamParts.length > 0)

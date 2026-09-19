@@ -3,9 +3,22 @@ import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.ty
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
-export type SubagentExecutionContext = { projectId?: string | null; conversationId?: string | null; generationRunId?: string | null };
+export type SubagentExecutionContext = {
+  projectId?: string | null;
+  conversationId?: string | null;
+  generationRunId?: string | null;
+  traceId?: string;
+  userProfileId?: string | null;
+  /** Runtime identity and boundaries propagated through nested delegation. */
+  childId?: string;
+  currentDepth?: number;
+  parentAgentId?: string;
+  policySource?: 'own' | 'inherit_snapshot';
+  ancestorDeniedEngines?: CognitiveEngineRef[];
+};
 
 export abstract class SubagentExecutorContract {
   abstract executeSubagentStream(params: {

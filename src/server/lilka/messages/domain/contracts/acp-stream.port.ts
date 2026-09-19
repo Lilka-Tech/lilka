@@ -1,4 +1,5 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -74,6 +75,9 @@ export type OpenAcpConnectionParams = {
 
 export type AcpGenerateStreamParams = {
   agent: AgentEntity;
+  engine?: CognitiveEngineRef;
+  traceId?: string;
+  modelCallId?: string;
   history: MessageEntity[];
   userPrompt: string;
   images?: Array<{ data: string; mimeType: string }>;

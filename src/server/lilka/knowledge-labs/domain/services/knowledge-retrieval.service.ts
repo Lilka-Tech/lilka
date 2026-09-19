@@ -242,7 +242,11 @@ export class KnowledgeRetrievalService {
     return this.prepareContext(result, maxChars).context;
   }
 
-  prepareContext(result: KnowledgeRetrievalResult, maxChars = 12_000): { context: string; citations: KnowledgeCitationReference[] } {
+  prepareContext(
+    result: KnowledgeRetrievalResult,
+    maxChars = 12_000,
+    includeFragments = false,
+  ): { context: string; citations: KnowledgeCitationReference[]; fragments?: { prefix: string; items: Array<{ chunkId: string; context: string }> } } {
     const citations: KnowledgeCitationReference[] = [];
     if (result.citations.length === 0) return { context: '', citations };
     const header = [
@@ -253,6 +257,7 @@ export class KnowledgeRetrievalService {
       'Matched chunks:',
     ];
     let used = header.join('\n');
+    const fragments = { prefix: used, items: [] as Array<{ chunkId: string; context: string }> };
     if (used.length > maxChars) return { context: '', citations };
     let included = 0;
     for (const citation of result.citations) {
@@ -262,10 +267,11 @@ export class KnowledgeRetrievalService {
       const block = `\n\n${meta}\n${citation.content.trim()}`;
       if (used.length + block.length > maxChars) break;
       used += block;
+      if (includeFragments) fragments.items.push({ chunkId: citation.chunkId, context: block });
       citations.push({ chunkId: citation.chunkId, sourceId: citation.sourceId, sourceVersionId: citation.sourceVersionId, location: citation.location });
       included++;
     }
-    return { context: included ? used : '', citations };
+    return { context: included ? used : '', citations, ...(includeFragments ? { fragments } : {}) };
   }
 
   validateCitationReferences(result: KnowledgeRetrievalResult, references: KnowledgeCitationReference[]): KnowledgeCitationValidation {

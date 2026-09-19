@@ -109,11 +109,23 @@ describe('AiAdapter', () => {
       model: { id: 'model-1', name: 'model' },
       projectId: 'active-project',
       conversationId: 'active-conversation',
+      userProfileId: 'active-user',
+      traceId: 'active-trace',
+      generationRunId: 'active-run',
     } as any)) {
     }
     await discovery.executeSubagent('spawn_subagent', { prompt: 'read history', systemPrompt: 'scoped' });
     expect(seen).toHaveLength(2);
-    for (const params of seen) expect(params.executionContext).toEqual({ projectId: 'active-project', conversationId: 'active-conversation' });
+    for (const params of seen)
+      expect(params.executionContext).toEqual({
+        projectId: 'active-project',
+        conversationId: 'active-conversation',
+        userProfileId: 'active-user',
+        traceId: 'active-trace',
+        generationRunId: 'active-run',
+        currentDepth: 0,
+        ancestorDeniedEngines: undefined,
+      });
   });
 
   it('intercepts a per-advisor tool-call and routes it to the advisor executor with the bound id', async () => {
@@ -158,6 +170,9 @@ describe('AiAdapter', () => {
       model: { id: 'model-1', name: 'model' },
       projectId: 'active-project',
       conversationId: 'active-conversation',
+      userProfileId: 'active-user',
+      traceId: 'active-trace',
+      generationRunId: 'active-run',
     } as any)) {
     }
 
@@ -166,7 +181,15 @@ describe('AiAdapter', () => {
     expect(seen[0].question).toBe('How do I fix this?');
     expect(seen[0].context).toBe('stack trace');
     expect(seen[0].depth).toBe(1);
-    expect(seen[0].executionContext).toEqual({ projectId: 'active-project', conversationId: 'active-conversation' });
+    expect(seen[0].executionContext).toEqual({
+      projectId: 'active-project',
+      conversationId: 'active-conversation',
+      userProfileId: 'active-user',
+      traceId: 'active-trace',
+      generationRunId: 'active-run',
+      currentDepth: 0,
+      ancestorDeniedEngines: undefined,
+    });
   });
 
   it('does not expose advisor/subagent (intercepted) tools to a github-copilot caller', async () => {

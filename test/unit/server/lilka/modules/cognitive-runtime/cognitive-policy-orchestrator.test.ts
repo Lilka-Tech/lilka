@@ -460,3 +460,28 @@ describe('explicit policy routes in the existing orchestrator (CRU-03/07/11/12/1
     expect(h.calls[0].request.state.stateVersion).toMatch(/^[a-f0-9]{16}$/);
   });
 });
+
+describe('explicit SYSTEM_2 action obeys cross-operation policy', () => {
+  const system2 = async (_id: string, request: DecisionRequest): Promise<DecisionResult> => ({
+    ...selected(request),
+    selections: [{ questionId: 'routing_action', candidateId: 'SYSTEM_2' }],
+  });
+  it('does not use an unrelated generation route when loop escalation is absent', async () => {
+    const h = harness(system2);
+    const configured = agent({ cognitivePolicy: policy({ routes: { ...routes, generation: { engines: [selector] } } }) });
+    await expect(h.coordinator.prepareTurn({ ...input(), agent: configured })).rejects.toMatchObject({ operation: 'loop', reason: 'unsupported' });
+    expect(h.calls.map((call) => call.id)).toEqual([controller.id]);
+  });
+  it('routes a declared unsupported escalation to coding without requiring generation', async () => {
+    const h = harness(system2);
+    const configured = agent({
+      cognitivePolicy: policy({
+        routes: { ...routes, loop: { engines: [controller], fallbackOn: ['unsupported'], escalateTo: 'coding' }, coding: { engines: [selector] } },
+      }),
+    });
+    const outcome = await h.coordinator.prepareTurn({ ...input(), agent: configured });
+    expect(outcome.escalationOperation).toBe('coding');
+    expect(outcome.materializedToolRouting).toBeUndefined();
+    expect(h.calls.map((call) => call.id)).toEqual([controller.id]);
+  });
+});

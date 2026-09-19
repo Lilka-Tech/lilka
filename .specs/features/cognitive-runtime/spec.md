@@ -394,3 +394,5 @@ All dimensions apply except payments and new rate limits, which are N/A because 
 - [ ] Independent verifier records PASS with file:line evidence and a discrimination sensor.
 - [ ] Real-engine and deterministic protocol validation are separately reported.
 - [ ] No active requirement is marked complete using the previous pivot's historical PASS.
+
+Active CRU-06/07 precision: route engines are same-operation failover; cross-operation fallback requires explicit `escalateTo` and a configured nonempty destination route. Cancellation never escalates. A mandatory closed loop or tool choice cannot silently skip to generation. Missing or self-referential escalation targets are invalid policy.

@@ -11,6 +11,8 @@ import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/s
 import type { AcpLiveConnection } from '@/server/lilka/messages/outbound/adapters/acp-live-connection.type';
 import type { AcpDiscoveryResult } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { assertConfiguredInvocation, withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 
 const projectId = '11111111-1111-4111-8111-111111111111' as const;
 const conversationId = '22222222-2222-4222-8222-222222222222' as const;
@@ -44,6 +46,53 @@ function createFakeConnection(discovery: AcpDiscoveryResult): AcpLiveConnection 
 }
 
 describe('AcpWarmSessionService', () => {
+  it('warms the explicit loop engine and rejects a different engine reference even when the legacy ACP differs', async () => {
+    const configured = { kind: 'acp', id: '44444444-4444-4444-8444-444444444444' } as const;
+    const legacy = { kind: 'acp', id: '55555555-5555-4555-8555-555555555555' } as const;
+    const policy = CognitivePolicySchema.parse({ version: 1, controller: 'generative', routes: { loop: { engines: [configured, legacy] } } });
+    const discovery: AcpDiscoveryResult = { ok: true, configOptions: [], modes: null, availableCommands: [] };
+    const connection = createFakeConnection(discovery);
+    const invocations: unknown[] = [];
+    const openConnection = mock(async () => {
+      invocations.push(assertConfiguredInvocation());
+      return connection;
+    });
+    const agent = {
+      id: agentId,
+      cognitivePolicy: policy,
+      acpProvider: { id: legacy.id, name: 'Legacy', command: 'legacy' },
+      resolvedCognitiveEngines: [{ type: 'acp', id: configured.id, entity: { id: configured.id, name: 'Configured', command: 'configured' } }],
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+    const service = new AcpWarmSessionService(
+      { openConnection, closeConnection: async () => {}, toDiscoveryResult: () => discovery } as never,
+      { queryAgentById: async () => agent } as never,
+      { resolve: async () => ({ skills: [] }) } as never,
+      { getOwnerSelection: async () => null } as never,
+      createPinoLoggerMock() as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
+    );
+    try {
+      const scope = { projectId, conversationId, agentId };
+      const warm = await service.ensure(scope);
+      expect(warm.status).toBe('ready');
+      expect(warm.providerId).toBe(configured.id);
+      expect(openConnection.mock.calls[0]?.[0]).toMatchObject({ acpCommand: 'configured' });
+      expect(invocations).toEqual([{ engine: configured, operation: 'loop' }]);
+      await expect(
+        withCognitivePolicy(policy, () => withConfiguredInvocation(legacy, 'loop', () => service.acquire(warm.warmSessionId, scope))),
+      ).rejects.toThrow('acp_warm_engine_mismatch');
+      const acquired = await withCognitivePolicy(policy, () => withConfiguredInvocation(configured, 'loop', () => service.acquire(warm.warmSessionId, scope)));
+      expect(acquired).toBe(connection);
+      service.releaseAcquire(warm.warmSessionId);
+      agent.cognitivePolicy = { ...policy, memory: { ...policy.memory, retrieval: false } };
+      await expect(
+        withCognitivePolicy(agent.cognitivePolicy, () => withConfiguredInvocation(configured, 'loop', () => service.acquire(warm.warmSessionId, scope))),
+      ).rejects.toThrow('configuration changed');
+    } finally {
+      service.onModuleDestroy();
+    }
+  });
   it('ensure creates a ready warm session and reuses it for the same key', async () => {
     const discovery: AcpDiscoveryResult = {
       ok: true,

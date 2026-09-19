@@ -50,6 +50,7 @@ export type BuildStreamResultInput = {
   activeTools?: string[];
   /** A coprocessor choice governs the first SDK step; caller constraints remain persistent. */
   initialToolChoiceOnly?: boolean;
+  maxToolSteps?: number;
   onProviderRequest?: () => Promise<void> | void;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
@@ -135,7 +136,7 @@ export class AiStreamMapper {
       messages: providerPrompt.messages,
       tools: preparedInput.tools,
       stopWhen: [
-        stepCountIs(MAX_AGENT_STREAM_STEPS),
+        stepCountIs(Math.min(MAX_AGENT_STREAM_STEPS, Math.max(1, preparedInput.maxToolSteps ?? MAX_AGENT_STREAM_STEPS))),
         ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
         ...(contextStop ? [contextStop] : []),
       ],

@@ -49,6 +49,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  cognitivePolicy?: import('./cognitive-policy').CognitivePolicy | null;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;

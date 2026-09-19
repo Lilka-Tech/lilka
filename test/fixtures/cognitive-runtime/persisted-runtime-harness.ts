@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type INestApplication, Injectable } from '@nestjs/common';
+import { type INestApplication, Injectable, type ModuleMetadata } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -13,28 +13,38 @@ import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/creat
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import type { RuntimeStateSnapshot } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { DatabaseModule } from '@/server/lilka/database/database.module';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { HistoryCaptureCredentialService } from '@/server/lilka/memories/domain/services/history-capture-credential.service';
+import { KnowledgeContextContract } from '@/server/lilka/messages/domain/contracts/knowledge-context.contract';
+import { MemoryContextContract } from '@/server/lilka/messages/domain/contracts/memory-context.contract';
 import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import type { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
+import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { lilkaSqliteTypeOrmRoot } from '../../shared/lilka-sqlite-test-db';
 import { type CognitiveHttpStub, installLocalJevTransport, type JevStubOptions, startJevHttpStub } from './jev-http-stub';
 
@@ -45,12 +55,23 @@ class NoOpSeed {
 
 export type PersistedScenario = {
   strategy: ExecutionStrategy;
+  cognitivePreset?: boolean;
+  customizePolicy?: (preset: CognitivePolicy) => CognitivePolicy;
   agentId?: UUID;
   openContent?: boolean;
   noGenerativeModel?: boolean;
   captureFailure?: boolean;
   revokeDuringDecision?: boolean;
   decision?: Omit<JevStubOptions, 'choose'>;
+  userPrompt?: string;
+  contextFailure?: 'memory' | 'knowledge';
+};
+
+export type PersistedRuntimeHarnessOptions = {
+  /** Opt-in real local inference; Jev protocol fixtures remain independently isolated. */
+  model?: { name: string; baseUrl: string };
+  withProject?: boolean;
+  extraModules?: ModuleMetadata['imports'];
 };
 
 function nextFixtureAction(state: RuntimeStateSnapshot): string {
@@ -60,7 +81,10 @@ function nextFixtureAction(state: RuntimeStateSnapshot): string {
 }
 
 /** Full conversation use-case, real SDK/Jev adapters, repository config/readback and local tool effect. */
-export async function createPersistedRuntimeHarness() {
+export async function createPersistedRuntimeHarness(options: PersistedRuntimeHarnessOptions = {}) {
+  if (options.model && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(options.model.baseUrl).hostname)) {
+    throw new Error('Persisted runtime fixtures permit real inference only on loopback');
+  }
   const directory = await mkdtemp(join(tmpdir(), 'lilka-jev-offline-'));
   const effectPath = join(directory, 'effect.json');
   let permitted = true;
@@ -77,6 +101,7 @@ export async function createPersistedRuntimeHarness() {
       DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
       MessagesModule,
+      ...(options.extraModules ?? []),
     ],
   });
   builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
@@ -126,15 +151,37 @@ export async function createPersistedRuntimeHarness() {
     });
     await app.init();
     const runningApp = app;
+    const memoryContext = runningApp.get(MemoryContextContract);
+    const buildMemory = memoryContext.buildContext.bind(memoryContext);
+    memoryContext.buildContext = async (input) => {
+      if (current?.contextFailure === 'memory') throw new CognitiveOperationUnsupportedError('memory_selection', 'fixture_context_failure');
+      return buildMemory(input);
+    };
+    const knowledgeContext = runningApp.get(KnowledgeContextContract);
+    const prepareKnowledge = knowledgeContext.prepareContext.bind(knowledgeContext);
+    knowledgeContext.prepareContext = async (input) => {
+      if (current?.contextFailure === 'knowledge') throw new CognitiveOperationUnsupportedError('knowledge_selection', 'fixture_context_failure');
+      return prepareKnowledge(input);
+    };
     const db = app.get(DataSource);
+    const project = options.withProject
+      ? await db.getRepository(ProjectEntity).save({
+          name: `Cognitive runtime ${crypto.randomUUID()}`,
+          localFolderPath: directory,
+          injectMemoryContext: false,
+          harnessAdoptionStatus: 'declined',
+          harnessSharingEnabled: false,
+        })
+      : undefined;
+    const projectId = project ? UuidSchema.parse(project.id) : undefined;
     const provider = await app.get(CreateProviderUseCase).execute({
       name: ProviderName.LMSTUDIO,
-      baseUrl: `${stub.url}/v1`,
-      apiKey: 'local-fixture-key',
+      baseUrl: options.model?.baseUrl ?? `${stub.url}/v1`,
+      apiKey: options.model ? '' : 'local-fixture-key',
     });
     const model = await app.get(CreateModelUseCase).execute({
       providerId: provider.id,
-      name: 'local-generative-stub',
+      name: options.model?.name ?? 'local-generative-stub',
       supportsStreaming: true,
       supportsTools: true,
     });
@@ -155,6 +202,7 @@ export async function createPersistedRuntimeHarness() {
       app,
       db,
       stub,
+      model,
       async run(scenario: PersistedScenario, abortSignal?: AbortSignal) {
         current = scenario;
         permitted = true;
@@ -175,14 +223,27 @@ export async function createPersistedRuntimeHarness() {
           await current?.decision?.onRequest?.(request);
         };
         await rm(effectPath, { force: true });
+        const preset =
+          scenario.cognitivePreset || scenario.customizePolicy
+            ? createCognitivePreset(scenario.strategy, {
+                generationEngines: scenario.noGenerativeModel ? [] : [{ kind: 'model', id: model.id }],
+                decisionEngine: { kind: 'decision', id: decision.id },
+                decisionPolicy: { enabledDomains: ['tool_routing', 'tool_args_closed'], maxStaleRetries: 0, inlineTimeoutMs: 100 },
+              })
+            : undefined;
+        const cognitivePolicy = preset && (scenario.customizePolicy?.(preset) ?? preset);
         const agent = scenario.agentId
-          ? await runningApp.get(UpdateAgentUseCase).execute(scenario.agentId, { executionStrategy: scenario.strategy })
+          ? await runningApp
+              .get(UpdateAgentUseCase)
+              .execute(scenario.agentId, { executionStrategy: scenario.strategy, ...(cognitivePolicy ? { cognitivePolicy } : {}) })
           : await runningApp.get(CreateAgentUseCase).execute({
               name: `Offline ${scenario.strategy} ${crypto.randomUUID()}`,
               description: 'Local protocol fixture',
               systemPrompt: 'Complete the requested action using available tools.',
+              ...(projectId ? { scopeType: AgentScopeType.PROJECT, scopeProjectId: projectId } : {}),
               ...(scenario.noGenerativeModel ? {} : { modelId: model.id }),
               executionStrategy: scenario.strategy,
+              ...(cognitivePolicy ? { cognitivePolicy } : {}),
               decisionModelId: decision.id,
               decisionMode: DecisionMode.AUTHORITY,
               decisionPolicy: {
@@ -195,7 +256,8 @@ export async function createPersistedRuntimeHarness() {
         const storedAgent = await runningApp.get(QueryAgentByIdUseCase).execute(agent.id);
         const stream = runningApp.get(GenerateConversationStreamUseCase).execute({
           agentId: agent.id,
-          userPrompt: scenario.openContent ? 'Write a report and record status.' : 'Record status.',
+          projectId,
+          userPrompt: scenario.userPrompt ?? (scenario.openContent ? 'Write a report and record status.' : 'Record status.'),
           abortSignal,
         });
         const events: MessageStreamChunk[] = [];
@@ -215,6 +277,10 @@ export async function createPersistedRuntimeHarness() {
         const conversationId = created.conversationId;
         const messages = await db.getRepository(MessageEntity).find({ where: { conversationId }, order: { createdAt: 'ASC' } });
         const assistant = messages.find((message) => message.role === MessageRole.ASSISTANT);
+        const trace = projectId ? await db.getRepository(ExecutionTraceEntity).findOneBy({ conversationId }) : null;
+        const cognitiveEvents = trace
+          ? await db.getRepository(TraceEventEntity).find({ where: { traceId: trace.id, type: 'cognitive.operation' }, order: { sequence: 'ASC' } })
+          : [];
         const effect = await readFile(effectPath, 'utf8')
           .then(JSON.parse)
           .catch(() => null);
@@ -227,6 +293,8 @@ export async function createPersistedRuntimeHarness() {
           toolEffects,
           conversationId,
           failure,
+          trace,
+          cognitiveEvents,
         };
       },
       async close() {

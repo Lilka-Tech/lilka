@@ -15,8 +15,11 @@ import {
   CognitiveRuntimeTurnCoordinator,
   type TurnPrepareResult,
 } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
 import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import { externalLoopIncompatibleOperations } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-engine-capabilities';
 import { resolveExecutionStrategy, shouldUseSystem1 } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { type CognitiveEngineRef, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -40,6 +43,8 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
+import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
 import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
@@ -64,6 +69,7 @@ import {
 } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
+import { assertAcpCognitiveInvocation } from './acp-cognitive-boundary';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
@@ -174,6 +180,40 @@ export type OpenAcpConnectionParams = {
   generationRunId?: UUID;
 };
 
+type AcpStreamParams = {
+  agent: AgentEntity;
+  history: MessageEntity[];
+  userPrompt: string;
+  images?: Array<{ data: string; mimeType: string }>;
+  workspaceCwd?: string;
+  projectId?: string;
+  abortSignal?: AbortSignal;
+  skills?: SkillWithFiles[];
+  permittedMcps?: AcpPermittedMcp[];
+  agencyContext?: string;
+  memoryContext?: MemoryContextBundle;
+  knowledgeContext?: string;
+  taskMissionContext?: string;
+  conversationContext?: string;
+  sessionContext?: string;
+  guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
+  orchestration?: AcpOrchestrationSession;
+  acpCommand?: string | null;
+  acpArgs?: string | null;
+  acpEnv?: string | null;
+  connection?: AcpLiveConnection;
+  keepAlive?: boolean;
+  contextWindowCapTokens?: number | null;
+  conversationId?: string;
+  taskId?: string;
+  stepId?: string | null;
+  generationRunId?: UUID;
+  traceId?: string;
+  modelCallId?: string;
+  engine?: CognitiveEngineRef;
+  onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
+};
+
 @Injectable()
 export class AcpStreamAdapter {
   constructor(
@@ -193,40 +233,109 @@ export class AcpStreamAdapter {
     private readonly curationPolicy?: CurationTaskToolPolicyService,
     @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
     @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
+    @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
   ) {}
 
-  async *generateStream(params: {
-    agent: AgentEntity;
-    history: MessageEntity[];
-    userPrompt: string;
-    images?: Array<{ data: string; mimeType: string }>;
-    workspaceCwd?: string;
-    projectId?: string;
-    abortSignal?: AbortSignal;
-    skills?: SkillWithFiles[];
-    permittedMcps?: AcpPermittedMcp[];
-    agencyContext?: string;
-    memoryContext?: MemoryContextBundle;
-    knowledgeContext?: string;
-    taskMissionContext?: string;
-    conversationContext?: string;
-    sessionContext?: string;
-    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext;
-    orchestration?: AcpOrchestrationSession;
-    acpCommand?: string | null;
-    acpArgs?: string | null;
-    acpEnv?: string | null;
-    connection?: AcpLiveConnection;
-    keepAlive?: boolean;
-    contextWindowCapTokens?: number | null;
-    conversationId?: string;
-    taskId?: string;
-    stepId?: string | null;
-    generationRunId?: UUID;
-    traceId?: string;
-    onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
-  }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    if (params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) throw new System1OnlyUnsupportedError('acp_transport');
+  async *generateStream(params: AcpStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    if (!params.agent.cognitivePolicy) return yield* this.generateAttempt(params);
+    const policy = CognitivePolicySchema.parse(params.agent.cognitivePolicy);
+    const engine = params.engine;
+    if (!engine || engine.kind !== 'acp') throw new CognitiveOperationUnsupportedError('loop', 'acp_engine_reference_required', engine);
+    const route = policy.routes.loop;
+    const record = (outcome: 'requested' | 'completed' | 'rejected' | 'retry', reason?: string) =>
+      this.cognitiveTelemetry?.recordCognitiveOperation({
+        traceId: params.traceId,
+        modelCallId: params.modelCallId,
+        operation: 'loop',
+        engine,
+        source: 'explicit',
+        outcome,
+        reason,
+      });
+    const incompatible = externalLoopIncompatibleOperations(policy);
+    const unsupported =
+      policy.controller !== 'generative'
+        ? 'acp_requires_external_loop'
+        : !route?.engines.some((ref) => ref.kind === engine.kind && ref.id === engine.id)
+          ? 'engine_not_configured'
+          : incompatible.length
+            ? `external_loop_cannot_apply:${incompatible.join(',')}`
+            : route.minConfidence !== undefined
+              ? 'confidence_unsupported'
+              : undefined;
+    if (unsupported || !route) {
+      await record('rejected', unsupported ?? 'operation_disabled');
+      throw new CognitiveOperationUnsupportedError('loop', unsupported ?? 'operation_disabled', engine);
+    }
+    for (let retry = 0; retry <= route.maxRetries; retry++) {
+      params.abortSignal?.throwIfAborted();
+      const controller = new AbortController();
+      const onAbort = () => controller.abort(params.abortSignal?.reason);
+      params.abortSignal?.addEventListener('abort', onAbort, { once: true });
+      const timeout = Object.assign(new Error('cognitive_engine_timeout'), { name: 'TimeoutError', code: 'cognitive_engine_timeout' });
+      const timer = setTimeout(() => controller.abort(timeout), route.timeoutMs);
+      let committed = false;
+      let completed = false;
+      const attempt = this.generateAttempt(
+        { ...params, connection: retry === 0 ? params.connection : undefined, keepAlive: retry === 0 && params.keepAlive, abortSignal: controller.signal },
+        () => {
+          committed = true;
+        },
+      );
+      const inScope = <T>(invoke: () => T) => withCognitivePolicy(policy, () => withConfiguredInvocation(engine, 'loop', invoke));
+      let rejectOnAbort: (() => void) | undefined;
+      const stopped = new Promise<never>((_resolve, reject) => {
+        rejectOnAbort = () => reject(controller.signal.reason);
+        controller.signal.addEventListener('abort', rejectOnAbort, { once: true });
+      });
+      void stopped.catch(() => undefined);
+      try {
+        await record('requested');
+        while (true) {
+          controller.signal.throwIfAborted();
+          const next = await Promise.race([inScope(() => attempt.next()), stopped]);
+          if (next.done) {
+            completed = true;
+            await record('completed');
+            return next.value;
+          }
+          // Any published activity is observable. Sending session/prompt already
+          // commits the attempt because an external controller may execute tools
+          // before reporting them. Recovery cannot safely replay that prompt.
+          committed = true;
+          yield next.value;
+        }
+      } catch (error) {
+        const aborted = params.abortSignal?.aborted;
+        const failure = controller.signal.aborted ? controller.signal.reason : error;
+        const trigger = failure instanceof CognitiveOperationUnsupportedError ? 'unsupported' : failure === timeout ? 'timeout' : 'error';
+        await record('rejected', aborted ? 'cancelled' : committed ? `${trigger}_after_prompt_or_output` : trigger);
+        if (aborted) throw params.abortSignal?.reason ?? failure;
+        if (committed) {
+          const blocked = failure instanceof Error ? failure : new Error(String(failure));
+          throw Object.assign(blocked, { cognitiveLoopCommitted: true });
+        }
+        if (retry < route.maxRetries && trigger !== 'unsupported' && route.fallbackOn.includes(trigger)) {
+          await record('retry', trigger);
+          continue;
+        }
+        throw failure;
+      } finally {
+        clearTimeout(timer);
+        params.abortSignal?.removeEventListener('abort', onAbort);
+        if (rejectOnAbort) controller.signal.removeEventListener('abort', rejectOnAbort);
+        if (!completed) {
+          controller.abort(new DOMException('ACP attempt closed', 'AbortError'));
+          void inScope(() => attempt.return(undefined as never)).catch(() => undefined);
+        }
+      }
+    }
+    throw new CognitiveOperationUnsupportedError('loop', 'route_exhausted', engine);
+  }
+
+  private async *generateAttempt(params: AcpStreamParams, onPromptSent?: () => void): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    if (!params.agent.cognitivePolicy && params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY)
+      throw new System1OnlyUnsupportedError('acp_transport');
     assertSystem2Allowed('acp_transport');
     const {
       agent,
@@ -252,6 +361,13 @@ export class AcpStreamAdapter {
     // Private evidence gets an ephemeral session, never a borrowed conversation's
     // accumulated context/capabilities. Leave the borrowed connection untouched.
     const existingConnection = privateCuration ? undefined : suppliedConnection;
+    if (
+      agent.cognitivePolicy &&
+      existingConnection &&
+      (existingConnection.cognitiveEngineRef?.kind !== params.engine?.kind || existingConnection.cognitiveEngineRef?.id !== params.engine?.id)
+    ) {
+      throw new CognitiveOperationUnsupportedError('loop', 'acp_connection_engine_mismatch', params.engine);
+    }
     const keepAlive = privateCuration ? false : requestedKeepAlive;
     const [useRtk, activeProject, resolvedCapabilities] = await Promise.all([
       this.resolveProjectRtkPreference(params.projectId),
@@ -535,6 +651,7 @@ export class AcpStreamAdapter {
         if (params.images?.length && this.asRecord(connection.discovery.agentCapabilities?.promptCapabilities)?.image !== true) {
           throw new Error('Este agente ACP não aceita imagens. Selecione um agente com suporte a imagens e envie novamente.');
         }
+        onPromptSent?.();
         const promptRequest = connection.writeRequest('session/prompt', {
           sessionId: connection.sessionId,
           prompt: [{ type: 'text', text: promptText }, ...(params.images ?? []).map((image) => ({ type: 'image', ...image }))],
@@ -803,7 +920,8 @@ export class AcpStreamAdapter {
   }
 
   async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
-    const retryDelays = [500, 1_500];
+    assertAcpCognitiveInvocation(params.agent.cognitivePolicy);
+    const retryDelays = params.agent.cognitivePolicy ? [] : [500, 1_500];
     let lastError: unknown;
     for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
       try {
@@ -855,6 +973,7 @@ export class AcpStreamAdapter {
   }
 
   private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
+    const cognitiveEngineRef = assertAcpCognitiveInvocation(params.agent.cognitivePolicy);
     const { agent, workspaceCwd, abortSignal, orchestration } = params;
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
@@ -1036,6 +1155,7 @@ export class AcpStreamAdapter {
 
       return {
         acpProcess,
+        cognitiveEngineRef,
         rl,
         iterator,
         sessionId,
@@ -1595,7 +1715,7 @@ export class AcpStreamAdapter {
     toolPermissionCount: number;
     abortSignal?: AbortSignal;
   }): Promise<TurnPrepareResult | null> | null {
-    if (!shouldUseSystem1(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
+    if (input.agent.cognitivePolicy || !shouldUseSystem1(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
       return null;
     }
 

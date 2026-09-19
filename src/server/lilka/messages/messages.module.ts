@@ -11,9 +11,9 @@ import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { GuidesModule } from '@/server/lilka/guides/guides.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
-import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -23,13 +23,12 @@ import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.m
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
-import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
-import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
 import { AdvisorExecutorContract } from './domain/contracts/advisor-executor.contract';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
+import { CognitiveContextSelectionContract } from './domain/contracts/cognitive-context-selection.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
@@ -76,6 +75,7 @@ import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
 import { AdvisorExecutorAdapter } from './outbound/adapters/advisor-executor.adapter';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
+import { CognitiveContextSelectionService } from './outbound/adapters/cognitive-context-selection.service';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
@@ -111,6 +111,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     forwardRef(() => SystemBehaviorsModule),
     MemoriesModule,
     ModelsModule,
+    ModelEnginesModule,
     KnowledgeLabsModule,
     GuidesModule,
     OAuthConnectionsModule,
@@ -121,9 +122,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     WorktreesModule,
   ],
   providers: [
-    AiPort,
-    CustomOpenAiCompatibleProviderFactory,
-    { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     GitHubCopilotStreamAdapter,
     { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
@@ -167,6 +165,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: CommandContract, useClass: CommandAdapter },
     { provide: SkillContract, useClass: SkillAdapter },
     { provide: FileContentContract, useClass: FileContentAdapter },
+    { provide: CognitiveContextSelectionContract, useClass: CognitiveContextSelectionService },
     { provide: MemoryContextContract, useClass: MemoryContextAdapter },
     { provide: KnowledgeContextContract, useClass: KnowledgeContextAdapter },
     { provide: ProgressiveInstructionContract, useClass: ProgressiveInstructionAdapter },

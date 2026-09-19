@@ -54,5 +54,17 @@ test('closed controllers can reach explicitly configured coding escalation witho
         },
       }),
     }),
-  ).toBe('system_1_only');
+  ).toBe('system_1_first');
+});
+
+test('CRU-17/19 context selection rejects an open-generation escalation that cannot produce a validated subset', () => {
+  for (const operation of ['memory_selection', 'knowledge_selection', 'context_selection']) {
+    const result = CognitivePolicySchema.safeParse({
+      version: 1,
+      controller: 'generative',
+      routes: { [operation]: { engines: [engine], escalateTo: 'generation' }, generation: { engines: [engine] } },
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.some((issue) => issue.message.includes('Context selection cannot escalate'))).toBe(true);
+  }
 });

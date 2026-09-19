@@ -249,6 +249,12 @@ export class AgentRepositoryAdapter implements AgentRepository {
     const acpIds = new Set<string>();
 
     for (const agent of agents) {
+      for (const route of Object.values(agent.cognitivePolicy?.routes ?? {})) {
+        for (const ref of route?.engines ?? []) {
+          if (ref.kind === 'model') modelIds.add(ref.id);
+          else if (ref.kind === 'acp') acpIds.add(ref.id);
+        }
+      }
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type === 'model') modelIds.add(entry.id);
         else if (entry.type === 'acp') acpIds.add(entry.id);
@@ -285,6 +291,12 @@ export class AgentRepositoryAdapter implements AgentRepository {
         }
       }
       agent.resolvedExecutionSequence = resolved;
+      agent.resolvedCognitiveEngines = [
+        ...[...modelById.values()].map((entity) => ({ type: 'model' as const, id: entity.id, entity })),
+        ...[...acpById.values()].map((entity) => ({ type: 'acp' as const, id: entity.id, entity })),
+      ].filter((entry) =>
+        Object.values(agent.cognitivePolicy?.routes ?? {}).some((route) => route?.engines.some((ref) => ref.kind === entry.type && ref.id === entry.id)),
+      );
     }
   }
 

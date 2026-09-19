@@ -3,9 +3,11 @@ import type { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
 import type { DecisionModelContract } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
 import type { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { FakeDecisionModelAdapter } from '@/server/lilka/cognitive-runtime/outbound/adapters/fake-decision-model.adapter';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 
 const modelId = '00000000-0000-4000-8000-000000000001';
 const decisionId = '00000000-0000-4000-8000-000000000002';
@@ -122,7 +124,7 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
   it('accepts a model in both closed and open roles and an ACP as a generative controller', async () => {
     for (const policy of [
       CognitivePolicySchema.parse({ version: 1, controller: 'closed', routes: { loop: { engines: [modelRef] }, generation: { engines: [modelRef] } } }),
-      CognitivePolicySchema.parse({ version: 1, controller: 'generative', routes: { loop: { engines: [acpRef] }, coding: { engines: [acpRef] } } }),
+      CognitivePolicySchema.parse({ version: 1, controller: 'generative', routes: { loop: { engines: [acpRef] }, coding: { engines: [modelRef] } } }),
     ]) {
       expect(await catalog().inspect(policy)).toEqual([]);
     }
@@ -157,6 +159,9 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
       { controller: 'closed', operation: 'loop', engines: [acpRef] },
       { controller: 'generative', operation: 'loop', engines: [decisionRef] },
       { controller: 'generative', operation: 'tool_arguments', engines: [acpRef] },
+      { controller: 'generative', operation: 'coding', engines: [acpRef] },
+      { controller: 'generative', operation: 'generation', engines: [acpRef] },
+      { controller: 'generative', operation: 'reasoning', engines: [acpRef] },
       { controller: 'closed', operation: 'coding', engines: [decisionRef] },
     ];
     for (const scenario of cases) {
@@ -178,6 +183,24 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
         },
       ]);
     }
+  });
+
+  it('diagnoses fine-grained action routes controlled by a different engine when ACP owns the loop', async () => {
+    const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_2_FIRST, { generationEngines: [acpRef], decisionEngine: decisionRef });
+    expect((await catalog().inspect(policy)).map((diagnostic) => diagnostic.operation)).toEqual([
+      'tool_selection',
+      'tool_arguments',
+      'subagent_selection',
+      'workflow_transition',
+    ]);
+    const first = createCognitivePreset(ExecutionStrategy.SYSTEM_1_FIRST, { generationEngines: [acpRef], decisionEngine: decisionRef });
+    expect(await catalog().inspect(first)).toEqual([
+      {
+        operation: 'generation',
+        code: 'COGNITIVE_OPERATION_UNSUPPORTED',
+        message: 'System 1 First requires a model generation route for open-operation escalation; ACP cannot provide this operation',
+      },
+    ]);
   });
 
   it('rejects confidence thresholds on models instead of fabricating calibrated confidence', async () => {

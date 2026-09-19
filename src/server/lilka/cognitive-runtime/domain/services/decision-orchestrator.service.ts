@@ -375,8 +375,6 @@ export class DecisionOrchestratorService {
     const validation = this.validation.revalidateBeforeMaterialize(input.domain, selected.result, selected.state, selected.space, input.context);
     if (!validation.valid || !validation.result) throw new CognitiveOperationUnsupportedError(operation, validation.stale ? 'stale' : 'invalid_decision');
     const result = validation.result;
-    if (result.routingAction === ROUTING_ACTION_SYSTEM_2 && !policy.routes.generation?.engines.length)
-      throw new CognitiveOperationUnsupportedError('generation', 'route_missing');
     input.abortSignal?.throwIfAborted();
     await this.telemetry.recordCompleted({
       traceId: input.traceId,
@@ -400,7 +398,6 @@ export class DecisionOrchestratorService {
       materialized,
       fallbackSystem2: false,
       shadowOnly: false,
-      ...(result.routingAction === ROUTING_ACTION_SYSTEM_2 ? { escalationOperation: 'generation' as const } : {}),
     };
   }
 
@@ -510,11 +507,7 @@ export class DecisionOrchestratorService {
               )
                 throw new CognitiveOperationUnsupportedError(operation, 'low_confidence', ref);
               if (
-                result.selections.some(
-                  (selection) =>
-                    selection.candidateId === ROUTING_ACTION_UNSUPPORTED ||
-                    (selection.candidateId === ROUTING_ACTION_SYSTEM_2 && selection.questionId !== 'routing_action'),
-                )
+                result.selections.some((selection) => selection.candidateId === ROUTING_ACTION_UNSUPPORTED || selection.candidateId === ROUTING_ACTION_SYSTEM_2)
               )
                 throw new CognitiveOperationUnsupportedError(operation, 'unsupported', ref);
               if (!questionIds) {

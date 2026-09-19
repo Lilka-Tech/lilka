@@ -54,7 +54,8 @@ describe('CRU-01/02/03 legacy and preset policy resolution', () => {
   it('preserves legacy configured execution sequence before old model fields', () => {
     const acp = { type: 'acp' as const, id: '30000000-0000-4000-8000-000000000001' };
     const resolved = resolveCognitivePolicy({ executionSequence: [acp, { type: 'model', id: otherModel.id }], model: { id: model.id } });
-    expect(resolved.policy.routes.generation?.engines).toEqual([{ kind: 'acp', id: acp.id }, otherModel]);
+    expect(resolved.policy.routes.loop?.engines).toEqual([{ kind: 'acp', id: acp.id }, otherModel]);
+    expect(resolved.policy.routes.generation?.engines).toEqual([otherModel]);
   });
 
   it('retains invalid legacy closed-only intent for explicit failure instead of enabling generation', () => {
@@ -112,12 +113,24 @@ describe('CRU-01/02/03 legacy and preset policy resolution', () => {
   });
 });
 
-it('makes S1 First escalation explicit and avoids unsupported ACP memory-write routes', () => {
+it('does not advertise ACP auxiliary operations or a nonexistent S1 First escalation', () => {
   const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_1_FIRST, {
     generationEngines: [{ kind: 'acp', id: '11111111-1111-4111-8111-111111111111' as never }],
     decisionEngine: { kind: 'decision', id: '22222222-2222-4222-8222-222222222222' as never },
   });
-  expect(policy.routes.loop?.escalateTo).toBe('generation');
-  expect(policy.routes.tool_arguments?.escalateTo).toBe('generation');
+  expect(policy.routes.loop?.escalateTo).toBeUndefined();
+  expect(policy.routes.tool_arguments?.escalateTo).toBeUndefined();
+  expect(policy.routes.reasoning).toBeUndefined();
+  expect(policy.routes.generation).toBeUndefined();
+  expect(policy.routes.coding).toBeUndefined();
   expect(policy.routes.memory_write).toBeUndefined();
+});
+
+it('builds closed model presets without inventing confidence and preserves old defaults without capability metadata', () => {
+  for (const preset of [ExecutionStrategy.SYSTEM_1_ONLY, ExecutionStrategy.SYSTEM_1_FIRST, ExecutionStrategy.SYSTEM_2_FIRST]) {
+    const configured = createCognitivePreset(preset, { generationEngines: [model], decisionEngine: model, decisionSupportsConfidence: false });
+    expect(configured.routes.tool_selection?.engines).toEqual([model]);
+    expect(Object.values(configured.routes).every((route) => route.minConfidence === undefined)).toBe(true);
+  }
+  expect(createCognitivePreset(ExecutionStrategy.SYSTEM_1_ONLY, { generationEngines: [], decisionEngine: decision }).routes.loop?.minConfidence).toBe(0.7);
 });

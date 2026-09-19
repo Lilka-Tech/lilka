@@ -26,6 +26,8 @@ export class AgentAdapter implements AgentContract {
         this.logger.debug(`completed (not found)`);
         throw new Error(`Agent ${id} not found`);
       }
+      // Explicit policies resolve only their saved engine references in the shared runtime.
+      if (agent.cognitivePolicy) return agent as AgentEntity & { model: ModelEntity | null };
       // The closed runtime uses only its decision backend, not model/ACP bindings.
       if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) return agent as AgentEntity & { model: ModelEntity | null };
       const usesExternalAcp = [AgentType.ACP, AgentType.SYSTEM].includes(agent.type) || Boolean(agent.acpCommand || agent.acpProvider);

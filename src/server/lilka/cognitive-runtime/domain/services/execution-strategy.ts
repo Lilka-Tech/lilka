@@ -48,10 +48,7 @@ export function resolveExecutionStrategy(agent: AgentExecutionConfig): Execution
 
 /** Only configured executable routes lift the closed-controller generation boundary. */
 export function permitsOpenExecution(policy: CognitivePolicy): boolean {
-  if (policy.routes.generation?.engines.length) return true;
-  return Object.entries(policy.routes).some(
-    ([operation, route]) => operation !== 'memory_write' && route?.engines.length && route.escalateTo && policy.routes[route.escalateTo]?.engines.length,
-  );
+  return (['reasoning', 'generation', 'coding', 'memory_write'] as const).some((operation) => Boolean(policy.routes[operation]?.engines.length));
 }
 
 export function shouldUseSystem1(agent: AgentExecutionConfig): boolean {

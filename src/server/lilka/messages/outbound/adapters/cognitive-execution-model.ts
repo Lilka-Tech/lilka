@@ -11,22 +11,27 @@ import { asSchema, generateId, type LanguageModel, type LanguageModelMiddleware,
 import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
 import { ArgumentClassificationService } from '@/server/lilka/cognitive-runtime/domain/services/argument-classification.service';
+import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import type { CognitiveOperation } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 
 export type ExecutionDecision =
   | { kind: 'tool'; toolName: string; input: Record<string, unknown> }
-  | { kind: 'system2'; toolName?: string; closedArgs?: Record<string, unknown>; guidance?: string }
+  | { kind: 'system2'; operation?: CognitiveOperation; toolName?: string; closedArgs?: Record<string, unknown>; guidance?: string }
   | { kind: 'unsupported'; reason: string; toolName?: string }
   | { kind: 'done' };
 
 export interface ExecutionDecisionInput {
   params: LanguageModelV3CallOptions;
   allowCompletion: boolean;
+  phase?: 'before_generation' | 'after_generation';
   abortSignal?: AbortSignal;
 }
 
 interface CognitiveExecutionModelOptions {
   model?: LanguageModel;
+  resolveOperationModel?: (operation: CognitiveOperation) => Promise<LanguageModelV3>;
+  strictDecisions?: boolean;
   /** Closed-world execution must not resolve or invoke a generative provider. */
   allowSystem2?: boolean;
   tools: ToolSet;
@@ -110,14 +115,19 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
     }
   }
 
-  async function decide(params: LanguageModelV3CallOptions, allowCompletion: boolean): Promise<ExecutionDecision> {
+  async function decide(
+    params: LanguageModelV3CallOptions,
+    allowCompletion: boolean,
+    phase: 'before_generation' | 'after_generation' = 'before_generation',
+  ): Promise<ExecutionDecision> {
     params.abortSignal?.throwIfAborted();
     try {
-      const decision = await options.decide({ params: effectiveParams(params), allowCompletion, abortSignal: params.abortSignal });
+      const decision = await options.decide({ params: effectiveParams(params), allowCompletion, phase, abortSignal: params.abortSignal });
       params.abortSignal?.throwIfAborted();
       return decision;
-    } catch {
+    } catch (error) {
       params.abortSignal?.throwIfAborted();
+      if (options.strictDecisions) throw error;
       if (options.allowSystem2 === false) return { kind: 'unsupported', reason: 'decision_unavailable' };
       return { kind: 'system2' };
     }
@@ -157,7 +167,7 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       const property = properties[key];
       if (!property || typeof property !== 'object') return { params };
       if (
-        !isClosedSchema(property) ||
+        !new ArgumentClassificationService().isClosedParameter(property) ||
         !validJson({ ...tool.inputSchema, properties: { [key]: property }, required: [key], additionalProperties: false }, { [key]: value })
       ) {
         return { params };
@@ -169,20 +179,20 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       inputSchema: { ...tool.inputSchema, properties, required: [...new Set([...(tool.inputSchema.required ?? []), ...Object.keys(closedArgs)])] },
     };
     return {
-      params: { ...params, tools: [constrainedTool], toolChoice: { type: 'tool' as const, toolName: tool.name } },
+      params: { ...params, tools: [constrainedTool], toolChoice: { type: 'required' as const } },
       tool: constrainedTool,
       closedArgs,
     };
   }
 
-  function isClosedSchema(schema: LanguageModelV3FunctionTool['inputSchema']): boolean {
-    if (schema.enum !== undefined || schema.const !== undefined || schema.type === 'boolean' || schema.type === 'null') return true;
-    const variants = schema.oneOf ?? schema.anyOf;
-    return !!variants?.length && variants.every((variant) => typeof variant === 'object' && isClosedSchema(variant));
-  }
-
   function assertGenerativeFallbackAllowed(decision: ExecutionDecision): void {
-    if (decision.kind === 'unsupported') throw new System1OnlyUnsupportedError(decision.reason);
+    if (decision.kind === 'unsupported') {
+      if (options.strictDecisions) throw new CognitiveOperationUnsupportedError('loop', decision.reason);
+      throw new System1OnlyUnsupportedError(decision.reason);
+    }
+    if (options.strictDecisions && (decision.kind !== 'system2' || !decision.operation)) {
+      throw new CognitiveOperationUnsupportedError('loop', decision.kind === 'tool' ? 'invalid_action' : 'undeclared_escalation');
+    }
     if (options.allowSystem2 === false) {
       throw new System1OnlyUnsupportedError(
         decision.kind === 'done' ? 'completion_without_result' : decision.kind === 'tool' ? 'invalid_action' : 'generation_required',
@@ -229,7 +239,10 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
         params.abortSignal?.throwIfAborted();
         await options.onProviderRequest?.();
         params.abortSignal?.throwIfAborted();
-        const generated = await model.doStream(providerParams);
+        const operationModel = options.resolveOperationModel
+          ? await options.resolveOperationModel(decision.kind === 'system2' ? (decision.operation ?? 'generation') : 'generation')
+          : model;
+        const generated = await operationModel.doStream(providerParams);
         let text = '';
         let hasToolCall = false;
         let invalidToolCall = false;
@@ -268,16 +281,20 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
                 }
                 if (chunk.type === 'finish' && !hasToolCall && text.trim() && chunk.finishReason.unified === 'stop') {
                   const resumed = { ...params, prompt: [...params.prompt, { role: 'assistant' as const, content: [{ type: 'text' as const, text }] }] };
-                  const nextDecision = await decide(resumed, true);
+                  const nextDecision = await decide(resumed, true, 'after_generation');
                   const next = await selectedCall(resumed, nextDecision);
                   if (next) {
                     controller.enqueue(next);
                     controller.enqueue({ ...chunk, finishReason: { unified: 'tool-calls', raw: undefined } });
                     return;
                   }
+                  if (options.strictDecisions && nextDecision.kind !== 'done') assertGenerativeFallbackAllowed(nextDecision);
+                  if (options.strictDecisions && nextDecision.kind === 'system2' && !canContinue) {
+                    throw new CognitiveOperationUnsupportedError(nextDecision.operation ?? 'generation', 'continuation_limit');
+                  }
                   // One bounded content request can materialize the tool chosen after a plan.
                   // Plain escalation/failure keeps the existing answer instead of regenerating it.
-                  if (canContinue && constrain(resumed, nextDecision).tool) {
+                  if (canContinue && (constrain(resumed, nextDecision).tool || (options.strictDecisions && nextDecision.kind === 'system2'))) {
                     const continuation = await generate(resumed, nextDecision, false);
                     const reader = continuation.stream.getReader();
                     try {
@@ -308,7 +325,7 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
     },
   };
 
-  if (options.allowSystem2 === false) {
+  if (options.allowSystem2 === false || options.resolveOperationModel) {
     // This protocol facade supplies SDK metadata only. The middleware chooses every step;
     // there is no provider, credential or model lookup behind it.
     const closedModel: LanguageModelV3 = {

@@ -1,4 +1,5 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
@@ -26,6 +27,25 @@ function parseOptionalJsonRecord(value?: string | null): Record<string, string> 
 
 /** Resolves the ordered execution backends for an agent, including implicit ACP/model fallbacks. */
 export function resolveAgentExecutionEntries(agent: AgentEntity): ResolvedExecutionEntry[] {
+  if (agent.cognitivePolicy) {
+    const policy = agent.cognitivePolicy;
+    if (policy.controller === 'closed') {
+      const runtime = createSystem1RuntimeModel(agent);
+      return [{ type: 'model', id: runtime.id, entity: runtime }];
+    }
+    const route = policy.routes.loop;
+    if (!route?.engines.length) throw new CognitiveOperationUnsupportedError('loop', 'operation_disabled');
+    const hydrated = [...(agent.resolvedCognitiveEngines ?? []), ...(agent.resolvedExecutionSequence ?? [])];
+    if (agent.model) hydrated.push({ type: 'model', id: agent.model.id, entity: agent.model });
+    if (agent.acpProvider) hydrated.push({ type: 'acp', id: agent.acpProvider.id, entity: agent.acpProvider });
+    return route.engines.map((ref) => {
+      if (policy.deniedEngines.some((denied) => denied.kind === ref.kind && denied.id === ref.id))
+        throw new CognitiveOperationUnsupportedError('loop', 'engine_denied', ref);
+      const entry = hydrated.find((candidate) => candidate.type === ref.kind && candidate.id === ref.id);
+      if (!entry) throw new CognitiveOperationUnsupportedError('loop', 'engine_unavailable', ref);
+      return entry;
+    });
+  }
   if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) {
     const runtime = createSystem1RuntimeModel(agent);
     return [{ type: 'model', id: runtime.id, entity: runtime }];

@@ -11,6 +11,7 @@ import {
   type CognitiveEngineDescriptor,
   type CognitivePolicyDiagnostic,
   decisionCognitiveCapabilities,
+  externalLoopIncompatibleOperations,
   modelCognitiveCapabilities,
   supportsCognitiveOperation,
 } from '../../domain/services/cognitive-engine-capabilities';
@@ -56,6 +57,20 @@ export class CognitiveEngineCatalogService {
     const descriptors = new Map((await this.list()).map((engine) => [`${engine.ref.kind}:${engine.ref.id}`, engine]));
     const denied = new Set(policy.deniedEngines.map((engine) => `${engine.kind}:${engine.id}`));
     const diagnostics: CognitivePolicyDiagnostic[] = [];
+    for (const operation of externalLoopIncompatibleOperations(policy)) {
+      diagnostics.push({
+        operation,
+        code: 'COGNITIVE_OPERATION_UNSUPPORTED',
+        message: `ACP controls its own loop and cannot apply an independent ${operation} route`,
+      });
+    }
+    if (policy.preset === 'system_1_first' && !policy.routes.generation?.engines.length) {
+      diagnostics.push({
+        operation: 'generation',
+        code: 'COGNITIVE_OPERATION_UNSUPPORTED',
+        message: 'System 1 First requires a model generation route for open-operation escalation; ACP cannot provide this operation',
+      });
+    }
     for (const operation of COGNITIVE_OPERATIONS) {
       const route = policy.routes[operation];
       if (!route?.engines.length) {

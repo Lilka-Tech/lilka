@@ -48,6 +48,8 @@ export interface ResolvedCognitivePolicy {
 export interface CognitivePresetEngines {
   generationEngines: EngineRef[];
   decisionEngine?: EngineRef;
+  /** Omitted only by legacy readers that predate the capability catalog. */
+  decisionSupportsConfidence?: boolean;
   decisionPolicy?: DecisionPolicy | null;
 }
 
@@ -72,12 +74,18 @@ export function createCognitivePreset(preset: ExecutionStrategy, engines: Cognit
       onUnsupported: generation ? 'skip' : 'error',
       timeoutMs: engines.decisionPolicy?.inlineTimeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS,
       maxRetries: engines.decisionPolicy?.maxStaleRetries ?? 1,
-      minConfidence: (domain ? engines.decisionPolicy?.thresholds?.[domain] : undefined) ?? engines.decisionPolicy?.thresholds?.default ?? 0.7,
+      minConfidence:
+        engines.decisionSupportsConfidence === false
+          ? undefined
+          : ((domain ? engines.decisionPolicy?.thresholds?.[domain] : undefined) ?? engines.decisionPolicy?.thresholds?.default ?? 0.7),
       preferSpeculativeFanOut: engines.decisionPolicy?.preferSpeculativeFanOut !== false,
     });
   routes.loop = closed ? decisionRoute('tool_routing') : generationRoute();
   if (generation) {
-    for (const operation of ['reasoning', 'generation', 'coding'] as const) routes[operation] = generationRoute();
+    for (const operation of ['reasoning', 'generation', 'coding'] as const) {
+      const route = generationRoute(true);
+      if (route.engines.length) routes[operation] = route;
+    }
     const memoryWrite = generationRoute(true);
     if (memoryWrite.engines.length) routes.memory_write = memoryWrite;
   }

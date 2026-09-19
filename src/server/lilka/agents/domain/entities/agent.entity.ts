@@ -131,6 +131,9 @@ export class AgentEntity {
   /** Hydrated at query time by the repository — not persisted. */
   resolvedExecutionSequence?: ResolvedExecutionEntry[];
 
+  /** Policy engine references hydrated independently from the legacy backend queue. */
+  resolvedCognitiveEngines?: ResolvedExecutionEntry[];
+
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;
 

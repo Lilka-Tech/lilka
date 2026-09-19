@@ -1,5 +1,6 @@
 import type { Interface as ReadlineInterface } from 'node:readline';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
+import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import type { AcpOrchestrationBridge } from './acp-orchestration-bridge';
@@ -49,6 +50,7 @@ export type AcpIncomingRequestContext = {
 
 /** Live JSON-RPC transport to an external ACP process, kept open for warm sessions. */
 export type AcpLiveConnection = {
+  cognitiveEngineRef?: CognitiveEngineRef;
   acpProcess: AcpProcess;
   rl: ReadlineInterface;
   iterator: AsyncIterator<string>;

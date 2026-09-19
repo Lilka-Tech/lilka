@@ -6,6 +6,7 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CognitiveEngineCatalogService } from './application/services/cognitive-engine-catalog.service';
+import { CognitiveModelRouterService } from './application/services/cognitive-model-router.service';
 import { CognitiveRuntimeTurnCoordinator } from './application/services/cognitive-runtime-turn-coordinator.service';
 import { DecisionModelRegistryService } from './application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from './application/services/decision-telemetry.service';
@@ -36,7 +37,8 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     JevDecisionModelAdapter,
     CognitiveRuntimeTurnCoordinator,
     CognitiveEngineCatalogService,
+    CognitiveModelRouterService,
   ],
-  exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService],
+  exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService, CognitiveModelRouterService, DecisionTelemetryService],
 })
 export class CognitiveRuntimeModule {}

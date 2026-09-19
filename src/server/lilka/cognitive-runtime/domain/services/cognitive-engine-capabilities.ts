@@ -59,11 +59,21 @@ export function supportsCognitiveOperation(
   operation: CognitiveOperation,
   controller: CognitivePolicy['controller'],
 ): boolean {
-  if (engine.capabilities.includes('external_loop') && !['loop', 'reasoning', 'generation', 'coding'].includes(operation)) return false;
+  // ACP describes what its own controller can do; this integration cannot invoke
+  // its internal reasoning/generation/coding as independent runtime operations.
+  if (engine.capabilities.includes('external_loop')) return operation === 'loop' && controller === 'generative';
   if (operation === 'loop') {
     return controller === 'closed'
       ? engine.capabilities.includes('selection') && !engine.capabilities.includes('external_loop')
       : engine.capabilities.includes('generation');
   }
   return COGNITIVE_OPERATION_REQUIREMENTS[operation].some((capability) => engine.capabilities.includes(capability));
+}
+
+/** External controllers cannot accept Lilka's independent action selections. */
+export function externalLoopIncompatibleOperations(policy: CognitivePolicy): CognitiveOperation[] {
+  if (!policy.routes.loop?.engines.some((engine) => engine.kind === 'acp')) return [];
+  return (['tool_selection', 'tool_arguments', 'subagent_selection', 'workflow_transition'] as const).filter((operation) =>
+    Boolean(policy.routes[operation]?.engines.length),
+  );
 }

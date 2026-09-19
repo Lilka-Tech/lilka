@@ -149,10 +149,8 @@ describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP
     });
     expect(result.toolEffects).toBe(1);
     expect(harness.stub.modelRequests).toHaveLength(1);
-    expect(harness.stub.modelRequests[0].tool_choice).toEqual({
-      type: 'function',
-      function: { name: 'record_status' },
-    });
+    expect(harness.stub.modelRequests[0].tool_choice).toBe('required');
+    expect(harness.stub.modelRequests[0].tools?.map((tool) => tool.function.name)).toEqual(['record_status']);
     expect(harness.stub.requests.at(-1)?.state.artifacts?.some((artifact) => artifact.summary.includes('Local model wrote this report.'))).toBe(true);
     const toolCall = result.assistant?.streamParts?.find((part) => part.type === 'tool-call');
     const toolResult = result.assistant?.streamParts?.find((part) => part.type === 'tool-result');

@@ -433,7 +433,8 @@ describe('System 1 First execution model', () => {
     const result = streamText({ model, tools, prompt: 'Generate content', stopWhen: stepCountIs(4) });
     await drain(result);
     expect(inputs).toEqual([{ enabled: false, count: 'two', target: null, text: 'open content' }]);
-    expect(delegated?.toolChoice).toEqual({ type: 'tool', toolName: 'write' });
+    expect(delegated?.toolChoice).toEqual({ type: 'required' });
+    expect(delegated?.tools?.map((tool) => tool.name)).toEqual(['write']);
     expect(delegated?.tools?.[0]).toMatchObject({
       inputSchema: { properties: { enabled: { const: false }, count: { const: 'two' }, target: { const: null } } },
     });
@@ -553,7 +554,8 @@ describe('System 1 First execution model', () => {
     const result = streamText({ model, tools, prompt: 'Delegate review' });
     const chunks = await drain(result);
     expect(available).toEqual(['delegate']);
-    expect(delegated?.toolChoice).toEqual({ type: 'tool', toolName: 'delegate' });
+    expect(delegated?.toolChoice).toEqual({ type: 'required' });
+    expect(delegated?.tools?.map((tool) => tool.name)).toEqual(['delegate']);
     expect(chunks.filter((chunk) => chunk.type === 'tool-call')).toMatchObject([
       { toolName: 'delegate', input: { target: 'reviewer', mission: 'Review the result' } },
     ]);
@@ -714,4 +716,104 @@ describe('System 1 First execution model', () => {
     });
     expect(await result.text).toBe('safe fallback');
   });
+});
+
+describe('CRU explicit operation routing in the existing SDK executor', () => {
+  it('routes an explicit coding escalation without resolving the legacy model', async () => {
+    const invoked: string[] = [];
+    const execution = await createCognitiveExecutionModel({
+      tools: {},
+      strictDecisions: true,
+      resolveOperationModel: async (operation) => {
+        invoked.push(operation);
+        return fakeModel(() => textParts('coded result'));
+      },
+      decide: async ({ allowCompletion }) => (allowCompletion ? { kind: 'done' } : { kind: 'system2', operation: 'coding' }),
+    });
+    const result = streamText({ model: execution, prompt: 'Implement the configured task' });
+    await drain(result);
+    expect(await result.text).toBe('coded result');
+    expect(invoked).toEqual(['coding']);
+  });
+
+  it('does not turn a rejected explicit decision into hidden generation', async () => {
+    let generations = 0;
+    const execution = await createCognitiveExecutionModel({
+      tools: {},
+      strictDecisions: true,
+      resolveOperationModel: async () => {
+        generations++;
+        return fakeModel();
+      },
+      decide: async () => {
+        throw new Error('COGNITIVE_OPERATION_UNSUPPORTED: loop');
+      },
+    });
+    const chunks = await drain(streamText({ model: execution, prompt: 'Act', maxRetries: 0 }));
+    expect(chunks.some((chunk) => chunk.type === 'error' && String(chunk.error).includes('COGNITIVE_OPERATION_UNSUPPORTED'))).toBe(true);
+    expect(generations).toBe(0);
+  });
+
+  it('preserves a closed bounded integer while generating the remaining open argument', async () => {
+    const inputs: unknown[] = [];
+    const tools = {
+      save: tool({
+        inputSchema: z.object({ count: z.number().int().min(1).max(3), text: z.string() }),
+        execute: async (input) => {
+          inputs.push(input);
+          return 'saved';
+        },
+      }),
+    };
+    const execution = await createCognitiveExecutionModel({
+      tools,
+      strictDecisions: true,
+      resolveOperationModel: async () =>
+        fakeModel(() => [
+          { type: 'tool-call', toolCallId: 'mixed', toolName: 'save', input: JSON.stringify({ count: 3, text: 'generated' }) },
+          { type: 'finish', finishReason: { unified: 'tool-calls', raw: undefined }, usage },
+        ]),
+      decide: async ({ allowCompletion }) =>
+        allowCompletion ? { kind: 'done' } : { kind: 'system2', operation: 'generation', toolName: 'save', closedArgs: { count: 2 } },
+    });
+    await drain(streamText({ model: execution, tools, prompt: 'Save', stopWhen: stepCountIs(3) }));
+    expect(inputs).toEqual([{ count: 2, text: 'generated' }]);
+  });
+});
+
+it('CRU-06/11 strict invalid tool decisions cannot silently call generation', async () => {
+  let generations = 0;
+  const tools = { choose: tool({ inputSchema: z.object({ route: z.enum(['a', 'b']) }), execute: async () => 'done' }) };
+  const execution = await createCognitiveExecutionModel({
+    tools,
+    strictDecisions: true,
+    resolveOperationModel: async () => {
+      generations++;
+      return fakeModel();
+    },
+    decide: async () => ({ kind: 'tool', toolName: 'choose', input: { route: 'invalid' } }),
+  });
+  const chunks = await drain(streamText({ model: execution, tools, prompt: 'Choose', maxRetries: 0 }));
+  expect(chunks.some((chunk) => chunk.type === 'error' && String(chunk.error).includes('invalid_action'))).toBe(true);
+  expect(generations).toBe(0);
+});
+
+it('CRU-06/11 rejects a stale post-generation tool choice instead of reporting a completed task', async () => {
+  let generations = 0;
+  let turns = 0;
+  const tools = { choose: tool({ inputSchema: z.object({ route: z.enum(['a', 'b']) }), execute: async () => 'done' }) };
+  const execution = await createCognitiveExecutionModel({
+    tools,
+    strictDecisions: true,
+    resolveOperationModel: async () => {
+      generations++;
+      return fakeModel(() => textParts('Plan'));
+    },
+    decide: async () => (++turns === 1 ? { kind: 'system2', operation: 'generation' } : { kind: 'tool', toolName: 'choose', input: { route: 'invalid' } }),
+  });
+  await expect(drain(streamText({ model: execution, tools, prompt: 'Choose', maxRetries: 0 }))).rejects.toMatchObject({
+    code: 'COGNITIVE_OPERATION_UNSUPPORTED',
+    reason: 'invalid_action',
+  });
+  expect(generations).toBe(1);
 });
