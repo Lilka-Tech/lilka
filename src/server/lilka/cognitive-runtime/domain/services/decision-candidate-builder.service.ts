@@ -25,7 +25,11 @@ import {
 } from '../types/decision.types';
 import { ArgumentClassificationService } from './argument-classification.service';
 
-const SYSTEM_2_OPTION = { id: ROUTING_ACTION_SYSTEM_2, label: 'Escalate to generative model', kind: 'escalation' };
+const SYSTEM_2_OPTION = {
+  id: ROUTING_ACTION_SYSTEM_2,
+  label: 'Escalate to generative model',
+  kind: 'escalation',
+};
 
 export class DecisionCandidateBuilderService {
   private readonly argumentClassification = new ArgumentClassificationService();
@@ -58,18 +62,46 @@ export class DecisionCandidateBuilderService {
         toolName: tool.name,
         description: tool.description,
         ...(state.constraints?.allowSystem2 === false && state.toolArgumentSchemas?.[tool.name]
-          ? { openArgumentNames: this.argumentClassification.openRequiredParameters(state.toolArgumentSchemas[tool.name]) }
+          ? {
+              openArgumentNames: this.argumentClassification.openRequiredParameters(state.toolArgumentSchemas[tool.name]),
+            }
           : {}),
       },
     }));
 
     const routingOptions = [
-      ...(toolOptions.length ? [{ id: ROUTING_ACTION_INVOKE_TOOL, label: 'Invoke a tool', kind: 'routing_action' }] : []),
-      ...(state.availableAgents?.length && state.availableTools.some((tool) => ['spawn_subagent', 'spawn_team', 'ask_advisor'].includes(tool.name))
-        ? [{ id: ROUTING_ACTION_DELEGATE, label: 'Delegate to subagents', kind: 'routing_action' }]
+      ...(toolOptions.length
+        ? [
+            {
+              id: ROUTING_ACTION_INVOKE_TOOL,
+              label: 'Invoke a tool',
+              kind: 'routing_action',
+            },
+          ]
         : []),
-      { id: ROUTING_ACTION_SYSTEM_2, label: 'Deliberate with generative model', kind: 'routing_action' },
-      ...(state.constraints?.allowCompletion !== false ? [{ id: ROUTING_ACTION_DONE, label: 'Task complete', kind: 'routing_action' }] : []),
+      ...(state.availableAgents?.length && state.availableTools.some((tool) => ['spawn_subagent', 'spawn_team', 'ask_advisor'].includes(tool.name))
+        ? [
+            {
+              id: ROUTING_ACTION_DELEGATE,
+              label: 'Delegate to subagents',
+              kind: 'routing_action',
+            },
+          ]
+        : []),
+      {
+        id: ROUTING_ACTION_SYSTEM_2,
+        label: 'Deliberate with generative model',
+        kind: 'routing_action',
+      },
+      ...(state.constraints?.allowCompletion !== false
+        ? [
+            {
+              id: ROUTING_ACTION_DONE,
+              label: 'Task complete',
+              kind: 'routing_action',
+            },
+          ]
+        : []),
     ];
 
     const questions = [
@@ -149,8 +181,16 @@ export class DecisionCandidateBuilderService {
         options:
           maxCount > 0
             ? [
-                { id: SUBAGENT_STRATEGY_PARALLEL, label: 'Parallel', kind: 'strategy' },
-                { id: SUBAGENT_STRATEGY_SEQUENTIAL, label: 'Sequential', kind: 'strategy' },
+                {
+                  id: SUBAGENT_STRATEGY_PARALLEL,
+                  label: 'Parallel',
+                  kind: 'strategy',
+                },
+                {
+                  id: SUBAGENT_STRATEGY_SEQUENTIAL,
+                  label: 'Sequential',
+                  kind: 'strategy',
+                },
                 SYSTEM_2_OPTION,
               ]
             : [SYSTEM_2_OPTION],
@@ -195,6 +235,33 @@ export class DecisionCandidateBuilderService {
 
   buildMemoryRoutingSpace(state: RuntimeStateSnapshot): DecisionSpace {
     const authorizedScopes = (state.memoryCandidates ?? []).filter((item) => item.authorized);
+    if (authorizedScopes.some((scope) => scope.entries !== undefined)) {
+      return this.finalizeSpace(
+        DECISION_DOMAIN_MEMORY_ROUTING,
+        state,
+        authorizedScopes.flatMap((scope) =>
+          (scope.entries ?? []).map((entry) => ({
+            id: `memory_entry:${entry.id}`,
+            instruction: `Include retrieved ${scope.scope} memory ${entry.title}?`,
+            kind: 'choice' as const,
+            options: [
+              {
+                id: `memory:${entry.id}`,
+                label: entry.title,
+                kind: 'memory_entry',
+                metadata: { scope: scope.scope, summary: entry.summary },
+              },
+              {
+                id: MEMORY_ACTION_IGNORE,
+                label: 'Exclude this memory',
+                kind: 'gate',
+              },
+              SYSTEM_2_OPTION,
+            ],
+          })),
+        ),
+      );
+    }
     const scopeOptions = authorizedScopes.map((item) => ({
       id: `scope:${item.scope}`,
       label: item.scope,
@@ -208,12 +275,32 @@ export class DecisionCandidateBuilderService {
         kind: 'choice' as const,
         options: [
           ...[
-            { id: MEMORY_ACTION_SEARCH, label: 'Search memory', kind: 'memory_action' },
-            { id: MEMORY_ACTION_STORE, label: 'Store memory', kind: 'memory_action' },
-            { id: MEMORY_ACTION_UPDATE, label: 'Update memory', kind: 'memory_action' },
-            { id: MEMORY_ACTION_MERGE, label: 'Merge memory', kind: 'memory_action' },
+            {
+              id: MEMORY_ACTION_SEARCH,
+              label: 'Search memory',
+              kind: 'memory_action',
+            },
+            {
+              id: MEMORY_ACTION_STORE,
+              label: 'Store memory',
+              kind: 'memory_action',
+            },
+            {
+              id: MEMORY_ACTION_UPDATE,
+              label: 'Update memory',
+              kind: 'memory_action',
+            },
+            {
+              id: MEMORY_ACTION_MERGE,
+              label: 'Merge memory',
+              kind: 'memory_action',
+            },
           ].filter((action) => authorizedScopes.some((scope) => (scope.actions ?? [MEMORY_ACTION_SEARCH]).includes(action.id as typeof MEMORY_ACTION_SEARCH))),
-          { id: MEMORY_ACTION_IGNORE, label: 'Ignore memory', kind: 'memory_action' },
+          {
+            id: MEMORY_ACTION_IGNORE,
+            label: 'Ignore memory',
+            kind: 'memory_action',
+          },
           SYSTEM_2_OPTION,
         ],
       },
@@ -244,7 +331,15 @@ export class DecisionCandidateBuilderService {
             id: `knowledge_chunk:${chunk.id.slice(6)}`,
             instruction: `Include retrieved context ${chunk.label}?`,
             kind: 'choice',
-            options: [chunk, { id: MEMORY_ACTION_IGNORE, label: 'Exclude this chunk', kind: 'gate' }, SYSTEM_2_OPTION],
+            options: [
+              chunk,
+              {
+                id: MEMORY_ACTION_IGNORE,
+                label: 'Exclude this chunk',
+                kind: 'gate',
+              },
+              SYSTEM_2_OPTION,
+            ],
           }))
         : [
             {
@@ -253,7 +348,15 @@ export class DecisionCandidateBuilderService {
               kind: 'choice',
               options:
                 chunkOptions.length > 0
-                  ? [...chunkOptions, { id: MEMORY_ACTION_IGNORE, label: 'Include none', kind: 'gate' }, SYSTEM_2_OPTION]
+                  ? [
+                      ...chunkOptions,
+                      {
+                        id: MEMORY_ACTION_IGNORE,
+                        label: 'Include none',
+                        kind: 'gate',
+                      },
+                      SYSTEM_2_OPTION,
+                    ]
                   : [SYSTEM_2_OPTION],
             },
           ];
@@ -267,7 +370,10 @@ export class DecisionCandidateBuilderService {
       id: transition.targetStepId ? `step:${transition.targetStepId}` : transition.kind,
       label: transition.label,
       kind: 'workflow_transition',
-      metadata: { kind: transition.kind, targetStepId: transition.targetStepId },
+      metadata: {
+        kind: transition.kind,
+        targetStepId: transition.targetStepId,
+      },
     }));
 
     const questions = [
@@ -275,7 +381,14 @@ export class DecisionCandidateBuilderService {
         id: 'workflow_transition',
         instruction: 'Which legal workflow transition should run next?',
         kind: 'choice' as const,
-        options: [...transitionOptions, { id: WORKFLOW_TRANSITION_SYSTEM_2, label: 'Generative deliberation', kind: 'workflow_escalation' }],
+        options: [
+          ...transitionOptions,
+          {
+            id: WORKFLOW_TRANSITION_SYSTEM_2,
+            label: 'Generative deliberation',
+            kind: 'workflow_escalation',
+          },
+        ],
       },
     ];
 
@@ -290,7 +403,11 @@ export class DecisionCandidateBuilderService {
             options: question.options
               .map((option) =>
                 option.id === ROUTING_ACTION_SYSTEM_2 || option.metadata?.kind === WORKFLOW_TRANSITION_SYSTEM_2
-                  ? { id: ROUTING_ACTION_UNSUPPORTED, label: 'Cannot continue within the closed action space', kind: 'escalation' }
+                  ? {
+                      id: ROUTING_ACTION_UNSUPPORTED,
+                      label: 'Cannot continue within the closed action space',
+                      kind: 'escalation',
+                    }
                   : option,
               )
               .filter((option, index, options) => options.findIndex((candidate) => candidate.id === option.id) === index),

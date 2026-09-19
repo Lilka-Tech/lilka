@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
 import {
@@ -41,6 +41,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
   capabilities(): { confidence: boolean } {
     return { confidence: true };
   }
+
   constructor(
     @InjectPinoLogger(JevDecisionModelAdapter.name)
     private readonly logger: PinoLogger,
@@ -190,7 +191,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       }
     }
 
-    if (request.domain === DECISION_DOMAIN_TOOL_ROUTING && !routingAction) {
+    if (request.domain === DECISION_DOMAIN_TOOL_ROUTING && questionIdsInThisSpace.has(ROUTING_ACTION_QUESTION_ID) && !routingAction) {
       routingAction = ROUTING_ACTION_SYSTEM_2;
       this.logger.warn('Jev response missing routing_action; defaulting to SYSTEM_2');
     }

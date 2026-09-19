@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CognitiveEngineCatalogService } from './application/services/cognitive-engine-catalog.service';
 import { CognitiveRuntimeTurnCoordinator } from './application/services/cognitive-runtime-turn-coordinator.service';
@@ -20,7 +21,7 @@ import { CognitiveRuntimeMigrationSeed } from './outbound/seed/cognitive-runtime
 import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([DecisionModelEntity, ProviderEntity, ModelEntity, AcpProviderEntity]), ExecutionTracesModule],
+  imports: [ModelEnginesModule, TypeOrmModule.forFeature([DecisionModelEntity, ProviderEntity, ModelEntity, AcpProviderEntity]), ExecutionTracesModule],
   providers: [
     CognitiveRuntimeMigrationSeed,
     DecisionModelsSeed,

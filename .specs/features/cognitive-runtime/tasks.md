@@ -488,11 +488,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T20
 **Requirement**: CRU-03, CRU-07, CRU-11, CRU-12, CRU-13, CRU-15
 **Done when**:
-- [ ] Per-domain engine routes, bounded retry, explicit fallback and no post-cancel effect pass orchestrator regressions.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Per-domain engine routes, bounded retry, explicit fallback and no post-cancel effect pass orchestrator regressions.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Per-operation dispatch validates exact configured engines, independent loop/tool selectors, capability/confidence compatibility, typed and stale candidates, explicit fallback/escalation, retry bounds and cancellation. 295 unit tests / 883 assertions passed; integration/provider tests 16 pass / 63 assertions (3 external opt-ins excluded). Existing persisted strategy E2E gate also passes. Typecheck and focused Biome pass. Shared invocation guard and additive candidate metadata are included as dependencies; context/Client callers remain subsequent slices.
 
 ### T22: Execute policy in shared loop
 

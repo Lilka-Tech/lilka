@@ -1,5 +1,6 @@
 import { fetch as undiciFetch } from 'undici';
 import { assertModelInvocationAllowed } from './closed-model-selection';
+import { assertConfiguredInvocation } from './cognitive-execution-policy';
 
 /**
  * Keep remote provider streams outside Bun's native fetch implementation.
@@ -12,5 +13,6 @@ import { assertModelInvocationAllowed } from './closed-model-selection';
  */
 export const providerFetch = ((input: Parameters<typeof globalThis.fetch>[0], init?: Parameters<typeof globalThis.fetch>[1]) => {
   assertModelInvocationAllowed('provider_request');
+  assertConfiguredInvocation();
   return undiciFetch(input as Parameters<typeof undiciFetch>[0], init as Parameters<typeof undiciFetch>[1]);
 }) as unknown as typeof globalThis.fetch;

@@ -1,10 +1,34 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import type { CognitiveEngineRef, CognitiveOperation } from '../../domain/types/cognitive-policy.types';
 import type { DecisionDivergence, DecisionResult, DecisionSpace, RuntimeStateSnapshot, ShadowDecisionRecord } from '../../domain/types/decision.types';
 
 @Injectable()
 export class DecisionTelemetryService {
   constructor(@Optional() private readonly executionTraces?: ExecutionTraceService) {}
+
+  async recordCognitiveOperation(input: {
+    traceId?: string | null;
+    modelCallId?: string;
+    operation: CognitiveOperation;
+    engine?: CognitiveEngineRef;
+    engineName?: string;
+    destination?: CognitiveEngineRef;
+    destinationName?: string;
+    escalationOperation?: CognitiveOperation;
+    source: 'legacy' | 'explicit';
+    outcome: 'requested' | 'completed' | 'fallback' | 'escalated' | 'skipped' | 'rejected' | 'retry';
+    reason?: string;
+    summary?: string;
+  }): Promise<void> {
+    if (!input.traceId || !this.executionTraces) return;
+    const { traceId, modelCallId, ...payload } = input;
+    await this.executionTraces.appendExecutionEvent(traceId, {
+      type: 'cognitive.operation',
+      modelCallId: modelCallId ?? null,
+      payload,
+    });
+  }
 
   async recordRequested(input: {
     traceId?: string | null;

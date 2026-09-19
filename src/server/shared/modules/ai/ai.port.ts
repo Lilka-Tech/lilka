@@ -4,7 +4,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { OAuthProviderPort } from '@/server/shared/types/oauth-provider.port';
+import type { CognitiveEngineRef } from '../../types/cognitive-policy';
 import { assertModelInvocationAllowed } from './closed-model-selection';
+import { assertConfiguredEngineInvocation, captureConfiguredEngine } from './cognitive-execution-policy';
 import { CustomOpenAiCompatibleProviderFactory } from './custom-openai.port';
 import { providerFetch } from './provider-fetch';
 
@@ -23,17 +25,18 @@ export class AiPort {
 
   async getModelInstanceAsync(model: AiModelConfig): Promise<LanguageModel> {
     assertModelInvocationAllowed('provider_resolution');
+    const configuredEngine = captureConfiguredEngine();
     this.assertProviderConfigured(model);
     if (this.oauthProviderAdapter?.isOAuthProvider(model.provider.name)) {
       const instance = await this.oauthProviderAdapter.getModelInstance(model.name, model.provider.name);
-      if (instance) return this.protectModel(instance);
+      if (instance) return this.protectModel(instance, configuredEngine);
       throw new Error(`OAuth connection not available for ${model.provider.name}. Please reconnect your account.`);
     }
-    return this.protectModel(await this.createModelInstance(model));
+    return this.protectModel(await this.createModelInstance(model), configuredEngine);
   }
 
   /** Protect cached instances too: the caller may enter a closed run after resolution. */
-  private protectModel(model: LanguageModel): LanguageModel {
+  private protectModel(model: LanguageModel, configuredEngine?: CognitiveEngineRef): LanguageModel {
     if (typeof model === 'string') return model;
     return new Proxy(model, {
       get(target, property) {
@@ -41,6 +44,7 @@ export class AiPort {
         if ((property === 'doGenerate' || property === 'doStream') && typeof value === 'function') {
           return (...args: unknown[]) => {
             assertModelInvocationAllowed('provider_generation');
+            assertConfiguredEngineInvocation(configuredEngine);
             return Reflect.apply(value, target, args);
           };
         }

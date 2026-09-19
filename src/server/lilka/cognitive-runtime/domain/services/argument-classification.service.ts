@@ -25,7 +25,8 @@ export class ArgumentClassificationService {
   private classifyNode(name: string, node: unknown): ClassifiedParameter {
     if (!node || typeof node !== 'object') return { name, closed: false };
     const record = node as Record<string, unknown>;
-    const values = this.literalValues(record) ?? this.literalAlternatives(record.oneOf) ?? this.boundedIntegers(record);
+    const values =
+      this.literalValues(record) ?? this.literalAlternatives(record.oneOf) ?? this.literalAlternatives(record.anyOf) ?? this.boundedIntegers(record);
     return values ? this.closedValues(name, values) : { name, closed: false };
   }
 

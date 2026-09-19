@@ -4,10 +4,13 @@ import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-m
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import { ArgumentClassificationService } from '../../domain/services/argument-classification.service';
+import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
+import { DECISION_OPERATION } from '../../domain/services/cognitive-policy';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
 import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';
-import { shouldUseSystem1 } from '../../domain/services/execution-strategy';
+import { permitsOpenExecution, shouldUseSystem1 } from '../../domain/services/execution-strategy';
+import type { CognitiveOperation } from '../../domain/types/cognitive-policy.types';
 import {
   DECISION_DOMAIN_KNOWLEDGE_GATE,
   DECISION_DOMAIN_TOOL_ROUTING,
@@ -33,6 +36,9 @@ import { DecisionTelemetryService } from './decision-telemetry.service';
 
 export type TurnPrepareInput = {
   agent: AgentEntity;
+  /** Context preparation invokes only its authorized decision domain, never the main loop. */
+  domains?: DecisionDomain[];
+  operationOverride?: { domain: 'knowledge_gate'; operation: 'context_selection' };
   goal?: string;
   availableTools: Array<{ name: string; description: string }>;
   toolArgumentSchemas?: Record<string, ToolParametersSchema>;
@@ -58,6 +64,7 @@ export type TurnPrepareInput = {
 };
 
 export type TurnPrepareResult = {
+  escalationOperation?: CognitiveOperation;
   routingAction?: RoutingAction;
   /** A closed-world execution must stop instead of invoking a generative fallback. */
   unsupportedReason?: string;
@@ -72,6 +79,7 @@ export type TurnPrepareResult = {
    * result and is responsible for filtering it down and formatting citation markers.
    */
   gatedKnowledgeChunkIds?: string[];
+  gatedMemoryEntryIds?: string[];
   materializedWorkflowTransition?: WorkflowTransitionPlan;
   shadowRecords: ShadowDecisionRecord[];
 };
@@ -99,9 +107,18 @@ export class CognitiveRuntimeTurnCoordinator {
   }
 
   async prepareTurn(input: TurnPrepareInput): Promise<TurnPrepareResult> {
-    const closed = input.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY || input.constraints?.allowSystem2 === false;
-    if (!this.shouldParticipate(input.agent) || (closed && input.agent.decisionMode !== DecisionMode.AUTHORITY)) {
-      return closed ? { routingAction: ROUTING_ACTION_UNSUPPORTED, unsupportedReason: 'system_1_unavailable', shadowRecords: [] } : { shadowRecords: [] };
+    const policy = input.agent.cognitivePolicy;
+    const closed = policy
+      ? !permitsOpenExecution(policy) || input.constraints?.allowSystem2 === false
+      : input.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY || input.constraints?.allowSystem2 === false;
+    if (!this.shouldParticipate(input.agent) || (!policy && closed && input.agent.decisionMode !== DecisionMode.AUTHORITY)) {
+      return closed
+        ? {
+            routingAction: ROUTING_ACTION_UNSUPPORTED,
+            unsupportedReason: 'system_1_unavailable',
+            shadowRecords: [],
+          }
+        : { shadowRecords: [] };
     }
 
     let currentInput = input;
@@ -116,21 +133,28 @@ export class CognitiveRuntimeTurnCoordinator {
     let enrichedState = buildState();
 
     const shadowRecords: ShadowDecisionRecord[] = [];
-    const unsupported = (reason: string): TurnPrepareResult => ({ routingAction: ROUTING_ACTION_UNSUPPORTED, unsupportedReason: reason, shadowRecords });
+    const unsupported = (reason: string): TurnPrepareResult => ({
+      routingAction: ROUTING_ACTION_UNSUPPORTED,
+      unsupportedReason: reason,
+      shadowRecords,
+    });
     let materializedToolRouting: MaterializedToolRouting | undefined;
     let prefilledToolArgs: Record<string, unknown> | undefined;
     let gatedKnowledgeChunkIds: string[] | undefined;
+    let gatedMemoryEntryIds: string[] | undefined;
     let materializedWorkflowTransition: WorkflowTransitionPlan | undefined;
     let selectedToolName: string | undefined;
     let routingAction: RoutingAction | undefined;
     let materializedSubagentRouting: SubagentRoutingPlan | undefined;
     let materializedMemoryRouting: MemoryRoutingPlan | undefined;
 
-    for (const domain of this.orchestrator.orderedDomains(input.agent)) {
-      if (closed && !this.isClosedDomainApplicable(domain, enrichedState, selectedToolName, routingAction)) continue;
+    for (const domain of input.operationOverride ? [input.operationOverride.domain] : this.orchestrator.orderedDomains(input.agent)) {
+      if (input.domains && !input.domains.includes(domain)) continue;
+      if ((closed || policy) && !this.isClosedDomainApplicable(domain, enrichedState, selectedToolName, routingAction)) continue;
       const outcome = await this.orchestrator.runDomainCycle({
         agent: input.agent,
         domain,
+        operationOverride: input.operationOverride,
         state: enrichedState,
         traceId: input.traceId,
         modelCallId: input.modelCallId,
@@ -140,7 +164,12 @@ export class CognitiveRuntimeTurnCoordinator {
       });
 
       if (outcome) enrichedState = outcome.state;
-      if (closed && (!outcome || outcome.unsupportedReason || outcome.fallbackSystem2 || outcome.shadowOnly)) {
+      if (outcome?.escalationOperation)
+        return {
+          escalationOperation: outcome.escalationOperation,
+          shadowRecords,
+        };
+      if (!policy && closed && (!outcome || outcome.unsupportedReason || outcome.fallbackSystem2 || outcome.shadowOnly)) {
         return unsupported(outcome?.unsupportedReason ?? 'system_1_unavailable');
       }
       if (!outcome?.result || !outcome.space) continue;
@@ -160,7 +189,10 @@ export class CognitiveRuntimeTurnCoordinator {
         if (closed) {
           const schema = enrichedState.toolArgumentSchemas?.[selectedToolName];
           if (!schema) return unsupported('tool_schema_unavailable');
-          if (this.argumentClassification.openRequiredParameters(schema).length) return unsupported('open_arguments');
+          if (this.argumentClassification.openRequiredParameters(schema).length) {
+            if (policy) throw new CognitiveOperationUnsupportedError('tool_arguments', 'open_arguments');
+            return unsupported('open_arguments');
+          }
         }
         if (outcome.materialized) {
           materializedToolRouting = this.materialization.applyToolRouting(outcome.result) ?? undefined;
@@ -172,6 +204,9 @@ export class CognitiveRuntimeTurnCoordinator {
       }
       if (outcome.domain === 'memory_routing' && outcome.materialized) {
         materializedMemoryRouting = this.materialization.applyMemoryRouting(outcome.result) ?? undefined;
+      }
+      if (outcome.domain === 'memory_routing' && !outcome.shadowOnly && !outcome.fallbackSystem2 && outcome.result.selectedMemoryIds) {
+        gatedMemoryEntryIds = outcome.result.selectedMemoryIds;
       }
 
       if (outcome.domain === 'tool_args_closed' && outcome.materialized) {
@@ -194,7 +229,7 @@ export class CognitiveRuntimeTurnCoordinator {
     if (refreshState) {
       let finalState: ReturnType<typeof buildState>;
       try {
-        finalState = await withDecisionDeadline(refreshState, input.agent.decisionPolicy?.inlineTimeoutMs, input.abortSignal);
+        finalState = await withDecisionDeadline(refreshState, policy?.routes.loop?.timeoutMs ?? input.agent.decisionPolicy?.inlineTimeoutMs, input.abortSignal);
         input.abortSignal?.throwIfAborted();
       } catch (error) {
         input.abortSignal?.throwIfAborted();
@@ -204,6 +239,17 @@ export class CognitiveRuntimeTurnCoordinator {
           code: 'decision_capability_refresh_failed',
           message: error instanceof Error ? error.message : String(error),
         });
+        if (policy) {
+          await this.telemetry.recordCognitiveOperation({
+            traceId: input.traceId,
+            modelCallId: input.modelCallId,
+            operation: 'loop',
+            source: 'explicit',
+            outcome: 'rejected',
+            reason: 'decision_capability_refresh_failed',
+          });
+          throw new CognitiveOperationUnsupportedError('loop', 'decision_capability_refresh_failed');
+        }
         return closed ? unsupported('decision_capability_refresh_failed') : { shadowRecords };
       }
       const changed = shadowRecords.find((record) => record.state.stateVersion !== finalState.stateVersion);
@@ -215,6 +261,18 @@ export class CognitiveRuntimeTurnCoordinator {
           expectedVersion: changed.state.stateVersion,
           actualVersion: finalState.stateVersion,
         });
+        if (policy) {
+          const operation = DECISION_OPERATION[changed.domain];
+          await this.telemetry.recordCognitiveOperation({
+            traceId: input.traceId,
+            modelCallId: input.modelCallId,
+            operation,
+            source: 'explicit',
+            outcome: 'rejected',
+            reason: 'state_changed_after_domain',
+          });
+          throw new CognitiveOperationUnsupportedError(operation, 'state_changed_after_domain');
+        }
         if (!closed)
           await this.telemetry.recordFallbackSystem2({
             traceId: input.traceId,
@@ -231,6 +289,7 @@ export class CognitiveRuntimeTurnCoordinator {
       materializedToolRouting,
       prefilledToolArgs,
       gatedKnowledgeChunkIds,
+      gatedMemoryEntryIds,
       materializedWorkflowTransition,
       materializedMemoryRouting,
       materializedSubagentRouting,
@@ -247,16 +306,19 @@ export class CognitiveRuntimeTurnCoordinator {
       case 'workflow_transition':
         return Boolean(state.workflowTransitions?.length);
       case 'subagent_routing':
-        return this.hasClosedSubagentRouting(state, routingAction);
-      case 'tool_args_closed':
-        return this.hasClosedToolArguments(state, selectedToolName, routingAction);
+        return routingAction === ROUTING_ACTION_DELEGATE && Boolean(state.availableAgents?.length);
+      case 'tool_args_closed': {
+        if (!selectedToolName || routingAction === ROUTING_ACTION_DONE) return false;
+        const schema = state.toolArgumentSchemas?.[selectedToolName];
+        return Boolean(schema && this.argumentClassification.classifyToolParameters(schema).some((parameter) => parameter.closed));
+      }
       default:
         return true;
     }
   }
 
   async finalizeShadow(input: TurnFinalizeInput): Promise<void> {
-    if (input.agent.decisionMode !== DecisionMode.SHADOW) return;
+    if (input.agent.cognitivePolicy || input.agent.decisionMode !== DecisionMode.SHADOW) return;
 
     const toolShadow = input.shadowRecords.find((record) => record.domain === DECISION_DOMAIN_TOOL_ROUTING);
     if (!toolShadow) return;
@@ -268,15 +330,5 @@ export class CognitiveRuntimeTurnCoordinator {
       shadow: toolShadow,
       divergence,
     });
-  }
-
-  private hasClosedSubagentRouting(state: RuntimeStateSnapshot, routingAction?: RoutingAction): boolean {
-    return routingAction === ROUTING_ACTION_DELEGATE && Boolean(state.availableAgents?.length);
-  }
-
-  private hasClosedToolArguments(state: RuntimeStateSnapshot, selectedToolName?: string, routingAction?: RoutingAction): boolean {
-    if (!selectedToolName || routingAction === ROUTING_ACTION_DONE) return false;
-    const schema = state.toolArgumentSchemas?.[selectedToolName];
-    return Boolean(schema && this.argumentClassification.classifyToolParameters(schema).some((parameter) => parameter.closed));
   }
 }

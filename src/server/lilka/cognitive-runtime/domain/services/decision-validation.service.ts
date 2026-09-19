@@ -43,7 +43,11 @@ export class DecisionValidationService {
       return { valid: false, stale: true, reason: 'result_marked_stale' };
     }
     if (space.candidateSetVersion !== currentCandidateSetVersion) {
-      return { valid: false, stale: true, reason: 'candidate_set_version_mismatch' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'candidate_set_version_mismatch',
+      };
     }
 
     if (result.domain !== space.domain || !Array.isArray(result.selections)) {
@@ -53,7 +57,12 @@ export class DecisionValidationService {
     for (const selection of result.selections) {
       const question = space.questions.find((item) => item.id === selection.questionId);
       if (!question) return { valid: false, stale: true, reason: 'unknown_question' };
-      if (selected.has(selection.questionId)) return { valid: false, stale: false, reason: 'duplicate_question_selection' };
+      if (selected.has(selection.questionId))
+        return {
+          valid: false,
+          stale: false,
+          reason: 'duplicate_question_selection',
+        };
       selected.set(selection.questionId, selection);
     }
 
@@ -69,9 +78,17 @@ export class DecisionValidationService {
       selections.push({ ...selection, label: option.label });
     }
     const normalized = this.fromSelections(space, { ...result, selections });
-    if (!normalized) return { valid: false, stale: false, reason: 'decision_payload_mismatch' };
+    if (!normalized)
+      return {
+        valid: false,
+        stale: false,
+        reason: 'decision_payload_mismatch',
+      };
     if (space.domain === DECISION_DOMAIN_TOOL_ROUTING) {
-      return { ...this.validateToolRouting(space, normalized), result: normalized };
+      return {
+        ...this.validateToolRouting(space, normalized),
+        result: normalized,
+      };
     }
     return { valid: selections.length > 0, stale: false, result: normalized };
   }
@@ -88,6 +105,7 @@ export class DecisionValidationService {
       subagentPlan: undefined,
       memoryAction: undefined,
       selectedChunkIds: undefined,
+      selectedMemoryIds: undefined,
       workflowTransition: undefined,
     };
     switch (space.domain) {
@@ -113,6 +131,11 @@ export class DecisionValidationService {
       }
       case DECISION_DOMAIN_MEMORY_ROUTING:
         normalized.memoryAction = this.memoryAction(choice('memory_action')?.candidateId, choice('memory_scope')?.candidateId);
+        if (space.questions.some((question) => question.id.startsWith('memory_entry:'))) {
+          normalized.selectedMemoryIds = result.selections
+            .filter((selection) => selection.questionId.startsWith('memory_entry:') && selection.candidateId.startsWith('memory:'))
+            .map((selection) => selection.candidateId.slice(7));
+        }
         break;
       case DECISION_DOMAIN_KNOWLEDGE_GATE:
         normalized.selectedChunkIds = result.selections
@@ -144,11 +167,18 @@ export class DecisionValidationService {
     strategy: string | undefined,
     countOption: DecisionCandidate | undefined,
   ): DecisionResult['subagentPlan'] | null {
-    const count = this.subagentCount(countOption);
+    const count = countOption ? Number(countOption.metadata?.count ?? countOption.id.replace(/^count:/, '')) : 1;
     const ids = selections
       .filter((item) => (item.questionId === 'subagent_choice' || item.questionId.startsWith('subagent_choice:')) && item.candidateId.startsWith('agent:'))
       .map((item) => item.candidateId.slice(6));
-    if (ids.length === 0 || this.isNonExecutableChoice(strategy) || this.isNonExecutableChoice(countOption?.id)) return undefined;
+    if (
+      ids.length === 0 ||
+      strategy === ROUTING_ACTION_SYSTEM_2 ||
+      strategy === ROUTING_ACTION_UNSUPPORTED ||
+      countOption?.id === ROUTING_ACTION_SYSTEM_2 ||
+      countOption?.id === ROUTING_ACTION_UNSUPPORTED
+    )
+      return undefined;
     if (ids.length !== count || new Set(ids).size !== ids.length) return null;
     return {
       agentIds: ids as never,
@@ -173,22 +203,29 @@ export class DecisionValidationService {
   }
 
   private workflowTransition(selected: DecisionCandidate | undefined): DecisionResult['workflowTransition'] {
-    if (!selected || this.isNonExecutableChoice(selected.id)) return undefined;
-    const isStep = selected.id.startsWith('step:');
-    const kind = selected.metadata?.kind ?? (isStep ? WORKFLOW_TRANSITION_CONTINUE : selected.id);
-    const target = isStep
-      ? {
-          targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)),
-        }
-      : {};
+    if (!selected || selected.id === ROUTING_ACTION_SYSTEM_2 || selected.id === ROUTING_ACTION_UNSUPPORTED) return undefined;
     return {
-      kind: kind as NonNullable<DecisionResult['workflowTransition']>['kind'],
-      ...target,
+      kind: (selected.metadata?.kind ?? (selected.id.startsWith('step:') ? WORKFLOW_TRANSITION_CONTINUE : selected.id)) as NonNullable<
+        DecisionResult['workflowTransition']
+      >['kind'],
+      ...(selected.id.startsWith('step:')
+        ? {
+            targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)),
+          }
+        : {}),
     };
   }
 
   private payloadMatchesCandidates(result: DecisionResult, normalized: DecisionResult): boolean {
-    for (const key of ['routingAction', 'selectedToolName', 'subagentPlan', 'memoryAction', 'selectedChunkIds', 'workflowTransition'] as const) {
+    for (const key of [
+      'routingAction',
+      'selectedToolName',
+      'subagentPlan',
+      'memoryAction',
+      'selectedChunkIds',
+      'selectedMemoryIds',
+      'workflowTransition',
+    ] as const) {
       if (result[key] !== undefined && !this.sameValue(result[key], normalized[key])) return false;
     }
     if (
@@ -250,7 +287,10 @@ export class DecisionValidationService {
     liveState: RuntimeStateSnapshot,
     context?: RevalidateContext,
   ): DecisionValidationOutcome | null {
-    if (this.requestsForbiddenSystem2(result, liveState)) {
+    if (
+      liveState.constraints?.allowSystem2 === false &&
+      (result.routingAction === ROUTING_ACTION_SYSTEM_2 || result.selections.some((selection) => selection.candidateId === ROUTING_ACTION_SYSTEM_2))
+    ) {
       return { valid: false, stale: true, reason: 'system_2_not_allowed' };
     }
     switch (domain) {
@@ -292,17 +332,29 @@ export class DecisionValidationService {
 
     const schema = liveState.toolArgumentSchemas?.[toolName];
     if (!schema) {
-      return { valid: false, stale: true, reason: 'tool_schema_no_longer_available' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'tool_schema_no_longer_available',
+      };
     }
 
     const classified = this.argumentClassification.classifyToolParameters(schema);
     for (const [paramName, value] of Object.entries(result.closedArgs)) {
       const param = classified.find((item) => item.name === paramName);
       if (!param || !param.closed) {
-        return { valid: false, stale: true, reason: 'closed_arg_no_longer_closed' };
+        return {
+          valid: false,
+          stale: true,
+          reason: 'closed_arg_no_longer_closed',
+        };
       }
       if ((param.values ?? param.enumValues) && !(param.values ?? param.enumValues ?? []).some((candidate) => this.sameValue(candidate, value))) {
-        return { valid: false, stale: true, reason: 'closed_arg_value_not_in_enum' };
+        return {
+          valid: false,
+          stale: true,
+          reason: 'closed_arg_value_not_in_enum',
+        };
       }
     }
 
@@ -317,15 +369,37 @@ export class DecisionValidationService {
     }
     const allowed = agentIds.every((id) => (liveState.availableAgents ?? []).some((agent) => agent.agentId === id));
     if (result.subagentPlan && (result.subagentPlan.count !== agentIds.length || agentIds.length > (liveState.constraints?.maxParallelSubagents ?? 3))) {
-      return { valid: false, stale: true, reason: 'subagent_count_exceeds_constraints' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'subagent_count_exceeds_constraints',
+      };
     }
     if (!allowed) {
-      return { valid: false, stale: true, reason: 'subagent_no_longer_available' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'subagent_no_longer_available',
+      };
     }
     return null;
   }
 
   private driftMemoryRouting(result: DecisionResult, liveState: RuntimeStateSnapshot): DecisionValidationOutcome | null {
+    const selectedIds =
+      result.selectedMemoryIds ??
+      result.selections
+        .filter((item) => item.questionId.startsWith('memory_entry:') && item.candidateId.startsWith('memory:'))
+        .map((item) => item.candidateId.slice(7));
+    const availableIds = new Set(
+      (liveState.memoryCandidates ?? []).filter((scope) => scope.authorized).flatMap((scope) => (scope.entries ?? []).map((entry) => entry.id)),
+    );
+    if (selectedIds.some((id) => !availableIds.has(id)))
+      return {
+        valid: false,
+        stale: true,
+        reason: 'memory_entry_no_longer_authorized',
+      };
     const selection = result.selections.find((item) => item.questionId === 'memory_scope' && item.candidateId.startsWith('scope:'));
     const scope = result.memoryAction?.scope ?? (selection ? selection.candidateId.replace(/^scope:/, '') : undefined);
     if (!scope) {
@@ -335,7 +409,11 @@ export class DecisionValidationService {
       (item) => item.scope === scope && item.authorized && (!result.memoryAction || (item.actions ?? ['SEARCH']).includes(result.memoryAction.action)),
     );
     if (!allowed) {
-      return { valid: false, stale: true, reason: 'memory_scope_no_longer_authorized' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'memory_scope_no_longer_authorized',
+      };
     }
     return null;
   }
@@ -351,7 +429,11 @@ export class DecisionValidationService {
     const available = new Set((liveState.knowledgeCandidates ?? []).map((item) => String(item.chunkId)));
     const hasMissing = chunkIds.some((id) => !available.has(id));
     if (hasMissing) {
-      return { valid: false, stale: true, reason: 'knowledge_chunk_no_longer_available' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'knowledge_chunk_no_longer_available',
+      };
     }
     return null;
   }
@@ -364,7 +446,11 @@ export class DecisionValidationService {
       (item) => item.targetStepId === targetStepId && (!result.workflowTransition || item.kind === result.workflowTransition.kind),
     );
     if (!allowed) {
-      return { valid: false, stale: true, reason: 'workflow_target_no_longer_allowed' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'workflow_target_no_longer_allowed',
+      };
     }
     return null;
   }
@@ -378,7 +464,11 @@ export class DecisionValidationService {
     const routingQuestion = space.questions.find((item) => item.id === 'routing_action');
     const routingCandidate = routingQuestion?.options.find((item) => item.id === routingSelection.candidateId);
     if (!routingCandidate) {
-      return { valid: false, stale: true, reason: 'routing_candidate_not_in_space' };
+      return {
+        valid: false,
+        stale: true,
+        reason: 'routing_candidate_not_in_space',
+      };
     }
 
     const routingAction = routingCandidate.id as RoutingAction;
@@ -386,12 +476,22 @@ export class DecisionValidationService {
     if (routingAction === ROUTING_ACTION_INVOKE_TOOL) {
       const toolSelection = result.selections.find((item) => item.questionId === 'tool_choice');
       if (!toolSelection) {
-        return { valid: false, stale: false, reason: 'missing_tool_choice', routingAction };
+        return {
+          valid: false,
+          stale: false,
+          reason: 'missing_tool_choice',
+          routingAction,
+        };
       }
       const toolQuestion = space.questions.find((item) => item.id === 'tool_choice');
       const toolCandidate = toolQuestion?.options.find((item) => item.id === toolSelection.candidateId);
       if (!toolCandidate) {
-        return { valid: false, stale: true, reason: 'tool_candidate_not_in_space', routingAction };
+        return {
+          valid: false,
+          stale: true,
+          reason: 'tool_candidate_not_in_space',
+          routingAction,
+        };
       }
       return {
         valid: true,
@@ -402,18 +502,5 @@ export class DecisionValidationService {
     }
 
     return { valid: true, stale: false, routingAction };
-  }
-
-  private subagentCount(option: DecisionCandidate | undefined): number {
-    return option ? Number(option.metadata?.count ?? option.id.replace(/^count:/, '')) : 1;
-  }
-
-  private isNonExecutableChoice(id: string | undefined): boolean {
-    return id === ROUTING_ACTION_SYSTEM_2 || id === ROUTING_ACTION_UNSUPPORTED;
-  }
-
-  private requestsForbiddenSystem2(result: DecisionResult, state: RuntimeStateSnapshot): boolean {
-    if (state.constraints?.allowSystem2 !== false) return false;
-    return result.routingAction === ROUTING_ACTION_SYSTEM_2 || result.selections.some((selection) => selection.candidateId === ROUTING_ACTION_SYSTEM_2);
   }
 }

@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { DecisionModelRegistryService, type ResolvedDecisionModel } from '../../application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from '../../application/services/decision-telemetry.service';
+import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, CognitiveRoute } from '../types/cognitive-policy.types';
 import {
   DECISION_DOMAINS,
   type DecisionDivergence,
@@ -20,12 +22,14 @@ import {
   type ShadowDecisionRecord,
   type SubagentCandidate,
 } from '../types/decision.types';
+import { CognitiveOperationUnsupportedError } from './cognitive-operation-error';
+import { DECISION_OPERATION } from './cognitive-policy';
 import { DecisionCandidateBuilderService } from './decision-candidate-builder.service';
 import { DEFAULT_DECISION_TIMEOUT_MS, withDecisionDeadline } from './decision-deadline';
 import { DecisionMaterializationService } from './decision-materialization.service';
 import { DecisionValidationService } from './decision-validation.service';
 import { shouldUseSystem1 } from './execution-strategy';
-import { RuntimeStateBuilderService, type RuntimeStateInput } from './runtime-state-builder.service';
+import { projectRuntimeDecisionState, RuntimeStateBuilderService, type RuntimeStateInput } from './runtime-state-builder.service';
 
 export type ShadowDecisionContext = {
   agent: AgentEntity;
@@ -46,6 +50,7 @@ export type ShadowDecisionContext = {
 
 export type DomainCycleInput = {
   agent: AgentEntity;
+  operationOverride?: { domain: 'knowledge_gate'; operation: 'context_selection' };
   domain: DecisionDomain;
   state: RuntimeStateSnapshot;
   traceId?: string | null;
@@ -65,6 +70,20 @@ export type DomainCycleOutcome = {
   fallbackSystem2: boolean;
   unsupportedReason?: string;
   shadowOnly: boolean;
+  escalationOperation?: CognitiveOperation;
+};
+
+type PolicySelection = {
+  state: RuntimeStateSnapshot;
+  space: DecisionSpace;
+  result: DecisionResult;
+  escalationOperation?: undefined;
+};
+type PolicyEscalation = {
+  state: RuntimeStateSnapshot;
+  escalationOperation: CognitiveOperation;
+  result?: undefined;
+  space?: undefined;
 };
 
 @Injectable()
@@ -88,10 +107,12 @@ export class DecisionOrchestratorService {
   }
 
   shouldRunShadow(agent: AgentEntity): boolean {
-    return agent.decisionMode === DecisionMode.SHADOW && this.shouldParticipate(agent);
+    return !agent.cognitivePolicy && agent.decisionMode === DecisionMode.SHADOW && this.shouldParticipate(agent);
   }
 
   isDomainEnabled(agent: AgentEntity, domain: DecisionDomain): boolean {
+    if (agent.cognitivePolicy)
+      return (domain === 'tool_routing' && agent.cognitivePolicy.controller === 'closed') || Boolean(agent.cognitivePolicy.routes[DECISION_OPERATION[domain]]);
     const enabled = agent.decisionPolicy?.enabledDomains;
     if (!enabled || enabled.length === 0) return true;
     return enabled.includes(domain);
@@ -112,6 +133,7 @@ export class DecisionOrchestratorService {
   }
 
   async runDomainCycle(input: DomainCycleInput): Promise<DomainCycleOutcome | null> {
+    if (input.agent.cognitivePolicy) return this.runPolicyDomainCycle(input);
     if (
       !this.shouldParticipate(input.agent) ||
       !input.agent.decisionModelId ||
@@ -189,7 +211,11 @@ export class DecisionOrchestratorService {
         const validation =
           space.candidateSetVersion === freshSpace.candidateSetVersion
             ? this.validation.revalidateBeforeMaterialize(input.domain, result, freshState, space, input.context)
-            : { valid: false, stale: true, reason: 'candidate_set_version_mismatch' };
+            : {
+                valid: false,
+                stale: true,
+                reason: 'candidate_set_version_mismatch',
+              };
         state = freshState;
         valid = validation.valid;
         if (validation.result) result = validation.result;
@@ -208,7 +234,12 @@ export class DecisionOrchestratorService {
         input.abortSignal?.throwIfAborted();
         const message = error instanceof Error ? error.message : 'unknown_error';
         this.logger.warn(`Decision failed (${input.domain}): ${message}`);
-        await this.telemetry.recordError({ traceId: input.traceId, modelCallId: input.modelCallId, code: 'decision_invoke_failed', message });
+        await this.telemetry.recordError({
+          traceId: input.traceId,
+          modelCallId: input.modelCallId,
+          code: 'decision_invoke_failed',
+          message,
+        });
         return this.failedOutcome(input, state, 'decision_invoke_failed');
       }
     }
@@ -296,6 +327,322 @@ export class DecisionOrchestratorService {
     };
   }
 
+  private async runPolicyDomainCycle(input: DomainCycleInput): Promise<DomainCycleOutcome | null> {
+    const policy = input.agent.cognitivePolicy;
+    if (!policy) return null;
+    const closedRouting = input.domain === 'tool_routing' && policy.controller === 'closed';
+    const operation =
+      input.operationOverride?.domain === input.domain ? input.operationOverride.operation : closedRouting ? 'loop' : DECISION_OPERATION[input.domain];
+    let selected = await this.runPolicyOperation(input, operation, closedRouting ? ['routing_action'] : undefined, closedRouting);
+    if (!selected) return null;
+    if (selected.escalationOperation)
+      return {
+        domain: input.domain,
+        state: selected.state,
+        escalationOperation: selected.escalationOperation,
+        materialized: false,
+        fallbackSystem2: false,
+        shadowOnly: false,
+      };
+    if (
+      closedRouting &&
+      selected.result.selections.some((selection) => selection.questionId === 'routing_action' && selection.candidateId === ROUTING_ACTION_INVOKE_TOOL)
+    ) {
+      const tool = await this.runPolicyOperation({ ...input, state: selected.state }, 'tool_selection', ['tool_choice'], true);
+      if (!tool) throw new CognitiveOperationUnsupportedError('tool_selection', 'route_missing');
+      if (tool.escalationOperation)
+        return {
+          domain: input.domain,
+          state: tool.state,
+          escalationOperation: tool.escalationOperation,
+          materialized: false,
+          fallbackSystem2: false,
+          shadowOnly: false,
+        };
+      selected = {
+        ...tool,
+        result: {
+          ...tool.result,
+          selections: [...selected.result.selections, ...tool.result.selections],
+          confidence:
+            selected.result.confidence === undefined || tool.result.confidence === undefined
+              ? undefined
+              : Math.min(selected.result.confidence, tool.result.confidence),
+          durationMs: selected.result.durationMs + tool.result.durationMs,
+        },
+      };
+    }
+    const validation = this.validation.revalidateBeforeMaterialize(input.domain, selected.result, selected.state, selected.space, input.context);
+    if (!validation.valid || !validation.result) throw new CognitiveOperationUnsupportedError(operation, validation.stale ? 'stale' : 'invalid_decision');
+    const result = validation.result;
+    if (result.routingAction === ROUTING_ACTION_SYSTEM_2 && !policy.routes.generation?.engines.length)
+      throw new CognitiveOperationUnsupportedError('generation', 'route_missing');
+    input.abortSignal?.throwIfAborted();
+    await this.telemetry.recordCompleted({
+      traceId: input.traceId,
+      modelCallId: input.modelCallId,
+      result,
+      space: selected.space,
+      state: selected.state,
+    });
+    const materialized = this.tryMaterialize(input.domain, result, selected.state);
+    if (materialized)
+      await this.telemetry.recordAuthorityMaterialized({
+        traceId: input.traceId,
+        modelCallId: input.modelCallId,
+        domain: input.domain,
+      });
+    return {
+      domain: input.domain,
+      state: selected.state,
+      result,
+      space: selected.space,
+      materialized,
+      fallbackSystem2: false,
+      shadowOnly: false,
+      ...(result.routingAction === ROUTING_ACTION_SYSTEM_2 ? { escalationOperation: 'generation' as const } : {}),
+    };
+  }
+
+  private async runPolicyOperation(
+    input: DomainCycleInput,
+    operation: CognitiveOperation,
+    questionIds?: string[],
+    mandatory = false,
+  ): Promise<PolicySelection | PolicyEscalation | null> {
+    const policy = input.agent.cognitivePolicy;
+    if (!policy) throw new CognitiveOperationUnsupportedError(operation, 'route_missing');
+    const route = policy.routes[operation];
+    if (!route?.engines.length) {
+      if (mandatory) {
+        await this.telemetry.recordCognitiveOperation({
+          ...this.operationContext(input, operation),
+          outcome: 'rejected',
+          reason: 'route_missing',
+        });
+        throw new CognitiveOperationUnsupportedError(operation, 'route_missing');
+      }
+      await this.telemetry.recordCognitiveOperation({
+        ...this.operationContext(input, operation),
+        outcome: 'skipped',
+        reason: 'route_missing',
+      });
+      return null;
+    }
+    for (const ref of route.engines) {
+      if (policy.deniedEngines.some((denied) => denied.kind === ref.kind && denied.id === ref.id)) {
+        await this.telemetry.recordCognitiveOperation({
+          ...this.operationContext(input, operation),
+          engine: ref,
+          outcome: 'rejected',
+          reason: 'engine_denied',
+        });
+        throw new CognitiveOperationUnsupportedError(operation, 'engine_denied', ref);
+      }
+    }
+    let state = input.state;
+    let reason: CognitiveFallbackTrigger = 'unsupported';
+    let detailedReason = 'engine_unavailable';
+    for (let index = 0; index < route.engines.length; index += 1) {
+      const ref = route.engines[index];
+      let engineName: string | undefined;
+      for (let attempt = 0; attempt <= route.maxRetries; attempt += 1) {
+        input.abortSignal?.throwIfAborted();
+        const fullSpace = this.candidateBuilder.build(input.domain, state, input.context);
+        const space = questionIds
+          ? {
+              ...fullSpace,
+              questions: fullSpace.questions.filter((question) => questionIds.includes(question.id)),
+            }
+          : fullSpace;
+        try {
+          const accepted = await withDecisionDeadline(
+            async (signal) => {
+              const resolved = await this.registry.resolveEngine(ref);
+              signal.throwIfAborted();
+              if (!resolved) throw new CognitiveOperationUnsupportedError(operation, 'engine_unavailable', ref);
+              engineName = resolved.name;
+              if (!resolved.capabilities.includes('selection')) throw new CognitiveOperationUnsupportedError(operation, 'capability_unsupported', ref);
+              if (route.minConfidence !== undefined && !resolved.capabilities.includes('confidence'))
+                throw new CognitiveOperationUnsupportedError(operation, 'confidence_unsupported', ref);
+              if (!space.questions.length) throw new CognitiveOperationUnsupportedError(operation, 'no_candidates', ref);
+              await this.telemetry.recordCognitiveOperation({
+                ...this.operationContext(input, operation),
+                engine: ref,
+                engineName,
+                outcome: 'requested',
+                summary: `${space.questions.length} closed questions`,
+              });
+              const result = await withConfiguredInvocation(ref, operation, () =>
+                this.decideQuestions(
+                  {
+                    adapter: resolved.adapter,
+                    entity: {
+                      backendKind: resolved.backend,
+                      supportsSpeculativeFanOut: resolved.supportsSpeculativeFanOut,
+                    },
+                  },
+                  {
+                    domain: input.domain,
+                    state: projectRuntimeDecisionState(state, input.domain),
+                    space,
+                    backendConfig: resolved.backendConfig,
+                    externalModelId: resolved.externalModelId,
+                    apiKey: resolved.apiKey,
+                    timeoutMs: route.timeoutMs,
+                    abortSignal: signal,
+                  },
+                  route.preferSpeculativeFanOut,
+                  true,
+                ),
+              );
+              signal.throwIfAborted();
+              const fresh = input.refreshState ? await input.refreshState() : state;
+              signal.throwIfAborted();
+              const freshSpace = this.candidateBuilder.build(input.domain, fresh, input.context);
+              state = fresh;
+              if (fullSpace.candidateSetVersion !== freshSpace.candidateSetVersion || result.stale)
+                throw new CognitiveOperationUnsupportedError(operation, 'stale', ref);
+              this.validatePolicyQuestions(space, result, operation, ref);
+              if (
+                route.minConfidence !== undefined &&
+                (result.confidence === undefined || !Number.isFinite(result.confidence) || result.confidence < route.minConfidence || result.confidence > 1)
+              )
+                throw new CognitiveOperationUnsupportedError(operation, 'low_confidence', ref);
+              if (
+                result.selections.some(
+                  (selection) =>
+                    selection.candidateId === ROUTING_ACTION_UNSUPPORTED ||
+                    (selection.candidateId === ROUTING_ACTION_SYSTEM_2 && selection.questionId !== 'routing_action'),
+                )
+              )
+                throw new CognitiveOperationUnsupportedError(operation, 'unsupported', ref);
+              if (!questionIds) {
+                const validation = this.validation.revalidateBeforeMaterialize(input.domain, result, fresh, fullSpace, input.context);
+                if (!validation.valid) throw new CognitiveOperationUnsupportedError(operation, validation.stale ? 'stale' : 'invalid_decision', ref);
+              }
+              return { result, space: fullSpace, state: fresh };
+            },
+            route.timeoutMs,
+            input.abortSignal,
+          );
+          input.abortSignal?.throwIfAborted();
+          await this.telemetry.recordCognitiveOperation({
+            ...this.operationContext(input, operation),
+            engine: ref,
+            engineName,
+            outcome: 'completed',
+            summary: `${accepted.result.selections.length} validated selections`,
+          });
+          return accepted;
+        } catch (error) {
+          input.abortSignal?.throwIfAborted();
+          detailedReason =
+            error instanceof CognitiveOperationUnsupportedError
+              ? error.reason
+              : error instanceof Error && 'code' in error && error.code === 'invalid_decision'
+                ? 'invalid_decision'
+                : error instanceof Error && error.message.includes('timeout')
+                  ? 'timeout'
+                  : 'error';
+          reason = ['low_confidence', 'invalid_decision', 'stale', 'timeout', 'error'].includes(detailedReason)
+            ? (detailedReason as CognitiveFallbackTrigger)
+            : 'unsupported';
+          await this.telemetry.recordCognitiveOperation({
+            ...this.operationContext(input, operation),
+            engine: ref,
+            engineName,
+            outcome: 'rejected',
+            reason: detailedReason,
+          });
+          if (attempt < route.maxRetries && route.fallbackOn.includes(reason)) {
+            await this.telemetry.recordCognitiveOperation({
+              ...this.operationContext(input, operation),
+              engine: ref,
+              engineName,
+              outcome: 'retry',
+              reason,
+            });
+            continue;
+          }
+          break;
+        }
+      }
+      if (!route.fallbackOn.includes(reason)) return this.finishPolicyFailure(input, operation, route, state, ref, detailedReason, false, mandatory);
+      const destination = route.engines[index + 1];
+      if (destination)
+        await this.telemetry.recordCognitiveOperation({
+          ...this.operationContext(input, operation),
+          engine: ref,
+          engineName,
+          destination,
+          outcome: 'fallback',
+          reason,
+        });
+    }
+    return this.finishPolicyFailure(input, operation, route, state, route.engines.at(-1), detailedReason, true, mandatory);
+  }
+
+  private operationContext(input: DomainCycleInput, operation: CognitiveOperation) {
+    return {
+      traceId: input.traceId,
+      modelCallId: input.modelCallId,
+      operation,
+      source: 'explicit' as const,
+    };
+  }
+
+  private async finishPolicyFailure(
+    input: DomainCycleInput,
+    operation: CognitiveOperation,
+    route: CognitiveRoute,
+    state: RuntimeStateSnapshot,
+    engine: CognitiveEngineRef | undefined,
+    reason: string,
+    fallbackAllowed: boolean,
+    mandatory: boolean,
+  ): Promise<PolicyEscalation | null> {
+    if (fallbackAllowed && route.escalateTo && input.agent.cognitivePolicy?.routes[route.escalateTo]?.engines.length) {
+      await this.telemetry.recordCognitiveOperation({
+        ...this.operationContext(input, operation),
+        engine,
+        outcome: 'escalated',
+        reason,
+        escalationOperation: route.escalateTo,
+      });
+      return { state, escalationOperation: route.escalateTo };
+    }
+    if (!mandatory && route.onUnsupported === 'skip') {
+      await this.telemetry.recordCognitiveOperation({
+        ...this.operationContext(input, operation),
+        engine,
+        outcome: 'skipped',
+        reason,
+      });
+      return null;
+    }
+    throw new CognitiveOperationUnsupportedError(operation, reason, engine);
+  }
+
+  private validatePolicyQuestions(space: DecisionSpace, result: DecisionResult, operation: CognitiveOperation, engine: CognitiveEngineRef): void {
+    if (result.domain !== space.domain || !Array.isArray(result.selections))
+      throw new CognitiveOperationUnsupportedError(operation, 'invalid_decision', engine);
+    const answers = new Map<string, string>();
+    for (const selection of result.selections) {
+      const question = space.questions.find((question) => question.id === selection.questionId);
+      if (!question || answers.has(selection.questionId) || !question.options.some((option) => option.id === selection.candidateId))
+        throw new CognitiveOperationUnsupportedError(operation, 'invalid_decision', engine);
+      answers.set(selection.questionId, selection.candidateId);
+    }
+    for (const question of space.questions) {
+      const active =
+        !question.parentQuestionId ||
+        !space.questions.some((parent) => parent.id === question.parentQuestionId) ||
+        answers.get(question.parentQuestionId) === question.parentOptionId;
+      if (active !== answers.has(question.id)) throw new CognitiveOperationUnsupportedError(operation, 'invalid_decision', engine);
+    }
+  }
+
   private failedOutcome(input: DomainCycleInput, state: RuntimeStateSnapshot, reason: string): DomainCycleOutcome {
     const closed = state.constraints?.allowSystem2 === false;
     return {
@@ -316,11 +663,20 @@ export class DecisionOrchestratorService {
     );
   }
 
-  private async decideQuestions(resolved: ResolvedDecisionModel, request: DecisionRequest, preferFanOut: boolean): Promise<DecisionResult> {
+  private async decideQuestions(
+    resolved: {
+      adapter: ResolvedDecisionModel['adapter'];
+      entity: { backendKind: string; supportsSpeculativeFanOut?: boolean };
+    },
+    request: DecisionRequest,
+    preferFanOut: boolean,
+    preserveUnknownConfidence = false,
+  ): Promise<DecisionResult> {
     if (preferFanOut && resolved.entity.supportsSpeculativeFanOut !== false && resolved.adapter.supportsSpeculativeFanOut())
       return resolved.adapter.decide(request);
     const selections: DecisionResult['selections'] = [];
     let confidence = 1;
+    let unknownConfidence = false;
     let durationMs = 0;
     let stale = false;
     const questionIds = new Set(request.space.questions.map((question) => question.id));
@@ -332,17 +688,29 @@ export class DecisionOrchestratorService {
         !selections.some((selection) => selection.questionId === question.parentQuestionId && selection.candidateId === question.parentOptionId)
       )
         continue;
-      const space: DecisionSpace = { ...request.space, questions: [{ ...question, speculative: false }] };
+      const space: DecisionSpace = {
+        ...request.space,
+        questions: [{ ...question, speculative: false }],
+      };
       const result = await resolved.adapter.decide({ ...request, space });
       request.abortSignal?.throwIfAborted();
       if (result.domain !== request.domain || result.selections.some((selection) => selection.questionId !== question.id))
         throw new Error('invalid_sequential_decision');
       selections.push(...result.selections);
       confidence = Math.min(confidence, result.confidence ?? 0);
+      unknownConfidence ||= result.confidence === undefined;
       durationMs += result.durationMs;
       stale ||= Boolean(result.stale);
     }
-    return { domain: request.domain, selections, confidence, durationMs, backend: resolved.entity.backendKind, stale, fanOutUsed: false };
+    return {
+      domain: request.domain,
+      selections,
+      confidence: preserveUnknownConfidence && unknownConfidence ? undefined : confidence,
+      durationMs,
+      backend: resolved.entity.backendKind,
+      stale,
+      fanOutUsed: false,
+    };
   }
 
   async runShadowDecision(context: ShadowDecisionContext): Promise<ShadowDecisionRecord | null> {

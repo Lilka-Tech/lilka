@@ -144,6 +144,7 @@ export type DecisionResult = {
   selectedToolName?: string;
   closedArgs?: Record<string, unknown>;
   selectedChunkIds?: string[];
+  selectedMemoryIds?: string[];
   subagentPlan?: SubagentRoutingPlan;
   memoryAction?: MemoryRoutingPlan;
   workflowTransition?: WorkflowTransitionPlan;
