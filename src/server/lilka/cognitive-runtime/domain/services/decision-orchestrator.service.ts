@@ -20,6 +20,7 @@ import {
   type SubagentCandidate,
 } from '../types/decision.types';
 import { DecisionCandidateBuilderService } from './decision-candidate-builder.service';
+import { DEFAULT_DECISION_TIMEOUT_MS, withDecisionDeadline } from './decision-deadline';
 import { DecisionMaterializationService } from './decision-materialization.service';
 import { DecisionValidationService } from './decision-validation.service';
 import { shouldUseSystem1 } from './execution-strategy';
@@ -78,7 +79,6 @@ export class DecisionOrchestratorService {
     private readonly logger: PinoLogger,
   ) {}
 
-  private readonly defaultTimeoutMs = 2_000;
   private readonly defaultThreshold = 0.7;
 
   shouldParticipate(agent: AgentEntity): boolean {
@@ -115,11 +115,11 @@ export class DecisionOrchestratorService {
     }
 
     input.abortSignal?.throwIfAborted();
-    const timeoutMs = input.agent.decisionPolicy?.inlineTimeoutMs ?? this.defaultTimeoutMs;
+    const timeoutMs = input.agent.decisionPolicy?.inlineTimeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS;
     const decisionModelId = input.agent.decisionModelId;
     let resolved: ResolvedDecisionModel | null;
     try {
-      resolved = await this.withDeadline(() => this.registry.resolve(decisionModelId), timeoutMs, input.abortSignal);
+      resolved = await withDecisionDeadline(() => this.registry.resolve(decisionModelId), timeoutMs, input.abortSignal);
     } catch (error) {
       input.abortSignal?.throwIfAborted();
       await this.telemetry.recordError({
@@ -182,7 +182,7 @@ export class DecisionOrchestratorService {
         );
         input.abortSignal?.throwIfAborted();
         const freshState = input.refreshState
-          ? await this.withDeadline(() => Promise.resolve(input.refreshState?.() ?? state), timeoutMs, input.abortSignal)
+          ? await withDecisionDeadline(() => Promise.resolve(input.refreshState?.() ?? state), timeoutMs, input.abortSignal)
           : state;
         input.abortSignal?.throwIfAborted();
         const freshSpace = this.candidateBuilder.build(input.domain, freshState, input.context);
@@ -272,35 +272,11 @@ export class DecisionOrchestratorService {
   }
 
   private invokeWithDeadline(resolved: ResolvedDecisionModel, request: DecisionRequest, preferFanOut: boolean): Promise<DecisionResult> {
-    return this.withDeadline(
+    return withDecisionDeadline(
       (signal) => this.decideQuestions(resolved, { ...request, abortSignal: signal }, preferFanOut),
-      request.timeoutMs ?? this.defaultTimeoutMs,
+      request.timeoutMs ?? DEFAULT_DECISION_TIMEOUT_MS,
       request.abortSignal,
     );
-  }
-
-  private async withDeadline<T>(operation: (signal: AbortSignal) => PromiseLike<T>, timeoutMs: number, abortSignal?: AbortSignal): Promise<T> {
-    abortSignal?.throwIfAborted();
-    const controller = new AbortController();
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    let abort: (() => void) | undefined;
-    const cancelled = new Promise<never>((_resolve, reject) => {
-      abort = () => {
-        controller.abort(abortSignal?.reason);
-        reject(abortSignal?.reason ?? new Error('decision_aborted'));
-      };
-      abortSignal?.addEventListener('abort', abort, { once: true });
-      timeout = setTimeout(() => {
-        controller.abort();
-        reject(new Error('decision_timeout'));
-      }, timeoutMs);
-    });
-    try {
-      return await Promise.race([operation(controller.signal), cancelled]);
-    } finally {
-      clearTimeout(timeout);
-      if (abort) abortSignal?.removeEventListener('abort', abort);
-    }
   }
 
   private async decideQuestions(resolved: ResolvedDecisionModel, request: DecisionRequest, preferFanOut: boolean): Promise<DecisionResult> {

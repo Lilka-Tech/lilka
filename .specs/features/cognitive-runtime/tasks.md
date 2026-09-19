@@ -105,10 +105,14 @@ Adequacy: PASS. Assertions derive from spec outcomes; no tests removed/skipped. 
 **Depends on**: T1, T2
 **Requirement**: CRP-05, CRP-06, CRP-07, CRP-16
 **Done when**:
-- [ ] Estado completo e planos genéricos; args fechados tipados; sem capacidades inventadas.
-- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+- [x] Estado completo e planos genéricos; args fechados tipados; sem capacidades inventadas.
+- [x] Gate da tarefa passa, sem remover ou enfraquecer testes.
 **Tests**: unit
 **Gate**: quick
+
+**Verification:** 51 offline tests passed across coordinator, strategy coordinator, orchestrator and runtime-safety suites; targeted formatter/lint passed. No external calls.
+
+**Adequacy:** PASS. `cognitive-runtime-strategy-coordinator.test.ts:89-94` asserts full artifacts/constraints plus typed arguments (CRP-05/06), `:101-103` gates DONE by progress (CRP-07), `:119-120` rejects revoked tools, `:149-151` asserts memory/subagent/workflow payloads (CRP-16), `:178-179` rejects late drift (CRP-14), `:220-221` propagates cancellation and `:243-246` drops selected actions after refresh timeout (CRP-10/11). Paths relative to `test/unit/server/lilka/modules/cognitive-runtime/`. All added tests map to these criteria; none removed or weakened.
 
 ### T4: Integração das strategies no loop compartilhado
 
