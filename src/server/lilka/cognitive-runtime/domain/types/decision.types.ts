@@ -221,7 +221,7 @@ export type RuntimeStateSnapshot = {
   projectId?: string;
   agentId?: string;
   modelCallId?: string;
-  availableTools: Array<{ name: string; description: string }>;
+  availableTools: Array<{ name: string; description: string; selectionPath?: 'delegation' }>;
   toolArgumentSchemas?: Record<string, ToolParametersSchema>;
   availableAgents?: SubagentCandidate[];
   memoryCandidates?: MemoryScopeCandidate[];

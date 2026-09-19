@@ -6,6 +6,7 @@ import {
   mergePersistableStreamParts,
   mergeReasoningStreamParts,
   mergeTextStreamParts,
+  mergeToolCallStreamParts,
 } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 
 describe('stream-part-coalescence', () => {
@@ -91,4 +92,10 @@ describe('stream-part-coalescence', () => {
       { type: 'reasoning-delta', text: 'xy' },
     ]);
   });
+});
+
+test('authoritative tool arguments replace a larger draft during persistence and reload', () => {
+  const original = { type: 'tool-call' as const, toolCallId: 'writer', toolName: 'memory', input: { body: 'draft', extra: 'never executed' } };
+  const final = { type: 'tool-call' as const, toolCallId: 'writer', toolName: 'memory', input: { body: 'saved' }, inputReplaced: true };
+  expect(mergeToolCallStreamParts([original, final, original])).toEqual([final]);
 });

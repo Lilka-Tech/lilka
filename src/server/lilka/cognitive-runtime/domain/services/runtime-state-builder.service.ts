@@ -17,7 +17,7 @@ import { permitsOpenExecution } from './execution-strategy';
 export type RuntimeStateInput = {
   agent: AgentEntity;
   goal?: string;
-  availableTools: Array<{ name: string; description: string }>;
+  availableTools: Array<{ name: string; description: string; selectionPath?: 'delegation' }>;
   toolArgumentSchemas?: Record<string, ToolParametersSchema>;
   availableAgents?: SubagentCandidate[];
   memoryCandidates?: MemoryScopeCandidate[];

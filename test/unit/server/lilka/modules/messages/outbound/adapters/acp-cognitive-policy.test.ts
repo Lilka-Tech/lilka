@@ -52,7 +52,11 @@ function harness(script?: (request: Request, reply: Reply, attempt: number) => b
         signal?.addEventListener('abort', kill, { once: true });
         let buffer = '';
         const reply: Reply = (value) => {
-          stdout.write(`${JSON.stringify(value)}\n`);
+          // A child process answers on a later I/O turn. Synchronous PassThrough replies
+          // leave Bun's setImmediate poll waiting on unrelated test deadlines.
+          setTimeout(() => {
+            if (!stdout.writableEnded) stdout.write(`${JSON.stringify(value)}\n`);
+          }, 0);
         };
         stdin.on('data', (bytes: Buffer) => {
           buffer += bytes.toString();
@@ -236,6 +240,7 @@ describe('explicit ACP loop policy (CRU-05/06/12/23/26)', () => {
   });
 
   test('preserves output and prevents recovery after a visible response', async () => {
+    let failPrompt: (() => void) | undefined;
     const fixture = harness((request, reply) => {
       if (request.method !== 'session/prompt') return;
       reply({
@@ -243,12 +248,15 @@ describe('explicit ACP loop policy (CRU-05/06/12/23/26)', () => {
         method: 'session/update',
         params: { update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Kept output' } } },
       });
-      reply({ jsonrpc: '2.0', id: request.id, error: { code: -32603, message: 'late failure' } });
+      failPrompt = () => reply({ jsonrpc: '2.0', id: request.id, error: { code: -32603, message: 'late failure' } });
       return true;
     });
-    const chunks: MessageStreamChunk[] = [];
-    await expect(collect(fixture.run(policy({ maxRetries: 2, fallbackOn: ['error'] })), chunks)).rejects.toMatchObject({ cognitiveLoopCommitted: true });
-    expect(chunks).toContainEqual({ type: 'text-delta', text: 'Kept output' });
+    const stream = fixture.run(policy({ maxRetries: 2, fallbackOn: ['error'] }));
+    const published = await stream.next();
+    expect(published).toEqual({ done: false, value: { type: 'text-delta', text: 'Kept output' } });
+    expect(failPrompt).toBeDefined();
+    failPrompt?.();
+    await expect(collect(stream)).rejects.toMatchObject({ cognitiveLoopCommitted: true, message: expect.stringContaining('late failure') });
     expect(fixture.spawned).toBe(1);
   });
 });

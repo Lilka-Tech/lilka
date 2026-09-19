@@ -92,17 +92,28 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     let permissions: ToolCallPermissionEntity[] = initialPermissions;
     if (isSystem2Forbidden()) {
+      const explicitClosed = options?.cognitivePolicy?.controller === 'closed';
       permissions = permissions.filter(
-        (permission) => (!permission.kind || permission.kind === ToolCallPermissionKind.TOOL) && Boolean(permission.tool) && permission.tool?.kind !== 'custom',
+        (permission) =>
+          (explicitClosed && permission.kind === ToolCallPermissionKind.ADVISOR && Boolean(permission.advisorAgentId)) ||
+          ((!permission.kind || permission.kind === ToolCallPermissionKind.TOOL) && Boolean(permission.tool) && permission.tool?.kind !== 'custom'),
       );
+      const advisorIds = new Set(
+        permissions.filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR).map((permission) => permission.advisorAgentId),
+      );
+      const declaredAdvisors = explicitClosed
+        ? Object.fromEntries(Object.entries(options?.advisorBindings ?? {}).filter(([, binding]) => advisorIds.has(binding.advisorAgentId as never)))
+        : undefined;
       // Schemas of already granted tools are runtime data; discovering them needs no generated query.
       options = {
         ...options,
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
-        subagentToolNames: [],
+        subagentToolNames: explicitClosed && permissions.some((permission) => permission.tool?.name === 'spawn_subagent') ? ['spawn_subagent'] : [],
         subagentDiscovery: undefined,
-        advisorBindings: undefined,
+        // Declarations alone cannot execute. The cognitive runtime replaces them
+        // with finite, freshly authorized child executors before the SDK sees them.
+        advisorBindings: declaredAdvisors,
         toolExecutionMode: ToolExecutionMode.SYNC,
       };
     }
@@ -122,6 +133,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         attachedSkills: [],
         subagentToolNames: [],
         subagentDiscovery: undefined,
+        advisorBindings: undefined,
         toolExecutionMode: ToolExecutionMode.SYNC,
       };
     }
@@ -435,7 +447,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       if (!definition) continue;
       if (
         isSystem2Forbidden() &&
-        (isStreamInterceptedToolName(name) || OPEN_EXECUTION_TOOL_NAMES.has(name) || OPEN_EXECUTION_TOOL_GROUPS.has(definition.group))
+        ((isStreamInterceptedToolName(name) && !(name === 'spawn_subagent' && options?.cognitivePolicy?.controller === 'closed')) ||
+          OPEN_EXECUTION_TOOL_NAMES.has(name) ||
+          OPEN_EXECUTION_TOOL_GROUPS.has(definition.group))
       )
         continue;
 

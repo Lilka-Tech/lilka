@@ -540,11 +540,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T24
 **Requirement**: CRU-22, CRU-23, CRU-24, CRU-27
 **Done when**:
-- [ ] Named child own policy, explicit dynamic inheritance, bounded parallel return and Agency transitions/recovery tested.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Named child own policy, explicit dynamic inheritance, bounded parallel return and Agency transitions/recovery tested.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Named children run their own saved policy; dynamic children receive an explicit snapshot. Parallel/sequential closed delegation, revoked grants, curation restrictions and finite missions pass through the shared SDK/runtime. Actual persisted closed Agency executes Author -> Review -> Author -> Review -> Finalize -> terminal through production send_task, with zero generative requests. Focused integration: 41 pass / 177 assertions; broad runtime regression: 736 pass / 2332 assertions. SQLite fixture setup is serialized while child execution remains parallel; the ACP fake transport now proves the actual late error after visible output. Shared cognitive-event transport and chronological persistence are included here as dependencies of child attribution and durable results; Client presentation remains T27. Optional DI replaces runtime service lookup where no cycle exists. Typecheck and focused format pass.
 
 ### T26: Edit policies progressively in Client
 

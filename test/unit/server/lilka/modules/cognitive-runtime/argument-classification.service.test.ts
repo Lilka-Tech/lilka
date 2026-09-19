@@ -55,3 +55,21 @@ describe('ArgumentClassificationService', () => {
     expect(service.isClosedParameter({ type: 'integer', minimum: 0, maximum: 3 })).toBe(true);
   });
 });
+
+// CRU-19: finite delegation arrays stay closed without enumerating their Cartesian product.
+test('bounded arrays of offered literals are closed and retain no enumerated combinations', () => {
+  const service = new ArgumentClassificationService();
+  expect(
+    service.classifyToolParameters({
+      type: 'object',
+      properties: { agents: { type: 'array', items: { enum: ['one', 'two'] }, minItems: 1, maxItems: 2, uniqueItems: true } },
+    }),
+  ).toEqual([{ name: 'agents', closed: true }]);
+  for (const node of [
+    { type: 'array', items: { enum: ['one'] } },
+    { type: 'array', items: { enum: ['one'] }, maxItems: 101 },
+    { type: 'array', items: { type: 'string' }, maxItems: 2 },
+    { type: 'array', items: { enum: ['one'] }, maxItems: -1 },
+  ])
+    expect(service.isClosedParameter(node)).toBe(false);
+});

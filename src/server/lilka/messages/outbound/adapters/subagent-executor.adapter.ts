@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -29,6 +31,7 @@ import type {
 import { SUBAGENT_TOOL_NAMES } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
+import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -46,6 +49,14 @@ import {
 } from '../../domain/services/instruction-context';
 import { SubagentDialogueCoordinator } from '../../domain/services/subagent-dialogue-coordinator.service';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
+import {
+  assertChildGenerationBoundary,
+  childDeniedEngines,
+  childRuntimeModel,
+  childRuntimeTextStream,
+  prepareChildContext,
+  snapshotChildAgent,
+} from './cognitive-child-stream';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 type SubagentToolCallArgs = {
@@ -127,9 +138,10 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     private readonly advisorExecutor: AdvisorExecutorContract,
     @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
     @Optional() private readonly dialogueCoordinator?: SubagentDialogueCoordinator,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
-  async *executeSubagentStream(params: {
+  async *executeSubagentStream(inputParams: {
     parentAgent: AgentEntity;
     model: ModelEntity;
     prompt: string;
@@ -143,10 +155,23 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     abortSignal?: AbortSignal;
     executionContext?: SubagentExecutionContext;
   }): AsyncGenerator<SubagentStreamEvent, SubagentGenerationResult, unknown> {
-    if (params.parentAgent.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_subagent');
-    assertSystem2Allowed('generative_subagent');
+    let params = inputParams;
+    if (params.parentAgent.cognitivePolicy) {
+      const denied = childDeniedEngines(params.parentAgent, params.executionContext?.ancestorDeniedEngines);
+      const parent = params.parentAgent;
+      params = {
+        ...params,
+        parentAgent: snapshotChildAgent(parent, denied),
+        executionContext: { ...params.executionContext, parentAgentId: parent.id, policySource: 'inherit_snapshot', ancestorDeniedEngines: denied },
+      };
+      assertChildGenerationBoundary(parent, params.parentAgent);
+    } else {
+      if (params.parentAgent.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_subagent');
+      assertSystem2Allowed('generative_subagent');
+    }
     const { parentAgent, model, prompt, systemPrompt, depth, role = 'worker', userSettings, memoryContext, sessionContext, guideContext } = params;
     const subagentId = randomUUID();
+    if (parentAgent.cognitivePolicy) params.executionContext = { ...params.executionContext, childId: subagentId };
 
     if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
       this.logger.warn(`Max depth reached: ${depth} for subagent ${subagentId}`);
@@ -175,7 +200,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         executionContext: params.executionContext,
       });
 
-      if (generation.usage && model) {
+      if (generation.usage && model && !parentAgent.cognitivePolicy) {
         const cost = LanguageModelUsageHelper.calculateCost({
           billingMode: model.provider?.billingMode,
           inputTokens: generation.usage.inputTokens,
@@ -284,6 +309,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       return name !== 'rename_current_conversation' || Boolean(conversationId);
     });
     return (await this.toolSetBuilder.buildToolSet(permissions, {
+      cognitivePolicy: parentAgent.cognitivePolicy,
       toolUseMode: parentAgent.toolUseMode,
       skillUseMode: parentAgent.skillUseMode,
       mcpUseMode: parentAgent.mcpUseMode,
@@ -413,6 +439,67 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       abortSignal,
       executionContext,
     );
+
+    if (parentAgent.cognitivePolicy) {
+      const moduleRef = this.moduleRef;
+      if (!moduleRef) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      const runtime = moduleRef.get(AiContract, { strict: false });
+      if (!runtime) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      const child = { ...parentAgent, systemPrompt } as AgentEntity;
+      const context = await prepareChildContext(moduleRef, child, prompt, executionContext, abortSignal);
+      const turns = [{ role: 'user' as const, content: prompt }, ...(priorTurns ?? [])];
+      const latest = turns[turns.length - 1];
+      const history = turns
+        .slice(0, -1)
+        .map((turn) => ({ id: randomUUID(), role: turn.role, content: turn.content, createdAt: new Date(), contextExcluded: false }));
+      return {
+        fullStream: childRuntimeTextStream(
+          runtime.generateStream({
+            agent: child,
+            model: childRuntimeModel(child, model),
+            userSettings,
+            parsedPrompt: [{ type: 'text', text: latest.content }],
+            history: history as never[],
+            memoryContext: context.memoryContext,
+            knowledgeContext: context.knowledge.context,
+            userProfileId: executionContext?.userProfileId,
+            sessionContext,
+            guideContext,
+            projectId: executionContext?.projectId ?? undefined,
+            conversationId: executionContext?.conversationId ?? undefined,
+            generationRunId: executionContext?.generationRunId ?? undefined,
+            traceId: executionContext?.traceId,
+            agentId: child.id,
+            abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+            childExecution: {
+              depth,
+              maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
+              maxToolSteps: SubagentExecutorAdapter.MAX_TOOL_STEPS,
+              role,
+              parentAgentId: executionContext?.parentAgentId ?? parentAgent.id,
+              childId: executionContext?.childId ?? randomUUID(),
+              policySource: 'inherit_snapshot',
+              delegation: 'caller',
+              ancestorDeniedEngines: executionContext?.ancestorDeniedEngines ?? [],
+              buildTools: async () =>
+                this.buildToolsForDepth(
+                  child,
+                  model,
+                  userSettings,
+                  depth,
+                  role,
+                  await this.agentCapabilityResolver.resolve(child.id, executionContext?.projectId as UUID | undefined),
+                  memoryContext,
+                  sessionContext,
+                  guideContext,
+                  abortSignal,
+                  executionContext,
+                ),
+            },
+          }),
+        ),
+      };
+    }
 
     const { streamText, stepCountIs } = await loadAiRuntime();
     const systemInstructions = await this.buildSystemPrompt(systemPrompt, parentAgent);
@@ -1054,6 +1141,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         accumulatedText += `\n[Subagent result]: ${childResult.text}\n`;
         usage = LanguageModelUsageHelper.add(usage, childResult.usage);
         providerMetadata = providerMetadata ?? childResult.providerMetadata;
+      } else if (chunk.type === 'tool-error') {
+        yield { type: 'subagent-error', subagentId, depth, error: chunk.error instanceof Error ? chunk.error.message : String(chunk.error) };
       } else if (chunk.type === 'tool-call') {
         yield {
           type: 'subagent-tool-call',

@@ -12,7 +12,7 @@ import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, 
 import { CognitivePolicySchema } from '../../domain/types/cognitive-policy.types';
 import { DecisionTelemetryService } from './decision-telemetry.service';
 
-type InvocationContext = { traceId?: string; modelCallId?: string };
+type InvocationContext = { traceId?: string; modelCallId?: string; engineName?: string };
 class EngineTimeoutError extends Error {
   readonly code = 'cognitive_engine_timeout';
   constructor() {
@@ -80,7 +80,7 @@ export class CognitiveModelRouterService {
         ),
       doStream: (params) =>
         withCognitivePolicy(policy, () =>
-          this.execute(policy, operation, context, params, async (model, timedParams, clock, engine, effectiveOperation) => {
+          this.execute(policy, operation, context, params, async (model, timedParams, clock, engine, effectiveOperation, invocationContext) => {
             const result = await clock.wait(model.doStream(timedParams));
             const reader = result.stream.getReader();
             const buffered: LanguageModelV3StreamPart[] = [];
@@ -97,7 +97,10 @@ export class CognitiveModelRouterService {
               reader.releaseLock();
               throw error;
             }
-            return { result: { ...result, stream: this.observeStream(reader, buffered, clock, effectiveOperation, engine, context) }, streaming: true };
+            return {
+              result: { ...result, stream: this.observeStream(reader, buffered, clock, effectiveOperation, engine, invocationContext) },
+              streaming: true,
+            };
           }),
         ),
     };
@@ -114,6 +117,7 @@ export class CognitiveModelRouterService {
       clock: ReturnType<typeof deadline>,
       engine: CognitiveEngineRef,
       effectiveOperation: CognitiveOperation,
+      invocationContext: InvocationContext,
     ) => Promise<{ result: T; streaming: boolean }>,
   ): Promise<T> {
     params.abortSignal?.throwIfAborted();
@@ -123,15 +127,18 @@ export class CognitiveModelRouterService {
       const engine = route.engines[index];
       for (let attempt = 0; attempt <= route.maxRetries; attempt++) {
         const clock = deadline(route.timeoutMs, params.abortSignal);
+        let invocationContext: InvocationContext = { ...context, engineName: undefined };
         try {
-          await this.record(operation, engine, context, 'requested');
           const value = await withConfiguredInvocation(engine, operation, async () => {
-            const model = await clock.wait(this.resolve(policy, operation, engine, Boolean(params.tools?.length)));
-            return invoke(model, { ...params, abortSignal: clock.signal }, clock, engine, operation);
+            const entity = engine.kind === 'model' ? await clock.wait(this.models.findOne({ where: { id: engine.id }, relations: { provider: true } })) : null;
+            invocationContext = { ...context, engineName: entity?.name };
+            await this.record(operation, engine, invocationContext, 'requested');
+            const model = await clock.wait(this.resolve(policy, operation, engine, Boolean(params.tools?.length), entity));
+            return invoke(model, { ...params, abortSignal: clock.signal }, clock, engine, operation, invocationContext);
           });
           if (!value.streaming) {
             clock.close();
-            await this.record(operation, engine, context, 'completed');
+            await this.record(operation, engine, invocationContext, 'completed');
           }
           return value.result;
         } catch (error) {
@@ -139,17 +146,17 @@ export class CognitiveModelRouterService {
           params.abortSignal?.throwIfAborted();
           const trigger: CognitiveFallbackTrigger =
             error instanceof EngineTimeoutError ? 'timeout' : error instanceof CognitiveOperationUnsupportedError ? 'unsupported' : 'error';
-          await this.record(operation, engine, context, 'rejected', trigger);
+          await this.record(operation, engine, invocationContext, 'rejected', trigger);
           if (!route.fallbackOn.includes(trigger)) throw error;
           if (attempt < route.maxRetries && trigger !== 'unsupported') {
-            await this.record(operation, engine, context, 'retry', trigger);
+            await this.record(operation, engine, invocationContext, 'retry', trigger);
             continue;
           }
           const destination = route.engines[index + 1];
           if (!destination) {
             if (route.escalateTo) {
               await this.telemetry?.recordCognitiveOperation({
-                ...context,
+                ...invocationContext,
                 operation,
                 engine,
                 escalationOperation: route.escalateTo,
@@ -162,7 +169,7 @@ export class CognitiveModelRouterService {
             throw error;
           }
           await this.telemetry?.recordCognitiveOperation({
-            ...context,
+            ...invocationContext,
             operation,
             engine,
             destination,
@@ -177,11 +184,16 @@ export class CognitiveModelRouterService {
     throw new CognitiveOperationUnsupportedError(operation, 'route_exhausted');
   }
 
-  private async resolve(policy: CognitivePolicy, operation: CognitiveOperation, ref: CognitiveEngineRef, requiresTools: boolean): Promise<LanguageModelV3> {
+  private async resolve(
+    policy: CognitivePolicy,
+    operation: CognitiveOperation,
+    ref: CognitiveEngineRef,
+    requiresTools: boolean,
+    entity: ModelEntity | null,
+  ): Promise<LanguageModelV3> {
     if (policy.deniedEngines.some((denied) => denied.kind === ref.kind && denied.id === ref.id))
       throw new CognitiveOperationUnsupportedError(operation, 'engine_denied', ref);
     if (ref.kind !== 'model') throw new CognitiveOperationUnsupportedError(operation, 'model_operation_requires_model_adapter', ref);
-    const entity = await this.models.findOne({ where: { id: ref.id }, relations: { provider: true } });
     if (!entity?.provider) throw new CognitiveOperationUnsupportedError(operation, 'engine_unavailable', ref);
     if (!supportsCognitiveOperation({ ref, name: entity.name, capabilities: modelCognitiveCapabilities(entity) }, operation, policy.controller)) {
       throw new CognitiveOperationUnsupportedError(operation, 'capability_unsupported', ref);

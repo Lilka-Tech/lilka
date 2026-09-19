@@ -1,7 +1,6 @@
 import { asSchema, generateText, type ToolSet } from 'ai';
 import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
-import type { JSONSchema7Type } from 'json-schema';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import { ArgumentClassificationService } from '../../domain/services/argument-classification.service';
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
@@ -67,7 +66,9 @@ export function wrapCognitiveMemoryTools(options: CognitiveMemoryToolOptions): T
             const closed = Object.fromEntries(closedNames.filter((name) => Object.hasOwn(intent, name)).map((name) => [name, intent[name]]));
             const properties = { ...schema.properties };
             for (const key of closedNames) {
-              properties[key] = Object.hasOwn(closed, key) ? { ...(properties[key] as object), const: closed[key] as JSONSchema7Type } : false;
+              properties[key] = Object.hasOwn(closed, key)
+                ? ({ ...(properties[key] as object), const: closed[key] } as NonNullable<typeof schema.properties>[string])
+                : false;
             }
             const constrained = { ...schema, properties, required: [...new Set([...(schema.required ?? []), ...Object.keys(closed)])] };
             const result = await generateText({

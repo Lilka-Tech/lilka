@@ -28,8 +28,8 @@ export type ConsultAdvisorParams = {
 export abstract class AdvisorExecutorContract {
   /**
    * Consult a configured advisor agent for a single, synchronous answer. The advisor runs
-   * one bounded LLM turn using its OWN system prompt, model, and granted tools, inheriting
-   * the caller's project context. Streams intermediate events and resolves to the final text.
+   * a bounded turn using its own cognitive configuration and granted tools, inheriting
+   * only the caller's execution scope and ancestor restrictions. Streams intermediate events and resolves to the final text.
    */
   abstract consultAdvisorStream(params: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown>;
 }

@@ -91,3 +91,41 @@ describe('CRP-29/30/31/34 System 1 Only SDK execution', () => {
     expect(result.providerRequests).toBe(0);
   });
 });
+
+test.each([
+  [['one', 'two'], true],
+  [['one', 'unknown'], false],
+  [['one', 'one'], false],
+  [['one', 'two', 'one'], false],
+  [[], false],
+] as Array<
+  [string[], boolean]
+>)('CRU-22 bounded finite child selection validates offered values/cardinality/uniqueness before effects: %j', async (agentIds, valid) => {
+  const effects: unknown[] = [];
+  const tools = {
+    delegate: tool({
+      inputSchema: z.object({
+        agentIds: z
+          .array(z.enum(['one', 'two']))
+          .min(1)
+          .max(2)
+          .refine((ids) => new Set(ids).size === ids.length),
+      }),
+      execute: async (input) => {
+        effects.push(input);
+        return 'done';
+      },
+    }),
+  };
+  let calls = 0;
+  const model = await createCognitiveExecutionModel({
+    allowSystem2: false,
+    tools,
+    decide: async () => (calls++ === 0 ? { kind: 'tool', toolName: 'delegate', input: { agentIds } } : { kind: 'done' }),
+  });
+  const output = streamText({ model, tools, prompt: 'Delegate the finite plan.', stopWhen: stepCountIs(3), maxRetries: 0 });
+  const chunks = [];
+  for await (const chunk of output.fullStream) chunks.push(chunk);
+  expect(effects).toEqual(valid ? [{ agentIds }] : []);
+  expect(chunks.some((chunk) => chunk.type === 'error')).toBe(!valid);
+});

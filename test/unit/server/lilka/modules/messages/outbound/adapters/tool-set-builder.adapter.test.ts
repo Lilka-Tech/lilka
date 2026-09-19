@@ -6,6 +6,9 @@ import { DiscoveryToolSetBuilder } from '@/server/lilka/tools/outbound/adapters/
 import { AGENCY_RUNTIME_CAPABILITIES } from '@/server/lilka/tools/outbound/descriptors/runtime-capability.descriptors';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
+import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderAdapter', () => {
@@ -92,6 +95,36 @@ describe('ToolSetBuilderAdapter', () => {
   };
 
   describe('buildToolSet', () => {
+    it('declares only granted closed children for runtime materialization while legacy closed and private curation still exclude them', async () => {
+      const permissions: any[] = [
+        { kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: 'permitted-child' },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'spawn_subagent', kind: 'builtin' } },
+      ];
+      const advisorBindings = {
+        ask_advisor_permitted: { advisorAgentId: 'permitted-child', advisorName: 'Permitted' },
+        ask_advisor_ungranted: { advisorAgentId: 'ungranted-child', advisorName: 'Ungrant' },
+      };
+      const cognitivePolicy = CognitivePolicySchema.parse({ version: 1, controller: 'closed' });
+      const options = {
+        cognitivePolicy,
+        advisorBindings,
+        subagentToolNames: ['spawn_subagent', 'spawn_subagents'],
+        currentDepth: 1,
+        maxDepth: 3,
+        subagentRole: 'leader' as const,
+      };
+      const explicit = await withoutSystem2(() => createAdapter().buildToolSet(permissions, options));
+      expect(Object.keys(explicit).sort()).toEqual(['ask_advisor_permitted', 'spawn_subagent']);
+      expect(explicit.ask_advisor_permitted.execute).toBeUndefined();
+      expect(explicit.spawn_subagent.execute).toBeUndefined();
+      const legacy = await withoutSystem2(() => createAdapter().buildToolSet(permissions, { ...options, cognitivePolicy: null }));
+      expect(legacy).toEqual({});
+      const privateTask = await withoutSystem2(() =>
+        createAdapter({ allowedTools: async () => new Set(['read_curation_sources']) }).buildToolSet(permissions, options),
+      );
+      expect(privateTask).toEqual({});
+    });
+
     for (const mode of [AgentCapabilityMode.DIRECT, AgentCapabilityMode.DISCOVERY])
       it(`intersects curation capabilities across ${mode} delivery without MCP/skills/background escape`, async () => {
         const allowed = new Set(['read_curation_sources', 'publish_reassessment_decision', 'send_task']);

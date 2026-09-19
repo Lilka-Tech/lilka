@@ -54,20 +54,22 @@ export class DecisionCandidateBuilderService {
   }
 
   buildToolRoutingSpace(state: RuntimeStateSnapshot): DecisionSpace {
-    const toolOptions = state.availableTools.map((tool) => ({
-      id: `tool:${tool.name}`,
-      label: tool.name,
-      kind: 'tool',
-      metadata: {
-        toolName: tool.name,
-        description: tool.description,
-        ...(state.constraints?.allowSystem2 === false && state.toolArgumentSchemas?.[tool.name]
-          ? {
-              openArgumentNames: this.argumentClassification.openRequiredParameters(state.toolArgumentSchemas[tool.name]),
-            }
-          : {}),
-      },
-    }));
+    const toolOptions = state.availableTools
+      .filter((tool) => tool.selectionPath !== 'delegation')
+      .map((tool) => ({
+        id: `tool:${tool.name}`,
+        label: tool.name,
+        kind: 'tool',
+        metadata: {
+          toolName: tool.name,
+          description: tool.description,
+          ...(state.constraints?.allowSystem2 === false && state.toolArgumentSchemas?.[tool.name]
+            ? {
+                openArgumentNames: this.argumentClassification.openRequiredParameters(state.toolArgumentSchemas[tool.name]),
+              }
+            : {}),
+        },
+      }));
 
     const routingOptions = [
       ...(toolOptions.length
@@ -79,7 +81,8 @@ export class DecisionCandidateBuilderService {
             },
           ]
         : []),
-      ...(state.availableAgents?.length && state.availableTools.some((tool) => ['spawn_subagent', 'spawn_team', 'ask_advisor'].includes(tool.name))
+      ...(state.availableAgents?.length &&
+      state.availableTools.some((tool) => tool.selectionPath === 'delegation' || ['spawn_subagent', 'spawn_team', 'ask_advisor'].includes(tool.name))
         ? [
             {
               id: ROUTING_ACTION_DELEGATE,

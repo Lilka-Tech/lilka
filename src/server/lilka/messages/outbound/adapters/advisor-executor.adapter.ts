@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -26,6 +28,7 @@ import type {
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract, type AdvisorReference, type ConsultAdvisorParams } from '../../domain/contracts/advisor-executor.contract';
+import { AiContract, type ChildExecutionOptions } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import type { SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
@@ -34,6 +37,14 @@ import { AgentCapabilityResolverService } from '../../domain/services/agent-capa
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { guideInstructionBlocks, type InstructionBlock, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
+import {
+  assertChildGenerationBoundary,
+  childDeniedEngines,
+  childRuntimeModel,
+  childRuntimeTextStream,
+  prepareChildContext,
+  snapshotChildAgent,
+} from './cognitive-child-stream';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 @Injectable()
@@ -52,11 +63,14 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     private readonly agentRepository: AgentRepository,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly guideResolver?: GuideResolverService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async *consultAdvisorStream(params: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown> {
-    if (params.callerAgent?.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_advisor');
-    assertSystem2Allowed('generative_advisor');
+    if (!params.callerAgent?.cognitivePolicy) {
+      if (params.callerAgent?.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_advisor');
+      assertSystem2Allowed('generative_advisor');
+    }
     const advisorSessionId = randomUUID();
     const { callerAgent, advisorRef, question, context, depth, userSettings } = params;
 
@@ -90,8 +104,14 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       return { text: `Error: ${error}`, advisorId: advisor.id, advisorName: advisor.name, error, errorCode: 'ADVISOR_SELF_CONSULT' };
     }
 
-    // Guard: the advisor must run on a Lilka model (ACP agents have no model selector).
-    const model = this.resolveAdvisorModel(advisor);
+    const sharedRuntime = Boolean(callerAgent.cognitivePolicy || advisor.cognitivePolicy || advisor.executionStrategy === 'system_1_only');
+    const denied = childDeniedEngines(callerAgent, params.executionContext?.ancestorDeniedEngines);
+    if (sharedRuntime) {
+      advisor = snapshotChildAgent(advisor, denied);
+      assertChildGenerationBoundary(callerAgent, advisor);
+    }
+    // External-loop advisors remain explicit unsupported at this child execution boundary.
+    const model = sharedRuntime ? childRuntimeModel(advisor) : this.resolveAdvisorModel(advisor);
     if (!model) {
       const error = `Advisor "${advisor.name}" has no Lilka model configured (ACP-only or unconfigured agents cannot be consulted).`;
       yield { type: 'advisor-error', advisorSessionId, depth, error };
@@ -102,10 +122,31 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     this.logger.info(`Consulting advisor "${advisor.name}" (${advisor.id}) at depth ${depth} on model ${model.name}`);
 
     const prompt = this.buildPrompt(question, context);
-    const result = await this.startStream(advisor, model, prompt, userSettings, params.guideContext, params.abortSignal, params.executionContext);
+    const result = await this.startStream(
+      advisor,
+      model,
+      prompt,
+      userSettings,
+      params.guideContext,
+      params.abortSignal,
+      params.executionContext,
+      sharedRuntime
+        ? {
+            depth,
+            maxDepth: AdvisorExecutorAdapter.MAX_DEPTH,
+            maxToolSteps: AdvisorExecutorAdapter.MAX_TOOL_STEPS,
+            role: 'advisor',
+            parentAgentId: callerAgent.id,
+            childId: advisorSessionId,
+            policySource: 'own',
+            delegation: 'caller',
+            ancestorDeniedEngines: denied,
+          }
+        : undefined,
+    );
     const generation = yield* this.processStream(result, advisorSessionId, depth);
 
-    if (generation.usage && model) {
+    if (generation.usage && model && !advisor.cognitivePolicy) {
       const cost = LanguageModelUsageHelper.calculateCost({
         billingMode: model.provider?.billingMode,
         inputTokens: generation.usage.inputTokens,
@@ -166,6 +207,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     inheritedGuideContext?: ConsultAdvisorParams['guideContext'],
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
+    childExecution?: Omit<ChildExecutionOptions, 'buildTools'>,
   ) {
     const projectId = executionContext ? (executionContext.projectId ?? undefined) : (advisor.scopeProjectId ?? undefined);
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(advisor.id, projectId as UUID | undefined);
@@ -179,6 +221,45 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             tools: resolvedCapabilities.toolPermissions.map((permission) => permission.tool?.name).filter((name): name is string => Boolean(name)),
           })
         : inheritedGuideContext;
+
+    if (childExecution) {
+      const moduleRef = this.moduleRef;
+      if (!moduleRef) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      const runtime = moduleRef.get(AiContract, { strict: false });
+      if (!runtime) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      const context = advisor.cognitivePolicy ? await prepareChildContext(moduleRef, advisor, prompt, executionContext, abortSignal) : undefined;
+      return {
+        fullStream: childRuntimeTextStream(
+          runtime.generateStream({
+            agent: advisor,
+            model,
+            userSettings,
+            parsedPrompt: [{ type: 'text', text: prompt }],
+            history: [],
+            guideContext,
+            memoryContext: context?.memoryContext,
+            knowledgeContext: context?.knowledge.context,
+            userProfileId: executionContext?.userProfileId,
+            projectId,
+            conversationId: executionContext?.conversationId ?? undefined,
+            generationRunId: executionContext?.generationRunId ?? undefined,
+            traceId: executionContext?.traceId,
+            agentId: advisor.id,
+            abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
+            childExecution: {
+              ...childExecution,
+              buildTools: async () =>
+                this.buildAdvisorTools(
+                  advisor,
+                  await this.agentCapabilityResolver.resolve(advisor.id, projectId as UUID | undefined),
+                  abortSignal,
+                  executionContext,
+                ),
+            },
+          }),
+        ),
+      };
+    }
 
     const { streamText, stepCountIs } = await loadAiRuntime();
     const systemInstructions = await this.buildSystemPrompt(advisor);
@@ -246,6 +327,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       return name !== 'rename_current_conversation' || Boolean(conversationId);
     });
     return (await this.toolSetBuilder.buildToolSet(permissions, {
+      cognitivePolicy: advisor.cognitivePolicy,
       toolUseMode: advisor.toolUseMode,
       skillUseMode: advisor.skillUseMode,
       mcpUseMode: advisor.mcpUseMode,
@@ -290,6 +372,8 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       if (chunk.type === 'text-delta') {
         accumulatedText += chunk.text;
         yield { type: 'advisor-text-delta', advisorSessionId, depth, text: chunk.text };
+      } else if (chunk.type === 'tool-error') {
+        yield { type: 'advisor-error', advisorSessionId, depth, error: chunk.error instanceof Error ? chunk.error.message : String(chunk.error) };
       } else if (chunk.type === 'tool-call') {
         yield { type: 'advisor-tool-call', advisorSessionId, depth, toolName: chunk.toolName, args: chunk.input };
       } else if (chunk.type === 'finish') {

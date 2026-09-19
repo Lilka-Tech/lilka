@@ -27,7 +27,19 @@ export class ArgumentClassificationService {
     const record = node as Record<string, unknown>;
     const values =
       this.literalValues(record) ?? this.literalAlternatives(record.oneOf) ?? this.literalAlternatives(record.anyOf) ?? this.boundedIntegers(record);
-    return values ? this.closedValues(name, values) : { name, closed: false };
+    if (values) return this.closedValues(name, values);
+    // A finite subset is closed without materializing exponentially many combinations.
+    // Its dedicated selector and the original JSON schema still validate each selected item.
+    const maxItems = record.maxItems;
+    const finiteArray =
+      record.type === 'array' &&
+      typeof maxItems === 'number' &&
+      Number.isSafeInteger(maxItems) &&
+      maxItems >= 0 &&
+      maxItems <= 100 &&
+      !Array.isArray(record.items) &&
+      this.isClosedParameter(record.items);
+    return { name, closed: finiteArray };
   }
 
   private literalAlternatives(oneOf: unknown): unknown[] | undefined {

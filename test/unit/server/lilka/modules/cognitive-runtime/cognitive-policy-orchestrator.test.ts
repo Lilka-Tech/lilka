@@ -485,3 +485,45 @@ describe('explicit SYSTEM_2 action obeys cross-operation policy', () => {
     expect(h.calls.map((call) => call.id)).toEqual([controller.id]);
   });
 });
+
+describe('CRU-24 workflow decisions occur only when the selected action hands off', () => {
+  const configured = agent({
+    cognitivePolicy: policy({ routes: { ...routes, tool_arguments: { engines: [controller] }, workflow_transition: { engines: [controller] } } }),
+  });
+  const workflowInput = {
+    ...input(),
+    agent: configured,
+    availableTools: [
+      { name: 'read', description: 'Read state' },
+      { name: 'send_task', description: 'Hand off current work' },
+    ],
+    toolArgumentSchemas: {
+      read: { type: 'object', properties: {} },
+      send_task: {
+        type: 'object',
+        properties: { instruction: { const: 'mission' }, targetStepId: { enum: ['next'] } },
+        required: ['instruction', 'targetStepId'],
+      },
+    },
+    workflowTransitions: [{ kind: 'CONTINUE' as const, targetStepId: 'next', label: 'Next' }],
+  };
+  it('does not hand off before the selected ordinary tool executes', async () => {
+    const h = harness();
+    const outcome = await h.coordinator.prepareTurn(workflowInput);
+    expect(outcome.materializedToolRouting?.toolName).toBe('read');
+    expect(outcome.materializedWorkflowTransition).toBeUndefined();
+    expect(h.calls.some((call) => call.request.domain === 'workflow_transition')).toBe(false);
+  });
+  it('selects the workflow destination once after send_task and skips competing argument selection', async () => {
+    const h = harness(async (_id, request) => {
+      const answer = selected(request);
+      if (request.space.questions.some((q) => q.id === 'tool_choice'))
+        answer.selections = [{ questionId: 'tool_choice', candidateId: 'tool:send_task', label: 'send_task' }];
+      return answer;
+    });
+    const outcome = await h.coordinator.prepareTurn(workflowInput);
+    expect(outcome.materializedWorkflowTransition).toMatchObject({ kind: 'CONTINUE', targetStepId: 'next' });
+    expect(h.calls.map((call) => call.request.domain)).toEqual(['tool_routing', 'tool_routing', 'workflow_transition']);
+    expect(outcome.prefilledToolArgs).toBeUndefined();
+  });
+});

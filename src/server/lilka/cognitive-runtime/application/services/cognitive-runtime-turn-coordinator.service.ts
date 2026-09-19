@@ -40,7 +40,7 @@ export type TurnPrepareInput = {
   domains?: DecisionDomain[];
   operationOverride?: { domain: 'knowledge_gate'; operation: 'context_selection' };
   goal?: string;
-  availableTools: Array<{ name: string; description: string }>;
+  availableTools: Array<{ name: string; description: string; selectionPath?: 'delegation' }>;
   toolArgumentSchemas?: Record<string, ToolParametersSchema>;
   availableAgents?: SubagentCandidate[];
   memoryCandidates?: MemoryScopeCandidate[];
@@ -150,6 +150,15 @@ export class CognitiveRuntimeTurnCoordinator {
 
     for (const domain of input.operationOverride ? [input.operationOverride.domain] : this.orchestrator.orderedDomains(input.agent)) {
       if (input.domains && !input.domains.includes(domain)) continue;
+      // Explicit workflow selection happens only at an actual handoff boundary.
+      if (
+        policy &&
+        domain === 'workflow_transition' &&
+        selectedToolName !== 'send_task' &&
+        !(routingAction === ROUTING_ACTION_DONE && enrichedState.availableTools.some((tool) => tool.name === 'send_task'))
+      )
+        continue;
+      if (policy && domain === 'tool_args_closed' && materializedWorkflowTransition && selectedToolName === 'send_task') continue;
       if ((closed || policy) && !this.isClosedDomainApplicable(domain, enrichedState, selectedToolName, routingAction)) continue;
       const outcome = await this.orchestrator.runDomainCycle({
         agent: input.agent,

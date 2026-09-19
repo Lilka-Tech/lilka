@@ -44,7 +44,11 @@ export function mergeToolCallStreamParts(parts: StoredStreamPart[]): StoredStrea
     if (part.type !== 'tool-call' || !part.toolCallId) continue;
     const toolCallId = String(part.toolCallId);
     const existing = bestById.get(toolCallId);
-    if (!existing || toolInputScore(part.input) > toolInputScore((existing as { input?: unknown }).input)) {
+    if (
+      !existing ||
+      part.inputReplaced === true ||
+      (existing.inputReplaced !== true && toolInputScore(part.input) > toolInputScore((existing as { input?: unknown }).input))
+    ) {
       bestById.set(toolCallId, part);
     }
   }

@@ -222,3 +222,21 @@ describe('DecisionCandidateBuilderService', () => {
     ]);
   });
 });
+
+test('closed composite delegation is offered exclusively through DELEGATE, not generic tool choice', () => {
+  const space = new DecisionCandidateBuilderService().buildToolRoutingSpace({
+    ...baseState(),
+    availableTools: [{ name: 'cognitive_delegate', description: 'Execute selected advisors', selectionPath: 'delegation' }],
+    availableAgents: [{ agentId: 'child' as never, name: 'Child' }],
+  });
+  expect(space.questions.find((q) => q.id === 'routing_action')?.options.map((o) => o.id)).toContain('DELEGATE');
+  expect(space.questions.find((q) => q.id === 'tool_choice')).toBeUndefined();
+});
+
+test('a legacy custom tool named cognitive_delegate remains a normal tool when no dedicated selection path is offered', () => {
+  const space = new DecisionCandidateBuilderService().buildToolRoutingSpace({
+    ...baseState(),
+    availableTools: [{ name: 'cognitive_delegate', description: 'Existing custom tool' }],
+  });
+  expect(space.questions.find((question) => question.id === 'tool_choice')?.options.map((option) => option.id)).toEqual(['tool:cognitive_delegate']);
+});

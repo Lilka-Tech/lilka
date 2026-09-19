@@ -1,6 +1,7 @@
 import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
+import type { CognitiveOperationChunk } from './cognitive-operation-event';
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
@@ -201,6 +202,7 @@ export type StoredStreamPart = {
 };
 
 export type AssistantDomainStreamChunk =
+  | CognitiveOperationChunk
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
   | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; inputReplaced?: boolean; acpKind?: string | null }

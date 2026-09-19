@@ -90,6 +90,7 @@ describe('CRU-03/07/13/14/26 configured model routes', () => {
       ['coding', 'requested', { kind: 'model', id: second }],
       ['coding', 'completed', { kind: 'model', id: second }],
     ]);
+    expect(events.map((event) => event.engineName)).toEqual([second, second]);
     expect(JSON.stringify(events)).not.toContain('secret');
   });
   it('does not substitute the loop model for a disabled operation', async () => {

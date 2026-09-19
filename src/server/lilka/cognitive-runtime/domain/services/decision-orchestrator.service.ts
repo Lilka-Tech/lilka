@@ -128,7 +128,9 @@ export class DecisionOrchestratorService {
   }
 
   orderedDomains(agent: AgentEntity): DecisionDomain[] {
-    const order: DecisionDomain[] = ['knowledge_gate', 'memory_routing', 'workflow_transition', 'tool_routing', 'tool_args_closed', 'subagent_routing'];
+    const order: DecisionDomain[] = agent.cognitivePolicy
+      ? ['knowledge_gate', 'memory_routing', 'tool_routing', 'workflow_transition', 'tool_args_closed', 'subagent_routing']
+      : ['knowledge_gate', 'memory_routing', 'workflow_transition', 'tool_routing', 'tool_args_closed', 'subagent_routing'];
     return order.filter((domain) => this.isDomainEnabled(agent, domain) && DECISION_DOMAINS.includes(domain));
   }
 
