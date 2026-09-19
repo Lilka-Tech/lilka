@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { LanguageModelV2, LanguageModelV3, LanguageModelV3CallOptions, LanguageModelV3StreamPart } from '@ai-sdk/provider';
-import { stepCountIs, streamText, tool } from 'ai';
+import { stepCountIs, streamText, type ToolSet, tool } from 'ai';
 import { z } from 'zod';
 import { createCognitiveExecutionModel, type ExecutionDecision } from '@/server/lilka/messages/outbound/adapters/cognitive-execution-model';
 
@@ -650,5 +650,68 @@ describe('System 1 First execution model', () => {
     expect(executed).toEqual([]);
     expect(chunks.filter((chunk) => chunk.type === 'error')).toHaveLength(1);
     expect(chunks.filter((chunk) => chunk.type === 'tool-call')).toEqual([]);
+  });
+  it('CRP-09/24: refreshed permissions remove revoked tools from the fallback model request', async () => {
+    let providerRequest: LanguageModelV3CallOptions | undefined;
+    const tools: ToolSet = {
+      revoked: tool({
+        inputSchema: z.object({ enabled: z.boolean() }),
+        execute: async () => 'must not execute',
+      }),
+    };
+    const model = await createCognitiveExecutionModel({
+      model: fakeModel((params) => {
+        providerRequest = params;
+        return textParts('safe fallback');
+      }),
+      tools,
+      decide: async () => {
+        delete tools.revoked;
+        return { kind: 'system2' };
+      },
+    });
+    const result = streamText({
+      model,
+      tools,
+      prompt: 'Perform the permitted task',
+    });
+    const chunks = await drain(result);
+    expect(providerRequest?.tools).toEqual([]);
+    expect(chunks.filter((chunk) => chunk.type === 'tool-result')).toEqual([]);
+    expect(await result.text).toBe('safe fallback');
+  });
+
+  it('CRP-09/24: fallback advertises the current schema after capabilities change during inference', async () => {
+    let providerRequest: LanguageModelV3CallOptions | undefined;
+    const tools: ToolSet = {
+      current: tool({
+        inputSchema: z.object({ enabled: z.boolean() }),
+        execute: async () => 'result',
+      }),
+    };
+    const model = await createCognitiveExecutionModel({
+      model: fakeModel((params) => {
+        providerRequest = params;
+        return textParts('safe fallback');
+      }),
+      tools,
+      decide: async () => {
+        tools.current = tool({
+          inputSchema: z.object({ enabled: z.literal(false) }),
+          execute: async () => 'result',
+        });
+        return { kind: 'system2' };
+      },
+    });
+    const result = streamText({
+      model,
+      tools,
+      prompt: 'Perform the permitted task',
+    });
+    await drain(result);
+    expect(providerRequest?.tools?.[0]).toMatchObject({
+      inputSchema: { properties: { enabled: { const: false } } },
+    });
+    expect(await result.text).toBe('safe fallback');
   });
 });

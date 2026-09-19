@@ -169,3 +169,60 @@ T3 depende T1/T2; T4 depende T3; T5 depende T4. Todas arestas correspondem ao di
 ## Test Co-location Validation
 
 T1 a T5 incluem testes no mesmo commit da implementação. Todos usam unit/integration fixtures offline.
+
+## Follow-up execution plan
+
+```text
+T6 -> T9
+T7 -> T8 -> T9
+```
+
+### T6: Resolve global quality and suite failures
+
+**What**: Reproduce and repair pending formatter/lint/runtime-policy/architecture checks and global test regressions, preserving existing changes.
+**Where**: `src/infrastructure/repo/`, affected source/tests
+**Depends on**: None
+**Requirement**: CRP-23, CRP-27
+**Done when**:
+- [ ] Global checks and affected regression tests pass without weakening assertions.
+- [ ] Regression evidence and task gate are recorded before atomic commit.
+**Tests**: unit/integration
+**Gate**: build
+
+### T7: Realistic local Jev protocol and runtime harness
+
+**What**: Add reusable HTTP Jev stub plus real-adapter integration and persisted-runtime e2e/smoke coverage for all strategies and failure boundaries.
+**Where**: `test/fixtures/`, `test/integration/`, `test/e2e/`
+**Depends on**: None
+**Requirement**: CRP-24, CRP-25, CRP-27
+**Done when**:
+- [x] Actual HTTP protocol, state, choices/effects, errors, timeout and abort assertions pass offline.
+- [x] Unit/integration/e2e/smoke commands are reproducible and avoid production data/tokens.
+**Tests**: unit/integration/e2e
+**Gate**: full
+
+**Gate / adequacy:** 120 unit/integration/e2e tests in 9 suites passed (423 assertions), plus the three-strategy smoke on the same stored Agent. Real HTTP requests, current candidates, typed values, actual file effects and SQLite message lifecycle are asserted. Four memory-policy regressions and two compaction-choice cases supplement the protocol coverage. `jev-report.md` and `regressions.md` trace CRP-24/25/27 to assertions; all testing remains offline. Formatter and typecheck pass. No test is skipped or weakened for this task.
+
+### T8: Cursor and Kiro flow and visual validation
+
+**What**: Delegate actual Cursor/Kiro reviews, exercise an isolated live app, inspect screens/layouts, fix regressions and record coverage/screenshots.
+**Where**: `test/e2e/`, `output/playwright/`, `.specs/features/cognitive-runtime/regressions.md`
+**Depends on**: T7
+**Requirement**: CRP-26, CRP-27
+**Done when**:
+- [ ] Both tools have evidence-backed reviews and screen/flow coverage is explicit.
+- [ ] Discovered UI/runtime regressions are recorded and fixed with verification.
+**Tests**: browser/e2e
+**Gate**: full
+
+### T9: Final global gate and independent verification
+
+**What**: Run final global checks and complete suites after fixes; fresh verifier checks assertions and isolated mutations; reconcile spec/report.
+**Where**: `.specs/features/cognitive-runtime/validation.md`
+**Depends on**: T6, T8
+**Requirement**: CRP-23, CRP-24, CRP-25, CRP-26, CRP-27
+**Done when**:
+- [ ] Final global gate and all in-scope suites pass with complete counts and explicit external limits.
+- [ ] Regressions/spec/tasks/validation reflect the final implementation.
+**Tests**: all in-scope (benchmark excluded by explicit instruction)
+**Gate**: build

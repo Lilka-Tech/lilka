@@ -183,7 +183,13 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       if (decision.kind === 'done' && allowCompletion && params.toolChoice?.type !== 'tool' && params.toolChoice?.type !== 'required') return synthetic();
 
       const generate = async (params: LanguageModelV3CallOptions, decision: ExecutionDecision, canContinue: boolean): Promise<LanguageModelV3StreamResult> => {
-        const constrained = constrain(params, decision);
+        const permitted = effectiveParams(params);
+        const currentTools = await Promise.all(
+          (permitted.tools ?? []).map(async (tool) =>
+            tool.type === 'function' ? { ...tool, inputSchema: await asSchema(tools[tool.name].inputSchema).jsonSchema } : tool,
+          ),
+        );
+        const constrained = constrain({ ...permitted, tools: currentTools }, decision);
         let providerParams = constrained.params;
         if (decision.kind === 'system2' && decision.guidance) {
           const [first, ...rest] = providerParams.prompt;

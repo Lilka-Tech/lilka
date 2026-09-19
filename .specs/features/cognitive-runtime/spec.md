@@ -1,6 +1,6 @@
 # Cognitive Runtime — execution strategies
 
-**Status:** Complete — independently verified PASS. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
+**Status:** Pivot verified; global hardening extension implementing. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
 **Skill:** `.cursor/skills/tlc-spec-driven/SKILL.md`.
 
 ## Problem Statement
@@ -163,3 +163,20 @@ Open: smoke test de integração com Jev real (credentials, latência, confidenc
 ## Final verification
 
 Completed: 446 offline tests in 39 suites, typecheck and focused lint passed. Independent verification covered all 22 ACs, reran 154 tests and killed 3/3 behavioral mutants in an isolated worktree. Global lint remains at 46 pre-existing errors; the formatter exception and baseline evidence are in `validation.md`. No external token, live Jev call or benchmark was used.
+
+## Follow-up: global checks and realistic offline validation
+
+Requested 2026-09-19. The user now authorizes correction of all pending repository checks/tests, realistic unit/integration/e2e/smoke coverage with a local Jev stub, and delegated Cursor/Kiro review of flows/screens/layouts. This supersedes the earlier exception that left global lint debt untouched. Existing unrelated implementation changes must be preserved. No benchmark or live Jev token is required.
+
+### P6: Global hardening
+
+**User Story:** Como operador, preciso de evidência integrada e visual para confiar nas estratégias e nos fluxos existentes.
+
+**Acceptance Criteria**:
+1. WHEN the global quality gate runs THEN runtime policy, generation, formatter/lint, typecheck and repository architecture checks SHALL complete without unresolved failures. (CRP-23)
+2. WHEN the real Jev adapter talks to a local HTTP stub THEN it SHALL exercise the actual request/response protocol, typed selections, conditional fan-out, failure, timeout and cancellation without external credentials. (CRP-24)
+3. WHEN unit, integration, e2e and smoke suites exercise the three strategies THEN persisted config and real runtime effects SHALL match the selected strategy with a local generative backend and Jev stub. (CRP-25)
+4. WHEN delegated reviewers use Cursor and Kiro THEN they SHALL validate declared product-flow coverage, including screens/layouts, and preserve reproducible evidence; unavailable flows SHALL be explicit. (CRP-26)
+5. WHEN a regression is found THEN the work SHALL record reproduction, impact, fix/status and verification in `regressions.md`, and fix authorized regressions before the final global check. (CRP-27)
+
+Decided: existing 46 lint errors are now in scope. Local test databases/stubs and installed authenticated Cursor/Kiro sessions may be used. Hypothesis: existing offline test infrastructure can cover all gates; verify before replacing it. Open: exact global failures and visual coverage, determined from live execution. Rejected: weakening/skipping tests to obtain green checks, dependence on live Jev tokens, and benchmark work.

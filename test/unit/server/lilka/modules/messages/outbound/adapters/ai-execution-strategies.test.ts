@@ -25,9 +25,13 @@ function fixture(
     copilot?: boolean;
     delegateTool?: string;
     blockRefresh?: boolean;
+    memoryDisabled?: boolean;
+    revokeMemory?: boolean;
   } = {},
 ) {
   const actions: string[] = [];
+  const memoryScopes: string[][] = [];
+  let injectMemoryContext = !options.memoryDisabled;
   let executed = false;
   let providerCalls = 0;
   let providerRequests = 0;
@@ -69,6 +73,8 @@ function fixture(
           adapter: {
             supportsSpeculativeFanOut: () => true,
             decide: async (request: DecisionRequest) => {
+              memoryScopes.push((request.state.memoryCandidates ?? []).map((item) => item.scope));
+              if (options.revokeMemory) injectMemoryContext = false;
               if (options.failDecision) throw new Error('fake unavailable');
               if (options.revoke) revoked = true;
               if (options.changeSchema) schemaChanged = true;
@@ -199,7 +205,7 @@ function fixture(
         yield { type: 'text-delta', id: 'copilot', text: 'finished' };
       },
     } as never,
-    undefined,
+    { get: () => ({ findById: async () => ({ name: 'Project', injectMemoryContext }) }) } as never,
     undefined,
     undefined,
     undefined,
@@ -208,11 +214,13 @@ function fixture(
   const snapshots: any[] = [];
   return {
     actions,
+    memoryScopes,
     snapshots,
     refreshStarted,
     run: async (abortSignal?: AbortSignal) => {
       const stream = adapter.generateStream({
         abortSignal,
+        projectId: options.memoryDisabled || options.revokeMemory ? 'project' : undefined,
         agent: {
           id: 'a',
           name: 'Agent',
@@ -349,4 +357,20 @@ test('cancel interrupts the initial capability refresh before any backend or too
     'cancel pending refresh',
   );
   expect(f.actions).toEqual([]);
+});
+
+for (const strategy of [ExecutionStrategy.SYSTEM_1_FIRST, ExecutionStrategy.SYSTEM_2_FIRST]) {
+  test(`${strategy} omits project memory when injection is disabled`, async () => {
+    const f = fixture(strategy, { memoryDisabled: true });
+    await f.run();
+    expect(f.memoryScopes.length).toBeGreaterThan(0);
+    expect(f.memoryScopes.every((scopes) => scopes.length === 0)).toBe(true);
+  });
+}
+test('System 1 rejects an action if the project disables memory during inference', async () => {
+  const f = fixture(ExecutionStrategy.SYSTEM_1_FIRST, { revokeMemory: true });
+  const output = await f.run();
+  expect(f.memoryScopes[0]).toEqual(['PROJECT']);
+  expect(output.executed).toBe(false);
+  expect(output.result.text).toBe('finished');
 });

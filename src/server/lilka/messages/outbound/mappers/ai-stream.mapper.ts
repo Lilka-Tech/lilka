@@ -48,6 +48,8 @@ export type BuildStreamResultInput = {
   contextWindow?: number | null;
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
   activeTools?: string[];
+  /** A coprocessor choice governs the first SDK step; caller constraints remain persistent. */
+  initialToolChoiceOnly?: boolean;
   onProviderRequest?: () => Promise<void> | void;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
@@ -139,6 +141,12 @@ export class AiStreamMapper {
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
       ...(preparedInput.activeTools?.length ? { activeTools: preparedInput.activeTools } : {}),
+      ...(preparedInput.initialToolChoiceOnly
+        ? {
+            prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+              stepNumber > 0 ? { toolChoice: 'auto' as const, activeTools: Object.keys(preparedInput.tools) } : undefined,
+          }
+        : {}),
     });
   }
 
@@ -331,6 +339,11 @@ export class AiStreamMapper {
 
       currentMessages = await this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps);
       currentSystemPrompt = buildInput.systemPrompt;
+      // Compaction starts another SDK stream, but the initial cognitive choice
+      // has already been consumed by this generation. Caller constraints persist.
+      if (currentInput.initialToolChoiceOnly) {
+        currentInput = { ...currentInput, initialToolChoiceOnly: false, toolChoice: 'auto', activeTools: Object.keys(currentInput.tools) };
+      }
     }
   }
 

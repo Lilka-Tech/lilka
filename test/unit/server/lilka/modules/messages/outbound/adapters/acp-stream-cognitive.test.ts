@@ -119,7 +119,7 @@ function createToolRegistry() {
   return { get: () => undefined, getAll: () => ({}), register: () => undefined, unregister: () => undefined, values: () => [] } as any;
 }
 
-function createAcpStreamAdapter(overrides: { processManager?: any; cognitiveCoordinator?: any } = {}) {
+function createAcpStreamAdapter(overrides: { processManager?: any; cognitiveCoordinator?: any; moduleRef?: any } = {}) {
   return new AcpStreamAdapter(
     overrides.processManager ?? ({} as any),
     createFileValidator(),
@@ -129,7 +129,7 @@ function createAcpStreamAdapter(overrides: { processManager?: any; cognitiveCoor
     new AcpUserPromptCoordinator(),
     new StreamIdlePauseTracker(),
     createPinoLoggerMock() as any,
-    undefined,
+    overrides.moduleRef,
     undefined,
     undefined,
     undefined,
@@ -331,4 +331,30 @@ describe('ACP execution strategy compatibility (CRP-01/19)', () => {
     expect(events).toEqual([]);
     expect(result.finishReason).toBe('stop');
   });
+});
+
+it('ACP does not advertise project memory when injection is disabled', async () => {
+  const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondWithToolCallThenOk('read_file')]);
+  const candidates: unknown[] = [];
+  const adapter = createAcpStreamAdapter({
+    processManager: createProcessManager(process),
+    moduleRef: { get: () => ({ findById: async () => ({ name: 'Project', injectMemoryContext: false }) }) },
+    cognitiveCoordinator: {
+      shouldParticipate: () => true,
+      prepareTurn: async (input: any) => {
+        candidates.push(input.memoryCandidates);
+        return { shadowRecords: [] };
+      },
+      finalizeShadow: async () => {},
+    },
+  });
+  await drain(
+    adapter.generateStream({
+      agent: createAgent({ decisionMode: DecisionMode.SHADOW, decisionModelId: 'fake' }),
+      history: [],
+      userPrompt: 'inspect',
+      projectId: 'project',
+    }),
+  );
+  expect(candidates).toEqual([[]]);
 });

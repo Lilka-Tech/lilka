@@ -1,0 +1,20 @@
+# Offline cognitive runtime checks
+
+The fixture runs the real `JevDecisionModelAdapter` against `POST /v1/systemone` on a loopback HTTP server. It checks the serialized state, candidate questions, conditional branches, answers, probabilities and synthetic Authorization header. The transport redirect changes only Jev's destination; native `fetch` still performs the HTTP request and enforces aborts. No production API key or benchmark is used.
+
+The same server implements streaming `POST /v1/chat/completions`. Persisted scenarios use Lilka's real LM Studio provider adapter, AI SDK loop, cognitive coordinator, decision registry, `GenerateConversationStreamUseCase`, Agent create/query/update use cases, and SQLite repositories. Only the available test tool is injected: `record_status` validates typed arguments and writes a real JSON file in a temporary workspace. SQLite is in memory; workspace files and servers are removed on teardown.
+
+Run each command from the repository root:
+
+```sh
+bun run test:bounded -- bun test test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-execution-model.test.ts test/unit/server/lilka/modules/messages/outbound/mappers/ai-stream-cognitive-choice.test.ts
+bun run test:bounded -- bun test test/integration/server/lilka/cognitive-runtime/jev-http.integration.test.ts
+bun run test:bounded -- bun test test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts
+bun run test:bounded -- bun test/e2e/lilka/cognitive-runtime/smoke.ts
+```
+
+The smoke changes the strategy of the same persisted Agent, reads it back, executes each strategy and checks exactly one tool effect. Expected generative requests: System 2 Only = 2, System 1 First with closed inputs = 0, System 2 First = 2. Open content in System 1 First requires one generative request, then control returns to System 1.
+
+`startJevHttpStub(options)` returns the loopback URL, recorded Jev/model requests, captured authorization headers, mutable options and `stop()`. Options support a per-question choice function, confidence, delay, HTTP status, malformed response and an arrival callback. `installLocalJevTransport(stub)` returns a restore function and rejects unexpected non-loopback `fetch` requests. This process-scoped transport must be restored after each suite; use isolated processes when running other suites that replace global fetch.
+
+These checks prove wire integration and runtime behavior against a deterministic local server. Real Jev model quality, latency and service compatibility still require future validation with the actual service.

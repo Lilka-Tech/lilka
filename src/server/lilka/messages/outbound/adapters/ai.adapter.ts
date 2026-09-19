@@ -353,6 +353,7 @@ export class AiAdapter implements AiContract {
                 toolPermissionCount: resolvedCapabilities.toolPermissions.length,
                 toolPermissions: resolvedCapabilities.toolPermissions,
                 memoryContext: params.memoryContext,
+                injectMemory: activeProject?.injectMemoryContext,
                 abortSignal: params.abortSignal,
               })
             : null;
@@ -382,6 +383,7 @@ export class AiAdapter implements AiContract {
           providerKind: model.provider?.name ?? null,
           toolChoice: effectiveToolChoice,
           activeTools: effectiveActiveTools,
+          initialToolChoiceOnly: Boolean(forcedToolName),
           hasPriorExecutionResult: Boolean(
             previousStrategyState &&
               (previousStrategyState.accumulatedText.trim() || previousStrategyState.streamParts.some((part) => part.type === 'tool-result')),
@@ -571,9 +573,9 @@ export class AiAdapter implements AiContract {
         yield activity;
         continue;
       }
-      if (chunk.type === 'tool-result' && chunk.preliminary && sdkSubagentTools.has(chunk.toolName)) {
-        if (chunk.output && typeof chunk.output === 'object' && 'subagentEvent' in chunk.output) {
-          const event = chunk.output.subagentEvent as MessageStreamChunk;
+      if (this.isSdkSubagentResult(chunk, sdkSubagentTools)) {
+        const event = this.readSdkSubagentEvent(chunk.output);
+        if (event) {
           state.streamParts.push({ ...event, occurredAt: new Date().toISOString() });
           await onStreamPart?.(event);
           yield event;
@@ -587,13 +589,7 @@ export class AiAdapter implements AiContract {
       }
       this.aiStreamMapper.captureChunk(chunk, state);
 
-      if (
-        chunk.type === 'tool-call' &&
-        !('invalid' in chunk && chunk.invalid) &&
-        model.provider?.name !== 'github-copilot-account' &&
-        isStreamInterceptedToolName(chunk.toolName) &&
-        !sdkSubagentTools.has(chunk.toolName)
-      ) {
+      if (this.shouldInterceptSubagentCall(chunk, model, sdkSubagentTools)) {
         const subagentResult = yield* this.handleSubagentToolCall(
           chunk.toolName,
           chunk.input,
@@ -616,6 +612,29 @@ export class AiAdapter implements AiContract {
       await onStreamPart?.(normalized);
       yield normalized;
     }
+  }
+
+  private isSdkSubagentResult(chunk: TextStreamPart<ToolSet>, sdkTools: Set<string>): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-result' }> {
+    return chunk.type === 'tool-result' && Boolean(chunk.preliminary) && sdkTools.has(chunk.toolName);
+  }
+
+  private readSdkSubagentEvent(output: unknown): MessageStreamChunk | undefined {
+    if (!output || typeof output !== 'object' || !('subagentEvent' in output)) return undefined;
+    return output.subagentEvent as MessageStreamChunk;
+  }
+
+  private shouldInterceptSubagentCall(
+    chunk: TextStreamPart<ToolSet>,
+    model: ModelEntity,
+    sdkTools: Set<string>,
+  ): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-call' }> {
+    return (
+      chunk.type === 'tool-call' &&
+      !chunk.invalid &&
+      model.provider?.name !== 'github-copilot-account' &&
+      isStreamInterceptedToolName(chunk.toolName) &&
+      !sdkTools.has(chunk.toolName)
+    );
   }
 
   /** Builds the tool-name -> advisor binding from the agent's granted advisor permissions. */
@@ -726,6 +745,7 @@ export class AiAdapter implements AiContract {
       preflightPrompt?: string;
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      initialToolChoiceOnly?: boolean;
       onProviderRequest?: () => Promise<void> | void;
       taskId?: string;
       stepId?: string | null;
@@ -777,6 +797,7 @@ export class AiAdapter implements AiContract {
       contextWindow: options?.contextWindow,
       toolChoice: options?.toolChoice,
       activeTools: options?.activeTools,
+      initialToolChoiceOnly: options?.initialToolChoiceOnly,
       onProviderRequest: options?.decideExecution ? undefined : options?.onProviderRequest,
       recoverFromContextBudget: options?.useCompaction
         ? (error: AiContextBudgetExceededError) =>
@@ -1331,12 +1352,12 @@ export class AiAdapter implements AiContract {
     }
   }
 
-  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
+  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null; injectMemoryContext?: boolean | null } | null> {
     if (!projectId || !this.moduleRef) return null;
     try {
       const projects = this.moduleRef.get(ProjectRepository, { strict: false });
       const project = await projects.findById(projectId);
-      return project ? { name: project.name, description: project.description } : null;
+      return project ? { name: project.name, description: project.description, injectMemoryContext: project.injectMemoryContext } : null;
     } catch {
       return null;
     }
@@ -1496,7 +1517,7 @@ export class AiAdapter implements AiContract {
     if (!coordinator) return { kind: 'system2' };
     const permittedTools = (step.params.tools ?? []).filter((tool) => tool.type === 'function');
     const refreshCapabilities: NonNullable<TurnPrepareInput['refreshCapabilities']> = async () => {
-      const capabilities = await input.refreshTools();
+      const [capabilities, project] = await Promise.all([input.refreshTools(), this.resolveActiveProject(params.projectId)]);
       const tools = permittedTools.filter((tool) => Boolean(input.tools[tool.name]));
       const advisorIds = new Set(
         Object.entries(this.buildAdvisorBindings(capabilities.toolPermissions))
@@ -1516,7 +1537,12 @@ export class AiAdapter implements AiContract {
           ),
         ),
         availableAgents: resolveSubagentCandidates({ toolPermissions: capabilities.toolPermissions }).filter((agent) => advisorIds.has(agent.agentId)),
-        memoryCandidates: resolveMemoryCandidates({ projectId: params.projectId, memoryContext: params.memoryContext, conversationId: params.conversationId }),
+        memoryCandidates: resolveMemoryCandidates({
+          injectMemory: project?.injectMemoryContext ?? undefined,
+          projectId: params.projectId,
+          memoryContext: params.memoryContext,
+          conversationId: params.conversationId,
+        }),
         toolPermissionCount: capabilities.toolPermissions.length,
       };
     };
@@ -1582,6 +1608,7 @@ export class AiAdapter implements AiContract {
     toolPermissionCount: number;
     toolPermissions: ResolvedAgentCapabilities['toolPermissions'];
     memoryContext?: MemoryContextBundle;
+    injectMemory?: boolean | null;
     abortSignal?: AbortSignal;
   }): Promise<TurnPrepareResult | null> | null {
     if (!shouldUseSystem1(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
@@ -1611,6 +1638,7 @@ export class AiAdapter implements AiContract {
       toolArgumentSchemas,
       availableAgents: resolveSubagentCandidates({ toolPermissions: input.toolPermissions }),
       memoryCandidates: resolveMemoryCandidates({
+        injectMemory: input.injectMemory ?? undefined,
         projectId: input.projectId,
         memoryContext: input.memoryContext,
         conversationId: input.conversationId,
