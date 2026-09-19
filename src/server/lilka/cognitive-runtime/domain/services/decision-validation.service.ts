@@ -7,10 +7,15 @@ import {
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   type DecisionDomain,
   type DecisionResult,
+  type DecisionSelection,
   type DecisionSpace,
+  MEMORY_ACTION_IGNORE,
   ROUTING_ACTION_INVOKE_TOOL,
+  ROUTING_ACTION_SYSTEM_2,
   type RoutingAction,
   type RuntimeStateSnapshot,
+  SUBAGENT_STRATEGY_PARALLEL,
+  WORKFLOW_TRANSITION_CONTINUE,
 } from '../types/decision.types';
 import { ArgumentClassificationService } from './argument-classification.service';
 
@@ -20,6 +25,7 @@ export type DecisionValidationOutcome = {
   reason?: string;
   routingAction?: RoutingAction;
   selectedToolName?: string;
+  result?: DecisionResult;
 };
 
 export type RevalidateContext = {
@@ -38,21 +44,143 @@ export class DecisionValidationService {
       return { valid: false, stale: true, reason: 'candidate_set_version_mismatch' };
     }
 
+    if (result.domain !== space.domain || !Array.isArray(result.selections)) {
+      return { valid: false, stale: false, reason: 'decision_domain_mismatch' };
+    }
+    const selected = new Map<string, DecisionSelection>();
     for (const selection of result.selections) {
       const question = space.questions.find((item) => item.id === selection.questionId);
-      if (!question) {
-        return { valid: false, stale: true, reason: 'unknown_question' };
-      }
-      if (!question.options.some((option) => option.id === selection.candidateId)) {
-        return { valid: false, stale: true, reason: 'candidate_not_in_space' };
-      }
+      if (!question) return { valid: false, stale: true, reason: 'unknown_question' };
+      if (selected.has(selection.questionId)) return { valid: false, stale: false, reason: 'duplicate_question_selection' };
+      selected.set(selection.questionId, selection);
     }
 
+    const selections: DecisionSelection[] = [];
+    for (const question of space.questions) {
+      if (question.parentQuestionId && space.questions.some((item) => item.id === question.parentQuestionId)) {
+        if (!selections.some((item) => item.questionId === question.parentQuestionId && item.candidateId === question.parentOptionId)) continue;
+      }
+      const selection = selected.get(question.id);
+      if (!selection) continue;
+      const option = question.options.find((item) => item.id === selection.candidateId);
+      if (!option) return { valid: false, stale: true, reason: 'candidate_not_in_space' };
+      selections.push({ ...selection, label: option.label });
+    }
+    const normalized = this.fromSelections(space, { ...result, selections });
+    if (!normalized) return { valid: false, stale: false, reason: 'decision_payload_mismatch' };
     if (space.domain === DECISION_DOMAIN_TOOL_ROUTING) {
-      return this.validateToolRouting(space, result);
+      return { ...this.validateToolRouting(space, normalized), result: normalized };
     }
+    return { valid: selections.length > 0, stale: false, result: normalized };
+  }
 
-    return { valid: result.selections.length > 0, stale: false };
+  /** Decisions carry IDs; only the runtime-owned candidates give those IDs executable meaning. */
+  private fromSelections(space: DecisionSpace, result: DecisionResult): DecisionResult | null {
+    const choice = (id: string) => result.selections.find((item) => item.questionId === id);
+    const option = (id: string) => space.questions.find((item) => item.id === id)?.options.find((item) => item.id === choice(id)?.candidateId);
+    const normalized: DecisionResult = {
+      ...result,
+      routingAction: undefined,
+      selectedToolName: undefined,
+      closedArgs: undefined,
+      subagentPlan: undefined,
+      memoryAction: undefined,
+      selectedChunkIds: undefined,
+      workflowTransition: undefined,
+    };
+    switch (space.domain) {
+      case DECISION_DOMAIN_TOOL_ROUTING: {
+        normalized.routingAction = choice('routing_action')?.candidateId as DecisionResult['routingAction'];
+        if (normalized.routingAction === ROUTING_ACTION_INVOKE_TOOL) {
+          const tool = option('tool_choice');
+          normalized.selectedToolName = tool ? String(tool.metadata?.toolName ?? tool.id.replace(/^tool:/, '')) : undefined;
+        }
+        break;
+      }
+      case DECISION_DOMAIN_TOOL_ARGS_CLOSED: {
+        normalized.closedArgs = {};
+        for (const selection of result.selections) {
+          if (!selection.questionId.startsWith('arg:') || selection.candidateId === ROUTING_ACTION_SYSTEM_2) continue;
+          const candidate = option(selection.questionId);
+          if (!candidate) return null;
+          normalized.closedArgs[selection.questionId.slice(4)] =
+            candidate.metadata && 'value' in candidate.metadata ? candidate.metadata.value : candidate.id.replace(/^value:/, '');
+        }
+        break;
+      }
+      case DECISION_DOMAIN_SUBAGENT_ROUTING: {
+        const strategy = choice('subagent_strategy')?.candidateId;
+        const countOption = option('subagent_count');
+        const count = countOption ? Number(countOption.metadata?.count ?? countOption.id.replace(/^count:/, '')) : 1;
+        const ids = result.selections
+          .filter((item) => (item.questionId === 'subagent_choice' || item.questionId.startsWith('subagent_choice:')) && item.candidateId.startsWith('agent:'))
+          .map((item) => item.candidateId.slice(6));
+        if (ids.length > 0 && strategy !== ROUTING_ACTION_SYSTEM_2 && countOption?.id !== ROUTING_ACTION_SYSTEM_2) {
+          if (ids.length !== count || new Set(ids).size !== ids.length) return null;
+          normalized.subagentPlan = {
+            agentIds: ids as never,
+            count,
+            strategy: (strategy ?? SUBAGENT_STRATEGY_PARALLEL) as NonNullable<DecisionResult['subagentPlan']>['strategy'],
+          };
+        }
+        break;
+      }
+      case DECISION_DOMAIN_MEMORY_ROUTING: {
+        const action = choice('memory_action')?.candidateId;
+        const scope = choice('memory_scope')?.candidateId;
+        if (action && action !== ROUTING_ACTION_SYSTEM_2 && action !== MEMORY_ACTION_IGNORE && scope?.startsWith('scope:')) {
+          normalized.memoryAction = {
+            action: action as NonNullable<DecisionResult['memoryAction']>['action'],
+            scope: scope.slice(6) as NonNullable<DecisionResult['memoryAction']>['scope'],
+          };
+        }
+        break;
+      }
+      case DECISION_DOMAIN_KNOWLEDGE_GATE:
+        normalized.selectedChunkIds = result.selections
+          .filter((item) => (item.questionId === 'knowledge_gate' || item.questionId.startsWith('knowledge_chunk:')) && item.candidateId.startsWith('chunk:'))
+          .map((item) => item.candidateId.slice(6));
+        break;
+      case DECISION_DOMAIN_WORKFLOW_TRANSITION: {
+        const selected = option('workflow_transition');
+        if (selected && selected.id !== ROUTING_ACTION_SYSTEM_2) {
+          normalized.workflowTransition = {
+            kind: (selected.metadata?.kind ?? (selected.id.startsWith('step:') ? WORKFLOW_TRANSITION_CONTINUE : selected.id)) as NonNullable<
+              DecisionResult['workflowTransition']
+            >['kind'],
+            ...(selected.id.startsWith('step:') ? { targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)) } : {}),
+          };
+        }
+        break;
+      }
+    }
+    for (const key of ['routingAction', 'selectedToolName', 'subagentPlan', 'memoryAction', 'selectedChunkIds', 'workflowTransition'] as const) {
+      if (result[key] !== undefined && !this.sameValue(result[key], normalized[key])) return null;
+    }
+    if (
+      result.closedArgs &&
+      Object.entries(result.closedArgs).some(([key, value]) => {
+        if (!normalized.closedArgs || !(key in normalized.closedArgs)) return true;
+        // Existing adapters can send enum labels; retain the actual candidate JSON value instead.
+        return !this.sameValue(value, normalized.closedArgs[key]) && value !== String(normalized.closedArgs[key]);
+      })
+    )
+      return null;
+    return normalized;
+  }
+
+  private sameValue(left: unknown, right: unknown): boolean {
+    const serialize = (value: unknown) =>
+      JSON.stringify(value, (_key, item) =>
+        item && typeof item === 'object' && !Array.isArray(item)
+          ? Object.fromEntries(
+              Object.keys(item)
+                .sort()
+                .map((key) => [key, item[key]]),
+            )
+          : item,
+      );
+    return serialize(left) === serialize(right);
   }
 
   /**
@@ -74,7 +202,7 @@ export class DecisionValidationService {
       return structural;
     }
 
-    const drift = this.detectLiveStateDrift(domain, result, liveState, context);
+    const drift = this.detectLiveStateDrift(domain, structural.result ?? result, liveState, context);
     if (drift) {
       return drift;
     }
@@ -107,6 +235,8 @@ export class DecisionValidationService {
   }
 
   private driftToolRouting(result: DecisionResult, liveState: RuntimeStateSnapshot): DecisionValidationOutcome | null {
+    if (result.routingAction === 'DONE' && liveState.constraints?.allowCompletion === false)
+      return { valid: false, stale: true, reason: 'completion_not_allowed' };
     if (result.routingAction !== ROUTING_ACTION_INVOKE_TOOL || !result.selectedToolName) {
       return null;
     }
@@ -134,7 +264,7 @@ export class DecisionValidationService {
       if (!param || !param.closed) {
         return { valid: false, stale: true, reason: 'closed_arg_no_longer_closed' };
       }
-      if (param.enumValues && !param.enumValues.includes(String(value))) {
+      if ((param.values ?? param.enumValues) && !(param.values ?? param.enumValues ?? []).some((candidate) => this.sameValue(candidate, value))) {
         return { valid: false, stale: true, reason: 'closed_arg_value_not_in_enum' };
       }
     }
@@ -144,11 +274,14 @@ export class DecisionValidationService {
 
   private driftSubagentRouting(result: DecisionResult, liveState: RuntimeStateSnapshot): DecisionValidationOutcome | null {
     const selection = result.selections.find((item) => item.questionId === 'subagent_choice' && item.candidateId.startsWith('agent:'));
-    const agentId = result.subagentPlan?.agentIds[0] ?? (selection ? selection.candidateId.replace(/^agent:/, '') : undefined);
-    if (!agentId) {
+    const agentIds = result.subagentPlan?.agentIds ?? (selection ? [selection.candidateId.replace(/^agent:/, '')] : []);
+    if (agentIds.length === 0) {
       return null;
     }
-    const allowed = (liveState.availableAgents ?? []).some((agent) => agent.agentId === agentId);
+    const allowed = agentIds.every((id) => (liveState.availableAgents ?? []).some((agent) => agent.agentId === id));
+    if (result.subagentPlan && (result.subagentPlan.count !== agentIds.length || agentIds.length > (liveState.constraints?.maxParallelSubagents ?? 3))) {
+      return { valid: false, stale: true, reason: 'subagent_count_exceeds_constraints' };
+    }
     if (!allowed) {
       return { valid: false, stale: true, reason: 'subagent_no_longer_available' };
     }
@@ -161,7 +294,9 @@ export class DecisionValidationService {
     if (!scope) {
       return null;
     }
-    const allowed = (liveState.memoryCandidates ?? []).some((item) => item.scope === scope && item.authorized);
+    const allowed = (liveState.memoryCandidates ?? []).some(
+      (item) => item.scope === scope && item.authorized && (!result.memoryAction || (item.actions ?? ['SEARCH']).includes(result.memoryAction.action)),
+    );
     if (!allowed) {
       return { valid: false, stale: true, reason: 'memory_scope_no_longer_authorized' };
     }
@@ -170,7 +305,7 @@ export class DecisionValidationService {
 
   private driftKnowledgeGate(result: DecisionResult, liveState: RuntimeStateSnapshot): DecisionValidationOutcome | null {
     const selectedFromSelections = result.selections
-      .filter((item) => item.questionId === 'knowledge_gate' && item.candidateId.startsWith('chunk:'))
+      .filter((item) => (item.questionId === 'knowledge_gate' || item.questionId.startsWith('knowledge_chunk:')) && item.candidateId.startsWith('chunk:'))
       .map((item) => item.candidateId.replace(/^chunk:/, ''));
     const chunkIds = result.selectedChunkIds ?? selectedFromSelections;
     if (chunkIds.length === 0) {
@@ -187,10 +322,10 @@ export class DecisionValidationService {
   private driftWorkflowTransition(result: DecisionResult, liveState: RuntimeStateSnapshot): DecisionValidationOutcome | null {
     const selection = result.selections.find((item) => item.questionId === 'workflow_transition' && item.candidateId.startsWith('step:'));
     const targetStepId = result.workflowTransition?.targetStepId ?? (selection ? selection.candidateId.replace(/^step:/, '') : undefined);
-    if (!targetStepId) {
-      return null;
-    }
-    const allowed = (liveState.workflowTransitions ?? []).some((item) => item.targetStepId === targetStepId);
+    if (!result.workflowTransition && !targetStepId) return null;
+    const allowed = (liveState.workflowTransitions ?? []).some(
+      (item) => item.targetStepId === targetStepId && (!result.workflowTransition || item.kind === result.workflowTransition.kind),
+    );
     if (!allowed) {
       return { valid: false, stale: true, reason: 'workflow_target_no_longer_allowed' };
     }

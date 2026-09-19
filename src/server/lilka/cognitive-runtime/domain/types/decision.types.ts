@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import type { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 
 export const DECISION_DOMAIN_TOOL_ROUTING = 'tool_routing' as const;
@@ -26,11 +26,7 @@ export const ROUTING_ACTION_SYSTEM_2 = 'SYSTEM_2' as const;
 export const ROUTING_ACTION_DONE = 'DONE' as const;
 export const ROUTING_ACTION_DELEGATE = 'DELEGATE' as const;
 
-export type RoutingAction =
-  | typeof ROUTING_ACTION_INVOKE_TOOL
-  | typeof ROUTING_ACTION_SYSTEM_2
-  | typeof ROUTING_ACTION_DONE
-  | typeof ROUTING_ACTION_DELEGATE;
+export type RoutingAction = typeof ROUTING_ACTION_INVOKE_TOOL | typeof ROUTING_ACTION_SYSTEM_2 | typeof ROUTING_ACTION_DONE | typeof ROUTING_ACTION_DELEGATE;
 
 export const MEMORY_ACTION_SEARCH = 'SEARCH' as const;
 export const MEMORY_ACTION_STORE = 'STORE' as const;
@@ -174,6 +170,8 @@ export type SubagentCandidate = {
 export type MemoryScopeCandidate = {
   scope: MemoryScope;
   authorized: boolean;
+  /** Operations the runtime exposes for this scope; omission permits search/selection only. */
+  actions?: MemoryAction[];
 };
 
 export type KnowledgeChunkCandidate = {
@@ -189,6 +187,8 @@ export type WorkflowTransitionCandidate = {
 };
 
 export type RuntimeConstraints = {
+  /** A controller can only finish after the current execution has a useful result. */
+  allowCompletion?: boolean;
   maxSubagentDepth?: number;
   maxParallelSubagents?: number;
   contextWindowBudget?: number;
@@ -249,4 +249,6 @@ export type ClassifiedParameter = {
   name: string;
   closed: boolean;
   enumValues?: string[];
+  /** Original JSON values; labels must never turn booleans or numbers into strings. */
+  values?: unknown[];
 };

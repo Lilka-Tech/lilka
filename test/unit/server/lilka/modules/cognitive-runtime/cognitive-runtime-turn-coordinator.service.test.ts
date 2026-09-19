@@ -185,7 +185,11 @@ describe('CognitiveRuntimeTurnCoordinator', () => {
       decide: async (request) => {
         const result: DecisionResult = {
           domain: request.domain,
-          selections: [{ questionId: 'knowledge_gate', candidateId: 'chunk:chunk-1', label: 'chunk-1' }],
+          selections: request.space.questions.map((question) => ({
+            questionId: question.id,
+            candidateId: question.id === 'knowledge_chunk:chunk-2' ? 'IGNORE' : 'chunk:chunk-1',
+            label: 'chunk-1',
+          })),
           selectedChunkIds: request.domain === DECISION_DOMAIN_KNOWLEDGE_GATE ? ['chunk-1'] : undefined,
           confidence: 0.95,
           backend: DecisionBackendKind.FAKE,

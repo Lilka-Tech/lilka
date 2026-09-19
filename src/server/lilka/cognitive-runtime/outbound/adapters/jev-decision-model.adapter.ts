@@ -58,19 +58,18 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
 
     const body = {
       model: request.externalModelId ?? 'jev-latest',
-      state: {
-        goal: request.state.goal ?? '',
-        availableTools: request.state.availableTools,
-        permissions: request.state.permissions,
-      },
+      state: request.state,
       questions: this.toJevQuestions(request.space.questions),
     };
 
     const controller = new AbortController();
     const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    const abort = () => controller.abort(request.abortSignal?.reason);
+    request.abortSignal?.addEventListener('abort', abort, { once: true });
     if (request.abortSignal?.aborted) {
       clearTimeout(timeout);
+      request.abortSignal?.removeEventListener('abort', abort);
       throw new Error('decision_aborted');
     }
 
@@ -80,13 +79,14 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         response = await fetch(DEFAULT_SYSTEM_ONE_URL, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${apiKey}`,
+            authorization: `Bearer ${apiKey}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(body),
           signal: controller.signal,
         });
       } catch (error) {
+        if (request.abortSignal?.aborted) throw new Error('decision_aborted');
         if (controller.signal.aborted) throw new Error('jev_timeout');
         throw error;
       }
@@ -103,6 +103,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       return this.normalizeResponse(request, payload as JevSystemOneResponse, Date.now() - started);
     } finally {
       clearTimeout(timeout);
+      request.abortSignal?.removeEventListener('abort', abort);
     }
   }
 
@@ -171,16 +172,18 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         probability: answer.probabilities?.[answer.choice],
       });
 
+      const answerConfidence = answer.confidence ?? answer.probabilities?.[answer.choice];
+      confidence = Math.min(confidence ?? 1, answerConfidence ?? 0);
+
       if (question.id === ROUTING_ACTION_QUESTION_ID) {
         routingAction = answer.choice as RoutingAction;
-        confidence = answer.confidence;
       }
       if (question.id === TOOL_CHOICE_QUESTION_ID && routingAction === ROUTING_ACTION_INVOKE_TOOL) {
         selectedToolName = (option?.metadata?.toolName as string | undefined) ?? answer.choice.replace(/^tool:/, '');
       }
       if (question.id.startsWith(CLOSED_ARG_QUESTION_PREFIX) && option?.kind !== 'escalation') {
         const paramName = question.id.slice(CLOSED_ARG_QUESTION_PREFIX.length);
-        closedArgs[paramName] = answer.choice.replace(/^value:/, '');
+        closedArgs[paramName] = option?.metadata && 'value' in option.metadata ? option.metadata.value : answer.choice.replace(/^value:/, '');
       }
     }
 

@@ -85,12 +85,21 @@ O runtime existente usa System 1 antes de uma chamada generativa para forçar um
 3. WHEN S1 First é solicitado no transporte ACP THEN o runtime SHALL usar S2 First efetivo, informar o motivo e preservar a execução ACP existente. (CRP-19)
 4. The verification SHALL executar formatter/lint/typecheck/testes relevantes sem tokens externos nem benchmark. (CRP-20)
 
+### P5: Seleção de conjuntos fechados
+
+**User Story:** Como operador, seleciono quantidade e destino entre recursos conhecidos.
+
+**Acceptance Criteria**:
+1. WHEN o runtime fornece agentes e limite de concorrência THEN System 1 SHALL escolher uma quantidade limitada e os IDs autorizados correspondentes, sem duplicatas. (CRP-21)
+2. WHEN knowledge fornece múltiplos chunks THEN System 1 SHALL selecionar um subconjunto, incluindo zero chunks, sem IDs externos. (CRP-22)
+
 ## Edge Cases
 
 - IF não há tools executáveis THEN o runtime SHALL oferecer apenas escalada/conclusão permitida, sem inventar capabilities.
 - IF DONE é selecionado antes de resultado atual THEN o runtime SHALL escalar para gerar resultado útil.
 - IF um argumento fechado representa boolean/number/null THEN o runtime SHALL preservar o tipo JSON real.
 - IF o caller restringe tools ou força uma tool THEN o runtime SHALL respeitar essas constraints.
+- IF o provider falha após uma tool THEN o modelo fallback SHALL receber o resultado já executado sem reiniciar o estado do turno.
 - IF send_task conclui handoff THEN o runtime SHALL preservar a parada determinística existente.
 - IF S1 falha após resposta textual final de S2 THEN o runtime SHALL preservar essa resposta sem repetir a geração.
 
@@ -111,17 +120,20 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 | CRP-07 | P2 | Implementing |
 | CRP-08 | P2 | Implementing |
 | CRP-09 | P2 | Implementing |
-| CRP-10 | P2 | Implementing |
-| CRP-11 | P2 | Implementing |
-| CRP-12 | P3 | Implementing |
-| CRP-13 | P3 | Implementing |
-| CRP-14 | P3 | Implementing |
-| CRP-15 | P3 | Implementing |
+| CRP-10 | P2 | Verified (T2 unit) |
+| CRP-11 | P2 | Verified (T2 unit) |
+| CRP-12 | P3 | Verified (T2 unit) |
+| CRP-13 | P3 | Verified (T2 unit) |
+| CRP-14 | P3 | Verified (T2 unit) |
+| CRP-15 | P3 | Verified (T2 unit) |
 | CRP-16 | P3 | Implementing |
 | CRP-17 | P4 | Verified T1: nullable config, copy, SQLite rerun, snapshot and portable round-trip |
 | CRP-18 | P4 | Verified T1: three-option DOM selector and authority/transport explanation |
 | CRP-19 | P4 | Implementing |
 | CRP-20 | P4 | Implementing |
+
+| CRP-21 | P5 | Verified (T2 unit) |
+| CRP-22 | P5 | Verified (T2 unit) |
 
 ## Success Criteria
 

@@ -2,17 +2,19 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import { DecisionModelRegistryService } from '../../application/services/decision-model-registry.service';
+import { DecisionModelRegistryService, type ResolvedDecisionModel } from '../../application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from '../../application/services/decision-telemetry.service';
 import {
   DECISION_DOMAINS,
-  type DecisionDomain,
   type DecisionDivergence,
+  type DecisionDomain,
   type DecisionPolicy,
+  type DecisionRequest,
   type DecisionResult,
+  type DecisionSpace,
+  type MemoryScopeCandidate,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
-  type MemoryScopeCandidate,
   type RuntimeStateSnapshot,
   type ShadowDecisionRecord,
   type SubagentCandidate,
@@ -20,6 +22,7 @@ import {
 import { DecisionCandidateBuilderService } from './decision-candidate-builder.service';
 import { DecisionMaterializationService } from './decision-materialization.service';
 import { DecisionValidationService } from './decision-validation.service';
+import { shouldUseSystem1 } from './execution-strategy';
 import { RuntimeStateBuilderService, type RuntimeStateInput } from './runtime-state-builder.service';
 
 export type ShadowDecisionContext = {
@@ -47,6 +50,8 @@ export type DomainCycleInput = {
   modelCallId?: string;
   abortSignal?: AbortSignal;
   context?: { selectedToolName?: string };
+  /** Obtain runtime facts again immediately before accepting a decision. */
+  refreshState?: () => RuntimeStateSnapshot | Promise<RuntimeStateSnapshot>;
 };
 
 export type DomainCycleOutcome = {
@@ -77,11 +82,11 @@ export class DecisionOrchestratorService {
   private readonly defaultThreshold = 0.7;
 
   shouldParticipate(agent: AgentEntity): boolean {
-    return agent.decisionMode !== DecisionMode.NONE && Boolean(agent.decisionModelId);
+    return shouldUseSystem1(agent);
   }
 
   shouldRunShadow(agent: AgentEntity): boolean {
-    return agent.decisionMode === DecisionMode.SHADOW && Boolean(agent.decisionModelId);
+    return agent.decisionMode === DecisionMode.SHADOW && this.shouldParticipate(agent);
   }
 
   isDomainEnabled(agent: AgentEntity, domain: DecisionDomain): boolean {
@@ -95,19 +100,12 @@ export class DecisionOrchestratorService {
     return policy?.thresholds?.[domain] ?? policy?.thresholds?.default ?? this.defaultThreshold;
   }
 
-  buildState(input: Omit<ShadowDecisionContext, 'traceId' | 'abortSignal'>): RuntimeStateSnapshot {
+  buildState(input: RuntimeStateInput): RuntimeStateSnapshot {
     return this.runtimeStateBuilder.build(input satisfies RuntimeStateInput);
   }
 
   orderedDomains(agent: AgentEntity): DecisionDomain[] {
-    const order: DecisionDomain[] = [
-      'knowledge_gate',
-      'memory_routing',
-      'workflow_transition',
-      'tool_routing',
-      'tool_args_closed',
-      'subagent_routing',
-    ];
+    const order: DecisionDomain[] = ['knowledge_gate', 'memory_routing', 'workflow_transition', 'tool_routing', 'tool_args_closed', 'subagent_routing'];
     return order.filter((domain) => this.isDomainEnabled(agent, domain) && DECISION_DOMAINS.includes(domain));
   }
 
@@ -116,7 +114,28 @@ export class DecisionOrchestratorService {
       return null;
     }
 
-    const resolved = await this.registry.resolve(input.agent.decisionModelId);
+    input.abortSignal?.throwIfAborted();
+    const timeoutMs = input.agent.decisionPolicy?.inlineTimeoutMs ?? this.defaultTimeoutMs;
+    const decisionModelId = input.agent.decisionModelId;
+    let resolved: ResolvedDecisionModel | null;
+    try {
+      resolved = await this.withDeadline(() => this.registry.resolve(decisionModelId), timeoutMs, input.abortSignal);
+    } catch (error) {
+      input.abortSignal?.throwIfAborted();
+      await this.telemetry.recordError({
+        traceId: input.traceId,
+        modelCallId: input.modelCallId,
+        code: 'decision_model_resolution_failed',
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return {
+        domain: input.domain,
+        state: input.state,
+        materialized: false,
+        fallbackSystem2: true,
+        shadowOnly: input.agent.decisionMode === DecisionMode.SHADOW,
+      };
+    }
     if (!resolved) {
       await this.telemetry.recordError({
         traceId: input.traceId,
@@ -127,8 +146,9 @@ export class DecisionOrchestratorService {
       return null;
     }
 
-    const space = this.candidateBuilder.build(input.domain, input.state, input.context);
-    const timeoutMs = input.agent.decisionPolicy?.inlineTimeoutMs ?? this.defaultTimeoutMs;
+    input.abortSignal?.throwIfAborted();
+    let state = input.state;
+    let space = this.candidateBuilder.build(input.domain, state, input.context);
     const maxStaleRetries = input.agent.decisionPolicy?.maxStaleRetries ?? 1;
     const shadowOnly = input.agent.decisionMode === DecisionMode.SHADOW;
     const threshold = this.resolveThreshold(input.agent, input.domain);
@@ -143,47 +163,52 @@ export class DecisionOrchestratorService {
     });
 
     let result: DecisionResult | undefined;
+    let valid = false;
     for (let attempt = 0; attempt <= maxStaleRetries; attempt += 1) {
       try {
-        result = await resolved.adapter.decide({
-          domain: space.domain,
-          state: input.state,
-          space,
-          backendConfig: resolved.entity.config ?? undefined,
-          externalModelId: resolved.entity.externalModelId,
-          apiKey: resolved.apiKey,
-          timeoutMs,
-          abortSignal: input.abortSignal,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : 'unknown_error';
-        this.logger.warn(`Decision failed (${input.domain}): ${message}`);
-        await this.telemetry.recordError({
+        result = await this.invokeWithDeadline(
+          resolved,
+          {
+            domain: space.domain,
+            state,
+            space,
+            backendConfig: resolved.entity.config ?? undefined,
+            externalModelId: resolved.entity.externalModelId,
+            apiKey: resolved.apiKey,
+            timeoutMs,
+            abortSignal: input.abortSignal,
+          },
+          input.agent.decisionPolicy?.preferSpeculativeFanOut !== false,
+        );
+        input.abortSignal?.throwIfAborted();
+        const freshState = input.refreshState
+          ? await this.withDeadline(() => Promise.resolve(input.refreshState?.() ?? state), timeoutMs, input.abortSignal)
+          : state;
+        input.abortSignal?.throwIfAborted();
+        const freshSpace = this.candidateBuilder.build(input.domain, freshState, input.context);
+        const validation =
+          space.candidateSetVersion === freshSpace.candidateSetVersion
+            ? this.validation.revalidateBeforeMaterialize(input.domain, result, freshState, space, input.context)
+            : { valid: false, stale: true, reason: 'candidate_set_version_mismatch' };
+        state = freshState;
+        valid = validation.valid;
+        if (validation.result) result = validation.result;
+        if (!validation.stale) break;
+        await this.telemetry.recordStale({
           traceId: input.traceId,
           modelCallId: input.modelCallId,
-          code: 'decision_invoke_failed',
-          message,
+          reason: validation.reason ?? 'stale',
+          expectedVersion: space.candidateSetVersion,
+          actualVersion: freshSpace.candidateSetVersion,
         });
-        return {
-          domain: input.domain,
-          state: input.state,
-          materialized: false,
-          fallbackSystem2: true,
-          shadowOnly,
-        };
-      }
-
-      const validation = this.validation.revalidateBeforeMaterialize(input.domain, result, input.state, space, input.context);
-      if (!validation.stale) break;
-      await this.telemetry.recordStale({
-        traceId: input.traceId,
-        modelCallId: input.modelCallId,
-        reason: validation.reason ?? 'stale',
-        expectedVersion: space.candidateSetVersion,
-        actualVersion: space.candidateSetVersion,
-      });
-      if (attempt === maxStaleRetries) {
-        result = { ...result, stale: true };
+        if (attempt === maxStaleRetries) result = { ...result, stale: true };
+        else space = freshSpace;
+      } catch (error) {
+        input.abortSignal?.throwIfAborted();
+        const message = error instanceof Error ? error.message : 'unknown_error';
+        this.logger.warn(`Decision failed (${input.domain}): ${message}`);
+        await this.telemetry.recordError({ traceId: input.traceId, modelCallId: input.modelCallId, code: 'decision_invoke_failed', message });
+        return { domain: input.domain, state, materialized: false, fallbackSystem2: true, shadowOnly };
       }
     }
 
@@ -191,17 +216,19 @@ export class DecisionOrchestratorService {
       return null;
     }
 
-    const confidence = result.confidence ?? 0;
-    const selectsSystem2 = result.routingAction === ROUTING_ACTION_SYSTEM_2 || result.selections.some((item) => item.candidateId === ROUTING_ACTION_SYSTEM_2);
+    const confidence = typeof result.confidence === 'number' && Number.isFinite(result.confidence) && result.confidence <= 1 ? result.confidence : 0;
+    const selectsSystem2 =
+      result.routingAction === ROUTING_ACTION_SYSTEM_2 ||
+      (Array.isArray(result.selections) && result.selections.some((item) => item.candidateId === ROUTING_ACTION_SYSTEM_2));
     const belowThreshold = confidence < threshold;
-    const fallbackSystem2 = selectsSystem2 || belowThreshold || Boolean(result.stale);
+    const fallbackSystem2 = !valid || selectsSystem2 || belowThreshold || Boolean(result.stale);
 
     if (fallbackSystem2) {
       await this.telemetry.recordFallbackSystem2({
         traceId: input.traceId,
         modelCallId: input.modelCallId,
         domain: input.domain,
-        trigger: result.stale ? 'stale' : belowThreshold ? 'confidence' : 'system2_selection',
+        trigger: result.stale ? 'stale' : !valid ? 'invalid_decision' : belowThreshold ? 'confidence' : 'system2_selection',
       });
     }
 
@@ -210,12 +237,13 @@ export class DecisionOrchestratorService {
       modelCallId: input.modelCallId,
       result,
       space,
-      state: input.state,
+      state,
     });
 
+    input.abortSignal?.throwIfAborted();
     let materialized = false;
     if (!shadowOnly && !fallbackSystem2 && input.agent.decisionMode === DecisionMode.AUTHORITY) {
-      materialized = this.tryMaterialize(input.domain, result, input.state);
+      materialized = this.tryMaterialize(input.domain, result, state);
       if (materialized) {
         await this.telemetry.recordAuthorityMaterialized({
           traceId: input.traceId,
@@ -236,11 +264,72 @@ export class DecisionOrchestratorService {
       domain: input.domain,
       result,
       space,
-      state: input.state,
+      state,
       materialized,
       fallbackSystem2,
       shadowOnly,
     };
+  }
+
+  private invokeWithDeadline(resolved: ResolvedDecisionModel, request: DecisionRequest, preferFanOut: boolean): Promise<DecisionResult> {
+    return this.withDeadline(
+      (signal) => this.decideQuestions(resolved, { ...request, abortSignal: signal }, preferFanOut),
+      request.timeoutMs ?? this.defaultTimeoutMs,
+      request.abortSignal,
+    );
+  }
+
+  private async withDeadline<T>(operation: (signal: AbortSignal) => PromiseLike<T>, timeoutMs: number, abortSignal?: AbortSignal): Promise<T> {
+    abortSignal?.throwIfAborted();
+    const controller = new AbortController();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    let abort: (() => void) | undefined;
+    const cancelled = new Promise<never>((_resolve, reject) => {
+      abort = () => {
+        controller.abort(abortSignal?.reason);
+        reject(abortSignal?.reason ?? new Error('decision_aborted'));
+      };
+      abortSignal?.addEventListener('abort', abort, { once: true });
+      timeout = setTimeout(() => {
+        controller.abort();
+        reject(new Error('decision_timeout'));
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([operation(controller.signal), cancelled]);
+    } finally {
+      clearTimeout(timeout);
+      if (abort) abortSignal?.removeEventListener('abort', abort);
+    }
+  }
+
+  private async decideQuestions(resolved: ResolvedDecisionModel, request: DecisionRequest, preferFanOut: boolean): Promise<DecisionResult> {
+    if (preferFanOut && resolved.entity.supportsSpeculativeFanOut !== false && resolved.adapter.supportsSpeculativeFanOut())
+      return resolved.adapter.decide(request);
+    const selections: DecisionResult['selections'] = [];
+    let confidence = 1;
+    let durationMs = 0;
+    let stale = false;
+    const questionIds = new Set(request.space.questions.map((question) => question.id));
+    for (const question of request.space.questions) {
+      request.abortSignal?.throwIfAborted();
+      if (
+        question.parentQuestionId &&
+        questionIds.has(question.parentQuestionId) &&
+        !selections.some((selection) => selection.questionId === question.parentQuestionId && selection.candidateId === question.parentOptionId)
+      )
+        continue;
+      const space: DecisionSpace = { ...request.space, questions: [{ ...question, speculative: false }] };
+      const result = await resolved.adapter.decide({ ...request, space });
+      request.abortSignal?.throwIfAborted();
+      if (result.domain !== request.domain || result.selections.some((selection) => selection.questionId !== question.id))
+        throw new Error('invalid_sequential_decision');
+      selections.push(...result.selections);
+      confidence = Math.min(confidence, result.confidence ?? 0);
+      durationMs += result.durationMs;
+      stale ||= Boolean(result.stale);
+    }
+    return { domain: request.domain, selections, confidence, durationMs, backend: resolved.entity.backendKind, stale, fanOutUsed: false };
   }
 
   async runShadowDecision(context: ShadowDecisionContext): Promise<ShadowDecisionRecord | null> {

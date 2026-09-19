@@ -114,7 +114,10 @@ function createToolFixtureAdapter(): DecisionModelContract {
       if (request.domain === DECISION_DOMAIN_TOOL_ROUTING) {
         return {
           domain: request.domain,
-          selections: [{ questionId: 'routing_action', candidateId: ROUTING_ACTION_INVOKE_TOOL, label: 'Invoke a tool' }],
+          selections: [
+            { questionId: 'routing_action', candidateId: ROUTING_ACTION_INVOKE_TOOL, label: 'Invoke a tool' },
+            { questionId: 'tool_choice', candidateId: 'tool:grep', label: 'grep' },
+          ],
           routingAction: ROUTING_ACTION_INVOKE_TOOL,
           selectedToolName: 'grep',
           confidence: 0.95,
@@ -213,7 +216,10 @@ describe('cognitive-runtime integration: backwards-compat + multi-domain authori
         if (request.domain === DECISION_DOMAIN_TOOL_ROUTING) {
           return {
             domain: request.domain,
-            selections: [{ questionId: 'routing_action', candidateId: ROUTING_ACTION_INVOKE_TOOL, label: 'Invoke a tool' }],
+            selections: [
+              { questionId: 'routing_action', candidateId: ROUTING_ACTION_INVOKE_TOOL, label: 'Invoke a tool' },
+              { questionId: 'tool_choice', candidateId: 'tool:grep', label: 'grep' },
+            ],
             routingAction: ROUTING_ACTION_INVOKE_TOOL,
             selectedToolName: 'grep',
             confidence: 0.9,

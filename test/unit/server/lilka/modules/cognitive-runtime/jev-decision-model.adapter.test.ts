@@ -199,4 +199,51 @@ describe('JevDecisionModelAdapter', () => {
     const adapter = new JevDecisionModelAdapter({ warn: () => {}, error: () => {}, info: () => {}, debug: () => {} } as never);
     await expect(adapter.decide({ domain: DECISION_DOMAIN_TOOL_ROUTING, state, space, apiKey: 'test-key', timeoutMs: 10 })).rejects.toThrow('jev_timeout');
   });
+  test('non-routing decisions preserve candidate JSON types, full state, and minimum accepted confidence', async () => {
+    let body: Record<string, unknown> | undefined;
+    globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({
+        answers: {
+          'arg:flag': { choice: 'value:true', confidence: 0.92 },
+          'arg:count': { choice: 'value:2', confidence: 0.81 },
+          'arg:empty': { choice: 'value:null', confidence: 0.99 },
+        },
+      });
+    }) as typeof fetch;
+    const runtimeState = { ...state, artifacts: [{ kind: 'tool-result', summary: 'previous result' }], constraints: { allowCompletion: true } };
+    const argsSpace: DecisionSpace = {
+      domain: DECISION_DOMAIN_TOOL_ARGS_CLOSED,
+      candidateSetVersion: 'typed',
+      questions: Object.entries({ flag: true, count: 2, empty: null }).map(([name, value]) => ({
+        id: `arg:${name}`,
+        instruction: name,
+        kind: 'choice',
+        options: [{ id: `value:${value}`, label: String(value), kind: 'arg_value', metadata: { value } }],
+      })),
+    };
+    const adapter = new JevDecisionModelAdapter({ warn: () => {} } as never);
+    const result = await adapter.decide({ domain: DECISION_DOMAIN_TOOL_ARGS_CLOSED, state: runtimeState, space: argsSpace, apiKey: 'fake-test-key' });
+    expect(result.closedArgs).toEqual({ flag: true, count: 2, empty: null });
+    expect(result.confidence).toBe(0.81);
+    expect(body?.state).toEqual(runtimeState);
+  });
+
+  test('caller cancellation aborts the HTTP request after it has started', async () => {
+    const controller = new AbortController();
+    let requestSignal: AbortSignal | null | undefined;
+    globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+      requestSignal = init?.signal;
+      const result = new Promise<Response>((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('cancelled', 'AbortError')), { once: true }),
+      );
+      controller.abort();
+      return result;
+    }) as typeof fetch;
+    const adapter = new JevDecisionModelAdapter({ warn: () => {} } as never);
+    await expect(
+      adapter.decide({ domain: DECISION_DOMAIN_TOOL_ROUTING, state, space, apiKey: 'fake-test-key', abortSignal: controller.signal }),
+    ).rejects.toThrow('decision_aborted');
+    expect(requestSignal?.aborted).toBe(true);
+  });
 });

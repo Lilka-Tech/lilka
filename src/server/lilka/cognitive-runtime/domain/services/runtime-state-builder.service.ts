@@ -37,12 +37,16 @@ export class RuntimeStateBuilderService {
     const fingerprint = {
       agentId: input.agent.id,
       goal: input.goal ?? '',
-      tools: input.availableTools.map((tool) => tool.name).sort(),
-      toolSchemas: Object.keys(input.toolArgumentSchemas ?? {}).sort(),
-      agents: (input.availableAgents ?? []).map((agent) => agent.agentId).sort(),
-      memory: (input.memoryCandidates ?? []).map((item) => `${item.scope}:${item.authorized}`).sort(),
-      knowledge: (input.knowledgeCandidates ?? []).map((item) => item.chunkId).sort(),
-      workflow: (input.workflowTransitions ?? []).map((item) => `${item.kind}:${item.targetStepId ?? ''}`).sort(),
+      tools: input.availableTools.toSorted((a, b) => a.name.localeCompare(b.name)),
+      toolSchemas: input.toolArgumentSchemas ?? {},
+      toolUseMode: input.agent.toolUseMode,
+      skillUseMode: input.agent.skillUseMode,
+      mcpUseMode: input.agent.mcpUseMode,
+      agents: (input.availableAgents ?? []).toSorted((a, b) => a.agentId.localeCompare(b.agentId)),
+      memory: (input.memoryCandidates ?? []).toSorted((a, b) => a.scope.localeCompare(b.scope)),
+      knowledge: (input.knowledgeCandidates ?? []).toSorted((a, b) => a.chunkId.localeCompare(b.chunkId)),
+      workflow: (input.workflowTransitions ?? []).toSorted((a, b) => `${a.kind}:${a.targetStepId ?? ''}`.localeCompare(`${b.kind}:${b.targetStepId ?? ''}`)),
+      projectId: input.projectId ?? '',
       conversationId: input.conversationId ?? '',
       taskId: input.taskId ?? '',
       stepId: input.stepId ?? '',
@@ -51,10 +55,23 @@ export class RuntimeStateBuilderService {
       toolPermissionCount: input.toolPermissionCount,
       sandboxFlags: (input.sandboxFlags ?? []).slice().sort(),
       constraints: input.constraints ?? {},
-      artifacts: (input.artifacts ?? []).map((item) => `${item.kind}:${item.summary}`).sort(),
+      artifacts: input.artifacts ?? [],
     };
 
-    const stateVersion = createHash('sha256').update(JSON.stringify(fingerprint)).digest('hex').slice(0, 16);
+    const stateVersion = createHash('sha256')
+      .update(
+        JSON.stringify(fingerprint, (_key, value) =>
+          value && typeof value === 'object' && !Array.isArray(value)
+            ? Object.fromEntries(
+                Object.keys(value)
+                  .sort()
+                  .map((key) => [key, value[key]]),
+              )
+            : value,
+        ),
+      )
+      .digest('hex')
+      .slice(0, 16);
 
     return {
       stateVersion,

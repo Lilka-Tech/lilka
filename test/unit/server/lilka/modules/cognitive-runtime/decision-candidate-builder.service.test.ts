@@ -5,14 +5,12 @@ import {
   DECISION_DOMAIN_MEMORY_ROUTING,
   DECISION_DOMAIN_SUBAGENT_ROUTING,
   DECISION_DOMAIN_TOOL_ARGS_CLOSED,
-  DECISION_DOMAIN_TOOL_ROUTING,
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   MEMORY_ACTION_IGNORE,
   MEMORY_ACTION_MERGE,
   MEMORY_ACTION_SEARCH,
   MEMORY_ACTION_STORE,
   MEMORY_ACTION_UPDATE,
-  ROUTING_ACTION_DELEGATE,
   ROUTING_ACTION_DONE,
   ROUTING_ACTION_INVOKE_TOOL,
   ROUTING_ACTION_SYSTEM_2,
@@ -41,12 +39,7 @@ describe('DecisionCandidateBuilderService', () => {
     const routing = space.questions.find((item) => item.id === 'routing_action');
     const tools = space.questions.find((item) => item.id === 'tool_choice');
 
-    expect(routing?.options.map((item) => item.id)).toEqual([
-      ROUTING_ACTION_INVOKE_TOOL,
-      ROUTING_ACTION_DELEGATE,
-      ROUTING_ACTION_SYSTEM_2,
-      ROUTING_ACTION_DONE,
-    ]);
+    expect(routing?.options.map((item) => item.id)).toEqual([ROUTING_ACTION_INVOKE_TOOL, ROUTING_ACTION_SYSTEM_2, ROUTING_ACTION_DONE]);
     expect(tools?.options.map((item) => item.id)).toEqual(['tool:read_file', 'tool:grep']);
     expect(space.candidateSetVersion).toMatch(/^[a-f0-9]{16}$/);
   });
@@ -160,8 +153,11 @@ describe('DecisionCandidateBuilderService', () => {
     expect(scope?.options.map((item) => item.id)).toEqual(['scope:PROJECT', ROUTING_ACTION_SYSTEM_2]);
   });
 
-  test('memory routing offers all five actions plus SYSTEM_2 escalation', () => {
-    const space = builder.buildMemoryRoutingSpace(baseState());
+  test('memory routing exposes operations explicitly supplied by an authorized scope', () => {
+    const space = builder.buildMemoryRoutingSpace({
+      ...baseState(),
+      memoryCandidates: [{ scope: 'PROJECT', authorized: true, actions: ['SEARCH', 'STORE', 'UPDATE', 'MERGE'] }],
+    });
     const action = space.questions.find((item) => item.id === 'memory_action');
 
     expect(action?.options.map((item) => item.id)).toEqual([
@@ -182,8 +178,10 @@ describe('DecisionCandidateBuilderService', () => {
         { chunkId: 'c2' as never, score: 0.8, sourceTitle: 'Doc B' },
       ],
     });
-    const gate = space.questions[0];
-    expect(gate?.options.map((item) => item.id)).toEqual(['chunk:c1', 'chunk:c2', MEMORY_ACTION_IGNORE, ROUTING_ACTION_SYSTEM_2]);
+    expect(space.questions.map((question) => ({ id: question.id, candidates: question.options.map((item) => item.id) }))).toEqual([
+      { id: 'knowledge_chunk:c1', candidates: ['chunk:c1', MEMORY_ACTION_IGNORE, ROUTING_ACTION_SYSTEM_2] },
+      { id: 'knowledge_chunk:c2', candidates: ['chunk:c2', MEMORY_ACTION_IGNORE, ROUTING_ACTION_SYSTEM_2] },
+    ]);
   });
 
   test('knowledge gate with zero chunks offers escalation only', () => {
@@ -205,8 +203,15 @@ describe('DecisionCandidateBuilderService', () => {
     expect(transition?.options.some((item) => item.id === ROUTING_ACTION_SYSTEM_2)).toBe(true);
   });
 
-  test('workflow transition always includes ASK_HUMAN, DONE, and SYSTEM_2 escalation candidates', () => {
-    const space = builder.buildWorkflowTransitionSpace(baseState());
+  test('workflow transition exposes only runtime-supplied actions and SYSTEM_2 escalation', () => {
+    const space = builder.buildWorkflowTransitionSpace({
+      ...baseState(),
+      workflowTransitions: [
+        { kind: WORKFLOW_TRANSITION_ASK_HUMAN, label: 'Ask human' },
+        { kind: WORKFLOW_TRANSITION_CONTINUE, label: 'Continue' },
+        { kind: WORKFLOW_TRANSITION_DONE, label: 'Done' },
+      ],
+    });
     const transition = space.questions[0];
 
     expect(transition?.options.map((item) => item.id)).toEqual([

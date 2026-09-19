@@ -75,12 +75,28 @@ Adequacy: PASS. New assertions derive from the spec, assert payload values, pres
 **What**: Timeout/cancelamento, valid=false, snapshot fresco, respostas consistentes e fan-out capability/sequencial verificados.
 **Where**: `src/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service.ts`
 **Depends on**: None
-**Requirement**: CRP-10, CRP-11, CRP-12, CRP-13, CRP-14, CRP-15
+**Requirement**: CRP-10, CRP-11, CRP-12, CRP-13, CRP-14, CRP-15, CRP-21, CRP-22
 **Done when**:
-- [ ] Timeout/cancelamento, valid=false, snapshot fresco, respostas consistentes e fan-out capability/sequencial verificados.
-- [ ] Gate da tarefa passa, sem remover ou enfraquecer testes.
+- [x] Timeout/cancelamento, valid=false, snapshot fresco, respostas consistentes e fan-out capability/sequencial verificados.
+- [x] Gate da tarefa passa, sem remover ou enfraquecer testes.
 **Tests**: unit
 **Gate**: quick
+
+**Verification:** `bun run test:bounded -- bun test $(rg --files test/unit/server/lilka/modules/cognitive-runtime -g '*.test.ts' | rg -v '/benchmark/')`: 150 passed, 0 failed. Targeted Biome check: clean. `bun run typecheck`: passed. No benchmark or network calls; Jev transport is mocked.
+
+**Adequacy review** (paths below are relative to `test/unit/server/lilka/modules/cognitive-runtime/`):
+
+| AC / criterion | Assertion evidence | Expected outcome / reverse mapping | Covered |
+| --- | --- | --- | --- |
+| CRP-10 invalid, timeout, registry failure | `decision-runtime-safety.test.ts:55` `expect(outcome?.fallbackSystem2).toBe(true)`; `:180` `expect(outcome?.materialized).toBe(false)`; `:261` fallback | Invalid/unavailable backends cannot execute; each test is necessary for CRP-10 | Yes |
+| CRP-11 cancellation | `decision-runtime-safety.test.ts:190` awaited `.rejects.toThrow()`; `jev-decision-model.adapter.test.ts` caller-cancellation test asserts `requestSignal?.aborted` is true | Interrupted work throws before materialization and cancels transport; CRP-11 | Yes |
+| CRP-12/13 backend-neutral fan-out and sequential | `decision-runtime-safety.test.ts:113` exact active selections; `:128` ordered requests; `:130` `fanOutUsed` false; `:150` closed args remain `{ mode: 'safe' }` | Inactive branches discarded; capability/policy choose sequential; external parent preserved; CRP-12/13 | Yes |
+| CRP-14 fresh state and hash | `decision-runtime-safety.test.ts:163` `expect(outcome?.state).toEqual(fresh)`; `:164` tool is new; `:201`, `:204`, `:298` hashes differ | Retry uses current capabilities, schema, permissions and artifact order; CRP-14 | Yes |
+| CRP-15 trusted IDs and typed arguments | `decision-runtime-safety.test.ts:62` fallback on payload mismatch; `:84` exact boolean/number/null args; `:99`, `:107` invalid plan/argument; `:276` second revoked agent rejects | Candidate metadata gives executable meaning; all IDs and fields checked; CRP-15 | Yes |
+| CRP-21 count and distinct authorized IDs | `decision-runtime-safety.test.ts:229` exact `{ agentIds: ['a', 'b', 'c'], count: 3, strategy: 'parallel' }`; `:281` count constraint rejects; duplicate-ID test asserts fallback/no materialization | Count and IDs agree, inactive slots excluded, no duplicates; CRP-21 | Yes |
+| CRP-22 subset including zero | `decision-runtime-safety.test.ts:243` `expect(outcome?.result?.selectedChunkIds).toEqual(['a', 'c'])`; final subset test asserts `[]`, external IDs fallback | Any known subset is valid, including none; unknown chunks never materialize; CRP-22 | Yes |
+
+Adequacy: PASS. Assertions derive from spec outcomes; no tests removed/skipped. Existing fixtures now supply valid tool selections and runtime-declared capabilities, retaining their effect assertions. All new test groups reverse-map to the listed ACs. Jev confidence/state/typed-value tests verify the generic contract through mocked HTTP.
 
 ### T3: Controller por etapa no coordinator
 
