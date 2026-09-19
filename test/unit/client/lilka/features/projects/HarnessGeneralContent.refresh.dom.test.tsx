@@ -4,7 +4,7 @@ import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 
-const originalProject = { id: 'project-a', name: 'Project A', localFolderPath: '/owned/a', harnessSharingEnabled: false };
+const originalProject = { id: 'project-a', name: 'Project A', localFolderPath: '/owned/a', harnessSharingEnabled: false, harnessAdoptionStatus: 'declined' };
 const movedProject = { ...originalProject, localFolderPath: '/owned/new', orphanedHarnessPath: '/owned/a/.lilka' };
 const oldStatus = {
   harnessPath: '/owned/a/.lilka',
@@ -57,6 +57,8 @@ mock.module('@/client/lilka/service', () => ({
       deleteProject: { useMutation: mutation },
     },
     harnessRouter: {
+      previewPortableMigration: { useQuery: () => ({ data: undefined, isLoading: false }) },
+      executePortableMigration: { useMutation: mutation },
       status: {
         useQuery: () => {
           const [data, setData] = useState<typeof oldStatus | typeof newStatus>(oldStatus);
@@ -137,13 +139,14 @@ it('refreshes the effective Harness location and manifest after saving a changed
         </MemoryRouter>,
       ),
     );
-    expect(container.textContent).toContain('Harness embedded in project');
+    expect(container.textContent).toContain('Workspace portable root');
+    expect(container.textContent).toContain('/owned/a/.lilka');
     await act(async () => {
       await updateSucceeded(movedProject);
     });
     expect(container.textContent).toContain('The previous Harness remains on disk at');
     expect(container.textContent).toContain('/owned/a/.lilka');
-    expect(container.textContent).toContain('Harness embedded in project');
+    expect(container.textContent).toContain('Workspace portable root');
     expect(container.textContent).toContain('/owned/new/.lilka');
     expect(container.textContent).not.toContain('Manifest v2');
   } finally {

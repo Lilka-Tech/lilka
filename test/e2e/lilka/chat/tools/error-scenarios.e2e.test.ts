@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import type { MockFixture } from '../chat-fixture';
-import { expect, openAgentDraft, test } from '../chat-fixture';
+import { expect, expectToolCall, openAgentDraft, test } from '../chat-fixture';
 import { toolErrorFixture } from '../mocks/fixtures';
 
 const AGENT_NAME = 'Assistente Geral';
@@ -19,7 +19,7 @@ test.describe('Error Scenarios', () => {
     await mockApi.registerFixture(AGENT_NAME, toolErrorFixture('file_read', { path: '/nonexistent' }, 'ENOENT: no such file or directory'));
     await page.fill('textarea[aria-label="Message"]', 'Read missing file');
     await page.press('textarea[aria-label="Message"]', 'Enter');
-    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'file_read');
   });
 
   test('partial failure: first tool succeeds, second fails', async ({ page, mockApi }) => {
@@ -28,6 +28,7 @@ test.describe('Error Scenarios', () => {
     const fixture: MockFixture = [
       { type: 'tool-call', toolCallId: id1, toolName: 'file_read', input: { path: '/tmp/ok.txt' } },
       { type: 'tool-result', toolCallId: id1, toolName: 'file_read', output: 'file content' },
+      ...([{ type: 'mock-delay', ms: 250 }] as unknown as MockFixture),
       { type: 'tool-call', toolCallId: id2, toolName: 'file_write', input: { path: '/readonly', content: 'x' } },
       { type: 'tool-error', toolCallId: id2, toolName: 'file_write', error: 'EACCES: permission denied' },
       { type: 'text-delta', text: 'The first file was read but writing failed.' },
@@ -36,9 +37,8 @@ test.describe('Error Scenarios', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Read then write');
     await page.press('textarea[aria-label="Message"]', 'Enter');
-    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
-    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
-    await expect(messages(page).getByText('file_write').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'file_read');
+    await expectToolCall(page, 'file_write');
     await expect(messages(page).getByText('The first file was read but writing failed.').first()).toBeVisible({ timeout: 15000 });
   });
 

@@ -1906,10 +1906,8 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'memories.add.binding.23d644': 'Add binding',
   'memories.bytes.new.server.writes.attempt.to.free.old.sources.713f3d':
     'bytes. New server writes attempt to free old sources; delivery remains pending if space is insufficient. Unindexed files and local queues also use space. Reducing the queue or expiring sources does not delete derived memories.',
-  'memories.ai.memory.maintains.project.context.a73f2d':
-    "ai-memory maintains this project's operational and investigative context in one scoped store.",
-  'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b':
-    'Each user has a private ai-memory store for daily operations and deep retrieval.',
+  'memories.ai.memory.maintains.project.context.a73f2d': "ai-memory maintains this project's operational and investigative context in one scoped store.",
+  'memories.each.user.has.separate.private.stores.ai.memory.for.106d6b': 'Each user has a private ai-memory store for daily operations and deep retrieval.',
   'memories.how.the.two.memory.stores.work.dc301a': 'How memory works',
   'memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86':
     'Briefings and relevant retrieval enter internal and ACP executions as typed context. There is no parallel MemoryProfile.',
@@ -3877,14 +3875,16 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.expand.sidebar.9d8b65': 'Expand sidebar',
   'components.collapse.sidebar.bad673': 'Collapse sidebar',
   'components.resize.sidebar.5f3ee5': 'Resize sidebar',
-  'memories.history.simple.description': 'Computer History captures activity on this device. Chronicles turn captured or linked evidence into a concise timeline of events and decisions.',
+  'memories.history.simple.description':
+    'Computer History captures activity on this device. Chronicles turn captured or linked evidence into a concise timeline of events and decisions.',
   'memories.history.computer.help': 'Privately captures activity from the selected screen or window on this device.',
   'memories.history.capture.status': 'Capture status:',
   'memories.history.chronicles.project.help': 'Builds a readable timeline of events, decisions, outcomes, and pending work for this project.',
   'memories.history.chronicles.personal.help': 'Builds a readable timeline of events, decisions, outcomes, and pending work for your personal history.',
   'memories.history.last.updated': 'Last updated {value0}',
   'memories.history.none.generated': 'No Chronicle has been generated yet.',
-  'memories.history.processing.consent': 'Allow configured agency models, including remote providers, to process captured text and images when enabling a feature.',
+  'memories.history.processing.consent':
+    'Allow configured agency models, including remote providers, to process captured text and images when enabling a feature.',
   'memories.history.choose.window': 'Choose a window or screen',
   'memories.history.advanced': 'Advanced settings and diagnostics',
   'memories.history.recent.title': 'Recent Chronicles',

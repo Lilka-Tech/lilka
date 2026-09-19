@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 
@@ -159,8 +160,8 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
     <div data-guides-layout style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 0.8fr) minmax(0, 1.5fr)', gap: 12, minHeight: 0, minWidth: 0 }}>
       <style>{`@media (max-width: 720px) { [data-guides-layout] { grid-template-columns: minmax(0, 1fr) !important; } [data-guide-field-grid] { grid-template-columns: minmax(0, 1fr) !important; } }`}</style>
       <section style={{ border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', padding: 12 }}>
-        <h2 style={{ margin: '0 0 4px', fontSize: 13 }}>Project Guides</h2>
-        <p style={{ margin: '0 0 12px', color: 'var(--lk-fg-3)', fontSize: 11.5 }}>Instructions and reference material available to this project's agents.</p>
+        <h2 style={{ margin: '0 0 4px', fontSize: 13 }}>{uiText('ui.project.guides.affd60')}</h2>
+        <p style={{ margin: '0 0 12px', color: 'var(--lk-fg-3)', fontSize: 11.5 }}>{uiText('ui.instructions.and.reference.material.availa.f65ebd')}</p>
         <GuideTypeManager
           projectId={projectId}
           types={guideTypes}
@@ -173,7 +174,7 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
         />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
           <GuideFilter
-            label="Type"
+            label={uiText('console.type.6cc619')}
             help={
               filter.kind
                 ? guideTypes.find((type) => type.slug === filter.kind)?.description || `Stored under guides/${filter.kind}/.`
@@ -181,12 +182,12 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
             }
           >
             <select
-              aria-label="Filter Guides by type"
+              aria-label={uiText('ui.filter.guides.by.type.e388dd')}
               style={field}
               value={filter.kind}
               onChange={(event) => setFilter({ ...filter, kind: event.target.value })}
             >
-              <option value="">Any type</option>
+              <option value="">{uiText('guides.any.type.f26927')}</option>
               {[...new Set(guides.map((guide) => guide.kind))].map((item) => (
                 <option key={item} value={item}>
                   {labelForKind(item)}
@@ -194,47 +195,47 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
               ))}
             </select>
           </GuideFilter>
-          <GuideFilter label="Source" help="Where the Guide content is maintained.">
+          <GuideFilter label={uiText('ui.source.b369ed')} help="Where the Guide content is maintained.">
             <select
-              aria-label="Filter Guides by source"
+              aria-label={uiText('ui.filter.guides.by.source.c83204')}
               style={field}
               value={filter.sourceType}
               onChange={(event) => setFilter({ ...filter, sourceType: event.target.value })}
             >
-              <option value="">Any source</option>
-              <option value="managed">Managed — edited and stored by Lilka</option>
-              <option value="workspace-file">Workspace file — read from an existing project file</option>
+              <option value="">{uiText('guides.any.source.c189d6')}</option>
+              <option value="managed">{uiText('guides.managed.edited.and.stored.by.lilka.028693')}</option>
+              <option value="workspace-file">{uiText('guides.workspace.file.read.from.an.existing.project.file.cdbccb')}</option>
             </select>
           </GuideFilter>
-          <GuideFilter label="Loading policy" help="Controls when the Guide enters an agent's context.">
+          <GuideFilter label={uiText('guides.loading.policy.53660f')} help="Controls when the Guide enters an agent's context.">
             <select
-              aria-label="Filter Guides by loading policy"
+              aria-label={uiText('guides.filter.guides.by.loading.policy.a5c3b8')}
               style={field}
               value={filter.loading}
               onChange={(event) => setFilter({ ...filter, loading: event.target.value })}
             >
-              <option value="">Any loading policy</option>
-              <option value="always">Always — included in every applicable turn</option>
-              <option value="on-match">On match — included when an intent, path, or tool matches</option>
-              <option value="on-demand">On demand — available for the agent to request</option>
+              <option value="">{uiText('guides.any.loading.policy.904b0f')}</option>
+              <option value="always">{uiText('guides.always.included.in.every.applicable.turn.67a947')}</option>
+              <option value="on-match">{uiText('guides.on.match.included.when.an.intent.path.or.tool.matc.0daf6c')}</option>
+              <option value="on-demand">{uiText('guides.on.demand.available.for.the.agent.to.request.b4d71a')}</option>
             </select>
           </GuideFilter>
-          <GuideFilter label="State" help="Inactive Guides remain saved but are not available to agents.">
+          <GuideFilter label={uiText('guides.state.a72502')} help="Inactive Guides remain saved but are not available to agents.">
             <select
-              aria-label="Filter Guides by state"
+              aria-label={uiText('ui.filter.guides.by.state.912455')}
               style={field}
               value={filter.state}
               onChange={(event) => setFilter({ ...filter, state: event.target.value })}
             >
-              <option value="">Any state</option>
-              <option value="active">Active — available according to its loading policy</option>
-              <option value="inactive">Inactive — saved but never loaded</option>
+              <option value="">{uiText('guides.any.state.c7274c')}</option>
+              <option value="active">{uiText('guides.active.available.according.to.its.loading.policy.bdcb88')}</option>
+              <option value="inactive">{uiText('guides.inactive.saved.but.never.loaded.042c9f')}</option>
             </select>
           </GuideFilter>
         </div>
-        {query.isLoading ? <InlineStatus compact>Loading Guides…</InlineStatus> : null}
+        {query.isLoading ? <InlineStatus compact>{uiText('ui.loading.guides.70036d')}</InlineStatus> : null}
         {!query.isLoading && !guides.length ? (
-          <EmptyState icon="Book" title="No Guides" description="Create a managed Guide or attach a workspace file." />
+          <EmptyState icon="Book" title={uiText('ui.no.guides.7efe39')} description={uiText('ui.create.a.managed.guide.or.attach.a.workspa.2cab41')} />
         ) : null}
         <div style={{ display: 'grid', gap: 6 }}>
           {visibleGuides.map((guide) => (
@@ -246,9 +247,9 @@ export function HarnessGuidesContent({ toast }: { toast: Toast }) {
             >
               <strong>{guide.name}</strong>
               <div style={{ color: 'var(--lk-fg-3)', marginTop: 3 }}>
-                {labelForKind(guide.kind)} · {labelForLoading(guide.loading)} · ~{guide.estimatedTokens} tokens
+                {labelForKind(guide.kind)} · {labelForLoading(guide.loading)} · ~{guide.estimatedTokens} {uiText('ui.tokens.135e6a')}
               </div>
-              {!guide.available ? <div style={{ color: 'var(--lk-danger)', marginTop: 3 }}>Source unavailable</div> : null}
+              {!guide.available ? <div style={{ color: 'var(--lk-danger)', marginTop: 3 }}>{uiText('ui.source.unavailable.88f0cf')}</div> : null}
             </button>
           ))}
         </div>
@@ -344,10 +345,11 @@ function GuideEditor({
       <div>
         <h2 style={{ marginTop: 0 }}>{guide.name}</h2>
         <p>
-          This protected Guide is synchronized from <code>{guide.sourcePath}</code>. Edit the workspace file to change it.
+          {uiText('ui.this.protected.guide.is.synchronized.from.3ca592')} <code>{guide.sourcePath}</code>
+          {uiText('ui.edit.the.workspace.file.to.change.it.6cb042')}
         </p>
         <p style={{ color: 'var(--lk-fg-3)' }}>
-          Version {guide.version} · {guide.contentHash.slice(0, 12)} · ~{guide.estimatedTokens} tokens
+          {uiText('ui.version.671f19')} {guide.version} · {guide.contentHash.slice(0, 12)} · ~{guide.estimatedTokens} {uiText('ui.tokens.135e6a')}
         </p>
       </div>
     );
@@ -363,11 +365,12 @@ function GuideEditor({
         onDelete={onDelete}
       />
       <p style={{ color: 'var(--lk-fg-3)', fontSize: 11.5 }}>
-        Current revision: version {guide.version} · hash {guide.contentHash.slice(0, 12)} · ~{guide.estimatedTokens} tokens
+        {uiText('ui.current.revision.version.ace5c2')} {guide.version} {uiText('ui.hash.f07835')} {guide.contentHash.slice(0, 12)} · ~{guide.estimatedTokens}{' '}
+        {uiText('ui.tokens.135e6a')}
       </p>
       {guide.revisions.length ? (
         <details>
-          <summary>Revision history</summary>
+          <summary>{uiText('ui.revision.history.9b1e43')}</summary>
           <ul>
             {guide.revisions.map((revision) => (
               <li key={revision.version}>
@@ -375,7 +378,7 @@ function GuideEditor({
                 {revision.snapshot ? (
                   <div style={{ color: 'var(--lk-fg-3)', fontSize: 11 }}>
                     {labelForLoading(revision.snapshot.loading)} · {revision.snapshot.isActive ? 'Active' : 'Inactive'} · {revision.snapshot.bindings.length}{' '}
-                    agent binding(s)
+                    {uiText('ui.agent.binding.s.0a8015')}
                   </div>
                 ) : null}
               </li>
@@ -384,7 +387,7 @@ function GuideEditor({
         </details>
       ) : null}
       <div style={{ marginTop: 18, borderTop: '1px solid var(--lk-border)', paddingTop: 12 }}>
-        <strong>Agent bindings</strong>
+        <strong>{uiText('ui.agent.bindings.68d4ad')}</strong>
         <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
           {agents.map((agent) => {
             const binding = guide.bindings.find((item) => item.agentId === agent.id);
@@ -394,15 +397,16 @@ function GuideEditor({
                 {binding ? (
                   <div style={{ display: 'flex', gap: 6 }}>
                     <label>
-                      <input type="checkbox" checked={binding.alwaysLoadForAgent} onChange={(event) => onBind(agent.id, event.target.checked)} /> Always load
+                      <input type="checkbox" checked={binding.alwaysLoadForAgent} onChange={(event) => onBind(agent.id, event.target.checked)} />{' '}
+                      {uiText('guides.always.load.519916')}
                     </label>
                     <Button size="sm" disabled={pending} onClick={() => onUnbind(agent.id)}>
-                      Remove
+                      {uiText('ui.remove.413836')}
                     </Button>
                   </div>
                 ) : (
                   <Button size="sm" disabled={pending} onClick={() => onBind(agent.id, false)}>
-                    Add to audience
+                    {uiText('guides.add.to.audience.8d5183')}
                   </Button>
                 )}
               </div>
@@ -445,7 +449,7 @@ function GuideForm({
   return (
     <div style={{ display: 'grid', gap: 10 }}>
       <label>
-        Name
+        {uiText('ui.name.289df4')}
         <input
           style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
           value={value.name}
@@ -453,7 +457,7 @@ function GuideForm({
         />
       </label>
       <label>
-        Description
+        {uiText('ui.description.bb7aae')}
         <input
           style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
           value={value.description}
@@ -462,7 +466,7 @@ function GuideForm({
       </label>
       <div data-guide-field-grid style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
         <label>
-          Type
+          {uiText('console.type.6cc619')}
           <select
             style={{ ...field, display: 'block', width: '100%', marginTop: 4 }}
             value={value.kind}
@@ -479,42 +483,42 @@ function GuideForm({
           </select>
         </label>
         <label>
-          Source
+          {uiText('ui.source.b369ed')}
           <select
             style={{ ...field, display: 'block', width: '100%', marginTop: 4 }}
             value={value.sourceType}
             onChange={(e) => onChange({ ...value, sourceType: e.target.value as GuideDraft['sourceType'] })}
           >
-            <option value="managed">Managed</option>
-            <option value="workspace-file">Workspace file</option>
+            <option value="managed">{uiText('ui.managed.555461')}</option>
+            <option value="workspace-file">{uiText('ui.workspace.file.22886a')}</option>
           </select>
         </label>
         <label>
-          Loading
+          {uiText('ui.loading.efa64f')}
           <select
             style={{ ...field, display: 'block', width: '100%', marginTop: 4 }}
             value={value.loading}
             onChange={(e) => onChange({ ...value, loading: e.target.value as GuideDraft['loading'] })}
           >
-            <option value="always">Always</option>
-            <option value="on-match">On match</option>
-            <option value="on-demand">On demand</option>
+            <option value="always">{uiText('ui.always.6e3ad8')}</option>
+            <option value="on-match">{uiText('guides.on.match.a2e462')}</option>
+            <option value="on-demand">{uiText('ui.on.demand.f6eeaa')}</option>
           </select>
         </label>
       </div>
       {value.sourceType === 'workspace-file' ? (
         <label>
-          Workspace path
+          {uiText('ui.workspace.path.da60a0')}
           <input
             style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
             value={value.sourcePath}
             onChange={(e) => onChange({ ...value, sourcePath: e.target.value })}
-            placeholder="docs/spec.md"
+            placeholder={uiText('ui.docs.spec.md.fb490f')}
           />
         </label>
       ) : (
         <label>
-          Markdown
+          {uiText('ui.markdown.a53c60')}
           <textarea
             style={{ ...field, display: 'block', width: '100%', minHeight: 260, boxSizing: 'border-box', marginTop: 4, fontFamily: 'var(--lk-font-mono)' }}
             value={value.managedContent}
@@ -525,47 +529,48 @@ function GuideForm({
       {value.loading === 'on-match' ? (
         <div data-guide-field-grid style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
           <label>
-            Intents
+            {uiText('ui.intents.714cd8')}
             <input
               style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
               value={value.intents ?? ''}
               onChange={(e) => onChange({ ...value, intents: e.target.value })}
-              placeholder="deploy, rollback"
+              placeholder={uiText('ui.deploy.rollback.0b2e54')}
             />
-            <small style={{ color: 'var(--lk-fg-3)' }}>Comma or line separated terms.</small>
+            <small style={{ color: 'var(--lk-fg-3)' }}>{uiText('ui.comma.or.line.separated.terms.f0c8ce')}</small>
           </label>
           <label>
-            Path globs
+            {uiText('ui.path.globs.717687')}
             <input
               style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
               value={value.paths ?? ''}
               onChange={(e) => onChange({ ...value, paths: e.target.value })}
-              placeholder="infra/**"
+              placeholder={uiText('ui.infra.61cecb')}
             />
-            <small style={{ color: 'var(--lk-fg-3)' }}>Workspace-relative globs only.</small>
+            <small style={{ color: 'var(--lk-fg-3)' }}>{uiText('ui.workspace.relative.globs.only.341b7b')}</small>
           </label>
           <label>
-            Tools
+            {uiText('ui.tools.7c8b49')}
             <input
               style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
               value={value.tools ?? ''}
               onChange={(e) => onChange({ ...value, tools: e.target.value })}
-              placeholder="deploy_service"
+              placeholder={uiText('ui.deploy.service.ace431')}
             />
-            <small style={{ color: 'var(--lk-fg-3)' }}>Exact tool names, comma or line separated.</small>
+            <small style={{ color: 'var(--lk-fg-3)' }}>{uiText('ui.exact.tool.names.comma.or.line.separated.2a996b')}</small>
           </label>
         </div>
       ) : null}
       <div style={{ display: 'flex', gap: 16 }}>
         <label>
-          Audience{' '}
+          {uiText('guides.audience.51d993')}{' '}
           <select style={field} value={value.audience} onChange={(event) => onChange({ ...value, audience: event.target.value as GuideDraft['audience'] })}>
-            <option value="all-project-agents">All project agents</option>
-            <option value="selected-agents">Selected agents</option>
+            <option value="all-project-agents">{uiText('guides.all.project.agents.e30eea')}</option>
+            <option value="selected-agents">{uiText('guides.selected.agents.c84699')}</option>
           </select>
         </label>
         <label>
-          <input type="checkbox" checked={value.isActive} onChange={(event) => onChange({ ...value, isActive: event.target.checked })} /> Active
+          <input type="checkbox" checked={value.isActive} onChange={(event) => onChange({ ...value, isActive: event.target.checked })} />{' '}
+          {uiText('ui.active.1d1975')}
         </label>
       </div>
       {validationError && showValidationError ? (
@@ -579,13 +584,13 @@ function GuideForm({
         </Button>
         {onDelete ? (
           <Button size="sm" disabled={pending} onClick={() => setConfirmDelete(true)}>
-            Delete
+            {uiText('ui.delete.ce763b')}
           </Button>
         ) : null}
       </div>
       <ConfirmDialog
         isOpen={confirmDelete}
-        title="Delete Guide?"
+        title={uiText('ui.delete.guide.6ead38')}
         message={`“${value.name}” and its revision history will be permanently deleted.`}
         confirmLabel="Delete Guide"
         isPending={pending}
@@ -656,10 +661,10 @@ function GuideTypeManager({
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
         <div>
           <h3 id="guide-types-title" style={{ margin: 0, fontSize: 12.5 }}>
-            Guide types
+            {uiText('guides.guide.types.2092cd')}
           </h3>
           <p style={{ margin: '3px 0 0', color: 'var(--lk-fg-3)', fontSize: 10.5, lineHeight: 1.4 }}>
-            Organize Guides by purpose. Each type maps to a folder in <code>guides/&lt;type&gt;/</code>.
+            {uiText('guides.organize.guides.by.purpose.each.type.maps.to.a.fol.f8d863')} <code>{uiText('guides.guides.type.f479b4')}</code>.
           </p>
         </div>
         <Button
@@ -670,7 +675,7 @@ function GuideTypeManager({
             setFormOpen(true);
           }}
         >
-          New Guide type
+          {uiText('guides.new.guide.type.b754c0')}
         </Button>
       </div>
       <div style={{ display: 'grid', gap: 6, marginTop: 10 }}>
@@ -681,7 +686,10 @@ function GuideTypeManager({
               <div style={{ minWidth: 0 }}>
                 <strong style={{ display: 'block' }}>{type.displayName}</strong>
                 <small style={{ display: 'block', color: 'var(--lk-fg-3)', marginTop: 2 }}>
-                  <code>guides/{type.slug}/</code>
+                  <code>
+                    {uiText('guides.guides.4c260e')}
+                    {type.slug}/
+                  </code>
                   {type.description ? ` · ${type.description}` : ''}
                 </small>
               </div>
@@ -697,20 +705,20 @@ function GuideTypeManager({
                     setDescription(type.description);
                   }}
                 >
-                  Edit
+                  {uiText('chat.edit.2b5f23')}
                 </Button>
                 <Button
                   size="sm"
                   disabled={pending || guides.some((guide) => guide.kind === type.slug)}
                   onClick={() => remove.mutate({ projectId, slug: type.slug })}
                 >
-                  Delete
+                  {uiText('ui.delete.ce763b')}
                 </Button>
               </div>
             </div>
           ))}
         {!types.some((type) => !type.reserved) && !formOpen ? (
-          <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>No custom Guide types yet.</p>
+          <p style={{ margin: 0, color: 'var(--lk-fg-3)', fontSize: 10.5 }}>{uiText('guides.no.custom.guide.types.yet.a34da6')}</p>
         ) : null}
         {formOpen ? (
           <div
@@ -718,36 +726,41 @@ function GuideTypeManager({
           >
             <strong style={{ fontSize: 12 }}>{editing ? `Edit Guide type “${editing.displayName}”` : 'Create a Guide type'}</strong>
             <label style={{ fontSize: 10.5 }}>
-              Type name
+              {uiText('guides.type.name.8affe5')}
               <input
-                aria-label="Guide type name"
+                aria-label={uiText('guides.guide.type.name.e6d464')}
                 style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
                 value={displayName}
                 onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="Runbooks"
+                placeholder={uiText('guides.runbooks.f25a69')}
               />
             </label>
             <label style={{ fontSize: 10.5 }}>
-              Folder name
+              {uiText('code.folder.name.0d3f38')}
               <input
-                aria-label="Guide type folder name"
+                aria-label={uiText('guides.guide.type.folder.name.c76efb')}
                 style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
                 value={slug}
                 onChange={(event) => setSlug(event.target.value)}
-                placeholder="runbooks"
+                placeholder={uiText('guides.runbooks.3646c2')}
               />
               <small style={{ display: 'block', color: 'var(--lk-fg-3)', marginTop: 3 }}>
-                Lowercase words separated by hyphens. Saved at <code>guides/{normalized || '<type>'}/</code>.
+                {uiText('guides.lowercase.words.separated.by.hyphens.saved.at.31b49a')}{' '}
+                <code>
+                  {uiText('guides.guides.4c260e')}
+                  {normalized || '<type>'}/
+                </code>
+                .
               </small>
             </label>
             <label style={{ fontSize: 10.5 }}>
-              Description
+              {uiText('ui.description.bb7aae')}
               <input
-                aria-label="Guide type description"
+                aria-label={uiText('guides.guide.type.description.fa716e')}
                 style={{ ...field, display: 'block', width: '100%', boxSizing: 'border-box', marginTop: 4 }}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                placeholder="Operational procedures and incident response"
+                placeholder={uiText('guides.operational.procedures.and.incident.response.35269c')}
               />
             </label>
             <div style={{ display: 'flex', gap: 6 }}>
@@ -763,7 +776,7 @@ function GuideTypeManager({
                 {editing ? 'Save Guide type' : 'Create Guide type'}
               </Button>
               <Button size="sm" disabled={pending} onClick={reset}>
-                Cancel
+                {uiText('components.cancel.c111e0')}
               </Button>
             </div>
           </div>

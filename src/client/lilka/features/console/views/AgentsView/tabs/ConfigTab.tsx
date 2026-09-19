@@ -134,6 +134,14 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [decisionPolicyText, setDecisionPolicyText] = useState<string>(() => JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
   const [decisionPolicyError, setDecisionPolicyError] = useState<string | null>(null);
 
+  function resetDecisionConfiguration() {
+    setExecutionStrategy(agent.executionStrategy ?? null);
+    setDecisionModelId(agent.decisionModelId ?? null);
+    setDecisionMode(agent.decisionMode ?? DecisionMode.NONE);
+    setDecisionPolicyText(JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
+    setDecisionPolicyError(null);
+  }
+
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
   // new array/object references from tRPC cache invalidations.
@@ -149,11 +157,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? false);
-    setExecutionStrategy(agent.executionStrategy ?? null);
-    setDecisionModelId(agent.decisionModelId ?? null);
-    setDecisionMode(agent.decisionMode ?? DecisionMode.NONE);
-    setDecisionPolicyText(JSON.stringify(agent.decisionPolicy ?? {}, null, 2));
-    setDecisionPolicyError(null);
+    resetDecisionConfiguration();
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -784,9 +788,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               }}
               style={inputStyle}
             >
-              <option value={ExecutionStrategy.SYSTEM_2_ONLY}>System 2 Only</option>
-              <option value={ExecutionStrategy.SYSTEM_1_FIRST}>System 1 First</option>
-              <option value={ExecutionStrategy.SYSTEM_2_FIRST}>System 2 First</option>
+              <option value={ExecutionStrategy.SYSTEM_2_ONLY}>{uiText('agents.executionStrategy.system2Only')}</option>
+              <option value={ExecutionStrategy.SYSTEM_1_FIRST}>{uiText('agents.executionStrategy.system1First')}</option>
+              <option value={ExecutionStrategy.SYSTEM_2_FIRST}>{uiText('agents.executionStrategy.system2First')}</option>
             </select>
           </Row>
           <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{uiText('agents.executionStrategy.help')}</div>

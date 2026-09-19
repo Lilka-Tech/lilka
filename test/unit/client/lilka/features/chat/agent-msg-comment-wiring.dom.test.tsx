@@ -92,7 +92,12 @@ describe('AgentMsg comment wrapper wiring', () => {
     );
 
     expect(container.querySelectorAll('[data-message-selection-root]').length).toBe(1);
-    expect(container.textContent).toContain('Tool Call');
+    expect(container.textContent).toContain('Run Shell');
+    const header = container.querySelector('[data-tool-call-id="t1"] [role="button"]') as HTMLElement;
+    await act(async () => header.click());
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(container.textContent).toContain('ls -la');
+    expect(container.textContent).toContain('files');
   });
 
   it('does not wrap when no comment context is provided', async () => {

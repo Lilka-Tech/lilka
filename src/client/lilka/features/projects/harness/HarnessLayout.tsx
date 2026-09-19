@@ -59,7 +59,7 @@ const HARNESS_RESPONSIVE_CSS = `
   [data-harness-explorer] { display: none; }
   [data-workshop-pane] { flex-direction: column !important; }
   [data-workshop-pane] [data-workshop-explorer] { width: 100% !important; min-width: 0 !important; max-width: none !important; max-height: 42%; border-right: 0; border-bottom: 1px solid var(--lk-border); }
-  [data-workshop-pane][data-has-selection="true"] [data-workshop-explorer] { max-height: 200px; }
+  [data-workshop-pane][data-has-selection="true"] [data-workshop-explorer] { max-height: 240px; }
   [data-resource-editor-body] { flex-direction: column !important; }
   [data-resource-editor-nav] { width: 100% !important; min-width: 0 !important; box-sizing: border-box; flex-direction: row !important; overflow-x: auto; border-right: 0 !important; border-bottom: 1px solid var(--lk-border); padding: 4px !important; }
   [data-resource-editor-nav] > div { display: flex; flex-shrink: 0; }

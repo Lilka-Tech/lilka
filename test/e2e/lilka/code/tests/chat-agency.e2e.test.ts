@@ -10,12 +10,15 @@ async function pickAgency(page: Page, name: string) {
 }
 
 async function runTask(page: Page, input: string) {
-  const close = page.getByRole('button', { name: 'Close task history', exact: true });
+  const close = page.getByRole('button', {
+    name: 'Close task history',
+    exact: true,
+  });
   if (await close.isVisible()) await close.click();
   await page.getByRole('button', { name: 'Create task', exact: true }).click();
   const form = page.getByRole('dialog', { name: 'Create task' });
   await form.locator('textarea').fill(input);
-  await form.getByRole('button', { name: 'Run task', exact: true }).click();
+  await form.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(form).not.toBeVisible();
   await page.getByText(input, { exact: true }).first().click();
 }
@@ -49,22 +52,37 @@ test.describe('Work agency execution', () => {
     await mockApi.registerStepFixture(seed.stepIds.FaultyStep, errorResponse('Step execution failed: model overloaded'));
     await pickAgency(page, 'Error Agency');
     await runTask(page, 'Trigger failure');
-    await expect(page.getByRole('button', { name: 'Open history for task Trigger failure, step Failed, failed', exact: true })).toBeVisible({
+    await expect(
+      page.getByRole('button', {
+        name: 'Open history for task Trigger failure, step Failed, failed',
+        exact: true,
+      }),
+    ).toBeVisible({
       timeout: 30_000,
     });
     await page.getByRole('tab', { name: 'Live execution', exact: true }).click();
-    await expect(page.getByText(/model overloaded/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/model overloaded/).first()).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(page.getByLabel('Status: completed')).toHaveCount(0);
   });
 
   test('keeps completed output when reopening task history', async ({ page, mockApi }) => {
-    const seed = await mockApi.seedAgency({ agencyName: 'Persistent Agency', agents: ['Writer'], steps: [{ name: 'Write', order: 0, agentName: 'Writer' }] });
+    const seed = await mockApi.seedAgency({
+      agencyName: 'Persistent Agency',
+      agents: ['Writer'],
+      steps: [{ name: 'Write', order: 0, agentName: 'Writer' }],
+    });
     await mockApi.registerStepFixture(seed.stepIds.Write, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Persistent task output'));
     await pickAgency(page, 'Persistent Agency');
     await runTask(page, 'Write a report');
-    await expect(page.getByText('Persistent task output').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Persistent task output').first()).toBeVisible({
+      timeout: 30_000,
+    });
     await page.reload();
-    await expect(page.getByText('Persistent task output').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Persistent task output').first()).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('runs two tasks on the same agency without reusing their responses', async ({ page, mockApi }) => {
@@ -77,9 +95,13 @@ test.describe('Work agency execution', () => {
     await mockApi.registerStepFixture(seed.stepIds.Execute, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Task 2 done'));
     await pickAgency(page, 'Sequential Tasks Agency');
     await runTask(page, 'First task');
-    await expect(page.getByText('Task 1 done').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Task 1 done').first()).toBeVisible({
+      timeout: 30_000,
+    });
     await runTask(page, 'Second task');
-    await expect(page.getByText('Task 2 done').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Task 2 done').first()).toBeVisible({
+      timeout: 30_000,
+    });
     expect(await mockApi.generationLog()).toHaveLength(2);
   });
 });

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { MockFixture } from './chat-fixture';
-import { expect, openAgentDraft, test } from './chat-fixture';
+import { expect, expectToolCall, openAgentDraft, test } from './chat-fixture';
 
 const AGENT_NAME = 'Assistente Geral';
 
@@ -57,8 +57,7 @@ test.describe('Model Fallback & Error Propagation', () => {
     await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Read then fail');
     await page.press('textarea[aria-label="Message"]', 'Enter');
-    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
     // The failed call remains available in the activity details.
-    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'file_read');
   });
 });

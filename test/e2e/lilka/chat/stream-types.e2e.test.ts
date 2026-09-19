@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
-import { expect, openAgentDraft, test } from './chat-fixture';
+import { expect, expectToolCall, openAgentDraft, test } from './chat-fixture';
 import { multiStepFixture, reasoningFixture, textFixture, toolCallFixture } from './mocks/fixtures';
 
 // The seeded default chat agent (see chat/setup.ts); fixtures resolve by exact
@@ -79,8 +79,7 @@ test.describe('Stream Types', () => {
     );
     await page.fill('textarea[aria-label="Message"]', 'Read the file');
     await page.press('textarea[aria-label="Message"]', 'Enter');
-    await messages(page).getByRole('button', { name: 'Show activity details' }).click();
-    await expect(messages(page).getByText('file_read').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'file_read');
     await expect(messages(page).getByText('I read the file for you.').first()).toBeVisible({ timeout: 15000 });
   });
 
@@ -88,7 +87,7 @@ test.describe('Stream Types', () => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('calculate', { expression: '2+2' }, '4'));
     await page.fill('textarea[aria-label="Message"]', 'Run a calculation');
     await page.press('textarea[aria-label="Message"]', 'Enter');
-    await expect(messages(page).getByText('calculate').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'calculate');
     await expect(messages(page).getByText('Used calculate successfully.').first()).toBeVisible({ timeout: 15000 });
   });
 });

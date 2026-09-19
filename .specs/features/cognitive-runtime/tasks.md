@@ -212,10 +212,12 @@ T7 -> T8 -> T9
 **Depends on**: T7
 **Requirement**: CRP-26, CRP-27
 **Done when**:
-- [ ] Both tools have evidence-backed reviews and screen/flow coverage is explicit.
-- [ ] Discovered UI/runtime regressions are recorded and fixed with verification.
+- [x] Both tools have evidence-backed reviews and screen/flow coverage is explicit.
+- [x] Discovered UI/runtime regressions are recorded and fixed with verification.
 **Tests**: browser/e2e
 **Gate**: full
+
+**Gate / adequacy:** Ten focused Firefox E2E cases pass against a real Nest/SQLite application, including persisted settings for the same Agent, invalid JSON preservation, Guide CRUD, project navigation and 1440/820/390px bounds. Both installed Cursor and Kiro CLIs reviewed source and opened the five final screenshots, confirming the corrected narrow Agent row and no remaining concrete defect within that coverage. Actual tool-card assertions replace obsolete selectors in 115 call sites; the streaming regroup race is forced with delayed chunks and passed five repetitions. The final 222-case browser suite belongs to T9. Evidence is consolidated in `cursor-kiro-report.md`; no production data or model API token is required by the tests.
 
 ### T9: Final global gate and independent verification
 
