@@ -9,6 +9,9 @@ type AgentExecutionConfig = {
 
 /** Resolve legacy settings without mutating the persisted strategy or activating a backend. */
 export function resolveExecutionStrategy(agent: AgentExecutionConfig): ExecutionStrategy {
+  if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) {
+    return ExecutionStrategy.SYSTEM_1_ONLY;
+  }
   if (
     agent.executionStrategy === ExecutionStrategy.SYSTEM_2_ONLY ||
     !agent.decisionModelId ||
@@ -24,5 +27,9 @@ export function resolveExecutionStrategy(agent: AgentExecutionConfig): Execution
 }
 
 export function shouldUseSystem1(agent: AgentExecutionConfig): boolean {
-  return resolveExecutionStrategy(agent) !== ExecutionStrategy.SYSTEM_2_ONLY;
+  const strategy = resolveExecutionStrategy(agent);
+  if (strategy === ExecutionStrategy.SYSTEM_1_ONLY) {
+    return Boolean(agent.decisionModelId) && agent.decisionMode === DecisionMode.AUTHORITY;
+  }
+  return strategy !== ExecutionStrategy.SYSTEM_2_ONLY;
 }

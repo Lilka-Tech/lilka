@@ -43,3 +43,13 @@ Bun bounded com fakes, SDK real com modelo fake, testes de schema/migration/port
 ## Bounded continuation
 
 Quando S2 termina um plano e S1 escolhe uma tool que requer conteúdo aberto, a ponte permite uma continuação generativa na mesma etapa; o SDK continua sendo o único executor. Se o provider insiste em prosa em vez da tool solicitada, preserva o texto e conclui após duas chamadas generativas na etapa. Não há repetição ilimitada sem progresso.
+
+## System 1 Only
+
+A revisão confirma que o Candidate Builder já usa schemas/capabilities do runtime, o objetivo vem do prompt e os resultados vêm do histórico do SDK. Não é necessário pedir ao System 2 que construa esses fatos. A quarta strategy usa a mesma ponte e o mesmo executor, mas a ponte recebe uma política sem geração e pode operar sem uma instância de modelo generativo. Ela emite somente calls validadas, conclusão permitida ou erro explícito de unsupported.
+
+O resolver preserva `system_1_only` mesmo quando sua configuração está incompleta; a validação de execução recusa backend/authority ausentes. O action space carrega `allowSystem2: false`; o Candidate Builder substitui escaladas por `UNSUPPORTED`. O coordinator preserva esse resultado e a ponte impede que erros, baixa confiança, stale, argumentos abertos ou ausência de handler cheguem ao provider. O SDK continua responsável por schema, approvals, execução e limite de etapas.
+
+Uma restrição local à execução, herdada por operações assíncronas internas e isolada entre conversas, protege providers e transportes generativos. Preparação de contexto usa caminho determinístico; status/resumos gerados e hooks/despachos que iniciam outros agentes não são executados nesse modo. Guards de transporte também protegem chamadores diretos. Chamadas MCP/custom/processos e filas sem propagação segura ficam fora dos candidatos, com limite explícito; seus schemas sozinhos não provam ausência de geração. Isso evita duplicar um segundo tool loop ou acoplar a decisão ao Jev.
+
+Memory/knowledge continuam usando retrieval e seleção existentes. Ações fechadas executáveis são materializadas pelo mesmo ToolSet. Os planos atuais de subagent/advisor/workflow que dependem de conteúdo ou executor generativo encerram como unsupported; não viram instruções para um modelo. Novos provedores de candidatos de domínio podem ampliar esse espaço posteriormente sem mudar a strategy.

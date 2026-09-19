@@ -12,7 +12,9 @@ import { PortableConfigurationStore } from '@/server/lilka/harness/portable-reso
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { EMPTY_PROJECT_SNAPSHOT, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 
-it('preserves execution strategy and backend configuration across actual portable projection/import/reconciliation (CRP-17)', async () => {
+it.each(
+  Object.values(ExecutionStrategy),
+)('preserves %s and backend configuration across actual portable projection/import/reconciliation (CRP-17/28)', async (executionStrategy) => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-strategy-roundtrip-'));
   try {
     const source = ProjectSnapshotSchema.parse({
@@ -32,7 +34,7 @@ it('preserves execution strategy and backend configuration across actual portabl
             mcpRefs: [],
             skillRefs: [],
             toolPermissionRefs: [],
-            executionStrategy: ExecutionStrategy.SYSTEM_1_FIRST,
+            executionStrategy,
             decisionModelRef: 'decision-model:fake',
             decisionMode: 'authority',
             decisionPolicy: { thresholds: { default: 0.8 } },
@@ -48,13 +50,13 @@ it('preserves execution strategy and backend configuration across actual portabl
     await projection.project(root, source);
     const document = await store.readAgent(root, 'router');
     expect(document.config).toMatchObject({
-      executionStrategy: 'system_1_first',
+      executionStrategy,
       decisionModelRef: 'decision-model:fake',
       decisionMode: 'authority',
       decisionPolicy: { thresholds: { default: 0.8 } },
     });
     const imported = (await imports.inspect(root)).find((value) => value.kind === 'agent');
-    expect(imported).toMatchObject({ unresolvedReferences: ['decision-model:fake'], document: { config: { executionStrategy: 'system_1_first' } } });
+    expect(imported).toMatchObject({ unresolvedReferences: ['decision-model:fake'], document: { config: { executionStrategy } } });
 
     const manifest = PortableManifestSchema.parse({
       schemaVersion: 1,
@@ -63,6 +65,7 @@ it('preserves execution strategy and backend configuration across actual portabl
       checkpoint: { reconciledAt: null, revision: 0 },
     });
     const indexed = await service.reconcile(root, source, manifest);
+    expect(indexed.snapshot.harness.agents[0].executionStrategy).toBe(executionStrategy);
     await store.writeAgent(root, { ...document, config: { ...document.config, executionStrategy: ExecutionStrategy.SYSTEM_2_FIRST, decisionMode: 'shadow' } });
     const reconciled = await service.reconcile(root, source, indexed.manifest);
     expect(reconciled.conflicts).toEqual([]);

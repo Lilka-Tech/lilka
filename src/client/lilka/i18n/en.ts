@@ -7,6 +7,7 @@ export const en: Record<string, Message> = {
   'agents.executionStrategy.system2Only': 'System 2 Only',
   'agents.executionStrategy.system1First': 'System 1 First',
   'agents.executionStrategy.system2First': 'System 2 First',
+  'agents.executionStrategy.system1Only': 'System 1 Only',
   'chat.generatingReply': 'Generating',
   'chat.unreadReply': 'Completed · unread',
   'chat.newReply': 'New',
@@ -44,10 +45,12 @@ export const en: Record<string, Message> = {
   'agents.type.acp': 'ACP',
   'agents.executionStrategy.label': 'Execution strategy',
   'agents.executionStrategy.help':
-    'System 2 Only uses the generative model. System 1 First routes each step and calls System 2 for open reasoning. System 2 First uses System 1 for closed decisions.',
+    'System 2 Only uses the generative model. System 1 First routes each step and calls System 2 for open reasoning. System 2 First uses System 1 for closed decisions. System 1 Only executes closed actions without System 2.',
   'agents.executionStrategy.system1Requirements':
     'System 1 First requires a decision model in authority mode. Without a backend, execution uses System 2 Only; shadow keeps System 2 in control.',
   'agents.executionStrategy.remoteFallback': 'ACP and Copilot use System 2 First because their loops are controlled by the remote runtime.',
+  'agents.executionStrategy.system1OnlyRequirements':
+    'System 1 Only never calls System 2. Requires a decision model in authority mode. Open generation, ACP and Copilot are unsupported; execution stops explicitly.',
   'agents.decisionModel.title': 'Fast decision model (System 1)',
   'agents.decisionModel.subtitle': 'Optional low-latency model that can shadow or take over specific in-turn decisions.',
   'agents.decisionModel.select.label': 'Decision model',

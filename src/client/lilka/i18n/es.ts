@@ -19,10 +19,12 @@ export const es: Record<string, Message> = {
   'projects.behavior.executor.required.a1c026': 'Seleccione un modelo LLM o un agente ACP para guardar',
   'agents.executionStrategy.label': 'Estrategia de ejecución',
   'agents.executionStrategy.help':
-    'System 2 Only usa el modelo generativo. System 1 First decide cada paso y llama a System 2 para razonamiento abierto. System 2 First usa System 1 para decisiones cerradas.',
+    'System 2 Only usa el modelo generativo. System 1 First decide cada paso y llama a System 2 para razonamiento abierto. System 2 First usa System 1 para decisiones cerradas. System 1 Only ejecuta acciones cerradas sin System 2.',
   'agents.executionStrategy.system1Requirements':
     'System 1 First requiere un modelo de decisión en modo autoridad. Sin backend, la ejecución usa System 2 Only; en sombra, System 2 mantiene el control.',
   'agents.executionStrategy.remoteFallback': 'ACP y Copilot usan System 2 First porque sus ciclos son controlados por el runtime remoto.',
+  'agents.executionStrategy.system1OnlyRequirements':
+    'System 1 Only nunca llama a System 2. Requiere un modelo de decisión en modo autoridad. La generación abierta, ACP y Copilot no están soportados; la ejecución termina explícitamente.',
   'agents.decisionModel.title': 'Modelo de decisión rápida (Sistema 1)',
   'agents.decisionModel.subtitle': 'Modelo opcional de baja latencia que puede observar o asumir decisiones específicas durante el turno.',
   'agents.decisionModel.select.label': 'Modelo de decisión',
@@ -4401,6 +4403,7 @@ export const es: Record<string, Message> = {
   'agents.executionStrategy.system2Only': 'System 2 Only',
   'agents.executionStrategy.system1First': 'System 1 First',
   'agents.executionStrategy.system2First': 'System 2 First',
+  'agents.executionStrategy.system1Only': 'System 1 Only',
   'guides.any.type.f26927': 'Cualquier tipo',
   'guides.any.source.c189d6': 'Cualquier fuente',
   'guides.managed.edited.and.stored.by.lilka.028693': 'Administrado — editado y almacenado por Lilka',

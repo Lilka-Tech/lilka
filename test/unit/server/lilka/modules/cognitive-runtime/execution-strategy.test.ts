@@ -7,10 +7,20 @@ const backend = { decisionModelId: '00000000-0000-4000-8000-000000000001', decis
 
 describe('execution strategy compatibility (CRP-01/02/04)', () => {
   it('preserves generative-only behavior for absent, disabled, and unavailable System 1', () => {
-    for (const executionStrategy of [undefined, null, ...Object.values(ExecutionStrategy)]) {
+    for (const executionStrategy of [undefined, null, ExecutionStrategy.SYSTEM_2_ONLY, ExecutionStrategy.SYSTEM_1_FIRST, ExecutionStrategy.SYSTEM_2_FIRST]) {
       for (const config of [{}, { ...backend, decisionModelId: null }, { ...backend, decisionMode: DecisionMode.NONE }]) {
         expect(resolveExecutionStrategy({ ...config, executionStrategy })).toBe(ExecutionStrategy.SYSTEM_2_ONLY);
         expect(shouldUseSystem1({ ...config, executionStrategy })).toBe(false);
+      }
+    }
+  });
+
+  it('preserves explicit System 1 Only without backend authority and never enables an invalid decision backend (CRP-28/32)', () => {
+    for (const decisionModelId of [undefined, null, '', backend.decisionModelId]) {
+      for (const decisionMode of [undefined, null, DecisionMode.NONE, DecisionMode.SHADOW, DecisionMode.AUTHORITY]) {
+        const config = { executionStrategy: 'system_1_only' as ExecutionStrategy, decisionModelId, decisionMode };
+        expect(resolveExecutionStrategy(config)).toBe('system_1_only');
+        expect(shouldUseSystem1(config)).toBe(Boolean(decisionModelId) && decisionMode === DecisionMode.AUTHORITY);
       }
     }
   });

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { getMetadataArgsStorage } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 
 const source = {
   id: 'agent-a',
@@ -73,11 +74,13 @@ describe('CopyAgentToProjectUseCase', () => {
     ]);
   });
 
-  it('carries the fast decision model reference, mode, and policy across the project boundary', async () => {
+  it.each(
+    Object.values(ExecutionStrategy),
+  )('carries %s and the decision model reference, mode, and policy across the project boundary (CRP-28)', async (executionStrategy) => {
     let created: Record<string, unknown> | undefined;
     const sourceWithDecision = {
       ...source,
-      executionStrategy: 'system_1_first',
+      executionStrategy,
       decisionModelId: 'decision-model-a',
       decisionMode: 'authority',
       decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] },
@@ -96,7 +99,7 @@ describe('CopyAgentToProjectUseCase', () => {
     await useCase.execute('agent-a' as never, 'project-b' as never);
 
     expect(created).toMatchObject({
-      executionStrategy: 'system_1_first',
+      executionStrategy,
       decisionModelId: 'decision-model-a',
       decisionMode: 'authority',
       decisionPolicy: { minConfidence: 0.9, domains: ['tool_routing'] },

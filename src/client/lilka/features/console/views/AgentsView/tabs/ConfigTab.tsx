@@ -791,6 +791,7 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
               <option value={ExecutionStrategy.SYSTEM_2_ONLY}>{uiText('agents.executionStrategy.system2Only')}</option>
               <option value={ExecutionStrategy.SYSTEM_1_FIRST}>{uiText('agents.executionStrategy.system1First')}</option>
               <option value={ExecutionStrategy.SYSTEM_2_FIRST}>{uiText('agents.executionStrategy.system2First')}</option>
+              <option value={ExecutionStrategy.SYSTEM_1_ONLY}>{uiText('agents.executionStrategy.system1Only')}</option>
             </select>
           </Row>
           <div style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}>{uiText('agents.executionStrategy.help')}</div>
@@ -798,6 +799,9 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             <InlineStatus compact>
               {uiText('agents.executionStrategy.system1Requirements')} {uiText('agents.executionStrategy.remoteFallback')}
             </InlineStatus>
+          ) : null}
+          {executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ? (
+            <InlineStatus compact>{uiText('agents.executionStrategy.system1OnlyRequirements')}</InlineStatus>
           ) : null}
           <Row label={uiText('agents.decisionModel.select.label')}>
             <select

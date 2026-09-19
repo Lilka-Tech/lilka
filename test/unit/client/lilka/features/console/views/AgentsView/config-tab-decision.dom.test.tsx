@@ -208,7 +208,7 @@ it('selecting "None" again resets mode to none and hides the advanced policy edi
   });
 });
 
-it('offers all strategies, persists the selected controller, and explains authority/remote-loop requirements (CRP-18)', async () => {
+it('offers all four strategies, persists the selected controller, and explains closed execution and remote-loop requirements (CRP-18/28)', async () => {
   updateCalls = [];
   await withDom(async (browser) => {
     const { ConfigTab } = await import('@/client/lilka/features/console/views/AgentsView/tabs/ConfigTab');
@@ -230,8 +230,9 @@ it('offers all strategies, persists the selected controller, and explains author
         ['system_2_only', 'System 2 Only'],
         ['system_1_first', 'System 1 First'],
         ['system_2_first', 'System 2 First'],
+        ['system_1_only', 'System 1 Only'],
       ]);
-      for (const value of ['system_1_first', 'system_2_first', 'system_2_only']) {
+      for (const value of ['system_1_first', 'system_2_first', 'system_2_only', 'system_1_only']) {
         await act(async () => {
           select.value = value;
           select.dispatchEvent(new browser.Event('change', { bubbles: true }) as unknown as Event);
@@ -239,6 +240,13 @@ it('offers all strategies, persists the selected controller, and explains author
         if (value === 'system_1_first') {
           expect(container.textContent).toContain('System 1 First requires a decision model in authority mode.');
           expect(container.textContent).toContain('ACP and Copilot use System 2 First');
+        }
+        if (value === 'system_1_only') {
+          expect(container.textContent).toContain('System 1 Only never calls System 2.');
+          expect(container.textContent).toContain('Requires a decision model in authority mode.');
+          expect(container.textContent).toContain('Open generation, ACP and Copilot are unsupported; execution stops explicitly.');
+          expect(container.textContent).not.toContain('Without a backend, execution uses System 2 Only');
+          expect(container.textContent).not.toContain('ACP and Copilot use System 2 First');
         }
         await act(async () => {
           await new Promise((resolve) => setTimeout(resolve, 850));

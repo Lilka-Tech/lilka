@@ -4,6 +4,8 @@
 
 Usar tlc-spec-driven. Spec/design anteriores arquivados como `*.pre-pivot.md`. Escopo atual inclui pivot e hardening global solicitado. Benchmarks excluídos das rodadas oficiais; testes sem tokens externos. Commits locais por tarefa; nenhum push.
 
+System 1 Only amplia os artefatos existentes em T12–T15. Baseline `56c716a81`, preservada em `/tmp/lilka-system1-only/`. Alterações preexistentes continuam fora dos commits da extensão.
+
 ## Test Coverage Matrix
 
 Guidelines: package.json, test/test-manifest.json e suites Bun existentes; asserts por AC e edge case, sem testes de implementação tautológicos.
@@ -268,3 +270,71 @@ T10 -> T11 -> T9
 **Reproduction:** Full isolated run passed 1,118/1,119 batches; the sole failing Electron suite lacked `app.setPath` in its fake, yielding 22 failures. The browser run reproduced a later remount between title visibility and disclosure attribute lookup; its 77 passes and one failure are diagnostic evidence, not a green gate.
 
 **Gate / adequacy:** Electron now has 23 passing tests and 54 assertions, retaining its previous 22 cases and checking private userData/logs. Three delayed streaming cases passed five repetitions each in Chromium (15/15); the complete card expansion/association assertion is within a bounded retry and clicks only closed disclosures. Global `bun run check`, formatter and diff check pass after both changes (`check-t11-final.log`). The final complete non-benchmark suites run in T9.
+
+## Phase 3: System 1 Only
+
+```text
+T12 -> T13
+T12 -> T14
+T13 -> T15
+T14 -> T15
+```
+
+### T12: First-class closed strategy configuration
+
+**What**: Add enum/resolver semantics, fourth UI option and localization, preserve DTO/portable/snapshot/copy behavior.
+**Where**: execution-strategy enum/resolver, ConfigTab/locales and configuration tests.
+**Depends on**: None
+**Requirement**: CRP-28, CRP-32, CRP-37
+**Done when**:
+- [x] Explicit S1 Only is never demoted to S2, including absent backend/mode and shadow.
+- [x] Configuration round-trip and UI tests cover four strategies without changing legacy outcomes.
+**Tests**: unit/DOM
+**Gate**: quick
+
+**Gate / adequacy:** 66 distinct tests pass (16,744 assertions): 52 resolver/DTO/copy/portable/snapshot, five DOM and nine i18n. Formatter/focused lint pass. The resolver reproduced red before the fix. All new assertions map to CRP-28/32/37; no test removed or weakened.
+
+| Criterion | Assertion evidence | Expected outcome / reverse mapping |
+| --- | --- | --- |
+| Explicit strategy and legacy | `test/unit/server/lilka/modules/cognitive-runtime/execution-strategy.test.ts:22` `expect(resolveExecutionStrategy(config)).toBe('system_1_only')`; legacy matrix at lines12–13/31–48 | Twenty backend/mode combinations preserve only; previous strategies unchanged; CRP-32/37 |
+| Round-trip | `test/unit/server/lilka/modules/harness/portable-execution-strategy.test.ts:68` `expect(indexed.snapshot.harness.agents[0].executionStrategy).toBe(executionStrategy)`; DTO119/copy101/snapshot333 assertions in their existing suites | Exact fourth value persists through all contracts; CRP-28 |
+| UI | `test/unit/client/lilka/features/console/views/AgentsView/config-tab-decision.dom.test.tsx:229` exact four options; `:254` `expect(updateCalls.at(-1)?.executionStrategy).toBe(value)` and lines245–249 help | Four choices save correctly and only explains no generative fallback; CRP-28 |
+
+### T13: Closed decisions in the shared runtime loop
+
+**What**: Reuse candidate/coordinator/SDK bridge with unsupported decisions, no generative fallback or model resolution, validated closed arguments and same-loop effects.
+**Where**: cognitive-runtime domain/coordinator, cognitive-execution-model, AiAdapter, execution-sequence and corresponding tests.
+**Depends on**: T12
+**Requirement**: CRP-29, CRP-31, CRP-32, CRP-33, CRP-34, CRP-35, CRP-36
+**Done when**:
+- [ ] Closed tools execute and feed new state to S1 without provider creation; valid completion follows actual progress.
+- [ ] Open/unsafe/invalid/stale/unavailable outcomes stop explicitly and preserve prior effects, cancellation and approvals.
+- [ ] Generic fan-out/typed arguments and all three previous strategies retain behavior.
+**Tests**: unit/integration
+**Gate**: full
+
+### T14: Block indirect generative execution
+
+**What**: Propagate a per-run no-System2 restriction; protect provider/ACP/Copilot boundaries and deterministic context, auxiliary status and derived dispatches.
+**Where**: shared AI execution policy, conversation/task entrypoints, context preparation, activity service, tool/hook/dispatch and transport boundaries; focused tests.
+**Depends on**: T12
+**Requirement**: CRP-30, CRP-31, CRP-33, CRP-36, CRP-37
+**Done when**:
+- [ ] Direct and indirect generative calls, fallback transports and unsafe queued/opaque dispatch cannot escape the restriction.
+- [ ] Context preparation and retrieval remain useful without generation; concurrent unrelated runs retain generation permission.
+- [ ] Restrictions preserve existing behavior outside S1 Only and do not affect caller operational data.
+**Tests**: unit/integration
+**Gate**: full
+
+### T15: Offline persisted proof and final verification
+
+**What**: Extend reusable local fixture/smoke and strategy E2E; run global quality and relevant suites; reconcile existing spec and fresh independent validation.
+**Where**: cognitive-runtime fixtures/E2E/smoke, strategy UI tests and existing spec/tasks/validation.
+**Depends on**: T13, T14
+**Requirement**: CRP-28, CRP-29, CRP-30, CRP-31, CRP-32, CRP-33, CRP-34, CRP-35, CRP-36, CRP-37
+**Done when**:
+- [ ] Same Agent runs all four strategies; local wire/effect/persistence tests prove zero S2 requests for closed success and unsupported/failure paths.
+- [ ] Formatter, lint, typecheck and relevant regression/UI tests pass without benchmark or external credentials.
+- [ ] Fresh verifier checks AC assertions and behavioral mutations; spec documents actual closed capabilities and remaining limits.
+**Tests**: unit/integration/e2e/DOM/smoke
+**Gate**: build

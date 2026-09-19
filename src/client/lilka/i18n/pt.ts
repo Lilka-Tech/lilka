@@ -19,10 +19,12 @@ export const pt: Record<string, Message> = {
   'projects.behavior.executor.required.a1c026': 'Selecione um modelo LLM ou um agente ACP para salvar',
   'agents.executionStrategy.label': 'Estratégia de execução',
   'agents.executionStrategy.help':
-    'System 2 Only usa o modelo generativo. System 1 First decide cada etapa e chama System 2 para raciocínio aberto. System 2 First usa System 1 para decisões fechadas.',
+    'System 2 Only usa o modelo generativo. System 1 First decide cada etapa e chama System 2 para raciocínio aberto. System 2 First usa System 1 para decisões fechadas. System 1 Only executa ações fechadas sem System 2.',
   'agents.executionStrategy.system1Requirements':
     'System 1 First exige um modelo de decisão em modo autoridade. Sem backend, a execução usa System 2 Only; em sombra, System 2 mantém o controle.',
   'agents.executionStrategy.remoteFallback': 'ACP e Copilot usam System 2 First porque seus loops são controlados pelo runtime remoto.',
+  'agents.executionStrategy.system1OnlyRequirements':
+    'System 1 Only nunca chama System 2. Exige um modelo de decisão em modo autoridade. Geração aberta, ACP e Copilot não são suportados; a execução encerra explicitamente.',
   'agents.decisionModel.title': 'Modelo de decisão rápida (Sistema 1)',
   'agents.decisionModel.subtitle': 'Modelo opcional de baixa latência que pode observar ou assumir decisões específicas durante o turno.',
   'agents.decisionModel.select.label': 'Modelo de decisão',
@@ -4378,6 +4380,7 @@ export const pt: Record<string, Message> = {
   'agents.executionStrategy.system2Only': 'System 2 Only',
   'agents.executionStrategy.system1First': 'System 1 First',
   'agents.executionStrategy.system2First': 'System 2 First',
+  'agents.executionStrategy.system1Only': 'System 1 Only',
   'guides.any.type.f26927': 'Qualquer tipo',
   'guides.any.source.c189d6': 'Qualquer fonte',
   'guides.managed.edited.and.stored.by.lilka.028693': 'Gerenciado — editado e armazenado pela Lilka',
