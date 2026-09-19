@@ -32,7 +32,7 @@ export class ActivityMessageService {
     if (isSystem2Forbidden() || isSystem2ForbiddenForRun(runId)) return { text: null, runId };
     const run = await this.db.getRepository(ConversationGenerationRunEntity).findOne({ where: { id: runId as never }, relations: { conversation: true } });
     if (!run || !['pending', 'running'].includes(run.status) || !run.conversation?.projectId) return { text: null, runId };
-    if (await this.isClosedRun(run.agentId)) return { text: null, runId };
+    if (await this.disallowsBackgroundInference(run.agentId)) return { text: null, runId };
     const behavior = await this.behaviors.resolve('streaming-status', run.conversation.projectId);
     // Only the generated ("agent") mode produces model-written messages; fixed phrases are handled client-side.
     if (!behavior.enabled || behavior.mode !== 'agent') return { text: null, runId };
@@ -71,7 +71,7 @@ export class ActivityMessageService {
    * persists the result so the Activity header can show it without re-running.
    */
   async summarizeCompleted(input: { runId: string; conversationId: string | null; projectId: string; finalText?: string }): Promise<string | null> {
-    if (await this.isClosedGeneration(input.runId)) return null;
+    if (await this.isBackgroundInferenceBlocked(input.runId)) return null;
     const behavior = await this.behaviors.resolve('streaming-status', input.projectId);
     if (!behavior.enabled || behavior.mode !== 'agent') return null;
     const executorKind = behavior.prompts.executorKind === 'acp' ? 'acp' : 'model';
@@ -104,17 +104,19 @@ export class ActivityMessageService {
     }
   }
 
-  private async isClosedGeneration(runId: string): Promise<boolean> {
+  private async isBackgroundInferenceBlocked(runId: string): Promise<boolean> {
     if (isSystem2Forbidden() || isSystem2ForbiddenForRun(runId)) return true;
     const run = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: runId as never });
-    return run ? this.isClosedRun(run.agentId) : false;
+    return run ? this.disallowsBackgroundInference(run.agentId) : false;
   }
 
-  private async isClosedRun(agentId: string): Promise<boolean> {
+  private async disallowsBackgroundInference(agentId: string): Promise<boolean> {
     if (isSystem2Forbidden()) return true;
     if (!agentId) return false;
     const agent = await this.db.getRepository(AgentEntity).findOneBy({ id: agentId as UUID });
-    return agent?.executionStrategy === 'system_1_only';
+    // This API is called outside the Agent execution scope. Explicit policies do
+    // not authorize a separate global activity model or ACP, even when a writer exists.
+    return agent?.cognitivePolicy != null || agent?.executionStrategy === 'system_1_only';
   }
 
   /** Collects recent activity signals (tool calls, reasoning, partial text) from the in-progress generation. */

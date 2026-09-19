@@ -28,7 +28,8 @@
     "src/client/web-harness/vite.config.ts",
     "src/client/website/copy/run-ledger.generated.ts",
     "src/infrastructure/repo/playwright*.config.ts",
-    "test/e2e/lilka/cognitive-runtime/smoke.ts"
+    "test/e2e/lilka/cognitive-runtime/smoke.ts",
+    "test/e2e/lilka/cognitive-runtime/real-browser-server.ts"
   ],
   "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}", "test/**/*.mjs"],
   "ignoreFiles": [

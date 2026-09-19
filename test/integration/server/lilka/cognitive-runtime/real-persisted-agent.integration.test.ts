@@ -52,7 +52,6 @@ describe.skipIf(!enabled)('CRU-01/02/03/29 actual persisted Agents', () => {
                   knowledge: { retrieval: false },
                   routes: {
                     loop: { engines: [{ kind: 'acp', id: provider.id }], fallbackOn: [], timeoutMs: 60000 },
-                    generation: { engines: [{ kind: 'acp', id: provider.id }], fallbackOn: [], timeoutMs: 60000 },
                   },
                 });
         const created = await harness.app.get(CreateAgentUseCase).execute({
@@ -65,6 +64,12 @@ describe.skipIf(!enabled)('CRU-01/02/03/29 actual persisted Agents', () => {
         const reloaded = await harness.app.get(QueryAgentByIdUseCase).execute(created.id);
         expect(reloaded.cognitivePolicy ?? null).toEqual(cognitivePolicy ?? null);
         expect(reloaded.resolvedExecutionSequence?.[0]?.id).toBe(provider.id);
+        if (mode === 'custom') {
+          expect(reloaded.cognitivePolicy?.routes.generation).toBeUndefined();
+          expect(reloaded.cognitivePolicy?.routes.loop).toMatchObject({ fallbackOn: [], timeoutMs: 60000 });
+          expect(reloaded.cognitivePolicy?.memory).toMatchObject({ retrieval: false, writeMode: 'disabled' });
+          expect(reloaded.cognitivePolicy?.knowledge.retrieval).toBe(false);
+        }
         const marker = `LILKA_PERSISTED_${randomUUID().replaceAll('-', '')}`;
         const events: MessageStreamChunk[] = [];
         const stream = harness.app.get(GenerateConversationStreamUseCase).execute({

@@ -68,25 +68,65 @@ function finishReason(value?: string): FinishReason {
   return ['stop', 'length', 'content-filter', 'tool-calls', 'error', 'other'].includes(value ?? '') ? (value as FinishReason) : 'other';
 }
 
+type CorrelatedChildToolResult = { toolCallId: string; toolName: string; output: unknown };
+
+/** Correlates runtime evidence and projects a tool-only result without authoring new content. */
+class ChildResultCollector {
+  private hasText = false;
+  private readonly calls = new Map<string, string>();
+  private readonly results: CorrelatedChildToolResult[] = [];
+
+  recordText(text: string): void {
+    if (text.trim()) this.hasText = true;
+  }
+
+  recordCall(chunk: { toolCallId?: string; toolName: string }): void {
+    if (chunk.toolCallId) this.calls.set(chunk.toolCallId, chunk.toolName);
+  }
+
+  recordResult(chunk: { toolCallId?: string; toolName?: string; output?: unknown }): CorrelatedChildToolResult | undefined {
+    const toolName = chunk.toolName ?? (chunk.toolCallId ? this.calls.get(chunk.toolCallId) : undefined);
+    if (!toolName) return;
+    const result = { toolCallId: chunk.toolCallId ?? randomUUID(), toolName, output: chunk.output };
+    if (chunk.toolCallId && this.calls.get(chunk.toolCallId) === toolName) this.results.push(result);
+    return result;
+  }
+
+  completionText(result: Pick<AssistantGenerationResult, 'text' | 'finishReason'>): string {
+    if (this.hasText || result.finishReason === 'error' || result.finishReason === 'tool-calls') return '';
+    if (result.text.trim()) return result.text.trim();
+    return this.results.length ? JSON.stringify({ toolResults: this.results }) : '';
+  }
+}
+
 /** Transport bridge only: the existing child coordinator keeps ownership of its dialogue. */
 export async function* childRuntimeTextStream(
   stream: AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>,
 ): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
   let complete = false;
+  const results = new ChildResultCollector();
   try {
     let next = await stream.next();
     while (!next.done) {
       const chunk = next.value;
-      if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') yield { ...chunk, id: 'child' };
-      else if (chunk.type === 'tool-call')
+      if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') {
+        if (chunk.type === 'text-delta') results.recordText(chunk.text);
+        yield { ...chunk, id: 'child' };
+      } else if (chunk.type === 'tool-call') {
+        results.recordCall(chunk);
         yield { type: 'tool-call', toolCallId: chunk.toolCallId ?? randomUUID(), toolName: chunk.toolName, input: chunk.input };
-      else if (chunk.type === 'tool-error')
+      } else if (chunk.type === 'tool-result') {
+        const result = results.recordResult(chunk);
+        if (result) yield { type: 'tool-result', ...result, input: undefined };
+      } else if (chunk.type === 'tool-error')
         yield { type: 'tool-error', toolCallId: chunk.toolCallId ?? randomUUID(), toolName: chunk.toolName ?? '', input: undefined, error: chunk.error };
       else if (chunk.type === 'error') throw chunk.error;
       else if (chunk.type === 'generation-interrupted') throw new Error(chunk.message);
       next = await stream.next();
     }
     complete = true;
+    const text = results.completionText(next.value);
+    if (text) yield { type: 'text-delta', id: 'child', text };
     yield {
       type: 'finish',
       finishReason: finishReason(next.value.finishReason),

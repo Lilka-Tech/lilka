@@ -80,6 +80,33 @@ async function read(stream: ReadableStream<LanguageModelV3StreamPart>) {
   return output;
 }
 
+test('CRU-07/13 semantic validation stays inside the attempt deadline and uses the configured timeout fallback', async () => {
+  const f = fixture();
+  const result = await f.router
+    .createModel(policy(['timeout']), 'generation', {}, async (text) => {
+      if (text === first) await new Promise<never>(() => {});
+    })
+    .doGenerate(params);
+  expect(result.content).toEqual([{ type: 'text', text: second }]);
+  expect(f.calls).toEqual([first, second]);
+  expect(f.events.filter((event) => event.outcome === 'completed').map((event) => event.engine)).toEqual([{ kind: 'model', id: second }]);
+  expect(f.events.find((event) => event.outcome === 'fallback')).toMatchObject({ reason: 'timeout' });
+});
+
+test('CRU-13 cancellation during semantic validation never completes or selects a fallback engine', async () => {
+  const f = fixture();
+  const abort = new AbortController();
+  const result = f.router
+    .createModel(policy(['timeout', 'error', 'invalid_decision']), 'generation', {}, async () => {
+      abort.abort(new Error('cancel validation'));
+      await new Promise<never>(() => {});
+    })
+    .doGenerate({ ...params, abortSignal: abort.signal });
+  await expect(result).rejects.toThrow('cancel validation');
+  expect(f.calls).toEqual([first]);
+  expect(f.events.map((event) => event.outcome)).toEqual(['requested']);
+});
+
 describe('CRU-03/07/13/14/26 configured model routes', () => {
   it('uses the requested role model and existing provider without resolving a legacy default', async () => {
     const { router, calls, events } = fixture();

@@ -124,9 +124,28 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
   it('accepts a model in both closed and open roles and an ACP as a generative controller', async () => {
     for (const policy of [
       CognitivePolicySchema.parse({ version: 1, controller: 'closed', routes: { loop: { engines: [modelRef] }, generation: { engines: [modelRef] } } }),
-      CognitivePolicySchema.parse({ version: 1, controller: 'generative', routes: { loop: { engines: [acpRef] }, coding: { engines: [modelRef] } } }),
+      CognitivePolicySchema.parse({
+        version: 1,
+        controller: 'generative',
+        routes: { loop: { engines: [acpRef] }, knowledge_selection: { engines: [modelRef] } },
+      }),
     ]) {
       expect(await catalog().inspect(policy)).toEqual([]);
+    }
+  });
+
+  it('rejects auxiliary model routes that an external loop cannot invoke (CRU-05/06/27)', async () => {
+    for (const operation of ['reasoning', 'generation', 'coding', 'memory_write']) {
+      const policy = CognitivePolicySchema.parse({
+        version: 1,
+        controller: 'generative',
+        routes: { loop: { engines: [acpRef, modelRef] }, [operation]: { engines: [modelRef] } },
+      });
+      expect(await catalog().inspect(policy)).toContainEqual({
+        operation,
+        code: 'COGNITIVE_OPERATION_UNSUPPORTED',
+        message: `ACP controls its own loop and cannot apply an independent ${operation} route`,
+      });
     }
   });
 

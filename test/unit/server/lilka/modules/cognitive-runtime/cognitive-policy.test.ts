@@ -53,9 +53,14 @@ describe('CRU-01/02/03 legacy and preset policy resolution', () => {
 
   it('preserves legacy configured execution sequence before old model fields', () => {
     const acp = { type: 'acp' as const, id: '30000000-0000-4000-8000-000000000001' };
-    const resolved = resolveCognitivePolicy({ executionSequence: [acp, { type: 'model', id: otherModel.id }], model: { id: model.id } });
+    const legacy = { executionSequence: [acp, { type: 'model' as const, id: otherModel.id }], model: { id: model.id } };
+    const original = structuredClone(legacy);
+    const resolved = resolveCognitivePolicy(legacy);
+    expect(resolved.source).toBe('legacy');
     expect(resolved.policy.routes.loop?.engines).toEqual([{ kind: 'acp', id: acp.id }, otherModel]);
-    expect(resolved.policy.routes.generation?.engines).toEqual([otherModel]);
+    // Inspection must not advertise a helper unavailable to the ACP controller.
+    expect(resolved.policy.routes.generation).toBeUndefined();
+    expect(legacy).toEqual(original);
   });
 
   it('retains invalid legacy closed-only intent for explicit failure instead of enabling generation', () => {
@@ -133,6 +138,18 @@ it('builds closed model presets without inventing confidence and preserves old d
     expect(Object.values(configured.routes).every((route) => route.minConfidence === undefined)).toBe(true);
   }
   expect(createCognitivePreset(ExecutionStrategy.SYSTEM_1_ONLY, { generationEngines: [], decisionEngine: decision }).routes.loop?.minConfidence).toBe(0.7);
+});
+
+it('mixed ACP/model generative presets retain loop order without installing unsupported auxiliary routes', () => {
+  const acp = { kind: 'acp' as const, id: '33333333-3333-4333-8333-333333333333' as const };
+  for (const preset of [ExecutionStrategy.SYSTEM_2_ONLY, ExecutionStrategy.SYSTEM_2_FIRST]) {
+    const configured = createCognitivePreset(preset, { generationEngines: [acp, model], decisionEngine: decision });
+    expect(configured.routes.loop?.engines).toEqual([acp, model]);
+    for (const operation of ['reasoning', 'generation', 'coding', 'memory_write'] as const) expect(configured.routes[operation]).toBeUndefined();
+  }
+  const closed = createCognitivePreset(ExecutionStrategy.SYSTEM_1_FIRST, { generationEngines: [acp, model], decisionEngine: decision });
+  expect(closed.routes.generation?.engines).toEqual([model]);
+  expect(closed.routes.loop?.escalateTo).toBe('generation');
 });
 
 it('gives model-backed closed decisions an editable inference deadline while preserving saved and legacy deadlines', () => {

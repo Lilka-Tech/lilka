@@ -1,11 +1,13 @@
 import {
   COGNITIVE_OPERATION_REQUIREMENTS,
+  COGNITIVE_OPERATIONS,
   type CognitiveCapability,
   type CognitiveEngineRef,
   type CognitiveOperation,
   type CognitivePolicy,
 } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 
 export type CognitiveEngineDescriptor = {
   ref: CognitiveEngineRef;
@@ -28,7 +30,10 @@ export type CognitivePolicyDiagnostic = {
 };
 
 /** Structured output is validated by Lilka's model decision adapter, not a native provider guarantee. */
-export function modelCognitiveCapabilities(model: Pick<ModelEntity, 'supportsTools' | 'inputModalities'>): CognitiveCapability[] {
+export function modelCognitiveCapabilities(
+  model: Pick<ModelEntity, 'supportsTools' | 'inputModalities'> & Partial<Pick<ModelEntity, 'provider'>>,
+): CognitiveCapability[] {
+  if (languageModelProviderUnavailableReason(model.provider?.name)) return [];
   return [
     'generation',
     'reasoning',
@@ -70,10 +75,9 @@ export function supportsCognitiveOperation(
   return COGNITIVE_OPERATION_REQUIREMENTS[operation].some((capability) => engine.capabilities.includes(capability));
 }
 
-/** External controllers cannot accept Lilka's independent action selections. */
+/** External controllers cannot invoke Lilka's internal action selectors or delegated helpers. */
 export function externalLoopIncompatibleOperations(policy: CognitivePolicy): CognitiveOperation[] {
   if (!policy.routes.loop?.engines.some((engine) => engine.kind === 'acp')) return [];
-  return (['tool_selection', 'tool_arguments', 'subagent_selection', 'workflow_transition'] as const).filter((operation) =>
-    Boolean(policy.routes[operation]?.engines.length),
-  );
+  const supported = new Set<CognitiveOperation>(['loop', 'memory_selection', 'knowledge_selection', 'context_selection']);
+  return COGNITIVE_OPERATIONS.filter((operation) => !supported.has(operation) && Boolean(policy.routes[operation]?.engines.length));
 }

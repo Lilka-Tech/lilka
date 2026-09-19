@@ -18,7 +18,11 @@ impl Drop for OwnerLock {
 
 pub(crate) fn try_owner_lock(root: &Dir) -> io::Result<OwnerLock> {
     let mut options = OpenOptions::new();
-    options.read(true).write(true).create_new(true).follow(FollowSymlinks::No);
+    options
+        .read(true)
+        .write(true)
+        .create_new(true)
+        .follow(FollowSymlinks::No);
     // Publish the inode exclusively, then open the existing inode on contention.
     // Never truncate or unlink it, including when another process created it.
     let file = match root.open_with(".history-quota.lock", &options) {
@@ -28,21 +32,32 @@ pub(crate) fn try_owner_lock(root: &Dir) -> io::Result<OwnerLock> {
             root.open_with(".history-quota.lock", &options)?
         }
         Err(error) => return Err(error),
-    }.into_std();
+    }
+    .into_std();
     let metadata = file.metadata()?;
     if !metadata.is_file() || metadata.len() != 0 {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Invalid history lock file"));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Invalid history lock file",
+        ));
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
         if metadata.nlink() != 1 {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "History lock must not share an inode"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "History lock must not share an inode",
+            ));
         }
     }
     file.try_lock().map_err(|error| match error {
-        std::fs::TryLockError::WouldBlock => io::Error::new(io::ErrorKind::WouldBlock, "History storage lock is busy"),
-        std::fs::TryLockError::Error(error) => io::Error::new(error.kind(), "History OS lock failed"),
+        std::fs::TryLockError::WouldBlock => {
+            io::Error::new(io::ErrorKind::WouldBlock, "History storage lock is busy")
+        }
+        std::fs::TryLockError::Error(error) => {
+            io::Error::new(error.kind(), "History OS lock failed")
+        }
     })?;
     Ok(OwnerLock(file))
 }
@@ -59,10 +74,13 @@ mod tests {
         let root = Dir::open_ambient_dir(&path, ambient_authority()).unwrap();
         let owner = try_owner_lock(&root).unwrap();
         let inherited = owner.0.try_clone().unwrap();
-        assert!(matches!(try_owner_lock(&root), Err(error) if error.kind() == io::ErrorKind::WouldBlock));
+        assert!(
+            matches!(try_owner_lock(&root), Err(error) if error.kind() == io::ErrorKind::WouldBlock)
+        );
         drop(owner);
         // Closing one descriptor alone does not release a lock held by its clone.
-        let next_owner = try_owner_lock(&root).expect("Drop must explicitly unlock the shared description");
+        let next_owner =
+            try_owner_lock(&root).expect("Drop must explicitly unlock the shared description");
         drop(next_owner);
         drop(inherited);
         drop(root);

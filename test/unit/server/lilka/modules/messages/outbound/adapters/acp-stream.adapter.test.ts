@@ -13,6 +13,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
+import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import { formattedKnowledgeFixture } from '../../../../../../../utils/knowledge-context.fixture';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -568,6 +569,60 @@ describe('AcpStreamAdapter', () => {
     const bridge = await adapter.createWorkspaceBridge(agent, undefined, {}, false, undefined, undefined, undefined, undefined, 'curation-task');
     expect(bridge.toolNames).toEqual(['read_curation_sources']);
     expect(customResolutions).toBe(0);
+  });
+
+  it.each([
+    'disabled-before-grant',
+    'disabled-before-effect',
+    'legacy',
+  ] as const)('enforces memory write availability at the real ACP workspace HTTP boundary: %s (CRU-18/27)', async (scenario) => {
+    const adapter: any = createAcpStreamAdapter({});
+    const effects: unknown[] = [];
+    adapter.workspaceDispatcher = {
+      getSchema: (name: string) => ({ name, group: 'workspace', description: 'Memory tool', parametersSchema: { type: 'object' } }),
+      execute: async (_name: string, args: unknown) => {
+        effects.push(args);
+        return { saved: true };
+      },
+    };
+    const cognitivePolicy =
+      scenario === 'legacy'
+        ? null
+        : CognitivePolicySchema.parse({
+            version: 1,
+            controller: 'generative',
+            memory: { writeMode: scenario === 'disabled-before-grant' ? 'disabled' : 'tools' },
+          });
+    const agent = createAgent({
+      cognitivePolicy,
+      toolCallPermissions: [
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'write_operational_memory' } },
+        { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_memory' } },
+      ],
+    });
+    const bridge = await adapter.createWorkspaceBridge(agent, undefined, {});
+    const config = await bridge.open();
+    try {
+      if (scenario === 'disabled-before-effect' && cognitivePolicy) cognitivePolicy.memory.writeMode = 'disabled';
+      const env = Object.fromEntries(config.env.map((entry: { name: string; value: string }) => [entry.name, entry.value]));
+      const listed = await fetch(`${env.LILKA_WORKSPACE_URL}/tools`, { headers: { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}` } }).then((response) =>
+        response.json(),
+      );
+      expect(listed.tools.map((tool: { name: string }) => tool.name)).toContain('read_memory');
+      if (scenario === 'disabled-before-grant') expect(listed.tools.map((tool: { name: string }) => tool.name)).not.toContain('write_operational_memory');
+      const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'write_operational_memory', arguments: { body: 'unauthorized memory' } }),
+      });
+      const result = await response.json();
+      expect(response.status).toBe(scenario === 'legacy' ? 200 : scenario === 'disabled-before-grant' ? 403 : 500);
+      expect(effects.length).toBe(scenario === 'legacy' ? 1 : 0);
+      if (scenario === 'disabled-before-effect') expect(result.error).toContain('memory_write_disabled');
+      if (scenario === 'disabled-before-grant') expect(bridge.toolNames).toEqual(['read_memory']);
+    } finally {
+      await bridge.close();
+    }
   });
 
   it('does not advertise native filesystem or terminal access for private curation', async () => {

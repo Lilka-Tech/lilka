@@ -133,7 +133,11 @@ fn read_binary_bounded(parent: &Dir, name: &Path, limit: u64) -> io::Result<Stri
 }
 
 fn require_no_sqlite_recovery_files(parent: &Dir) -> io::Result<()> {
-    for sibling in ["memory.sqlite-wal", "memory.sqlite-shm", "memory.sqlite-journal"] {
+    for sibling in [
+        "memory.sqlite-wal",
+        "memory.sqlite-shm",
+        "memory.sqlite-journal",
+    ] {
         match parent.symlink_metadata(sibling) {
             Ok(_) => return Err(invalid("SQLite recovery files require reconciliation")),
             Err(error) if error.kind() == io::ErrorKind::NotFound => (),
@@ -147,10 +151,18 @@ fn decode_snapshot_hex(value: &str) -> io::Result<Vec<u8>> {
     if value.len() < 1024 || value.len() > 8 * 1024 * 1024 || value.len() % 2 != 0 {
         return Err(invalid("Invalid SQLite snapshot encoding"));
     }
-    let digit = |byte: u8| match byte { b'0'..=b'9' => Ok(byte - b'0'), b'a'..=b'f' => Ok(byte - b'a' + 10), _ => Err(invalid("Invalid SQLite snapshot encoding")) };
+    let digit = |byte: u8| match byte {
+        b'0'..=b'9' => Ok(byte - b'0'),
+        b'a'..=b'f' => Ok(byte - b'a' + 10),
+        _ => Err(invalid("Invalid SQLite snapshot encoding")),
+    };
     let mut bytes = Vec::with_capacity(value.len() / 2);
-    for pair in value.as_bytes().chunks_exact(2) { bytes.push(digit(pair[0])? * 16 + digit(pair[1])?); }
-    if !bytes.starts_with(b"SQLite format 3\0") { return Err(invalid("Invalid SQLite snapshot signature")); }
+    for pair in value.as_bytes().chunks_exact(2) {
+        bytes.push(digit(pair[0])? * 16 + digit(pair[1])?);
+    }
+    if !bytes.starts_with(b"SQLite format 3\0") {
+        return Err(invalid("Invalid SQLite snapshot signature"));
+    }
     Ok(bytes)
 }
 
@@ -312,12 +324,24 @@ fn sync_history_directory(dir: &Dir) -> io::Result<()> {
         dir.open_with(".", &options)?.sync_all()
     }
     #[cfg(not(unix))]
-    { let _ = dir; Err(io::Error::new(io::ErrorKind::Unsupported, "Durable history directory publication is unavailable")) }
+    {
+        let _ = dir;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "Durable history directory publication is unavailable",
+        ))
+    }
 }
 
 fn private_history_usage(root: &Dir) -> io::Result<Value> {
-    fn scan(dir: &Dir, top: bool, files: &mut u64, bytes: &mut u64, entries: &mut u64,
-        started: std::time::Instant) -> io::Result<()> {
+    fn scan(
+        dir: &Dir,
+        top: bool,
+        files: &mut u64,
+        bytes: &mut u64,
+        entries: &mut u64,
+        started: std::time::Instant,
+    ) -> io::Result<()> {
         for item in dir.entries()? {
             *entries += 1;
             if *entries > 1_000_000 || started.elapsed() > std::time::Duration::from_secs(10) {
@@ -325,23 +349,45 @@ fn private_history_usage(root: &Dir) -> io::Result<Value> {
             }
             let item = item?;
             let name = item.file_name();
-            let text = name.to_str().ok_or_else(|| invalid("Invalid history filename"))?;
-            if text.chars().any(|c| c.is_control() || c == '\\') { return Err(invalid("Invalid history filename")); }
+            let text = name
+                .to_str()
+                .ok_or_else(|| invalid("Invalid history filename"))?;
+            if text.chars().any(|c| c.is_control() || c == '\\') {
+                return Err(invalid("Invalid history filename"));
+            }
             let metadata = dir.symlink_metadata(&name)?;
-            if metadata.file_type().is_symlink() { return Err(invalid("Unsafe history entry")); }
-            if metadata.is_dir() && top && (text == "desktop-pending" || text == "desktop-status-pending") {
+            if metadata.file_type().is_symlink() {
+                return Err(invalid("Unsafe history entry"));
+            }
+            if metadata.is_dir()
+                && top
+                && (text == "desktop-pending" || text == "desktop-status-pending")
+            {
                 let child = descend(dir.try_clone()?, &[name], false)?;
                 scan(&child, false, files, bytes, entries, started)?;
             } else if metadata.is_file() {
                 *files += 1;
-                *bytes = bytes.checked_add(metadata.len()).ok_or_else(|| invalid("History inventory overflow"))?;
-                if *bytes > 9_007_199_254_740_991 { return Err(invalid("History inventory overflow")); }
-            } else { return Err(invalid("Unsupported history entry")); }
+                *bytes = bytes
+                    .checked_add(metadata.len())
+                    .ok_or_else(|| invalid("History inventory overflow"))?;
+                if *bytes > 9_007_199_254_740_991 {
+                    return Err(invalid("History inventory overflow"));
+                }
+            } else {
+                return Err(invalid("Unsupported history entry"));
+            }
         }
         Ok(())
     }
     let (mut files, mut bytes, mut entries) = (0, 0, 0);
-    scan(root, true, &mut files, &mut bytes, &mut entries, std::time::Instant::now())?;
+    scan(
+        root,
+        true,
+        &mut files,
+        &mut bytes,
+        &mut entries,
+        std::time::Instant::now(),
+    )?;
     Ok(json!({ "files": files, "bytes": bytes }))
 }
 
@@ -359,7 +405,11 @@ fn perform(
         operation == "ensureRoot" || operation == "ensurePrivateRoot",
     ) {
         Ok(root) => root,
-        Err(error) if operation == "privateHistoryRemove" && error.kind() == io::ErrorKind::NotFound => return Ok(Value::Null),
+        Err(error)
+            if operation == "privateHistoryRemove" && error.kind() == io::ErrorKind::NotFound =>
+        {
+            return Ok(Value::Null)
+        }
         Err(error) => return Err(error),
     };
     if operation == "privateHistoryRemove" {
@@ -367,13 +417,31 @@ fn perform(
         if !content.is_empty() || immutable || parts.is_empty() || parts.len() > 2 {
             return Err(invalid("Invalid history removal request"));
         }
-        let name = parts.last().and_then(|value| value.to_str()).ok_or_else(|| invalid("Invalid history artifact name"))?;
-        let suffixes: &[&str] = if parts.len() == 1 { &[".events.json", ".image.json"] }
-            else if parts[0] == "desktop-pending" { &[".events.json", ".image.json", ".image-expired.json", ".receipt.json", ".acked.json"] }
-            else if parts[0] == "desktop-status-pending" { &[".status.json"] }
-            else { return Err(invalid("Invalid history removal directory")); };
-        if name.len() > 160 || !suffixes.iter().any(|suffix| name.ends_with(suffix))
-            || !name.bytes().all(|value| value.is_ascii_alphanumeric() || b".-".contains(&value)) {
+        let name = parts
+            .last()
+            .and_then(|value| value.to_str())
+            .ok_or_else(|| invalid("Invalid history artifact name"))?;
+        let suffixes: &[&str] = if parts.len() == 1 {
+            &[".events.json", ".image.json"]
+        } else if parts[0] == "desktop-pending" {
+            &[
+                ".events.json",
+                ".image.json",
+                ".image-expired.json",
+                ".receipt.json",
+                ".acked.json",
+            ]
+        } else if parts[0] == "desktop-status-pending" {
+            &[".status.json"]
+        } else {
+            return Err(invalid("Invalid history removal directory"));
+        };
+        if name.len() > 160
+            || !suffixes.iter().any(|suffix| name.ends_with(suffix))
+            || !name
+                .bytes()
+                .all(|value| value.is_ascii_alphanumeric() || b".-".contains(&value))
+        {
             return Err(invalid("Invalid history removal target"));
         }
         let _guard = history_lock::try_owner_lock(&root)?;
@@ -386,7 +454,9 @@ fn perform(
         };
         sync_history_directory(&parent)?;
         match parent.symlink_metadata(name) {
-            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => parent.remove_file(name)?,
+            Ok(metadata) if metadata.is_file() && !metadata.file_type().is_symlink() => {
+                parent.remove_file(name)?
+            }
             Ok(_) => return Err(invalid("Unsafe history removal target")),
             Err(error) if error.kind() == io::ErrorKind::NotFound => (),
             Err(error) => return Err(error),
@@ -396,32 +466,62 @@ fn perform(
         return Ok(Value::Null);
     }
     let history_request = if operation == "privateHistoryWrite" {
-        if content.len() > 20 * 1024 * 1024 { return Err(invalid("History write request exceeds budget")); }
-        Some(serde_json::from_str::<Value>(content).map_err(|_| invalid("Invalid history write request"))?)
-    } else { None };
+        if content.len() > 20 * 1024 * 1024 {
+            return Err(invalid("History write request exceeds budget"));
+        }
+        Some(
+            serde_json::from_str::<Value>(content)
+                .map_err(|_| invalid("Invalid history write request"))?,
+        )
+    } else {
+        None
+    };
     let mut history_guard = None;
     let content = if let Some(request) = history_request.as_ref() {
-        let object = request.as_object().ok_or_else(|| invalid("Invalid history write request"))?;
-        if object.len() != 2 { return Err(invalid("Invalid history write fields")); }
-        let body = object.get("body").and_then(Value::as_str).ok_or_else(|| invalid("Invalid history body"))?;
-        let budget = object.get("maxBytes").and_then(Value::as_u64).filter(|value| *value <= 100 * 1024_u64.pow(3))
+        let object = request
+            .as_object()
+            .ok_or_else(|| invalid("Invalid history write request"))?;
+        if object.len() != 2 {
+            return Err(invalid("Invalid history write fields"));
+        }
+        let body = object
+            .get("body")
+            .and_then(Value::as_str)
+            .ok_or_else(|| invalid("Invalid history body"))?;
+        let budget = object
+            .get("maxBytes")
+            .and_then(Value::as_u64)
+            .filter(|value| *value <= 100 * 1024_u64.pow(3))
             .ok_or_else(|| invalid("Invalid history write budget"))?;
         let parts = segments(Path::new(relative))?;
-        if parts.is_empty() || parts.len() > 2 { return Err(invalid("Invalid history artifact path")); }
-        if parts.len() == 2 && parts[0] != "desktop-pending" && parts[0] != "desktop-status-pending" {
+        if parts.is_empty() || parts.len() > 2 {
+            return Err(invalid("Invalid history artifact path"));
+        }
+        if parts.len() == 2 && parts[0] != "desktop-pending" && parts[0] != "desktop-status-pending"
+        {
             return Err(invalid("Invalid history artifact directory"));
         }
-        let name = parts.last().and_then(|name| name.to_str()).ok_or_else(|| invalid("Invalid history artifact name"))?;
-        if !name.ends_with(".json") || name.len() > 160 || !name.bytes().all(|value| value.is_ascii_alphanumeric() || b".-".contains(&value)) {
+        let name = parts
+            .last()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| invalid("Invalid history artifact name"))?;
+        if !name.ends_with(".json")
+            || name.len() > 160
+            || !name
+                .bytes()
+                .all(|value| value.is_ascii_alphanumeric() || b".-".contains(&value))
+        {
             return Err(invalid("Invalid history artifact name"));
         }
         history_guard = Some(history_lock::try_owner_lock(&root)?);
         let existing = match descend(root.try_clone()?, &parts[..parts.len() - 1], false) {
-            Ok(parent) => match read_document_bounded(&parent, Path::new(name), Some(20 * 1024 * 1024)) {
-                Ok(value) => Some(value),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-                Err(error) => return Err(error),
-            },
+            Ok(parent) => {
+                match read_document_bounded(&parent, Path::new(name), Some(20 * 1024 * 1024)) {
+                    Ok(value) => Some(value),
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                    Err(error) => return Err(error),
+                }
+            }
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
             Err(error) => return Err(error),
         };
@@ -432,27 +532,50 @@ fn perform(
             sync_history_directory(&root)?;
             return Ok(Value::Null);
         }
-        if immutable && existing.is_some() { return Err(invalid("History immutable artifact conflict")); }
+        if immutable && existing.is_some() {
+            return Err(invalid("History immutable artifact conflict"));
+        }
         let used = private_history_usage(&root)
-            .map_err(|error| io::Error::new(error.kind(), "History admission inventory failed"))?["bytes"]
-            .as_u64().ok_or_else(|| invalid("Invalid history usage"))?;
-        let next = used.checked_sub(existing.as_ref().map_or(0, |value| value.len() as u64))
-            .and_then(|value| value.checked_add(body.len() as u64)).ok_or_else(|| invalid("History usage overflow"))?;
-        if next > budget { return Err(io::Error::new(io::ErrorKind::StorageFull, "History storage capacity exceeded")); }
+            .map_err(|error| io::Error::new(error.kind(), "History admission inventory failed"))?
+            ["bytes"]
+            .as_u64()
+            .ok_or_else(|| invalid("Invalid history usage"))?;
+        let next = used
+            .checked_sub(existing.as_ref().map_or(0, |value| value.len() as u64))
+            .and_then(|value| value.checked_add(body.len() as u64))
+            .ok_or_else(|| invalid("History usage overflow"))?;
+        if next > budget {
+            return Err(io::Error::new(
+                io::ErrorKind::StorageFull,
+                "History storage capacity exceeded",
+            ));
+        }
         body
-    } else { content };
+    } else {
+        content
+    };
     // Keep the OS handle alive until the ordinary directory-relative publication
     // below returns. No ambient-path reopen between measurement and publication.
     let _history_guard = history_guard;
     // Persist the owner entry for an immediate child spool directory as well as
     // the artifact entry itself. Ancestor creation has its own lifecycle.
-    let history_root = if history_request.is_some() { Some(root.try_clone()?) } else { None };
-    let operation = if history_request.is_some() { "write" } else { operation };
+    let history_root = if history_request.is_some() {
+        Some(root.try_clone()?)
+    } else {
+        None
+    };
+    let operation = if history_request.is_some() {
+        "write"
+    } else {
+        operation
+    };
     if operation == "git" {
         return run_git(&root, root_path, content);
     }
     if operation == "privateHistoryUsage" {
-        if !relative.is_empty() || !content.is_empty() || immutable { return Err(invalid("Invalid history inventory request")); }
+        if !relative.is_empty() || !content.is_empty() || immutable {
+            return Err(invalid("Invalid history inventory request"));
+        }
         return private_history_usage(&root);
     }
     if operation == "ensurePrivateRoot" {
@@ -476,14 +599,22 @@ fn perform(
     }
     if operation == "list" || operation == "listBounded" {
         let limit = if operation == "listBounded" {
-            let value = content.parse::<usize>().map_err(|_| invalid("Invalid directory budget"))?;
-            if value == 0 || value > 4096 { return Err(invalid("Invalid directory budget")); }
+            let value = content
+                .parse::<usize>()
+                .map_err(|_| invalid("Invalid directory budget"))?;
+            if value == 0 || value > 4096 {
+                return Err(invalid("Invalid directory budget"));
+            }
             value
-        } else { usize::MAX };
+        } else {
+            usize::MAX
+        };
         let directory = descend(root, &parts, false)?;
         let mut entries = Vec::new();
         for entry in directory.entries()? {
-            if entries.len() >= limit { return Err(invalid("Directory budget exceeded")); }
+            if entries.len() >= limit {
+                return Err(invalid("Directory budget exceeded"));
+            }
             let entry = entry?;
             let kind = entry.file_type()?;
             entries.push(json!({"name": entry.file_name().to_string_lossy(), "directory": kind.is_dir(), "file": kind.is_file(), "symbolic": kind.is_symlink()}));
@@ -497,27 +628,50 @@ fn perform(
             if relative != "db/memory.sqlite" || immutable || content.len() > 17 * 1024 * 1024 {
                 return Err(invalid("Invalid operational SQLite replacement"));
             }
-            let payload: Value = serde_json::from_str(content).map_err(|_| invalid("Invalid SQLite replacement payload"))?;
-            let expected = payload.get("expected").and_then(Value::as_str).ok_or_else(|| invalid("Missing SQLite precondition"))?;
-            let replacement = payload.get("replacement").and_then(Value::as_str).ok_or_else(|| invalid("Missing SQLite replacement"))?;
+            let payload: Value = serde_json::from_str(content)
+                .map_err(|_| invalid("Invalid SQLite replacement payload"))?;
+            let expected = payload
+                .get("expected")
+                .and_then(Value::as_str)
+                .ok_or_else(|| invalid("Missing SQLite precondition"))?;
+            let replacement = payload
+                .get("replacement")
+                .and_then(Value::as_str)
+                .ok_or_else(|| invalid("Missing SQLite replacement"))?;
             let _ = decode_snapshot_hex(expected)?;
             let bytes = decode_snapshot_hex(replacement)?;
             require_no_sqlite_recovery_files(&parent)?;
-            if read_binary_bounded(&parent, name, 4 * 1024 * 1024)? != expected { return Err(invalid("SQLite snapshot changed")); }
-            if replacement == expected { return Ok(Value::Null); }
-            if segments(Path::new(temporary))?.len() != 1 || !temporary.starts_with("memory.sqlite.") || !temporary.ends_with(".tmp") {
+            if read_binary_bounded(&parent, name, 4 * 1024 * 1024)? != expected {
+                return Err(invalid("SQLite snapshot changed"));
+            }
+            if replacement == expected {
+                return Ok(Value::Null);
+            }
+            if segments(Path::new(temporary))?.len() != 1
+                || !temporary.starts_with("memory.sqlite.")
+                || !temporary.ends_with(".tmp")
+            {
                 return Err(invalid("Invalid SQLite temporary filename"));
             }
             let mut options = OpenOptions::new();
-            options.write(true).create_new(true).follow(FollowSymlinks::No);
-            #[cfg(unix)] { use cap_std::fs::OpenOptionsExt; options.mode(0o600); }
+            options
+                .write(true)
+                .create_new(true)
+                .follow(FollowSymlinks::No);
+            #[cfg(unix)]
+            {
+                use cap_std::fs::OpenOptionsExt;
+                options.mode(0o600);
+            }
             let mut file = parent.open_with(temporary, &options)?;
             let result = (|| {
                 file.write_all(&bytes)?;
                 file.sync_all()?;
                 drop(file);
                 require_no_sqlite_recovery_files(&parent)?;
-                if read_binary_bounded(&parent, name, 4 * 1024 * 1024)? != expected { return Err(invalid("SQLite snapshot changed")); }
+                if read_binary_bounded(&parent, name, 4 * 1024 * 1024)? != expected {
+                    return Err(invalid("SQLite snapshot changed"));
+                }
                 parent.rename(temporary, &parent, name)?;
                 #[cfg(unix)]
                 {
@@ -556,7 +710,9 @@ fn perform(
             Ok(json!(read_document_bounded(&parent, name, Some(limit))?))
         }
         "readBinaryBounded" => {
-            let limit = content.parse::<u64>().map_err(|_| invalid("Invalid binary read budget"))?;
+            let limit = content
+                .parse::<u64>()
+                .map_err(|_| invalid("Invalid binary read budget"))?;
             if limit == 0 || limit > 4 * 1024 * 1024 {
                 return Err(invalid("Invalid binary read budget"));
             }
@@ -776,9 +932,13 @@ mod git_tests {
         let path = fixture.0.to_str().unwrap();
         let root = open_root(&fixture.0, false).unwrap();
         fs::write(fixture.0.join("record.events.json"), b"{}").unwrap();
-        let remove = |name: &str| perform(path, name, "privateHistoryRemove", "", false, "unused.tmp");
+        let remove =
+            |name: &str| perform(path, name, "privateHistoryRemove", "", false, "unused.tmp");
         let held = history_lock::try_owner_lock(&root).unwrap();
-        assert_eq!(remove("record.events.json").unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            remove("record.events.json").unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
         assert!(fixture.0.join("record.events.json").exists());
         drop(held);
         HISTORY_SYNC_FAILURE.with(|fault| fault.set(true));
@@ -798,18 +958,32 @@ mod git_tests {
     fn history_sync_failure_preserves_publication_and_retry_reconciles() {
         let fixture = Fixture::new();
         let path = fixture.0.to_str().unwrap();
-        let write = |body: &str, budget: u64| perform(path, "desktop-pending/event.json", "privateHistoryWrite",
-            &json!({"body": body, "maxBytes": budget}).to_string(), true, "sync-test.tmp");
+        let write = |body: &str, budget: u64| {
+            perform(
+                path,
+                "desktop-pending/event.json",
+                "privateHistoryWrite",
+                &json!({"body": body, "maxBytes": budget}).to_string(),
+                true,
+                "sync-test.tmp",
+            )
+        };
         HISTORY_SYNC_FAILURE.with(|fault| fault.set(true));
         assert_eq!(write("{}", 2).unwrap_err().kind(), io::ErrorKind::Other);
-        assert_eq!(fs::read(fixture.0.join("desktop-pending/event.json")).unwrap(), b"{}");
+        assert_eq!(
+            fs::read(fixture.0.join("desktop-pending/event.json")).unwrap(),
+            b"{}"
+        );
         assert!(!fixture.0.join("desktop-pending/sync-test.tmp").exists());
         // A retry is not a silent success if durability still cannot be confirmed.
         HISTORY_SYNC_FAILURE.with(|fault| fault.set(true));
         assert_eq!(write("{}", 0).unwrap_err().kind(), io::ErrorKind::Other);
         write("{}", 0).unwrap();
         assert!(write("different", 100).is_err());
-        assert_eq!(fs::read(fixture.0.join("desktop-pending/event.json")).unwrap(), b"{}");
+        assert_eq!(
+            fs::read(fixture.0.join("desktop-pending/event.json")).unwrap(),
+            b"{}"
+        );
         let root = open_root(&fixture.0, false).unwrap();
         assert_eq!(private_history_usage(&root).unwrap()["bytes"], 2);
         assert!(history_lock::try_owner_lock(&root).is_ok());
@@ -819,10 +993,21 @@ mod git_tests {
         let fixture = Fixture::new();
         let root = open_root(&fixture.0, false).unwrap();
         let path = fixture.0.to_str().unwrap();
-        let write = |name: &str, body: &str, max: u64| perform(path, name, "privateHistoryWrite",
-            &json!({"body": body, "maxBytes": max}).to_string(), true, "quota-test.tmp");
+        let write = |name: &str, body: &str, max: u64| {
+            perform(
+                path,
+                name,
+                "privateHistoryWrite",
+                &json!({"body": body, "maxBytes": max}).to_string(),
+                true,
+                "quota-test.tmp",
+            )
+        };
         let held = history_lock::try_owner_lock(&root).unwrap();
-        assert_eq!(write("first.json", "{}", 4).unwrap_err().kind(), io::ErrorKind::WouldBlock);
+        assert_eq!(
+            write("first.json", "{}", 4).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
+        );
         assert!(!fixture.0.join("first.json").exists());
         drop(held);
         write("first.json", "{}", 4).unwrap();
@@ -833,11 +1018,16 @@ mod git_tests {
         assert!(write("first.json", "changed", 100).is_err());
         assert!(write("../escape.json", "{}", 100).is_err());
         assert!(write(".history-quota.lock", "{}", 100).is_err());
-        assert_eq!(fs::read_to_string(fixture.0.join("first.json")).unwrap(), "{}");
+        assert_eq!(
+            fs::read_to_string(fixture.0.join("first.json")).unwrap(),
+            "{}"
+        );
     }
     #[test]
     fn history_lock_child_fixture() {
-        let Some(path) = std::env::var_os("LILKA_NATIVE_LOCK_FIXTURE") else { return; };
+        let Some(path) = std::env::var_os("LILKA_NATIVE_LOCK_FIXTURE") else {
+            return;
+        };
         let path = PathBuf::from(path);
         let root = open_root(&path, false).unwrap();
         let _lock = history_lock::try_owner_lock(&root).unwrap();
@@ -849,19 +1039,36 @@ mod git_tests {
     fn history_lock_survives_contention_and_releases_after_process_death() {
         struct ChildGuard(std::process::Child);
         impl Drop for ChildGuard {
-            fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); }
+            fn drop(&mut self) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
         }
         let fixture = Fixture::new();
         let root = open_root(&fixture.0, false).unwrap();
-        let mut child = ChildGuard(std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "git_tests::history_lock_child_fixture", "--nocapture"])
-            .env("LILKA_NATIVE_LOCK_FIXTURE", &fixture.0)
-            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-            .spawn().unwrap());
+        let mut child = ChildGuard(
+            std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "git_tests::history_lock_child_fixture",
+                    "--nocapture",
+                ])
+                .env("LILKA_NATIVE_LOCK_FIXTURE", &fixture.0)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap(),
+        );
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
         while !fixture.0.join("ready").exists() {
-            assert!(std::time::Instant::now() < deadline, "child did not acquire lock");
-            assert!(child.0.try_wait().unwrap().is_none(), "child exited before locking");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "child did not acquire lock"
+            );
+            assert!(
+                child.0.try_wait().unwrap().is_none(),
+                "child exited before locking"
+            );
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         assert!(history_lock::try_owner_lock(&root).is_err());
@@ -886,7 +1093,11 @@ mod git_tests {
         assert!(!fixture.0.join("outside").exists());
         std::fs::remove_file(fixture.0.join(".history-quota.lock")).unwrap();
         std::fs::write(fixture.0.join("outside"), b"").unwrap();
-        std::fs::hard_link(fixture.0.join("outside"), fixture.0.join(".history-quota.lock")).unwrap();
+        std::fs::hard_link(
+            fixture.0.join("outside"),
+            fixture.0.join(".history-quota.lock"),
+        )
+        .unwrap();
         assert!(history_lock::try_owner_lock(&root).is_err());
         assert_eq!(std::fs::read(fixture.0.join("outside")).unwrap(), b"");
     }
@@ -921,7 +1132,9 @@ mod git_tests {
     fn private_usage_streams_beyond_listing_budget_and_rejects_nested_directories() {
         let fixture = Fixture::new();
         let root = fixture.0.to_str().unwrap();
-        for index in 0..4097 { fs::write(fixture.0.join(format!("file-{index}")), b"x").unwrap(); }
+        for index in 0..4097 {
+            fs::write(fixture.0.join(format!("file-{index}")), b"x").unwrap();
+        }
         let usage = || perform(root, "", "privateHistoryUsage", "", false, "unused");
         assert_eq!(usage().unwrap(), json!({"files": 4097, "bytes": 4097}));
         fs::create_dir(fixture.0.join("desktop-pending")).unwrap();
@@ -937,14 +1150,37 @@ mod git_tests {
         let root = fixture.0.to_str().unwrap();
         fs::create_dir(fixture.0.join("db")).unwrap();
         let path = fixture.0.join("db/memory.sqlite");
-        let mut bytes = vec![0u8; 512]; bytes[..16].copy_from_slice(b"SQLite format 3\0");
+        let mut bytes = vec![0u8; 512];
+        bytes[..16].copy_from_slice(b"SQLite format 3\0");
         fs::write(&path, &bytes).unwrap();
-        let expected = perform(root, "db/memory.sqlite", "readOperationalSqliteSnapshot", "", false, "unused").unwrap().as_str().unwrap().to_owned();
-        let mut next = expected.clone(); next.replace_range(1022..1024, "ff");
+        let expected = perform(
+            root,
+            "db/memory.sqlite",
+            "readOperationalSqliteSnapshot",
+            "",
+            false,
+            "unused",
+        )
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+        let mut next = expected.clone();
+        next.replace_range(1022..1024, "ff");
         let payload = json!({"expected": expected, "replacement": next}).to_string();
-        let replace = || perform(root, "db/memory.sqlite", "replaceOperationalSqliteSnapshot", &payload, false, "memory.sqlite.fixture.tmp");
+        let replace = || {
+            perform(
+                root,
+                "db/memory.sqlite",
+                "replaceOperationalSqliteSnapshot",
+                &payload,
+                false,
+                "memory.sqlite.fixture.tmp",
+            )
+        };
         fs::write(fixture.0.join("db/memory.sqlite-wal"), "recovery").unwrap();
-        assert!(replace().is_err()); assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert!(replace().is_err());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
         fs::remove_file(fixture.0.join("db/memory.sqlite-wal")).unwrap();
         replace().expect("publish SQLite replacement and sync directory");
         assert_eq!(fs::read(&path).unwrap()[511], 255);
@@ -952,12 +1188,57 @@ mod git_tests {
         assert!(!fixture.0.join("db/memory.sqlite.fixture.tmp").exists());
     }
     #[test]
+    fn sqlite_snapshot_encoding_enforces_size_parity_and_signature() {
+        // Match the operational memory snapshot contract: 512 bytes through 4 MiB.
+        let encoded = |length: usize| {
+            let mut hex = "00".repeat(length);
+            hex.replace_range(..32, "53514c69746520666f726d6174203300");
+            hex
+        };
+        for length in [512, 4 * 1024 * 1024] {
+            let mut hex = encoded(length);
+            hex.replace_range(hex.len() - 2.., "ff");
+            let decoded = decode_snapshot_hex(&hex).unwrap();
+            assert_eq!(decoded.len(), length);
+            assert_eq!(&decoded[..16], b"SQLite format 3\0");
+            assert!(decoded[16..length - 1].iter().all(|byte| *byte == 0));
+            assert_eq!(decoded[length - 1], 255);
+        }
+        let valid = encoded(512);
+        let mut invalid_digit = valid.clone();
+        invalid_digit.replace_range(100..102, "gg");
+        let mut invalid_signature = valid.clone();
+        invalid_signature.replace_range(..2, "00");
+        for invalid in [
+            encoded(511),
+            encoded(4 * 1024 * 1024 + 1),
+            format!("{valid}0"),
+            invalid_digit,
+            invalid_signature,
+        ] {
+            assert_eq!(
+                decode_snapshot_hex(&invalid).unwrap_err().kind(),
+                io::ErrorKind::InvalidInput
+            );
+        }
+    }
+
+    #[test]
     fn sqlite_snapshot_refuses_any_recovery_file() {
         let fixture = Fixture::new();
         let root = fixture.0.to_str().unwrap();
         fs::create_dir(fixture.0.join("db")).unwrap();
         fs::write(fixture.0.join("db/memory.sqlite"), [0, 255]).unwrap();
-        let read = || perform(root, "db/memory.sqlite", "readOperationalSqliteSnapshot", "", false, "unused");
+        let read = || {
+            perform(
+                root,
+                "db/memory.sqlite",
+                "readOperationalSqliteSnapshot",
+                "",
+                false,
+                "unused",
+            )
+        };
         assert_eq!(read().unwrap(), json!("00ff"));
         for suffix in ["wal", "shm", "journal"] {
             let sibling = fixture.0.join(format!("db/memory.sqlite-{suffix}"));
@@ -965,9 +1246,21 @@ mod git_tests {
             assert!(read().is_err());
             fs::remove_file(&sibling).unwrap();
         }
-        std::os::unix::fs::symlink(fixture.0.join("missing"), fixture.0.join("db/memory.sqlite-wal")).unwrap();
+        std::os::unix::fs::symlink(
+            fixture.0.join("missing"),
+            fixture.0.join("db/memory.sqlite-wal"),
+        )
+        .unwrap();
         assert!(read().is_err());
-        assert!(perform(root, "other.sqlite", "readOperationalSqliteSnapshot", "", false, "unused").is_err());
+        assert!(perform(
+            root,
+            "other.sqlite",
+            "readOperationalSqliteSnapshot",
+            "",
+            false,
+            "unused"
+        )
+        .is_err());
     }
     #[test]
     fn directory_listing_is_bounded_before_materializing_all_entries() {
@@ -987,7 +1280,9 @@ mod git_tests {
         let fixture = Fixture::new();
         let root = fixture.0.to_str().unwrap();
         fs::write(fixture.0.join("object"), [0, 255, 128, 13, 10]).unwrap();
-        let read = |relative: &str, limit: &str| perform(root, relative, "readBinaryBounded", limit, false, "unused");
+        let read = |relative: &str, limit: &str| {
+            perform(root, relative, "readBinaryBounded", limit, false, "unused")
+        };
         assert_eq!(read("object", "5").unwrap(), json!("00ff800d0a"));
         assert!(read("object", "4").is_err());
         assert!(read("object", "0").is_err());

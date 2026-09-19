@@ -82,7 +82,9 @@ export function createCognitivePreset(preset: ExecutionStrategy, engines: Cognit
       preferSpeculativeFanOut: engines.decisionPolicy?.preferSpeculativeFanOut !== false,
     });
   routes.loop = closed ? decisionRoute('tool_routing') : generationRoute();
-  if (generation) {
+  // Every possible loop engine must be able to call the installed helpers.
+  // A closed controller can still escalate to model helpers when an unused ACP is present in legacy configuration.
+  if (generation && (closed || !engines.generationEngines.some((engine) => engine.kind === 'acp'))) {
     for (const operation of ['reasoning', 'generation', 'coding'] as const) {
       const route = generationRoute(true);
       if (route.engines.length) routes[operation] = route;

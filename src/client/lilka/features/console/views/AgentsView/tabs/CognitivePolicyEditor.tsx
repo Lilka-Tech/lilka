@@ -149,6 +149,7 @@ function NumberField({
 }
 
 function incompatibleReason(operation: CognitiveOperation, engine: CognitivePolicyEngineOption, policy: CognitivePolicy): string | null {
+  if (engine.unavailableReason === 'provider_requires_external_loop') return copy('externalProviderUnavailable');
   if (engine.unavailableReason) return engine.unavailableReason;
   if (policy.deniedEngines.some((ref) => refKey(ref) === refKey(engine.ref))) return copy('denied');
   if (engine.capabilities.includes('external_loop') && operation !== 'loop') return copy('externalLoopOnly');

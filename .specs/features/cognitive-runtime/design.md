@@ -94,7 +94,7 @@ Nullable simple-json column and idempotent seed; Agent DTO, clone/copy, snapshot
 
 Start with schema/resolver unit tests and live baseline failures. Test actual SQLite migrations, API and portable round-trip. Extend real HTTP/SSE harness for deterministic failure/stale/cancel/permissions. Separately run an authenticated ACP/local engine with isolated memory and Knowledge fixtures. Browser validates preset/custom saves and operation events. Full relevant gates and independent adversarial verifier close the feature; unavailable engines remain unverified, never a fabricated PASS.
 
-Policy foundation bounds: route deadline integer 100..300000 ms (default30000), retries0..5 (default0), optional confidence0..1, memory maxResults0..100 (default6). Duplicate route/deny refs and fallback triggers reject. Scope values reuse user/project storage enum. Preset decision routes retain existing 2000ms, confidence0.7 and one stale retry unless legacy tuning overrides; generation routes expose 120000ms default.
+Policy foundation bounds: route deadline integer 100..300000 ms (default30000), retries0..5 (default0), optional confidence0..1, memory maxResults0..100 (default6). Duplicate route/deny refs and fallback triggers reject. Scope values reuse user/project storage enum. Preset native decision routes retain existing 2000ms and one stale retry unless legacy tuning overrides; model-backed decision routes default to an explicit editable 30000ms. Confidence0.7 applies only when the selected adapter reports confidence. Generation routes expose a 120000ms default.
 
 ### Explicit cross-operation escalation (T21)
 
@@ -134,13 +134,9 @@ The `sourceIds` parameter of the operational memory tool (and its historical inv
 
 ### Role semantics and unsupported settings (T22 clarification, decided)
 
-The loop engine owns the control dialogue, including its own generated messages and tool calls. `reasoning`, `generation` and `coding` are explicit delegated operations exposed as runtime tools and as escalation destinations; they are not automatic classification of every sentence or task. The UI names and explains them as assistance/delegated generation. Configuring a coding engine does not silently reroute the whole task. The journal records the actual request and engine for each delegated operation. This preserves a single executor and avoids an unrequested second final-answer generation in every preset.
+A generative loop engine owns the control dialogue, including its own generated messages and tool calls. A closed loop supplies validated finite actions and completion. `reasoning`, `generation` and `coding` are explicit delegated operations exposed as runtime tools and as escalation destinations; they are not automatic classification of every sentence or task. The UI names and explains them as assistance/delegated generation. Configuring a coding engine does not silently reroute the whole task. The journal records the actual request and engine for each delegated operation. This preserves a single executor and avoids an unrequested second final-answer generation in every preset.
 
 `onUnsupported: skip` can skip optional selection stages; it cannot fabricate a result for a required generative invocation, tool argument, action or transition. Those required calls fail explicitly if no compatible configured engine can perform them. Confidence thresholds require an adapter that reports confidence; output/tool schemas and current capabilities remain mandatory regardless of thresholds. Context retrieval selectors cannot escalate to open generation: their only output is a validated subset or the configured deterministic fallback.
-
-### Observable conversations without a project (T27 refinement, decided)
-
-Cognitive operation events are emitted into the same persisted message stream even when a conversation has no project execution trace. A run-scoped event sink carries the existing journal payload and a stable event ID; project executions also retain their execution journal. The existing collapsible message activity renders these events, including child operations and fallback reasons. This does not create a new personal trace authorization surface or expose provider secrets.
 
 ### Operation events without a project trace (T27 refinement, decided)
 
@@ -159,3 +155,56 @@ A bounded array with a finite item domain is closed when its `maxItems` is a saf
 For an explicit policy, workflow selection follows tool routing. It runs when `send_task` was selected or when the loop declares completion while an authorized transition tool is available; it does not run before ordinary work and cannot force an early handoff. A materialized workflow destination owns the corresponding closed arguments, avoiding a second competing argument-selection decision. The wrapper constrains the instruction to the exact current mission, refreshes StepContext and the route catalog, and invokes the original unwrapped `send_task` executor with its required terminal label. Existing legacy domain order is unchanged. Memory and Knowledge/context selection run during context preparation and are not repeated on every tool step.
 
 Cognitive events and ordinary stream parts retain their observation order in persisted conversation and task history. Authoritative authored tool arguments replace the initial draft even when shorter; subsequent duplicate drafts cannot overwrite them. Legacy executions without cognitive events retain their existing persistence path.
+
+
+### Auxiliary calls outside the Agent execution scope (T30, decided)
+
+The activity API and manual compaction can run outside the per-run asynchronous policy scope. They now read the persisted Agent policy. Any explicit policy disables the separate global activity model/ACP and selects the existing deterministic compaction checkpoint path without resolving the legacy Agent model or global compression model. A configured generation or memory-writer route does not implicitly authorize these auxiliary tasks. Checkpoint metadata records the explicit policy and deterministic mode; durable history remains intact. Legacy behavior is preserved. Independently configured lifecycle behavior Agencies remain explicit persisted Tasks, governed by their own Agents, rather than hidden direct SDK calls. API/use-case/SQLite regression proves zero model resolutions and retained/reloaded checkpoint content for both closed and generative policies.
+
+### Final adversarial integration refinements (T30, decided)
+
+A named legacy child keeps its legacy strategy and model sequence; its nullable policy is not converted into an explicit Agent policy. The derived own-policy boundary authorizes only the exact current engine during provider resolution and cached model invocation. It does not authorize every callback in the child scope. Ancestor denials and sibling isolation continue to apply.
+
+For explicit mixed arguments, a selected tool/property/value that no longer exists in the refreshed schema is terminal before inference. Returning an unconstrained generation request would discard the decision and is forbidden. Legacy lenient behavior remains unchanged.
+
+The model router can accept a semantic output validator for non-streaming authoring. Validation runs inside the same bounded attempt before `completed`; invalid JSON/schema becomes the explicit `invalid_decision` failure trigger. Memory writing still validates the authored result and current authorized executor immediately before the write. A failed write never retries inference or persistence. Streaming with this output validator is explicitly unsupported because a published partial response cannot be retracted safely.
+
+### Legacy child model invocation (CRU-01/22/27, decided)
+
+Named legacy children keep their own persisted null policy, legacy strategy and ordered model fallbacks. Their execution receives an inspectable policy snapshot for the shared provider boundary and inherits ancestor denied engines; this snapshot does not switch their old runtime branch into explicit-policy execution.
+
+The runtime authorizes only the current hydrated model UUID with the operation described by its own legacy snapshot (loop for System 2 control, generation for System 1 First), first during AiPort model resolution and again during each cached doGenerate/doStream call. It does not authorize the whole child generator or tool callbacks. Every invocation rechecks the current child policy and accumulated deny set. A cached sibling model cannot borrow another child policy, and a plain unresolved SDK model string is rejected.
+
+Regression evidence: an actual persisted AdvisorExecutor→AiAdapter→AiPort execution previously failed unconfigured_invocation before any HTTP request. After the fix, a legacy child and explicit sibling concurrently call their distinct own models and complete tool sequences, a legacy primary HTTP400 falls back only to its configured model, and an ancestor deny prevents all provider calls. Unit tests verify invocation scope restoration after model resolution and both SDK method calls.
+
+A legacy child emits one operation lifecycle per actual model attempt through the existing DecisionTelemetryService. Requested is emitted only when the first SDK invocation begins, so a System 1 First loop that finishes with closed decisions does not falsely report generative inference. Completed follows the existing SDK loop; rejected/fallback follow the existing catch and next-model decision only if an actual invocation occurred. A closed-loop failure before provider invocation therefore cannot attribute a rejection or fallback to an unused model. The source remains legacy; Agent ID, exact model ID/name and configured fallback destination are observable through the same event sink, journal and persisted stream schema. A free parent conversation (without project trace) proved identical child events in live output and reloaded message streamParts.
+
+Final integrated worker gate: 60 tests, 284 assertions in eight files, /tmp/lilka-cognitive-t30-runtime-final-regression.log. The final two telemetry regressions were reproduced before correction in /tmp/lilka-cognitive-legacy-final-audit-red.log (2 failures).
+
+### Closed child result transport (CRU-22/23, decided)
+
+The existing child result contract is textual. When a child completes without authored text, the shared stream bridge now returns a JSON object containing its actual, correlated tool results (toolCallId, toolName, output). It forwards tool-result stream parts as well. This projection introduces no generative request and supplies no invented interpretation of the result. Existing authored answers remain unchanged. Errors, cancellation, uncorrelated tool results and an exhausted tool-step finish never produce a fabricated completion report.
+
+Production parallel and sequential closed-parent scenarios previously persisted child results with empty text. The regression now makes each child tool produce an unpredictable UUID and proves the exact output survives in the persisted cognitive_delegate tool result and the next parent decision state's artifacts, with zero generative calls. Final outcome gate:31 tests/147assertions in five files, /tmp/lilka-cognitive-child-return-green.log. The separate stream-result unit gate also verifies existing prose preservation, correlation and failure.
+
+
+### Copilot legacy child transport (CRU-01/22/26/27, decided)
+
+GitHub Copilot retains its existing SDK transport and null-policy sequencing. A legacy child passes its hydrated model identity and effective legacy operation to the adapter. The adapter validates that exact identity before creating the client and immediately before sending the request, and emits requested only when the request is about to be sent. Neither the whole generator nor SDK/tool callbacks run with model-invocation authority. A persisted Advisor→AiAdapter→Copilot SDK fixture proves requested/completed for the exact child model and zero extra sends for an ancestor deny. Adapter tests reject missing/wrong operation/denied identities before creating any external client. The provider itself was not authenticated/executed against the external GitHub service in this isolated regression; the production Nest path and transport SDK boundary are exercised with a finite session fixture.
+
+### Final quality correction (decided)
+
+ChildResultCollector now owns correlation by toolCallId/toolName and the successful tool-only result projection; childRuntimeTextStream remains a transport adapter. Existing five correlation/prose/failure tests and actual persisted parallel/sequential parent runs remain green. This extraction reduces the generator finding from critical/all to moderate/cognitive. The remaining transport dispatch branches are reviewed explicitly, not hidden by a generic baseline.
+
+Global closure gate: bun run check and bun run build both pass on the final worker source. Logs /tmp/lilka-cognitive-global-check-closure.log and /tmp/lilka-cognitive-global-build-closure.log. The full root suite already passed independently; no duplicate full suite was started by this worker.
+
+### ACP external loop operation boundary (T30 refinement, decided)
+
+- ACP is an external loop controller. Only loop, memory_selection, knowledge_selection and context_selection are supported when any ACP can control the loop. The three selectors run in Lilka before ACP dispatch. Every other configured operation is diagnosed by the shared catalog/Client helper and rejected before real process/connection creation, including model-backed reasoning/generation/coding/memory_write helpers that ACP cannot invoke. The check derives unsupported operations from the full domain operation list, so future operations default to rejected.
+- Generative presets containing both ACP and model engines preserve their loop order but omit delegated auxiliary routes. A closed System 1 First controller still installs model auxiliaries and explicit generation escalation; unused legacy ACP entries do not prohibit this.
+- Legacy null-policy execution is unchanged. Its inspection preserves the old execution sequence and no longer advertises a delegated generation helper unavailable to ACP. The regression asserts source=legacy and no mutation of the original configuration.
+- ACP supports memory.writeMode=disabled for Lilka-managed memory tools. Such tools are absent from workspace bridge grants and are rechecked before HTTP execution; allowed memory reads remain available. No new cognitive route is required. This does not claim control over unrelated third-party MCP servers or the ACP product's private internal storage.
+
+### Model transport capability boundary (T30 refinement, decided)
+
+Model skills do not imply a compatible LanguageModel transport. The installed GitHub Copilot subscription integration executes an external agent SDK; it is not an OpenAI-compatible model adapter. One shared adapter helper declares that transport limitation. The engine catalog projects no internal-operation capabilities and an explicit unavailable reason; model-backed selection, generative routing and configured direct AiPort resolution reject it before creating an incorrect provider. The Client explains the limit and retains Legacy settings. Ordinary compatible providers and the existing null-policy Copilot SDK path are unchanged. Vendor identity is used only to identify the installed adapter protocol, never to infer reasoning quality or cognitive capability. No parallel loop is introduced to hide an unsupported combination.

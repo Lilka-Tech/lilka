@@ -3,7 +3,10 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import type { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { withClosedModelSelection } from '@/server/shared/modules/ai/closed-model-selection';
+import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
+import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
+import { DECISION_OPERATION } from '../../domain/services/cognitive-policy';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
 import type { DecisionRequest, DecisionResult, DecisionSelection } from '../../domain/types/decision.types';
 
@@ -115,6 +118,9 @@ export class ModelDecisionAdapter extends DecisionModelContract {
         withClosedModelSelection(async () => {
           const provider = this.model.provider;
           if (!provider) throw new Error('model_decision_provider_missing');
+          const unavailableReason = languageModelProviderUnavailableReason(provider.name);
+          if (unavailableReason)
+            throw new CognitiveOperationUnsupportedError(DECISION_OPERATION[request.domain], unavailableReason, { kind: 'model', id: this.model.id });
           const model = await this.ai.getModelInstanceAsync({
             name: this.model.name,
             provider: {

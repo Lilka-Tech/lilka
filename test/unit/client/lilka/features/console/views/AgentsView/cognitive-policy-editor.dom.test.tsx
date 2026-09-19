@@ -2,6 +2,7 @@ import { expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import type { CognitivePolicyEngineOption } from '@/client/lilka/features/console/views/AgentsView/tabs/CognitivePolicyEditor';
 import type { CognitivePolicy, CognitiveRoute } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 
@@ -45,7 +46,11 @@ type BrowserContext = {
 async function withEditor(
   initial: CognitivePolicy | null,
   run: (context: BrowserContext) => Promise<void>,
-  options: { effectivePolicy?: CognitivePolicy; presetFactory?: (preset: ExecutionStrategy) => CognitivePolicy } = {},
+  options: {
+    effectivePolicy?: CognitivePolicy;
+    presetFactory?: (preset: ExecutionStrategy) => CognitivePolicy;
+    engines?: readonly CognitivePolicyEngineOption[];
+  } = {},
 ) {
   const browser = new Window();
   Object.assign(globalThis, {
@@ -66,7 +71,7 @@ async function withEditor(
       <CognitivePolicyEditor
         policy={saved}
         effectivePolicy={options.effectivePolicy ?? policy()}
-        engines={engines}
+        engines={options.engines ?? engines}
         onPresetSelection={options.presetFactory ?? ((preset) => ({ ...policy(), preset }))}
         onChange={(next) => {
           changes.push(next);
@@ -109,6 +114,21 @@ async function withEditor(
     browser.happyDOM.abort();
   }
 }
+
+it('explains external subscription providers are available through legacy settings and disables incompatible policy choices (CRU-05/25/27)', async () => {
+  await withEditor(
+    policy(),
+    async ({ container }) => {
+      expect(container.textContent).toContain(
+        'This provider uses its own agent loop. Use legacy settings until explicit cognitive policies support this integration.',
+      );
+      const option = container.querySelector<HTMLOptionElement>(`select[aria-label="Loop controller primary engine"] option[value="model:${model.id}"]`);
+      expect(option?.disabled).toBe(true);
+      expect(container.textContent).not.toContain('provider_requires_external_loop');
+    },
+    { engines: [{ ref: model, name: 'Existing subscription model', capabilities: [], unavailableReason: 'provider_requires_external_loop' }] },
+  );
+});
 
 it('inspects legacy policy without a write and explicitly restores legacy interpretation (CRU-02/25)', async () => {
   await withEditor(null, async ({ container, changes, click }) => {
@@ -301,6 +321,16 @@ it('keeps preset provenance without forbidding a custom coding-only escalation (
     expect(container.querySelector<HTMLSelectElement>('[aria-label="Coding primary engine"]')?.value).toBe(`model:${model.id}`);
     expect(container.textContent).toContain('Generation: no engine configured. This operation will fail explicitly if requested.');
   });
+});
+
+it('diagnoses model auxiliary routes that cannot be called from an ACP loop (CRU-05/25/27)', async () => {
+  const labels = { reasoning: 'Reasoning', generation: 'Generation', coding: 'Coding', memory_write: 'Memory writing' };
+  for (const [operation, label] of Object.entries(labels)) {
+    const configured = { ...policy(), routes: { loop: route([remote]), [operation]: route([model]) } };
+    await withEditor(configured, async ({ container }) => {
+      expect(container.textContent).toContain(`ACP controls its own loop and cannot apply an independent ${label} route`);
+    });
+  }
 });
 
 it('offers candidate fallback for context selection and does not promise skipping a required generative result (CRU-25)', async () => {

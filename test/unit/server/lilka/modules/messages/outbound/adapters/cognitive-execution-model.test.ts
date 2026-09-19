@@ -817,3 +817,44 @@ it('CRU-06/11 rejects a stale post-generation tool choice instead of reporting a
   });
   expect(generations).toBe(1);
 });
+
+describe('CRU-10/11 explicit mixed argument freshness', () => {
+  it.each([
+    'removed_tool',
+    'removed_property',
+    'opened_property',
+    'changed_enum',
+  ] as const)('rejects %s after selection before requesting generation instead of discarding closed arguments', async (change) => {
+    let providerRequests = 0;
+    const originalSchema = z.object({ region: z.enum(['old', 'new']), body: z.string() });
+    const tools: ToolSet = { write: tool({ inputSchema: originalSchema, execute: async () => 'written' }) };
+    const model = await createCognitiveExecutionModel({
+      strictDecisions: true,
+      model: fakeModel(() => {
+        providerRequests++;
+        return textParts('unconstrained replacement');
+      }),
+      tools,
+      decide: async () => {
+        if (change === 'removed_tool') delete tools.write;
+        else {
+          const schema =
+            change === 'removed_property'
+              ? z.object({ body: z.string() })
+              : change === 'opened_property'
+                ? z.object({ region: z.string(), body: z.string() })
+                : z.object({ region: z.literal('new'), body: z.string() });
+          tools.write = tool({ inputSchema: schema, execute: async () => 'written' });
+        }
+        return { kind: 'system2', operation: 'tool_arguments', toolName: 'write', closedArgs: { region: 'old' } };
+      },
+    });
+    await expect(
+      model.doStream({
+        prompt: [{ role: 'user', content: [{ type: 'text', text: 'Write the selected old region' }] }],
+        tools: [{ type: 'function', name: 'write', inputSchema: z.toJSONSchema(originalSchema) }],
+      }),
+    ).rejects.toMatchObject({ code: 'COGNITIVE_OPERATION_UNSUPPORTED', operation: 'tool_arguments' });
+    expect(providerRequests).toBe(0);
+  });
+});

@@ -6,6 +6,7 @@ import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/a
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { COGNITIVE_OPERATIONS, type CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 import {
   acpCognitiveCapabilities,
   type CognitiveEngineDescriptor,
@@ -38,7 +39,7 @@ export class CognitiveEngineCatalogService {
           ref: { kind: 'model', id: model.id },
           name: model.name,
           capabilities: modelCognitiveCapabilities(model),
-          ...(!model.provider ? { unavailableReason: 'model_provider_missing' } : {}),
+          unavailableReason: model.provider ? languageModelProviderUnavailableReason(model.provider.name) : 'model_provider_missing',
         }),
       ),
       ...decisionDescriptors,

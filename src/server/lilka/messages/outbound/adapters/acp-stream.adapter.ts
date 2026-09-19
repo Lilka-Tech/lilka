@@ -19,6 +19,7 @@ import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/appli
 import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { externalLoopIncompatibleOperations } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-engine-capabilities';
 import { resolveExecutionStrategy, shouldUseSystem1 } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
 import { type CognitiveEngineRef, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
@@ -1890,7 +1891,8 @@ export class AcpStreamAdapter {
     const permittedToolNames = toolPermissions
       .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool)
       .map((permission) => (permission.tool?.kind === 'custom' ? customTools.get(permission.tool.runtimeName ?? '')?.name : permission.tool?.name))
-      .filter((name): name is string => Boolean(name));
+      .filter((name): name is string => Boolean(name))
+      .filter((name) => agent.cognitivePolicy?.memory.writeMode !== 'disabled' || !MEMORY_WRITE_TOOL_NAMES.has(name));
     if (activeProjectId) permittedToolNames.push('list_guides', 'search_guides', 'read_guide');
 
     if (permittedToolNames.length === 0) return null;
@@ -1910,6 +1912,8 @@ export class AcpStreamAdapter {
       customTools,
       activeProjectId,
       async (toolName, taskId) => {
+        if (agent.cognitivePolicy?.memory.writeMode === 'disabled' && MEMORY_WRITE_TOOL_NAMES.has(toolName))
+          throw new CognitiveOperationUnsupportedError('memory_write', 'memory_write_disabled');
         if (toolName === 'list_guides' || toolName === 'search_guides' || toolName === 'read_guide') return;
         if (!taskId) return;
         if (!this.curationPolicy) throw new Error('ACP task tool authorization unavailable');

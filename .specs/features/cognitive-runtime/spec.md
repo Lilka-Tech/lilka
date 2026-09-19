@@ -285,7 +285,7 @@ A single strategy and decision backend cannot express how each Agent selects mem
 | Real provider availability | Discover and execute configured local/authenticated transports, record unavailable engine reasons | Saved model names alone are not proof of a running model | Decided |
 | Concurrent work | Preserve in-progress System 1 Only work; add policy foundations independently before integrating shared files | Avoid overwriting the active implementation | Decided |
 
-**Open questions:** none affecting initial foundation; concurrent integration is tracked in progress evidence.
+**Open questions:** no unresolved product-model decision. Final global gates passed; independent verification remains pending; engine/environment limits are recorded in the execution reports.
 
 ### P8: Explicit policy and capability composition
 
@@ -295,7 +295,7 @@ A single strategy and decision backend cannot express how each Agent selects mem
 1. WHEN an Agent has no cognitivePolicy THEN the runtime SHALL preserve its existing strategy, decision mode, execution sequence and configured fallback semantics. (CRU-01)
 2. WHEN any of the four presets is selected THEN the editor SHALL expand it into an editable policy without changing Agent identity. (CRU-02)
 3. WHEN a route is customized THEN the runtime SHALL execute the configured engine order independently of preset identity. (CRU-03)
-4. The engine catalog SHALL derive supported capabilities from existing adapters/models and never infer capabilities from vendor names. (CRU-04)
+4. The engine catalog SHALL derive supported capabilities from the implemented adapter/model protocols and declared model capabilities; a vendor name alone SHALL NOT imply cognitive capability. (CRU-04)
 5. IF an explicit route references a missing, denied or incompatible engine THEN validation SHALL identify its operation and engine before an invalid effect occurs. (CRU-05)
 6. IF an operation is unsupported and no configured fallback can perform it THEN the runtime SHALL emit COGNITIVE_OPERATION_UNSUPPORTED with operation and reason without invoking an unconfigured engine. (CRU-06)
 7. WHEN a route fails THEN the runtime SHALL attempt its next configured engine only for an allowed fallback trigger and record source, destination and reason. (CRU-07)
@@ -347,6 +347,9 @@ A single strategy and decision backend cannot express how each Agent selects mem
 - IF a generative model cannot guarantee confidence THEN its catalog SHALL not advertise calibrated confidence or silently fabricate it.
 - IF two engine references use the same adapter with different configuration THEN serialization SHALL preserve their separate identities.
 - IF an explicit policy requests closed control from an ACP external loop THEN the runtime SHALL reject the unsupported combination rather than downgrade it silently.
+- IF any configured ACP can control a generative loop THEN configured operations other than loop, memory_selection, knowledge_selection and context_selection SHALL be rejected before external dispatch; disabled memory writes SHALL be excluded from Lilka-managed bridge grants and rechecked before effects.
+- WHEN a closed child completes without authored text THEN the parent SHALL receive the child’s correlated tool output values and retain them in the next decision state without a generative request; failure or cancellation SHALL not fabricate successful output.
+- WHEN a configured memory writer returns invalid JSON or schema THEN it SHALL fail the current attempt as invalid_decision before completion and follow only its configured fallback, without replaying any persistence effect.
 - IF an earlier tool already completed before engine failure THEN recovery SHALL preserve its result and not replay its effect.
 - WHEN a policy explicitly selects zero memory or Knowledge candidates THEN the runtime SHALL honor the empty selection.
 
@@ -358,35 +361,35 @@ All dimensions apply except payments and new rate limits, which are N/A because 
 
 | Requirement ID | Story | Status |
 | --- | --- | --- |
-| CRU-01 | P8 | Pending |
-| CRU-02 | P8 | Pending |
-| CRU-03 | P8 | Pending |
-| CRU-04 | P8 | Pending |
-| CRU-05 | P8 | Implementing: schema assertions pass; catalog/runtime pending |
-| CRU-06 | P8 | Pending |
-| CRU-07 | P8 | Pending |
-| CRU-08 | P8 | Pending |
-| CRU-09 | P9 | Pending |
-| CRU-10 | P9 | Pending |
-| CRU-11 | P9 | Pending |
-| CRU-12 | P9 | Pending |
-| CRU-13 | P9 | Pending |
-| CRU-14 | P9 | Pending |
-| CRU-15 | P9 | Pending |
-| CRU-16 | P10 | Pending |
-| CRU-17 | P10 | Pending |
-| CRU-18 | P10 | Pending |
-| CRU-19 | P10 | Pending |
-| CRU-20 | P10 | Pending |
-| CRU-21 | P10 | Pending |
-| CRU-22 | P11 | Pending |
-| CRU-23 | P11 | Pending |
-| CRU-24 | P11 | Pending |
-| CRU-25 | P11 | Pending |
-| CRU-26 | P11 | Pending |
-| CRU-27 | P11 | Pending |
-| CRU-28 | P11 | Pending |
-| CRU-29 | P11 | Pending |
+| CRU-01 | P8 | Implemented; independent verification pending |
+| CRU-02 | P8 | Implemented; independent verification pending |
+| CRU-03 | P8 | Implemented; independent verification pending |
+| CRU-04 | P8 | Implemented; independent verification pending |
+| CRU-05 | P8 | Implemented; independent verification pending |
+| CRU-06 | P8 | Implemented; independent verification pending |
+| CRU-07 | P8 | Implemented; independent verification pending |
+| CRU-08 | P8 | Implemented; independent verification pending |
+| CRU-09 | P9 | Implemented; independent verification pending |
+| CRU-10 | P9 | Implemented; independent verification pending |
+| CRU-11 | P9 | Implemented; independent verification pending |
+| CRU-12 | P9 | Implemented; independent verification pending |
+| CRU-13 | P9 | Implemented; independent verification pending |
+| CRU-14 | P9 | Implemented; independent verification pending |
+| CRU-15 | P9 | Implemented; independent verification pending |
+| CRU-16 | P10 | Implemented; independent verification pending |
+| CRU-17 | P10 | Implemented; independent verification pending |
+| CRU-18 | P10 | Implemented; independent verification pending |
+| CRU-19 | P10 | Implemented; independent verification pending |
+| CRU-20 | P10 | Implemented; independent verification pending |
+| CRU-21 | P10 | Implemented; independent verification pending |
+| CRU-22 | P11 | Implemented; independent verification pending |
+| CRU-23 | P11 | Implemented; independent verification pending |
+| CRU-24 | P11 | Implemented; independent verification pending |
+| CRU-25 | P11 | Implemented; independent verification pending |
+| CRU-26 | P11 | Implemented; independent verification pending |
+| CRU-27 | P11 | Implemented; independent verification pending |
+| CRU-28 | P11 | Implemented; independent verification pending |
+| CRU-29 | P11 | Implemented; independent verification pending |
 
 ### Success Criteria
 

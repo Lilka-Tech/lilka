@@ -36,7 +36,25 @@ requireCargoMutants();
 
 console.log('[harness-fs-mutation] Running cargo mutants…');
 rmSync(outputDir, { recursive: true, force: true });
-run('cargo', ['mutants', '--manifest-path', manifestPath, '--jobs', '4', '--output', outputDir], [0, 2]);
+// Local ignored .cargo/mutants.toml files must not alter CI coverage or break parsing.
+run(
+  'cargo',
+  [
+    'mutants',
+    '--no-config',
+    '--manifest-path',
+    manifestPath,
+    '--jobs',
+    '4',
+    '--timeout-multiplier',
+    '4',
+    '--minimum-test-timeout',
+    '120',
+    '--output',
+    outputDir,
+  ],
+  [0, 2],
+);
 const baseline = JSON.parse(readFileSync('src/infrastructure/repo/native-mutation-baseline.json', 'utf8'));
 if (process.platform !== baseline.platform) throw new Error('Native mutation baseline requires Linux; use the Linux CI environment');
 const report = JSON.parse(readFileSync(resolve(outputDir, 'mutants.out/outcomes.json'), 'utf8'));

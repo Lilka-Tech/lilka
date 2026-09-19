@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -38,6 +39,7 @@ export class PrepareConversationContextUseCase {
     backend: 'model' | 'acp';
     model?: ModelEntity;
     projectId?: UUID | null;
+    cognitivePolicy?: CognitivePolicy | null;
   }): Promise<ContextCheckpointEntity | null> {
     const durableHistory = (await this.messagesRepository.findHistoryByConversationId(input.conversationId)).filter(
       (message) =>
@@ -55,7 +57,16 @@ export class PrepareConversationContextUseCase {
     const eligible = durableHistory.filter((message) => !alreadyCompacted.has(message.id));
     const messages = eligible.slice(0, Math.max(0, eligible.length - 2));
     if (messages.length === 0) return activeCheckpoint;
-    const checkpoint = await this.updateCompaction(input.conversationId, activeCheckpoint, messages, input.backend, input.model, input.projectId);
+    const checkpoint = await this.updateCompaction(
+      input.conversationId,
+      activeCheckpoint,
+      messages,
+      input.backend,
+      input.model,
+      input.projectId,
+      null,
+      input.cognitivePolicy,
+    );
     if (!checkpoint || checkpoint.id === activeCheckpoint?.id) return checkpoint;
     await this.messagesRepository.markMessagesExcludedFromContext(
       messages.map((message) => message.id),
@@ -183,10 +194,15 @@ export class PrepareConversationContextUseCase {
     model?: ModelEntity,
     projectId?: UUID | null,
     traceId?: string | null,
+    cognitivePolicy?: CognitivePolicy | null,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
 
-    const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
+    // Manual compaction can run outside the Agent's execution scope. An explicit
+    // policy does not authorize a background model, so keep the existing
+    // deterministic compaction path without resolving either inference source.
+    const deterministic = cognitivePolicy != null;
+    const agentModel = !deterministic && backend === 'model' ? await this.resolveCompactionModel(model) : null;
 
     // Context-compression is agent-less: its system/task prompt and optional model override live in
     // the project's behavior settings. When a behavior model is configured, it takes precedence over
@@ -200,7 +216,7 @@ export class PrepareConversationContextUseCase {
         behaviorSystemPrompt = behavior.prompts.systemPrompt ?? behavior.prompts.conversation;
         behaviorTaskPrompt = behavior.prompts.taskPrompt;
         const behaviorModelId = behavior.prompts.modelId;
-        if (behaviorModelId && this.modelsRepository) {
+        if (!deterministic && behaviorModelId && this.modelsRepository) {
           const configured = await this.modelsRepository.findById(behaviorModelId);
           behaviorModel = await this.resolveCompactionModel(configured ?? undefined);
         }
@@ -216,16 +232,17 @@ export class PrepareConversationContextUseCase {
       agentModel: behaviorModel ?? agentModel,
       compressionSystemPrompt: behaviorSystemPrompt,
       compressionTaskPrompt: behaviorTaskPrompt,
-      modelMetadata: {
-        backend,
-        modelId: model?.id ?? null,
-        modelName: model?.name ?? null,
-        provider: model?.provider?.name ?? 'ACP',
-        contextWindow: model?.contextWindow ?? null,
-      },
+      modelMetadata: this.compactionModelMetadata(backend, model, deterministic),
       projectId,
       traceId,
     });
+  }
+
+  private compactionModelMetadata(backend: 'model' | 'acp', model: ModelEntity | undefined, deterministic: boolean): Record<string, unknown> {
+    const inference = deterministic
+      ? { modelId: null, modelName: null, provider: null, cognitivePolicySource: 'explicit', compactionMode: 'deterministic' }
+      : { modelId: model?.id ?? null, modelName: model?.name ?? null, provider: model?.provider?.name ?? 'ACP' };
+    return { backend, ...inference, contextWindow: model?.contextWindow ?? null };
   }
 
   private async resolveCompactionModel(model?: ModelEntity): Promise<LanguageModel | null> {

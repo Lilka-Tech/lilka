@@ -14,6 +14,7 @@ import {
   type TurnPrepareInput,
   type TurnPrepareResult,
 } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
 import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
@@ -94,6 +95,7 @@ import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.s
 import { buildClosedChildTools, CLOSED_DELEGATION_TOOL_NAME, createClosedChildBudget, resolveClosedDelegation } from './closed-child-tools';
 import { type ClosedWorkflowContext, closedWorkflowCandidates, closeWorkflowTool, resolveClosedWorkflow } from './closed-workflow-tools';
 import { createCognitiveExecutionModel, type ExecutionDecision, type ExecutionDecisionInput } from './cognitive-execution-model';
+import { resolveConfiguredLegacyModel } from './cognitive-legacy-model';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 type GenerateStreamParams = Parameters<AiContract['generateStream']>[0];
@@ -137,6 +139,7 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly cognitiveModels?: CognitiveModelRouterService,
     @Optional() private readonly agents?: AgentContract,
     @Optional() private readonly stepContexts?: StepContextContract,
+    @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
   ) {}
 
   generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -368,6 +371,8 @@ export class AiAdapter implements AiContract {
       // A caller that owns the durable journal also owns the causal identity.
       // UUID fallback keeps standalone adapter consumers backwards compatible.
       const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
+      const legacyChildModel = Boolean(child && !agent.cognitivePolicy && !system1Only);
+      let legacyModelRequested = false;
       try {
         const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
         const tools = index === 0 ? preBuiltTools : await buildTools(resolvedCapabilities);
@@ -469,6 +474,14 @@ export class AiAdapter implements AiContract {
           useCompaction: compressionEnabled,
           allowSystem2: !system1Only,
           cognitivePolicy: agent.cognitivePolicy ?? undefined,
+          legacyChildOperation: legacyChildModel ? (executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST ? 'generation' : 'loop') : undefined,
+          onLegacyModelInvocation: legacyChildModel
+            ? async () => {
+                if (legacyModelRequested) return;
+                legacyModelRequested = true;
+                await this.recordLegacyChildModel(params, model, modelCallId, 'requested');
+              }
+            : undefined,
           cognitiveModelCallId: modelCallId,
           maxToolSteps: child?.maxToolSteps,
           traceId: params.traceId,
@@ -632,6 +645,7 @@ export class AiAdapter implements AiContract {
         this.assertMeaningfulGeneration(params, agent, state);
 
         await this.finalizeCognitiveTurn(turnPromise, agent, state, modelCallId, params.traceId);
+        if (legacyModelRequested) await this.recordLegacyChildModel(params, model, modelCallId, 'completed');
 
         this.logger.debug(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
         return this.aiStreamMapper.toGenerationResult(state);
@@ -650,6 +664,7 @@ export class AiAdapter implements AiContract {
           true,
         );
         lastError = error instanceof AiModelFallbackError ? error.originalError : error;
+        if (legacyModelRequested) await this.recordLegacyChildModel(params, model, modelCallId, 'rejected', this.isAbortError(error) ? 'cancelled' : 'error');
         if (!system1Only && this.canTryNextModel(error, index, models.length)) {
           if (resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_1_FIRST) {
             previousStrategyState = state;
@@ -666,6 +681,7 @@ export class AiAdapter implements AiContract {
             )}"`,
           );
           const fallback = { type: 'provider-fallback' as const, from: model.name, to: models[index + 1].name, providerType: 'model' as const };
+          if (legacyModelRequested) await this.recordLegacyChildModel(params, model, modelCallId, 'fallback', 'error', models[index + 1]);
           await params.onStreamPart?.(fallback, `${modelCallId}:${traceSourceReference(fallback, streamPartIndex++)}`, {
             attempt: index + 1,
             modelId: model.id,
@@ -680,6 +696,29 @@ export class AiAdapter implements AiContract {
     }
 
     throw lastError instanceof Error ? lastError : new Error(AiAdapter.rateLimitErrorMessage(lastError));
+  }
+
+  private async recordLegacyChildModel(
+    params: GenerateStreamParams,
+    model: ModelEntity,
+    modelCallId: string,
+    outcome: 'requested' | 'completed' | 'rejected' | 'fallback',
+    reason?: string,
+    destination?: ModelEntity,
+  ): Promise<void> {
+    await this.cognitiveTelemetry?.recordCognitiveOperation({
+      operation: resolveExecutionStrategy(params.agent) === ExecutionStrategy.SYSTEM_1_FIRST ? 'generation' : 'loop',
+      engine: { kind: 'model', id: model.id },
+      engineName: model.name,
+      agentId: params.agent.id,
+      source: 'legacy',
+      outcome,
+      reason,
+      destination: destination ? { kind: 'model', id: destination.id } : undefined,
+      destinationName: destination?.name,
+      traceId: params.traceId,
+      modelCallId,
+    });
   }
 
   private async *processStream(
@@ -912,6 +951,8 @@ export class AiAdapter implements AiContract {
       hasPriorExecutionResult?: boolean;
       allowSystem2?: boolean;
       cognitivePolicy?: CognitivePolicy;
+      legacyChildOperation?: 'loop' | 'generation';
+      onLegacyModelInvocation?: () => Promise<void>;
       cognitiveModelCallId?: string;
       maxToolSteps?: number;
       traceId?: string;
@@ -929,6 +970,9 @@ export class AiAdapter implements AiContract {
           workingDirectory: options?.workingDirectory,
           abortSignal: options?.abortSignal,
           onProviderRequest: options?.onProviderRequest,
+          configuredInvocation: options?.legacyChildOperation
+            ? { engine: { kind: 'model', id: model.id }, operation: options.legacyChildOperation, onInvoke: options.onLegacyModelInvocation }
+            : undefined,
         }),
         text: Promise.resolve(''),
       } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
@@ -957,7 +1001,14 @@ export class AiAdapter implements AiContract {
         ? undefined
         : loopPolicy && this.cognitiveModels
           ? this.cognitiveModels.createModel(loopPolicy, 'loop', { traceId: options?.traceId, modelCallId: options?.cognitiveModelCallId })
-          : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+          : options?.legacyChildOperation
+            ? await resolveConfiguredLegacyModel(
+                { kind: 'model', id: model.id },
+                () => this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
+                options.onLegacyModelInvocation,
+                options.legacyChildOperation,
+              )
+            : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
     let initialApplied = false;
     const decideExecution =
       options?.decideExecution ??

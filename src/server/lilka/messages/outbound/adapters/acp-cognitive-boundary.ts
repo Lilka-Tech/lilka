@@ -1,3 +1,4 @@
+import { externalLoopIncompatibleOperations } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-engine-capabilities';
 import { assertConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
 import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
@@ -20,6 +21,8 @@ export function assertAcpCognitiveInvocation(policy?: CognitivePolicy | null): C
     if (!policy.routes.loop?.engines.some((configured) => configured.kind === engine.kind && configured.id === engine.id)) {
       throw new CognitiveOperationUnsupportedError('loop', 'engine_not_configured', engine);
     }
+    const incompatible = externalLoopIncompatibleOperations(policy);
+    if (incompatible.length) throw new CognitiveOperationUnsupportedError('loop', `external_loop_cannot_apply:${incompatible.join(',')}`, engine);
   }
   return invocation?.engine;
 }

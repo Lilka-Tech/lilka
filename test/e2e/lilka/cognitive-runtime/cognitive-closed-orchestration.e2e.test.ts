@@ -38,6 +38,7 @@ let harness: Awaited<ReturnType<typeof createPersistedRuntimeHarness>>;
 let project: ProjectEntity;
 let effect: ToolEntity;
 const effects: string[] = [];
+const childOutputs = new Map<string, { status: string; child: string; code: string }>();
 beforeAll(async () => {
   harness = await createPersistedRuntimeHarness({ withProject: true, extraModules: [TasksModule] });
   project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({ name: Like('Cognitive runtime %') });
@@ -57,7 +58,9 @@ beforeAll(async () => {
     parametersSchema,
     execute: async ({ child }: { child: string }) => {
       effects.push(child);
-      return { status: 'closed-child-effect', child };
+      const output = { status: 'closed-child-effect', child, code: crypto.randomUUID() };
+      childOutputs.set(child, output);
+      return output;
     },
   });
   const production = await harness.app.select(MessagesModule).get(ModuleRef, { strict: true }).create(ToolSetBuilderAdapter);
@@ -89,6 +92,7 @@ test.each([
   'sequential',
 ] as const)('CRU-09/22/23 persisted closed parent executes a %s plan through its own runtime and returns both child results', async (strategy) => {
   effects.length = 0;
+  childOutputs.clear();
   harness.stub.requests.length = 0;
   harness.stub.modelRequests.length = 0;
   const children: Awaited<ReturnType<CreateAgentUseCase['execute']>>[] = [];
@@ -137,6 +141,14 @@ test.each([
   expect([...effects].sort()).toEqual(['A', 'B']);
   if (strategy === 'sequential') expect(effects).toEqual(['A', 'B']);
   expect(response.streamParts?.some((part) => part.type === 'tool-result' && part.toolName === 'cognitive_delegate')).toBe(true);
+  const delegate = response.streamParts?.find((part) => part.type === 'tool-result' && part.toolName === 'cognitive_delegate')?.output as {
+    children: Array<{ result: { text: string } }>;
+  };
+  expect(delegate.children.map(({ result }) => JSON.parse(result.text).toolResults[0].output)).toEqual([childOutputs.get('A'), childOutputs.get('B')]);
+  const parentAfterChildren = harness.stub.requests.find(
+    (request) => request.state.agentId === parent.id && request.state.artifacts?.some((artifact) => artifact.kind === 'tool'),
+  );
+  for (const output of childOutputs.values()) expect(JSON.stringify(parentAfterChildren?.state.artifacts)).toContain(output.code);
   expect(JSON.stringify(response.streamParts)).toContain(children[0].id);
   expect(JSON.stringify(response.streamParts)).toContain(children[1].id);
   expect(events.filter((event) => event.type === 'advisor-done')).toHaveLength(2);

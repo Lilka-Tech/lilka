@@ -159,18 +159,23 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
   function constrain(params: LanguageModelV3CallOptions, decision: ExecutionDecision) {
     const selected =
       decision.kind === 'tool' ? { toolName: decision.toolName, closedArgs: decision.input } : decision.kind === 'system2' ? decision : undefined;
-    const tool = findTool(params, selected?.toolName);
-    if (!tool || !selected) return { params };
+    const invalidSelection = (reason: string) => {
+      if (options.strictDecisions) throw new CognitiveOperationUnsupportedError('tool_arguments', reason);
+      return { params };
+    };
+    if (!selected?.toolName) return { params };
+    const tool = findTool(params, selected.toolName);
+    if (!tool) return invalidSelection('tool_unavailable');
     const closedArgs = selected.closedArgs ?? {};
     const properties = { ...tool.inputSchema.properties };
     for (const [key, value] of Object.entries(closedArgs)) {
       const property = properties[key];
-      if (!property || typeof property !== 'object') return { params };
+      if (!property || typeof property !== 'object') return invalidSelection('invalid_closed_arguments');
       if (
         !new ArgumentClassificationService().isClosedParameter(property) ||
         !validJson({ ...tool.inputSchema, properties: { [key]: property }, required: [key], additionalProperties: false }, { [key]: value })
       ) {
-        return { params };
+        return invalidSelection('invalid_closed_arguments');
       }
       properties[key] = { ...property, const: value as typeof property.const };
     }

@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 import { modelCognitiveCapabilities, supportsCognitiveOperation } from '../../domain/services/cognitive-engine-capabilities';
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
 import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, CognitivePolicy } from '../../domain/types/cognitive-policy.types';
@@ -13,6 +14,13 @@ import { CognitivePolicySchema } from '../../domain/types/cognitive-policy.types
 import { DecisionTelemetryService } from './decision-telemetry.service';
 
 type InvocationContext = { traceId?: string; modelCallId?: string; engineName?: string };
+type OutputValidator = (text: string) => void | Promise<void>;
+class InvalidOutputError extends Error {
+  readonly code = 'invalid_decision';
+  constructor(cause: unknown) {
+    super('cognitive_engine_invalid_output', { cause });
+  }
+}
 class EngineTimeoutError extends Error {
   readonly code = 'cognitive_engine_timeout';
   constructor() {
@@ -61,7 +69,7 @@ export class CognitiveModelRouterService {
     @Optional() private readonly telemetry?: DecisionTelemetryService,
   ) {}
 
-  createModel(inputPolicy: CognitivePolicy, operation: CognitiveOperation, context: InvocationContext): LanguageModelV3 {
+  createModel(inputPolicy: CognitivePolicy, operation: CognitiveOperation, context: InvocationContext, validateOutput?: OutputValidator): LanguageModelV3 {
     const policy = CognitivePolicySchema.parse(inputPolicy);
     return {
       specificationVersion: 'v3',
@@ -73,7 +81,13 @@ export class CognitiveModelRouterService {
           this.execute(policy, operation, context, params, async (model, timedParams, clock) => {
             const result = await clock.wait(model.doGenerate(timedParams));
             if (result.finishReason.unified === 'error') throw new Error('cognitive_engine_generation_failed');
-            if (!result.content.some((part) => part.type === 'tool-call' || (part.type === 'text' && part.text.trim())))
+            if (validateOutput) {
+              const text = result.content
+                .filter((part) => part.type === 'text')
+                .map((part) => part.text)
+                .join('');
+              await clock.wait(this.validateOutput(text, validateOutput));
+            } else if (!result.content.some((part) => part.type === 'tool-call' || (part.type === 'text' && part.text.trim())))
               throw new Error('cognitive_engine_empty_output');
             return { result, streaming: false };
           }),
@@ -81,6 +95,7 @@ export class CognitiveModelRouterService {
       doStream: (params) =>
         withCognitivePolicy(policy, () =>
           this.execute(policy, operation, context, params, async (model, timedParams, clock, engine, effectiveOperation, invocationContext) => {
+            if (validateOutput) throw new CognitiveOperationUnsupportedError(effectiveOperation, 'streaming_validation_unsupported', engine);
             const result = await clock.wait(model.doStream(timedParams));
             const reader = result.stream.getReader();
             const buffered: LanguageModelV3StreamPart[] = [];
@@ -104,6 +119,15 @@ export class CognitiveModelRouterService {
           }),
         ),
     };
+  }
+
+  /** Semantic validation belongs to the attempt, before completion or any caller-owned effect. */
+  private async validateOutput(text: string, validate: OutputValidator): Promise<void> {
+    try {
+      await validate(text);
+    } catch (error) {
+      throw new InvalidOutputError(error);
+    }
   }
 
   private async execute<T>(
@@ -145,7 +169,13 @@ export class CognitiveModelRouterService {
           clock.close();
           params.abortSignal?.throwIfAborted();
           const trigger: CognitiveFallbackTrigger =
-            error instanceof EngineTimeoutError ? 'timeout' : error instanceof CognitiveOperationUnsupportedError ? 'unsupported' : 'error';
+            error instanceof EngineTimeoutError
+              ? 'timeout'
+              : error instanceof InvalidOutputError
+                ? 'invalid_decision'
+                : error instanceof CognitiveOperationUnsupportedError
+                  ? 'unsupported'
+                  : 'error';
           await this.record(operation, engine, invocationContext, 'rejected', trigger);
           if (!route.fallbackOn.includes(trigger)) throw error;
           if (attempt < route.maxRetries && trigger !== 'unsupported') {
@@ -195,6 +225,8 @@ export class CognitiveModelRouterService {
       throw new CognitiveOperationUnsupportedError(operation, 'engine_denied', ref);
     if (ref.kind !== 'model') throw new CognitiveOperationUnsupportedError(operation, 'model_operation_requires_model_adapter', ref);
     if (!entity?.provider) throw new CognitiveOperationUnsupportedError(operation, 'engine_unavailable', ref);
+    const unavailableReason = languageModelProviderUnavailableReason(entity.provider.name);
+    if (unavailableReason) throw new CognitiveOperationUnsupportedError(operation, unavailableReason, ref);
     if (!supportsCognitiveOperation({ ref, name: entity.name, capabilities: modelCognitiveCapabilities(entity) }, operation, policy.controller)) {
       throw new CognitiveOperationUnsupportedError(operation, 'capability_unsupported', ref);
     }

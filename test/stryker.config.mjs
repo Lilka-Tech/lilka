@@ -4,7 +4,7 @@ import { mutationTargets } from '../scripts/ci/mutation-impact.mjs';
 /** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
 export default {
   mutate: mutationTargets(changedFiles(process.env.CI_BASE_SHA)),
-  ignorePatterns: ['/output', '/dist', '/dist-*', '/test-results', '/.playwright-cli', '/.fallow', '/.18d0f9*.bun-build'],
+  ignorePatterns: ['/.lilka-tmp', '/.lilka', '/output', '/dist', '/dist-*', '/test-results', '/.playwright-cli', '/.fallow', '/.18d0f9*.bun-build'],
   testRunner: 'command',
   commandRunner: {
     // Exercise retrieval and persistence guards with their focused, green suites.

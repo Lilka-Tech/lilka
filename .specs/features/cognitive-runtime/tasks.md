@@ -605,11 +605,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T29
 **Requirement**: CRU-01, CRU-09, CRU-13, CRU-24, CRU-25, CRU-28, CRU-29
 **Done when**:
-- [ ] UI/API/runtime matrix and full checks green; investigate and fix discovered failures, record evidence.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] UI/API/runtime matrix and full checks green; investigate and fix discovered failures, record evidence.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: build
-**Status:** Pending.
+**Status:** Implemented. Full suite 1,169/1,169 batches (1,263 files), followed by focused final boundary gates: children/Copilot 60 tests / 284 assertions, integrated legacy 13 / 72, external-model capabilities 77 / 240, Client 14 / 81 and actual Qwen 4 / 15. Actual Cursor/Kiro repeat 10 / 90 and memory lifecycle 1 / 22 pass. Final full check and Client/website/runner build pass; generation, migration, portable, browser and mutation evidence is retained. Stryker 64.50% and Linux native 50.84% exceed unchanged floors. REG-026–040 document repaired failures. Exact per-outcome assertion evidence, red/green logs and quality decisions are in t30-regression-evidence.md and quality-review-cognitive-policy.md. Independent T31 verification remains pending.
 
 ### T31: Independent final verification
 

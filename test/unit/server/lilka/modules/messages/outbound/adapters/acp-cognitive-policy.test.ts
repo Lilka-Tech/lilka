@@ -183,6 +183,23 @@ describe('explicit ACP loop policy (CRU-05/06/12/23/26)', () => {
     expect(fixture.events.map((event) => event.payload.outcome)).toEqual(['requested', 'rejected', 'retry', 'requested', 'completed']);
   });
 
+  test('rejects independent model helpers before stream dispatch or direct connection spawn (CRU-05/06/27)', async () => {
+    const fixture = harness();
+    for (const operation of ['reasoning', 'generation', 'coding', 'memory_write']) {
+      const saved = CognitivePolicySchema.parse({
+        ...policy(),
+        routes: { ...policy().routes, [operation]: { engines: [{ kind: 'model', id: decision.id }] } },
+      });
+      await expect(collect(fixture.run(saved))).rejects.toThrow(`external_loop_cannot_apply:${operation}`);
+      const agent = { id: 'agent', name: 'External', acpCommand: 'fake', toolCallPermissions: [], cognitivePolicy: saved } as unknown as AgentEntity;
+      await expect(withCognitivePolicy(saved, () => withConfiguredInvocation(engine, 'loop', () => fixture.adapter.openConnection({ agent })))).rejects.toThrow(
+        `external_loop_cannot_apply:${operation}`,
+      );
+    }
+    expect(fixture.spawned).toBe(0);
+    expect(fixture.requests).toEqual([]);
+  });
+
   test('does not borrow the legacy startup retries when error fallback is deliberately disabled', async () => {
     const fixture = harness((request, reply) => {
       if (request.method === 'initialize') {

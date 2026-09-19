@@ -164,6 +164,7 @@ export class MessageRouter {
       backend,
       model: agent.model ?? undefined,
       projectId: conversation.projectId,
+      cognitivePolicy: agent.cognitivePolicy,
     });
     if (!checkpoint?.summary) return null;
     const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) => (reference.startsWith('message:') ? [reference.slice('message:'.length)] : []));

@@ -137,6 +137,8 @@ export const es: Record<string, Message> = {
   'agents.cognitive.auxiliaryHelp':
     'El engine del loop controla mensajes y llamadas a tools. Las rutas de razonamiento, generación y coding ofrecen asistencia o escalamiento explícito cuando se solicita; no distribuyen tareas automáticamente por tema. ACP controla su propio loop y no expone estas operaciones internas por separado.',
   'agents.cognitive.externalLoopOnly': 'Disponible solo como controlador del loop',
+  'agents.cognitive.externalProviderUnavailable':
+    'Este proveedor usa su propio loop de Agent. Usa la configuración heredada hasta que las policies cognitivas explícitas admitan esta integración.',
   'agents.cognitive.externalLoopRecovery':
     'Los reintentos y fallback de ACP se aplican antes de enviar el prompt. Después, el agente externo puede haber ejecutado tools; un fallo termina el intento para no repetir sus efectos.',
   'agents.cognitive.contextSelectionHelp':
