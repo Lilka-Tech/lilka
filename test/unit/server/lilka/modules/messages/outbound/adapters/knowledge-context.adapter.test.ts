@@ -327,6 +327,7 @@ describe('Knowledge cancellation preserves the caller reason (CRP-37)', () => {
     await expect(pending).rejects.toBe(failure);
     expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
     expect(fixture.requests[0]?.abortSignal?.aborted).toBe(true);
+    expect(fixture.requests[0]?.abortSignal?.reason).toBe(failure);
   });
 
   test('rejects a pre-aborted request before retrieval or decisions', async () => {
