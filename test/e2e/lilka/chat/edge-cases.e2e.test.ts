@@ -66,6 +66,7 @@ test.describe('Conversation Edge Cases', () => {
     const fixture: MockFixture = [
       { type: 'tool-call', toolCallId: 'tc1', toolName: 'file_read', input: { path: '/a.txt' } },
       { type: 'tool-result', toolCallId: 'tc1', toolName: 'file_read', output: 'content A' },
+      ...([{ type: 'mock-delay', ms: 250 }] as unknown as MockFixture),
       { type: 'tool-call', toolCallId: 'tc2', toolName: 'file_write', input: { path: '/b.txt', content: 'x' } },
       { type: 'tool-result', toolCallId: 'tc2', toolName: 'file_write', output: 'written' },
       { type: 'tool-call', toolCallId: 'tc3', toolName: 'git_commit', input: { message: 'fix' } },

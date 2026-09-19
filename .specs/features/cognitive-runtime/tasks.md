@@ -176,6 +176,7 @@ T1 a T5 incluem testes no mesmo commit da implementação. Todos usam unit/integ
 T6 -> T9
 T7 -> T8 -> T9
 T7 -> T10 -> T9
+T10 -> T11 -> T9
 ```
 
 ### T6: Resolve global quality and suite failures
@@ -224,7 +225,7 @@ T7 -> T10 -> T9
 
 **What**: Run final global checks and complete suites after fixes; fresh verifier checks assertions and isolated mutations; reconcile spec/report.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T6, T8, T10
+**Depends on**: T6, T8, T10, T11
 **Requirement**: CRP-23, CRP-24, CRP-25, CRP-26, CRP-27
 **Done when**:
 - [ ] Final global gate and all in-scope suites pass with complete counts and explicit external limits.
@@ -247,3 +248,19 @@ T7 -> T10 -> T9
 **Reproduction:** Independent goal-removal mutation survived 42 tests; product currently forwards the goal correctly. Independent static inspection also found capture-bridge bootstrap outside the new harness's temporary directory. These gaps are addressed before final acceptance; the previous six critical mutants were killed.
 
 **Gate / adequacy:** 20 goal/persisted-runtime tests pass with 100 assertions; the same independent goal mutation now fails five assertions in three suites. Twelve isolation/environment tests pass with 63 assertions, including sentinels through successful generation, failed initialization and teardown, nested Bun worker isolation/cleanup and preserved generic-command environment. The verifier's original sentinel probe passes unchanged without relying on the wrapper. `bun run check` passes after all changes (`isolation-check.log`). Four browser servers receive distinct temporary data and Vite cache directories before loading application setup. Final full-suite and concurrent-browser execution remain T9.
+
+### T11: Repair fixtures exposed by complete isolated runs
+
+**What**: Complete the Electron app mock for explicit data directories and make tool-card assertions survive the whole streaming remount, preserving identifiers/input/output checks.
+**Where**: `test/unit/client/lilka/electron/main.test.ts`, shared browser fixture and delayed streaming scenarios
+**Depends on**: T10
+**Requirement**: CRP-23, CRP-26, CRP-27
+**Done when**:
+- [x] Electron tests preserve all existing assertions and verify userData/logs inside the isolated runtime directory.
+- [x] The repeated streaming cases retain all card checks across remounts; affected formatter/check/test gates pass.
+**Tests**: unit/browser
+**Gate**: full
+
+**Reproduction:** Full isolated run passed 1,118/1,119 batches; the sole failing Electron suite lacked `app.setPath` in its fake, yielding 22 failures. The browser run reproduced a later remount between title visibility and disclosure attribute lookup; its 77 passes and one failure are diagnostic evidence, not a green gate.
+
+**Gate / adequacy:** Electron now has 23 passing tests and 54 assertions, retaining its previous 22 cases and checking private userData/logs. Three delayed streaming cases passed five repetitions each in Chromium (15/15); the complete card expansion/association assertion is within a bounded retry and clicks only closed disclosures. Global `bun run check`, formatter and diff check pass after both changes (`check-t11-final.log`). The final complete non-benchmark suites run in T9.

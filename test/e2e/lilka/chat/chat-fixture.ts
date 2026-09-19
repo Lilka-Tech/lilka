@@ -54,13 +54,14 @@ export async function expectToolCall(page: Page, toolName: string): Promise<void
   await expect(async () => {
     if (await activity.isVisible()) await activity.click({ timeout: 1_000 });
     await expect(title).toBeVisible({ timeout: 500 });
+    const disclosure = title.locator('xpath=ancestor::*[@role="button"][1]');
+    const closedDisclosure = disclosure.locator('xpath=self::*[@aria-expanded="false"]');
+    if (await closedDisclosure.isVisible()) await closedDisclosure.click({ timeout: 1_000 });
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+    const detailsId = await disclosure.getAttribute('aria-controls', { timeout: 500 });
+    if (!detailsId) throw new Error(`Tool ${toolName} has no details association`);
+    await expect(page.locator(`[id="${detailsId}"]`)).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 15_000, intervals: [100, 250, 500] });
-  const disclosure = title.locator('xpath=ancestor::*[@role="button"][1]');
-  if ((await disclosure.getAttribute('aria-expanded')) !== 'true') await disclosure.click();
-  await expect(disclosure).toHaveAttribute('aria-expanded', 'true');
-  const detailsId = await disclosure.getAttribute('aria-controls');
-  if (!detailsId) throw new Error(`Tool ${toolName} has no details association`);
-  await expect(page.locator(`[id="${detailsId}"]`)).toBeVisible();
 }
 
 export interface MockApi {

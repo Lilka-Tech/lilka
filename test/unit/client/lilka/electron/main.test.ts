@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, type Mock, mock } from 'bun:test';
+import { join } from 'node:path';
+import { createTestRuntimeEnvironment } from '../../../../scripts/lib/test-runtime-environment.mjs';
 
 // --- Electron mocks ---
 
@@ -21,6 +23,7 @@ let browserWindowInstances: Array<{
 }> = [];
 
 let allWindowsReturnValue: unknown[] = [];
+const appPaths = new Map<string, string>();
 
 const mockApp = {
   isPackaged: false,
@@ -39,7 +42,10 @@ const mockApp = {
   },
   quit: mock(() => {}),
   getVersion: mock(() => '1.0.0'),
-  getPath: mock((name: string) => `/tmp/lilka-test-${name}`),
+  getPath: mock((name: string) => appPaths.get(name) ?? `/tmp/lilka-test-${name}`),
+  setPath: mock((name: string, value: string) => {
+    appPaths.set(name, value);
+  }),
 };
 
 const mockIpcMain = {
@@ -169,6 +175,9 @@ function resetState() {
   allWindowsReturnValue = [];
   mockApp.quit.mockClear();
   mockApp.getVersion.mockClear();
+  mockApp.getPath.mockClear();
+  mockApp.setPath.mockClear();
+  appPaths.clear();
   mockIpcMain.handle.mockClear();
   mockSession.fromPartition.mockClear();
   mockBrowserSession.cookies.set.mockClear();
@@ -204,6 +213,22 @@ async function loadMainAndReady() {
 describe('Electron Main Process', () => {
   beforeEach(() => {
     resetState();
+  });
+
+  it('keeps Electron user data and logs under the isolated runtime directory', async () => {
+    const runtime = createTestRuntimeEnvironment();
+    const previousDataDirectory = process.env.LILKA_DATA_DIR;
+    process.env.LILKA_DATA_DIR = runtime.directory;
+    try {
+      await loadMainAndReady();
+      expect(mockApp.getPath('userData')).toBe(join(runtime.directory, 'electron'));
+      expect(mockApp.getPath('logs')).toBe(join(runtime.directory, 'logs'));
+      expect(process.env.LILKA_DATA_DIR).toBe(runtime.directory);
+    } finally {
+      if (previousDataDirectory === undefined) delete process.env.LILKA_DATA_DIR;
+      else process.env.LILKA_DATA_DIR = previousDataDirectory;
+      runtime.cleanup();
+    }
   });
 
   describe('BrowserWindow creation', () => {

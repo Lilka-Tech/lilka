@@ -84,7 +84,9 @@ test.describe('Stream Types', () => {
   });
 
   test('tool-call with result: shows tool name and output', async ({ page, mockApi }) => {
-    await mockApi.registerFixture(AGENT_NAME, toolCallFixture('calculate', { expression: '2+2' }, '4'));
+    const fixture = toolCallFixture('calculate', { expression: '2+2' }, '4');
+    fixture.splice(2, 0, { type: 'mock-delay', ms: 250 } as unknown as MessageStreamChunk);
+    await mockApi.registerFixture(AGENT_NAME, fixture);
     await page.fill('textarea[aria-label="Message"]', 'Run a calculation');
     await page.press('textarea[aria-label="Message"]', 'Enter');
     await expectToolCall(page, 'calculate');
