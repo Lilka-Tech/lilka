@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'bun:test';
+import { createCognitivePreset, resolveCognitivePolicy, resolveCognitiveRoute } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+
+const model = { kind: 'model' as const, id: '10000000-0000-4000-8000-000000000001' };
+const otherModel = { kind: 'model' as const, id: '10000000-0000-4000-8000-000000000002' };
+const decision = { kind: 'decision' as const, id: '20000000-0000-4000-8000-000000000001' };
+
+describe('CRU-01/02/03 legacy and preset policy resolution', () => {
+  it('inspects legacy model and fallback order without mutating the Agent', () => {
+    const agent = { model: { id: model.id }, fallbackModelIds: [otherModel.id], decisionMode: DecisionMode.NONE };
+    const before = JSON.stringify(agent);
+    const resolved = resolveCognitivePolicy(agent);
+    expect(resolved.source).toBe('legacy');
+    expect(resolved.policy.preset).toBe(ExecutionStrategy.SYSTEM_2_ONLY);
+    expect(resolved.policy.routes.generation?.engines).toEqual([model, otherModel]);
+    expect(resolved.policy.routes.tool_selection).toBeUndefined();
+    expect(JSON.stringify(agent)).toBe(before);
+  });
+
+  it('keeps legacy shadow participation visible without granting authority', () => {
+    const resolved = resolveCognitivePolicy({ model: { id: model.id }, decisionModelId: decision.id, decisionMode: DecisionMode.SHADOW });
+    expect(resolved.source).toBe('legacy');
+    expect(resolved.policy.preset).toBe(ExecutionStrategy.SYSTEM_2_FIRST);
+    expect(resolved.decisionMode).toBe(DecisionMode.SHADOW);
+    expect(resolved.policy.controller).toBe('generative');
+    expect(resolved.policy.routes.tool_selection?.engines).toEqual([decision]);
+  });
+
+  it('preserves legacy disabled domains and effective thresholds/deadlines', () => {
+    const resolved = resolveCognitivePolicy({
+      model: { id: model.id },
+      decisionModelId: decision.id,
+      decisionMode: DecisionMode.AUTHORITY,
+      decisionPolicy: {
+        enabledDomains: ['knowledge_gate'],
+        thresholds: { default: 0.8, knowledge_gate: 0.9 },
+        inlineTimeoutMs: 1200,
+        maxStaleRetries: 2,
+        preferSpeculativeFanOut: false,
+      },
+    });
+    expect(resolved.policy.routes.tool_selection).toBeUndefined();
+    expect(resolved.policy.routes.knowledge_selection).toMatchObject({
+      engines: [decision],
+      minConfidence: 0.9,
+      timeoutMs: 1200,
+      maxRetries: 2,
+      preferSpeculativeFanOut: false,
+    });
+  });
+
+  it('preserves legacy configured execution sequence before old model fields', () => {
+    const acp = { type: 'acp' as const, id: '30000000-0000-4000-8000-000000000001' };
+    const resolved = resolveCognitivePolicy({ executionSequence: [acp, { type: 'model', id: otherModel.id }], model: { id: model.id } });
+    expect(resolved.policy.routes.generation?.engines).toEqual([{ kind: 'acp', id: acp.id }, otherModel]);
+  });
+
+  it('retains invalid legacy closed-only intent for explicit failure instead of enabling generation', () => {
+    const resolved = resolveCognitivePolicy({ executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY, model: { id: model.id } });
+    expect(resolved.policy.controller).toBe('closed');
+    expect(resolved.policy.routes.generation).toBeUndefined();
+    expect(resolved.policy.routes.loop?.engines).toEqual([]);
+    expect(resolved.diagnostics).toContain('Closed control requires a configured decision engine with authority.');
+  });
+
+  it.each([
+    [ExecutionStrategy.SYSTEM_2_ONLY, 'generative', false, true],
+    [ExecutionStrategy.SYSTEM_2_FIRST, 'generative', true, true],
+    [ExecutionStrategy.SYSTEM_1_FIRST, 'closed', true, true],
+    [ExecutionStrategy.SYSTEM_1_ONLY, 'closed', true, false],
+  ] as const)('expands %s into executable routes', (preset, controller, hasDecision, hasGeneration) => {
+    const policy = createCognitivePreset(preset, { generationEngines: [model], decisionEngine: decision });
+    expect(policy.preset).toBe(preset);
+    expect(policy.controller).toBe(controller);
+    expect(Boolean(policy.routes.tool_selection)).toBe(hasDecision);
+    expect(Boolean(policy.routes.generation)).toBe(hasGeneration);
+    expect(policy.routes.loop?.engines).toEqual([controller === 'closed' ? decision : model]);
+  });
+
+  it('does not substitute legacy engines into a custom policy with a missing operation', () => {
+    const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_2_ONLY, { generationEngines: [otherModel] });
+    delete policy.routes.coding;
+    delete policy.preset;
+    const resolved = resolveCognitivePolicy({
+      cognitivePolicy: policy,
+      model: { id: model.id },
+      decisionModelId: decision.id,
+      decisionMode: DecisionMode.AUTHORITY,
+    });
+    expect(resolved.source).toBe('explicit');
+    expect(resolved.policy.preset).toBeUndefined();
+    expect(resolveCognitiveRoute(resolved, 'generation')?.engines).toEqual([otherModel]);
+    expect(resolveCognitiveRoute(resolved, 'coding')).toBeUndefined();
+    expect(resolveCognitiveRoute(resolved, 'tool_selection')).toBeUndefined();
+  });
+
+  it('null restores the preserved legacy configuration and leaves the explicit policy independent', () => {
+    const legacy = { model: { id: model.id }, cognitivePolicy: null };
+    const first = resolveCognitivePolicy(legacy);
+    first.policy.routes.generation!.engines.length = 0;
+    expect(resolveCognitivePolicy(legacy).policy.routes.generation?.engines).toEqual([model]);
+    expect(resolveCognitivePolicy(legacy).source).toBe('legacy');
+  });
+
+  it('never enables all operations merely because the preset marker says system 2 only', () => {
+    const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_2_ONLY, { generationEngines: [model] });
+    policy.routes.generation!.engines = [otherModel];
+    const resolved = resolveCognitivePolicy({ cognitivePolicy: policy });
+    expect(resolved.policy.routes.generation?.engines).toEqual([otherModel]);
+  });
+});
+
+it('makes S1 First escalation explicit and avoids unsupported ACP memory-write routes', () => {
+  const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_1_FIRST, {
+    generationEngines: [{ kind: 'acp', id: '11111111-1111-4111-8111-111111111111' as never }],
+    decisionEngine: { kind: 'decision', id: '22222222-2222-4222-8222-222222222222' as never },
+  });
+  expect(policy.routes.loop?.escalateTo).toBe('generation');
+  expect(policy.routes.tool_arguments?.escalateTo).toBe('generation');
+  expect(policy.routes.memory_write).toBeUndefined();
+});

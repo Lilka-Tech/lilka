@@ -436,11 +436,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T16
 **Requirement**: CRU-01, CRU-02, CRU-03
 **Done when**:
-- [ ] Expand four presets, preserve exact legacy semantics and resolve disabled/custom operations without an implicit engine.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Expand four presets, preserve exact legacy semantics and resolve disabled/custom operations without an implicit engine.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: unit
 **Gate**: quick
-**Status:** Pending.
+**Status:** Implemented. Preset/legacy resolution tests and schema tests pass; policy routes remain independent of the preset marker. The pure schema lives in shared types with a domain re-export for existing imports. Explicit cross-operation escalation and ACP memory-write compatibility are covered.
 
 ### T18: Persist policy through Agent API
 
