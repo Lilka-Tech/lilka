@@ -181,6 +181,15 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
     return !!variants?.length && variants.every((variant) => typeof variant === 'object' && isClosedSchema(variant));
   }
 
+  function assertGenerativeFallbackAllowed(decision: ExecutionDecision): void {
+    if (decision.kind === 'unsupported') throw new System1OnlyUnsupportedError(decision.reason);
+    if (options.allowSystem2 === false) {
+      throw new System1OnlyUnsupportedError(
+        decision.kind === 'done' ? 'completion_without_result' : decision.kind === 'tool' ? 'invalid_action' : 'generation_required',
+      );
+    }
+  }
+
   const middleware: LanguageModelMiddleware = {
     specificationVersion: 'v3',
     wrapStream: async ({ model, params: originalParams }) => {
@@ -196,12 +205,7 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       const call = await selectedCall(params, decision);
       if (call) return synthetic(call);
       if (decision.kind === 'done' && allowCompletion && params.toolChoice?.type !== 'tool' && params.toolChoice?.type !== 'required') return synthetic();
-      if (decision.kind === 'unsupported') throw new System1OnlyUnsupportedError(decision.reason);
-      if (options.allowSystem2 === false) {
-        throw new System1OnlyUnsupportedError(
-          decision.kind === 'done' ? 'completion_without_result' : decision.kind === 'tool' ? 'invalid_action' : 'generation_required',
-        );
-      }
+      assertGenerativeFallbackAllowed(decision);
 
       const generate = async (params: LanguageModelV3CallOptions, decision: ExecutionDecision, canContinue: boolean): Promise<LanguageModelV3StreamResult> => {
         const permitted = effectiveParams(params);

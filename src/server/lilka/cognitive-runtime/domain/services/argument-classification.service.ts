@@ -23,27 +23,9 @@ export class ArgumentClassificationService {
   }
 
   private classifyNode(name: string, node: unknown): ClassifiedParameter {
-    if (!node || typeof node !== 'object') {
-      return { name, closed: false };
-    }
-
+    if (!node || typeof node !== 'object') return { name, closed: false };
     const record = node as Record<string, unknown>;
-
-    if (record.const !== undefined) {
-      return this.closedValues(name, [record.const]);
-    }
-
-    if (Array.isArray(record.enum) && record.enum.length > 0) {
-      return this.closedValues(name, record.enum);
-    }
-
-    if (record.type === 'null') return this.closedValues(name, [null]);
-
-    if (record.type === 'boolean') {
-      return this.closedValues(name, [true, false]);
-    }
-
-    const values = this.literalAlternatives(record.oneOf) ?? this.boundedIntegers(record);
+    const values = this.literalValues(record) ?? this.literalAlternatives(record.oneOf) ?? this.boundedIntegers(record);
     return values ? this.closedValues(name, values) : { name, closed: false };
   }
 
@@ -55,22 +37,43 @@ export class ArgumentClassificationService {
 
   private boundedIntegers(record: Record<string, unknown>): number[] | undefined {
     if (record.type !== 'integer') return undefined;
-    const hasMin = record.minimum !== undefined || record.exclusiveMinimum !== undefined;
-    const hasMax = record.maximum !== undefined || record.exclusiveMaximum !== undefined;
-    if (!hasMin || !hasMax) return undefined;
-    const minimum = Math.max(
-      typeof record.minimum === 'number' ? Math.ceil(record.minimum) : Number.NEGATIVE_INFINITY,
-      typeof record.exclusiveMinimum === 'number' ? Math.floor(record.exclusiveMinimum) + 1 : Number.NEGATIVE_INFINITY,
-    );
-    const maximum = Math.min(
-      typeof record.maximum === 'number' ? Math.floor(record.maximum) : Number.POSITIVE_INFINITY,
-      typeof record.exclusiveMaximum === 'number' ? Math.ceil(record.exclusiveMaximum) - 1 : Number.POSITIVE_INFINITY,
-    );
-    if (!Number.isSafeInteger(minimum) || !Number.isSafeInteger(maximum) || maximum < minimum || maximum - minimum >= 100) return undefined;
+    const minimum = this.integerMinimum(record);
+    const maximum = this.integerMaximum(record);
+    if (!this.isEnumerableIntegerRange(minimum, maximum)) return undefined;
     const multipleOf = record.multipleOf;
-    if (multipleOf !== undefined && (typeof multipleOf !== 'number' || !Number.isFinite(multipleOf) || multipleOf <= 0)) return undefined;
+    if (!this.isValidMultiple(multipleOf)) return undefined;
     return Array.from({ length: maximum - minimum + 1 }, (_, index) => minimum + index).filter(
       (value) => multipleOf === undefined || Number.isInteger(value / multipleOf),
     );
+  }
+
+  private literalValues(record: Record<string, unknown>): unknown[] | undefined {
+    if (record.const !== undefined) return [record.const];
+    if (Array.isArray(record.enum) && record.enum.length > 0) return record.enum;
+    if (record.type === 'null') return [null];
+    if (record.type === 'boolean') return [true, false];
+    return undefined;
+  }
+
+  private integerMinimum(record: Record<string, unknown>): number {
+    return Math.max(
+      typeof record.minimum === 'number' ? Math.ceil(record.minimum) : Number.NEGATIVE_INFINITY,
+      typeof record.exclusiveMinimum === 'number' ? Math.floor(record.exclusiveMinimum) + 1 : Number.NEGATIVE_INFINITY,
+    );
+  }
+
+  private integerMaximum(record: Record<string, unknown>): number {
+    return Math.min(
+      typeof record.maximum === 'number' ? Math.floor(record.maximum) : Number.POSITIVE_INFINITY,
+      typeof record.exclusiveMaximum === 'number' ? Math.ceil(record.exclusiveMaximum) - 1 : Number.POSITIVE_INFINITY,
+    );
+  }
+
+  private isEnumerableIntegerRange(minimum: number, maximum: number): boolean {
+    return Number.isSafeInteger(minimum) && Number.isSafeInteger(maximum) && maximum >= minimum && maximum - minimum < 100;
+  }
+
+  private isValidMultiple(value: unknown): value is number | undefined {
+    return value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0);
   }
 }

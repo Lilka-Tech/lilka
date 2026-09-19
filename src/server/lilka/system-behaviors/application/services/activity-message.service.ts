@@ -71,9 +71,7 @@ export class ActivityMessageService {
    * persists the result so the Activity header can show it without re-running.
    */
   async summarizeCompleted(input: { runId: string; conversationId: string | null; projectId: string; finalText?: string }): Promise<string | null> {
-    if (isSystem2Forbidden() || isSystem2ForbiddenForRun(input.runId)) return null;
-    const run = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: input.runId as never });
-    if (run && (await this.isClosedRun(run.agentId))) return null;
+    if (await this.isClosedGeneration(input.runId)) return null;
     const behavior = await this.behaviors.resolve('streaming-status', input.projectId);
     if (!behavior.enabled || behavior.mode !== 'agent') return null;
     const executorKind = behavior.prompts.executorKind === 'acp' ? 'acp' : 'model';
@@ -104,6 +102,12 @@ export class ActivityMessageService {
     } catch {
       return null;
     }
+  }
+
+  private async isClosedGeneration(runId: string): Promise<boolean> {
+    if (isSystem2Forbidden() || isSystem2ForbiddenForRun(runId)) return true;
+    const run = await this.db.getRepository(ConversationGenerationRunEntity).findOneBy({ id: runId as never });
+    return run ? this.isClosedRun(run.agentId) : false;
   }
 
   private async isClosedRun(agentId: string): Promise<boolean> {

@@ -15,6 +15,13 @@ import { AiStreamLogRedactorService } from '@/server/lilka/messages/outbound/ser
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
+function routeAfterResult(summary: string, strategy: ExecutionStrategy): string {
+  if (summary?.includes('delegated result')) return 'DONE';
+  if (summary?.includes('finished')) return 'DONE';
+  if (!summary?.includes('checked')) return 'INVOKE_TOOL';
+  return strategy === ExecutionStrategy.SYSTEM_1_ONLY ? 'DONE' : 'SYSTEM_2';
+}
+
 function fixture(
   strategy: ExecutionStrategy,
   options: {
@@ -26,12 +33,14 @@ function fixture(
     delegateTool?: string;
     blockRefresh?: boolean;
     memoryDisabled?: boolean;
+    memoryAction?: boolean;
     revokeMemory?: boolean;
     decisionMode?: string;
     noDecisionModel?: boolean;
   } = {},
 ) {
   const actions: string[] = [];
+  const projectId = options.memoryDisabled || options.revokeMemory || options.memoryAction ? 'project' : undefined;
   const memoryScopes: string[][] = [];
   let injectMemoryContext = !options.memoryDisabled;
   let executed = false;
@@ -81,20 +90,17 @@ function fixture(
               if (options.revoke) revoked = true;
               if (options.changeSchema) schemaChanged = true;
               const summary = JSON.stringify(request.state.artifacts);
-              const route = summary?.includes('delegated result')
-                ? 'DONE'
-                : summary?.includes('finished')
-                  ? 'DONE'
-                  : summary?.includes('checked')
-                    ? strategy === ExecutionStrategy.SYSTEM_1_ONLY
-                      ? 'DONE'
-                      : 'SYSTEM_2'
-                    : 'INVOKE_TOOL';
+              const route = routeAfterResult(summary, strategy);
               actions.push(request.domain === 'tool_routing' ? `s1:${route}` : 's1:args');
               const selections =
-                request.domain === 'tool_args_closed'
-                  ? [['arg:enabled', 'value:true']]
-                  : [['routing_action', route], ...(route === 'INVOKE_TOOL' ? [['tool_choice', `tool:${options.delegateTool ?? 'check'}`]] : [])];
+                request.domain === 'memory_routing'
+                  ? [
+                      ['memory_action', 'SEARCH'],
+                      ['memory_scope', 'scope:PROJECT'],
+                    ]
+                  : request.domain === 'tool_args_closed'
+                    ? [['arg:enabled', 'value:true']]
+                    : [['routing_action', route], ...(route === 'INVOKE_TOOL' ? [['tool_choice', `tool:${options.delegateTool ?? 'check'}`]] : [])];
               return {
                 domain: request.domain,
                 selections: selections.map(([questionId, candidateId]) => ({ questionId, candidateId, label: candidateId })),
@@ -225,7 +231,7 @@ function fixture(
     run: async (abortSignal?: AbortSignal) => {
       const stream = adapter.generateStream({
         abortSignal,
-        projectId: options.memoryDisabled || options.revokeMemory ? 'project' : undefined,
+        projectId,
         agent: {
           id: 'a',
           name: 'Agent',
@@ -235,7 +241,7 @@ function fixture(
           fallbackModels: options.failPrimary ? [{ id: 'fallback', name: 'fallback-model' }] : [],
           decisionModelId: options.noDecisionModel ? undefined : 'fake',
           decisionMode: options.decisionMode ?? 'authority',
-          decisionPolicy: { enabledDomains: ['tool_routing', 'tool_args_closed'], maxStaleRetries: 0 },
+          decisionPolicy: { enabledDomains: ['tool_routing', 'tool_args_closed', ...(options.memoryAction ? ['memory_routing'] : [])], maxStaleRetries: 0 },
         },
         model: { id: 'm', name: 'configured-model', ...(options.copilot ? { provider: { name: 'github-copilot-account' } } : {}) },
         userSettings: { defaultTemperature: 0, defaultTimeout: 1000 },
@@ -417,4 +423,11 @@ test('System 1 rejects an action if the project disables memory during inference
   expect(f.memoryScopes[0]).toEqual(['PROJECT']);
   expect(output.executed).toBe(false);
   expect(output.result.text).toBe('finished');
+});
+
+// A domain plan is not an executed memory action, even if another tool is executable.
+test('System 1 Only rejects a memory plan lacking a closed executor instead of silently executing another action', async () => {
+  const f = fixture(ExecutionStrategy.SYSTEM_1_ONLY, { memoryAction: true });
+  await expect(f.run()).rejects.toMatchObject({ code: 'SYSTEM_1_ONLY_UNSUPPORTED', reason: 'unsupported_executor' });
+  expect(f.inspect()).toEqual({ providerCalls: 0, providerRequests: 0, modelInstances: 0, executed: false });
 });

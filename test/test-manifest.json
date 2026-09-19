@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-19T10:15:50.741Z",
-  "totalFiles": 1211,
-  "totalBatches": 1119,
+  "generatedAt": "2026-09-19T16:04:50.688Z",
+  "totalFiles": 1217,
+  "totalBatches": 1125,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -6930,6 +6930,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/system-1-only-decisions.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/system-1-only-decisions.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/system-1-only-decisions.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/system1-only-boundaries.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/system1-only-boundaries.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/system1-only-boundaries.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/commands/domain/entities/command.entity.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8826,6 +8850,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/system1-only-execution-sequence.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/task-control-tool-result.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -9183,6 +9219,30 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/outbound/adapters/subagent-executor.adapter.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-agent.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-agent.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-agent.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-execution-model.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-execution-model.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/outbound/adapters/system1-only-execution-model.test.ts"
       ]
     },
     {
@@ -13384,6 +13444,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/shared/i18n/server-messages.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:test/unit/server/shared/modules/ai",
+      "tier": "sqlite",
+      "mode": "directory",
+      "paths": [
+        "test/unit/server/shared/modules/ai"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/shared/modules/ai/system2-execution-policy.test.ts"
       ]
     },
     {

@@ -247,12 +247,9 @@ export class CognitiveRuntimeTurnCoordinator {
       case 'workflow_transition':
         return Boolean(state.workflowTransitions?.length);
       case 'subagent_routing':
-        return routingAction === ROUTING_ACTION_DELEGATE && Boolean(state.availableAgents?.length);
-      case 'tool_args_closed': {
-        if (!selectedToolName || routingAction === ROUTING_ACTION_DONE) return false;
-        const schema = state.toolArgumentSchemas?.[selectedToolName];
-        return Boolean(schema && this.argumentClassification.classifyToolParameters(schema).some((parameter) => parameter.closed));
-      }
+        return this.hasClosedSubagentRouting(state, routingAction);
+      case 'tool_args_closed':
+        return this.hasClosedToolArguments(state, selectedToolName, routingAction);
       default:
         return true;
     }
@@ -271,5 +268,15 @@ export class CognitiveRuntimeTurnCoordinator {
       shadow: toolShadow,
       divergence,
     });
+  }
+
+  private hasClosedSubagentRouting(state: RuntimeStateSnapshot, routingAction?: RoutingAction): boolean {
+    return routingAction === ROUTING_ACTION_DELEGATE && Boolean(state.availableAgents?.length);
+  }
+
+  private hasClosedToolArguments(state: RuntimeStateSnapshot, selectedToolName?: string, routingAction?: RoutingAction): boolean {
+    if (!selectedToolName || routingAction === ROUTING_ACTION_DONE) return false;
+    const schema = state.toolArgumentSchemas?.[selectedToolName];
+    return Boolean(schema && this.argumentClassification.classifyToolParameters(schema).some((parameter) => parameter.closed));
   }
 }

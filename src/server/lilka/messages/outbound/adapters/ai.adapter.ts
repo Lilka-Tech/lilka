@@ -391,7 +391,7 @@ export class AiAdapter implements AiContract {
           allowSystem2: !system1Only,
           preflightPrompt: compressionBehavior?.prompts.preflight,
           taskId: params.taskId,
-          stepId: params.taskContext?.stepId,
+          stepId: params.taskContext?.stepId ?? undefined,
           conversationId: params.conversationId,
           projectId: params.projectId,
           modelId: model.id,
@@ -1593,20 +1593,18 @@ export class AiAdapter implements AiContract {
         })),
       refreshCapabilities,
     });
-    if (system1Only && turn.unsupportedReason) return { kind: 'unsupported', reason: turn.unsupportedReason };
+    const rejected = system1Only ? this.closedTurnRejection(turn) : undefined;
+    if (rejected) return rejected;
     if (turn.routingAction === 'DONE' && step.allowCompletion) return { kind: 'done' };
     const toolName = turn.materializedToolRouting?.toolName;
-    const closedArgs = turn.prefilledToolArgs ?? {};
     if (toolName && input.tools[toolName]) {
-      const schema = capabilities.toolArgumentSchemas?.[toolName];
-      const required = Array.isArray(schema?.required) ? schema.required : [];
-      if (input.tools[toolName].execute && required.every((name) => typeof name === 'string' && Object.hasOwn(closedArgs, name))) {
-        return { kind: 'tool', toolName, input: closedArgs };
-      }
-      if (system1Only) return { kind: 'unsupported', reason: input.tools[toolName].execute ? 'open_arguments' : 'unsupported_executor', toolName };
-      return { kind: 'system2', toolName, closedArgs };
+      return this.selectedToolDecision(toolName, input.tools[toolName], capabilities.toolArgumentSchemas?.[toolName], turn.prefilledToolArgs, system1Only);
     }
     if (system1Only) return { kind: 'unsupported', reason: turn.routingAction === 'UNSUPPORTED' ? 'unsupported_action' : 'decision_unavailable' };
+    return this.openExecutionGuidance(turn);
+  }
+
+  private openExecutionGuidance(turn: TurnPrepareResult): ExecutionDecision {
     const guidance = JSON.stringify({
       subagents: turn.materializedSubagentRouting,
       memory: turn.materializedMemoryRouting,
@@ -1618,6 +1616,30 @@ export class AiAdapter implements AiContract {
         ? { guidance: `Runtime-selected closed decisions: ${guidance}. Generate any required open content using only the available tools.` }
         : {}),
     };
+  }
+
+  private closedTurnRejection(turn: TurnPrepareResult): ExecutionDecision | undefined {
+    if (turn.unsupportedReason) return { kind: 'unsupported', reason: turn.unsupportedReason };
+    const unhandledPlans = [turn.materializedMemoryRouting, turn.materializedSubagentRouting, turn.materializedWorkflowTransition];
+    if (unhandledPlans.some(Boolean)) return { kind: 'unsupported', reason: 'unsupported_executor' };
+    return undefined;
+  }
+
+  private selectedToolDecision(
+    toolName: string,
+    tool: ToolSet[string],
+    schema: NonNullable<TurnPrepareInput['toolArgumentSchemas']>[string] | undefined,
+    closedArgs: Record<string, unknown> = {},
+    system1Only: boolean,
+  ): ExecutionDecision {
+    if (tool.execute && this.hasRequiredArguments(schema, closedArgs)) return { kind: 'tool', toolName, input: closedArgs };
+    if (system1Only) return { kind: 'unsupported', reason: tool.execute ? 'open_arguments' : 'unsupported_executor', toolName };
+    return { kind: 'system2', toolName, closedArgs };
+  }
+
+  private hasRequiredArguments(schema: NonNullable<TurnPrepareInput['toolArgumentSchemas']>[string] | undefined, args: Record<string, unknown>): boolean {
+    const required = Array.isArray(schema?.required) ? schema.required : [];
+    return required.every((name) => typeof name === 'string' && Object.hasOwn(args, name));
   }
 
   private startCognitiveTurn(input: {

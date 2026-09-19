@@ -340,67 +340,9 @@ export class GenerateTaskStepMessageUseCase {
         tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
       });
     }
-    const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
-    const [memoryContext, preparedKnowledge] = await Promise.all([
-      injectMemory
-        ? this.memoryContext.buildContext({
-            userProfileId: privateMemoryPrincipal,
-            projectId: taskProjectId,
-            conversationId: null,
-            query: input.input,
-          })
-        : Promise.resolve(GenerateTaskStepMessageUseCase.EMPTY_MEMORY_CONTEXT),
-      prepareKnowledgeContext(this.knowledgeContext, {
-        agentId: step.agentId as UUID,
-        projectId: (input.projectId ?? null) as UUID | null,
-        query: input.input,
-        agent,
-      }),
-    ]);
-    const linkedKnowledgeContext = preparedKnowledge.context;
     const taskTrace = await this.executionTraces?.ensureTaskTrace(input.taskId);
     const generationRunId = userTaskMessage.id as UUID;
 
-    if (this.cognitiveCoordinator?.shouldParticipate(agent)) {
-      const workflowCandidates = this.buildWorkflowTransitionCandidates(step.allowedNextStepIds, stepCatalog);
-      const resolvedCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, (input.projectId ?? undefined) as UUID | undefined);
-      try {
-        const cognitiveTurn = await this.cognitiveCoordinator.prepareTurn({
-          agent,
-          goal: input.input,
-          availableTools: [],
-          availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities.toolPermissions }),
-          memoryCandidates: resolveMemoryCandidates({
-            injectMemory,
-            projectId: taskProjectId,
-            memoryContext,
-            agencyId: step.agencyId ?? undefined,
-          }),
-          workflowTransitions: workflowCandidates,
-          taskId: input.taskId,
-          stepId: step.id,
-          agencyId: step.agencyId ?? undefined,
-          projectId: input.projectId ?? undefined,
-          modelCallId: generationRunId,
-          traceId: taskTrace?.id,
-          toolPermissionCount: resolvedCapabilities.toolPermissions.length,
-          abortSignal: input.abortSignal,
-        });
-        const materializedWorkflow = this.materializeWorkflowSendTask({
-          targetStepId: cognitiveTurn.materializedWorkflowTransition?.targetStepId,
-          completionMode,
-          finalStepId: step.finalStepId,
-          failStepId: step.failStepId,
-          allowedNextStepIds: step.allowedNextStepIds,
-          catalog: stepCatalog,
-        });
-        if (materializedWorkflow) {
-          agencyContext = `${agencyContext}\n\nSystem 1 routing directive: prefer send_task to step "${materializedWorkflow.resolvedStepId}" (${materializedWorkflow.label}) unless it is clearly wrong for the current goal.`;
-        }
-      } catch (error) {
-        this.logger.warn(`Cognitive runtime workflow cycle failed for task ${input.taskId}: ${this.errorMessage(error)}`);
-      }
-    }
     const startJournalAttempt = async (backendAttempt: number, providerKind: string, modelId?: string | null) => {
       if (!taskTrace || !this.executionJournal) return null;
       const call = await this.executionJournal.startModelCall({
@@ -443,6 +385,64 @@ export class GenerateTaskStepMessageUseCase {
     };
 
     try {
+      const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
+      const [memoryContext, preparedKnowledge] = await Promise.all([
+        injectMemory
+          ? this.memoryContext.buildContext({
+              userProfileId: privateMemoryPrincipal,
+              projectId: taskProjectId,
+              conversationId: null,
+              query: input.input,
+            })
+          : Promise.resolve(GenerateTaskStepMessageUseCase.EMPTY_MEMORY_CONTEXT),
+        prepareKnowledgeContext(this.knowledgeContext, {
+          agentId: step.agentId as UUID,
+          projectId: (input.projectId ?? null) as UUID | null,
+          query: input.input,
+          agent,
+        }),
+      ]);
+      const linkedKnowledgeContext = preparedKnowledge.context;
+      if (!isSystem2Forbidden() && this.cognitiveCoordinator?.shouldParticipate(agent)) {
+        const workflowCandidates = this.buildWorkflowTransitionCandidates(step.allowedNextStepIds, stepCatalog);
+        const resolvedCapabilities = await this.capabilityResolver.resolve(step.agentId as UUID, (input.projectId ?? undefined) as UUID | undefined);
+        try {
+          const cognitiveTurn = await this.cognitiveCoordinator.prepareTurn({
+            agent,
+            goal: input.input,
+            availableTools: [],
+            availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities.toolPermissions }),
+            memoryCandidates: resolveMemoryCandidates({
+              injectMemory,
+              projectId: taskProjectId,
+              memoryContext,
+              agencyId: step.agencyId ?? undefined,
+            }),
+            workflowTransitions: workflowCandidates,
+            taskId: input.taskId,
+            stepId: step.id,
+            agencyId: step.agencyId ?? undefined,
+            projectId: input.projectId ?? undefined,
+            modelCallId: generationRunId,
+            traceId: taskTrace?.id,
+            toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+            abortSignal: input.abortSignal,
+          });
+          const materializedWorkflow = this.materializeWorkflowSendTask({
+            targetStepId: cognitiveTurn.materializedWorkflowTransition?.targetStepId,
+            completionMode,
+            finalStepId: step.finalStepId,
+            failStepId: step.failStepId,
+            allowedNextStepIds: step.allowedNextStepIds,
+            catalog: stepCatalog,
+          });
+          if (materializedWorkflow) {
+            agencyContext = `${agencyContext}\n\nSystem 1 routing directive: prefer send_task to step "${materializedWorkflow.resolvedStepId}" (${materializedWorkflow.label}) unless it is clearly wrong for the current goal.`;
+          }
+        } catch (error) {
+          this.logger.warn(`Cognitive runtime workflow cycle failed for task ${input.taskId}: ${this.errorMessage(error)}`);
+        }
+      }
       const executionSequence = resolveAgentExecutionEntries(agent);
       if (executionSequence.length === 0) {
         throw new Error(`Agent ${agent.id} has no execution backend configured`);

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'bun:test';
+import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 
 describe('GenerateTaskStepMessageUseCase', () => {
   it('skips memory context when project.injectMemoryContext is false', async () => {
@@ -99,4 +102,55 @@ describe('GenerateTaskStepMessageUseCase', () => {
       expect(materialized).toBeNull();
     });
   });
+});
+
+it('persists a failed task message when closed knowledge selection is unsupported before generation (CRP-31/36)', async () => {
+  const messages: Array<Record<string, any>> = [];
+  let modelCalls = 0;
+  const failure = new System1OnlyUnsupportedError('confidence');
+  const useCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
+    logger: { info() {}, warn() {}, error() {} },
+    fallbackContinuation: new FallbackContinuationService(),
+    resolveStepContext: async () => ({ id: 'step-1', name: 'Step', agentId: 'agent-1' }),
+    agentService: { queryAgentById: async () => ({ id: 'agent-1', executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY }) },
+    promptDirectiveResolver: { resolve: async (prompt: string) => ({ prompt, originalPrompt: prompt, parts: [] }) },
+    localAttachmentResolver: { resolve: async () => [] },
+    userSettingsService: { getOrCreateDefault: async () => ({}) },
+    userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
+    memoryContext: { buildContext: async () => ({}) },
+    knowledgeContext: {
+      prepareContext: async () => {
+        throw failure;
+      },
+    },
+    aiContract: {
+      generateStream: () => {
+        modelCalls++;
+        throw new Error('must not generate');
+      },
+    },
+    streamIdlePauseTracker: { clear() {} },
+    messagesRepository: {
+      createUserTaskMessage: async () => {
+        const message = { id: 'user', role: 'user' };
+        messages.push(message);
+        return message;
+      },
+      createAssistantTaskMessage: async (_id: string, _stepId: string, generation: any) => {
+        const message = { id: 'assistant', role: 'assistant', ...generation };
+        messages.push(message);
+        return message;
+      },
+      updateMessage: async (id: string, update: any) => Object.assign(messages.find((message) => message.id === id)!, update),
+    },
+  }) as GenerateTaskStepMessageUseCase;
+  await expect(useCase.execute({ taskId: 'task-1', agentId: 'agent-1', input: 'Look up the policy' })).rejects.toBe(failure);
+  expect(messages.map((message) => message.role)).toEqual(['user', 'assistant']);
+  expect(messages[1]).toMatchObject({
+    lifecycleStatus: 'failed',
+    completedAt: null,
+    text: 'SYSTEM_1_ONLY_UNSUPPORTED: confidence',
+  });
+  expect(messages[1]?.failedAt).toBeInstanceOf(Date);
+  expect(modelCalls).toBe(0);
 });

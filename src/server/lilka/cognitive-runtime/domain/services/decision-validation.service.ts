@@ -144,20 +144,17 @@ export class DecisionValidationService {
     strategy: string | undefined,
     countOption: DecisionCandidate | undefined,
   ): DecisionResult['subagentPlan'] | null {
-    const count = countOption ? Number(countOption.metadata?.count ?? countOption.id.replace(/^count:/, '')) : 1;
+    const count = this.subagentCount(countOption);
     const ids = selections
       .filter((item) => (item.questionId === 'subagent_choice' || item.questionId.startsWith('subagent_choice:')) && item.candidateId.startsWith('agent:'))
       .map((item) => item.candidateId.slice(6));
-    if (
-      ids.length === 0 ||
-      strategy === ROUTING_ACTION_SYSTEM_2 ||
-      strategy === ROUTING_ACTION_UNSUPPORTED ||
-      countOption?.id === ROUTING_ACTION_SYSTEM_2 ||
-      countOption?.id === ROUTING_ACTION_UNSUPPORTED
-    )
-      return undefined;
+    if (ids.length === 0 || this.isNonExecutableChoice(strategy) || this.isNonExecutableChoice(countOption?.id)) return undefined;
     if (ids.length !== count || new Set(ids).size !== ids.length) return null;
-    return { agentIds: ids as never, count, strategy: (strategy ?? SUBAGENT_STRATEGY_PARALLEL) as NonNullable<DecisionResult['subagentPlan']>['strategy'] };
+    return {
+      agentIds: ids as never,
+      count,
+      strategy: (strategy ?? SUBAGENT_STRATEGY_PARALLEL) as NonNullable<DecisionResult['subagentPlan']>['strategy'],
+    };
   }
 
   private memoryAction(action: string | undefined, scope: string | undefined): DecisionResult['memoryAction'] {
@@ -176,12 +173,17 @@ export class DecisionValidationService {
   }
 
   private workflowTransition(selected: DecisionCandidate | undefined): DecisionResult['workflowTransition'] {
-    if (!selected || selected.id === ROUTING_ACTION_SYSTEM_2 || selected.id === ROUTING_ACTION_UNSUPPORTED) return undefined;
+    if (!selected || this.isNonExecutableChoice(selected.id)) return undefined;
+    const isStep = selected.id.startsWith('step:');
+    const kind = selected.metadata?.kind ?? (isStep ? WORKFLOW_TRANSITION_CONTINUE : selected.id);
+    const target = isStep
+      ? {
+          targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)),
+        }
+      : {};
     return {
-      kind: (selected.metadata?.kind ?? (selected.id.startsWith('step:') ? WORKFLOW_TRANSITION_CONTINUE : selected.id)) as NonNullable<
-        DecisionResult['workflowTransition']
-      >['kind'],
-      ...(selected.id.startsWith('step:') ? { targetStepId: String(selected.metadata?.targetStepId ?? selected.id.slice(5)) } : {}),
+      kind: kind as NonNullable<DecisionResult['workflowTransition']>['kind'],
+      ...target,
     };
   }
 
@@ -248,10 +250,7 @@ export class DecisionValidationService {
     liveState: RuntimeStateSnapshot,
     context?: RevalidateContext,
   ): DecisionValidationOutcome | null {
-    if (
-      liveState.constraints?.allowSystem2 === false &&
-      (result.routingAction === ROUTING_ACTION_SYSTEM_2 || result.selections.some((selection) => selection.candidateId === ROUTING_ACTION_SYSTEM_2))
-    ) {
+    if (this.requestsForbiddenSystem2(result, liveState)) {
       return { valid: false, stale: true, reason: 'system_2_not_allowed' };
     }
     switch (domain) {
@@ -403,5 +402,18 @@ export class DecisionValidationService {
     }
 
     return { valid: true, stale: false, routingAction };
+  }
+
+  private subagentCount(option: DecisionCandidate | undefined): number {
+    return option ? Number(option.metadata?.count ?? option.id.replace(/^count:/, '')) : 1;
+  }
+
+  private isNonExecutableChoice(id: string | undefined): boolean {
+    return id === ROUTING_ACTION_SYSTEM_2 || id === ROUTING_ACTION_UNSUPPORTED;
+  }
+
+  private requestsForbiddenSystem2(result: DecisionResult, state: RuntimeStateSnapshot): boolean {
+    if (state.constraints?.allowSystem2 !== false) return false;
+    return result.routingAction === ROUTING_ACTION_SYSTEM_2 || result.selections.some((selection) => selection.candidateId === ROUTING_ACTION_SYSTEM_2);
   }
 }

@@ -1,7 +1,16 @@
 import { describe, expect, test } from 'bun:test';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CognitiveRuntimeTurnCoordinator } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
+import { DecisionCandidateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/decision-candidate-builder.service';
+import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
+import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
+import type { DecisionRequest, DecisionResult } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { KnowledgeContextAdapter } from '@/server/lilka/messages/outbound/adapters/knowledge-context.adapter';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 
 const AGENT_ID = 'agent-1' as never;
 const PROJECT_ID = 'project-1' as never;
@@ -163,5 +172,132 @@ describe('KnowledgeContextAdapter', () => {
     const checked = adapter.validateResponse(prepared, `The answer is 42. ${marker}`);
     expect(checked.valid).toHaveLength(1);
     expect(checked.invalid).toHaveLength(0);
+  });
+});
+
+function closedKnowledgeFixture(options: { selection?: 'subset' | 'none' | 'unsupported' | 'missing'; confidence?: number } = {}) {
+  const requests: DecisionRequest[] = [];
+  const telemetry = new DecisionTelemetryService({ appendExecutionEvent: async () => {} } as never);
+  const registry = {
+    resolve: async () => ({
+      entity: { id: 'dm-1', backendKind: DecisionBackendKind.FAKE, supportsSpeculativeFanOut: true },
+      adapter: {
+        supportsSpeculativeFanOut: () => true,
+        decide: async (request: DecisionRequest): Promise<DecisionResult> => {
+          requests.push(request);
+          return {
+            domain: request.domain,
+            backend: DecisionBackendKind.FAKE,
+            durationMs: 1,
+            confidence: options.confidence ?? 0.95,
+            selections:
+              options.selection === 'missing'
+                ? []
+                : request.space.questions.map((question) => {
+                    const id =
+                      options.selection === 'unsupported'
+                        ? 'UNSUPPORTED'
+                        : options.selection === 'none' || question.id === 'knowledge_chunk:chunk-1'
+                          ? 'IGNORE'
+                          : 'chunk:chunk-2';
+                    const candidate = question.options.find((option) => option.id === id) ?? question.options[0]!;
+                    return { questionId: question.id, candidateId: candidate.id, label: candidate.label };
+                  }),
+          };
+        },
+      },
+    }),
+  };
+  const coordinator = new CognitiveRuntimeTurnCoordinator(
+    new DecisionOrchestratorService(new RuntimeStateBuilderService(), new DecisionCandidateBuilderService(), registry as never, telemetry, {
+      warn: () => {},
+    } as never),
+    telemetry,
+  );
+  const retrieval = fakeRetrieval({
+    citations: [baseCitation({ chunkId: 'chunk-1', content: 'Excluded content' }), baseCitation({ chunkId: 'chunk-2', content: 'Selected content' })],
+  });
+  const adapter = new KnowledgeContextAdapter(retrieval as never, coordinator);
+  const agent = baseAgent({ executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY, decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
+  const input = { agentId: AGENT_ID, projectId: PROJECT_ID, query: 'Find the selected policy', agent };
+  return { adapter, retrieval, requests, input };
+}
+
+describe('System 1 Only knowledge context (CRP-32/36)', () => {
+  test('materializes only the selected subset with the default domains and literal user goal', async () => {
+    const fixture = closedKnowledgeFixture();
+    const result = await fixture.adapter.prepareContext(fixture.input);
+    expect(result.citations.map((citation) => citation.chunkId)).toEqual(['chunk-2']);
+    expect(result.context).toContain('Selected content');
+    expect(result.context).not.toContain('Excluded content');
+    expect(fixture.requests.map((request) => request.domain)).toEqual(['knowledge_gate']);
+    expect(fixture.requests[0]?.state.goal).toBe('Find the selected policy');
+  });
+
+  test('materializes an explicit empty selection as empty context', async () => {
+    const fixture = closedKnowledgeFixture({ selection: 'none' });
+    expect(await fixture.adapter.prepareContext(fixture.input)).toEqual({ context: '', citations: [] });
+  });
+
+  test.each([
+    ['low confidence', { confidence: 0.1 }, 'confidence'],
+    ['unsupported selection', { selection: 'unsupported' as const }, 'unsupported_action'],
+    ['missing selection', { selection: 'missing' as const }, 'invalid_decision'],
+  ])('rejects %s without injecting any retrieved content', async (_name, options, reason) => {
+    const fixture = closedKnowledgeFixture(options);
+    await expect(fixture.adapter.prepareContext(fixture.input)).rejects.toMatchObject({ code: 'SYSTEM_1_ONLY_UNSUPPORTED', reason });
+    expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
+  });
+
+  test.each([
+    { decisionModelId: null },
+    { decisionMode: DecisionMode.NONE },
+    { decisionMode: DecisionMode.SHADOW },
+  ])('fails closed when knowledge authority is unavailable: %j', async (configuration) => {
+    const fixture = closedKnowledgeFixture();
+    Object.assign(fixture.input.agent, configuration);
+    await expect(fixture.adapter.prepareContext(fixture.input)).rejects.toMatchObject({ code: 'SYSTEM_1_ONLY_UNSUPPORTED', reason: 'system_1_unavailable' });
+    expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
+  });
+
+  test('fails closed when a configured gate has no coordinator', async () => {
+    const fixture = closedKnowledgeFixture();
+    const adapter = new KnowledgeContextAdapter(fixture.retrieval as never);
+    await expect(adapter.prepareContext(fixture.input)).rejects.toMatchObject({ code: 'SYSTEM_1_ONLY_UNSUPPORTED', reason: 'system_1_unavailable' });
+    expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
+  });
+
+  test('honors inherited closed execution even when the supplied agent configuration changed', async () => {
+    const fixture = closedKnowledgeFixture({ confidence: 0.1 });
+    fixture.input.agent.executionStrategy = ExecutionStrategy.SYSTEM_2_FIRST;
+    await expect(withoutSystem2(() => fixture.adapter.prepareContext(fixture.input))).rejects.toMatchObject({
+      code: 'SYSTEM_1_ONLY_UNSUPPORTED',
+      reason: 'confidence',
+    });
+    expect(fixture.retrieval.calls.prepareContext).toHaveLength(0);
+  });
+
+  test('an explicitly disabled gate preserves authorized deterministic retrieval', async () => {
+    const fixture = closedKnowledgeFixture();
+    fixture.input.agent.decisionPolicy = { enabledDomains: ['tool_routing'] };
+    fixture.input.agent.decisionModelId = null;
+    const result = await fixture.adapter.prepareContext(fixture.input);
+    expect(result.citations.map((citation) => citation.chunkId)).toEqual(['chunk-1', 'chunk-2']);
+    expect(result.context).toContain('Excluded content');
+    expect(result.context).toContain('Selected content');
+    expect(fixture.requests).toHaveLength(0);
+  });
+
+  test.each([
+    ExecutionStrategy.SYSTEM_2_ONLY,
+    ExecutionStrategy.SYSTEM_2_FIRST,
+    ExecutionStrategy.SYSTEM_1_FIRST,
+  ])('%s keeps best-effort retrieval when gating cannot materialize', async (executionStrategy) => {
+    const fixture = closedKnowledgeFixture({ confidence: 0.1 });
+    fixture.input.agent.executionStrategy = executionStrategy;
+    const result = await fixture.adapter.prepareContext(fixture.input);
+    expect(result.citations.map((citation) => citation.chunkId)).toEqual(['chunk-1', 'chunk-2']);
+    expect(result.context).toContain('Excluded content');
+    expect(result.context).toContain('Selected content');
   });
 });

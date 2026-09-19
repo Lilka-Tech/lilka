@@ -28,7 +28,7 @@ export class AgentAdapter implements AgentContract {
       }
       // The closed runtime uses only its decision backend, not model/ACP bindings.
       if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) return agent as AgentEntity & { model: ModelEntity | null };
-      const usesExternalAcp = agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || Boolean(agent.acpCommand) || Boolean(agent.acpProvider);
+      const usesExternalAcp = [AgentType.ACP, AgentType.SYSTEM].includes(agent.type) || Boolean(agent.acpCommand || agent.acpProvider);
       if (!agent.model && !usesExternalAcp) {
         this.logger.debug(`completed (model not found)`);
         throw new Error(`Agent ${id} has no model configured`);

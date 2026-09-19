@@ -331,19 +331,6 @@ export class GenerateConversationStreamUseCase {
       });
       if (guideContext.injected.some((guide) => guide.kind === 'project-instructions')) sessionContext = null;
     }
-    const injectMemory = await this.shouldInjectMemoryContext(activeProjectId);
-    const [memoryContext, preparedKnowledge] = await Promise.all([
-      injectMemory
-        ? this.memoryContext.buildContext({
-            userProfileId: privateMemoryPrincipal,
-            projectId: activeProjectId,
-            conversationId,
-            query: input.userPrompt,
-          })
-        : Promise.resolve(GenerateConversationStreamUseCase.EMPTY_MEMORY_CONTEXT),
-      prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt, agent }),
-    ]);
-    const linkedKnowledgeContext = preparedKnowledge.context;
     // Editing a past user message resends an edited prompt: supersede that
     // message and everything after it (marks them context-excluded/superseded)
     // so the conversation is effectively truncated to just before the edit,
@@ -423,6 +410,19 @@ export class GenerateConversationStreamUseCase {
     );
 
     try {
+      const injectMemory = await this.shouldInjectMemoryContext(activeProjectId);
+      const [memoryContext, preparedKnowledge] = await Promise.all([
+        injectMemory
+          ? this.memoryContext.buildContext({
+              userProfileId: privateMemoryPrincipal,
+              projectId: activeProjectId,
+              conversationId,
+              query: input.userPrompt,
+            })
+          : Promise.resolve(GenerateConversationStreamUseCase.EMPTY_MEMORY_CONTEXT),
+        prepareKnowledgeContext(this.knowledgeContext, { agentId: input.agentId, projectId: activeProjectId, query: input.userPrompt, agent }),
+      ]);
+      const linkedKnowledgeContext = preparedKnowledge.context;
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
         throw new Error('Comandos nativos exigem o backend ACP selecionado.');
       }

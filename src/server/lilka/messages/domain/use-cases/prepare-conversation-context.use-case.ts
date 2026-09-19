@@ -186,14 +186,7 @@ export class PrepareConversationContextUseCase {
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
 
-    let agentModel: LanguageModel | null = null;
-    if (!isSystem2Forbidden() && backend === 'model' && model) {
-      try {
-        agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
-      } catch (error) {
-        this.logger.warn(`Failed to resolve agent model for compaction, using deterministic context fallback: ${error}`);
-      }
-    }
+    const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
 
     // Context-compression is agent-less: its system/task prompt and optional model override live in
     // the project's behavior settings. When a behavior model is configured, it takes precedence over
@@ -207,9 +200,9 @@ export class PrepareConversationContextUseCase {
         behaviorSystemPrompt = behavior.prompts.systemPrompt ?? behavior.prompts.conversation;
         behaviorTaskPrompt = behavior.prompts.taskPrompt;
         const behaviorModelId = behavior.prompts.modelId;
-        if (!isSystem2Forbidden() && behaviorModelId && this.modelsRepository) {
+        if (behaviorModelId && this.modelsRepository) {
           const configured = await this.modelsRepository.findById(behaviorModelId);
-          if (configured) behaviorModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(configured));
+          behaviorModel = await this.resolveCompactionModel(configured ?? undefined);
         }
       }
     } catch (error) {
@@ -233,6 +226,16 @@ export class PrepareConversationContextUseCase {
       projectId,
       traceId,
     });
+  }
+
+  private async resolveCompactionModel(model?: ModelEntity): Promise<LanguageModel | null> {
+    if (!model || isSystem2Forbidden()) return null;
+    try {
+      return await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    } catch (error) {
+      this.logger.warn(`Failed to resolve model for compaction, using deterministic context fallback: ${error}`);
+      return null;
+    }
   }
 
   private toAiModelConfig(model: ModelEntity): AiModelConfig {

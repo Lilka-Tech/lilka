@@ -17,7 +17,7 @@ Reusar `DecisionModelContract`, registry, candidate builder, validator/materiali
 - Coordinator: estado completo por etapa, tool routing e args fechados; exposição de routingAction e planos genéricos previamente descartados.
 - Ponte de execução no adapter de messages: usa prompt atualizado/params.tools como estado, ações sintéticas passam pelo SDK, `onProviderRequest` só em chamada real. Normalizar modelos via mecanismo SDK suportado ou suportar V2/V3 sem cast semântico.
 - Delegação em S1 First: handlers existentes de subagent/advisor são conectados como `execute` no ToolSet; resultados preliminares mantêm eventos e o resultado final volta ao histórico SDK. Nos outros modos a interceptação anterior permanece.
-- Config/UI: campo nullable preservado em DTO/entity/copy/portable/snapshot e migração idempotente; seletor de três strategies, modo anterior permanece.
+- Config/UI: campo nullable preservado em DTO/entity/copy/portable/snapshot e migração idempotente; seletor de quatro strategies, modo anterior permanece.
 
 ## Alternatives rejected
 
@@ -54,6 +54,8 @@ Uma restrição local à execução, herdada por operações assíncronas intern
 
 Memory/knowledge continuam usando retrieval e seleção existentes. Ações fechadas executáveis são materializadas pelo mesmo ToolSet. Os planos atuais de subagent/advisor/workflow que dependem de conteúdo ou executor generativo encerram como unsupported; não viram instruções para um modelo. Novos provedores de candidatos de domínio podem ampliar esse espaço posteriormente sem mudar a strategy.
 
+
+Na preparação de knowledge, o modo fechado executa somente o domínio `knowledge_gate` habilitado; rejeição ou seleção ausente não pode ampliar o contexto para todos os chunks. Desabilitar explicitamente esse domínio preserva o retrieval determinístico autorizado. Um plano de memory/subagent/workflow sem handler fechado não pode ser descartado silenciosamente quando outra tool for selecionada: a etapa encerra unsupported antes de executar ou concluir. Erros de preparação atravessam o mesmo caminho de persistência de falhas.
 
 ## Configurable Cognitive Policy evolution (active design)
 
