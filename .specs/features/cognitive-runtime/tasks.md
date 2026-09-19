@@ -691,13 +691,13 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T36
 **Requirement**: CRU-22, CRU-24, CRU-26
 **Done when**:
-- [ ] A completed first step survives a later interrupted step and an explicitly simulated stale lease.
-- [ ] Production recovery resumes the incomplete step using its own saved policy and exact engine, with original inputs and durable telemetry.
-- [ ] No previously completed step/effect is replayed; the recovered task completes.
-- [ ] Focused integration and clean quality gates pass with labelled inference fixtures.
+- [x] A completed first step survives a later interrupted step and an explicitly simulated stale lease.
+- [x] Production recovery resumes the incomplete step using its own saved policy and exact engine, with original inputs and durable telemetry.
+- [x] No previously completed step/effect is replayed; the recovered task completes.
+- [x] Focused integration and clean quality gates pass with labelled inference fixtures.
 **Tests**: integration
 **Gate**: full
-**Status:** In progress. The requested persisted recovery proof reproduced a product defect: a first step completed its handoff, the second failed a controlled HTTP request, and stale-lease recovery resumed with an empty input instead of the original mission marker. Production recovery/executor and SQLite completed the task with the proper next engine, but prepareForResume discarded the interrupted record carrying its input. Preserve that input without replaying completed effects; source inspection determines the narrow repair. Inference is an explicitly labelled HTTP fixture.
+**Status:** Implemented. The production recovery test reproduced loss of the transferred mission after a stale lease. prepareForResume now preserves records until checkpoint resolution; the executor then removes stale running visits with the existing helper. The recovered reviewer uses its own explicit engine despite a different legacy model, receives the original input, completes and retains exact durable loop events. The completed author/handoff is unchanged and not replayed; attempts are not duplicated. Focused clean gate passes 55 tests / 285 assertions. Clean check/build pass without baseline changes after extracting cohesive test phases, preserving all assertions. Standard manifest adds only the new integration test. Inference and simulated process loss are explicitly labelled fixtures. Evidence: t37-recovery-evidence.md.
 
 ### T31: Independent final verification
 

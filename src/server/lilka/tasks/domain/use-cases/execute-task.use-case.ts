@@ -26,7 +26,7 @@ import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
-import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
+import { resolveExecutionCheckpoint, stripStaleRunningStepExecutions } from '../services/task-execution-checkpoint.service';
 import { TASK_EXECUTION_HEARTBEAT_INTERVAL_MS } from '../services/task-execution-lease.constants';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
@@ -406,7 +406,8 @@ export class ExecuteTaskUseCase {
     if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
 
     const completedStepIds = new Set(executionTask.completedStepIds ?? []);
-    const stepExecutions = [...(executionTask.stepExecutions ?? [])];
+    const checkpointRecords = executionTask.stepExecutions ?? [];
+    const stepExecutions = stripStaleRunningStepExecutions(checkpointRecords);
     for (const record of stepExecutions) {
       if (record.status === 'completed') completedStepIds.add(record.stepId);
     }
@@ -461,7 +462,7 @@ export class ExecuteTaskUseCase {
 
     await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(allRootSteps));
 
-    const checkpoint = resolveExecutionCheckpoint(allRootSteps, stepExecutions, executionTask.input ?? '', {
+    const checkpoint = resolveExecutionCheckpoint(allRootSteps, checkpointRecords, executionTask.input ?? '', {
       entryStepId,
       resumeStepId: executionTask.stepId,
     });
