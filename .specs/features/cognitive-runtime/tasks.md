@@ -410,7 +410,7 @@ T20 -> T21 -> T22 -> T23 -> T24 -> T25
 ### Phase 7: Product and verification
 
 ```text
-T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T31
+T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T31
 ```
 
 ## Evolution Task Breakdown
@@ -633,19 +633,32 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T32
 **Requirement**: CRU-07, CRU-13, CRU-26
 **Done when**:
-- [ ] Error finish and empty stop/EOF reject instead of reporting completed.
-- [ ] Configured fallback recovers before output; absent fallback stays terminal.
-- [ ] Errors after published content propagate with rejected telemetry and no replay.
-- [ ] Focused regression and clean quality/build gates pass.
+- [x] Error finish and empty stop/EOF reject instead of reporting completed.
+- [x] Configured fallback recovers before output; absent fallback stays terminal.
+- [x] Errors after published content propagate with rejected telemetry and no replay.
+- [x] Focused regression and clean quality/build gates pass.
 **Tests**: unit and integration
 **Gate**: build
-**Status:** In progress. Independent negative probes show that streamed error finish and empty stop/EOF incorrectly complete the first engine while the equivalent nonstreamed route recovers through its configured fallback.
+**Status:** Implemented. Error finishes, empty stop/EOF and whitespace-only streams reject before publication and recover only through a configured error route. Errors after text or tool-call output, and reasoning-only completion, reject without replay. Eleven new outcomes failed before the change; the router gate now passes 25 tests / 97 assertions. All three independent negative probes pass unchanged after repair. Clean affected integration gate passes 55 tests / 263 assertions; full check and Client/website/runner build pass without baseline changes. Evidence: t33-stream-evidence.md.
+
+### T34: Prove explicit memory selection budgets
+
+**What**: Verify authorized selection and aggregate query/briefing budgets on the explicit policy path using oversized real context entries across scopes.
+**Where**: `test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-context-policy.test.ts`
+**Depends on**: T33
+**Requirement**: CRU-17
+**Done when**:
+- [ ] Large explicit-policy context asserts aggregate retained budgets and excludes unselected or unauthorized memory.
+- [ ] Focused regression passes and the independent verifier can discriminate a budget bypass.
+**Tests**: unit
+**Gate**: full
+**Status:** In progress. The independent verifier found that previous budget tests covered the legacy rendering path, while explicit-policy tests used only small entries. No product budget defect has been claimed.
 
 ### T31: Independent final verification
 
 **What**: Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T33
+**Depends on**: T34
 **Requirement**: CRU-28, CRU-29
 **Done when**:
 - [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
@@ -675,7 +688,8 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T30 | T29 | T29 | Match |
 | T32 | T30 | T30 | Match |
 | T33 | T32 | T32 | Match |
-| T31 | T33 | T33 | Match |
+| T34 | T33 | T33 | Match |
+| T31 | T34 | T34 | Match |
 
 ## Evolution Test Co-location Validation
 
@@ -689,6 +703,7 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T28-T31 | Portable/product/verification | integration and e2e | Match |
 | T32 | Generated API contract | integration, compiler, generation and build | Match |
 | T33 | Runtime stream routing | unit error, empty output and no replay outcomes | Match |
+| T34 | Memory context | unit aggregate budgets and authorized selection | Match |
 
 ## Evolution progress evidence
 

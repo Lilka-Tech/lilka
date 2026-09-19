@@ -276,3 +276,91 @@ test('CRU-07 empty/error generations are explicit failures and recover only thro
   expect(recovered.calls).toEqual([first, second]);
   expect(recovered.events.find((event) => event.outcome === 'fallback')?.reason).toBe('error');
 });
+
+function streamedModel(parts: LanguageModelV3StreamPart[]): LanguageModelV3 {
+  return {
+    ...model('invalid-stream'),
+    doStream: async () => ({
+      stream: new ReadableStream<LanguageModelV3StreamPart>({
+        start(controller) {
+          for (const part of parts) controller.enqueue(part);
+          controller.close();
+        },
+      }),
+    }),
+  };
+}
+
+const emptyOrFailedStreams: { name: string; parts: LanguageModelV3StreamPart[]; error: string }[] = [
+  {
+    name: 'error finish',
+    parts: [{ type: 'finish', finishReason: { unified: 'error', raw: 'private provider error' }, usage }],
+    error: 'cognitive_engine_generation_failed',
+  },
+  {
+    name: 'empty stop',
+    parts: [{ type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage }],
+    error: 'cognitive_engine_empty_output',
+  },
+  { name: 'empty EOF', parts: [], error: 'cognitive_engine_empty_output' },
+  {
+    name: 'whitespace only',
+    parts: [
+      { type: 'text-delta', id: 't', delta: '  \n' },
+      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
+    ],
+    error: 'cognitive_engine_empty_output',
+  },
+];
+for (const scenario of emptyOrFailedStreams) {
+  test(`CRU-07/26 streamed ${scenario.name} recovers before output only through the declared fallback`, async () => {
+    const f = fixture({ [first]: streamedModel([{ type: 'stream-start', warnings: [] }, ...scenario.parts]) });
+    const result = await f.router.createModel(policy(['error']), 'generation', {}).doStream(params);
+    const parts = await read(result.stream);
+    expect(parts.filter((part) => part.type === 'text-delta').map((part) => part.delta)).toEqual([second]);
+    expect(f.calls).toEqual([first, second]);
+    expect(f.events.map((event) => event.outcome)).toEqual(['requested', 'rejected', 'fallback', 'requested', 'completed']);
+    expect(f.events.filter((event) => event.outcome === 'completed').map((event) => event.engine)).toEqual([{ kind: 'model', id: second }]);
+    expect(f.events.find((event) => event.outcome === 'fallback')).toMatchObject({ reason: 'error', destination: { kind: 'model', id: second } });
+    expect(JSON.stringify(f.events)).not.toContain('private provider error');
+  });
+  test(`CRU-07 streamed ${scenario.name} stays terminal without configured fallback`, async () => {
+    const f = fixture({ [first]: streamedModel(scenario.parts) });
+    await expect(f.router.createModel(policy(), 'generation', {}).doStream(params)).rejects.toThrow(scenario.error);
+    expect(f.calls).toEqual([first]);
+    expect(f.events.map((event) => event.outcome)).toEqual(['requested', 'rejected']);
+  });
+}
+
+for (const output of [
+  { type: 'text-delta', id: 't', delta: 'already visible' },
+  { type: 'tool-call', toolCallId: 'effect', toolName: 'write', input: '{}' },
+] satisfies LanguageModelV3StreamPart[]) {
+  test(`CRU-13/26 error finish after ${output.type} propagates without replay or a completed event`, async () => {
+    const f = fixture({
+      [first]: streamedModel([output, { type: 'finish', finishReason: { unified: 'error', raw: 'private provider error' }, usage }]),
+    });
+    const result = await f.router.createModel(policy(['error']), 'generation', {}).doStream(params);
+    const reader = result.stream.getReader();
+    expect((await reader.read()).value).toEqual(output);
+    await expect(reader.read()).rejects.toThrow('cognitive_engine_generation_failed');
+    expect(f.calls).toEqual([first]);
+    expect(f.events.map((event) => event.outcome)).toEqual(['requested', 'rejected']);
+    expect(f.events.at(-1)).toMatchObject({ reason: 'error_after_output' });
+    expect(JSON.stringify(f.events)).not.toContain('private provider error');
+  });
+}
+
+test('CRU-13/26 reasoning without an answer is rejected after output without replay', async () => {
+  const f = fixture({
+    [first]: streamedModel([
+      { type: 'reasoning-delta', id: 'r', delta: 'visible reasoning' },
+      { type: 'finish', finishReason: { unified: 'stop', raw: undefined }, usage },
+    ]),
+  });
+  const result = await f.router.createModel(policy(['error']), 'generation', {}).doStream(params);
+  await expect(read(result.stream)).rejects.toThrow('cognitive_engine_empty_output');
+  expect(f.calls).toEqual([first]);
+  expect(f.events.map((event) => event.outcome)).toEqual(['requested', 'rejected']);
+  expect(f.events.at(-1)).toMatchObject({ reason: 'error_after_output' });
+});

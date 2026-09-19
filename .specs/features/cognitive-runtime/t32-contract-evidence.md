@@ -19,7 +19,7 @@ The new E2E boots the production Nest/SQLite path, gives the policy an available
 
 The generated tRPC contract was separately regenerated from committed router/DTO sources in an isolated worktree. Its only delta removes the unavailable CompactConversationContextInputSchema import and restores ConversationGenerationConversationIdSchema as the committed router declares. The real working generated file and pre-existing focus edits are preserved by staging the clean generated blob directly.
 
-Clean committed-source gates all exit 0: `/tmp/lilka-cognitive-t32-clean-generate-check-final.log` (generation), `/tmp/lilka-cognitive-t32-clean-check-final.log` (full quality/typecheck), `/tmp/lilka-cognitive-t32-clean-build-final.log` (Client, website, runner). Standard manifest discovers 1,264 files / 1,170 batches including the integration regression.
+Clean committed-source gates all exit 0: `/tmp/lilka-cognitive-t32-clean-generate-check.log` (generation), `/tmp/lilka-cognitive-t32-clean-check-final.log` (full quality/typecheck), `/tmp/lilka-cognitive-t32-clean-build-final.log` (Client, website, runner). Standard manifest discovers 1,264 files / 1,170 batches including the integration regression.
 
 All assertions apply independently to tool-result and citation-warning. Manifest: /tmp/lilka-t32-runtime-files.txt (two files). Both files copied to the clean contract checkout; root owns full check/build and the separate generated DTO reference fix.
 

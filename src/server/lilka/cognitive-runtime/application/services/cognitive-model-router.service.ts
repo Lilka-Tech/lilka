@@ -29,6 +29,19 @@ class EngineTimeoutError extends Error {
   }
 }
 
+function assertHealthyStreamPart(part: LanguageModelV3StreamPart): void {
+  if (part.type === 'error') throw part.error;
+  if (part.type === 'finish' && part.finishReason.unified === 'error') throw new Error('cognitive_engine_generation_failed');
+}
+
+function isStreamAnswer(part: LanguageModelV3StreamPart): boolean {
+  return part.type === 'tool-call' || (part.type === 'text-delta' && Boolean(part.delta.trim()));
+}
+
+function isVisibleStreamOutput(part: LanguageModelV3StreamPart): boolean {
+  return isStreamAnswer(part) || (part.type === 'reasoning-delta' && Boolean(part.delta.trim()));
+}
+
 /** Deadline remains active until a stream is consumed or cancelled, even if its provider ignores abort. */
 function deadline(timeoutMs: number, parent?: AbortSignal) {
   parent?.throwIfAborted();
@@ -102,10 +115,11 @@ export class CognitiveModelRouterService {
             try {
               while (true) {
                 const next = await clock.wait(reader.read());
-                if (next.done) break;
-                if (next.value.type === 'error') throw next.value.error;
+                if (next.done) throw new Error('cognitive_engine_empty_output');
+                assertHealthyStreamPart(next.value);
+                if (next.value.type === 'finish') throw new Error('cognitive_engine_empty_output');
                 buffered.push(next.value);
-                if (['text-delta', 'reasoning-delta', 'tool-call', 'finish'].includes(next.value.type)) break;
+                if (isVisibleStreamOutput(next.value)) break;
               }
             } catch (error) {
               void reader.cancel(error).catch(() => {});
@@ -268,6 +282,7 @@ export class CognitiveModelRouterService {
     context: InvocationContext,
   ): LanguageModelV3StreamResult['stream'] {
     let finished = false;
+    let hasAnswer = false;
     const close = () => {
       if (!finished) {
         finished = true;
@@ -282,12 +297,15 @@ export class CognitiveModelRouterService {
           const bufferedPart = buffered.shift();
           const next = bufferedPart ? { done: false, value: bufferedPart } : await clock.wait(reader.read());
           if (next.done) {
+            if (!hasAnswer) throw new Error('cognitive_engine_empty_output');
             close();
             await this.record(operation, engine, context, 'completed');
             controller.close();
             return;
           }
-          if (next.value.type === 'error') throw next.value.error;
+          assertHealthyStreamPart(next.value);
+          hasAnswer ||= isStreamAnswer(next.value);
+          if (next.value.type === 'finish' && !hasAnswer) throw new Error('cognitive_engine_empty_output');
           controller.enqueue(next.value);
         } catch (error) {
           void reader.cancel(error).catch(() => {});
