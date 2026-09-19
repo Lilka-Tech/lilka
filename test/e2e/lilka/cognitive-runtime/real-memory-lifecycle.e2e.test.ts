@@ -43,11 +43,12 @@ import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import { createPersistedRuntimeHarness } from '../../../fixtures/cognitive-runtime/persisted-runtime-harness';
 import { createRealLmStudioHarness } from '../../../fixtures/cognitive-runtime/real-lmstudio-harness';
+import { waitForNewTerminalTask } from '../../../fixtures/cognitive-runtime/wait-for-new-task';
 
 const logger = { info() {}, warn() {}, error() {}, debug() {} };
 const enabled = process.env.LILKA_COGNITIVE_LMSTUDIO === '1';
 describe.skipIf(!enabled)('CRU-18/29 actual persisted Agent memory lifecycle', () => {
-  test('a configured trigger Agent writes audited memory, then a reloaded Agent uses it in a new conversation after process restart', async () => {
+  test('a configured trigger Agent creates, updates and consolidates audited memory, then a reloaded Agent uses both facts after process restart', async () => {
     const connection = await createRealLmStudioHarness();
     const model = { name: connection.modelName, baseUrl: connection.model.provider.baseUrl };
     await connection.close();
@@ -82,7 +83,9 @@ describe.skipIf(!enabled)('CRU-18/29 actual persisted Agent memory lifecycle', (
     let gateway = makeGateway();
     let writing = true;
     let taskId: string | undefined;
+    const initialMarker = `ORIGINAL_${randomUUID().replaceAll('-', '')}`;
     const marker = `PERSISTED_${randomUUID().replaceAll('-', '')}`;
+    const releaseCode = `RELEASE_${randomUUID().replaceAll('-', '')}`;
     const path = 'notes/persisted-agent-token.md';
     const signal = AbortSignal.timeout(220000);
     try {
@@ -144,64 +147,76 @@ describe.skipIf(!enabled)('CRU-18/29 actual persisted Agent memory lifecycle', (
         modelId: harness.model.id,
         cognitivePolicy: policy,
         systemPrompt:
-          'Follow the user request. Use the granted memory tool when asked to persist a fact. Never claim a write succeeded unless the tool confirms it. After writing, answer SAVED and stop. For retrieval requests, answer only the token found in the supplied memory context. /no_think',
+          'Follow the user request. Use the granted memory tool when asked to persist facts. Preserve existing facts that the user asks to keep by reading the supplied memory context. Never claim a write succeeded unless the tool confirms it. After writing, answer SAVED and stop. For retrieval requests, answer only the requested values found in the supplied memory context. /no_think',
       });
       const trigger = await harness.app
         .get(CreateTriggerUseCase)
         .execute({ name: 'Memory lifecycle validation', projectId: project.id, agentId: created.id, type: TriggerType.RECORDING_COMPLETE, isActive: true });
-      await harness.app.get(FireEventTriggerUseCase).execute({
-        type: TriggerType.RECORDING_COMPLETE,
-        projectId: project.id,
-        context: `Persist this user memory exactly once with write_operational_memory: scopeType=user, operation=memory_write_page, arguments.path=${path}, arguments.body="# Deployment verification\\nThe deployment verification token is ${marker}." Do not include sourceIds. After success reply SAVED and stop.`,
-        source: { recordingId: randomUUID() },
-      });
-      const tasks = harness.db.getRepository(TaskEntity);
-      let task: TaskEntity | null = null;
-      while (!signal.aborted) {
-        task = await tasks.findOne({ where: { agentId: created.id }, order: { createdAt: 'DESC' } });
-        if (task) taskId = task.id;
-        if (task && ['completed', 'failed', 'cancelled'].includes(task.status)) break;
-        await new Promise((resolve) => setTimeout(resolve, 200));
+      const completedTaskIds: string[] = [];
+      for (const fact of [initialMarker, marker]) {
+        const context =
+          fact === initialMarker
+            ? `Persist one user memory page with write_operational_memory: scopeType=user, operation=memory_write_page, arguments.path=${path}, arguments.body="# Deployment verification\\nThe deployment verification token is ${fact}.\\nThe release verification code is ${releaseCode}." Do not include sourceIds. After success reply SAVED and stop.`
+            : `Update the deployment verification token to ${fact} in the existing page ${path}. Preserve the release verification code already in your supplied persisted memory; do not invent or remove that code. Consolidate both facts in the complete replacement body with a Markdown title. Use write_operational_memory exactly once, scopeType=user, operation=memory_write_page, arguments.path=${path}. Do not include sourceIds. After success reply SAVED and stop.`;
+        if (fact === marker) expect(context).not.toContain(releaseCode);
+        await harness.app.get(FireEventTriggerUseCase).execute({
+          type: TriggerType.RECORDING_COMPLETE,
+          projectId: project.id,
+          context,
+          source: { recordingId: randomUUID() },
+        });
+        const tasks = harness.db.getRepository(TaskEntity);
+        const task = await waitForNewTerminalTask({
+          readLatest: () => tasks.findOne({ where: { agentId: created.id }, order: { createdAt: 'DESC' } }),
+          priorTaskIds: completedTaskIds,
+          signal,
+          onTask: (current) => {
+            taskId = current.id;
+          },
+        });
+        if (task.status !== 'completed') throw new Error(`Triggered memory execution failed: ${task.output}`);
+        expect(task.triggerExecution?.triggerId).toBe(trigger.id);
+        const writes = await harness.db.getRepository(MemoryCurationWriteEntity).find({ where: { taskId: task.id } });
+        if (writes.length !== 1) {
+          const diagnostic = await harness.db.getRepository(MessageEntity).find({ where: { taskId: task.id } });
+          console.info(
+            JSON.stringify({
+              diagnostic: 'missing-real-memory-write',
+              messages: diagnostic.map((message) => ({
+                content: message.content,
+                parts: message.streamParts?.filter((part) => ['tool-call', 'tool-result', 'tool-error'].includes(part.type)),
+              })),
+            }),
+          );
+        }
+        expect(writes).toHaveLength(1);
+        expect(writes[0].status).toBe('completed');
+        const messages = await harness.db.getRepository(MessageEntity).find({ where: { taskId: task.id } });
+        expect(
+          messages.some(
+            (message) =>
+              message.role === 'assistant' &&
+              message.lifecycleStatus === 'completed' &&
+              message.streamParts?.some((part) => part.type === 'tool-result' && part.toolName === 'write_operational_memory'),
+          ),
+        ).toBe(true);
+        const operationEvents = await harness.db
+          .getRepository(TraceEventEntity)
+          .find({ where: { traceId: task.debugTraceId ?? undefined, type: 'cognitive.operation' } });
+        expect(operationEvents.some((event) => event.payload?.operation === 'memory_write' && event.payload?.outcome === 'completed')).toBe(true);
+        completedTaskIds.push(task.id);
       }
-      signal.throwIfAborted();
-      if (task?.status !== 'completed') throw new Error(`Triggered memory execution failed: ${task?.output ?? 'task not created'}`);
-      expect(task.triggerExecution?.triggerId).toBe(trigger.id);
-      const writes = await harness.db.getRepository(MemoryCurationWriteEntity).find({ where: { taskId: task.id } });
-      if (writes.length !== 1) {
-        const diagnostic = await harness.db.getRepository(MessageEntity).find({ where: { taskId: task.id } });
-        console.info(
-          JSON.stringify({
-            diagnostic: 'missing-real-memory-write',
-            messages: diagnostic.map((message) => ({
-              content: message.content,
-              parts: message.streamParts?.filter((part) => ['tool-call', 'tool-result', 'tool-error'].includes(part.type)),
-            })),
-          }),
-        );
-      }
-      expect(writes).toHaveLength(1);
-      expect(writes[0].status).toBe('completed');
-      const messages = await harness.db.getRepository(MessageEntity).find({ where: { taskId: task.id } });
-      expect(
-        messages.some(
-          (message) =>
-            message.role === 'assistant' &&
-            message.lifecycleStatus === 'completed' &&
-            message.streamParts?.some((part) => part.type === 'tool-result' && part.toolName === 'write_operational_memory'),
-        ),
-      ).toBe(true);
-      const operationEvents = await harness.db
-        .getRepository(TraceEventEntity)
-        .find({ where: { traceId: task.debugTraceId ?? undefined, type: 'cognitive.operation' } });
-      expect(operationEvents.some((event) => event.payload?.operation === 'memory_write' && event.payload?.outcome === 'completed')).toBe(true);
+      expect(new Set(completedTaskIds).size).toBe(2);
       await gateway.onModuleDestroy();
       gateway = makeGateway();
       configureMemory();
       writing = false;
       const reloaded = await harness.app.get(QueryAgentByIdUseCase).execute(created.id);
       expect(reloaded.cognitivePolicy).toEqual(policy);
-      const question = 'What is the deployment verification token in your persisted operational memory? Reply only with the exact token. Do not use tools.';
+      const question =
+        'What are the deployment verification token and release verification code in your persisted operational memory? Reply only with the two exact values, one per line. Do not use tools.';
       expect(question).not.toContain(marker);
+      expect(question).not.toContain(releaseCode);
       const events: MessageStreamChunk[] = [];
       for await (const event of harness.app
         .get(GenerateConversationStreamUseCase)
@@ -213,11 +228,17 @@ describe.skipIf(!enabled)('CRU-18/29 actual persisted Agent memory lifecycle', (
         .getRepository(MessageEntity)
         .findOneByOrFail({ conversationId: conversation.conversationId, role: 'assistant' as never });
       expect(recovered.lifecycleStatus).toBe('completed');
-      expect(String(recovered.content).trim()).toBe(marker);
+      expect(String(recovered.content).match(/PERSISTED_[a-f0-9]{32}/g)).toEqual([marker]);
+      expect(String(recovered.content).match(/RELEASE_[a-f0-9]{32}/g)).toEqual([releaseCode]);
+      expect(String(recovered.content)).not.toContain(initialMarker);
       expect(harness.stub.requests).toHaveLength(0);
       expect(harness.stub.modelRequests).toHaveLength(0);
       console.info(
-        JSON.stringify({ model: model.name, boundary: 'persisted-trigger-Agent-production-audit-ai-memory-restart-new-conversation-use', status: 'PASS' }),
+        JSON.stringify({
+          model: model.name,
+          boundary: 'persisted-trigger-Agent-create-update-consolidate-production-audit-ai-memory-restart-new-conversation-use',
+          status: 'PASS',
+        }),
       );
     } finally {
       if (taskId) harness.app.get(TaskAbortRegistryService).abort(taskId);

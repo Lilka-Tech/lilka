@@ -34,3 +34,16 @@ bun run generate:check
 `DATABASE_URL` is passed only to PostgreSQL batches; SQLite and other tiers receive isolated child environments. The optional benchmark exclusion preserves the default suite when unset. Mutation verification is performed separately by the SDD verifier. Native/history opt-ins and platform limits are recorded in the feature validation report.
 
 The bounded Bun test worker also gets private writable data, heartbeat and memory directories; installed runtime binaries remain available. Each browser harness creates its own runtime directory and Vite cache before loading the application, so chat, agency, Code and ACP UI can run concurrently without sharing credentials or invalidating dependency caches.
+
+## Actual LM Studio inference (explicit opt-in)
+
+Load a local model in LM Studio and start its OpenAI-compatible server on loopback. Supply the **served model identifier** explicitly; the probes do not download, load, start or substitute models. A missing server/model, timeout or inference error fails after opt-in. The default URL is `http://127.0.0.1:1234/v1`; `LILKA_COGNITIVE_LMSTUDIO_URL` can select another loopback URL. External URLs are rejected.
+
+```sh
+LILKA_COGNITIVE_LMSTUDIO=1 LILKA_COGNITIVE_LMSTUDIO_MODEL='your-served-model-id' LILKA_TEST_TIMEOUT_MS=360000 bun run test:bounded -- bun test test/integration/server/lilka/cognitive-runtime/real-lmstudio.integration.test.ts
+LILKA_COGNITIVE_LMSTUDIO=1 LILKA_COGNITIVE_LMSTUDIO_MODEL='your-served-model-id' LILKA_TEST_TIMEOUT_MS=900000 bun run test:bounded -- bun test test/e2e/lilka/cognitive-runtime/real-lmstudio.e2e.test.ts
+```
+
+The adapter suite uses real `AiPort` and local HTTP inference with isolated SQL Provider/Model records. It validates runtime-owned candidate selection, a fresh generated marker, generated code against independent behavior assertions, and a refused local connection with both disabled and explicitly enabled fallback. The Agent suite executes persisted project conversations with actual model decisions/generation and a temporary-file tool effect. It verifies a closed Agent's completed execution journal contains explicit cognitive decisions and no generation operation. It asserts both Jev fixture and model fixture requests remain empty, so no synthetic inference answer can satisfy these cases. The fixture tool and peripheral startup replacements remain the same as the offline suite; these tests do not claim memory, Knowledge, subagent or browser coverage.
+
+`createPersistedRuntimeHarness({ model: { name, baseUrl } })` opts into the real model transport; omitting options retains the existing offline fixture. Reasoning models share the output-token budget between reasoning and their JSON answer, so the closed adapter reserves at least 2,048 output tokens while keeping the existing 8,192-token cap. This behavior was reproduced with Qwen3-4B: the former 256-token budget stopped before any JSON, and the corrected budget produced a validated selection.

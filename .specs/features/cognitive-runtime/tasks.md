@@ -592,11 +592,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T28
 **Requirement**: CRU-18, CRU-21, CRU-22, CRU-29
 **Done when**:
-- [ ] Real configured engines and isolated stores prove later memory use, Knowledge, tools and children; distinguish stubs.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Real configured engines and isolated stores prove later memory use, Knowledge, tools and children; distinguish stubs.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. Final actual-engine gates: local model/Knowledge 10 tests / 112 assertions; Cursor/Kiro prerequisites and persisted legacy/preset/custom Agents 9 / 76; production audited memory create/update/consolidation/restart/later Agent use 1 / 22. All passed. Closed child/Agency scenarios use explicitly identified deterministic decision transport. Actual browser Client→API→Qwen→events→reload and migration/portable gates have separate evidence. Combined 420-second command stopped after 11 passing cases, then remaining files and local batches were rerun to completion; no product timeout or assertion changed. `real-engine-evidence.md`, `browser-validation.md` and `browser-regression-evidence.md` describe results, fixtures and honest limits. Fixture polling now requires a new task ID and respects cancellation (four regression tests / seven assertions).
 
 ### T30: Close integrated product regressions
 
@@ -660,4 +660,4 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 
 - Baseline: `56c716a81`; concurrent System 1 Only work observed. Initial bounded cognitive slice: 206 pass, 10 fail in unfinished S1-only coordinator; baseline typecheck 3 errors. These are tracked as integration dependencies, not ignored as unrelated.
 - Spec structural gate: PASS before implementation.
-- Real engine inventory: Cursor and Kiro installed/authenticated, inference pending. LM Studio has only Nomic embedding model installed, no loaded generative model. Jev has no stored credential. Saved Qwen DB names are not availability evidence.
+- Initial engine inventory (historical): Cursor/Kiro installed; LM Studio initially had only Nomic embeddings. T29 subsequently loaded and executed Qwen3 4B locally and exercised authenticated Cursor/Kiro. Jev remains unverified without a live credential. Current proof is in the execution reports.
