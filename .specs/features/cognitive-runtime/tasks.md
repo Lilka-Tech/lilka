@@ -449,11 +449,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T17
 **Requirement**: CRU-08
 **Done when**:
-- [ ] Nullable idempotent migration, DTO response and clone preserve policy; absent/null legacy behavior and invalid input tested.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Nullable idempotent migration, DTO response and clone preserve policy; absent/null legacy behavior and invalid input tested.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: full
-**Status:** Pending.
+**Status:** Implemented. SQLite migration and Agent save/reload/null/copy tests: 24 pass, 78 assertions. Legacy rows remain null and unchanged; migration is idempotent, copies do not share policy objects. Typecheck and focused Biome pass.
 
 ### T19: Project policies over engine catalog
 

@@ -2,6 +2,7 @@ import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { CognitivePolicyMigrationSeed } from '@/server/lilka/cognitive-runtime/outbound/seed/cognitive-policy-migration.seed';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -41,6 +42,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     KnowledgeLabsModule,
   ],
   providers: [
+    CognitivePolicyMigrationSeed,
     AgentRouter,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,

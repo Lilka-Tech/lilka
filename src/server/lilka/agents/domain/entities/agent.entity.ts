@@ -2,6 +2,7 @@ import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } f
 import { z } from 'zod';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { type CognitivePolicy, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -153,6 +154,10 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
   contextStrategy!: AgentContextStrategy;
+
+  /** Null keeps the original execution fields authoritative for legacy Agents. */
+  @ZodColumn({ type: 'simple-json', nullable: true }, CognitivePolicySchema.nullable().optional())
+  cognitivePolicy?: CognitivePolicy | null;
 
   /** Null preserves the existing controller choice for legacy agents. */
   @ZodColumn({ type: 'varchar', nullable: true }, z.enum(ExecutionStrategy).nullable().optional())

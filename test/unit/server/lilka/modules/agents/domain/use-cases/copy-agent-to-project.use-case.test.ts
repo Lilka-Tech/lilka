@@ -548,6 +548,7 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     decisionMode: 'copy',
     executionStrategy: 'copy',
     decisionPolicy: 'copy',
+    cognitivePolicy: 'deep-copy-global-engine-references',
     toolCallPermissions: 'new-owned-mapped-rows',
     knowledgeLabIds: 'empty',
     knowledgeLabBindings: 'empty',
@@ -555,4 +556,31 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
   const storage = getMetadataArgsStorage();
   const persisted = [...storage.columns, ...storage.relations].filter((item) => item.target === AgentEntity).map((item) => item.propertyName);
   expect([...new Set(persisted)].sort()).toEqual(Object.keys(policies).sort());
+});
+
+it('CRU-08 copies explicit cognitive policy independently without enabling a legacy backend', async () => {
+  const cognitivePolicy = {
+    version: 1,
+    controller: 'closed',
+    routes: { loop: { engines: [{ kind: 'decision', id: '00000000-0000-4000-8000-000000000001' }] } },
+    memory: { scopes: ['project'] },
+  };
+  let created: Record<string, unknown> | undefined;
+  const useCase = new CopyAgentToProjectUseCase(
+    { info: () => undefined } as never,
+    { findAgentById: async () => ({ ...source, cognitivePolicy }), findByProjectId: async () => [] } as never,
+    {
+      execute: async (input: Record<string, unknown>) => {
+        created = input;
+        return { ...input, id: 'copy' };
+      },
+    } as never,
+  );
+  await useCase.execute('agent-a' as never, 'project-b' as never);
+  expect(created?.cognitivePolicy).toEqual(cognitivePolicy);
+  expect(created?.cognitivePolicy).not.toBe(cognitivePolicy);
+  expect(created?.decisionModelId).toBeNull();
+  const copied = created?.cognitivePolicy as typeof cognitivePolicy;
+  copied.memory.scopes.length = 0;
+  expect(cognitivePolicy.memory.scopes).toEqual(['project']);
 });

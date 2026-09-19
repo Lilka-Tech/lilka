@@ -1,6 +1,7 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
@@ -182,6 +183,7 @@ export const AgentResponseSchema = z.object({
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
   injectSkillMarkdown: z.boolean(),
   injectKnowledgeContext: z.boolean(),
+  cognitivePolicy: CognitivePolicySchema.nullable().optional(),
   executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
   decisionModelId: UuidSchema.nullable().optional(),
   decisionMode: z.enum(DecisionMode).default(DecisionMode.NONE),
@@ -279,6 +281,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     reasoningEffort: entity.reasoningEffort ?? null,
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
+    cognitivePolicy: entity.cognitivePolicy ?? null,
     executionStrategy: entity.executionStrategy ?? null,
     decisionModelId: entity.decisionModelId ?? null,
     decisionMode: entity.decisionMode ?? DecisionMode.NONE,
