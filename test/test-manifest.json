@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-19T09:56:48.046Z",
-  "totalFiles": 1209,
-  "totalBatches": 1117,
+  "generatedAt": "2026-09-19T10:15:50.741Z",
+  "totalFiles": 1211,
+  "totalBatches": 1119,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -5262,6 +5262,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/persisted-runtime-isolation.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/persisted-runtime-isolation.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/persisted-runtime-isolation.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/personal-execution-trace-migration.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -5811,6 +5823,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/scripts/test-cache.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/scripts/test-runtime-isolation.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/scripts/test-runtime-isolation.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/scripts/test-runtime-isolation.test.ts"
       ]
     },
     {

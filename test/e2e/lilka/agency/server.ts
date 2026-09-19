@@ -1,11 +1,13 @@
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createServer } from 'vite';
+import { isolateServerRuntime } from '../isolated-server-runtime';
 import { exitWhenOrphaned } from '../playwright-orphan-guard';
-import { createAgencyE2EServer } from './setup';
 
 async function main() {
+  const runtime = isolateServerRuntime();
   exitWhenOrphaned();
+  const { createAgencyE2EServer } = await import('./setup');
   const { baseUrl } = await createAgencyE2EServer();
   console.log(`[agency-e2e] NestJS server running at ${baseUrl}`);
 
@@ -14,6 +16,7 @@ async function main() {
   const vite = await createServer({
     root: path.resolve(__dirname, '../../../../src/client/lilka'),
     configFile: false,
+    cacheDir: runtime.cacheDir,
     plugins: [(await import('@vitejs/plugin-react')).default()],
     resolve: {
       alias: {

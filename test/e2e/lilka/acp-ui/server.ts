@@ -1,15 +1,18 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
+import { isolateServerRuntime } from '../isolated-server-runtime';
 
 const ROOT = path.resolve(import.meta.dir);
 const REPO = path.resolve(import.meta.dir, '../../../..');
 const PORT = 5178;
 
 async function main() {
+  const runtime = isolateServerRuntime();
   const vite = await createServer({
     root: ROOT,
     configFile: false,
+    cacheDir: runtime.cacheDir,
     plugins: [react()],
     resolve: {
       alias: [

@@ -15,6 +15,7 @@ import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/updat
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import type { RuntimeStateSnapshot } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { DatabaseModule } from '@/server/lilka/database/database.module';
+import { HistoryCaptureCredentialService } from '@/server/lilka/memories/domain/services/history-capture-credential.service';
 import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
@@ -31,6 +32,7 @@ import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-m
 import type { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { lilkaSqliteTypeOrmRoot } from '../../shared/lilka-sqlite-test-db';
@@ -79,6 +81,14 @@ export async function createPersistedRuntimeHarness() {
   builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
   builder.overrideProvider(WorkspaceToolsPermissionsSeed).useClass(NoOpSeed);
+  // Desktop capture credentials and process heartbeat are peripheral to this in-process
+  // conversation fixture. Disable their host-file lifecycle without changing caller env.
+  builder.overrideProvider(HistoryCaptureCredentialService).useValue({ token: 'local-fixture-capture-token' });
+  builder.overrideProvider(RuntimeLivenessService).useValue({
+    acquireGeneration() {},
+    releaseGeneration() {},
+    snapshot: () => ({ activeGenerations: 0, eventLoopLagMs: 0 }),
+  });
   // Only the available fixture tool is replaced. All orchestration, schema validation,
   // permission refresh, model resolution, generation and message persistence are real.
   builder.overrideProvider(ToolSetBuilderContract).useValue({

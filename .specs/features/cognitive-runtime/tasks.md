@@ -175,6 +175,7 @@ T1 a T5 incluem testes no mesmo commit da implementação. Todos usam unit/integ
 ```text
 T6 -> T9
 T7 -> T8 -> T9
+T7 -> T10 -> T9
 ```
 
 ### T6: Resolve global quality and suite failures
@@ -189,7 +190,7 @@ T7 -> T8 -> T9
 **Tests**: unit/integration
 **Gate**: build
 
-**Gate / adequacy:** `bun run check` passed all stages (runtime-policy, typecheck, lint, Knip, dependency-cruiser, health). Health scores 100/94/66.6 retain floors 100/94/66.1; 121 pre-existing diagnostics were reviewed individually with real assertion references in `quality-review.md`, rather than disabling rules. Cloud authorization was reproduced red/green. ACP hook tests cover 8 lifecycle outcomes; independent A→B→A repro passed after the fix. Desktop boot and mixed-database runner regressions have real smoke/subprocess proof. Formatter/fixture changes preserve current supported contracts; retired documentation/backend assumptions are explicitly replaced. Full global rerun belongs to T9.
+**Gate / adequacy:** `bun run check` passed all stages (runtime-policy, typecheck, lint, Knip, dependency-cruiser, health). Health scores 100/94/66.6 retain floors 100/94/66.1; 121 diagnostics were reviewed individually with real assertion references in `quality-review.md`, rather than disabling rules. Cloud authorization was reproduced red/green. ACP hook tests cover 8 lifecycle outcomes; independent A→B→A repro passed after the fix. Desktop boot and mixed-database runner regressions have real smoke/subprocess proof. Formatter/fixture changes preserve current supported contracts; retired documentation/backend assumptions are explicitly replaced. Full global rerun belongs to T9.
 
 ### T7: Realistic local Jev protocol and runtime harness
 
@@ -223,10 +224,26 @@ T7 -> T8 -> T9
 
 **What**: Run final global checks and complete suites after fixes; fresh verifier checks assertions and isolated mutations; reconcile spec/report.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T6, T8
+**Depends on**: T6, T8, T10
 **Requirement**: CRP-23, CRP-24, CRP-25, CRP-26, CRP-27
 **Done when**:
 - [ ] Final global gate and all in-scope suites pass with complete counts and explicit external limits.
 - [ ] Regressions/spec/tasks/validation reflect the final implementation.
 **Tests**: all in-scope (benchmark excluded by explicit instruction)
 **Gate**: build
+
+### T10: Close independent verification gaps
+
+**What**: Assert the literal user goal in each real System 1 HTTP request and coordinator state; isolate test data/credential bootstrap and teardown from operational state.
+**Where**: `test/fixtures/cognitive-runtime/`, persisted E2E, coordinator tests and test process setup
+**Depends on**: T7
+**Requirement**: CRP-05, CRP-25, CRP-27
+**Done when**:
+- [x] Removing the runtime goal fails the strengthened tests, and normal goal propagation passes.
+- [x] A temporary operational sentinel survives harness bootstrap/teardown, child data environments remain isolated, and affected checks pass.
+**Tests**: unit/integration/e2e
+**Gate**: full
+
+**Reproduction:** Independent goal-removal mutation survived 42 tests; product currently forwards the goal correctly. Independent static inspection also found capture-bridge bootstrap outside the new harness's temporary directory. These gaps are addressed before final acceptance; the previous six critical mutants were killed.
+
+**Gate / adequacy:** 20 goal/persisted-runtime tests pass with 100 assertions; the same independent goal mutation now fails five assertions in three suites. Twelve isolation/environment tests pass with 63 assertions, including sentinels through successful generation, failed initialization and teardown, nested Bun worker isolation/cleanup and preserved generic-command environment. The verifier's original sentinel probe passes unchanged without relying on the wrapper. `bun run check` passes after all changes (`isolation-check.log`). Four browser servers receive distinct temporary data and Vite cache directories before loading application setup. Final full-suite and concurrent-browser execution remain T9.

@@ -86,6 +86,7 @@ describe('execution strategy coordinator (CRP-01/05/06/14/16)', () => {
       artifacts: [{ kind: 'tool-result', summary: 'previous result' }],
       toolPermissionCount: 1,
     });
+    for (const request of requests) expect(request.state.goal).toBe('check status');
     expect(requests[0].state.artifacts).toEqual([{ kind: 'tool-result', summary: 'previous result' }]);
     expect(requests[0].state.constraints).toEqual({ allowCompletion: false, maxParallelSubagents: 2 });
     expect(requests[0].space.questions[0].options.some((option) => option.id === 'DONE')).toBe(false);

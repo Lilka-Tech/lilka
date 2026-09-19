@@ -46,6 +46,7 @@ describe('RuntimeStateBuilderService', () => {
       availableAgents: [{ agentId: 'sub-1' as never, name: 'Reviewer' }],
     });
 
+    expect(snapshot.goal).toBe('route agency step');
     expect(snapshot.stepId).toBe('step-1');
     expect(snapshot.agencyId).toBe('agency-1');
     expect(snapshot.workflowTransitions).toHaveLength(1);

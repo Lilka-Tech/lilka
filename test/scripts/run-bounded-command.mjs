@@ -1,4 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { basename } from 'node:path';
+import { createTestRuntimeEnvironment } from './lib/test-runtime-environment.mjs';
 
 const args = process.argv.slice(2);
 if (args[0] === '--') args.shift();
@@ -19,10 +21,14 @@ if (![timeoutMs, maxRssMiB, maxProcesses, pollMs].every((value) => Number.isFini
 }
 
 const [command, ...commandArgs] = args;
+// Both manifest runners enter here. Generic bounded builds/smokes retain their
+// explicit environment; Bun test workers always receive private writable state.
+const runtime = /^bun(?:\.exe)?$/.test(basename(command)) && commandArgs.includes('test') ? createTestRuntimeEnvironment() : undefined;
+if (runtime) process.once('exit', () => runtime.cleanup());
 const child = spawn(command, commandArgs, {
   detached: process.platform !== 'win32',
   stdio: 'inherit',
-  env: process.env,
+  env: runtime?.env ?? process.env,
 });
 
 let stopping = false;

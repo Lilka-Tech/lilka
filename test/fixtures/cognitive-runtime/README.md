@@ -2,7 +2,7 @@
 
 The fixture runs the real `JevDecisionModelAdapter` against `POST /v1/systemone` on a loopback HTTP server. It checks the serialized state, candidate questions, conditional branches, answers, probabilities and synthetic Authorization header. The transport redirect changes only Jev's destination; native `fetch` still performs the HTTP request and enforces aborts. No production API key or benchmark is used.
 
-The same server implements streaming `POST /v1/chat/completions`. Persisted scenarios use Lilka's real LM Studio provider adapter, AI SDK loop, cognitive coordinator, decision registry, `GenerateConversationStreamUseCase`, Agent create/query/update use cases, and SQLite repositories. Only the available test tool is injected: `record_status` validates typed arguments and writes a real JSON file in a temporary workspace. SQLite is in memory; workspace files and servers are removed on teardown.
+The same server implements streaming `POST /v1/chat/completions`. Persisted scenarios use Lilka's real LM Studio provider adapter, AI SDK loop, cognitive coordinator, decision registry, `GenerateConversationStreamUseCase`, Agent create/query/update use cases, and SQLite repositories. The injected tool `record_status` validates typed arguments and writes a real JSON file in a temporary workspace. Startup seeds, desktop capture credential publication and process heartbeat lifecycle are replaced because they are outside the conversation behavior under test. SQLite is in memory; workspace files and servers are removed on teardown. Sentinel tests verify that caller credentials, heartbeat and environment survive successful execution and failed initialization unchanged.
 
 Run each command from the repository root:
 
@@ -30,3 +30,5 @@ bun run generate:check
 ```
 
 `DATABASE_URL` is passed only to PostgreSQL batches; SQLite and other tiers receive isolated child environments. The optional benchmark exclusion preserves the default suite when unset. Mutation verification is performed separately by the SDD verifier. Native/history opt-ins and platform limits are recorded in the feature validation report.
+
+The bounded Bun test worker also gets private writable data, heartbeat and memory directories; installed runtime binaries remain available. Each browser harness creates its own runtime directory and Vite cache before loading the application, so chat, agency, Code and ACP UI can run concurrently without sharing credentials or invalidating dependency caches.

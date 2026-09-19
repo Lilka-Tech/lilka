@@ -10,6 +10,11 @@ afterAll(async () => {
   await harness?.close();
 });
 
+function expectSystem1Goal(goal: string) {
+  expect(harness.stub.requests.length).toBeGreaterThan(0);
+  for (const request of harness.stub.requests) expect(request.state.goal).toBe(goal);
+}
+
 describe('CRP-25 persisted conversations with real Jev and generative HTTP protocols', () => {
   for (const strategy of Object.values(ExecutionStrategy)) {
     test(`${strategy} persists configuration, executes exactly one typed tool effect and saves its result`, async () => {
@@ -29,6 +34,7 @@ describe('CRP-25 persisted conversations with real Jev and generative HTTP proto
         }),
       ]);
       expect(result.assistant?.lifecycleStatus).toBe('completed');
+      if (strategy !== ExecutionStrategy.SYSTEM_2_ONLY) expectSystem1Goal('Record status.');
       if (strategy === ExecutionStrategy.SYSTEM_1_FIRST) {
         expect(harness.stub.modelRequests).toHaveLength(0);
         expect(harness.stub.requests.at(-1)?.state.artifacts?.some((artifact) => artifact.summary.includes('fixture-effect-recorded'))).toBe(true);
@@ -45,6 +51,7 @@ describe('CRP-25 persisted conversations with real Jev and generative HTTP proto
       strategy: ExecutionStrategy.SYSTEM_1_FIRST,
       openContent: true,
     });
+    expectSystem1Goal('Write a report and record status.');
     expect(result.effect).toEqual({
       enabled: true,
       count: 2,
