@@ -1,11 +1,13 @@
 # T7 local Jev protocol and persisted runtime: PASS
 
+This records the initial T7 gate. The expanded T7 gate reached 120 tests/423 assertions; final T10/T11 coverage and global acceptance are recorded in `global-checks.md` and `validation.md`. Assertion locations below reference the final source.
+
 The local harness runs the actual Jev HTTP adapter, actual LM Studio/OpenAI-compatible provider and AI SDK loop, actual cognitive coordinator/registry, full conversation generation use case, Agent create/query/update and SQLite message repositories. The tool boundary exposes a typed fixture action whose effect is a real temporary JSON file. There are no external credentials or benchmark requests.
 
 ## Confirmed regressions fixed
 
-1. **System 2 First repeated the coprocessor-selected tool on every SDK step.** The local generative server honors forced tool choice, revealing repeated effects until the 1000-step/RSS guard. `AiAdapter` now marks only its cognitive selection as `initialToolChoiceOnly`; `AiStreamMapper.prepareStep` releases that forced choice after step zero. Explicit caller constraints remain persistent. Assertion evidence: `test/unit/server/lilka/modules/messages/outbound/mappers/ai-stream-cognitive-choice.test.ts:75` expects forced/auto; `:83` expects caller forced/forced; `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts:20` expects exactly one effect for every strategy. Initial failure log was overwritten by final green run; reproduction was observed and reported before fix, but no preserved duplicate-effects trace is claimed.
-2. **System 1 fallback advertised revoked tools and old schemas.** Effect validation blocked execution, but the actual provider request still used the original declarations. `cognitive-execution-model` now filters the current runtime tool set and rebuilds schemas immediately before provider I/O. Preserved failing unit log: `/tmp/lilka-global-checks/jev-stale-before.log`. Passing assertions: `test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-execution-model.test.ts:679` expects no tools; `:712` expects current `const:false`; `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts:87` expects no effect and `:91` expects no advertised tools.
+1. **System 2 First repeated the coprocessor-selected tool on every SDK step.** The local generative server honors forced tool choice, revealing repeated effects until the 1000-step/RSS guard. `AiAdapter` now marks only its cognitive selection as `initialToolChoiceOnly`; `AiStreamMapper.prepareStep` releases that forced choice after step zero. Explicit caller constraints remain persistent. Assertion evidence: `test/unit/server/lilka/modules/messages/outbound/mappers/ai-stream-cognitive-choice.test.ts:98` expects forced/auto; `:106` expects caller forced/forced; `:117` and `:126` cover compacted-stream restarts; `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts:25` expects exactly one effect for every strategy. Initial failure log was overwritten by final green run; reproduction was observed and reported before fix, but no preserved duplicate-effects trace is claimed.
+2. **System 1 fallback advertised revoked tools and old schemas.** Effect validation blocked execution, but the actual provider request still used the original declarations. `cognitive-execution-model` now filters the current runtime tool set and rebuilds schemas immediately before provider I/O. Preserved failing unit log: `/tmp/lilka-global-checks/jev-stale-before.log`. Passing assertions: `test/unit/server/lilka/modules/messages/outbound/adapters/cognitive-execution-model.test.ts:679` expects no tools; `:712` expects current `const:false`; `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts:94` expects no effect and `:98` expects no advertised tools.
 
 An initial open-content duplicate was a fixture defect: the preceding scenario's HTTP handler threw while reading absent artifacts, leaving its stream running. Corrected the fixture; no production duplicate bug is attributed to that observation.
 
@@ -19,7 +21,7 @@ An initial open-content duplicate was a fixture defect: the preceding scenario's
 - `bun run test:bounded -- bunx tsc --noEmit --pretty false`: PASS (`jev-typecheck.log`).
 - `bunx biome check --config-path src/infrastructure/repo/biome.json` over ten modified/new TypeScript files: PASS, no fixes (`jev-biome.log`).
 
-Total unique test cases in the executed listed suites: **97 passed, 349 assertions**, plus the three-strategy smoke. No assertion weakening, skips or deleted tests. No commit performed; root coordinates task/spec status and atomic commit.
+Total unique test cases in the executed listed suites: **97 passed, 349 assertions**, plus the three-strategy smoke. No assertion weakening, skips or deleted tests. T7 was committed in `85326de21`; later isolation and literal-goal coverage were committed in T10.
 
 ## Acceptance evidence and reverse mapping
 
@@ -30,11 +32,11 @@ Total unique test cases in the executed listed suites: **97 passed, 349 assertio
 | CRP-24 HTTP/malformed/deadline | Same file `:91` rejects exact `jev_http_503`, `jev_malformed_response`, `jev_timeout`; `:97` actual arrival recorded | Pass |
 | CRP-24 cancellation | Same file `:107` rejects `decision_aborted` after server arrival; `:113` one arrival | Pass |
 | CRP-24 confidence/network isolation | Same file `:119` confidence=0.15; `:125` accidental external request rejected | Pass |
-| CRP-25 stored configuration/effects/all strategies | `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts:17` exact stored strategy; `:19` typed file; `:21` persisted correlated effect output; `:31` completed lifecycle | Pass |
-| CRP-25 closed S1 zero S2 / other strategies model-owned loop | Same file `:33` zero model requests; `:36` two requests; `:38` S2Only has no Jev | Pass |
-| CRP-25 S2 content -> S1 control | Same file `:48` expected generated note; `:54` one generation; `:59` subsequent S1 state contains result; `:62` correlated call/result IDs | Pass |
-| CRP-25 safe failure fallback | Same file `:74` exact final persisted answer; `:76` exactly typed effect for 503, low confidence and timeout cases | Pass |
-| CRP-25 current permissions | Same file `:87` null effect; `:89` no tool result; `:91` no advertised revoked tools | Pass |
+| CRP-25 stored configuration/effects/all strategies | `test/e2e/lilka/cognitive-runtime/strategies.e2e.test.ts:22` exact stored strategy; `:24` typed file; `:26` persisted correlated effect output; `:36` completed lifecycle | Pass |
+| CRP-25 closed S1 zero S2 / other strategies model-owned loop | Same file `:39` zero model requests; `:42` two requests; `:44` S2Only has no Jev | Pass |
+| CRP-25 S2 content -> S1 control | Same file `:55` expected generated note; `:61` one generation; `:66` subsequent S1 state contains result; `:69` correlated call/result IDs | Pass |
+| CRP-25 safe failure fallback | Same file `:81` exact final persisted answer; `:83` exactly typed effect for 503, low confidence and timeout cases | Pass |
+| CRP-25 current permissions | Same file `:94` null effect; `:96` no tool result; `:98` no advertised revoked tools | Pass |
 | CRP-25 same Agent interchangeability | `test/e2e/lilka/cognitive-runtime/smoke.ts:12` `equal(result.storedAgent.id, agentId)`, `:13` exact stored strategy, `:15` one effect | Pass |
 | CRP-27 regressions bounded and repeatable | README commands + two production regression unit cases plus E2E outcomes above | Pass |
 

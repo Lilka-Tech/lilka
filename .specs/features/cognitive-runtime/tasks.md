@@ -2,7 +2,7 @@
 
 ## Execution Protocol
 
-Usar tlc-spec-driven. Spec/design anteriores arquivados como `*.pre-pivot.md`. Escopo atual é o pivot. Sem benchmark ou tokens externos. Commits locais por tarefa; nenhum push.
+Usar tlc-spec-driven. Spec/design anteriores arquivados como `*.pre-pivot.md`. Escopo atual inclui pivot e hardening global solicitado. Benchmarks excluídos das rodadas oficiais; testes sem tokens externos. Commits locais por tarefa; nenhum push.
 
 ## Test Coverage Matrix
 
@@ -158,7 +158,9 @@ All added tests map to these criteria or existing schema/cancellation/compatibil
 
 **Adequacy:** The manifest delta includes exactly the seven added test files. Behavioral assertions are mapped in T1–T4; no new behavior introduced by T5. Feature-level independent verification remains mandatory below.
 
-## Independent verification
+## Independent verification of the original pivot
+
+Historical evidence before the hardening follow-up is archived in `validation.pivot.md`. Final current-tree verification is in `validation.md`.
 
 PASS after T5 commit: fresh verifier confirmed 22/22 ACs, ran 154 tests in 17 suites, killed 3/3 isolated behavioral mutants and confirmed byte-identical real-tree porcelain. Typecheck, focused gates and `validate_state.py` passed. See `validation.md`. Global lint failures are reported as existing repository debt and do not count as a green global lint result.
 
@@ -228,10 +230,12 @@ T10 -> T11 -> T9
 **Depends on**: T6, T8, T10, T11
 **Requirement**: CRP-23, CRP-24, CRP-25, CRP-26, CRP-27
 **Done when**:
-- [ ] Final global gate and all in-scope suites pass with complete counts and explicit external limits.
-- [ ] Regressions/spec/tasks/validation reflect the final implementation.
+- [x] Final global gate and all in-scope suites pass with complete counts and explicit external limits.
+- [x] Regressions/spec/tasks/validation reflect the final implementation.
 **Tests**: all in-scope (benchmark excluded by explicit instruction)
 **Gate**: build
+
+**Gate / adequacy:** Final `bun run check`, generation checks and builds pass. Complete Bun run: 5,965 passed, zero failed, five platform skips, 1,119/1,119 uncached batches with one attempt each; JUnit parses with zero failures/errors. Chromium: 222/222 without retries, with ACP UI 2/2 concurrent during Code; final focused Firefox 10/10 and repeated streaming cases 15/15 pass. Earlier full Firefox passes 222/222. Native Rust: 30 distinct tests; rebuilt desktop and same-Agent strategy smokes pass. Fresh verifier covers 27 ACs/eight edge cases, runs 259 tests/841 assertions and kills all eight behavioral mutants after repairs. All 20 confirmed regressions are fixed; analyzer advisories and external/platform limits remain explicit in `global-checks.md` and `validation.md`. The final Bun/browser runs preserve the legitimate development bridge, all test listeners are stopped, and disposable PostgreSQL/Colima are shut down. Production code remains frozen at `e8d1bfefa`; this final task reconciles reports only.
 
 ### T10: Close independent verification gaps
 

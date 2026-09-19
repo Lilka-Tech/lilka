@@ -1,6 +1,6 @@
 # Cognitive Runtime — execution strategies
 
-**Status:** Pivot verified; global hardening extension implementing. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
+**Status:** Pivot and global hardening verified. Pivot autorizado em 2026-09-19; substitui a spec anterior, preservada em `spec.pre-pivot.md`.
 **Skill:** `.cursor/skills/tlc-spec-driven/SKILL.md`.
 
 ## Problem Statement
@@ -132,9 +132,13 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 | CRP-18 | P4 | Verified PASS — validation.md |
 | CRP-19 | P4 | Verified PASS — validation.md |
 | CRP-20 | P4 | Verified PASS — validation.md |
-
 | CRP-21 | P5 | Verified PASS — validation.md |
 | CRP-22 | P5 | Verified PASS — validation.md |
+| CRP-23 | P6 | Verified PASS — validation.md |
+| CRP-24 | P6 | Verified PASS — validation.md |
+| CRP-25 | P6 | Verified PASS — validation.md |
+| CRP-26 | P6 | Verified PASS — validation.md |
+| CRP-27 | P6 | Verified PASS — validation.md |
 
 ## Success Criteria
 
@@ -142,7 +146,7 @@ Validação/bounds: candidatos fechados, schema de tool e limite de etapas exist
 - [x] Testes demonstram S1→tool→S1 e S1→S2→S1, falhas, stale, cancelamento e compatibilidade.
 - [x] Configuração e portability verificadas.
 - [x] Verifier independente registra evidência e sensor em `validation.md`.
-- [x] Pendências Jev real explicitadas, sem benchmark executado.
+- [x] Pendências Jev real explicitadas; benchmarks excluídos das rodadas oficiais.
 
 ## Configuration
 
@@ -160,9 +164,9 @@ No editor de Agent, escolher **Execution Strategy**. `system_2_only` usa somente
 
 Open: smoke test de integração com Jev real (credentials, latência, confidence/calibration e cancelamento HTTP real). Benchmark/custo permanecem explicitamente adiados. ACP/Copilot usam S2 First efetivo enquanto seus transportes não expõem controle por etapa.
 
-## Final verification
+## Original pivot verification
 
-Completed: 446 offline tests in 39 suites, typecheck and focused lint passed. Independent verification covered all 22 ACs, reran 154 tests and killed 3/3 behavioral mutants in an isolated worktree. Global lint remains at 46 pre-existing errors; the formatter exception and baseline evidence are in `validation.md`. No external token, live Jev call or benchmark was used.
+Historical evidence in `validation.pivot.md`: 446 offline tests in 39 suites, typecheck and focused lint passed. Independent verification covered all 22 ACs, reran 154 tests and killed 3/3 behavioral mutants in an isolated worktree. At that checkpoint, global lint remained at 46 pre-existing errors; the formatter exception and baseline evidence are in `validation.pivot.md`. No external token, live Jev call or benchmark was used.
 
 ## Follow-up: global checks and realistic offline validation
 
@@ -179,6 +183,12 @@ Requested 2026-09-19. The user now authorizes correction of all pending reposito
 4. WHEN delegated reviewers use Cursor and Kiro THEN they SHALL validate declared product-flow coverage, including screens/layouts, and preserve reproducible evidence; unavailable flows SHALL be explicit. (CRP-26)
 5. WHEN a regression is found THEN the work SHALL record reproduction, impact, fix/status and verification in `regressions.md`, and fix authorized regressions before the final global check. (CRP-27)
 
-Decided: existing 46 lint errors are now in scope. Local test databases/stubs and installed authenticated Cursor/Kiro sessions may be used. Hypothesis: existing offline test infrastructure can cover all gates; verify before replacing it. Open: exact global failures and visual coverage, determined from live execution. Rejected: weakening/skipping tests to obtain green checks, dependence on live Jev tokens, and benchmark work.
+Decided and verified: the 46 lint errors and all 20 confirmed regressions in `regressions.md` are corrected. Existing offline infrastructure was extended with real local HTTP/SSE protocols, persisted effects and isolated test environments. Installed Cursor/Kiro sessions reviewed actual flows, evidence and screenshots. Open: real Jev compatibility/calibration/latency and platform/external flows explicitly listed in `global-checks.md`; none blocks the local implementation. Rejected: weakening/skipping tests to obtain green checks, dependence on live Jev tokens, and benchmark work.
 
 Verifier follow-up decided: CRP-05 requires assertions of the literal user goal observed in System 1 requests, including later steps; equality to another builder result alone is insufficient. CRP-25 isolation includes the History capture bridge initialized by the Nest test application. A temporary sentinel must survive bootstrap and teardown, and child test environments must not alter the parent's data directory. Browser harnesses must also isolate Vite caches so concurrent local test applications do not invalidate each other's optimized dependencies.
+
+## Final hardening verification
+
+`bun run check`, generation checks and builds pass. The final complete non-benchmark Bun run passes **5,965 tests in 1,119/1,119 batches**, with five existing macOS-inapplicable platform tests skipped. Chromium passes **222/222**, including Code while ACP UI passes **2/2** concurrently; focused final-source Firefox passes **10/10**, supplementing the earlier **222/222** Firefox suite. Desktop runtime smoke, 30 native Rust tests and same-Agent three-strategy smoke pass.
+
+The fresh independent verifier covers **27 ACs and eight edge cases**, executes **259 tests / 841 assertions**, and kills **8/8 behavioral mutants** after closing the initial goal-assertion gap. `validation.md` is the final acceptance record. Analyzer advisories remain explicit without reduced score floors; `global-checks.md` records their counts, reproducible commands and external limits. Test-only servers/databases were stopped, and the legitimate development bridge remained unchanged through the final global and concurrent browser runs.
