@@ -285,7 +285,7 @@ A single strategy and decision backend cannot express how each Agent selects mem
 | Real provider availability | Discover and execute configured local/authenticated transports, record unavailable engine reasons | Saved model names alone are not proof of a running model | Decided |
 | Concurrent work | Preserve in-progress System 1 Only work; add policy foundations independently before integrating shared files | Avoid overwriting the active implementation | Decided |
 
-**Open questions:** no unresolved product-model decision. Final global gates passed; independent verification remains pending; engine/environment limits are recorded in the execution reports.
+**Open questions:** no unresolved product-model decision. Independent review identified closure fixes and proof gaps T32–T37; final clean suite and independent verification remain pending. Engine/environment limits are recorded in the execution reports.
 
 ### P8: Explicit policy and capability composition
 

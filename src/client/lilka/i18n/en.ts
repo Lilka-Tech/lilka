@@ -66,6 +66,18 @@ export const en: Record<string, Message> = {
   'agents.cognitive.memoryWrites': 'Memory write behavior',
   'agents.cognitive.memoryTools': 'Use existing memory tools',
   'agents.cognitive.memoryDisabled': 'Disable memory writes',
+  'agents.cognitive.memoryWriter.controller': 'Use loop and tool argument flow',
+  'agents.cognitive.memoryWriter.empty': 'No writer for open arguments',
+  'agents.cognitive.memoryWriter.disabled': 'Memory writes disabled',
+  'agents.cognitive.memoryWriter.controllerHelp':
+    'Memory tools use the configured loop and tool argument flow. A generative loop can author their arguments; a closed controller needs fully supplied arguments or an explicitly configured generation route. No additional engine or fallback is implied.',
+  'agents.cognitive.memoryWriter.emptyHelp':
+    'This explicit empty route rejects memory writes that require open arguments. It does not disable writes with fully supplied closed arguments.',
+  'agents.cognitive.memoryWriter.dedicatedHelp': 'The configured writer authors open memory arguments before execution. Only its listed fallbacks apply.',
+  'agents.cognitive.memoryWriter.disabledHelp':
+    'Memory writes are disabled for this policy, including fully closed writes. This overrides the writer configuration below, which is preserved until writes are enabled.',
+  'agents.cognitive.memoryWriter.closedHelp':
+    'When writes are enabled, fully supplied closed arguments need no writer. Tool permissions and schema validation still apply.',
   'agents.cognitive.retrieveKnowledge': 'Retrieve Knowledge',
   'agents.cognitive.knowledgeFallback': 'Knowledge selection fallback',
   'agents.cognitive.selectionHelp':

@@ -159,27 +159,32 @@ function incompatibleReason(operation: CognitiveOperation, engine: CognitivePoli
     : copy('unsupported', { capabilities: requirements.join(' / ') });
 }
 
-function RouteEditor({
-  operation,
-  policy,
-  engines,
-  onChange,
-}: {
+function memoryWriterState(policy: CognitivePolicy): 'disabled' | 'controller' | 'empty' | 'dedicated' {
+  if (policy.memory.writeMode === 'disabled') return 'disabled';
+  const route = policy.routes.memory_write;
+  if (!route) return 'controller';
+  return route.engines.length ? 'dedicated' : 'empty';
+}
+
+type RouteEditorProps = {
   operation: CognitiveOperation;
   policy: CognitivePolicy;
   engines: readonly CognitivePolicyEngineOption[];
-  onChange: (route: CognitiveRoute) => void;
-}) {
-  const label = copy(operationLabels[operation]);
-  const route = policy.routes[operation] ?? CognitiveRouteSchema.parse({ engines: [] });
-  const configured = route.engines;
-  const selectsContext = ['memory_selection', 'knowledge_selection', 'context_selection'].includes(operation);
-  const requiresResult = ['loop', 'reasoning', 'generation', 'coding', 'memory_write'].includes(operation);
-  const nameOf = (ref: CognitiveEngineRef) => engines.find((engine) => refKey(engine.ref) === refKey(ref))?.name ?? refKey(ref);
-  const options = (exclude: CognitiveEngineRef[] = []) => (
+  onChange: (route: CognitiveRoute | undefined) => void;
+};
+type RouteControlProps = RouteEditorProps & { route: CognitiveRoute };
+
+function engineName(ref: CognitiveEngineRef, engines: readonly CognitivePolicyEngineOption[]): string {
+  return engines.find((engine) => refKey(engine.ref) === refKey(ref))?.name ?? refKey(ref);
+}
+
+function RouteEngineOptions({ operation, policy, engines, route, exclude = [] }: RouteControlProps & { exclude?: CognitiveEngineRef[] }) {
+  const isMemoryPrimary = operation === 'memory_write' && !exclude.length;
+  return (
     <>
-      <option value="">{exclude.length ? copy('selectFallback') : copy('none')}</option>
-      {configured
+      {isMemoryPrimary ? <option value="controller">{copy('memoryWriter.controller')}</option> : null}
+      <option value="">{exclude.length ? copy('selectFallback') : copy(isMemoryPrimary ? 'memoryWriter.empty' : 'none')}</option>
+      {route.engines
         .filter((ref) => !engines.some((engine) => refKey(engine.ref) === refKey(ref)))
         .map((ref) => (
           <option key={refKey(ref)} value={refKey(ref)} disabled>
@@ -199,27 +204,250 @@ function RouteEditor({
         })}
     </>
   );
+}
+
+function PrimaryEngineControl(props: RouteControlProps) {
+  const { operation, policy, engines, route, onChange } = props;
+  const usesNormalMemoryFlow = operation === 'memory_write' && !policy.routes.memory_write;
+  const value = usesNormalMemoryFlow ? 'controller' : route.engines[0] ? refKey(route.engines[0]) : '';
+  return (
+    <Field label={copy('primary')}>
+      <select
+        aria-label={copy('primaryAria', { operation: copy(operationLabels[operation]) })}
+        value={value}
+        style={inputStyle}
+        onChange={(event) => {
+          if (operation === 'memory_write' && event.target.value === 'controller') return onChange(undefined);
+          const engine = engines.find((item) => refKey(item.ref) === event.target.value);
+          const next = engine ? [engine.ref, ...route.engines.slice(1).filter((ref) => refKey(ref) !== refKey(engine.ref))] : [];
+          onChange({ ...route, engines: next });
+        }}
+      >
+        <RouteEngineOptions {...props} />
+      </select>
+    </Field>
+  );
+}
+
+function RouteFallbackControls(props: RouteControlProps) {
+  const { operation, engines, route, onChange } = props;
+  const label = copy(operationLabels[operation]);
+  return (
+    <div style={stack}>
+      {route.engines.slice(1).map((ref, fallbackIndex) => {
+        const index = fallbackIndex + 1;
+        const name = engineName(ref, engines);
+        return (
+          <div key={refKey(ref)} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+            <span style={{ fontSize: 12, flex: 1 }}>{copy('fallbackPosition', { position: index, engine: name })}</span>
+            <Button
+              size="sm"
+              aria-label={copy('earlierAria', { operation: label, engine: name })}
+              onClick={() => {
+                const next = [...route.engines];
+                [next[index - 1], next[index]] = [next[index], next[index - 1]];
+                onChange({ ...route, engines: next });
+              }}
+            >
+              {copy('earlier')}
+            </Button>
+            <Button
+              size="sm"
+              aria-label={copy('removeAria', { operation: label, engine: name })}
+              onClick={() => onChange({ ...route, engines: route.engines.filter((item) => refKey(item) !== refKey(ref)) })}
+            >
+              {copy('remove')}
+            </Button>
+          </div>
+        );
+      })}
+      <Field label={copy('addFallback')}>
+        <select
+          aria-label={copy('addFallbackAria', { operation: label })}
+          value=""
+          style={inputStyle}
+          onChange={(event) => {
+            const engine = engines.find((item) => refKey(item.ref) === event.target.value);
+            if (engine) onChange({ ...route, engines: [...route.engines, engine.ref] });
+          }}
+        >
+          <RouteEngineOptions {...props} exclude={route.engines} />
+        </select>
+      </Field>
+    </div>
+  );
+}
+
+function RouteEscalationControl({ operation, policy, route, onChange }: RouteControlProps) {
+  if (['memory_selection', 'knowledge_selection', 'context_selection'].includes(operation)) return <p style={hint}>{copy('contextSelectionHelp')}</p>;
+  return (
+    <>
+      <Field label={copy('escalation')}>
+        <select
+          aria-label={copy('escalationAria', { operation: copy(operationLabels[operation]) })}
+          value={route.escalateTo ?? ''}
+          style={inputStyle}
+          onChange={(event) => onChange({ ...route, escalateTo: event.target.value ? (event.target.value as CognitiveRoute['escalateTo']) : undefined })}
+        >
+          <option value="">{copy('noEscalation')}</option>
+          {route.escalateTo && !policy.routes[route.escalateTo]?.engines.length ? (
+            <option value={route.escalateTo} disabled>
+              {copy('escalationMissing', { operation: copy(operationLabels[route.escalateTo]) })}
+            </option>
+          ) : null}
+          {escalationOperations
+            .filter((target) => target !== operation && policy.routes[target]?.engines.length)
+            .map((target) => (
+              <option key={target} value={target}>
+                {copy(operationLabels[target])}
+              </option>
+            ))}
+        </select>
+      </Field>
+      <p style={hint}>{copy('escalationHelp')}</p>
+    </>
+  );
+}
+
+function requiresOperationResult(operation: CognitiveOperation): boolean {
+  return ['loop', 'reasoning', 'generation', 'coding', 'memory_write'].includes(operation);
+}
+
+function RouteUnsupportedControl({ operation, route, onChange }: RouteControlProps) {
+  if (operation === 'memory_write') return null;
+  if (requiresOperationResult(operation)) return <p style={hint}>{copy('requiredResultHelp')}</p>;
+  return (
+    <Field label={copy('whenUnsupported')}>
+      <select
+        aria-label={copy('unsupportedAria', { operation: copy(operationLabels[operation]) })}
+        value={route.onUnsupported}
+        style={inputStyle}
+        onChange={(event) => onChange({ ...route, onUnsupported: event.target.value as CognitiveRoute['onUnsupported'] })}
+      >
+        <option value="error">{copy('stop')}</option>
+        <option value="skip">{copy('skip')}</option>
+      </select>
+    </Field>
+  );
+}
+
+function RouteInferenceLimits({ operation, engines, route, onChange }: RouteControlProps) {
+  const label = copy(operationLabels[operation]);
+  const missingConfidence = route.engines.some((ref) => !engines.find((engine) => refKey(engine.ref) === refKey(ref))?.capabilities.includes('confidence'));
+  return (
+    <>
+      <NumberField
+        label={copy('timeoutAria', { operation: label })}
+        value={route.timeoutMs}
+        min={100}
+        max={300000}
+        integer
+        onChange={(timeoutMs) => timeoutMs !== undefined && onChange({ ...route, timeoutMs })}
+      />
+      <NumberField
+        label={copy('retriesAria', { operation: label })}
+        value={route.maxRetries}
+        min={0}
+        max={5}
+        integer
+        onChange={(maxRetries) => maxRetries !== undefined && onChange({ ...route, maxRetries })}
+      />
+      <NumberField
+        label={copy('confidenceAria', { operation: label })}
+        value={route.minConfidence}
+        min={0}
+        max={1}
+        onChange={(minConfidence) => onChange({ ...route, minConfidence })}
+      />
+      {route.minConfidence !== undefined && missingConfidence ? (
+        <InlineStatus compact tone="warning">
+          {copy('confidenceHelp')}
+        </InlineStatus>
+      ) : null}
+      <Toggle
+        on={route.preferSpeculativeFanOut}
+        label={copy('fanOut')}
+        ariaLabel={copy('fanOutAria', { operation: label })}
+        onChange={(preferSpeculativeFanOut) => onChange({ ...route, preferSpeculativeFanOut })}
+      />
+    </>
+  );
+}
+
+function RouteLimits(props: RouteControlProps) {
+  const { operation, engines, route, onChange } = props;
+  const externalLoop =
+    operation === 'loop' &&
+    route.engines.some((ref) => engines.some((engine) => refKey(engine.ref) === refKey(ref) && engine.capabilities.includes('external_loop')));
+  return (
+    <details>
+      <summary style={summaryStyle}>{copy('limits')}</summary>
+      <div style={stack}>
+        <p style={hint}>{copy('orderedHelp')}</p>
+        {externalLoop ? <p style={hint}>{copy('externalLoopRecovery')}</p> : null}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 6 }}>
+          {COGNITIVE_FALLBACK_TRIGGERS.map((trigger) => (
+            <Toggle
+              key={trigger}
+              on={route.fallbackOn.includes(trigger)}
+              label={copy(triggerLabels[trigger])}
+              ariaLabel={copy('fallbackAria', { operation: copy(operationLabels[operation]), trigger })}
+              onChange={(enabled) =>
+                onChange({ ...route, fallbackOn: enabled ? [...route.fallbackOn, trigger] : route.fallbackOn.filter((item) => item !== trigger) })
+              }
+            />
+          ))}
+        </div>
+        {!route.fallbackOn.length ? <p style={hint}>{copy('fallbackDisabled')}</p> : null}
+        <RouteEscalationControl {...props} />
+        <RouteUnsupportedControl {...props} />
+        <RouteInferenceLimits {...props} />
+      </div>
+    </details>
+  );
+}
+
+function RouteEngineSummary({ operation, policy, engines, route }: RouteControlProps): string {
+  if (operation === 'memory_write') {
+    const state = memoryWriterState(policy);
+    if (state !== 'dedicated') return copy(`memoryWriter.${state}`);
+  }
+  return route.engines.length ? route.engines.map((ref) => engineName(ref, engines)).join(' → ') : copy('unconfigured');
+}
+
+function EmptyRouteHelp({ operation, route }: RouteControlProps) {
+  if (operation === 'memory_write') return null;
+  return (
+    <p style={hint}>
+      {copy(!requiresOperationResult(operation) && route.onUnsupported === 'skip' ? 'noEngineSkip' : 'noEngineError', {
+        operation: copy(operationLabels[operation]),
+      })}
+    </p>
+  );
+}
+
+function RouteEditor(props: RouteEditorProps) {
+  const { operation, policy, engines } = props;
+  const route = policy.routes[operation] ?? CognitiveRouteSchema.parse({ engines: [] });
+  const controls = { ...props, route };
+  const writerState = operation === 'memory_write' ? memoryWriterState(policy) : undefined;
   return (
     <details style={{ borderTop: '1px solid var(--lk-border)' }}>
       <summary style={summaryStyle}>
-        {label}
-        <span style={{ ...hint, marginLeft: 8 }}>{configured.length ? configured.map(nameOf).join(' → ') : copy('unconfigured')}</span>
+        {copy(operationLabels[operation])}
+        <span style={{ ...hint, marginLeft: 8 }}>
+          <RouteEngineSummary {...controls} />
+        </span>
       </summary>
       <div style={{ ...stack, padding: '4px 0 14px' }}>
-        <Field label={copy('primary')}>
-          <select
-            aria-label={copy('primaryAria', { operation: label })}
-            value={configured[0] ? refKey(configured[0]) : ''}
-            style={inputStyle}
-            onChange={(event) => {
-              const engine = engines.find((item) => refKey(item.ref) === event.target.value);
-              onChange({ ...route, engines: engine ? [engine.ref, ...configured.slice(1).filter((ref) => refKey(ref) !== refKey(engine.ref))] : [] });
-            }}
-          >
-            {options()}
-          </select>
-        </Field>
-        {configured.map((ref) => {
+        {writerState ? (
+          <>
+            <p style={hint}>{copy(`memoryWriter.${writerState}Help`)}</p>
+            <p style={hint}>{copy('memoryWriter.closedHelp')}</p>
+          </>
+        ) : null}
+        <PrimaryEngineControl {...controls} />
+        {route.engines.map((ref) => {
           const engine = engines.find((item) => refKey(item.ref) === refKey(ref));
           return engine ? (
             <p key={refKey(ref)} style={hint}>
@@ -227,155 +455,8 @@ function RouteEditor({
             </p>
           ) : null;
         })}
-        {configured.length ? (
-          <div style={stack}>
-            {configured.map((ref, index) =>
-              index > 0 ? (
-                <div key={refKey(ref)} style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-                  <span style={{ fontSize: 12, flex: 1 }}>{copy('fallbackPosition', { position: index, engine: nameOf(ref) })}</span>
-                  <Button
-                    size="sm"
-                    aria-label={copy('earlierAria', { operation: label, engine: nameOf(ref) })}
-                    onClick={() => {
-                      const next = [...configured];
-                      [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                      onChange({ ...route, engines: next });
-                    }}
-                  >
-                    {copy('earlier')}
-                  </Button>
-                  <Button
-                    size="sm"
-                    aria-label={copy('removeAria', { operation: label, engine: nameOf(ref) })}
-                    onClick={() => onChange({ ...route, engines: configured.filter((item) => refKey(item) !== refKey(ref)) })}
-                  >
-                    {copy('remove')}
-                  </Button>
-                </div>
-              ) : null,
-            )}
-            <Field label={copy('addFallback')}>
-              <select
-                aria-label={copy('addFallbackAria', { operation: label })}
-                value=""
-                style={inputStyle}
-                onChange={(event) => {
-                  const engine = engines.find((item) => refKey(item.ref) === event.target.value);
-                  if (engine) onChange({ ...route, engines: [...configured, engine.ref] });
-                }}
-              >
-                {options(configured)}
-              </select>
-            </Field>
-          </div>
-        ) : (
-          <p style={hint}>{copy(!requiresResult && route.onUnsupported === 'skip' ? 'noEngineSkip' : 'noEngineError', { operation: label })}</p>
-        )}
-        <details>
-          <summary style={summaryStyle}>{copy('limits')}</summary>
-          <div style={stack}>
-            <p style={hint}>{copy('orderedHelp')}</p>
-            {operation === 'loop' &&
-            configured.some((ref) => engines.some((engine) => refKey(engine.ref) === refKey(ref) && engine.capabilities.includes('external_loop'))) ? (
-              <p style={hint}>{copy('externalLoopRecovery')}</p>
-            ) : null}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 6 }}>
-              {COGNITIVE_FALLBACK_TRIGGERS.map((trigger) => (
-                <Toggle
-                  key={trigger}
-                  on={route.fallbackOn.includes(trigger)}
-                  label={copy(triggerLabels[trigger])}
-                  ariaLabel={copy('fallbackAria', { operation: label, trigger })}
-                  onChange={(enabled) =>
-                    onChange({ ...route, fallbackOn: enabled ? [...route.fallbackOn, trigger] : route.fallbackOn.filter((item) => item !== trigger) })
-                  }
-                />
-              ))}
-            </div>
-            {!route.fallbackOn.length ? <p style={hint}>{copy('fallbackDisabled')}</p> : null}
-            {!selectsContext ? (
-              <>
-                <Field label={copy('escalation')}>
-                  <select
-                    aria-label={copy('escalationAria', { operation: label })}
-                    value={route.escalateTo ?? ''}
-                    style={inputStyle}
-                    onChange={(event) =>
-                      onChange({ ...route, escalateTo: event.target.value ? (event.target.value as CognitiveRoute['escalateTo']) : undefined })
-                    }
-                  >
-                    <option value="">{copy('noEscalation')}</option>
-                    {route.escalateTo && !policy.routes[route.escalateTo]?.engines.length ? (
-                      <option value={route.escalateTo} disabled>
-                        {copy('escalationMissing', { operation: copy(operationLabels[route.escalateTo]) })}
-                      </option>
-                    ) : null}
-                    {escalationOperations
-                      .filter((target) => target !== operation && policy.routes[target]?.engines.length)
-                      .map((target) => (
-                        <option key={target} value={target}>
-                          {copy(operationLabels[target])}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
-                <p style={hint}>{copy('escalationHelp')}</p>
-              </>
-            ) : (
-              <p style={hint}>{copy('contextSelectionHelp')}</p>
-            )}
-            {!requiresResult ? (
-              <Field label={copy('whenUnsupported')}>
-                <select
-                  aria-label={copy('unsupportedAria', { operation: label })}
-                  value={route.onUnsupported}
-                  style={inputStyle}
-                  onChange={(event) => onChange({ ...route, onUnsupported: event.target.value as CognitiveRoute['onUnsupported'] })}
-                >
-                  <option value="error">{copy('stop')}</option>
-                  <option value="skip">{copy('skip')}</option>
-                </select>
-              </Field>
-            ) : (
-              <p style={hint}>{copy('requiredResultHelp')}</p>
-            )}
-            <NumberField
-              label={copy('timeoutAria', { operation: label })}
-              value={route.timeoutMs}
-              min={100}
-              max={300000}
-              integer
-              onChange={(timeoutMs) => timeoutMs !== undefined && onChange({ ...route, timeoutMs })}
-            />
-            <NumberField
-              label={copy('retriesAria', { operation: label })}
-              value={route.maxRetries}
-              min={0}
-              max={5}
-              integer
-              onChange={(maxRetries) => maxRetries !== undefined && onChange({ ...route, maxRetries })}
-            />
-            <NumberField
-              label={copy('confidenceAria', { operation: label })}
-              value={route.minConfidence}
-              min={0}
-              max={1}
-              onChange={(minConfidence) => onChange({ ...route, minConfidence })}
-            />
-            {route.minConfidence !== undefined &&
-            configured.some((ref) => !engines.find((engine) => refKey(engine.ref) === refKey(ref))?.capabilities.includes('confidence')) ? (
-              <InlineStatus compact tone="warning">
-                {copy('confidenceHelp')}
-              </InlineStatus>
-            ) : null}
-            <Toggle
-              on={route.preferSpeculativeFanOut}
-              label={copy('fanOut')}
-              ariaLabel={copy('fanOutAria', { operation: label })}
-              onChange={(preferSpeculativeFanOut) => onChange({ ...route, preferSpeculativeFanOut })}
-            />
-          </div>
-        </details>
+        {route.engines.length ? <RouteFallbackControls {...controls} /> : <EmptyRouteHelp {...controls} />}
+        {!writerState || route.engines.length ? <RouteLimits {...controls} /> : null}
       </div>
     </details>
   );
@@ -502,7 +583,12 @@ export function CognitivePolicyEditor({
                       operation={operation}
                       policy={current}
                       engines={engines}
-                      onChange={(route) => custom({ ...current, routes: { ...current.routes, [operation]: route } })}
+                      onChange={(route) => {
+                        const routes = { ...current.routes };
+                        if (route) routes[operation] = route;
+                        else delete routes[operation];
+                        custom({ ...current, routes });
+                      }}
                     />
                   ))}
                 </div>

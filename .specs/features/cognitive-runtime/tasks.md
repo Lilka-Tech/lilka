@@ -410,7 +410,7 @@ T20 -> T21 -> T22 -> T23 -> T24 -> T25
 ### Phase 7: Product and verification
 
 ```text
-T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T35 -> T36 -> T31
+T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T35 -> T36 -> T37 -> T31
 ```
 
 ## Evolution Task Breakdown
@@ -676,19 +676,34 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T35
 **Requirement**: CRU-05, CRU-17, CRU-25
 **Done when**:
-- [ ] An absent memory_write route describes the normal controller/tool argument flow rather than claiming every write fails.
-- [ ] The editor can configure a dedicated writer, explicitly leave no open-argument writer, and restore the absent route with an exact saved payload.
-- [ ] Fully closed arguments and disabled managed writes are explained without implying a hidden fallback or a grant of permission.
-- [ ] Localized Client assertions, routing regressions and clean check/build pass.
+- [x] An absent memory_write route describes the normal controller/tool argument flow rather than claiming every write fails.
+- [x] The editor can configure a dedicated writer, explicitly leave no open-argument writer, and restore the absent route with an exact saved payload.
+- [x] Fully closed arguments and disabled managed writes are explained without implying a hidden fallback or a grant of permission.
+- [x] Localized Client assertions, routing regressions and clean check/build pass.
 **Tests**: unit DOM and integration
 **Gate**: build
-**Status:** In progress. Read-only review found the editor conflated absent and explicitly empty routes and could not restore absence after selecting a writer. The runtime already distinguishes these states; this task corrects product representation and serialization, not runtime semantics.
+**Status:** Implemented. The writer editor distinguishes absent normal argument flow, explicitly empty open-argument authoring and a dedicated engine; restoring normal flow deletes the route key. Disabled writes take precedence without erasing configuration. en/pt/es help covers fully closed arguments and permissions. Seven new scenarios failed before repair; focused gates pass 52 tests / 255 assertions. Coherent internal controls remove the introduced critical complexity finding without a baseline change. Clean full check/build pass. Real Firefox Client→API→SQLite→reload verifies all states, exact restoration and unchanged legacy configuration, with eight aggregate payload assertions. No inference is claimed by the configuration smoke; both owned processes are closed. Evidence: t36-writer-evidence.md and t36-writer-browser.md.
+
+### T37: Preserve and prove resumed Agency context and policy
+
+**What**: Preserve the interrupted step input through persisted Agency recovery, proving the resumed step keeps its own engine/policy and completed effects are not repeated.
+**Where**: `src/server/lilka/tasks/outbound/adapters/task.repository.adapter.ts`, `src/server/lilka/tasks/domain/use-cases/execute-task.use-case.ts`, and the persisted Agency recovery integration test
+**Depends on**: T36
+**Requirement**: CRU-22, CRU-24, CRU-26
+**Done when**:
+- [ ] A completed first step survives a later interrupted step and an explicitly simulated stale lease.
+- [ ] Production recovery resumes the incomplete step using its own saved policy and exact engine, with original inputs and durable telemetry.
+- [ ] No previously completed step/effect is replayed; the recovered task completes.
+- [ ] Focused integration and clean quality gates pass with labelled inference fixtures.
+**Tests**: integration
+**Gate**: full
+**Status:** In progress. The requested persisted recovery proof reproduced a product defect: a first step completed its handoff, the second failed a controlled HTTP request, and stale-lease recovery resumed with an empty input instead of the original mission marker. Production recovery/executor and SQLite completed the task with the proper next engine, but prepareForResume discarded the interrupted record carrying its input. Preserve that input without replaying completed effects; source inspection determines the narrow repair. Inference is an explicitly labelled HTTP fixture.
 
 ### T31: Independent final verification
 
 **What**: Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T36
+**Depends on**: T37
 **Requirement**: CRU-28, CRU-29
 **Done when**:
 - [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
@@ -721,7 +736,8 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T34 | T33 | T33 | Match |
 | T35 | T34 | T34 | Match |
 | T36 | T35 | T35 | Match |
-| T31 | T36 | T36 | Match |
+| T37 | T36 | T36 | Match |
+| T31 | T37 | T37 | Match |
 
 ## Evolution Test Co-location Validation
 
@@ -738,6 +754,7 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T34 | Memory context | unit aggregate budgets and authorized selection | Match |
 | T35 | Compaction compatibility | unit DOM/API and integration policy boundary | Match |
 | T36 | Writer editor | DOM exact state/payload and existing routing regression | Match |
+| T37 | Agency recovery | integration step policy, durable telemetry and no replay | Match |
 
 ## Evolution progress evidence
 

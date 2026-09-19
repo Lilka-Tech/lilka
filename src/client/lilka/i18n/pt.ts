@@ -66,6 +66,19 @@ export const pt: Record<string, Message> = {
   'agents.cognitive.memoryWrites': 'Gravação de memória',
   'agents.cognitive.memoryTools': 'Usar ferramentas de memória existentes',
   'agents.cognitive.memoryDisabled': 'Desativar gravação de memória',
+  'agents.cognitive.memoryWriter.controller': 'Usar fluxo do loop e dos argumentos de tools',
+  'agents.cognitive.memoryWriter.empty': 'Sem writer para argumentos abertos',
+  'agents.cognitive.memoryWriter.disabled': 'Escritas de memória desabilitadas',
+  'agents.cognitive.memoryWriter.controllerHelp':
+    'As tools de memória usam o fluxo configurado do loop e dos argumentos de tools. Um loop generativo pode elaborar os argumentos; um controlador fechado precisa de argumentos completos ou de uma rota de geração explicitamente configurada. Nenhum engine ou fallback adicional está implícito.',
+  'agents.cognitive.memoryWriter.emptyHelp':
+    'Esta rota explicitamente vazia rejeita escritas de memória que exigem argumentos abertos. Ela não desabilita escritas com argumentos fechados totalmente fornecidos.',
+  'agents.cognitive.memoryWriter.dedicatedHelp':
+    'O writer configurado elabora os argumentos abertos de memória antes da execução. Somente seus fallbacks listados se aplicam.',
+  'agents.cognitive.memoryWriter.disabledHelp':
+    'As escritas de memória estão desabilitadas nesta policy, incluindo escritas totalmente fechadas. Isso prevalece sobre a configuração do writer abaixo, que será preservada até as escritas serem habilitadas.',
+  'agents.cognitive.memoryWriter.closedHelp':
+    'Quando as escritas estão habilitadas, argumentos fechados totalmente fornecidos dispensam um writer. As permissões das tools e a validação de schemas continuam valendo.',
   'agents.cognitive.retrieveKnowledge': 'Recuperar Knowledge',
   'agents.cognitive.knowledgeFallback': 'Fallback da seleção de Knowledge',
   'agents.cognitive.selectionHelp':

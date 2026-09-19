@@ -253,6 +253,94 @@ it('makes memory scopes, writes, Knowledge behavior, denials and child policy ex
   });
 });
 
+it.each([
+  'generative',
+  'closed',
+] as const)('explains an absent memory writer without inventing a route for a %s controller (CRU-05/17/25)', async (controller) => {
+  await withEditor({ ...policy(), controller }, async ({ container, changes }) => {
+    const primary = container.querySelector<HTMLSelectElement>('[aria-label="Memory writing primary engine"]');
+    const section = primary?.closest('details');
+    expect(primary?.value).toBe('controller');
+    expect(section?.textContent).toContain('Use loop and tool argument flow');
+    expect(section?.textContent).toContain('A generative loop can author their arguments');
+    expect(section?.textContent).toContain('a closed controller needs fully supplied arguments or an explicitly configured generation route');
+    expect(section?.textContent).toContain('No additional engine or fallback is implied');
+    expect(section?.textContent).toContain('fully supplied closed arguments need no writer');
+    expect(section?.textContent).toContain('Tool permissions and schema validation still apply');
+    expect(section?.textContent).not.toContain('This operation will fail explicitly if requested');
+    expect(section?.querySelector('[aria-label="Memory writing timeout in milliseconds"]')).toBeNull();
+    expect(section?.querySelector('[aria-label="Memory writing fallback on error"]')).toBeNull();
+    expect(changes).toEqual([]);
+  });
+});
+
+it('saves dedicated, explicitly empty and restored absent memory writer routes without changing other policy fields (CRU-05/17/25)', async () => {
+  const initial = policy();
+  const dedicated: CognitiveRoute = { ...route([model]), fallbackOn: [] };
+  await withEditor(initial, async ({ container, changes, select }) => {
+    await select('Memory writing primary engine', `model:${model.id}`);
+    expect(changes.at(-1)).toEqual({ ...initial, preset: undefined, routes: { ...initial.routes, memory_write: dedicated } });
+    expect(container.textContent).toContain('The configured writer authors open memory arguments before execution');
+    expect(container.querySelector('[aria-label="Memory writing timeout in milliseconds"]')).not.toBeNull();
+    await select('Memory writing primary engine', '');
+    expect(changes.at(-1)).toEqual({ ...initial, preset: undefined, routes: { ...initial.routes, memory_write: { ...dedicated, engines: [] } } });
+    expect(container.textContent).toContain('No writer for open arguments');
+    expect(container.textContent).toContain('This explicit empty route rejects memory writes that require open arguments');
+    expect(container.textContent).toContain('It does not disable writes with fully supplied closed arguments');
+    await select('Memory writing primary engine', 'controller');
+    expect(changes.at(-1)).toEqual({ ...initial, preset: undefined });
+    expect(Object.hasOwn(changes.at(-1)?.routes ?? {}, 'memory_write')).toBe(false);
+    expect(JSON.stringify(changes.at(-1))).not.toContain('memory_write');
+    expect(container.querySelector<HTMLSelectElement>('[aria-label="Memory writing primary engine"]')?.value).toBe('controller');
+    expect(container.querySelector('[aria-label="Memory writing timeout in milliseconds"]')).toBeNull();
+  });
+});
+
+it.each([
+  'absent',
+  'empty',
+  'dedicated',
+] as const)('shows the write disable switch overrides a %s writer while preserving its configuration (CRU-17/25)', async (state) => {
+  const initial = policy();
+  if (state !== 'absent') initial.routes.memory_write = route(state === 'empty' ? [] : [model]);
+  await withEditor(initial, async ({ container, changes, select }) => {
+    await select('Memory write behavior', 'disabled');
+    const section = container.querySelector('[aria-label="Memory writing primary engine"]')?.closest('details');
+    expect(section?.querySelector('summary')?.textContent).toContain('Memory writes disabled');
+    expect(section?.textContent).toContain('Memory writes are disabled for this policy, including fully closed writes');
+    expect(section?.textContent).toContain('This overrides the writer configuration below, which is preserved until writes are enabled');
+    expect(section?.textContent).not.toContain('This operation will fail explicitly if requested');
+    expect(changes.at(-1)).toEqual({ ...initial, preset: undefined, memory: { ...initial.memory, writeMode: 'disabled' } });
+    await select('Memory write behavior', 'tools');
+    expect(changes.at(-1)).toEqual({ ...initial, preset: undefined });
+    expect(section?.querySelector('summary')?.textContent).not.toContain('Memory writes disabled');
+  });
+});
+
+it('localizes absent and disabled writer states and the restore option in Portuguese and Spanish (CRU-17/25)', async () => {
+  const { setUiLanguage } = await import('@/client/lilka/i18n');
+  try {
+    for (const locale of ['pt', 'es'] as const) {
+      setUiLanguage(locale);
+      const absent = locale === 'pt' ? 'Usar fluxo do loop e dos argumentos de tools' : 'Usar flujo del loop y de argumentos de tools';
+      const disabled = locale === 'pt' ? 'Escritas de memória desabilitadas' : 'Escrituras de memoria deshabilitadas';
+      const behavior = locale === 'pt' ? 'Gravação de memória' : 'Escritura de memoria';
+      await withEditor(policy(), async ({ container, select }) => {
+        expect(container.querySelector('option[value="controller"]')?.textContent).toBe(absent);
+        expect(container.textContent).toContain(
+          locale === 'pt' ? 'Nenhum engine ou fallback adicional está implícito' : 'No se implica ningún engine ni fallback adicional',
+        );
+        await select(behavior, 'disabled');
+        expect(container.textContent).toContain(disabled);
+        expect(container.textContent).toContain(locale === 'pt' ? 'incluindo escritas totalmente fechadas' : 'incluidas las escrituras totalmente cerradas');
+        expect(container.textContent).not.toContain('Use loop and tool argument flow');
+      });
+    }
+  } finally {
+    setUiLanguage('en');
+  }
+});
+
 it('shows capabilities and lets the user remove a denied engine missing from the catalog (CRU-05/25)', async () => {
   const missing = { kind: 'model' as const, id: '10000000-0000-4000-8000-000000000099' as const };
   await withEditor({ ...policy(), deniedEngines: [missing] }, async ({ container, changes, click }) => {
