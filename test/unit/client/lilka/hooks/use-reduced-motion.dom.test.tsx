@@ -100,3 +100,28 @@ it('defaults to false when matchMedia is unavailable (SSR-safe)', async () => {
   expect(probe.read()).toBe(false);
   await probe.unmount();
 });
+
+// First-paint value (before the post-mount effect runs) must equal the media
+// query's current `matches`, not its negation. Tested directly via the exported
+// initializer so the synchronous initial render is covered independently of the
+// effect that keeps the value in sync afterwards.
+it('initial value matches the media query when reduced-motion is active', async () => {
+  installDom();
+  stubMatchMedia(true);
+  const { readInitialReducedMotion } = await import('@/client/lilka/hooks/useReducedMotion');
+  expect(readInitialReducedMotion()).toBe(true);
+});
+
+it('initial value matches the media query when reduced-motion is inactive', async () => {
+  installDom();
+  stubMatchMedia(false);
+  const { readInitialReducedMotion } = await import('@/client/lilka/hooks/useReducedMotion');
+  expect(readInitialReducedMotion()).toBe(false);
+});
+
+it('initial value defaults to false when matchMedia is unavailable', async () => {
+  installDom();
+  (window as unknown as { matchMedia?: unknown }).matchMedia = undefined;
+  const { readInitialReducedMotion } = await import('@/client/lilka/hooks/useReducedMotion');
+  expect(readInitialReducedMotion()).toBe(false);
+});

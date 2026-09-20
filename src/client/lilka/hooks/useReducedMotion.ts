@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
-function readInitial(): boolean {
+/**
+ * Synchronous initial value used by the hook's first render (before effects run).
+ * Exported so the first-paint value is directly testable, independent of the
+ * post-mount effect that keeps it in sync.
+ */
+export function readInitialReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
   return window.matchMedia(REDUCED_MOTION_QUERY).matches;
 }
@@ -13,7 +18,7 @@ function readInitial(): boolean {
  * environments without `matchMedia` (SSR / tests), where it defaults to false.
  */
 export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(readInitial);
+  const [reduced, setReduced] = useState(readInitialReducedMotion);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
