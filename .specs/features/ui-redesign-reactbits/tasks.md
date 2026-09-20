@@ -296,9 +296,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Slots/props preservados; hover/entrada animados off, estático on.
-- [ ] Gate: `bun test test/unit/client/lilka/components/molecules/card.dom.test.tsx`
-- [ ] Test count: ≥2 (render+slots, reduced-motion).
+- [x] Slots/props preservados; hover/entrada animados off, estático on.
+- [x] Gate: `bun test test/unit/client/lilka/components/molecules/card.dom.test.tsx`
+- [x] Test count: ≥2 (render+slots, reduced-motion).
 
 **Tests**: unit (DOM)
 **Gate**: quick

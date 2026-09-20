@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Reveal } from '@/client/lilka/components/motion';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface CardProps {
@@ -22,10 +23,14 @@ const cardShellStyle: CSSProperties = {
 /**
  * Card — bordered panel with optional title/subtitle/right header slot.
  * Mirrors mock `Card` (agent-config.jsx:80-95).
+ *
+ * The shell is wrapped in a `Reveal` so it fades/rises in when motion is
+ * allowed and renders statically under `prefers-reduced-motion`. The public API
+ * (slots/props) and single-div structure are unchanged.
  */
 export function Card({ title, subtitle, right, pad = true, children }: CardProps) {
   return (
-    <div style={cardShellStyle}>
+    <Reveal as="div" style={cardShellStyle}>
       {title && (
         <div
           style={{
@@ -49,7 +54,7 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
         </div>
       )}
       {children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
-    </div>
+    </Reveal>
   );
 }
 
