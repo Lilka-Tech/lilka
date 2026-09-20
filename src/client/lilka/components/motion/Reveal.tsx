@@ -13,6 +13,10 @@ export interface RevealProps {
   disabled?: boolean;
   className?: string;
   style?: CSSProperties;
+  /** Forwarded to the wrapper element (e.g. role, aria-*). */
+  role?: string;
+  'aria-label'?: string;
+  'aria-live'?: 'off' | 'polite' | 'assertive';
 }
 
 /**
@@ -21,7 +25,7 @@ export interface RevealProps {
  * `prefers-reduced-motion` is active or `disabled` is set, it renders children
  * statically with no animation. It never autofocuses or removes children.
  */
-export function Reveal({ children, as, delay = 0, disabled = false, className, style }: RevealProps) {
+export function Reveal({ children, as, delay = 0, disabled = false, className, style, ...rest }: RevealProps) {
   const reduced = useReducedMotion();
   const animate = !reduced && !disabled;
   const [shown, setShown] = useState(!animate);
@@ -45,7 +49,7 @@ export function Reveal({ children, as, delay = 0, disabled = false, className, s
     : {};
 
   return (
-    <Component className={cn(className)} data-motion={animate ? 'reveal' : 'static'} style={{ ...motionStyle, ...style }}>
+    <Component className={cn(className)} data-motion={animate ? 'reveal' : 'static'} style={{ ...motionStyle, ...style }} {...rest}>
       {children}
     </Component>
   );

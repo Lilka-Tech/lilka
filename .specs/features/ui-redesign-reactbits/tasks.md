@@ -228,11 +228,11 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE (React Bits MCP indisponível → CLI shadcn) · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Componente React Bits instalado no repo, reestilizado para tokens (sem cores fixas), animação via `Reveal`.
-- [ ] `EmptyState` mantém API pública (props/aria) e reduced-motion desativa a animação.
-- [ ] Deps novas (se houver) instaladas com versão fixada e registradas.
-- [ ] Gate: `bun test test/unit/client/lilka/components/empty-state.dom.test.tsx` + `bun run typecheck && bun run lint && bun run build`
-- [ ] Test count: ≥2 (render + reduced-motion).
+- [x] Componente React Bits instalado no repo, reestilizado para tokens (sem cores fixas), animação via `Reveal`.
+- [x] `EmptyState` mantém API pública (props/aria) e reduced-motion desativa a animação.
+- [x] Deps novas (se houver) instaladas com versão fixada e registradas.
+- [x] Gate: `bun test test/unit/client/lilka/components/empty-state.dom.test.tsx` + `bun run typecheck && bun run lint && bun run build`
+- [x] Test count: ≥2 (render + reduced-motion).
 
 **Tests**: unit (DOM)
 **Gate**: build
