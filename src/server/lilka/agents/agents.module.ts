@@ -25,6 +25,7 @@ import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AdvisorToolsMigrationSeed } from './outbound/seed/advisor-tools-migration.seed';
+import { AgentCompositionSeedService } from './outbound/seed/agent-composition-seed.service';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
 import { EntityEmojiRemovalSeed } from './outbound/seed/entity-emoji-removal.seed';
@@ -45,6 +46,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
   ],
   providers: [
     AgentRouter,
+    AgentCompositionSeedService,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
@@ -66,6 +68,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     VideoEditorAgentSeed,
   ],
   exports: [
+    AgentCompositionSeedService,
     AgentRepository,
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
