@@ -46,6 +46,8 @@ import { MockAiAdapter } from './mocks/mock-ai.adapter';
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 export interface ChatE2EContext {

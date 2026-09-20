@@ -13,8 +13,8 @@ describe('ProjectWorkspaceSnapshotMigrationSeed', () => {
   it('creates normalized workspace tables idempotently', async () => {
     source = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     const migration = new ProjectWorkspaceSnapshotMigrationSeed(source);
-    await migration.onApplicationBootstrap();
-    await migration.onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
+    await migration.runPostListenBootstrap();
     const tables = (await source.query("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'project_workspace_%' ORDER BY name")) as Array<{
       name: string;
     }>;

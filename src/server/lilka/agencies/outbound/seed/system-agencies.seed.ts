@@ -180,10 +180,22 @@ export class SystemAgenciesSeed {
     const defaultProject = await this.ensureDefaultProjectUseCase.execute();
     const projects = await this.projectsForSeeding();
     const ordered = [defaultProject, ...projects.filter((project) => project.id !== defaultProject.id)];
-    for (const project of ordered) {
-      await this.seedForProject(project.id, project.id === defaultProject.id);
+    const [allAgencies, allAgents] = await Promise.all([this.queryAgenciesUseCase.execute(), this.queryAgentsUseCase.execute()]);
+    const agenciesByProject = new Map<string, typeof allAgencies>();
+    for (const agency of allAgencies) {
+      const bucket = agenciesByProject.get(agency.projectId) ?? [];
+      bucket.push(agency);
+      agenciesByProject.set(agency.projectId, bucket);
     }
-    const defaultAgencies = (await this.queryAgenciesUseCase.execute()).filter((agency) => agency.projectId === defaultProject.id);
+    for (const project of ordered) {
+      await this.seedForProject(
+        project.id,
+        project.id === defaultProject.id,
+        agenciesByProject.get(project.id) ?? [],
+        allAgents,
+      );
+    }
+    const defaultAgencies = allAgencies.filter((agency) => agency.projectId === defaultProject.id);
     await this.repairTaskDevelopmentRoutes(defaultAgencies);
   }
 
@@ -202,9 +214,16 @@ export class SystemAgenciesSeed {
    * Idempotent; never overwrites user edits. The default project keeps the canonical fixed IDs;
    * other projects get generated IDs and are matched by name.
    */
-  async seedForProject(projectId: string, isDefaultProject: boolean) {
-    const agencies = (await this.queryAgenciesUseCase.execute()).filter((agency) => agency.projectId === projectId);
-    const agents = await this.queryAgentsUseCase.execute();
+  async seedForProject(
+    projectId: string,
+    isDefaultProject: boolean,
+    projectAgencies?: Awaited<ReturnType<QueryAgenciesUseCase['execute']>>,
+    allAgents?: Awaited<ReturnType<QueryAgentsUseCase['execute']>>,
+  ) {
+    const agencies =
+      projectAgencies ??
+      (await this.queryAgenciesUseCase.execute()).filter((agency) => agency.projectId === projectId);
+    const agents = allAgents ?? (await this.queryAgentsUseCase.execute());
 
     for (const definition of SYSTEM_AGENCIES) {
       const agent = agents.find((candidate) => candidate.type === AgentType.SYSTEM && candidate.name === definition.agentName);

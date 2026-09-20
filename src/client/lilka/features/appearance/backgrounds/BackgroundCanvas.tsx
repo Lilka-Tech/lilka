@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { useConversationReadability, useReducedDecorativeMotion } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import type { AppearanceBackgroundActivity, AppearanceBackgroundDefinition } from '@/server/shared/schemas/appearance-schemas';
 import { useBackground } from './BackgroundContext';
+import { isReactBitsBackgroundEffect, ReactBitsBackground } from './ReactBitsBackground';
 
 export const BACKGROUND_RENDERERS = {
   none: 'css',
@@ -14,6 +15,15 @@ export const BACKGROUND_RENDERERS = {
   aurora: 'css',
   particles: 'canvas2d',
   orb: 'canvas2d',
+  'rb-aurora': 'react-bits',
+  'rb-soft-aurora': 'react-bits',
+  'rb-particles': 'react-bits',
+  'rb-plasma': 'react-bits',
+  'rb-grainient': 'react-bits',
+  'rb-light-rays': 'react-bits',
+  'rb-waves': 'react-bits',
+  'rb-threads': 'react-bits',
+  'rb-ripple-grid': 'react-bits',
 } as const;
 
 const layerStyle: CSSProperties = {
@@ -32,6 +42,9 @@ export function BackgroundCanvas({ definition, activity }: { definition?: Appear
   const resolved = definition ?? context.background.definition;
   const resolvedActivity = activity ?? context.activity;
   if (resolved.effect === 'none' || preference.motion === 'off') return null;
+  if (isReactBitsBackgroundEffect(resolved.effect)) {
+    return <ReactBitsBackground definition={resolved} reducedMotion={reducedMotion} />;
+  }
   if (BACKGROUND_RENDERERS[resolved.effect] === 'css') return <CssBackground definition={resolved} reducedMotion={reducedMotion} />;
   return <CanvasBackground definition={resolved} activity={resolvedActivity} reducedMotion={reducedMotion} />;
 }

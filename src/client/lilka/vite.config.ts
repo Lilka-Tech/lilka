@@ -1,6 +1,6 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 
 // Overridable so an isolated Lilka instance (e.g. website product-tour recordings)
@@ -8,8 +8,28 @@ import electron from 'vite-plugin-electron/simple';
 const lilkaServer = `http://127.0.0.1:${process.env.LILKA_SERVER_PORT ?? '3000'}`;
 const devServerPort = Number(process.env.LILKA_VITE_PORT ?? 5173);
 
-const config = defineConfig({
+const clientRoot = path.resolve(__dirname);
+const infraEnvDir = path.resolve(__dirname, '../../infrastructure/env');
+
+const config = defineConfig(({ mode }) => {
+  const clientEnv = loadEnv(mode, clientRoot, '');
+  const infraEnv = loadEnv(mode, infraEnvDir, '');
+  const googleClientId =
+    clientEnv.VITE_GOOGLE_CLIENT_ID ||
+    infraEnv.VITE_GOOGLE_CLIENT_ID ||
+    infraEnv.GOOGLE_CLIENT_ID ||
+    process.env.VITE_GOOGLE_CLIENT_ID ||
+    process.env.GOOGLE_CLIENT_ID ||
+    '';
+
+  return {
   root: 'src/client/lilka',
+  envDir: clientRoot,
+  define: googleClientId
+    ? {
+        'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(googleClientId),
+      }
+    : undefined,
   plugins: [
     react({}),
     process.env.ELECTRON === 'true' &&
@@ -154,6 +174,7 @@ const config = defineConfig({
       },
     },
   },
+};
 });
 
 export default config;

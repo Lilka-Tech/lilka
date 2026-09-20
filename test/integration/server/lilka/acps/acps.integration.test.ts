@@ -64,6 +64,8 @@ const mockDiscoveryResult = {
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 async function createAcpsTestApp() {

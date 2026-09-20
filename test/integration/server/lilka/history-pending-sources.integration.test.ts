@@ -18,8 +18,8 @@ it('selects bounded unhandled sources in SQL without cross-scope suppression', a
   }).initialize();
   try {
     const migration = new HistorySchemaMigrationSeed(db);
-    await migration.onApplicationBootstrap();
-    await migration.onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
+    await migration.runPostListenBootstrap();
     const plan = await db.query(
       `EXPLAIN QUERY PLAN SELECT id FROM curation_batch_entity
       WHERE json_extract(authority, '$.principalId') = ? AND json_extract(authority, '$.target.type') = ?

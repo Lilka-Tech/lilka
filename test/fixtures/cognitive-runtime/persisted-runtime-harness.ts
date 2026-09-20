@@ -55,6 +55,8 @@ import { applyCognitivePolicyToProjectBehaviors } from './project-runtime-behavi
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 export type PersistedScenario = {

@@ -21,6 +21,8 @@ import { AppearanceIconsModule } from './appearance-icons/appearance-icons.modul
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
+import { LilkaDeferredBootstrapLauncher } from './bootstrap/lilka-deferred-bootstrap.launcher';
+import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
 import { CognitiveRuntimeModule } from './cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
@@ -192,6 +194,12 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator, DatabaseReadinessService, SqliteQueryIsolationMiddleware],
+  providers: [
+    LilkaBootstrapOrchestrator,
+    LilkaDeferredBootstrapLauncher,
+    PostListenBootstrapRunner,
+    DatabaseReadinessService,
+    SqliteQueryIsolationMiddleware,
+  ],
 })
 export class AppModule {}

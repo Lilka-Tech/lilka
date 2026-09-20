@@ -202,18 +202,21 @@ export const consoleCatalogGridStyle: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
   gap: 12,
+  alignItems: 'stretch',
 };
 
 export const consoleCatalogCardStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 10,
-  padding: 14,
+  gap: 8,
+  padding: '14px 16px',
   borderRadius: 10,
   border: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  minHeight: 160,
+  background: 'var(--lk-panel)',
   minWidth: 0,
+  height: '100%',
+  flex: 1,
+  boxSizing: 'border-box',
   textAlign: 'left',
   fontFamily: 'var(--lk-ff)',
   color: 'var(--lk-fg)',
@@ -222,7 +225,11 @@ export const consoleCatalogCardStyle: CSSProperties = {
 export const consoleCatalogCardInteractiveStyle: CSSProperties = {
   ...consoleCatalogCardStyle,
   cursor: 'pointer',
-  transition: 'border-color 0.12s, box-shadow 0.12s',
+  appearance: 'none',
+  WebkitAppearance: 'none',
+  margin: 0,
+  width: '100%',
+  transition: 'border-color 0.12s, box-shadow 0.12s, background 0.12s',
 };
 
 export const consoleCatalogCardHeaderStyle: CSSProperties = {
@@ -232,26 +239,68 @@ export const consoleCatalogCardHeaderStyle: CSSProperties = {
   minWidth: 0,
 };
 
+export const consoleCatalogCardTitleRowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 8,
+  minWidth: 0,
+};
+
 export const consoleCatalogCardTitleStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
   fontSize: 14,
   fontWeight: 600,
+  lineHeight: 1.35,
   color: 'var(--lk-fg)',
-  overflowWrap: 'anywhere',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+
+export const consoleCatalogTypeBadgeStyle: CSSProperties = {
+  flexShrink: 0,
+  display: 'inline-flex',
+  alignItems: 'center',
+  height: 20,
+  padding: '0 8px',
+  borderRadius: 999,
+  fontSize: 10,
+  fontWeight: 600,
+  lineHeight: 1,
+  background: 'var(--lk-bg-2)',
+  border: '1px solid var(--lk-border)',
+  color: 'var(--lk-fg-3)',
+  whiteSpace: 'nowrap',
+};
+
+export const consoleCatalogHighlightBadgeStyle: CSSProperties = {
+  ...consoleCatalogTypeBadgeStyle,
+  borderColor: 'var(--lk-accent)',
+  color: 'var(--lk-accent)',
+  background: 'var(--lk-bg-2)',
 };
 
 export const consoleCatalogCardDescStyle: CSSProperties = {
   fontSize: 12,
-  lineHeight: 1.45,
+  lineHeight: 1.5,
   color: 'var(--lk-fg-3)',
-  flex: 1,
+  margin: 0,
+  display: '-webkit-box',
+  WebkitLineClamp: 3,
+  WebkitBoxOrient: 'vertical',
+  overflow: 'hidden',
   overflowWrap: 'anywhere',
 };
 
 export const consoleCatalogCardMetaStyle: CSSProperties = {
   fontSize: 11,
+  lineHeight: 1.35,
   color: 'var(--lk-fg-3)',
-  marginTop: 2,
-  overflowWrap: 'anywhere',
+  marginTop: 4,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 };
 
 export const consoleCatalogCardFooterStyle: CSSProperties = {

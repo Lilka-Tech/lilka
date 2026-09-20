@@ -16,6 +16,7 @@ import {
   modelMetadataStatus,
   providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
+import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -250,7 +251,6 @@ export function ModelsTab() {
         </Button>
       </div>
 
-      {models.isLoading || providers.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.models.and.providers.15aaf8')}</InlineStatus> : null}
       {hasModelQueryError ? (
         <InlineStatus tone="error" compact>
           {uiText('console.could.not.load.models.or.providers.refresh.the.console.5d3eb7')}
@@ -269,6 +269,8 @@ export function ModelsTab() {
 
       <ConsoleCatalogGrid
         sections={modelSections}
+        isLoading={models.isLoading || providers.isLoading}
+        loadingSkeletonCount={10}
         emptyTitle={uiText('console.no.configured.models.bfb8d7')}
         emptyDescription={uiText('console.configure.a.provider.and.sync.available.models.or.add.c62baf')}
         searchPlaceholder={uiText('console.search.models.6297a8')}
@@ -283,7 +285,13 @@ export function ModelsTab() {
           </div>
           <label style={{ ...fieldLabelStyle, gridColumn: '1 / -1' }}>
             <span style={fieldLabelTextStyle}>{uiText('console.model.name.077fcb')}</span>
-            <input value={editName} onChange={(event) => setEditName(event.target.value)} aria-required="true" aria-invalid={Boolean(editError)} />
+            <input
+              className={INPUT_CLASS}
+              value={editName}
+              onChange={(event) => setEditName(event.target.value)}
+              aria-required="true"
+              aria-invalid={Boolean(editError)}
+            />
             <span style={fieldLabelTextStyle}>{uiText('console.name.sent.to.the.provider.on.future.runs.id.511995')}</span>
           </label>
           {selectedPricingModel.provider?.billingMode === 'metered' ? (
@@ -300,6 +308,7 @@ export function ModelsTab() {
                 <label key={field} style={fieldLabelStyle}>
                   <span style={fieldLabelTextStyle}>{label}</span>
                   <input
+                    className={INPUT_CLASS}
                     type="number"
                     min="0"
                     step="any"

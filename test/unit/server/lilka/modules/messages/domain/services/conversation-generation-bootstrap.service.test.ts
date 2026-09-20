@@ -19,7 +19,7 @@ describe('ConversationGenerationBootstrapService', () => {
     };
 
     const service = new ConversationGenerationBootstrapService(createPinoLoggerMock() as any, repo as any);
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
 
     expect(updates).toHaveLength(2);
     expect(updates.every((item) => item.data.status === 'error')).toBe(true);
@@ -37,7 +37,7 @@ describe('ConversationGenerationBootstrapService', () => {
     };
     const repo = { findByStatuses: async () => [], update: async () => null };
 
-    await new ConversationGenerationBootstrapService(createPinoLoggerMock() as any, repo as any, dataSource as any).onApplicationBootstrap();
+    await new ConversationGenerationBootstrapService(createPinoLoggerMock() as any, repo as any, dataSource as any).runPostListenBootstrap();
 
     expect(queries.some((query) => query.includes('ADD COLUMN "errorCode"'))).toBe(true);
     expect(queries.some((query) => query.includes('ADD COLUMN "canResend"'))).toBe(true);

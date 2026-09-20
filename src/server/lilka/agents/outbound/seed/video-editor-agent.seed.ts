@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -13,7 +13,7 @@ export const VIDEO_EDITOR_AGENT_DESCRIPTION =
   'Unified editorial agent for automated video production: understands raw material, decides cuts/visuals/audio in structured artifacts, compiles VideoIR, and reviews rendered output.';
 
 @Injectable()
-export class VideoEditorAgentSeed implements OnApplicationBootstrap {
+export class VideoEditorAgentSeed  {
   constructor(
     @InjectPinoLogger(VideoEditorAgentSeed.name)
     private readonly logger: PinoLogger,
@@ -22,7 +22,7 @@ export class VideoEditorAgentSeed implements OnApplicationBootstrap {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runPostListenBootstrap() {
     const agents = await this.queryAgentsUseCase.execute();
     const existing = agents.find((agent) => agent.name === VIDEO_EDITOR_AGENT_NAME);
     const bootstrapModelId = resolveUniqueConfiguredModelId(agents);

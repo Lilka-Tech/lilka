@@ -12,6 +12,7 @@ import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/proje
 import { WorkspaceChangesBar } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
+import { isWorkSidebarRail } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
@@ -28,6 +29,8 @@ interface ElectronTitlebarProps {
   workArchived?: boolean;
   /** Toggle the archived work view. */
   onToggleArchived?: () => void;
+  /** Left work sidebar is in minified rail mode — archived pin is unavailable. */
+  workLeftSidebarRail?: boolean;
   /** Branch/workspace selector rendered next to the Home action (always visible). */
   branchSelector?: ReactNode;
 }
@@ -74,6 +77,7 @@ export function ElectronTitlebar({
   leftPanel = 'none',
   workArchived = false,
   onToggleArchived,
+  workLeftSidebarRail = false,
   branchSelector,
 }: ElectronTitlebarProps) {
   const { workLeftSidebarHidden, toggleWorkLeftSidebarHidden, codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
@@ -115,14 +119,23 @@ export function ElectronTitlebar({
 
       {/* Archived pin: small icon docked left, just inside the open sidebar. */}
       {leftPanel === 'work' && !workLeftSidebarHidden && onToggleArchived ? (
-        <Tooltip label={workArchived ? uiText('components.conversations.86d0e6') : uiText('components.archived.40f199')}>
+        <Tooltip
+          label={
+            workLeftSidebarRail
+              ? uiText('components.expand.sidebar.9d8b65')
+              : workArchived
+                ? uiText('components.conversations.86d0e6')
+                : uiText('components.archived.40f199')
+          }
+        >
           <button
             type="button"
             className="lk-work-archived-pin"
             aria-label={uiText('components.archived.40f199')}
             aria-pressed={workArchived}
+            disabled={workLeftSidebarRail}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={onToggleArchived}
+            onClick={workLeftSidebarRail ? undefined : onToggleArchived}
           >
             <Icon name="Archive" size="sm" style={{ width: 15, height: 15 }} />
           </button>
@@ -195,7 +208,8 @@ function TitlebarBranchSelector({ projectId }: { projectId: string }) {
 }
 
 export function ElectronTitlebarContainer() {
-  const { setMode } = useAppMode();
+  const { mode, setMode } = useAppMode();
+  const { sidebarWidths, workLeftSidebarHidden } = useWorkspaceChrome();
   const location = useLocation();
   const navigate = useNavigate();
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
@@ -228,6 +242,12 @@ export function ElectronTitlebarContainer() {
     const { workView } = projectWorkspaceContextFromPath(location.pathname, location.search);
     return workView === 'archived';
   }, [leftPanel, location.pathname, location.search]);
+
+  const workLeftSidebarRail = useMemo(() => {
+    if (workLeftSidebarHidden) return false;
+    const width = sidebarWidths[mode] ?? 288;
+    return isWorkSidebarRail(width);
+  }, [mode, sidebarWidths, workLeftSidebarHidden]);
 
   const onToggleArchived = useCallback(() => {
     const params = new URLSearchParams(location.search);
@@ -267,6 +287,7 @@ export function ElectronTitlebarContainer() {
       leftPanel={leftPanel}
       workArchived={workArchived}
       onToggleArchived={onToggleArchived}
+      workLeftSidebarRail={workLeftSidebarRail}
       branchSelector={activeProjectId && leftPanel === 'work' ? <TitlebarBranchSelector projectId={activeProjectId} /> : null}
     />
   );

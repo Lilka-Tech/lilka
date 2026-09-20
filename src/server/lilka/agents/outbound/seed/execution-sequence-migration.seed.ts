@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -15,14 +15,14 @@ import { AgentEntity } from '../../domain/entities/agent.entity';
  * that have at least one legacy backend configured.
  */
 @Injectable()
-export class ExecutionSequenceMigrationSeed implements OnApplicationBootstrap {
+export class ExecutionSequenceMigrationSeed  {
   constructor(
     @InjectPinoLogger(ExecutionSequenceMigrationSeed.name)
     private readonly logger: PinoLogger,
     private readonly dataSource: DataSource,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runPostListenBootstrap() {
     const repository = this.dataSource.getRepository(AgentEntity);
     const agents = await repository.find({
       relations: ['model', 'acpProvider'],

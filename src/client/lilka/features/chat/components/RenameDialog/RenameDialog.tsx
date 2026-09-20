@@ -2,6 +2,7 @@ import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboard
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RenameDialogProps {
@@ -44,17 +45,6 @@ const dialogStyle: CSSProperties = {
   gap: 12,
   position: 'relative',
   zIndex: 1,
-};
-
-const inputStyle: CSSProperties = {
-  padding: '10px 12px',
-  minHeight: 44,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  fontSize: 13,
-  overflowWrap: 'anywhere',
 };
 
 const dialogButtonStyle: CSSProperties = {
@@ -198,13 +188,14 @@ export function RenameDialog({
         </div>
         <input
           ref={inputRef}
+          className={INPUT_CLASS}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           disabled={isPending}
           aria-label={inputLabel}
           aria-describedby={errorMessage ? 'rename-dialog-error' : 'rename-dialog-help'}
           aria-invalid={errorMessage ? true : undefined}
-          style={inputStyle}
+          style={{ width: '100%', fontSize: 13, minHeight: 44, height: 44, overflowWrap: 'anywhere' }}
           maxLength={200}
         />
         {errorMessage && (

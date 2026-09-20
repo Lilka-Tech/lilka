@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -29,7 +29,7 @@ const DEFINITIONS = [
 ] as const;
 
 @Injectable()
-export class MemoryManagerAgentSeed implements OnApplicationBootstrap {
+export class MemoryManagerAgentSeed {
   constructor(
     @InjectPinoLogger(MemoryManagerAgentSeed.name) private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
@@ -38,7 +38,7 @@ export class MemoryManagerAgentSeed implements OnApplicationBootstrap {
     @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runBootstrap() {
     const agents = await this.queryAgentsUseCase.execute();
     const bootstrapModelId = resolveUniqueConfiguredModelId(agents);
     for (const definition of DEFINITIONS) {

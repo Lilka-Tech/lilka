@@ -150,6 +150,8 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   @Injectable()
   class NoOpSeed {
     async onApplicationBootstrap() {}
+    async runBootstrap() {}
+    async runPostListenBootstrap() {}
   }
 
   const allModules = [

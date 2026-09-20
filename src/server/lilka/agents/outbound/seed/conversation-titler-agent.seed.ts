@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { CONVERSATION_TITLE_PROMPT } from '@/server/shared/types/system-behavior';
@@ -10,14 +10,14 @@ import { resolveUniqueConfiguredModelId } from './memory-manager-agent.seed';
 export const CONVERSATION_TITLER_AGENT_NAME = 'Conversation Titler';
 
 @Injectable()
-export class ConversationTitlerAgentSeed implements OnApplicationBootstrap {
+export class ConversationTitlerAgentSeed {
   constructor(
     private readonly queryAgents: QueryAgentsUseCase,
     private readonly createAgent: CreateAgentUseCase,
     private readonly updateAgent: UpdateAgentUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runBootstrap() {
     const agents = await this.queryAgents.execute();
     const existing = agents.find((agent) => agent.name === CONVERSATION_TITLER_AGENT_NAME);
     if (existing) {

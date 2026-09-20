@@ -13,8 +13,8 @@ describe('ImprovementProposalSourceMigrationSeed', () => {
       await dataSource.query('CREATE TABLE improvement_proposal_entity (id varchar PRIMARY KEY NOT NULL, title varchar NOT NULL)');
       const seed = new ImprovementProposalSourceMigrationSeed(dataSource, createPinoLoggerMock() as never);
 
-      await seed.onApplicationBootstrap();
-      await seed.onApplicationBootstrap();
+      await seed.runPostListenBootstrap();
+      await seed.runPostListenBootstrap();
 
       const columns = (await dataSource.query('PRAGMA table_info("improvement_proposal_entity")')) as Array<{ name: string }>;
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;

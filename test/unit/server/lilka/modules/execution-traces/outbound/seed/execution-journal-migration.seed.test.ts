@@ -24,8 +24,8 @@ describe('ExecutionJournalMigrationSeed', () => {
       // must execute after the migration releases its slot, not deadlock inside it.
       const journal = { recoverOpenLifecycles: async () => serializeDataSourceWrite(dataSource, async () => 0) };
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, journal as never);
-      await migration.onApplicationBootstrap();
-      await migration.onApplicationBootstrap();
+      await migration.runPostListenBootstrap();
+      await migration.runPostListenBootstrap();
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;
       const trace = (await dataSource.query("SELECT * FROM execution_trace_entity WHERE id='e1'")) as Array<Record<string, unknown>>;
       expect(markers).toHaveLength(7);
@@ -59,8 +59,8 @@ describe('ExecutionJournalMigrationSeed', () => {
       await dataSource.query('CREATE TABLE conversation_generation_run_entity (id varchar PRIMARY KEY, status varchar)');
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
 
-      await migration.onApplicationBootstrap();
-      await migration.onApplicationBootstrap();
+      await migration.runPostListenBootstrap();
+      await migration.runPostListenBootstrap();
 
       const modelCallColumns = (await dataSource.query('PRAGMA table_info(execution_model_call_entity)')) as Array<{ name: string }>;
       expect(modelCallColumns.map((column) => column.name)).toContain('lastResponsePartAt');
@@ -99,7 +99,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       ]);
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
 
-      await migration.onApplicationBootstrap();
+      await migration.runPostListenBootstrap();
 
       const eventColumns = (await dataSource.query('PRAGMA table_info(trace_event_entity)')) as Array<{ name: string }>;
       expect(eventColumns.map((column) => column.name)).toEqual(
@@ -133,7 +133,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       );
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
 
-      await migration.onApplicationBootstrap();
+      await migration.runPostListenBootstrap();
 
       const snapshotColumns = (await dataSource.query('PRAGMA table_info(context_snapshot_entity)')) as Array<{ name: string }>;
       expect(snapshotColumns.map((column) => column.name)).toEqual(
@@ -165,7 +165,7 @@ describe('ExecutionJournalMigrationSeed', () => {
       );
       const migration = new ExecutionJournalMigrationSeed(dataSource, createPinoLoggerMock() as never, { recoverOpenLifecycles: async () => 0 } as never);
 
-      await expect(migration.onApplicationBootstrap()).rejects.toThrow('injected migration failure');
+      await expect(migration.runPostListenBootstrap()).rejects.toThrow('injected migration failure');
       const columns = (await dataSource.query('PRAGMA table_info(message_entity)')) as Array<{ name: string }>;
       expect(columns.map((column) => column.name)).not.toContain('persistedAt');
       expect((await dataSource.query("SELECT body FROM message_entity WHERE id='m1'")) as Array<{ body: string }>).toEqual([{ body: 'legacy-content' }]);

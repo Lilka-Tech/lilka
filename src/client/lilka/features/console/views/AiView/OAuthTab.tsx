@@ -92,15 +92,16 @@ export function OAuthTab() {
     };
   });
 
-  if (providers.isLoading || connections.isLoading) return <InlineStatus compact>{uiText('console.loading.oauth.connections.d6ddf7')}</InlineStatus>;
-  if (providers.isError || connections.isError) {
+  const isLoading = providers.isLoading || connections.isLoading;
+
+  if (!isLoading && (providers.isError || connections.isError)) {
     return (
       <InlineStatus tone="error">
         {uiText('console.could.not.load.oauth.connections.8bd210')} {providers.error?.message ?? connections.error?.message}
       </InlineStatus>
     );
   }
-  if (!providers.data?.length) {
+  if (!isLoading && !providers.data?.length) {
     return (
       <EmptyState
         icon="Lock"
@@ -122,6 +123,8 @@ export function OAuthTab() {
 
       <ConsoleCatalogGrid
         items={gridItems}
+        isLoading={isLoading}
+        loadingSkeletonCount={4}
         searchPlaceholder={uiText('console.search.oauth.providers.5fd047')}
         ariaLabel={uiText('components.oauth.providers.e38ffb')}
       />

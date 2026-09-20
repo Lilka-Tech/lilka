@@ -14,6 +14,7 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { consoleCatalogHighlightBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type AcpCatalogAgent } from './AcpCatalogGrid';
@@ -83,7 +84,7 @@ function toRegistryGridItem(agent: AcpCatalogAgent, installingId: string | null,
         {agent.icon ? <img src={agent.icon} alt="" /> : <Icon name="Model" size="sm" />}
       </div>
     ),
-    badges: agent.featured ? <Chip tone="run">{uiText('components.highlight.c8ddc1')}</Chip> : null,
+    badges: agent.featured ? <span style={consoleCatalogHighlightBadgeStyle}>{uiText('components.highlight.c8ddc1')}</span> : null,
     footer: (
       <Button
         variant="primary"

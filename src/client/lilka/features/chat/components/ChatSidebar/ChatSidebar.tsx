@@ -56,6 +56,9 @@ const sectionHeaderStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   fontWeight: 600,
   padding: '8px 8px 6px',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
 };
 
 const sidebarControlStyle: CSSProperties = {
@@ -369,7 +372,21 @@ function ConversationRow({
   );
 }
 
-export function ChatSidebar({
+export function ChatSidebar(props: ChatSidebarProps) {
+  return (
+    <WorkspaceSidebar
+      title="Chat"
+      ariaLabel={uiText('components.conversation.list.69f77b')}
+      minWidth={SIDEBAR_RAIL_MIN_WIDTH}
+      maxWidth={WORK_SIDEBAR_MAX_WIDTH}
+      hideHeader
+    >
+      <ChatSidebarPanel {...props} />
+    </WorkspaceSidebar>
+  );
+}
+
+function ChatSidebarPanel({
   conversations,
   generatingConversationIds = new Set(),
   unreadConversationIds = new Set(),
@@ -401,15 +418,9 @@ export function ChatSidebar({
   );
 
   return (
-    <WorkspaceSidebar
-      title="Chat"
-      ariaLabel={uiText('components.conversation.list.69f77b')}
-      minWidth={SIDEBAR_RAIL_MIN_WIDTH}
-      maxWidth={WORK_SIDEBAR_MAX_WIDTH}
-      hideHeader
-    >
+    <>
       {header ? <div style={{ flexShrink: 0 }}>{header}</div> : null}
-      <div style={rail ? railListStyle : listStyle} aria-live="polite">
+      <div className="lk-chat-sidebar-list" style={rail ? railListStyle : listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>
             {!rail && (
@@ -466,7 +477,7 @@ export function ChatSidebar({
         )}
       </div>
 
-      <div style={rail ? railFooterStyle : footerStyle}>
+      <div className="lk-chat-sidebar-footer" data-rail={rail ? 'true' : undefined} style={rail ? railFooterStyle : footerStyle}>
         {!rail && (
           <div style={{ position: 'relative' }}>
             <Icon
@@ -506,7 +517,7 @@ export function ChatSidebar({
           />
         )}
       </div>
-    </WorkspaceSidebar>
+    </>
   );
 }
 
@@ -584,7 +595,16 @@ export function NewConversationButton({
     <fieldset
       ref={anchorRef}
       aria-label={t('chat.createChat')}
-      style={{ position: 'relative', minWidth: 0, margin: 0, padding: 0, border: 0 }}
+      style={{
+        position: 'relative',
+        minWidth: 0,
+        margin: 0,
+        padding: 0,
+        border: 0,
+        width: rail ? '100%' : undefined,
+        display: rail ? 'flex' : undefined,
+        justifyContent: rail ? 'center' : undefined,
+      }}
       onBlurCapture={(event) => {
         const nextTarget = event.relatedTarget as Node | null;
         if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);

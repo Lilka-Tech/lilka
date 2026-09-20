@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceThemeEntity } from '../../domain/entities/appearance-theme.entity';
 import { AppearanceThemeRepository } from '../../domain/repositories/appearance-theme.repository';
@@ -13,7 +13,7 @@ type SeededThemeData = {
 };
 
 @Injectable()
-export class AppearanceThemeSeed implements OnApplicationBootstrap {
+export class AppearanceThemeSeed  {
   constructor(
     private readonly themeRepository: AppearanceThemeRepository,
     private readonly defaultThemeData: DefaultAppearanceThemeData,
@@ -22,7 +22,7 @@ export class AppearanceThemeSeed implements OnApplicationBootstrap {
     private readonly mediumLightThemeData: LilkaMediumLightAppearanceThemeData,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.migrateLegacyLilkaDarkTheme();
     const defaultTheme = await this.upsertTheme(this.defaultThemeData);
     await this.upsertTheme(this.solarizedThemeData);

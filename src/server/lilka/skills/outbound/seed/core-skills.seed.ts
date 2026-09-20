@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
@@ -291,7 +291,7 @@ export const CORE_SKILL_DEFINITIONS: CoreSkillDefinition[] = [
 ];
 
 @Injectable()
-export class CoreSkillsSeed implements OnApplicationBootstrap {
+export class CoreSkillsSeed {
   constructor(
     @InjectPinoLogger(CoreSkillsSeed.name)
     private readonly logger: PinoLogger,
@@ -302,7 +302,7 @@ export class CoreSkillsSeed implements OnApplicationBootstrap {
     private readonly querySkillByNameUseCase: QuerySkillByNameUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runBootstrap() {
     for (const definition of CORE_SKILL_DEFINITIONS) {
       await this.upsertCoreSkill(definition);
     }

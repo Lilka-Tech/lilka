@@ -4,7 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS, inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
@@ -263,7 +263,6 @@ export function ProvidersTab() {
       />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {providers.isLoading ? <InlineStatus compact>{uiText('console.loading.configured.providers.805232')}</InlineStatus> : null}
         {providers.isError ? (
           <EmptyState
             icon="Flag"
@@ -274,23 +273,18 @@ export function ProvidersTab() {
             role="alert"
           />
         ) : null}
-        {!providers.isLoading && !providers.isError && providerList.length === 0 ? (
-          <EmptyState
-            icon="Tool"
-            title={uiText('console.no.configured.providers.adfe54')}
-            description={uiText('console.wait.for.built.in.providers.to.appear.when.the.ede987')}
-            density="inline"
-          />
-        ) : null}
-
         {update.isPending ? <InlineStatus compact>{uiText('console.saving.provider.changes.67aa1e')}</InlineStatus> : null}
         {update.isError ? <InlineStatus tone="error">{update.error?.message ?? uiText('console.could.not.save.the.provider.3779ec')}</InlineStatus> : null}
         {remove.isPending ? <InlineStatus compact>{uiText('components.removing.custom.provider.439180')}</InlineStatus> : null}
         {remove.isError ? <InlineStatus tone="error">{remove.error?.message ?? uiText('console.could.not.remove.the.provider.645f9c')}</InlineStatus> : null}
 
-        {!providers.isLoading && !providers.isError && providerList.length > 0 ? (
+        {!providers.isError ? (
           <ConsoleCatalogGrid
             items={providerGridItems}
+            isLoading={providers.isLoading}
+            loadingSkeletonCount={6}
+            emptyTitle={uiText('console.no.configured.providers.adfe54')}
+            emptyDescription={uiText('console.wait.for.built.in.providers.to.appear.when.the.ede987')}
             searchPlaceholder={uiText('console.search.providers.55fb7c')}
             ariaLabel={uiText('components.configured.providers.51f717')}
           />
@@ -489,22 +483,24 @@ function ProviderForm({
           hint={nameReadOnly ? uiText('console.the.name.identifies.this.system.integration.and.cannot.be.ad8148') : undefined}
         >
           <input
+            className={INPUT_CLASS}
             aria-label={uiText('console.provider.name.c734ce')}
             placeholder={uiText('components.my.api.17d6db')}
             readOnly={nameReadOnly}
             aria-required="true"
             value={draft.name}
             onChange={(e) => setField('name', e.target.value)}
-            style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+            style={{ width: '100%', minWidth: 0 }}
           />
         </Field>
         <Field label="Base URL">
           <input
+            className={INPUT_CLASS}
             aria-label={uiText('components.provider.base.url.00da8b')}
             placeholder="https://host/v1"
             value={draft.baseUrl}
             onChange={(e) => setField('baseUrl', e.target.value)}
-            style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+            style={{ width: '100%', minWidth: 0 }}
           />
         </Field>
         <Field label={uiText('console.token.based.billing.052836')}>
@@ -523,12 +519,13 @@ function ProviderForm({
       </div>
       <Field label={uiText('console.default.api.key.438fd6')} hint={uiText('components.optional.use.when.the.provider.accepts.authorization.bearer.c91e95')}>
         <input
+          className={INPUT_CLASS}
           type="password"
           aria-label={uiText('console.default.api.key.438fd6')}
           placeholder={uiText('components.paste.the.key.or.leave.blank.ec436a')}
           value={draft.apiKey}
           onChange={(e) => setField('apiKey', e.target.value)}
-          style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+          style={{ width: '100%', minWidth: 0 }}
         />
       </Field>
 
@@ -573,24 +570,27 @@ function ProviderForm({
             </Field>
             <Field label={uiText('console.field.name.7a6dd3')}>
               <input
+                className={INPUT_CLASS}
                 aria-label={uiText('console.authentication.field.name.dc0ce4')}
                 placeholder="Authorization"
                 value={field.name}
                 onChange={(e) => updateAuthField(index, { name: e.target.value })}
-                style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+                style={{ width: '100%', minWidth: 0 }}
               />
             </Field>
             <Field label={uiText('components.prefix.5be254')}>
               <input
+                className={INPUT_CLASS}
                 aria-label={uiText('console.authentication.field.prefix.c8b048')}
                 placeholder="Bearer "
                 value={field.prefix}
                 onChange={(e) => updateAuthField(index, { prefix: e.target.value })}
-                style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+                style={{ width: '100%', minWidth: 0 }}
               />
             </Field>
             <Field label={uiText('components.secret.value.d37ff1')}>
               <input
+                className={INPUT_CLASS}
                 type="password"
                 aria-label={uiText('console.authentication.field.secret.value.4877f8')}
                 placeholder={
@@ -598,7 +598,7 @@ function ProviderForm({
                 }
                 value={field.value}
                 onChange={(e) => updateAuthField(index, { value: e.target.value })}
-                style={{ ...inputStyle, width: '100%', minWidth: 0 }}
+                style={{ width: '100%', minWidth: 0 }}
               />
             </Field>
             <Button

@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Stagger } from '@/client/lilka/components/motion';
+import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import {
@@ -13,6 +14,7 @@ import {
   consoleCatalogCardInteractiveStyle,
   consoleCatalogCardMetaStyle,
   consoleCatalogCardStyle,
+  consoleCatalogCardTitleRowStyle,
   consoleCatalogCardTitleStyle,
   consoleCatalogGridStyle,
   consoleCatalogSectionTitleStyle,
@@ -51,6 +53,10 @@ export type ConsoleCatalogGridProps = {
   onItemClick?: (id: string) => void;
   selectedId?: string | null;
   ariaLabel?: string;
+  /** Skeleton card count while `isLoading` is true. */
+  loadingSkeletonCount?: number;
+  /** Staggered entry animation per card (off by default — poor fit for bulk-loaded catalogs). */
+  staggerEntries?: boolean;
 };
 
 function itemMatchesSearch(item: ConsoleCatalogGridItem, term: string): boolean {
@@ -65,7 +71,26 @@ function filterItems(items: ConsoleCatalogGridItem[], term: string): ConsoleCata
 
 function renderIcon(item: ConsoleCatalogGridItem) {
   if (item.iconNode) return item.iconNode;
-  if (item.icon) return <Icon name={item.icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />;
+  if (item.icon) {
+    return (
+      <span
+        style={{
+          flexShrink: 0,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 28,
+          height: 28,
+          borderRadius: 8,
+          background: 'var(--lk-bg-2)',
+          border: '1px solid var(--lk-border)',
+          color: 'var(--lk-accent)',
+        }}
+      >
+        <Icon name={item.icon} size="sm" />
+      </span>
+    );
+  }
   return null;
 }
 
@@ -85,6 +110,7 @@ function CatalogCard({
         ...consoleCatalogCardInteractiveStyle,
         border: selected ? '1px solid var(--lk-accent)' : consoleCatalogCardInteractiveStyle.border,
         boxShadow: selected ? 'var(--lk-sh-1)' : undefined,
+        background: selected ? 'var(--lk-bg-2)' : consoleCatalogCardInteractiveStyle.background,
       }
     : consoleCatalogCardStyle;
 
@@ -93,14 +119,16 @@ function CatalogCard({
       <div style={consoleCatalogCardHeaderStyle}>
         {renderIcon(item)}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={consoleCatalogCardTitleStyle}>{item.name}</div>
-            {item.badges}
+          <div style={consoleCatalogCardTitleRowStyle}>
+            <div style={consoleCatalogCardTitleStyle} title={item.name}>
+              {item.name}
+            </div>
+            {item.badges ? <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>{item.badges}</div> : null}
           </div>
           {item.meta ? <div style={consoleCatalogCardMetaStyle}>{item.meta}</div> : null}
         </div>
       </div>
-      {item.description ? <p style={{ ...consoleCatalogCardDescStyle, margin: 0 }}>{item.description}</p> : null}
+      {item.description ? <p style={consoleCatalogCardDescStyle}>{item.description}</p> : null}
       {item.footer ? <div style={{ ...consoleCatalogCardFooterStyle, justifyContent: 'flex-end' }}>{item.footer}</div> : null}
     </>
   );
@@ -134,6 +162,8 @@ export function ConsoleCatalogGrid({
   onItemClick,
   selectedId = null,
   ariaLabel = uiText('console.catalog.d92b81'),
+  loadingSkeletonCount = 8,
+  staggerEntries = false,
 }: ConsoleCatalogGridProps) {
   const [localSearch, setLocalSearch] = useState('');
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
@@ -159,6 +189,17 @@ export function ConsoleCatalogGrid({
   }, [items, sections, term]);
 
   const totalCount = filteredSections.reduce((count, section) => count + section.items.length, 0);
+  const staggerChildStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 };
+
+  const renderSectionItems = (sectionItems: ConsoleCatalogGridItem[]) => {
+    const cards = sectionItems.map((item) => (
+      <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
+    ));
+    if (staggerEntries) {
+      return <Stagger childStyle={staggerChildStyle}>{cards}</Stagger>;
+    }
+    return cards;
+  };
 
   return (
     <div role="region" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label={ariaLabel}>
@@ -170,7 +211,8 @@ export function ConsoleCatalogGrid({
             placeholder={searchPlaceholder}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            style={{ ...inputStyle, paddingLeft: 28, width: '100%' }}
+            disabled={isLoading}
+            style={{ ...inputStyle, paddingLeft: 28, width: '100%', opacity: isLoading ? 0.6 : 1 }}
           />
         </div>
         {toolbar}
@@ -181,7 +223,14 @@ export function ConsoleCatalogGrid({
           {errorMessage}
         </InlineStatus>
       ) : null}
-      {isLoading ? <InlineStatus compact>{uiText('components.loading.9e0a40')}</InlineStatus> : null}
+
+      {isLoading ? (
+        <ConsoleCatalogGridSkeleton
+          count={loadingSkeletonCount}
+          showSearch={false}
+          aria-label={ariaLabel ? `${ariaLabel} — ${uiText('components.loading.9e0a40')}` : uiText('components.loading.9e0a40')}
+        />
+      ) : null}
 
       {!isLoading &&
         filteredSections.map((section) => {
@@ -225,11 +274,7 @@ export function ConsoleCatalogGrid({
               ) : null}
               {collapsed ? null : (
                 <div id={panelId} style={consoleCatalogGridStyle}>
-                  <Stagger>
-                    {section.items.map((item) => (
-                      <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
-                    ))}
-                  </Stagger>
+                  {renderSectionItems(section.items)}
                 </div>
               )}
             </section>

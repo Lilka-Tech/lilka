@@ -1,5 +1,5 @@
 import { copyFile } from 'node:fs/promises';
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -21,13 +21,13 @@ type LegacyStep = {
 };
 
 @Injectable()
-export class AgencyGraphMigrationSeed implements OnApplicationBootstrap {
+export class AgencyGraphMigrationSeed  {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(AgencyGraphMigrationSeed.name) private readonly logger: PinoLogger,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.dataSource.query(
       'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
     );

@@ -197,7 +197,7 @@ export function ProjectWorkPage() {
           />
         )}
       </div>
-      <SidebarSlide hidden={!rightPanelVisible} side="right">
+      <SidebarSlide hidden={!rightPanelVisible} side="right" fluidWidth>
         {changesVisible ? (
           <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={!isHomeProject} />
         ) : filesVisible ? (

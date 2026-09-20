@@ -13,8 +13,8 @@ describe('TaskCommentTypeRemovalMigrationSeed', () => {
       await dataSource.query('CREATE INDEX "IDX_task_comment_type" ON task_comment_entity ("type")');
       const seed = new TaskCommentTypeRemovalMigrationSeed(dataSource);
 
-      await seed.onApplicationBootstrap();
-      await seed.onApplicationBootstrap();
+      await seed.runPostListenBootstrap();
+      await seed.runPostListenBootstrap();
 
       const columns = (await dataSource.query('PRAGMA table_info("task_comment_entity")')) as Array<{ name: string }>;
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;

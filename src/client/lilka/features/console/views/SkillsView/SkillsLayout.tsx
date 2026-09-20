@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
@@ -12,6 +11,7 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { SkillResponse } from '@/server/lilka/skills/inbound/dtos/skill.dto';
@@ -26,7 +26,7 @@ function toGridItem(skill: SkillResponse): ConsoleCatalogGridItem {
     meta: effectiveSkillGroup(skill).name,
     icon: 'Sparkles',
     searchableText: `${skill.name} ${skill.description ?? ''} ${effectiveSkillGroup(skill).name}`,
-    badges: <Chip>{effectiveSkillGroup(skill).name}</Chip>,
+    badges: <span style={consoleCatalogTypeBadgeStyle}>{effectiveSkillGroup(skill).name}</span>,
   };
 }
 

@@ -37,8 +37,8 @@ describe('AgencyGraphMigrationSeed', () => {
       );
     }
     const seed = new AgencyGraphMigrationSeed(dataSource, { warn: () => undefined } as never);
-    await seed.onApplicationBootstrap();
-    await seed.onApplicationBootstrap();
+    await seed.runPostListenBootstrap();
+    await seed.runPostListenBootstrap();
 
     expect((await dataSource.query('SELECT entryStepId FROM agency_entity'))[0].entryStepId).toBe('executor');
     expect((await dataSource.query('PRAGMA table_info("step_entity")')).some((column: { name: string }) => column.name === 'order')).toBe(false);
@@ -57,7 +57,7 @@ describe('AgencyGraphMigrationSeed', () => {
       );
     }
     const warnings: string[] = [];
-    await new AgencyGraphMigrationSeed(dataSource, { warn: (message: string) => warnings.push(message) } as never).onApplicationBootstrap();
+    await new AgencyGraphMigrationSeed(dataSource, { warn: (message: string) => warnings.push(message) } as never).runPostListenBootstrap();
 
     expect((await dataSource.query('SELECT entryStepId FROM agency_entity'))[0].entryStepId).toBe('root-a');
     expect(warnings.join('\n')).toContain('Self Improvement');

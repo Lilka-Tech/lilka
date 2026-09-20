@@ -1,10 +1,10 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { HistoryDeletionService } from './history-deletion.service';
 import { HistoryProviderDeletionService } from './history-provider-deletion.service';
 
 /** Only already authorized, persisted deletion requests are resumed. */
 @Injectable()
-export class HistoryDeletionWorkerService implements OnApplicationBootstrap, OnModuleDestroy {
+export class HistoryDeletionWorkerService implements OnModuleDestroy {
   private readonly logger = new Logger(HistoryDeletionWorkerService.name);
   private timer?: ReturnType<typeof setInterval>;
   private running: Promise<void> | null = null;
@@ -14,7 +14,7 @@ export class HistoryDeletionWorkerService implements OnApplicationBootstrap, OnM
     private readonly providers: HistoryProviderDeletionService,
   ) {}
 
-  onApplicationBootstrap(): void {
+  runPostListenBootstrap(): void {
     this.timer = setInterval(() => {
       void this.sweep();
     }, 60_000);

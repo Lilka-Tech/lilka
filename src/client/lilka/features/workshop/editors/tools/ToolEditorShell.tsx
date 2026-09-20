@@ -128,13 +128,7 @@ export function ToolEditorShell({
   const parsed = parseDefinition(definition);
   const hasDraftChanges = JSON.stringify(parsed) !== JSON.stringify(initialArtifact);
   const actionPending = save.isPending || approve.isPending || test.isPending;
-  const nextStep = hasDraftChanges
-    ? uiText('workshop.unsaved.changes.save.the.revision.before.approving.or.running.e28b95')
-    : tool.status === 'ready'
-      ? uiText('workshop.revision.saved.and.capabilities.approved.ready.to.run.with.203b79')
-      : tool.status === 'review-required'
-        ? uiText('workshop.revision.saved.review.and.approve.this.digest.s.capabilities.ac3ce7')
-        : uiText('workshop.revision.saved.resolve.the.indicated.settings.or.availability.bd7941', { value0: tool.status });
+  const unsavedChangesHint = uiText('workshop.unsaved.changes.save.the.revision.before.approving.or.running.e28b95');
   const patch = (update: Record<string, unknown>) => {
     if (!parsed) return;
     setDefinition(JSON.stringify({ ...parsed, ...update }, null, 2));
@@ -196,10 +190,11 @@ export function ToolEditorShell({
       }
     >
       <div style={panelStyle}>
-        <div style={{ ...mutedStyle, marginBottom: 12 }}>
-          {executor?.type ?? 'unresolved'} · {tool.version} · {tool.status}
-        </div>
-        <InlineStatus tone={hasDraftChanges ? 'warning' : 'info'}>{nextStep}</InlineStatus>
+        {hasDraftChanges ? (
+          <InlineStatus tone="warning" style={{ marginBottom: 12 }}>
+            {unsavedChangesHint}
+          </InlineStatus>
+        ) : null}
         {degraded ? (
           <div style={warningStyle}>
             <strong>{uiText('components.enforcement.degraded.883c4d')}</strong>{' '}
@@ -217,7 +212,7 @@ export function ToolEditorShell({
               </label>
               <Button
                 disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
-                title={nextStep}
+                title={hasDraftChanges ? unsavedChangesHint : undefined}
                 onClick={() => {
                   try {
                     test.mutate({
@@ -304,14 +299,7 @@ export function ToolEditorShell({
           </section>
         ) : (
           <section style={sectionStyle}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <p style={mutedStyle}>{uiText('workshop.the.version.is.immutable.saving.a.new.digest.requires.3dd27d')}</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
               <Button variant="ghost" onClick={() => setAdvanced((value) => !value)}>
                 {advanced ? uiText('components.guided.editor.cc102d') : uiText('workshop.advanced.json.4ab32a')}
               </Button>

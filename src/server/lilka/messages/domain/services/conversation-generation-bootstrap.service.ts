@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -6,7 +6,7 @@ import { ConversationGenerationRunRepository } from '../repositories/conversatio
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE } from './conversation-orphan.helper';
 
 @Injectable()
-export class ConversationGenerationBootstrapService implements OnApplicationBootstrap {
+export class ConversationGenerationBootstrapService  {
   constructor(
     @InjectPinoLogger(ConversationGenerationBootstrapService.name)
     private readonly logger: PinoLogger,
@@ -14,7 +14,7 @@ export class ConversationGenerationBootstrapService implements OnApplicationBoot
     @Optional() private readonly dataSource?: DataSource,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     this.logger.info('rescuing orphaned conversation generation runs');
     await this.ensureInterruptionColumns();
 

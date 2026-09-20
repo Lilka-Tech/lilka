@@ -20,7 +20,7 @@ export interface ConvItemProps {
   muted?: boolean;
   /** Branch name when the conversation runs in a managed worktree; shows a Git icon. */
   worktreeBranch?: string | null;
-  /** Rail mode: render as a centered dot with the title in the tooltip only. */
+  /** Rail mode: icon-only row; title stays in tooltip/aria-label. */
   rail?: boolean;
   onClick?: () => void;
 }
@@ -35,6 +35,7 @@ export interface ConvItemProps {
 export function ConvItem({
   id,
   title,
+  kind,
   active = false,
   generating = false,
   unread = false,
@@ -64,9 +65,17 @@ export function ConvItem({
         title={inWorktree ? `${safeTitle} · ${worktreeLabel}` : safeTitle}
         data-active={active ? 'true' : undefined}
         data-muted={muted && !active ? 'true' : undefined}
-        data-kind={inWorktree ? 'worktree' : undefined}
+        data-kind={inWorktree ? 'worktree' : kind}
       >
-        <span className="lk-conv-item__dot" aria-hidden="true" />
+        <Icon
+          name={inWorktree ? 'Branch' : kind === 'agency' ? 'Agency' : 'Chat'}
+          size="sm"
+          aria-hidden
+          style={{
+            color: active ? 'var(--lk-accent)' : 'var(--lk-fg-3)',
+            opacity: muted && !active ? 0.55 : 1,
+          }}
+        />
         {activityLabel && (
           <span
             className="lk-conversation-status lk-conv-item__rail-status"

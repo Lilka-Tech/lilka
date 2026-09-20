@@ -52,10 +52,10 @@ it('upgrades an existing disk database without rewriting legacy Chronicle eviden
       'pending',
       0,
     ]);
-    await new HistorySchemaMigrationSeed(db).onApplicationBootstrap();
+    await new HistorySchemaMigrationSeed(db).runPostListenBootstrap();
     await db.destroy();
     db = await new DataSource(options).initialize();
-    await new HistorySchemaMigrationSeed(db).onApplicationBootstrap();
+    await new HistorySchemaMigrationSeed(db).runPostListenBootstrap();
     const { entries, ...after } = (await db.query('SELECT * FROM chronicle_entity'))[0];
     expect(after).toEqual(before);
     expect(entries).toBeNull();

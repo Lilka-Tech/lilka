@@ -14,7 +14,7 @@ describe('AgentSeed', () => {
     };
     const seed = new AgentSeed(queryAgentsUseCase as any, createAgentUseCase as any, updateAgentUseCase as any);
 
-    await seed.onApplicationBootstrap();
+    await seed.runPostListenBootstrap();
 
     expect(updateAgentUseCase.execute).toHaveBeenCalledWith(
       'agent-legacy',
@@ -41,7 +41,7 @@ describe('AgentSeed', () => {
         const query = { execute: mock(async () => [{ id: 'custom', name, systemPrompt: prompt }]) };
         const update = { execute: mock(async (_id: string, _patch: Record<string, unknown>) => undefined) };
         const seed = new AgentSeed(query as any, { execute: mock(async () => undefined) } as any, update as any);
-        await seed.onApplicationBootstrap();
+        await seed.runPostListenBootstrap();
         const patch = update.execute.mock.calls.find((call) => call[0] === 'custom')?.[1];
         expect(patch).toBeDefined();
         expect(patch).not.toHaveProperty('systemPrompt');

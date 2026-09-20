@@ -34,6 +34,8 @@ import { GlobalModule } from '@/server/shared/modules/global.module';
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 type MacroAppOptions = {

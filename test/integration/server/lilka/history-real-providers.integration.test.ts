@@ -35,7 +35,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
     const logger = { info() {}, warn() {}, error() {}, debug() {} };
     const db = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: true, entities: [MemoryCurationWriteEntity] }).initialize();
     const lifecycle = new MemoryStoreLifecycleService(db);
-    await lifecycle.onApplicationBootstrap();
+    await lifecycle.runPostListenBootstrap();
     const gateway = new ScopedMemoryMcpGateway(
       logger as any,
       new MemoryStorePathService(directory),

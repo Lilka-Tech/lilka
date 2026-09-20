@@ -518,6 +518,20 @@ body {
   }
 }
 
+[data-background-renderer='react-bits'] > * {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes lkCatalogSkeletonSweep {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -40% 0;
+  }
+}
+
 /* Single-line generation status phrase: a sweeping shimmer (Claude Code / Codex
    style) with a gentle crossfade when the phrase changes. Motion is disabled in
    reduced-motion mode via the data-motion attribute and the global media guard,
@@ -631,6 +645,10 @@ body[data-electron="true"][data-project-workspace="true"] {
   --lk-left-sidebar-w: 288px;
   --lk-right-sidebar-w: 360px;
   --lk-titlebar-h: 40px;
+  /* hiddenInset traffic lights (~x:16 + 3 buttons); keep chrome to the right. */
+  --lk-titlebar-traffic-inset: 78px;
+  /* Left dock toggle (96px) + 28px control + gap — nav must not sit under it. */
+  --lk-titlebar-nav-min-left: 132px;
 }
 
 /*
@@ -698,13 +716,13 @@ body[data-electron="true"] .lk-electron-titlebar__nav--primary {
  * docks next to the fixed left toggle.
  */
 body[data-electron="true"][data-project-workspace="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary {
-  left: calc(var(--lk-left-sidebar-w) + 8px);
+  left: max(calc(var(--lk-left-sidebar-w) + 8px), var(--lk-titlebar-nav-min-left, 132px));
   transform: none;
   justify-content: flex-start;
 }
 
 body[data-electron="true"][data-project-workspace="true"][data-work-left-sidebar-hidden="true"] .lk-electron-titlebar[data-left-panel="work"] .lk-electron-titlebar__nav--primary {
-  left: 128px;
+  left: max(128px, var(--lk-titlebar-nav-min-left, 132px));
   transform: none;
   justify-content: flex-start;
 }
@@ -912,7 +930,7 @@ body[data-electron="true"] .lk-titlebar-dock-toggle:focus-visible {
 }
 
 body[data-electron="true"] .lk-titlebar-dock-toggle--left {
-  left: 96px;
+  left: max(96px, var(--lk-titlebar-traffic-inset, 78px));
 }
 
 body[data-electron="true"] .lk-titlebar-dock-toggle--right {
@@ -1056,7 +1074,7 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
 .lk-work-archived-pin {
   position: fixed;
   top: calc((var(--lk-titlebar-h, 40px) - 28px) / 2);
-  left: calc(var(--lk-left-sidebar-w) - 36px);
+  left: max(calc(var(--lk-left-sidebar-w) - 36px), var(--lk-titlebar-traffic-inset, 78px));
   z-index: 131;
   width: 28px;
   height: 28px;
@@ -1080,6 +1098,12 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
 .lk-work-archived-pin[aria-pressed="true"] {
   background: var(--lk-accent-soft);
   color: var(--lk-accent);
+}
+
+.lk-work-archived-pin:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
 }
 
 .lk-work-archived-pin:focus-visible {
@@ -1689,16 +1713,49 @@ body[data-electron="true"] [contenteditable="true"] {
 
 /* Work keeps the reading column usable when secondary panels are open. */
 .lk-work-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "workspace side"; }
-.lk-work-layout__workspace { grid-area: workspace; }
-.lk-work-layout > .lk-work-side-panel { grid-area: side; }
+.lk-work-layout__workspace { grid-area: workspace; min-width: 0; min-height: 0; }
+.lk-work-layout > .lk-work-side-panel,
+.lk-work-layout > .lk-sidebar-slide[data-side='right'] {
+  grid-area: side;
+  min-height: 0;
+  align-self: stretch;
+}
+
+.lk-sidebar-slide[data-fluid-width='true'][data-open='true'] {
+  width: auto;
+  /* Child-driven width (resize handles); avoid animating width while dragging. */
+  transition: opacity 180ms ease;
+}
+
+.lk-sidebar-slide[data-fluid-width='true'] .lk-sidebar-slide__inner {
+  width: max-content;
+  max-width: 100%;
+}
 .lk-conversation-reading__end { display: inline-flex; align-items: center; justify-content: center; background: var(--lk-bg-2); color: var(--lk-fg); border: 1px solid var(--lk-border); border-radius: 50%; width: 28px; height: 28px; padding: 0; font: inherit; cursor: pointer; }
 .lk-conversation-reading__end:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 2px; }
 .lk-conversation-reading { flex: 1; min-height: 0; min-width: 0; display: flex; position: relative; overflow: hidden; }
 .lk-conversation-reading__end { position: absolute; bottom: 12px; left: 12px; box-shadow: var(--lk-sh-2); z-index: 2; }
 @media (max-width: 1100px) {
   .lk-work-layout[data-side-panel="true"][data-conversation-focus="false"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(180px, 32%); grid-template-areas: "workspace" "side"; }
-  .lk-work-layout[data-conversation-focus="false"] > .lk-work-side-panel { width: 100% !important; min-width: 0 !important; max-width: none !important; border-top: 1px solid var(--lk-border); }
-  .lk-work-layout > .lk-work-side-panel > [role="separator"] { display: none; }
+  .lk-work-layout[data-conversation-focus="false"] > .lk-work-side-panel,
+  .lk-work-layout[data-conversation-focus="false"] > .lk-sidebar-slide[data-side='right'] {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    border-top: 1px solid var(--lk-border);
+  }
+  .lk-work-layout[data-conversation-focus="false"] > .lk-sidebar-slide[data-side='right'] .lk-sidebar-slide__inner {
+    width: 100%;
+    max-width: none;
+  }
+  .lk-work-layout[data-conversation-focus="false"] > .lk-work-side-panel,
+  .lk-work-layout[data-conversation-focus="false"] > .lk-sidebar-slide[data-side='right'] .lk-work-side-panel {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  .lk-work-layout > .lk-work-side-panel > [role="separator"],
+  .lk-work-layout > .lk-sidebar-slide[data-side='right'] .lk-work-side-panel > [role="separator"] { display: none; }
 }
 
 /* Selection covers both conversation and menu; execution is independent of selection. */
@@ -1759,6 +1816,34 @@ body[data-electron="true"] [contenteditable="true"] {
 @media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }
 
 /* ---- Left sidebar rail mode ---------------------------------------------- */
+/* Below the expanded minimum width the work sidebar uses rail UI (icons/dots only)
+   so labels and section headers never sit in a squeezed middle band. */
+
+.lk-workspace-sidebar[data-rail='true'] {
+  overflow-x: hidden;
+}
+
+/* Rail: keep the list full width; center only chrome (top bar + footer). */
+.lk-workspace-sidebar[data-rail='true'] > div {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.lk-workspace-sidebar[data-rail='true'] .lk-chat-sidebar-list {
+  align-self: stretch;
+  width: 100%;
+}
+
+.lk-work-sidebar-topbar[data-rail='true'] {
+  width: 100%;
+  align-items: center;
+}
+
+.lk-work-sidebar-topbar[data-rail='true'] .lk-work-sidebar-topbar__band {
+  justify-content: center;
+  padding-inline: 0;
+}
+
 /* When the user drags the left work sidebar down to (or near) its minimum it
    collapses into a narrow rail: the section segment becomes a vertical toggle,
    conversation rows become dots, and the footer keeps only the round new button. */
@@ -1769,8 +1854,21 @@ body[data-electron="true"] [contenteditable="true"] {
   height: 40px;
   border-radius: 50%;
   overflow: visible;
+  margin-inline: auto;
+  flex-shrink: 0;
 }
 .lk-new-chat-control[data-rail='true'] .lk-new-chat-control__button { min-width: 40px; border-radius: 50%; }
+.lk-new-chat-control[data-rail='true'] .lk-new-chat-control__current {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.lk-chat-sidebar-footer[data-rail='true'] {
+  width: 100%;
+  box-sizing: border-box;
+  align-items: center;
+  padding: 10px 0 12px;
+}
 
 /* Conversation row rendered as a centered dot. */
 .lk-conv-item--rail {
@@ -1778,30 +1876,23 @@ body[data-electron="true"] [contenteditable="true"] {
   align-items: center;
   justify-content: center;
   position: relative;
-  width: 100%;
-  min-height: 30px;
+  width: 40px;
+  min-height: 36px;
+  margin-inline: auto;
   padding: 0;
   border: 0;
+  border-radius: var(--lk-r-md);
   background: transparent;
   color: inherit;
   cursor: pointer;
+  transition: background 120ms ease;
 }
-.lk-conv-item__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--lk-fg-3);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-fg-3) 40%, transparent);
-  transition: background 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+.lk-conv-item--rail:hover { background: var(--lk-bg-3); }
+.lk-conv-item--rail[data-active='true'] {
+  background: var(--lk-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-accent) 35%, transparent);
 }
-.lk-conv-item--rail:hover .lk-conv-item__dot { background: var(--lk-fg); transform: scale(1.15); }
-.lk-conv-item--rail[data-active='true'] .lk-conv-item__dot {
-  background: var(--lk-accent);
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lk-accent) 22%, transparent);
-}
-.lk-conv-item--rail[data-muted='true'] .lk-conv-item__dot { opacity: 0.55; }
-.lk-conv-item--rail[data-kind='worktree'] .lk-conv-item__dot { border-radius: 3px; }
-.lk-conv-item--rail:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 2px; border-radius: 6px; }
+.lk-conv-item--rail:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 2px; }
 /* Activity indicator sits at the top-right of the dot. */
 .lk-conv-item__rail-status { position: absolute; top: 2px; right: calc(50% - 9px); }
 .lk-conv-item__rail-status .lk-conversation-status__dot { width: 5px; height: 5px; }
@@ -1811,7 +1902,9 @@ body[data-electron="true"] [contenteditable="true"] {
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: minmax(0, 1fr);
   gap: 3px;
-  margin: 8px 6px;
+  width: 40px;
+  margin: 8px auto;
+  box-sizing: border-box;
 }
 .lk-work-sidebar-topbar__segmented[data-rail='true'] .lk-work-sidebar-topbar__seg { min-height: 34px; }
 

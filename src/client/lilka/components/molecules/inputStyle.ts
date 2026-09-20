@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 
-/** Native select styling lives in `form-controls.css` (`.lk-select`). */
+/** Native control classes live in `form-controls.css`. */
 export const SELECT_CLASS = 'lk-select lk-control-compact';
+export const INPUT_CLASS = 'lk-input lk-control-compact';
+export const TEXTAREA_CLASS = 'lk-textarea lk-control-compact';
 
 export const selectStyle: CSSProperties = {
   width: '100%',
@@ -14,17 +16,18 @@ export const selectStyle: CSSProperties = {
  * Compact desktop product input baseline.
  * Use as `style={inputStyle}` or spread `style={{ ...inputStyle, ... }}`.
  */
+/** Prefer `className={INPUT_CLASS}` for hover/focus rings; keep this for legacy inline spreads. */
 export const inputStyle: CSSProperties = {
   width: '100%',
   minWidth: 0,
   boxSizing: 'border-box',
-  height: 32,
-  minHeight: 32,
+  height: 36,
+  minHeight: 36,
   paddingBlock: 0,
   paddingInline: 10,
   background: 'var(--lk-bg-2)',
   border: '1px solid var(--lk-border)',
-  borderRadius: 6,
+  borderRadius: 8,
   fontSize: 12,
   lineHeight: 1.4,
   color: 'var(--lk-fg)',

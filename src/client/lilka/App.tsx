@@ -34,7 +34,7 @@ function AppProviders() {
 }
 
 export function App() {
-  const googleClientId = env.VITE_GOOGLE_CLIENT_ID;
+  const googleClientId = env.VITE_GOOGLE_CLIENT_ID?.trim() || undefined;
 
   return (
     <GlobalErrorBoundary>

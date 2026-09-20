@@ -19,7 +19,7 @@ it('tracks compact delivery gaps and closes them for late arrivals without cross
   expect(coverage).toEqual({ lastSequence: 4, missing: [] });
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
-    await new HistorySourceSchemaMigrationSeed(db).onApplicationBootstrap();
+    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     const principal = randomUUID(),
       device = randomUUID(),
       session = randomUUID();
@@ -32,7 +32,7 @@ it('tracks compact delivery gaps and closes them for late arrivals without cross
     expect((await db.query('SELECT missing FROM history_capture_coverage WHERE principalId=?', [other]))[0].missing).toBe('[]');
     expect((await listHistoryDeliveryGaps(db.manager, principal))[0]?.missingCount).toBe(2);
     expect(await listHistoryDeliveryGaps(db.manager, other)).toEqual([]);
-    await new HistorySourceSchemaMigrationSeed(db).onApplicationBootstrap();
+    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     await record(principal, 2);
     await record(principal, 1);
     expect((await db.query('SELECT missing FROM history_capture_coverage WHERE principalId=?', [principal]))[0].missing).toBe('[]');

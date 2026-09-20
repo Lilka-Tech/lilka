@@ -1,17 +1,17 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AppearanceIconEntity } from '../../domain/entities/appearance-icon.entity';
 import { AppearanceIconRepository } from '../../domain/repositories/appearance-icon.repository';
 import { DefaultAppearanceIconData } from './default-appearance-icon.data';
 
 @Injectable()
-export class AppearanceIconSeed implements OnApplicationBootstrap {
+export class AppearanceIconSeed  {
   constructor(
     private readonly iconRepository: AppearanceIconRepository,
     private readonly defaultIconData: DefaultAppearanceIconData,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     const defaultIcon = await this.upsertDefaultIcon();
 
     await this.activateDefaultWhenNoIconIsActive(defaultIcon.id);

@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
@@ -12,7 +12,7 @@ export const ORCH_AGENT_DESCRIPTION =
   'Delegation orchestrator that decomposes complex requests, spawns focused subagents, compares their outputs, iterates on gaps, and returns a consolidated result.';
 
 @Injectable()
-export class AgentSeed implements OnApplicationBootstrap {
+export class AgentSeed  {
   private readonly defaultAgentName = 'Assistente Geral';
   private readonly legacyDefaultAgentNames = ['Lilka', 'General Assistant'];
   private readonly orchAgentName = 'Orch';
@@ -24,7 +24,7 @@ export class AgentSeed implements OnApplicationBootstrap {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runPostListenBootstrap() {
     await this.seedDefaultAgent();
     await this.seedOrchAgent();
   }

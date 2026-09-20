@@ -17,8 +17,34 @@ export const CodeExplorerTreeDensitySchema = z.enum(['compact', 'default', 'comf
 export type CodeExplorerTreeDensity = z.infer<typeof CodeExplorerTreeDensitySchema>;
 
 export const AppearanceBackgroundKindSchema = z.enum(['none', 'static', 'ambient', 'reactive']);
-export const AppearanceBackgroundRendererSchema = z.enum(['css', 'canvas2d']);
-export const AppearanceBackgroundEffectSchema = z.enum(['none', 'dots', 'grid', 'lines', 'noise', 'gradient-flow', 'aurora', 'particles', 'orb']);
+export const AppearanceBackgroundRendererSchema = z.enum(['css', 'canvas2d', 'react-bits']);
+
+export const REACT_BITS_BACKGROUND_EFFECTS = [
+  'rb-aurora',
+  'rb-soft-aurora',
+  'rb-particles',
+  'rb-plasma',
+  'rb-grainient',
+  'rb-light-rays',
+  'rb-waves',
+  'rb-threads',
+  'rb-ripple-grid',
+] as const;
+
+export type ReactBitsBackgroundEffect = (typeof REACT_BITS_BACKGROUND_EFFECTS)[number];
+
+export const AppearanceBackgroundEffectSchema = z.enum([
+  'none',
+  'dots',
+  'grid',
+  'lines',
+  'noise',
+  'gradient-flow',
+  'aurora',
+  'particles',
+  'orb',
+  ...REACT_BITS_BACKGROUND_EFFECTS,
+]);
 export const AppearanceBackgroundActivitySchema = z.enum([
   'idle',
   'pending',
@@ -56,19 +82,31 @@ export const AppearanceBackgroundDefinitionSchema = z
     reactive: z.boolean().default(false),
   })
   .superRefine((value, ctx) => {
-    const expected =
-      value.effect === 'none'
-        ? { kind: 'none', renderer: 'css' }
-        : ['dots', 'grid', 'lines', 'noise', 'gradient-flow', 'aurora'].includes(value.effect)
-          ? { kind: ['dots', 'grid', 'lines', 'noise'].includes(value.effect) ? 'static' : 'ambient', renderer: 'css' }
-          : { kind: value.effect === 'orb' ? 'reactive' : 'ambient', renderer: 'canvas2d' };
+    const expected = expectedBackgroundContract(value.effect);
     if (value.kind !== expected.kind)
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['kind'], message: `Effect ${value.effect} requires kind ${expected.kind}` });
     if (value.renderer !== expected.renderer)
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['renderer'], message: `Effect ${value.effect} requires renderer ${expected.renderer}` });
     if (value.effect === 'orb' && !value.reactive)
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reactive'], message: 'Orb backgrounds must be reactive' });
+    if (value.effect === 'rb-ripple-grid' && !value.reactive)
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['reactive'], message: 'Ripple grid backgrounds should be reactive for pointer ripples' });
   });
+
+function expectedBackgroundContract(effect: z.infer<typeof AppearanceBackgroundEffectSchema>): {
+  kind: z.infer<typeof AppearanceBackgroundKindSchema>;
+  renderer: z.infer<typeof AppearanceBackgroundRendererSchema>;
+} {
+  if (effect === 'none') return { kind: 'none', renderer: 'css' };
+  if ((REACT_BITS_BACKGROUND_EFFECTS as readonly string[]).includes(effect)) {
+    if (effect === 'rb-ripple-grid') return { kind: 'reactive', renderer: 'react-bits' };
+    return { kind: 'ambient', renderer: 'react-bits' };
+  }
+  if (['dots', 'grid', 'lines', 'noise'].includes(effect)) return { kind: 'static', renderer: 'css' };
+  if (['gradient-flow', 'aurora'].includes(effect)) return { kind: 'ambient', renderer: 'css' };
+  if (effect === 'orb') return { kind: 'reactive', renderer: 'canvas2d' };
+  return { kind: 'ambient', renderer: 'canvas2d' };
+}
 
 export const AppearanceBackgroundRenderStateSchema = z.object({
   activity: AppearanceBackgroundActivitySchema,

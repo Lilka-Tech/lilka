@@ -52,8 +52,8 @@ it('preserves customized curator prompts, metadata and model choices while recor
       { execute: update } as any,
       db,
     );
-    await seed.onApplicationBootstrap();
-    await seed.onApplicationBootstrap();
+    await seed.runPostListenBootstrap();
+    await seed.runPostListenBootstrap();
     expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     const reviews = await db.query('SELECT * FROM curation_seed_review');
@@ -65,7 +65,7 @@ it('preserves customized curator prompts, metadata and model choices while recor
     expect(summaries).toHaveLength(2);
     expect(Object.keys(summaries[0]!).sort()).toEqual(['seedVersion', 'targetId', 'targetType', 'updatedAt']);
     agents[0]!.systemPrompt = OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT;
-    await seed.onApplicationBootstrap();
+    await seed.runPostListenBootstrap();
     expect(await db.query('SELECT reviewRequired FROM curation_seed_review WHERE targetId = ?', [agents[0]!.id])).toEqual([{ reviewRequired: 0 }]);
     expect(update).not.toHaveBeenCalled();
     expect(await listCurationSeedReviews(db)).toHaveLength(1);

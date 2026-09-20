@@ -40,6 +40,15 @@ const EFFECT_LABELS: Record<AppearanceBackgroundEffect, string> = {
   aurora: 'Aurora',
   particles: uiText('console.particles.a51cf1'),
   orb: uiText('components.living.sphere.3b501d'),
+  'rb-aurora': 'React Bits · Aurora',
+  'rb-soft-aurora': 'React Bits · Soft Aurora',
+  'rb-particles': 'React Bits · Particles',
+  'rb-plasma': 'React Bits · Plasma',
+  'rb-grainient': 'React Bits · Grainient',
+  'rb-light-rays': 'React Bits · Light Rays',
+  'rb-waves': 'React Bits · Waves',
+  'rb-threads': 'React Bits · Threads',
+  'rb-ripple-grid': 'React Bits · Ripple Grid',
 };
 
 function makeDefinition(
@@ -62,6 +71,27 @@ function makeDefinition(
   };
 }
 
+function makeReactBitsDefinition(
+  effect: AppearanceBackgroundEffect,
+  kind: AppearanceBackgroundDefinition['kind'],
+  reactive: boolean,
+  overrides: Partial<AppearanceBackgroundDefinition> = {},
+): AppearanceBackgroundDefinition {
+  return {
+    manifestVersion: '1.0',
+    effect,
+    kind,
+    renderer: 'react-bits',
+    colors: ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-ok)'],
+    opacity: 0.42,
+    scale: 32,
+    intensity: 0.55,
+    speed: 0.45,
+    reactive,
+    ...overrides,
+  };
+}
+
 const EFFECT_DEFAULTS: Record<AppearanceBackgroundEffect, AppearanceBackgroundDefinition> = {
   none: makeDefinition('none', 'none', 'css', false),
   dots: makeDefinition('dots', 'static', 'css', false),
@@ -72,6 +102,15 @@ const EFFECT_DEFAULTS: Record<AppearanceBackgroundEffect, AppearanceBackgroundDe
   aurora: makeDefinition('aurora', 'ambient', 'css', false),
   particles: makeDefinition('particles', 'ambient', 'canvas2d', false),
   orb: makeDefinition('orb', 'reactive', 'canvas2d', true),
+  'rb-aurora': makeReactBitsDefinition('rb-aurora', 'ambient', false, { opacity: 0.38, speed: 0.35 }),
+  'rb-soft-aurora': makeReactBitsDefinition('rb-soft-aurora', 'ambient', true, { opacity: 0.45, intensity: 0.6 }),
+  'rb-particles': makeReactBitsDefinition('rb-particles', 'ambient', true, { opacity: 0.32, intensity: 0.5 }),
+  'rb-plasma': makeReactBitsDefinition('rb-plasma', 'ambient', true, { opacity: 0.5, speed: 0.55 }),
+  'rb-grainient': makeReactBitsDefinition('rb-grainient', 'ambient', false, { opacity: 0.55, intensity: 0.65 }),
+  'rb-light-rays': makeReactBitsDefinition('rb-light-rays', 'ambient', true, { opacity: 0.28, intensity: 0.7 }),
+  'rb-waves': makeReactBitsDefinition('rb-waves', 'ambient', false, { opacity: 0.22, scale: 28, speed: 0.4 }),
+  'rb-threads': makeReactBitsDefinition('rb-threads', 'ambient', true, { opacity: 0.35, speed: 0.5 }),
+  'rb-ripple-grid': makeReactBitsDefinition('rb-ripple-grid', 'reactive', true, { opacity: 0.4, scale: 40, intensity: 0.65 }),
 };
 
 function mapBackgrounds(data: unknown): BackgroundRecord[] {
@@ -218,14 +257,12 @@ export function BackgroundManager() {
     meta: `${EFFECT_LABELS[item.definition.effect]} · ${item.isBuiltin ? uiText('components.native.fc6624') : uiText('components.custom.e9285c')}`,
     searchableText: `${item.definition.kind} ${item.definition.effect}`,
     iconNode: <BackgroundPreview definition={item.definition} activity="thinking" />,
-    badges:
-      activeId === item.id ? (
-        <Chip tone="ok">{uiText('components.active.4d5335')}</Chip>
-      ) : item.isBuiltin ? (
-        <Chip>{uiText('components.native.fc6624')}</Chip>
-      ) : (
-        <Chip>custom</Chip>
-      ),
+    badges: (
+      <>
+        {activeId === item.id ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
+        {item.definition.renderer === 'react-bits' ? <Chip tone="info">React Bits</Chip> : item.isBuiltin ? <Chip>{uiText('components.native.fc6624')}</Chip> : <Chip>custom</Chip>}
+      </>
+    ),
     footer: (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <Button size="sm" variant="ghost" onClick={() => newBackground(item)} disabled={busy}>

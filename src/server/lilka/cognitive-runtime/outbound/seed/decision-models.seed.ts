@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
@@ -10,7 +10,7 @@ export const FAKE_DECISION_MODEL_NAME = 'Fake Decision (deterministic)';
 export const JEV_DECISION_MODEL_NAME = 'Jev (TypeSafe System One)';
 
 @Injectable()
-export class DecisionModelsSeed implements OnApplicationBootstrap {
+export class DecisionModelsSeed  {
   constructor(
     @InjectRepository(DecisionModelEntity)
     private readonly decisionModels: Repository<DecisionModelEntity>,
@@ -18,7 +18,7 @@ export class DecisionModelsSeed implements OnApplicationBootstrap {
     private readonly providers: Repository<ProviderEntity>,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.ensureFakeModel();
     await this.ensureJevModel();
   }

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
-import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import {
@@ -9,6 +8,7 @@ import {
   type ConsoleCatalogGridItem,
   type ConsoleCatalogGridSection,
 } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { consoleCatalogTypeBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { type CatalogItem, IntelligenceDetailPanel } from './IntelligenceDetailPanel';
@@ -67,7 +67,7 @@ function toGridItem(item: CatalogItem): ConsoleCatalogGridItem {
     meta: item.projectName ? item.projectName : uiText('console.global.no.project.dad8bf'),
     icon: typeIcon(item.type),
     searchableText: `${item.type} ${item.projectName ?? ''}`,
-    badges: <Chip>{typeLabel(item.type)}</Chip>,
+    badges: <span style={consoleCatalogTypeBadgeStyle}>{typeLabel(item.type)}</span>,
   };
 }
 

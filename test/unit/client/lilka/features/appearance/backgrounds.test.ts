@@ -69,6 +69,15 @@ describe('appearance backgrounds client contract', () => {
       aurora: 'css',
       particles: 'canvas2d',
       orb: 'canvas2d',
+      'rb-aurora': 'react-bits',
+      'rb-soft-aurora': 'react-bits',
+      'rb-particles': 'react-bits',
+      'rb-plasma': 'react-bits',
+      'rb-grainient': 'react-bits',
+      'rb-light-rays': 'react-bits',
+      'rb-waves': 'react-bits',
+      'rb-threads': 'react-bits',
+      'rb-ripple-grid': 'react-bits',
     });
   });
 

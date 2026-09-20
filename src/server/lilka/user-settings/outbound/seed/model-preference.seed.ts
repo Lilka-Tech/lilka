@@ -1,18 +1,18 @@
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ModelPurpose } from '../../../../shared/enums/ai/model-purpose.enum';
 import { ModelPreferenceEntity } from '../../domain/entities/model-preference.entity';
 import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
 
 @Injectable()
-export class ModelPreferenceSeed implements OnApplicationBootstrap {
+export class ModelPreferenceSeed  {
   constructor(
     @InjectPinoLogger(ModelPreferenceSeed.name)
     private readonly logger: PinoLogger,
     private readonly userSettingsRepository: UserSettingsRepository,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runPostListenBootstrap() {
     await this.seed();
   }
 

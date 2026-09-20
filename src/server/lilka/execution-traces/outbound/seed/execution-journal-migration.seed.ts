@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -16,14 +16,14 @@ const INTERRUPTION_TIMEOUT_MIGRATION_ID = '202609040001-conversation-generation-
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
-export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
+export class ExecutionJournalMigrationSeed  {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ExecutionJournalMigrationSeed.name) private readonly logger: PinoLogger,
     private readonly journal: ExecutionJournalService,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await serializeDataSourceWrite(this.dataSource, () => this.runMigrations());
     // Recovery closes model calls through the same SQLite write coordinator.
     // Run it after releasing the migration slot to avoid self-deadlocking the

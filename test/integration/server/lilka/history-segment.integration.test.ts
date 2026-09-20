@@ -15,7 +15,7 @@ it('authorizes folder rules and revokes attribution when the project folder move
   const temporary = await mkdtemp(join(tmpdir(), 'history-folder-ingest-'));
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [HistorySourceEntity, HistorySettingEntity] }).initialize();
   try {
-    await new HistorySourceSchemaMigrationSeed(db).onApplicationBootstrap();
+    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     const base = await realpath(temporary),
       folder = join(base, 'project'),
       other = join(base, 'other');
@@ -81,7 +81,7 @@ it('authorizes folder rules and revokes attribution when the project folder move
 it('publishes whole segments atomically and cleans uncommitted artifacts after file or database failure', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [HistorySourceEntity, HistorySettingEntity] }).initialize();
   try {
-    await new HistorySourceSchemaMigrationSeed(db).onApplicationBootstrap();
+    await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
     const principalId = randomUUID();
     const files = new Map<string, unknown>();
     let writes = 0;

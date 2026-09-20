@@ -1,13 +1,13 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { HISTORY_CAPTURE_STATUS_TABLE } from '../../domain/services/history-capture-status';
 
 @Injectable()
-export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap {
+export class HistorySourceSchemaMigrationSeed  {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       const id = '202609070002-history-sources-settings';

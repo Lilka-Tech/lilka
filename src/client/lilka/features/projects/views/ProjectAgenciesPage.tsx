@@ -28,7 +28,12 @@ import { useActiveProject } from '@/client/lilka/features/projects/contexts/Acti
 import { useProjectAgencySelection } from '@/client/lilka/features/projects/hooks/useProjectAgencySelection';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
-import { SIDEBAR_RAIL_MIN_WIDTH, SIDEBAR_RAIL_WIDTH, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
+import {
+  isWorkSidebarRail,
+  normalizeWorkSidebarWidth,
+  SIDEBAR_RAIL_MIN_WIDTH,
+  WORK_SIDEBAR_MAX_WIDTH,
+} from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -168,7 +173,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   const [resizingAgenciesList, setResizingAgenciesList] = useState(false);
   // Rail mode for the agencies list: dragged down to (or near) its minimum, the
   // list becomes a narrow column of dots to mirror the Conversations rail.
-  const agenciesRail = agenciesListWidth <= SIDEBAR_RAIL_WIDTH;
+  const agenciesRail = isWorkSidebarRail(agenciesListWidth);
   const managementRef = useRef<HTMLElement | null>(null);
   const agenciesResizeStartRef = useRef<{ x: number; width: number } | null>(null);
   const isArchived = archived ?? activeContext === 'archived';
@@ -187,6 +192,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
       setResizingAgenciesList(false);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+      setAgenciesListWidth((current) => normalizeWorkSidebarWidth(current, AGENCIES_LIST_MIN_WIDTH, WORK_SIDEBAR_MAX_WIDTH));
     };
     document.addEventListener('pointermove', handleMove);
     document.addEventListener('pointerup', handleUp, { once: true });
@@ -346,7 +352,7 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
       )}
 
       <main ref={managementRef} style={managementStyle} aria-label={uiText('projects.linked.agencies.and.operational.workflow.ef85e8')}>
-        <SidebarSlide hidden={leftSidebarHidden} side="left">
+        <SidebarSlide hidden={leftSidebarHidden} side="left" fluidWidth>
           <section
             data-work-left-sidebar
             data-rail={agenciesRail ? 'true' : undefined}

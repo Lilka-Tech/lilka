@@ -928,7 +928,7 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     <WorkspaceShell>
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       <div data-work-surface="chat" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
-        <SidebarSlide hidden={leftSidebarHidden} side="left">
+        <SidebarSlide hidden={leftSidebarHidden} side="left" fluidWidth>
           {renderSidebar()}
         </SidebarSlide>
         <div className={mainColumnClassName} data-work-main>

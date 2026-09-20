@@ -1,7 +1,7 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS, TEXTAREA_CLASS, inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -272,6 +272,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
             <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
             <input
               ref={nameInputRef}
+              className={INPUT_CLASS}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={uiText('components.e.g.market.research.87bf8f')}
@@ -286,6 +287,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
             <span style={fieldLabelStyle}>{uiText('components.description.469768')}</span>
             <textarea
               ref={descriptionInputRef}
+              className={TEXTAREA_CLASS}
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}

@@ -12,8 +12,8 @@ describe('TaskCommentExecutionScopeMigrationSeed', () => {
       await dataSource.query('CREATE TABLE task_comment_entity (id varchar PRIMARY KEY NOT NULL, body text NOT NULL)');
       const seed = new TaskCommentExecutionScopeMigrationSeed(dataSource);
 
-      await seed.onApplicationBootstrap();
-      await seed.onApplicationBootstrap();
+      await seed.runPostListenBootstrap();
+      await seed.runPostListenBootstrap();
 
       const columns = (await dataSource.query('PRAGMA table_info("task_comment_entity")')) as Array<{ name: string }>;
       const markers = (await dataSource.query('SELECT id FROM lilka_schema_migration')) as Array<{ id: string }>;

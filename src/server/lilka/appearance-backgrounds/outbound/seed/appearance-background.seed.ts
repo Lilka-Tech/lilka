@@ -76,6 +76,72 @@ export const BUILTIN_BACKGROUND_PRESETS: readonly Preset[] = [
       scale: 72,
     }),
   },
+  {
+    name: 'Aurora (React Bits)',
+    description: 'Faixas WebGL suaves do catálogo React Bits.',
+    definition: definition('rb-aurora', 'ambient', 'react-bits', ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-ok)'], {
+      opacity: 0.38,
+      speed: 0.35,
+      intensity: 0.55,
+    }),
+  },
+  {
+    name: 'Soft Aurora (React Bits)',
+    description: 'Aurora mais difusa, reage ao ponteiro.',
+    definition: definition('rb-soft-aurora', 'ambient', 'react-bits', ['var(--lk-accent)', 'var(--lk-info)'], {
+      opacity: 0.45,
+      reactive: true,
+      intensity: 0.6,
+    }),
+  },
+  {
+    name: 'Partículas WebGL (React Bits)',
+    description: 'Campo de partículas 3D leve com hover opcional.',
+    definition: definition('rb-particles', 'ambient', 'react-bits', ['var(--lk-accent)', 'var(--lk-info)'], {
+      opacity: 0.32,
+      reactive: true,
+      intensity: 0.5,
+      scale: 36,
+    }),
+  },
+  {
+    name: 'Plasma (React Bits)',
+    description: 'Plasma fluido com brilho reativo.',
+    definition: definition('rb-plasma', 'ambient', 'react-bits', ['var(--lk-accent)'], { opacity: 0.5, reactive: true, speed: 0.55 }),
+  },
+  {
+    name: 'Grainient (React Bits)',
+    description: 'Gradiente granulado em movimento lento.',
+    definition: definition('rb-grainient', 'ambient', 'react-bits', ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-bg-2)'], {
+      opacity: 0.55,
+      intensity: 0.65,
+    }),
+  },
+  {
+    name: 'Raios (React Bits)',
+    description: 'Feixes de luz volumétricos a partir do topo.',
+    definition: definition('rb-light-rays', 'ambient', 'react-bits', ['var(--lk-accent)'], { opacity: 0.28, reactive: true, intensity: 0.7 }),
+  },
+  {
+    name: 'Ondas (React Bits)',
+    description: 'Linhas onduladas em canvas 2D.',
+    definition: definition('rb-waves', 'ambient', 'react-bits', ['var(--lk-accent)'], { opacity: 0.22, scale: 28, speed: 0.4 }),
+  },
+  {
+    name: 'Threads (React Bits)',
+    description: 'Fios luminosos WebGL; segue o mouse quando reativo.',
+    definition: definition('rb-threads', 'ambient', 'react-bits', ['var(--lk-accent)'], { opacity: 0.35, reactive: true, speed: 0.5 }),
+  },
+  {
+    name: 'Ripple Grid (React Bits)',
+    description: 'Grade com ondas ao passar o ponteiro.',
+    definition: definition('rb-ripple-grid', 'reactive', 'react-bits', ['var(--lk-accent)'], {
+      opacity: 0.4,
+      reactive: true,
+      scale: 40,
+      intensity: 0.65,
+    }),
+  },
 ];
 
 @Injectable()

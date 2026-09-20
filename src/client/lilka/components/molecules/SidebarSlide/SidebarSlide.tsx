@@ -5,6 +5,11 @@ interface SidebarSlideProps {
   hidden: boolean;
   /** Which edge the panel is docked to; drives the slide direction. */
   side?: 'left' | 'right';
+  /**
+   * When true, the open wrapper does not pin a measured width — the child controls
+   * width (e.g. resizable side panels, user-resizable conversation sidebar).
+   */
+  fluidWidth?: boolean;
   children: ReactNode;
 }
 
@@ -24,7 +29,7 @@ interface SidebarSlideProps {
 // Keep in sync with the transition duration in globals.css (.lk-sidebar-slide).
 const SLIDE_DURATION_MS = 240;
 
-export function SidebarSlide({ hidden, side = 'left', children }: SidebarSlideProps) {
+export function SidebarSlide({ hidden, side = 'left', fluidWidth = false, children }: SidebarSlideProps) {
   // Keep the child mounted while it is visible OR still transitioning out.
   const [mounted, setMounted] = useState(!hidden);
   // Drives the CSS class flip; separated from `mounted` so the enter animation
@@ -57,7 +62,7 @@ export function SidebarSlide({ hidden, side = 'left', children }: SidebarSlidePr
   // wrapper animates to/from a concrete pixel value. Kept in a layout effect so
   // the width is read before paint and never shows a wrong intermediate frame.
   useLayoutEffect(() => {
-    if (!mounted || !open) return;
+    if (fluidWidth || !mounted || !open) return;
     const node = innerRef.current;
     if (!node) return;
     const measure = () => {
@@ -68,7 +73,7 @@ export function SidebarSlide({ hidden, side = 'left', children }: SidebarSlidePr
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [mounted, open]);
+  }, [fluidWidth, mounted, open]);
 
   useEffect(() => {
     if (timeoutRef.current !== null) {
@@ -107,6 +112,8 @@ export function SidebarSlide({ hidden, side = 'left', children }: SidebarSlidePr
   // to 0 on close (and from 0 on open). Until measured, fall back to `auto` so
   // the first paint is correct even before the ResizeObserver reports.
   const openWidth = contentWidth !== null ? `${contentWidth}px` : 'auto';
+  const wrapperWidthStyle =
+    !open ? ({ width: 0 } as const) : fluidWidth ? undefined : ({ width: openWidth } as const);
 
   return (
     <div
@@ -114,7 +121,8 @@ export function SidebarSlide({ hidden, side = 'left', children }: SidebarSlidePr
       data-open={open ? 'true' : 'false'}
       data-settled={settled ? 'true' : 'false'}
       data-side={side}
-      style={{ width: open ? openWidth : 0 }}
+      data-fluid-width={fluidWidth ? 'true' : undefined}
+      style={wrapperWidthStyle}
       onTransitionEnd={(event) => {
         // Only react to the wrapper's own width transition, not bubbled ones.
         if (event.target !== event.currentTarget) return;

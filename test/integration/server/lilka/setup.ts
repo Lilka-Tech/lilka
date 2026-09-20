@@ -28,6 +28,8 @@ import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 export async function createTestApp(modules: any[] = []) {

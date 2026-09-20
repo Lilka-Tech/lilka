@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
@@ -64,7 +64,7 @@ const VIDEO_EDITING_STEPS: VideoEditingAgencyStepDefinition[] = [
 ];
 
 @Injectable()
-export class VideoEditingAgencySeed implements OnApplicationBootstrap {
+export class VideoEditingAgencySeed  {
   constructor(
     @InjectPinoLogger(VideoEditingAgencySeed.name)
     private readonly logger: PinoLogger,
@@ -77,7 +77,7 @@ export class VideoEditingAgencySeed implements OnApplicationBootstrap {
     private readonly agencyFinalStepService: AgencyFinalStepService,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runPostListenBootstrap() {
     const defaultProject = await this.ensureDefaultProjectUseCase.execute();
     const agents = await this.queryAgentsUseCase.execute();
     const agent = agents.find((candidate) => candidate.name === VIDEO_EDITOR_AGENT_NAME);

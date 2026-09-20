@@ -115,6 +115,28 @@ function clampWidth(width: number, minWidth: number, maxWidth: number): number {
 }
 
 /**
+ * Narrowest width that still shows labels, search, and section headers. Between
+ * {@link SIDEBAR_RAIL_WIDTH} and this value the UI uses rail mode (icons/dots only)
+ * so the sidebar never sits in an awkward "squeezed text" band.
+ */
+export const SIDEBAR_EXPANDED_MIN_WIDTH = 220;
+
+/** True when the sidebar should render its minified rail UI (not full labels). */
+export function isWorkSidebarRail(width: number): boolean {
+  return width <= SIDEBAR_RAIL_WIDTH || width < SIDEBAR_EXPANDED_MIN_WIDTH;
+}
+
+/** Snap out of the dead zone between rail and expanded widths (used after resize). */
+export function normalizeWorkSidebarWidth(width: number, minWidth = SIDEBAR_RAIL_MIN_WIDTH, maxWidth = WORK_SIDEBAR_MAX_WIDTH): number {
+  const clamped = clampWidth(width, minWidth, maxWidth);
+  if (clamped > SIDEBAR_RAIL_WIDTH && clamped < SIDEBAR_EXPANDED_MIN_WIDTH) {
+    const midpoint = (SIDEBAR_RAIL_WIDTH + SIDEBAR_EXPANDED_MIN_WIDTH) / 2;
+    return clamped < midpoint ? SIDEBAR_RAIL_WIDTH : SIDEBAR_EXPANDED_MIN_WIDTH;
+  }
+  return clamped;
+}
+
+/**
  * Upper bound the left work sidebar (Conversations / Agencies) can grow to.
  * Shared so every surface that reads the same persisted `sidebarWidths[mode]`
  * clamps to the same ceiling and the width cannot drift between sections.
@@ -151,17 +173,23 @@ export function WorkspaceSidebar({
   const { mode } = useAppMode();
   const { sidebarCollapsed: sharedSidebarCollapsed, sidebarWidths, setSidebarWidth, toggleSidebarCollapsed } = useWorkspaceChrome();
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
+  const widthRef = useRef(0);
   const [resizing, setResizing] = useState(false);
 
   // When `hideCollapseToggle` is set, visibility is controlled externally (e.g. titlebar).
   const sidebarCollapsed = hideHeader || hideCollapseToggle ? false : sharedSidebarCollapsed;
 
   const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
+  widthRef.current = expandedSidebarWidth;
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
 
-  // Rail mode kicks in when the user drags the panel down to (or near) the
-  // minimum. The legacy `sidebarCollapsed` toggle also lands here (width 56).
-  const rail = width <= SIDEBAR_RAIL_WIDTH;
+  const rail = !sidebarCollapsed && isWorkSidebarRail(width);
+
+  useEffect(() => {
+    if (sidebarCollapsed || resizing) return;
+    const normalized = normalizeWorkSidebarWidth(expandedSidebarWidth, minWidth, maxWidth);
+    if (normalized !== expandedSidebarWidth) setSidebarWidth(mode, normalized);
+  }, [expandedSidebarWidth, maxWidth, minWidth, mode, resizing, setSidebarWidth, sidebarCollapsed]);
 
   useEffect(() => {
     if (!resizing) return;
@@ -175,6 +203,7 @@ export function WorkspaceSidebar({
       setResizing(false);
       document.body.style.cursor = '';
       document.body.style.userSelect = '';
+      setSidebarWidth(mode, normalizeWorkSidebarWidth(widthRef.current, minWidth, maxWidth));
     };
     document.addEventListener('pointermove', onPointerMove);
     document.addEventListener('pointerup', onPointerUp, { once: true });

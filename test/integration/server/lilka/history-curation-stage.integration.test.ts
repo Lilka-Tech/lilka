@@ -21,11 +21,11 @@ it('adds stage capabilities without assigning roles to existing custom steps', a
     await db.query('CREATE TABLE step_entity (id text PRIMARY KEY, name text)');
     await db.query("INSERT INTO step_entity VALUES ('custom', 'Classificar evidência selecionada')");
     const migration = new CurationStageSchemaMigrationSeed(db);
-    await migration.onApplicationBootstrap();
-    await migration.onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
+    await migration.runPostListenBootstrap();
     expect(await db.query('SELECT * FROM step_entity')).toEqual([{ id: 'custom', name: 'Classificar evidência selecionada', curationStage: null }]);
     await db.query("UPDATE step_entity SET curationStage = 'investigative'");
-    await migration.onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
     expect((await db.query('SELECT curationStage FROM step_entity'))[0].curationStage).toBe('investigative');
   } finally {
     await db.destroy();

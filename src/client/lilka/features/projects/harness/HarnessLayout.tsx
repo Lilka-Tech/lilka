@@ -2,7 +2,7 @@ import { type CSSProperties, useState } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
-import { KnowledgeLabsView } from '@/client/lilka/features/console/views/KnowledgeLabsView';
+import { HarnessKnowledgeContent } from '@/client/lilka/features/projects/harness/sections/HarnessKnowledgeContent';
 import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
 import { AgentEditorShell } from '@/client/lilka/features/workshop/editors/agents/AgentEditorShell';
 import { CommandEditorShell } from '@/client/lilka/features/workshop/editors/commands/CommandEditorShell';
@@ -460,7 +460,7 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
     case 'chronicles':
       return <HarnessChroniclesContent />;
     case 'knowledge':
-      return <KnowledgeLabsView projectId={projectId} />;
+      return <HarnessKnowledgeContent />;
     case 'recordings':
       return <ProjectRecordingsSection embedded />;
     case 'triggers':
