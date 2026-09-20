@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { PortableExecutionContextLoader, PortableTrustedRunnerExecution } from '@/server/runner/domain/portable-runner-execution';
 import { FailClosedRunnerArtifactPublisher } from '@/server/runner/domain/runner-artifact.publisher';
-import { RunnerExecutionPort, TrustedSmokeRunnerExecution } from '@/server/runner/domain/runner-execution.port';
+import { RunnerExecutionPort } from '@/server/runner/domain/runner-execution.port';
 import { type ClaimedCloudJob, RunnerJobRepository } from '@/server/runner/domain/runner-job.repository';
 import { RunnerLoopService } from '@/server/runner/domain/runner-loop.service';
 import { assertCloudRunTransition, type CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
@@ -15,14 +14,17 @@ describe('cloud runner contracts', () => {
     expect(() => assertCloudRunTransition('succeeded', 'running')).toThrow('Invalid cloud run transition');
   });
 
-  it('keeps trusted smoke execution allowlisted and multi-tenant production fail-closed', async () => {
-    const previous = { ...process.env };
-    Object.assign(process.env, {
-      NODE_ENV: 'TEST',
-      RUNNER_TRUSTED_TENANT_IDS: 'tenant-a',
-      RUNNER_TRUSTED_ARTIFACT_DIGESTS: 'sha256:a',
-    });
-    const execution = new TrustedSmokeRunnerExecution();
+  it('routes harness execution through the runner execution port contract', async () => {
+    class Execution extends RunnerExecutionPort {
+      async execute(job: CloudJobEnvelope) {
+        return {
+          status: 'succeeded' as const,
+          outcome: { output: `completed:${job.runId}` },
+          usage: { durationMs: 12 },
+        };
+      }
+    }
+    const execution = new Execution();
     const job = {
       schemaVersion: 1 as const,
       runId: 'run-a',
@@ -35,14 +37,16 @@ describe('cloud runner contracts', () => {
       priority: 0,
       correlationId: 'correlation-a',
     };
-    expect((await execution.execute(job, new AbortController().signal)).status).toBe('succeeded');
-    await expect(execution.execute({ ...job, tenantId: 'tenant-b' }, new AbortController().signal)).rejects.toThrow('not allowlisted');
-    process.env = previous;
+    await expect(execution.execute(job, new AbortController().signal)).resolves.toMatchObject({
+      status: 'succeeded',
+      outcome: { output: 'completed:run-a' },
+    });
   });
 
   it('turns a runtime deadline into a durable timed_out outcome', async () => {
-    const previousPoll = process.env.RUNNER_POLL_MS;
+    const previous = { poll: process.env.RUNNER_POLL_MS, redis: process.env.REDIS_URL };
     process.env.RUNNER_POLL_MS = '5';
+    process.env.REDIS_URL = 'redis://127.0.0.1:6379';
     const job: ClaimedCloudJob = {
       attemptId: 'attempt-a',
       job: {
@@ -90,59 +94,14 @@ describe('cloud runner contracts', () => {
     for (let index = 0; index < 20 && terminal === undefined; index++) await new Promise((resolve) => setTimeout(resolve, 5));
     await loop.onApplicationShutdown();
     expect(terminal).toBe('timed_out');
-    process.env.RUNNER_POLL_MS = previousPoll;
-  });
-
-  it('executes a pinned portable agency snapshot without desktop or SQLite services', async () => {
-    const events: string[] = [];
-    class Contexts extends PortableExecutionContextLoader {
-      async load() {
-        const outputs = ['PASS triaged', 'final report'];
-        return {
-          snapshot: {
-            kind: 'agency' as const,
-            systemPrompt: 'incident agency',
-            entryStepId: 'triage',
-            steps: [
-              { id: 'triage', prompt: 'triage', allowedNextStepIds: ['report'], qualityGate: { includes: 'PASS' } },
-              { id: 'report', prompt: 'report' },
-            ],
-          },
-          input: { alert: 'database down' },
-          model: { generate: async () => ({ text: outputs.shift() ?? '', usage: { inputTokens: 2, outputTokens: 3 } }) },
-          tools: new Map(),
-          emit: async (type: string) => {
-            await Promise.resolve();
-            events.push(type);
-          },
-        };
-      }
-    }
-    const execution = new PortableTrustedRunnerExecution(new Contexts(), ['tenant-a'], ['sha256:a']);
-    const result = await execution.execute(
-      {
-        schemaVersion: 1,
-        runId: 'run-portable',
-        tenantId: 'tenant-a',
-        deploymentRevisionId: 'revision-a',
-        artifactDigest: 'sha256:a',
-        inputRef: 'inline:test',
-        workloadSecretTokenRef: null,
-        limits: { deadline: new Date(Date.now() + 1_000).toISOString(), durationMs: 1_000, memoryMiB: 1, cpuMillis: 1, allowedHosts: [] },
-        priority: 0,
-        correlationId: 'correlation-a',
-      },
-      new AbortController().signal,
-    );
-    expect(result.status).toBe('succeeded');
-    expect(result.outcome.output).toBe('final report');
-    expect(result.usage).toMatchObject({ inputTokens: 4, outputTokens: 6 });
-    expect(events).toEqual(['step.started', 'step.attempt.completed', 'step.completed', 'step.started', 'step.attempt.completed', 'step.completed']);
+    process.env.RUNNER_POLL_MS = previous.poll;
+    process.env.REDIS_URL = previous.redis;
   });
 
   it('polls persisted cancellation and records cancelled instead of failed', async () => {
-    const previousPoll = process.env.RUNNER_POLL_MS;
+    const previous = { poll: process.env.RUNNER_POLL_MS, redis: process.env.REDIS_URL };
     process.env.RUNNER_POLL_MS = '1';
+    process.env.REDIS_URL = 'redis://127.0.0.1:6379';
     let claimed = false;
     let terminal: string | undefined;
     class Jobs extends RunnerJobRepository {
@@ -189,6 +148,7 @@ describe('cloud runner contracts', () => {
     for (let index = 0; index < 80 && terminal === undefined; index++) await new Promise((resolve) => setTimeout(resolve, 5));
     await loop.onApplicationShutdown();
     expect(terminal).toBe('cancelled');
-    process.env.RUNNER_POLL_MS = previousPoll;
+    process.env.RUNNER_POLL_MS = previous.poll;
+    process.env.REDIS_URL = previous.redis;
   });
 });

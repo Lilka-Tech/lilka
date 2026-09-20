@@ -130,6 +130,16 @@ const meta = JSON.parse(readFileSync(metaPath, 'utf8'));
 const ffprobe = spawnSync('ffprobe', ['-hide_banner', '-show_entries', 'stream=codec_type', '-of', 'csv=p=0', outputWebm], { encoding: 'utf8' });
 const streams = ffprobe.stdout.trim().split('\n').filter(Boolean);
 const hasAudio = streams.includes('audio');
-console.log(JSON.stringify({ meta: { audioTrackCount: meta.audioTrackCount, error: meta.error }, streams, hasAudio }, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      meta: { audioTrackCount: meta.audioTrackCount, error: meta.error },
+      streams,
+      hasAudio,
+    },
+    null,
+    2,
+  ),
+);
 rmSync(workDir, { recursive: true, force: true });
 process.exit(meta.error || !hasAudio ? 1 : 0);

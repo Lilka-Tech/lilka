@@ -1,6 +1,5 @@
 import { Controller, Get } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 
 export interface DesktopHealthResponse {
@@ -17,7 +16,7 @@ export interface DesktopHealthResponse {
 @Controller('health')
 export class DesktopHealthController {
   constructor(
-    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly databaseReadiness: DatabaseReadinessService,
     private readonly runtimeLiveness: RuntimeLivenessService,
   ) {}
 
@@ -27,7 +26,7 @@ export class DesktopHealthController {
       product: 'lilka',
       runtime: process.env.LILKA_DESKTOP_RUNTIME === 'true' ? 'desktop' : 'development',
       version: process.env.LILKA_APP_VERSION ?? 'development',
-      database: this.dataSource.isInitialized ? 'ready' : 'starting',
+      database: this.databaseReadiness.isInitialized() ? 'ready' : 'starting',
       liveness: this.runtimeLiveness.snapshot(),
     };
   }

@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type AcpCatalogAgent = {
   id: string;
@@ -31,11 +32,11 @@ function distributionLabel(type: AcpCatalogAgent['distributionType']): string {
     case 'npx':
       return 'npx';
     case 'binary':
-      return 'binário';
+      return uiText('console.binary.0a7aa4');
     case 'path':
-      return 'CLI local';
+      return uiText('components.local.cli.ad892a');
     default:
-      return 'indisponível';
+      return uiText('console.unavailable.e451e5');
   }
 }
 
@@ -47,7 +48,7 @@ function toCatalogItem(agent: AcpCatalogAgent, installingId: string | null, onIn
   return {
     id: agent.id,
     name: agent.name,
-    description: unsupported ? 'Este agente não possui distribuição suportada nesta plataforma.' : agent.description,
+    description: unsupported ? uiText('console.this.agent.has.no.supported.distribution.for.this.platform.eb12bf') : agent.description,
     meta: `v${agent.version} · ${distributionLabel(agent.distributionType)}`,
     searchableText: agent.id,
     iconNode: (
@@ -57,8 +58,8 @@ function toCatalogItem(agent: AcpCatalogAgent, installingId: string | null, onIn
     ),
     badges: (
       <>
-        {agent.featured ? <Chip tone="run">Destaque</Chip> : null}
-        {installed ? <Chip tone="ok">Instalado</Chip> : null}
+        {agent.featured ? <Chip tone="run">{uiText('components.highlight.c8ddc1')}</Chip> : null}
+        {installed ? <Chip tone="ok">{uiText('components.installed.256806')}</Chip> : null}
       </>
     ),
     footer: (
@@ -66,13 +67,13 @@ function toCatalogItem(agent: AcpCatalogAgent, installingId: string | null, onIn
         variant={installed ? 'ghost' : 'primary'}
         size="sm"
         disabled={unsupported || busy}
-        title={unsupported ? 'Este agente não possui distribuição suportada nesta plataforma.' : undefined}
+        title={unsupported ? uiText('console.this.agent.has.no.supported.distribution.for.this.platform.eb12bf') : undefined}
         onClick={(event) => {
           event.stopPropagation();
           onInstall(agent.id);
         }}
       >
-        {busy ? 'Instalando...' : installed ? 'Reinstalar' : 'Instalar'}
+        {busy ? uiText('components.installing.199bac') : installed ? uiText('components.reinstall.f6fdf6') : uiText('components.install.ccb19c')}
       </Button>
     ),
   };
@@ -86,14 +87,14 @@ export function AcpCatalogGrid({ agents, isLoading, errorMessage, installingId, 
 
     if (featuredAgents.length > 0) {
       result.push({
-        title: 'Destaques',
+        title: uiText('components.highlights.c0caf2'),
         items: featuredAgents.map((agent) => toCatalogItem(agent, installingId, onInstall)),
       });
     }
 
     if (otherAgents.length > 0) {
       result.push({
-        title: 'Registry ACP',
+        title: uiText('components.acp.registry.d5ffa0'),
         items: otherAgents.map((agent) => toCatalogItem(agent, installingId, onInstall)),
       });
     }
@@ -106,13 +107,13 @@ export function AcpCatalogGrid({ agents, isLoading, errorMessage, installingId, 
       sections={sections}
       isLoading={isLoading}
       errorMessage={errorMessage}
-      emptyTitle="Nenhum agente encontrado"
-      emptyDescription="Ajuste os filtros ou configure um agente personalizado."
-      searchPlaceholder="Buscar agentes..."
-      ariaLabel="Catálogo ACP"
+      emptyTitle={uiText('console.no.agents.found.b2052a')}
+      emptyDescription={uiText('console.adjust.the.filters.or.configure.a.custom.agent.183ce4')}
+      searchPlaceholder={uiText('console.search.agents.85b6d6')}
+      ariaLabel={uiText('console.acp.catalog.12389a')}
       toolbar={
         <Button variant="ghost" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={onCustomAgent}>
-          Agente personalizado
+          {uiText('console.custom.agent.8cff71')}
         </Button>
       }
     />

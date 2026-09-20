@@ -1,10 +1,28 @@
-import { memo, useContext, useId, useMemo, useState } from 'react';
+import {
+  type CSSProperties,
+  createContext,
+  type KeyboardEvent,
+  type MouseEvent,
+  memo,
+  type PointerEvent,
+  type ReactNode,
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { Components } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { AcpUserPromptCard } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
+import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
+import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
+import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
 import { extractStructuredToolErrorMessage } from '../../../utils/infer-tool-output-status';
@@ -13,20 +31,53 @@ import { Chip } from '../../atoms/Chip';
 import { Icon } from '../../atoms/Icon';
 import { messageContentToText, type RenderableMessageContent } from '../MessageContent';
 import { StreamingIndicator, type StreamingPhase } from '../StreamingIndicator';
+import { resolveStreamingStatusPhrases } from '../StreamingIndicator/streaming-status-phrases';
 import { type AgentMsgPart, type AgentMsgToolCall, buildMarkdownComponents } from './AgentMsg.helpers';
 import { CodeModeHtmlPreview, parseHtmlRenderMarker } from './CodeModeHtmlPreview';
 import {
   ExecutionDisclosureContext,
+  ExecutionDisclosureDefaultContext,
   ExecutionDisclosureKeysContext,
   ExecutionPresentation,
   partDisclosureId,
+  segmentExecutionParts,
   ToolPresentationSecretsContext,
   useExecutionDisclosure,
 } from './ExecutionPresentation';
 import { GenerationMetricsView } from './GenerationMetricsView';
+import { OperationalResultView, parseOperationalResult } from './OperationalResultView';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
+
+/**
+ * Lets a host feature (features/chat) inject a "comment on this response" wrapper
+ * around a rendered agent response without AgentMsg importing feature code
+ * (forbidden by the atoms/molecules layering rule). The feature provides a render
+ * function that wraps the response body given its markdown source; when null,
+ * commenting is disabled (e.g. streaming responses or non-conversation contexts).
+ */
+export type ResponseCommentWrapper = (args: { source: string; children: ReactNode; segmentKey?: string }) => ReactNode;
+export const MessageCommentContext = createContext<ResponseCommentWrapper | null>(null);
+
+/** Registers a selectable segment inside the message-level selection layer. */
+function CommentSelectableContent({
+  source,
+  segmentKey,
+  enabled = true,
+  children,
+}: {
+  source: string;
+  segmentKey?: string;
+  enabled?: boolean;
+  children: ReactNode;
+}) {
+  const segmentWrapper = useContext(MessageCommentContext);
+  if (!segmentWrapper || !enabled || !source.trim()) return children;
+  return <>{segmentWrapper({ source, children, segmentKey })}</>;
+}
+/** Persisted AI activity summary for the current message, shown in the Activity header (agent mode). */
+export const ActivitySummaryContext = createContext<string | null>(null);
 
 export interface AgentMsgProps {
   /** Display name (header bold). */
@@ -43,6 +94,8 @@ export interface AgentMsgProps {
   parts?: AgentMsgPart[];
   /** Optional handoff banner text (e.g. "Scout passou contexto para Quant"). */
   handoff?: string;
+  /** Persisted AI-generated summary of the activity block, shown in the Activity header. */
+  activitySummary?: string | null;
   /** Footer monospace metrics. */
   usage?: {
     inputTokens?: number;
@@ -72,7 +125,6 @@ export interface AgentMsgProps {
   awaitingUserPrompt?: boolean;
   awaitingToolCallId?: string;
   progress?: ConversationProgress;
-  projectId?: string | null;
 }
 
 /**
@@ -90,11 +142,12 @@ export const AgentMsg = memo(function AgentMsg({
   tools = [],
   parts,
   handoff,
+  activitySummary,
   usage,
   duration,
   generationMetrics,
   executionKey,
-  executionStatus,
+  executionStatus: _executionStatus,
   executionError,
   compact = false,
   groupByAgent = false,
@@ -103,7 +156,6 @@ export const AgentMsg = memo(function AgentMsg({
   awaitingUserPrompt = false,
   awaitingToolCallId,
   progress,
-  projectId,
 }: AgentMsgProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const markdownComponents = useMemo(() => buildMarkdownComponents(compact), [compact]);
@@ -120,11 +172,14 @@ export const AgentMsg = memo(function AgentMsg({
     if (awaitingUserPrompt && awaitingToolCallId) awaiting.add(awaitingToolCallId);
     return result.map((part) =>
       part.type === 'tool-call' && part.toolCall.id && awaiting.has(part.toolCall.id)
-        ? { ...part, toolCall: { ...part.toolCall, awaitingConfirmation: true } }
+        ? {
+            ...part,
+            toolCall: { ...part.toolCall, awaitingConfirmation: true },
+          }
         : part,
     );
   }, [parts, displayBody, tools, awaitingUserPrompt, awaitingToolCallId]);
-  const displayAgentName = agentName.trim() || 'Agente';
+  const displayAgentName = agentName.trim() || uiText('components.agent.354b2d');
 
   const toolInputKey = JSON.stringify(renderParts.flatMap((part) => (part.type === 'tool-call' ? [part.toolCall.input] : [])));
   const presentationSecrets = useMemo(() => collectPresentationSecrets(toolInputKey), [toolInputKey]);
@@ -132,25 +187,31 @@ export const AgentMsg = memo(function AgentMsg({
     () => (executionKey ? new Map(renderParts.map((part, index) => [part, `${executionKey}:${partDisclosureId(part, index)}`])) : undefined),
     [executionKey, renderParts],
   );
-  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean) =>
+  const renderPresentedParts = (selected: AgentMsgPart[], streaming: boolean, activityDisclosureKey?: string) =>
     groupByAgent && selected.some((part) => getPartAgentName(part)) ? (
-      <AgentPartGroups
-        parts={selected}
-        compact={compact}
-        markdownComponents={markdownComponents}
-        isStreaming={streaming}
-        awaitingUserPrompt={awaitingUserPrompt}
-        tools={tools}
-      />
+      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+        <AgentPartGroups
+          parts={selected}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={streaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+          activityDisclosureKey={activityDisclosureKey}
+        />
+      </ActivitySummaryContext.Provider>
     ) : (
-      <OrderedParts
-        parts={selected}
-        compact={compact}
-        markdownComponents={markdownComponents}
-        isStreaming={streaming}
-        awaitingUserPrompt={awaitingUserPrompt}
-        tools={tools}
-      />
+      <ActivitySummaryContext.Provider value={activitySummary ?? null}>
+        <OrderedParts
+          parts={selected}
+          compact={compact}
+          markdownComponents={markdownComponents}
+          isStreaming={streaming}
+          awaitingUserPrompt={awaitingUserPrompt}
+          tools={tools}
+          activityDisclosureKey={activityDisclosureKey}
+        />
+      </ActivitySummaryContext.Provider>
     );
   const content = (
     <>
@@ -158,15 +219,10 @@ export const AgentMsg = memo(function AgentMsg({
         <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
           <ExecutionDisclosureKeysContext.Provider value={disclosureKeys}>
             <ExecutionPresentation
-              projectId={projectId}
-              executionKey={executionKey}
-              status={executionStatus}
-              duration={duration}
               error={executionError}
               parts={renderParts}
               streaming={isStreaming}
-              awaitingUserPrompt={awaitingUserPrompt}
-              renderParts={renderPresentedParts}
+              renderParts={(selected, streaming) => renderPresentedParts(selected, streaming, executionKey ? `${executionKey}:activity` : undefined)}
             />
           </ExecutionDisclosureKeysContext.Provider>
         </ToolPresentationSecretsContext.Provider>
@@ -195,20 +251,31 @@ export const AgentMsg = memo(function AgentMsg({
         </div>
       )}
 
-      <GenerationMetricsView telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
+      <GenerationMetricsView outputText={displayBody} telemetry={generationMetrics} usage={usage} duration={duration} streaming={isStreaming} />
     </>
   );
 
   if (hideIdentity) {
     return (
-      <article aria-label="Resposta do assistente" style={{ ...readability, minWidth: 0, maxWidth: '100%' }}>
+      <article aria-label={uiText('components.assistant.response.bb6c47')} style={{ ...readability, minWidth: 0, maxWidth: '100%' }}>
         <div style={{ minWidth: 0, maxWidth: '100%' }}>{content}</div>
       </article>
     );
   }
 
   return (
-    <article aria-label={`Resposta de ${displayAgentName}`} style={{ ...readability, display: 'flex', gap: 12, minWidth: 0, maxWidth: '100%' }}>
+    <article
+      aria-label={uiText('components.response.from.ba1989', {
+        value0: displayAgentName,
+      })}
+      style={{
+        ...readability,
+        display: 'flex',
+        gap: 12,
+        minWidth: 0,
+        maxWidth: '100%',
+      }}
+    >
       <div
         style={{
           width: 26,
@@ -229,15 +296,30 @@ export const AgentMsg = memo(function AgentMsg({
       </div>
 
       <div style={{ flex: 1, minWidth: 0, maxWidth: '100%' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, minWidth: 0 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            marginBottom: 4,
+            minWidth: 0,
+          }}
+        >
           <span
-            style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 600, fontSize: 12.5 }}
+            style={{
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              fontWeight: 600,
+              fontSize: 12.5,
+            }}
             title={displayAgentName}
             dir="auto"
           >
             {displayAgentName}
           </span>
-          <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>agente</Chip>
+          <Chip style={{ fontSize: 10, height: 16, flexShrink: 0 }}>{uiText('components.agent.168fed')}</Chip>
         </div>
         {content}
       </div>
@@ -283,6 +365,7 @@ function OrderedParts({
   isStreaming,
   awaitingUserPrompt = false,
   tools,
+  activityDisclosureKey,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
@@ -290,21 +373,60 @@ function OrderedParts({
   isStreaming: boolean;
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
+  activityDisclosureKey?: string;
 }) {
   const disclosureKeys = useContext(ExecutionDisclosureKeysContext);
   const inheritedDisclosureKey = useContext(ExecutionDisclosureContext);
+  const segments = segmentExecutionParts(parts);
+  const activitySegmentCount = segments.filter((segment) => segment.kind === 'activity').length;
+  let activitySegmentIndex = 0;
   const { phase, toolName } = deriveStreamingPhase(disclosureKeys ? [...disclosureKeys.keys()] : parts, tools ?? [], awaitingUserPrompt);
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
-      {parts.map((part, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: ordered stream parts are append-only
-        <ExecutionDisclosureContext.Provider
-          key={index}
-          value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partDisclosureId(part, index)}` : undefined)}
-        >
-          <PartView part={part} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming && index === parts.length - 1} />
-        </ExecutionDisclosureContext.Provider>
-      ))}
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 'var(--lk-chat-activity-gap, 8px)',
+        minWidth: 0,
+      }}
+    >
+      {segments.map((segment) => {
+        if (segment.kind === 'activity') {
+          const summaryIndex = activitySegmentIndex;
+          activitySegmentIndex += 1;
+          const segmentDisclosureKey = activityDisclosureKey ? `${activityDisclosureKey}:${segment.startIndex}` : undefined;
+          return (
+            <ExecutionDisclosureContext.Provider key={`activity-${segment.startIndex}`} value={segmentDisclosureKey}>
+              <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
+                <ExecutionActivityDropdown
+                  parts={segment.parts}
+                  compact={compact}
+                  markdownComponents={markdownComponents}
+                  isStreaming={isStreaming}
+                  summaryIndex={summaryIndex}
+                  useGeneratedSummary={activitySegmentCount === 1}
+                />
+              </ExecutionDisclosureDefaultContext.Provider>
+            </ExecutionDisclosureContext.Provider>
+          );
+        }
+        const part = segment.part;
+        const partKey = partDisclosureId(part, segment.index);
+        return (
+          <ExecutionDisclosureContext.Provider
+            key={partKey}
+            value={disclosureKeys?.get(part) ?? (inheritedDisclosureKey ? `${inheritedDisclosureKey}:${partKey}` : undefined)}
+          >
+            <PartView
+              part={part}
+              segmentKey={partKey}
+              compact={compact}
+              markdownComponents={markdownComponents}
+              isStreaming={isStreaming && segment.index === parts.length - 1 && part.type === 'text'}
+            />
+          </ExecutionDisclosureContext.Provider>
+        );
+      })}
       {isStreaming && <StreamingIndicator phase={phase} toolName={toolName} />}
     </div>
   );
@@ -317,6 +439,7 @@ function AgentPartGroups({
   isStreaming,
   awaitingUserPrompt = false,
   tools,
+  activityDisclosureKey,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
@@ -324,6 +447,7 @@ function AgentPartGroups({
   isStreaming: boolean;
   awaitingUserPrompt?: boolean;
   tools?: AgentMsgToolCall[];
+  activityDisclosureKey?: string;
 }) {
   const groups = groupPartsByAgent(parts);
   const { phase, toolName } = deriveStreamingPhase(parts, tools ?? [], awaitingUserPrompt);
@@ -336,7 +460,14 @@ function AgentPartGroups({
         touchAction: groups.length > 1 ? 'pan-x' : undefined,
       }}
     >
-      <div style={{ display: 'flex', gap: 10, width: 'max-content', maxWidth: groups.length === 1 ? '100%' : undefined }}>
+      <div
+        style={{
+          display: 'flex',
+          gap: 10,
+          width: 'max-content',
+          maxWidth: groups.length === 1 ? '100%' : undefined,
+        }}
+      >
         {groups.map((group) => (
           <div
             key={group.name}
@@ -365,7 +496,13 @@ function AgentPartGroups({
             >
               {group.name}
             </div>
-            <OrderedParts parts={group.parts} compact={compact} markdownComponents={markdownComponents} isStreaming={false} />
+            <OrderedParts
+              parts={group.parts}
+              compact={compact}
+              markdownComponents={markdownComponents}
+              isStreaming={false}
+              activityDisclosureKey={activityDisclosureKey ? `${activityDisclosureKey}:${group.name}` : undefined}
+            />
           </div>
         ))}
       </div>
@@ -374,26 +511,183 @@ function AgentPartGroups({
   );
 }
 
-function PartView({
-  part,
+function ExecutionActivityDropdown({
+  parts,
   compact,
   markdownComponents,
   isStreaming,
+  summaryIndex,
+  useGeneratedSummary,
+}: {
+  parts: AgentMsgPart[];
+  compact: boolean;
+  markdownComponents: Components;
+  isStreaming: boolean;
+  summaryIndex: number;
+  useGeneratedSummary: boolean;
+}) {
+  const detailsId = useId();
+  const [open, setOpen] = useExecutionDisclosure(isStreaming);
+  const [hovered, setHovered] = useState(false);
+  // The key this activity dropdown was given; child parts get their own derived
+  // keys so each tool/reasoning toggles independently (not with the whole group).
+  const activityKey = useContext(ExecutionDisclosureContext);
+  const progress = useContext(ConversationProgressContext);
+  const projectId = progress?.projectId ?? null;
+  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, { staleTime: 60_000 });
+  const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
+  const mode = behavior?.prompts?.mode === 'fixed' ? 'fixed' : 'agent';
+  // The header always shows a short activity summary — never a phase phrase, so a
+  // raw tool name/command can never leak into it. Source: the persisted AI
+  // summary (agent mode, when available), otherwise the configured "activity
+  // summary" preset (or its default).
+  const summaryPresets = resolveStreamingStatusPhrases(
+    'generating',
+    behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
+  );
+  const persistedSummary = useContext(ActivitySummaryContext);
+  // A generated summary describes the whole assistant message, not an individual
+  // activity segment. Reusing it for every segment creates identical dropdowns,
+  // so only use it when the message has a single activity block. For split
+  // activity, rotate through the configured phrases in chronological order.
+  const configuredSummary = summaryPresets[summaryIndex % Math.max(summaryPresets.length, 1)];
+  // Cognitive audit events alone do not prove code exploration or tool effects.
+  // Keep the fallback label neutral instead of claiming work that never ran.
+  const cognitiveOnly =
+    parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation') && !parts.some((part) => part.type === 'tool-call');
+  const fallbackSummary = cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
+  const phrase = ((mode === 'agent' && useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
+  return (
+    <div style={{ minWidth: 0 }}>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={() => setHovered(true)}
+        onBlur={() => setHovered(false)}
+        style={{
+          // Plain, box-less trigger that reads like a caption in the text flow —
+          // no background or border. Only the text color lifts slightly on hover.
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 5,
+          maxWidth: '100%',
+          border: 0,
+          background: 'transparent',
+          color: hovered || open ? 'var(--lk-fg-2)' : 'var(--lk-fg-3)',
+          padding: 0,
+          textAlign: 'left',
+          cursor: 'pointer',
+          fontFamily: 'var(--lk-ff)',
+          fontSize: 12,
+          fontWeight: 500,
+          transition: 'color 0.12s',
+        }}
+        aria-expanded={open}
+        aria-controls={detailsId}
+        aria-label={uiText('components.execution.activity.dropdown.a7e2c1', {
+          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+        })}
+      >
+        <span
+          style={{
+            flex: '0 1 auto',
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {phrase}
+        </span>
+        <Icon
+          name="Chev"
+          size="sm"
+          style={{
+            ...toolCallChevronStyle(open),
+            flexShrink: 0,
+            pointerEvents: 'none',
+          }}
+        />
+      </button>
+      {open && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: panel only stops bubbling to the message selection layer
+        // biome-ignore lint/a11y/useKeyWithClickEvents: no keyboard action on this non-focusable panel
+        <div
+          id={detailsId}
+          data-activity-dropdown-content=""
+          style={{
+            marginTop: 7,
+            paddingLeft: 2,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--lk-chat-activity-gap, 8px)',
+            minWidth: 0,
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {parts.map((part, index) => {
+            const partKey = activityKey ? `${activityKey}:${partDisclosureId(part, index)}` : undefined;
+            return (
+              <ExecutionDisclosureContext.Provider key={partDisclosureId(part, index)} value={partKey}>
+                <ExecutionDisclosureDefaultContext.Provider value={false}>
+                  <PartView
+                    part={part}
+                    segmentKey={partDisclosureId(part, index)}
+                    compact={compact}
+                    markdownComponents={markdownComponents}
+                    embedded
+                    isStreaming={isStreaming && index === parts.length - 1}
+                  />
+                </ExecutionDisclosureDefaultContext.Provider>
+              </ExecutionDisclosureContext.Provider>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PartView({
+  part,
+  segmentKey,
+  compact,
+  markdownComponents,
+  isStreaming,
+  embedded = false,
 }: {
   part: AgentMsgPart;
+  segmentKey: string;
   compact: boolean;
   markdownComponents: Components;
   isStreaming?: boolean;
+  embedded?: boolean;
 }) {
-  if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} />;
-  if (part.type === 'activity') return <ActivityPart activity={part.activity} />;
+  if (part.type === 'tool-call') return <ToolCallPart toolCall={part.toolCall} segmentKey={segmentKey} embedded={embedded} />;
+  if (part.type === 'activity') return <ActivityPart activity={part.activity} segmentKey={segmentKey} />;
   if (part.type === 'acp-user-prompt') {
     if (part.resolved) {
-      const labels = { answered: 'Respondido', skipped: 'Ignorado', cancelled: 'Cancelado', declined: 'Recusado' };
+      const labels = {
+        answered: uiText('components.answered.236393'),
+        skipped: uiText('components.ignored.488f1c'),
+        cancelled: uiText('components.cancelled.519684'),
+        declined: uiText('components.declined.1ffbc6'),
+      };
       return (
-        <section aria-label="Resposta ao pedido" style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, fontSize: 12 }}>
+        <section
+          aria-label={uiText('components.response.to.request.6672d8')}
+          style={{
+            border: '1px solid var(--lk-border)',
+            borderRadius: 8,
+            padding: 10,
+            fontSize: 12,
+          }}
+        >
           <strong>
-            {part.prompt.title ?? 'Pedido ao usuário'} · {labels[part.resolved.outcome]}
+            {part.prompt.title ?? uiText('components.user.input.requested.1d4d9c')} · {labels[part.resolved.outcome]}
           </strong>
           {part.prompt.questions.map((question) => {
             const selected = part.resolved?.answers?.find((answer) => answer.questionId === question.id)?.selectedOptionIds ?? [];
@@ -409,37 +703,114 @@ function PartView({
     }
     return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
   }
-  if (part.type === 'reasoning') return <ReasoningPart text={part.text} isActive={part.isActive} />;
-  return <ResponsePart text={part.text} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />;
+  if (part.type === 'reasoning') return <ReasoningPart text={part.text} segmentKey={segmentKey} isActive={part.isActive} compact={compact} />;
+  return (
+    <ResponsePart
+      text={part.text}
+      segmentKey={segmentKey === 'text:0' ? undefined : segmentKey}
+      compact={compact}
+      markdownComponents={markdownComponents}
+      isStreaming={isStreaming}
+    />
+  );
 }
 
-function ActivityPart({ activity }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity'] }) {
-  const statusLabel = activity.status === 'running' ? 'em andamento' : activity.status === 'done' ? 'concluída' : 'falhou';
+function ActivityPart({ activity, segmentKey }: { activity: Extract<AgentMsgPart, { type: 'activity' }>['activity']; segmentKey: string }) {
+  if (activity.kind === 'cognitive-operation') return <CognitiveActivityPart activity={activity} />;
+  const statusLabel =
+    activity.status === 'running'
+      ? uiText('components.in.progress.83fcae')
+      : activity.status === 'done'
+        ? uiText('components.completed.8fb556')
+        : uiText('components.failed.5599c7');
   const detail =
     activity.status === 'running'
-      ? 'O Lilka está resumindo o histórico para liberar espaço na janela do modelo.'
+      ? uiText('components.lilka.is.summarizing.the.history.to.free.up.space.c291a0')
       : activity.status === 'done'
-        ? 'O contexto foi reduzido e a execução continuará automaticamente.'
-        : activity.error || 'A compactação não produziu um contexto utilizável.';
+        ? uiText('components.the.context.has.been.reduced.and.execution.will.continue.78d8c6')
+        : activity.error || uiText('components.compaction.did.not.produce.usable.context.d406a2');
   return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: '9px 10px', background: 'var(--lk-bg-2)', fontSize: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 650 }}>
+    <div
+      style={{
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+        padding: '9px 10px',
+        background: 'var(--lk-bg-2)',
+        fontSize: 12,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 7,
+          fontWeight: 650,
+        }}
+      >
         <Icon name="Minimize" size="sm" />
-        <span>Compressão de contexto</span>
-        <span style={{ color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontWeight: 400 }}>· {statusLabel}</span>
+        <span>{uiText('components.context.compression.22aec2')}</span>
+        <span
+          style={{
+            color: activity.status === 'error' ? 'var(--lk-err)' : 'var(--lk-fg-3)',
+            fontWeight: 400,
+          }}
+        >
+          · {statusLabel}
+        </span>
       </div>
-      <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
+      <CommentSelectableContent source={detail} segmentKey={`${segmentKey}:detail`}>
+        <div style={{ marginTop: 4, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>{detail}</div>
+      </CommentSelectableContent>
       {activity.status === 'done' && activity.summary && (
         <details style={{ marginTop: 8 }}>
-          <summary style={{ cursor: 'pointer', color: 'var(--lk-fg-2)', fontWeight: 600 }}>
-            {activity.fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}
+          <summary
+            style={{
+              cursor: 'pointer',
+              color: 'var(--lk-fg-2)',
+              fontWeight: 600,
+            }}
+          >
+            {activity.fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
           </summary>
-          <pre style={{ margin: '8px 0 0', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)', font: 'inherit' }}>
-            {activity.summary}
-          </pre>
+          <CommentSelectableContent source={activity.summary} segmentKey={`${segmentKey}:summary`}>
+            <pre
+              style={{
+                margin: '8px 0 0',
+                whiteSpace: 'pre-wrap',
+                overflowWrap: 'anywhere',
+                color: 'var(--lk-fg-2)',
+                font: 'inherit',
+              }}
+            >
+              {activity.summary}
+            </pre>
+          </CommentSelectableContent>
         </details>
       )}
     </div>
+  );
+}
+
+function CognitiveActivityPart({ activity }: { activity: CognitiveOperationActivity }) {
+  const [open, setOpen] = useExecutionDisclosure(activity.status === 'error');
+  const event = { type: 'cognitive.operation', payload: activity.payload };
+  const presentation = cognitiveEventPresentation(event);
+  if (!presentation) return null;
+  return (
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} style={{ fontSize: 12, color: 'var(--lk-fg-2)', lineHeight: 1.5 }}>
+      <summary
+        style={{
+          cursor: 'pointer',
+          color: presentation.attention ? 'var(--lk-err)' : 'var(--lk-fg-2)',
+        }}
+      >
+        {presentation.title}
+        <span style={{ color: 'var(--lk-fg-3)' }}> · {presentation.summary}</span>
+      </summary>
+      <div style={{ padding: '8px 0' }}>
+        <CognitiveOperationDetails event={event} />
+      </div>
+    </details>
   );
 }
 
@@ -450,6 +821,8 @@ function splitAtLastNewline(text: string): [string, string] {
 }
 
 const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }: { content: string; components: Components }) {
+  const structured = parseOperationalResult(content);
+  if (structured) return <OperationalResultView result={structured} />;
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
       {content}
@@ -459,77 +832,183 @@ const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }:
 
 function ResponsePart({
   text,
+  segmentKey,
   compact,
   markdownComponents,
   isStreaming,
 }: {
   text: string;
+  segmentKey?: string;
   compact: boolean;
   markdownComponents: Components;
   isStreaming?: boolean;
 }) {
   const displayText = stripInlineReasoningTags(text).trim();
   const [completedText, activeLine] = useMemo(() => (isStreaming ? splitAtLastNewline(displayText) : [displayText, '']), [displayText, isStreaming]);
-  return (
+  if (!displayText) {
+    return <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('components.response.has.no.visible.text.b15d0b')}</span>;
+  }
+  const body = (
     <div
       style={{
-        border: '1px solid var(--lk-border)',
-        background: 'var(--lk-panel)',
-        borderRadius: 8,
-        overflow: 'hidden',
+        fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`,
+        lineHeight: 1.58,
+        color: 'var(--lk-fg)',
+        minWidth: 0,
+        maxWidth: '100%',
+        overflowWrap: 'anywhere',
       }}
+      dir="auto"
     >
+      {isStreaming ? (
+        <>
+          {completedText && <MemoizedMarkdown content={completedText} components={markdownComponents} />}
+          {activeLine && (
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+              {activeLine}
+            </ReactMarkdown>
+          )}
+        </>
+      ) : (
+        <MemoizedMarkdown content={displayText} components={markdownComponents} />
+      )}
+    </div>
+  );
+  return (
+    <CommentSelectableContent source={displayText} segmentKey={segmentKey} enabled={!isStreaming}>
+      {body}
+    </CommentSelectableContent>
+  );
+}
+
+function titleCaseToolWord(value: string): string {
+  return value
+    .replace(/[_\-/]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+/**
+ * Human-friendly label for a tool call shown inside the Activity summary.
+ * Prefers a clean verb (e.g. "Run Shell", "Read", "Fetch") over the raw tool
+ * identifier — which for shell tools is the whole command. Falls back to a
+ * generic "Agent Tool" for opaque ACP tools. Full details remain available in
+ * the conversation's activity view.
+ */
+function isShellToolCall(toolCall: AgentMsgToolCall): boolean {
+  const rawName = toolCall.name.trim();
+  const kind = (toolCall.acpKind ?? '').trim().toLowerCase();
+  return kind === 'execute' || kind === 'command' || kind === 'shell' || rawName === 'shell' || rawName === 'run_terminal_cmd' || rawName === 'bash';
+}
+
+function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
+  const base = friendlyToolName(toolCall);
+  return failure ? `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}` : base;
+}
+
+const toolCallHeaderLabelStyle: CSSProperties = {
+  whiteSpace: 'nowrap',
+  flexShrink: 0,
+  paddingRight: 2,
+};
+
+function toolCallChevronStyle(open: boolean): CSSProperties {
+  return {
+    flexShrink: 0,
+    marginLeft: 1,
+    opacity: 0.55,
+    transform: open ? 'rotate(180deg)' : 'none',
+    transition: 'transform 0.12s',
+  };
+}
+
+function friendlyToolName(toolCall: AgentMsgToolCall): string {
+  const rawName = toolCall.name.trim();
+  const kind = (toolCall.acpKind ?? '').trim().toLowerCase();
+  const looksLikeCommand = /[\s/]/.test(rawName) && (rawName.includes('&&') || rawName.includes('|') || rawName.split(/\s+/).length > 1);
+
+  if (isShellToolCall(toolCall)) {
+    return uiText('components.tool.run.shell.4a1b2c');
+  }
+  if (kind && kind !== 'other') return titleCaseToolWord(kind);
+  // MCP-style "server/tool" → the tool segment.
+  if (rawName.includes('/') && !looksLikeCommand) {
+    const segment = rawName.split('/').pop() ?? rawName;
+    return titleCaseToolWord(segment);
+  }
+  // A short, identifier-like name is safe to title-case; a long command string
+  // is not a name — show a generic tool label instead.
+  if (/^[A-Za-z][\w\s]*:\s+\S/.test(rawName) && !isShellToolCall(toolCall)) return rawName;
+  if (rawName && !looksLikeCommand && rawName.length <= 40) return titleCaseToolWord(rawName);
+  return uiText('components.tool.agent.tool.5c6d7e');
+}
+
+function ToolCallDetailRail() {
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        width: 1,
+        marginLeft: 7,
+        background: 'color-mix(in srgb, var(--lk-border) 88%, transparent)',
+        borderRadius: 1,
+        flexShrink: 0,
+        alignSelf: 'stretch',
+      }}
+    />
+  );
+}
+
+function ToolCallDetailPayloads({
+  detailsId,
+  toolCall,
+  hasInput,
+  segmentKey,
+  style,
+}: {
+  detailsId: string;
+  toolCall: AgentMsgToolCall;
+  hasInput: boolean;
+  segmentKey: string;
+  style?: CSSProperties;
+}) {
+  const inputSource = toolCall.input ?? '';
+  const outputSource = toolCall.out ?? '';
+  return (
+    <div id={detailsId} style={{ display: 'flex', gap: 8, minWidth: 0, ...style }}>
+      <ToolCallDetailRail />
       <div
         style={{
-          minHeight: 30,
-          padding: '6px 10px',
-          borderBottom: '1px solid var(--lk-border)',
-          background: 'var(--lk-bg-2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          color: 'var(--lk-fg-3)',
-          fontSize: 11,
-          fontWeight: 600,
-        }}
-      >
-        <Icon name="Prompt" size="sm" />
-        Resposta
-      </div>
-      <div
-        style={{
-          padding: compact ? '9px 10px' : 'var(--lk-chat-message-padding, 11px 12px)',
-          fontSize: `calc(${compact ? 12 : 13.5}px * var(--lk-chat-font-scale, 1))`,
-          lineHeight: 1.7,
-          color: 'var(--lk-fg)',
+          flex: 1,
           minWidth: 0,
-          maxWidth: '100%',
-          overflowWrap: 'anywhere',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
         }}
-        dir="auto"
       >
-        {displayText ? (
-          isStreaming ? (
-            <>
-              {completedText && <MemoizedMarkdown content={completedText} components={markdownComponents} />}
-              {activeLine && (
-                <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
-                  {activeLine}
-                </ReactMarkdown>
-              )}
-            </>
-          ) : (
-            <MemoizedMarkdown content={displayText} components={markdownComponents} />
-          )
+        {hasInput ? (
+          <CommentSelectableContent source={inputSource} segmentKey={`${segmentKey}:input`}>
+            <ToolPayloadInspector label={uiText('components.input.73f831')} value={toolCall.input} floatingLabel />
+          </CommentSelectableContent>
         ) : (
-          <span style={{ color: 'var(--lk-fg-3)' }}>Resposta sem texto visível.</span>
+          <AcpToolMetadata toolCall={toolCall} segmentKey={segmentKey} />
         )}
+        {toolCall.out ? (
+          <CommentSelectableContent source={outputSource} segmentKey={`${segmentKey}:output`}>
+            <ToolPayloadInspector label={uiText('components.output.70db5e')} value={toolCall.out} floatingLabel />
+          </CommentSelectableContent>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall }) {
+function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMsgToolCall; segmentKey: string; embedded?: boolean }) {
+  const disclosureKey = useContext(ExecutionDisclosureContext);
+  const [open, setOpen] = usePresentationDisclosure(disclosureKey, false);
   const inheritedSecrets = useContext(ToolPresentationSecretsContext);
   const toolCall = useMemo(() => {
     const secrets = [...inheritedSecrets, ...collectPresentationSecrets(rawToolCall.input)];
@@ -542,246 +1021,207 @@ function ToolCallPart({ toolCall: rawToolCall }: { toolCall: AgentMsgToolCall })
     };
   }, [rawToolCall, inheritedSecrets]);
   const detailsId = useId();
-  const [open, setOpen] = useExecutionDisclosure();
   const [htmlOpen, setHtmlOpen] = useState(false);
-  const durationMs = toolCall.startedAt && toolCall.completedAt ? Date.parse(toolCall.completedAt) - Date.parse(toolCall.startedAt) : undefined;
-  const durationLabel =
-    durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? `${(durationMs / 1000).toFixed(2)} s` : 'Tempo não disponível';
   const failure = describeToolFailure(toolCall);
-  const status = describeToolStatus(toolCall, failure);
-  const toolName = toolCall.name.trim() || 'ferramenta';
-  const tone = failure ? 'var(--lk-err)' : toolCall.status === 'done' || toolCall.out ? 'var(--lk-ok)' : 'var(--lk-info)';
+  const caption = toolCallCaption(toolCall, failure);
   const htmlRender = useMemo(() => parseHtmlRenderMarker(toolCall.out), [toolCall.out]);
   const hasInput = hasMeaningfulToolPayload(toolCall.input);
-  const metadata = useMemo(() => {
-    let input: Record<string, unknown> = {};
-    let output: Record<string, unknown> = {};
-    try {
-      input = JSON.parse(toolCall.input) ?? {};
-    } catch {}
-    try {
-      output = JSON.parse(toolCall.out ?? '{}') ?? {};
-    } catch {}
-    const target = [input.path, input.filePath, input.file, input.url, input.command].find((value) => typeof value === 'string');
-    const files = Array.isArray(output.files)
-      ? output.files.flatMap((file) =>
-          typeof file === 'string'
-            ? [file]
-            : file && typeof file === 'object' && typeof file.path === 'string'
-              ? [`${file.path}${typeof file.change === 'string' ? ` (${file.change})` : ''}`]
-              : [],
-        )
-      : [];
-    return { target: typeof target === 'string' ? target : undefined, files };
-  }, [toolCall.input, toolCall.out]);
+  const headerPointerStart = useRef<{ x: number; y: number } | null>(null);
+  const suppressHeaderToggleRef = useRef(false);
+  const toggleToolCallOpen = () => setOpen(!open);
+  const handleToolCallHeaderPointerDown = (event: PointerEvent<HTMLElement>) => {
+    headerPointerStart.current = { x: event.clientX, y: event.clientY };
+  };
+  const handleToolCallCaptionMouseUp = (event: MouseEvent<HTMLElement>) => {
+    const nativeSelection = window.getSelection();
+    if (nativeSelection && !nativeSelection.isCollapsed && nativeSelection.containsNode(event.currentTarget, true)) {
+      suppressHeaderToggleRef.current = true;
+      return;
+    }
+    const start = headerPointerStart.current;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) {
+      suppressHeaderToggleRef.current = true;
+    }
+  };
+  const handleToolCallHeaderClick = (event: MouseEvent<HTMLElement>) => {
+    const start = headerPointerStart.current;
+    headerPointerStart.current = null;
+    if (suppressHeaderToggleRef.current) {
+      suppressHeaderToggleRef.current = false;
+      return;
+    }
+    if (event.currentTarget.querySelector('[data-message-active-selection]')) return;
+    if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 4) return;
+    toggleToolCallOpen();
+  };
+  const handleToolCallHeaderKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    toggleToolCallOpen();
+  };
   return (
-    <div
-      style={{
-        border: `1px solid ${failure ? 'color-mix(in oklab, var(--lk-err) 35%, var(--lk-border))' : 'var(--lk-border)'}`,
-        background: failure ? 'var(--lk-err-soft)' : 'var(--lk-bg-2)',
-        borderRadius: 6,
-        fontFamily: 'var(--lk-ff-mono)',
-        fontSize: 11,
-        overflow: 'hidden',
-      }}
-    >
+    <div style={{ minWidth: 0 }} data-tool-call-id={toolCall.id} data-tool-error={Boolean(failure)}>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        style={{
-          width: '100%',
-          border: 0,
-          background: 'transparent',
-          color: 'var(--lk-fg-2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          padding: '6px 8px',
-          textAlign: 'left',
-          cursor: 'pointer',
-          fontFamily: 'inherit',
-          fontSize: 11,
-          minHeight: 44,
-        }}
         aria-expanded={open}
         aria-controls={detailsId}
-        data-tool-error={Boolean(failure)}
-        data-tool-call-id={toolCall.id}
-        aria-label={`${open ? 'Ocultar' : 'Mostrar'} detalhes da ferramenta ${toolName}`}
+        aria-label={uiText('components.details.for.tool.18d80c', {
+          value0: open ? uiText('components.hide.4f5841') : uiText('components.show.906dc6'),
+          value1: caption,
+        })}
+        onPointerDown={handleToolCallHeaderPointerDown}
+        onClick={handleToolCallHeaderClick}
+        onKeyDown={handleToolCallHeaderKeyDown}
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 4,
+          maxWidth: '100%',
+          border: 0,
+          background: 'transparent',
+          padding: 0,
+          margin: 0,
+          textAlign: 'left',
+          cursor: 'pointer',
+          fontFamily: 'var(--lk-ff)',
+          fontSize: 11.5,
+          lineHeight: 1.45,
+          color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)',
+        }}
       >
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            minWidth: 0,
-            color: tone,
-            flex: '1 1 auto',
-          }}
-        >
-          <Icon name={failure ? 'Flag' : 'Tool'} size="sm" />
-          <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={toolName}>
-            {toolName}
-          </b>
-        </span>
-        <span style={{ color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', whiteSpace: 'nowrap', flexShrink: 0 }}>{status}</span>
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s', flexShrink: 0 }} />
-      </button>
-      <div style={{ padding: '0 8px 6px', display: 'flex', flexWrap: 'wrap', gap: 8, color: 'var(--lk-fg-3)' }}>
-        <span title="Intervalo entre eventos registrados de início e conclusão da chamada.">{durationLabel}</span>
-        {toolCall.id && <span title={toolCall.id}>Chamada {toolCall.id.slice(0, 8)}</span>}
-      </div>
-      {metadata.target && (
-        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          Alvo: {metadata.target.slice(0, 180)}
-          {metadata.target.length > 180 ? '…' : ''}
-        </div>
-      )}
-      {metadata.files.length > 0 && (
-        <div style={{ padding: '0 8px 6px', overflowWrap: 'anywhere', color: 'var(--lk-fg-2)' }}>
-          Arquivos informados: {metadata.files.slice(0, 2).join(', ')}
-          {metadata.files.length > 2 ? ` e mais ${metadata.files.length - 2}` : ''}
-        </div>
-      )}
-      {open && htmlRender && (
-        <details open={htmlOpen} onToggle={(event) => setHtmlOpen(event.currentTarget.open)} style={{ borderTop: '1px solid var(--lk-border)' }}>
-          <summary
+        <CommentSelectableContent source={caption} segmentKey={`${segmentKey}:header`}>
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: caption text selection for comment workflow */}
+          <span
             style={{
-              padding: '6px 8px',
-              fontSize: 11,
-              color: 'var(--lk-fg-3)',
-              cursor: 'pointer',
-              fontFamily: 'var(--lk-ff)',
-              userSelect: 'none',
+              ...toolCallHeaderLabelStyle,
+              minWidth: 0,
+              userSelect: 'text',
+              cursor: 'text',
+              color: 'inherit',
+              fontSize: 'inherit',
             }}
+            title={toolCall.name}
+            onMouseUp={handleToolCallCaptionMouseUp}
           >
-            HTML Preview
-          </summary>
-          {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
-        </details>
-      )}
+            {caption}
+          </span>
+        </CommentSelectableContent>
+        <Icon
+          name="Chev"
+          size="sm"
+          style={{
+            ...toolCallChevronStyle(open),
+            flexShrink: 0,
+            pointerEvents: 'none',
+          }}
+        />
+      </button>
       {open && (
-        <div id={detailsId} style={{ borderTop: '1px solid var(--lk-border)', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
-          {failure && <ToolRecoveryPanel failure={failure} />}
-          {metadata.files.length > 0 && (
-            <section aria-label="Arquivos envolvidos">
-              <strong>Arquivos envolvidos, informados pela ferramenta</strong>
-              <ul>
-                {metadata.files.slice(0, 20).map((file, index) => (
-                  <li key={`${index}:${file}`} style={{ overflowWrap: 'anywhere' }}>
-                    {file}
-                  </li>
-                ))}
-              </ul>
-              {metadata.files.length > 20 && <span>Lista limitada a 20 arquivos; consulte a saída disponível.</span>}
-            </section>
+        <>
+          {htmlRender && (
+            <details
+              open={htmlOpen}
+              onToggle={(event) => setHtmlOpen(event.currentTarget.open)}
+              style={{
+                marginTop: 6,
+                marginLeft: 16,
+                color: 'var(--lk-fg-3)',
+                fontSize: 11,
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer',
+                  fontFamily: 'var(--lk-ff)',
+                  userSelect: 'none',
+                }}
+              >
+                HTML Preview
+              </summary>
+              {htmlOpen && <CodeModeHtmlPreview html={htmlRender.html} title={htmlRender.title} />}
+            </details>
           )}
-          {hasInput ? <ToolPayloadInspector label="Entrada" value={toolCall.input} /> : <AcpToolMetadata toolCall={toolCall} />}
-          {toolCall.out && <ToolPayloadInspector label="Saída" value={toolCall.out} />}
-        </div>
+          <ToolCallDetailPayloads detailsId={detailsId} toolCall={toolCall} hasInput={hasInput} segmentKey={segmentKey} style={{ marginTop: 6 }} />
+        </>
       )}
-    </div>
-  );
-}
-
-function ToolRecoveryPanel({ failure }: { failure: ToolFailure }) {
-  return (
-    <div
-      style={{
-        border: '1px solid color-mix(in oklab, var(--lk-err) 30%, var(--lk-border))',
-        background: 'var(--lk-panel)',
-        borderRadius: 6,
-        padding: 8,
-        color: 'var(--lk-fg-2)',
-        fontFamily: 'var(--lk-ff)',
-        fontSize: 11.5,
-        lineHeight: 1.45,
-        minWidth: 0,
-      }}
-      role="status"
-    >
-      <div style={{ color: 'var(--lk-fg)', fontWeight: 650, marginBottom: 4 }}>A ferramenta falhou</div>
-      <div style={{ overflowWrap: 'anywhere' }}>{failure.what}</div>
-      <div style={{ marginTop: 4, overflowWrap: 'anywhere' }}>{failure.why}</div>
-      <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        <button type="button" className="lk-btn lk-sm" onClick={() => navigateWorkspace('/logs')} style={{ minHeight: 44 }}>
-          <Icon name="File" size="sm" /> Abrir logs
-        </button>
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => navigateWorkspace('/agents')} style={{ minHeight: 44 }}>
-          <Icon name="Settings" size="sm" /> Abrir configuração
-        </button>
-      </div>
-      <div style={{ marginTop: 6, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>{failure.next}</div>
     </div>
   );
 }
 
 function hasMeaningfulToolPayload(value: string): boolean {
   const normalized = value.trim();
-  return normalized !== '' && normalized !== '{}' && normalized !== 'null' && normalized !== 'undefined';
+  if (normalized === '' || normalized === '{}' || normalized === 'null' || normalized === 'undefined') return false;
+  try {
+    const parsed = JSON.parse(normalized) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const keys = Object.keys(parsed);
+      if (keys.length === 1 && keys[0] === '_toolName') return false;
+    }
+  } catch {
+    // Non-JSON payloads are shown as-is.
+  }
+  return true;
 }
 
-function AcpToolMetadata({ toolCall }: { toolCall: AgentMsgToolCall }) {
+function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall; segmentKey: string }) {
   const [mcpServer, mcpTool] = toolCall.name.includes('/') ? toolCall.name.split('/', 2) : [null, toolCall.name];
+  const source = mcpServer
+    ? `MCP ${mcpServer} · ${mcpTool}${toolCall.acpKind ? `\nACP type: ${toolCall.acpKind}` : ''}`
+    : `Tool: ${toolCall.name}${toolCall.acpKind ? `\nACP type: ${toolCall.acpKind}` : ''}`;
   return (
-    <div style={{ color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff)', fontSize: 11.5, lineHeight: 1.45 }}>
-      {mcpServer ? (
-        <div>
-          MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> · ferramenta <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
-        </div>
-      ) : (
-        <div>
-          Ferramenta <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
-        </div>
-      )}
-      {toolCall.acpKind ? <div style={{ marginTop: 4 }}>Tipo ACP: {toolCall.acpKind}</div> : null}
-      <div style={{ marginTop: 6 }}>
-        O provedor ACP não enviou os argumentos desta chamada. Quando a Lilka executa a ferramenta localmente (arquivos, terminal ou MCP observado), os args
-        aparecem aqui.
+    <CommentSelectableContent source={source} segmentKey={`${segmentKey}:meta`}>
+      <div
+        style={{
+          color: 'var(--lk-fg-3)',
+          fontFamily: 'var(--lk-ff)',
+          fontSize: 11.5,
+          lineHeight: 1.45,
+          userSelect: 'text',
+        }}
+      >
+        {mcpServer ? (
+          <div>
+            MCP <b style={{ color: 'var(--lk-fg-2)' }}>{mcpServer}</b> {uiText('components.tool.788048')} <b style={{ color: 'var(--lk-fg-2)' }}>{mcpTool}</b>
+          </div>
+        ) : (
+          <div>
+            {uiText('components.tool.d4dfd0')} <b style={{ color: 'var(--lk-fg-2)' }}>{toolCall.name}</b>
+          </div>
+        )}
+        {toolCall.acpKind ? (
+          <div style={{ marginTop: 4 }}>
+            {uiText('components.acp.type.f4ac3b')} {toolCall.acpKind}
+          </div>
+        ) : null}
+        <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
       </div>
-    </div>
+    </CommentSelectableContent>
   );
 }
 
-function ReasoningPart({ text, isActive }: { text: string; isActive?: boolean }) {
-  const detailsId = useId();
-  const [open, setOpen] = useExecutionDisclosure();
+function ReasoningPart({ text, segmentKey, isActive, compact }: { text: string; segmentKey: string; isActive?: boolean; compact: boolean }) {
+  const displayText = text || uiText('components.no.reasoning.details.632ad2');
   return (
-    <div style={{ border: '1px solid var(--lk-border)', borderRadius: 6, background: 'var(--lk-bg-2)' }}>
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        className="lk-btn lk-ghost lk-sm"
-        style={{ width: '100%', justifyContent: 'flex-start', fontSize: 11, color: 'var(--lk-fg-3)', minHeight: 44 }}
-        aria-expanded={open}
-        aria-controls={detailsId}
-        aria-label={`${open ? 'Ocultar' : 'Mostrar'} raciocínio${isActive ? ' em andamento' : ''}`}
-      >
-        <Icon name="Sparkles" size="sm" />
-        Raciocínio{isActive ? ' em andamento' : ''}
-        <span style={{ flex: 1 }} />
-        <Icon name="Chev" size="sm" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.12s' }} />
-      </button>
-      {open && (
-        <pre
-          id={detailsId}
+    <div data-reasoning-part="" style={{ minWidth: 0 }}>
+      <CommentSelectableContent source={displayText} segmentKey={segmentKey}>
+        <div
           style={{
-            margin: 0,
-            padding: 8,
-            maxHeight: 220,
-            overflowY: 'auto',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
             wordBreak: 'break-word',
-            fontSize: 11,
-            color: 'var(--lk-fg-2)',
+            fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`,
+            lineHeight: 1.58,
+            fontStyle: 'normal',
+            color: 'color-mix(in srgb, var(--lk-fg) 58%, transparent)',
+            userSelect: 'text',
+            cursor: 'text',
           }}
           dir="auto"
           aria-live={isActive ? 'polite' : undefined}
         >
-          {text || 'Sem detalhes de raciocínio.'}
-        </pre>
-      )}
+          {displayText}
+        </div>
+      </CommentSelectableContent>
     </div>
   );
 }
@@ -790,7 +1230,7 @@ function groupPartsByAgent(parts: AgentMsgPart[]): Array<{ name: string; parts: 
   const groups: Array<{ name: string; parts: AgentMsgPart[] }> = [];
   const byName = new Map<string, AgentMsgPart[]>();
   for (const part of parts) {
-    const name = getPartAgentName(part) ?? 'Agente';
+    const name = getPartAgentName(part) ?? uiText('components.agent.354b2d');
     const existing = byName.get(name);
     if (existing) {
       existing.push(part);
@@ -816,40 +1256,31 @@ interface ToolFailure {
   next: string;
 }
 
-function describeToolStatus(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
-  if (toolCall.awaitingConfirmation) return 'aguardando confirmação';
-  if (failure) return failure.label;
-  if (toolCall.status === 'done') return 'concluída';
-  if (toolCall.status === 'running') return 'executando';
-  if (toolCall.out) return 'concluída';
-  return 'executando';
-}
-
 function describeToolFailure(toolCall: AgentMsgToolCall): ToolFailure | null {
   const message = toolCall.errorMessage ?? extractStructuredToolErrorMessage(toolCall.out);
   if (toolCall.status !== 'error' && toolCall.status !== 'denied' && !message) return null;
   if (!message && toolCall.status !== 'denied') return null;
   const normalized = `${toolCall.status ?? ''} ${message ?? ''}`.toLowerCase();
-  const label = toolCall.status === 'denied' || normalized.includes('denied') || normalized.includes('permission') ? 'bloqueada' : 'falhou';
+  const label =
+    toolCall.status === 'denied' || normalized.includes('denied') || normalized.includes('permission')
+      ? uiText('components.blocked.068f78')
+      : uiText('components.failed.5599c7');
   const why =
-    label === 'bloqueada'
-      ? 'Provável causa: permissão de ferramenta negada, credencial ausente ou política do agente bloqueando a chamada.'
+    label === uiText('components.blocked.068f78')
+      ? uiText('components.likely.cause.tool.permission.denied.missing.credentials.or.agent.45df5c')
       : normalized.includes('timeout') || normalized.includes('timed out')
-        ? 'Provável causa: timeout, serviço externo lento ou processo local sem resposta.'
+        ? uiText('components.likely.cause.timeout.slow.external.service.or.unresponsive.local.0dd53b')
         : normalized.includes('not found') || normalized.includes('enoent')
-          ? 'Provável causa: caminho, recurso ou comando não encontrado no workspace.'
-          : 'Provável causa: erro da ferramenta, configuração incompleta ou resposta inválida do recurso chamado.';
+          ? uiText('components.likely.cause.path.resource.or.command.not.found.in.d5449e')
+          : uiText('components.likely.cause.tool.error.incomplete.configuration.or.invalid.response.db50ed');
   return {
     label,
-    what: message ? `O que aconteceu: ${message}` : 'O que aconteceu: a chamada terminou sem resultado utilizável.',
+    what: message
+      ? uiText('components.what.happened.ae9124', { value0: message })
+      : uiText('components.what.happened.the.call.ended.without.a.usable.result.f64794'),
     why,
-    next: 'Próximo passo: confira o log completo, ajuste a configuração do agente ou da ferramenta e reenvie a última mensagem pelo composer.',
+    next: uiText('components.next.step.check.the.full.log.adjust.the.agent.5ec820'),
   };
-}
-
-function navigateWorkspace(path: string): void {
-  if (typeof window === 'undefined') return;
-  window.location.assign(path);
 }
 
 /** Renders ordered agent parts (text, reasoning, tool calls) without the full bubble chrome. */

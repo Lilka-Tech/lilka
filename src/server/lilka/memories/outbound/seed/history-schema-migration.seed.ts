@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -10,10 +10,10 @@ export const REASSESSMENT_DECISION_MIGRATION_ID = '202609070009-reassessment-dec
 export const REASSESSMENT_APPLICATION_MIGRATION_ID = '202609070010-reassessment-application';
 
 @Injectable()
-export class HistorySchemaMigrationSeed implements OnApplicationBootstrap {
+export class HistorySchemaMigrationSeed  {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       await manager.query(`CREATE TABLE IF NOT EXISTS chronicle_entity (

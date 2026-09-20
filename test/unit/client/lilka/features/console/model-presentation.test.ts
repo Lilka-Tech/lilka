@@ -13,12 +13,12 @@ describe('modelPresentation', () => {
     expect(modelMetadataStatus({ id: '1', name: 'gpt-4o', openRouterId: 'openai/gpt-4o' })).toBe('enriched');
     expect(modelMetadataStatus({ id: '2', name: 'local', contextWindow: 8192 })).toBe('partial');
     expect(modelMetadataStatus({ id: '3', name: 'raw-model' })).toBe('pending');
-    expect(modelMetadataBadge('pending').label).toBe('Metadados pendentes');
+    expect(modelMetadataBadge('pending').label).toBe('Pending metadata');
   });
 
   it('avoids repeating missing context text', () => {
     expect(formatContextWindow(null)).toBeNull();
-    expect(formatContextWindow(128_000)).toBe('128.000 tokens');
+    expect(formatContextWindow(128_000)).toBe('128,000 tokens');
   });
 
   it('detects experimental model names', () => {

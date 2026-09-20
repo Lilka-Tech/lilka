@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -27,10 +28,10 @@ export function CommandParametersSection({ command: _command, onNavigate }: Comm
     <div style={rootStyle}>
       <EmptyState
         icon="Settings"
-        title="Entrada textual"
-        description="O comando recebe o texto informado no Work. Parâmetros estruturados não estão disponíveis nesta versão; edite o template em Implementação."
+        title={uiText('workshop.text.input.022b02')}
+        description={uiText('workshop.the.command.receives.the.text.entered.in.work.structured.ae5079')}
         density="panel"
-        actions={onNavigate ? [{ label: 'Abrir Implementação', onClick: () => onNavigate('implementation') }] : undefined}
+        actions={onNavigate ? [{ label: uiText('workshop.open.implementation.1a28de'), onClick: () => onNavigate('implementation') }] : undefined}
       />
     </div>
   );

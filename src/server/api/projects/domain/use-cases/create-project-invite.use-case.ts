@@ -26,7 +26,7 @@ export class CreateProjectInviteUseCase {
     const invite = await this.repository.createInvite({
       projectId,
       createdById: ownerId,
-      role: 'editor',
+      role: 'non_manager',
       tokenHash: hashProjectInviteToken(token),
       expiresAt: new Date(now.getTime() + PROJECT_INVITE_TTL_MS),
       revokedAt: null,

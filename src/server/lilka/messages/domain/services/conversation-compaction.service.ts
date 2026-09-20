@@ -1,13 +1,16 @@
 import { createHash } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../entities/message.entity';
@@ -38,6 +41,7 @@ export class ConversationCompactionService {
     private readonly checkpoints: ContextCheckpointService,
     @InjectPinoLogger(ConversationCompactionService.name)
     private readonly logger: PinoLogger,
+    private readonly moduleRef: ModuleRef,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
@@ -48,6 +52,9 @@ export class ConversationCompactionService {
     existingCheckpoint: ContextCheckpointEntity | null;
     messages: MessageEntity[];
     agentModel?: LanguageModel | null;
+    compressionSystemPrompt?: string;
+    compressionTaskPrompt?: string;
+    focusInstruction?: string;
     modelMetadata?: Record<string, unknown> | null;
     projectId?: UUID | null;
     traceId?: string | null;
@@ -63,15 +70,29 @@ export class ConversationCompactionService {
       })}`,
     );
 
+    const compactionTrigger = input.existingCheckpoint ? 'auto' : 'manual';
+    if (input.projectId) {
+      this.fireLifecycleHook({
+        hookEvent: 'PreCompact',
+        projectId: input.projectId,
+        conversationId: input.conversationId,
+        sessionId: input.conversationId,
+        compactionTrigger,
+      });
+    }
     const behavior = await this.systemBehaviors?.resolve('context-compression', input.projectId);
     if (behavior?.enabled === false) return input.existingCheckpoint;
+    const systemPrompt = input.compressionSystemPrompt ?? behavior?.prompts.systemPrompt ?? behavior?.prompts.conversation;
+    const taskPrompt = input.compressionTaskPrompt ?? behavior?.prompts.taskPrompt;
     const sourceReferences = input.messages.map((message) => `message:${message.id}`);
     const rangeKey = createHash('sha256').update(JSON.stringify(sourceReferences)).digest('hex');
     const summaryResult = await this.generateSummary(
       input.existingCheckpoint?.summary ?? null,
       input.messages,
       input.agentModel ?? null,
-      behavior?.prompts.conversation,
+      systemPrompt,
+      taskPrompt,
+      input.focusInstruction,
       { traceId: input.traceId ?? null, idempotencyKey: rangeKey, modelMetadata: input.modelMetadata ?? null },
     );
     const summary = summaryResult.summary;
@@ -91,6 +112,7 @@ export class ConversationCompactionService {
           ...(input.modelMetadata ?? {}),
           summaryProvider: failure.provider,
           compressionPromptVersion: behavior?.defaultVersion ?? 'conversation-compaction/v1',
+          compressionPromptRevision: behavior?.promptRevision,
           compressionPromptVariant: 'conversation',
         },
         policyVersion: 'conversation-compaction/v1',
@@ -114,6 +136,7 @@ export class ConversationCompactionService {
       modelMetadata: {
         ...(input.modelMetadata ?? {}),
         compressionPromptVersion: behavior?.defaultVersion ?? 'conversation-compaction/v1',
+        compressionPromptRevision: behavior?.promptRevision,
         compressionPromptVariant: 'conversation',
       },
       policyVersion: 'conversation-compaction/v1',
@@ -141,6 +164,15 @@ export class ConversationCompactionService {
         },
       });
     }
+    if (input.projectId) {
+      this.fireLifecycleHook({
+        hookEvent: 'PostCompact',
+        projectId: input.projectId,
+        conversationId: input.conversationId,
+        sessionId: input.conversationId,
+        compactionTrigger,
+      });
+    }
     return checkpoint;
   }
 
@@ -149,12 +181,14 @@ export class ConversationCompactionService {
     messages: MessageEntity[],
     agentModel: LanguageModel | null,
     configuredPrompt: string | undefined,
+    taskPrompt: string | undefined,
+    focusInstruction: string | undefined,
     audit: { traceId: string | null; idempotencyKey: string; modelMetadata: Record<string, unknown> | null },
   ): Promise<SummaryResult> {
-    const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt);
+    const userPrompt = this.buildPrompt(existingSummary, messages, configuredPrompt, taskPrompt, focusInstruction);
     const failures: SummaryAttemptFailure[] = [];
 
-    if (agentModel) {
+    if (agentModel && !isSystem2Forbidden()) {
       const call = await this.startCompactionCall(audit, 'agent-model', userPrompt, 1);
       try {
         const { generateText } = await loadAiRuntime();
@@ -216,9 +250,18 @@ export class ConversationCompactionService {
     await this.executionJournal.closeModelCall(modelCallId, 'completed', payload);
   }
 
-  private buildPrompt(existingSummary: string | null, messages: MessageEntity[], configuredPrompt?: string): string {
+  private buildPrompt(
+    existingSummary: string | null,
+    messages: MessageEntity[],
+    configuredPrompt?: string,
+    taskPrompt?: string,
+    focusInstruction?: string,
+  ): string {
+    const focus = focusInstruction?.trim();
     return [
       configuredPrompt ?? CODEX_COMPACTION_PROMPT,
+      taskPrompt?.trim() ? taskPrompt.trim() : '',
+      focus ? `## Focus for this compaction (prioritize and preserve detail on this)\n${focus}` : '',
       existingSummary ? `## Previous compaction summary (integrate still-relevant parts)\n${existingSummary}` : '',
       `## Messages to incorporate into the new summary\n${this.formatMessages(messages)}`,
     ]
@@ -242,5 +285,19 @@ export class ConversationCompactionService {
         return `### ${message.role} ${message.createdAt.toISOString()}\n${content}`;
       })
       .join('\n\n');
+  }
+
+  private fireLifecycleHook(input: {
+    hookEvent: 'PreCompact' | 'PostCompact';
+    projectId: string;
+    conversationId: string;
+    sessionId: string;
+    compactionTrigger: 'manual' | 'auto';
+  }): void {
+    try {
+      this.moduleRef.get(LifecycleHookEmitter, { strict: false }).emit(input);
+    } catch {
+      // Lifecycle hooks are optional during bootstrap.
+    }
   }
 }

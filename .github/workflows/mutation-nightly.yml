@@ -1,0 +1,65 @@
+name: mutation-nightly
+on:
+  schedule:
+    - cron: 0 3 * * 1
+  workflow_call:
+    inputs:
+      base:
+        type: string
+        required: false
+        default: ''
+  workflow_dispatch: null
+permissions:
+  contents: read
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-ci
+        with:
+          native: "true"
+      - id: mutants-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-${{ runner.os }}-${{ runner.arch }}-25.3.1
+      - name: Install cargo-mutants
+        run: cargo install --locked cargo-mutants --version 25.3.1
+        if: steps.mutants-cache.outputs.cache-hit != 'true'
+      - name: Cache installed mutation tool
+        if: steps.mutants-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cargo/bin/cargo-mutants
+          key: cargo-mutants-${{ runner.os }}-${{ runner.arch }}-25.3.1
+      - name: Run mutation suite
+        env:
+          CI_BASE_SHA: ${{ inputs.base }}
+          CARGO_INCREMENTAL: "1"
+          LILKA_TEST_TIMEOUT_MS: "1800000"
+          LILKA_TEST_MAX_RSS_MIB: "4096"
+        run: bun test/scripts/run-mutation-suite.mjs
+      - name: Upload mutation reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          retention-days: 7
+          name: mutation-reports
+          path: reports/mutation/
+          if-no-files-found: warn
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          retention-days: 7
+          name: test-reports
+          path: reports/test/
+          if-no-files-found: ignore
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}

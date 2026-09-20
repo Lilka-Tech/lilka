@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { ResourceSectionDef, SaveStatus, WorkshopResourceType } from './workshop.types';
 import { WORKSHOP_RESOURCE_TYPES } from './workshop.types';
 
@@ -171,7 +172,6 @@ export interface ResourceEditorShellProps {
   resourceType: WorkshopResourceType;
   resourceName: string;
   resourceDescription?: string | null;
-  resourceEmoji?: string | null;
   sections: ResourceSectionDef[];
   activeSection: string;
   onSectionChange: (section: string) => void;
@@ -179,6 +179,8 @@ export interface ResourceEditorShellProps {
   headerActions?: ReactNode;
   readOnly?: boolean;
   readOnlyLabel?: string;
+  hideBreadcrumb?: boolean;
+  hideProjectContext?: boolean;
   children: ReactNode;
 }
 
@@ -186,14 +188,15 @@ export function ResourceEditorShell({
   resourceType,
   resourceName,
   resourceDescription,
-  resourceEmoji,
   sections,
   activeSection,
   onSectionChange,
   saveStatus,
   headerActions,
   readOnly,
-  readOnlyLabel = 'Somente leitura',
+  readOnlyLabel = uiText('components.read.only.355af7'),
+  hideBreadcrumb = false,
+  hideProjectContext = false,
   children,
 }: ResourceEditorShellProps) {
   const typeConfig = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
@@ -203,25 +206,20 @@ export function ResourceEditorShell({
 
   return (
     <div style={shellStyle}>
-      {/* Breadcrumb */}
-      <nav style={breadcrumbStyle} aria-label="Breadcrumb">
-        <span>Workshop</span>
-        <span style={breadcrumbSepStyle}>›</span>
-        <span>{typeConfig.label}</span>
-        <span style={breadcrumbSepStyle}>›</span>
-        <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>
-          {resourceEmoji ? `${resourceEmoji} ` : ''}
-          {resourceName || 'Sem nome'}
-        </span>
-      </nav>
+      {!hideBreadcrumb && (
+        <nav style={breadcrumbStyle} aria-label="Breadcrumb">
+          <span>Workshop</span>
+          <span style={breadcrumbSepStyle}>›</span>
+          <span>{typeConfig.label}</span>
+          <span style={breadcrumbSepStyle}>›</span>
+          <span style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{resourceName || uiText('components.unnamed.54e5aa')}</span>
+        </nav>
+      )}
 
       {/* Header */}
       <header style={headerStyle}>
         <div style={headerLeftStyle}>
-          <h1 style={headerNameStyle}>
-            {resourceEmoji ? `${resourceEmoji} ` : ''}
-            {resourceName || 'Sem nome'}
-          </h1>
+          <h1 style={headerNameStyle}>{resourceName || uiText('components.unnamed.54e5aa')}</h1>
           {resourceDescription && <p style={headerDescStyle}>{resourceDescription}</p>}
         </div>
         <div style={headerRightStyle}>
@@ -230,9 +228,9 @@ export function ResourceEditorShell({
               <Icon name="Lock" size="sm" style={{ color: 'var(--lk-fg-3)' }} />
               {readOnlyLabel}
             </span>
-          ) : (
-            <span style={readOnlyBadgeStyle}>Edição no projeto</span>
-          )}
+          ) : !hideProjectContext ? (
+            <span style={readOnlyBadgeStyle}>{uiText('workshop.editing.in.project.493642')}</span>
+          ) : null}
           {saveStatus && <SaveStatusIndicator status={saveStatus} />}
           {headerActions}
         </div>
@@ -240,7 +238,7 @@ export function ResourceEditorShell({
 
       {/* Body: section nav + content */}
       <div style={bodyStyle} data-resource-editor-body>
-        <nav data-resource-editor-nav style={sectionNavStyle} aria-label="Seções do editor">
+        <nav data-resource-editor-nav style={sectionNavStyle} aria-label={uiText('workshop.editor.sections.1b6a2e')}>
           {groups.map(({ group, items }) => (
             <div key={group}>
               <div data-section-group-label style={sectionGroupLabelStyle}>
@@ -265,7 +263,7 @@ export function ResourceEditorShell({
           ))}
         </nav>
 
-        <main style={contentStyle} aria-label="Conteúdo do editor">
+        <main style={contentStyle} aria-label={uiText('workshop.editor.content.179180')}>
           {children}
         </main>
       </div>
@@ -275,10 +273,10 @@ export function ResourceEditorShell({
 
 function SaveStatusIndicator({ status }: { status: SaveStatus }) {
   const config = {
-    saved: { label: 'Salvo', color: 'var(--lk-fg-3)', icon: 'Check' as IconName },
-    saving: { label: 'Salvando...', color: 'var(--lk-accent)', icon: 'Refresh' as IconName },
-    dirty: { label: 'Alterações não salvas', color: 'var(--lk-warning, #f59e0b)', icon: 'Pencil' as IconName },
-    error: { label: 'Erro ao salvar', color: 'var(--lk-error, #ef4444)', icon: 'X' as IconName },
+    saved: { label: uiText('components.saved.d569ac'), color: 'var(--lk-fg-3)', icon: 'Check' as IconName },
+    saving: { label: uiText('common.saving'), color: 'var(--lk-accent)', icon: 'Refresh' as IconName },
+    dirty: { label: uiText('console.unsaved.changes.2dc981'), color: 'var(--lk-warning, #f59e0b)', icon: 'Pencil' as IconName },
+    error: { label: uiText('workshop.failed.to.save.c3be11'), color: 'var(--lk-error, #ef4444)', icon: 'X' as IconName },
   };
 
   const { label, color, icon } = config[status];
@@ -294,7 +292,7 @@ function SaveStatusIndicator({ status }: { status: SaveStatus }) {
 function groupSections(sections: ResourceSectionDef[]): { group: string; items: ResourceSectionDef[] }[] {
   const groups: { group: string; items: ResourceSectionDef[] }[] = [];
   for (const section of sections) {
-    const groupName = section.group ?? 'Geral';
+    const groupName = section.group ?? uiText('components.general.b6748d');
     const existing = groups.find((g) => g.group === groupName);
     if (existing) {
       existing.items.push(section);

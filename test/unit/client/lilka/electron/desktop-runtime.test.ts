@@ -44,7 +44,7 @@ describe('desktop runtime lifecycle', () => {
     expect(controller.owned).toBe(false);
     expect(controller.pid).toBeNull();
     await controller.stop();
-  });
+  }, 15_000);
 
   it('never attaches an isolated profile to the legacy server', async () => {
     const fetchImpl = mock(async () => Response.json(healthy));

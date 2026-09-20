@@ -1,219 +1,343 @@
-import wordmark from '@brand/logo-wordmark.jpeg';
-import { motion, useInView, useReducedMotion } from 'framer-motion';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { getWebsiteConfig } from './config';
+import { landingCopy } from './copy/landing.en';
 import './landing.css';
-import { landingMedia } from './landing-media';
+import { type TourScene, tourAsset, tourFrame } from './landing-media';
 
 const docs = 'https://github.com/Lilka-Tech/lilka#readme';
-const ease = [0.16, 1, 0.3, 1] as const;
-function Reveal({ children, className = '', id }: { children: ReactNode; className?: string; id?: string }) {
-  const ref = useRef<HTMLElement>(null);
-  const visible = useInView(ref, { margin: '-15% 0px', once: true });
-  const reduced = useReducedMotion();
-  return (
-    <motion.section
-      ref={ref}
-      id={id}
-      className={className}
-      initial={false}
-      animate={{
-        opacity: visible || reduced ? 1 : 0,
-        y: visible || reduced ? 0 : 24,
-      }}
-      transition={{ duration: reduced ? 0 : 0.6, ease }}
-    >
-      {children}
-    </motion.section>
-  );
+const copy = landingCopy;
+
+/**
+ * Text with an entrance animation. The full string stays in a single element so screen readers
+ * read it normally; only a decorative CSS class drives the reveal. When motion is reduced the
+ * class is dropped and the text renders plain and legible.
+ */
+function AnimatedText({
+  as: Tag = 'span',
+  reduced,
+  className,
+  children,
+}: {
+  as?: 'h1' | 'h2' | 'span';
+  reduced: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const classes = ['anim-text', reduced ? '' : 'is-animated', className].filter(Boolean).join(' ');
+  return <Tag className={classes}>{children}</Tag>;
 }
-function Capture({ slug, label, hero = false }: { slug: string; label: string; hero?: boolean }) {
-  const reduced = useReducedMotion();
-  const [failed, setFailed] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const ref = useRef<HTMLVideoElement>(null);
-  const visible = useInView(ref, { margin: '100px 0px' });
-  const media = landingMedia.find((item) => item.slug === slug);
-  useEffect(() => {
-    const video = ref.current;
-    if (!video) return;
-    if (!visible || paused || reduced) video.pause();
-    else void video.play().catch(() => {});
-  }, [visible, paused, reduced]);
-  if (!media) throw new Error(`Unknown motion asset: ${slug}`);
+
+/**
+ * Decorative animated backdrop for the landing. Pure CSS gradients drift behind the content
+ * (no 3D/canvas dependency, safe for every browser). Marked aria-hidden so it never enters the
+ * accessibility tree. When motion is reduced the drift is dropped and a single static wash remains.
+ */
+function LandingBackground({ reduced }: { reduced: boolean }) {
   return (
-    <motion.figure
-      className={`landing-capture${hero ? ' landing-capture-hero' : ''}`}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: reduced ? 0 : hero ? 0.8 : 0 }}
-    >
-      <div className="landing-media-stage">
-        {failed || reduced ? (
-          <picture>
-            <source srcSet={`/assets/motion/${slug}.webp`} type="image/webp" />
-            <img src={`/assets/motion/${slug}.png`} alt={label} width={2880} height={1800} />
-          </picture>
-        ) : (
-          <video
-            ref={ref}
-            autoPlay
-            muted
-            loop
-            playsInline
-            preload={hero ? 'auto' : 'none'}
-            aria-label={label}
-            poster={`/assets/motion/${slug}.webp`}
-            onError={() => setFailed(true)}
-          >
-            <source src={`/assets/motion/${slug}.mp4`} type="video/mp4" />
-            <source src={`/assets/motion/${slug}.webm`} type="video/webm" />
-            {label}
-          </video>
-        )}
-        {!failed && !reduced && (
-          <button className="motion-toggle" type="button" onClick={() => setPaused(!paused)} aria-label={`${paused ? 'Play' : 'Pause'} ${label}`}>
-            {paused ? 'Play' : 'Pause'}
-          </button>
-        )}
-      </div>
-      <figcaption>Motion illustration · {label}</figcaption>
-    </motion.figure>
-  );
-}
-function Diagram({ slug, alt }: { slug: string; alt: string }) {
-  return <img className="landing-diagram" src={`/assets/diagrams/${slug}.svg`} alt={alt} loading="lazy" />;
-}
-function Copy({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="landing-copy">
-      <h2>{title}</h2>
-      {children}
+    <div className={`landing-backdrop${reduced ? '' : ' is-animated'}`} aria-hidden="true">
+      <span className="landing-backdrop-orb landing-backdrop-orb-a" />
+      <span className="landing-backdrop-orb landing-backdrop-orb-b" />
+      <span className="landing-backdrop-grid" />
     </div>
   );
 }
+
+/** True while the element is near the viewport; used to play tours only when they can be seen. */
+function useNearViewport<T extends Element>(ref: { current: T | null }, margin = '160px') {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { rootMargin: `${margin} 0px` });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, margin]);
+  return near;
+}
+
+/** A screencast of the real app. Plays muted while visible; the poster stands in when motion is reduced. */
+function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const near = useNearViewport(video);
+  const reduced = useReducedMotion();
+  const [paused, setPaused] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    if (!near || paused || reduced) element.pause();
+    else void element.play().catch(() => undefined);
+  }, [near, paused, reduced]);
+  const poster = tourAsset(scene, 'jpg');
+  return (
+    <figure className="tour">
+      <div className="tour-frame">
+        {failed || reduced ? (
+          <img src={poster} alt={alt} width={tourFrame.width} height={tourFrame.height} loading="lazy" />
+        ) : (
+          <video
+            ref={video}
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster={poster}
+            aria-label={alt}
+            width={tourFrame.width}
+            height={tourFrame.height}
+            onError={() => setFailed(true)}
+          >
+            <source src={tourAsset(scene, 'mp4')} type="video/mp4" />
+            <source src={tourAsset(scene, 'webm')} type="video/webm" />
+          </video>
+        )}
+        {!failed && !reduced && (
+          <button className="tour-toggle" type="button" onClick={() => setPaused((value) => !value)} aria-pressed={paused}>
+            {paused ? copy.tourControls.play : copy.tourControls.pause}
+          </button>
+        )}
+      </div>
+      <figcaption>
+        <span>{caption}</span>
+        <span className="tour-note">{copy.tourNote}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+/** A chapter of the argument: a running label in the margin, the statement and its evidence beside it. */
+function Chapter({
+  id,
+  label,
+  title,
+  reduced,
+  children,
+  evidence,
+}: {
+  id: string;
+  label: string;
+  title: string;
+  reduced: boolean;
+  children: ReactNode;
+  evidence?: ReactNode;
+}) {
+  return (
+    <section id={id} className="chapter">
+      <div className="measure chapter-grid">
+        <a className="chapter-label" href={`#${id}`}>
+          {label}
+        </a>
+        <div className="chapter-body">
+          <AnimatedText as="h2" reduced={reduced}>
+            {title}
+          </AnimatedText>
+          {children}
+        </div>
+      </div>
+      {evidence && <div className="measure chapter-evidence">{evidence}</div>}
+    </section>
+  );
+}
+
+function SharingDiagram() {
+  const { folder, entries, excluded, branch, caption } = copy.sharing.diagram;
+  return (
+    <figure className="diagram diagram-sharing">
+      <div className="diagram-tree" aria-hidden="true">
+        <div className="diagram-root">{folder}</div>
+        <ul>
+          {entries.map((entry) => (
+            <li key={entry}>{entry}/</li>
+          ))}
+        </ul>
+      </div>
+      <svg className="diagram-link" viewBox="0 0 160 220" aria-hidden="true" focusable="false">
+        <path d="M0 110 H60 C100 110 100 40 140 40" />
+        <path d="M0 110 H60 C100 110 100 180 140 180" />
+        <circle cx="140" cy="40" r="4" />
+        <circle cx="140" cy="180" r="4" />
+      </svg>
+      <div className="diagram-targets" aria-hidden="true">
+        <div className="diagram-target is-shared">
+          <span className="diagram-target-kind">git</span>
+          <span className="diagram-target-name">{branch}</span>
+          <span className="diagram-target-note">versioned with the repository</span>
+        </div>
+        <div className="diagram-target is-private">
+          <span className="diagram-target-kind">this machine only</span>
+          {excluded.map((item) => (
+            <span key={item} className="diagram-target-name">
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+function CloudDiagram() {
+  const { local, localDetail, cloud, cloudDetail, flow, caption } = copy.cloud.diagram;
+  return (
+    <figure className="diagram diagram-cloud">
+      <div className="diagram-node">
+        <span className="diagram-node-name">{local}</span>
+        <span className="diagram-node-detail">{localDetail}</span>
+      </div>
+      <svg className="diagram-arrow" viewBox="0 0 120 24" aria-hidden="true" focusable="false">
+        <path d="M0 12 H108" />
+        <path d="M100 4 L110 12 L100 20" />
+      </svg>
+      <div className="diagram-node is-soon">
+        <span className="diagram-node-name">{cloud}</span>
+        <span className="diagram-node-detail">{cloudDetail}</span>
+        <ol className="diagram-flow">
+          {flow.map((step) => (
+            <li key={step}>{step}</li>
+          ))}
+        </ol>
+      </div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
 export function LandingPage() {
   const downloads = getWebsiteConfig();
+  const reduced = useReducedMotion();
   const download = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? downloads.lilkaWindowsDownloadUrl : downloads.lilkaDownloadUrl;
   const cta = (
-    <a className="landing-button" href={download}>
-      Download Lilka
+    <a className="landing-button landing-cta-interactive" href={download}>
+      {copy.download.button}
     </a>
   );
+
   return (
-    <div className="site-shell landing">
-      <header className="site-header">
-        <nav className="landing-width landing-nav" aria-label="Main navigation">
-          <a href="#top" aria-label="Lilka home">
-            <img className="brand-wordmark" src={wordmark} alt="Lilka" />
+    <div className={`site-shell landing${reduced ? ' is-reduced' : ''}`}>
+      <LandingBackground reduced={reduced} />
+      <header className="landing-header">
+        <nav className="measure landing-nav" aria-label="Main navigation">
+          <a className="landing-brand" href="#top" aria-label="Lilka home">
+            <span className="landing-wordmark" />
           </a>
-          <div>
-            <a href="#agencies">Agencies</a>
-            <a href="#visibility">Visibility</a>
-            <a href="#cloud">Cloud</a>
+          <div className="landing-nav-links">
+            <a href={`#${copy.transparency.id}`}>{copy.nav.transparency}</a>
+            <a href={`#${copy.sharing.id}`}>{copy.nav.sharing}</a>
+            <a href={`#${copy.context.id}`}>{copy.nav.context}</a>
+            <a href={`#${copy.agencies.id}`}>{copy.nav.agencies}</a>
           </div>
           {cta}
         </nav>
       </header>
+
       <main>
-        <section id="top" className="landing-width landing-hero">
-          <h1>
-            Your agent doesn't need a group chat.
-            <br />
-            <em>It needs a process.</em>
-          </h1>
-          <p>Lilka lets you design the exact steps your AI takes — and watch every single one of them happen.</p>
-          <div className="landing-actions">
-            {cta}
-            <a className="landing-link" href="#agencies">
-              Watch it think ↓
-            </a>
+        <section id="top" className="measure hero">
+          <div className="hero-statement">
+            <AnimatedText as="h1" reduced={reduced}>
+              {copy.hero.title}
+            </AnimatedText>
+            <p className="hero-lede">{copy.hero.subtitle}</p>
+            <div className="hero-actions">
+              {cta}
+              <a className="landing-link" href={`#${copy.transparency.id}`}>
+                {copy.hero.ctaSecondary}
+              </a>
+            </div>
           </div>
-          <Capture slug="section-01-hero" label="Dev Task Agency · Collector → Planner → Executor → Reviewer" hero />
         </section>
-        <Reveal id="problem" className="landing-width landing-row landing-text-first">
-          <Copy title="Right now, your agent is doing whatever it wants.">
-            <p>It's renaming your chats. Compressing your context. Rewriting its own memory. All without asking — and without showing you how.</p>
-            <p>You didn't sign up for a black box. You signed up for a tool.</p>
-          </Copy>
-          <Diagram slug="section-02-problem" alt="Your prompt enters a black box; an unexplained result comes out." />
-        </Reveal>
-        <Reveal id="agencies" className="landing-width landing-row">
-          <Capture slug="section-03-agencies" label="Dev Task Agency · context handoff and step re-run" />
-          <Copy title="Agency: the process, not the prompt.">
-            <p>
-              Break any task into steps. Give each step its own agent and explicit context — with independent review when you need it. Re-run a step. Go back.
-              Rebuild the sequence.
-            </p>
-            <p>Once the process is defined, execution stops being the hard part.</p>
-            <a className="landing-link" href={docs}>
-              See how agencies work →
-            </a>
-          </Copy>
-        </Reveal>
-        <Reveal id="visibility" className="landing-width landing-row landing-text-first">
-          <Copy title="No hidden prompts. No hidden calls. Nothing.">
-            <p>Every access to the model is visible — the system prompt, the tools, the MCPs, the skills. If your agent used it, you can see it.</p>
-          </Copy>
-          <Capture slug="section-04-visibility" label="Model context · prompts, tools, MCPs and skills" />
-        </Reveal>
-        <Reveal id="permissions" className="landing-width landing-row">
-          <Capture slug="section-05-permissions" label="Commit Agent · denied file deletion, allowed git commit" />
-          <Copy title="Your commit agent shouldn't be able to delete your database.">
-            <p>Give each agent exactly the tools it needs — nothing more. Fine-grained, per-agent permissions, set once and enforced every time.</p>
-          </Copy>
-        </Reveal>
-        <Reveal id="sharing" className="landing-width landing-row landing-text-first">
-          <Copy title="Your best agent shouldn't live on one machine.">
-            <p>
-              Version and share your project harness through git: skills, agents, agencies, tools, MCP configuration, commands, conversations and tasks. Your
-              team builds on what already works, instead of rebuilding it.
-            </p>
-            <p>Project memory and personal memory stay separate. Private memory stores and credentials are excluded from shared project snapshots.</p>
-          </Copy>
-          <Diagram slug="section-06-sharing" alt="Skills, agents, agencies, tools, MCPs, commands, conversations and tasks connected to a git branch." />
-        </Reveal>
-        <Reveal id="cloud" className="landing-width landing-centered">
-          <Copy title="Run it local. Scale it when it matters.">
-            <p>
-              Local, with your own keys or via ACP — same model as Cursor, Claude Code, Codex. When you're ready, move trusted agencies to Lilka Cloud and
-              trigger them from anywhere: a webhook, an alert, a schedule.
-            </p>
-            <p>Example: a monitoring alert fires → your agency analyzes it, filters noise, resolves what it can.</p>
-            <a className="landing-link" href="mailto:contact@lilka.tech?subject=Lilka%20Cloud">
-              Explore Lilka Cloud →
-            </a>
-          </Copy>
-          <Diagram slug="section-07-local-cloud" alt="Local laptop with BYOK and ACP connected to Lilka Cloud: alert to agency to resolved." />
-        </Reveal>
-        <Reveal id="remotion" className="landing-width landing-row">
-          <Capture slug="section-08-remotion" label="Video Editing Agency · seven steps and an output preview" />
-          <Copy title="Agencies aren't just for developers.">
-            <p>
-              An editing process can transcribe, analyze, cut, generate assets, mix audio, edit and render — each step handled by a focused agent. This
-              illustration shows how the roles fit together; configure the tools and model for your own production workflow.
-            </p>
-          </Copy>
-        </Reveal>
-        <Reveal id="download" className="landing-width landing-closing">
+
+        <Chapter
+          id={copy.transparency.id}
+          label={copy.transparency.label}
+          title={copy.transparency.title}
+          reduced={reduced}
+          evidence={<Tour scene="transparency" caption={copy.transparency.tour.caption} alt={copy.transparency.tour.alt} />}
+        >
+          {copy.transparency.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <p>
+            <strong>{copy.transparency.plugins.lead}</strong> {copy.transparency.plugins.emphasis}
+          </p>
+          <p>{copy.transparency.plugins.body}</p>
+        </Chapter>
+
+        <Chapter id={copy.sharing.id} label={copy.sharing.label} title={copy.sharing.title} reduced={reduced} evidence={<SharingDiagram />}>
+          {copy.sharing.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </Chapter>
+
+        <Chapter
+          id={copy.context.id}
+          label={copy.context.label}
+          title={copy.context.title}
+          reduced={reduced}
+          evidence={<Tour scene="context" caption={copy.context.tour.caption} alt={copy.context.tour.alt} />}
+        >
+          {copy.context.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </Chapter>
+
+        <Chapter
+          id={copy.agencies.id}
+          label={copy.agencies.label}
+          title={copy.agencies.title}
+          reduced={reduced}
+          evidence={<Tour scene="agencies" caption={copy.agencies.tour.caption} alt={copy.agencies.tour.alt} />}
+        >
+          <p className="punchline">
+            {copy.agencies.punchline} {copy.agencies.punchlineEmphasis}
+          </p>
+          {copy.agencies.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <a className="landing-link" href={docs}>
+            {copy.agencies.docsLink}
+          </a>
+        </Chapter>
+
+        <Chapter
+          id={copy.permissions.id}
+          label={copy.permissions.label}
+          title={copy.permissions.title}
+          reduced={reduced}
+          evidence={<Tour scene="permissions" caption={copy.permissions.tour.caption} alt={copy.permissions.tour.alt} />}
+        >
+          <p>{copy.permissions.body}</p>
+        </Chapter>
+
+        <Chapter id={copy.cloud.id} label={copy.cloud.label} title={copy.cloud.title} reduced={reduced} evidence={<CloudDiagram />}>
+          {copy.cloud.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <p className="soon">{copy.cloud.badge}</p>
+          <a className="landing-link" href="mailto:contact@lilka.tech?subject=Lilka%20Cloud">
+            {copy.cloud.notifyLink}
+          </a>
+        </Chapter>
+
+        <section id={copy.download.id} className="measure closing">
           <h2>
-            Stop hoping your agent gets it right.
-            <br />
-            Start telling it exactly what to do.
+            {copy.download.title} {copy.download.titleEmphasis}
           </h2>
           {cta}
-        </Reveal>
+        </section>
       </main>
-      <footer className="landing-width landing-footer">
-        <span>© 2026 Lilka</span>
-        <a href={docs}>Documentation</a>
+
+      <footer className="measure landing-footer">
+        <span>{copy.footer.copyright}</span>
+        <a href={docs}>{copy.footer.documentation}</a>
         <a href={downloads.lilkaDownloadUrl}>macOS</a>
         <a href={downloads.lilkaWindowsDownloadUrl}>Windows</a>
-        <a href="/privacy">Privacy</a>
-        <a href="/retention">Data retention</a>
-        <a href="/terms">Terms of use</a>
-        <a href="/contribute">Contribute</a>
-        <a href="/contributors">Contributors</a>
+        <a href="/privacy">{copy.footer.privacy}</a>
+        <a href="/retention">{copy.footer.retention}</a>
+        <a href="/terms">{copy.footer.terms}</a>
+        <a href="/contribute">{copy.footer.contribute}</a>
+        <a href="/contributors">{copy.footer.contributors}</a>
       </footer>
     </div>
   );

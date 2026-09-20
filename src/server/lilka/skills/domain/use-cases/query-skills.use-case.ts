@@ -8,6 +8,9 @@ import { SkillValidatorService } from '../services/skill-validator.service';
 export interface QuerySkillsOptions {
   /** When true, returns every skill including rows flagged as invalid/legacy. */
   includeInvalid?: boolean;
+  projectId?: string;
+  includeGlobal?: boolean;
+  includeReadOnly?: boolean;
 }
 
 @Injectable()
@@ -23,7 +26,13 @@ export class QuerySkillsUseCase {
     this.logger.debug(`input=${JSON.stringify(options)}`);
     const result = await ResultHelper.execute(async () => {
       const skills = await this.skillRepository.findAll();
-      return options.includeInvalid ? skills : skills.filter((s) => !this.validator.isInvalid(s));
+      const scoped = skills.filter((skill) => {
+        if (options.projectId && skill.originProjectId !== options.projectId && !((options.includeGlobal ?? true) && !skill.originProjectId)) return false;
+        if (!options.projectId && options.includeGlobal === false && !skill.originProjectId) return false;
+        if (options.includeReadOnly === false && (!skill.originProjectId || Boolean(skill.originCapabilityId))) return false;
+        return true;
+      });
+      return options.includeInvalid ? scoped : scoped.filter((s) => !this.validator.isInvalid(s));
     });
     if (result[1]) this.logger.warn(`error=${result[1].message}`);
     else this.logger.debug('completed');

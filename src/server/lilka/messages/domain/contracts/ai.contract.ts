@@ -1,9 +1,29 @@
+import type { ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import type { AssistantGenerationResult, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
+
+/** Runtime-owned child execution controls; never populated from model output. */
+export type ChildExecutionOptions = {
+  depth: number;
+  maxDepth: number;
+  maxToolSteps: number;
+  maxOutputTokens?: number;
+  role: 'advisor' | 'worker' | 'team-leader';
+  parentAgentId: string;
+  childId: string;
+  policySource: 'own' | 'inherit_snapshot';
+  /** Dynamic teams keep their coordinator; explicit named advisors may execute their narrowed links in the shared runtime. */
+  delegation: 'caller' | 'runtime';
+  /** Rebuilds granted tools, including depth-specific child controls, before each refresh. */
+  buildTools: () => Promise<ToolSet>;
+  ancestorDeniedEngines: CognitiveEngineRef[];
+};
 
 export abstract class AiContract {
   abstract generateStream(data: {
@@ -18,7 +38,11 @@ export abstract class AiContract {
     knowledgeContext?: string;
     taskMissionContext?: string;
     conversationContext?: string;
+    sessionContext?: string;
+    guideContext?: ResolvedGuideContext;
     projectId?: string;
+    /** Resolved private-memory account/profile identity from the parent execution. */
+    userProfileId?: string | null;
     taskId?: string;
     taskContext?: {
       taskId: string;
@@ -66,5 +90,8 @@ export abstract class AiContract {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
     };
+    /** Execution trace for cognitive-runtime shadow telemetry. */
+    traceId?: string;
+    childExecution?: ChildExecutionOptions;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
 }

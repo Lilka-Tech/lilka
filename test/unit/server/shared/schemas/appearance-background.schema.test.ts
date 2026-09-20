@@ -31,6 +31,21 @@ describe('AppearanceBackgroundDefinitionSchema', () => {
     );
   });
 
+  it('accepts React Bits ambient and reactive contracts', () => {
+    expect(
+      AppearanceBackgroundDefinitionSchema.safeParse({ ...base, effect: 'rb-aurora', kind: 'ambient', renderer: 'react-bits' }).success,
+    ).toBe(true);
+    expect(
+      AppearanceBackgroundDefinitionSchema.safeParse({
+        ...base,
+        effect: 'rb-ripple-grid',
+        kind: 'reactive',
+        renderer: 'react-bits',
+        reactive: true,
+      }).success,
+    ).toBe(true);
+  });
+
   it('rejects incompatible renderers and out-of-range controls', () => {
     expect(AppearanceBackgroundDefinitionSchema.safeParse({ ...base, effect: 'particles', kind: 'ambient', renderer: 'css' }).success).toBe(false);
     expect(AppearanceBackgroundDefinitionSchema.safeParse({ ...base, effect: 'dots', kind: 'static', renderer: 'css', opacity: 2 }).success).toBe(false);

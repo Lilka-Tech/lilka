@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
 
@@ -25,9 +26,9 @@ export function getAgencyAgentCount(agency: AgencyStepsSource): number {
 export function getAgencyWorkflowMeta(agency: AgencyStepsSource): string {
   const stepCount = getAgencyStepCount(agency);
   const agentCount = getAgencyAgentCount(agency);
-  if (stepCount === 0) return 'Sem etapas';
-  const stepLabel = stepCount === 1 ? '1 etapa' : `${stepCount} etapas`;
-  const agentLabel = agentCount === 1 ? '1 agente' : `${agentCount} agentes`;
+  if (stepCount === 0) return uiText('agencies.no.steps.601e70');
+  const stepLabel = stepCount === 1 ? '1 etapa' : uiText('agencies.steps.d7a7d0', { value0: stepCount });
+  const agentLabel = agentCount === 1 ? uiText('agencies.1.agent.03499d') : uiText('agencies.agents.b60236', { value0: agentCount });
   return `${stepLabel} · ${agentLabel}`;
 }
 
@@ -35,8 +36,6 @@ export function findProjectsUsingAgency(projects: ProjectListItemResponse[], age
   return projects.filter((project) => (project.linkedAgencyIds ?? []).includes(agencyId));
 }
 
-export const AGENCY_WORKFLOW_EXPLANATION =
-  'Uma agência é um workflow: etapas encadeadas que delegam trabalho a agentes. O Kanban acompanha tasks; o fluxograma mostra a ordem das etapas.';
+export const AGENCY_WORKFLOW_EXPLANATION = uiText('agencies.an.agency.is.a.workflow.linked.steps.that.delegate.4c230c');
 
-export const AGENCY_HARNESS_EXPLANATION =
-  'O registro global fica no Workshop. Projetos vinculam a mesma agência no Harness para expor o workflow em Chat e Cowork com memórias e pasta local compartilhadas — sem duplicar a definição das etapas.';
+export const AGENCY_HARNESS_EXPLANATION = uiText('agencies.the.global.registry.is.in.workshop.projects.link.the.81ec27');

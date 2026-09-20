@@ -1,6 +1,10 @@
+import { BadRequestException } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { DataSource } from 'typeorm';
 import {
+  CloneSkillToProjectInput,
   type CreateSkillFileInput,
   CreateSkillFileSchema,
   type CreateSkillInput,
@@ -14,11 +18,15 @@ import {
   QuerySkillByIdInput,
   QuerySkillFilesInput,
   QuerySkillsInput,
+  QuerySkillUsagesInput,
   type UpdateSkillFileInput,
   UpdateSkillFileSchema,
   type UpdateSkillInput,
 } from '@/server/lilka/skills/domain/types/skill.types';
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
+import type { UUID } from '@/server/shared/types/uuid';
+import { SkillEntity } from '../../domain/entities/skill.entity';
+import { SkillFileEntity } from '../../domain/entities/skill-file.entity';
 import { RemoteSkillImportService } from '../../domain/services/remote-skill-import.service';
 import {
   type ExecuteSkillCatalogScriptInput,
@@ -32,6 +40,7 @@ import {
   type SearchSkillCatalogInput,
   SearchSkillCatalogInputSchema,
 } from '../../domain/types/skill-catalog.types';
+import { CloneSkillToProjectUseCase } from '../../domain/use-cases/clone-skill-to-project.use-case';
 import { CreateSkillUseCase } from '../../domain/use-cases/create-skill.use-case';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { DeleteSkillUseCase } from '../../domain/use-cases/delete-skill.use-case';
@@ -43,6 +52,7 @@ import { InstallCatalogSkillUseCase } from '../../domain/use-cases/install-catal
 import { InstallSkillUseCase } from '../../domain/use-cases/install-skill.use-case';
 import { QuerySkillByIdUseCase } from '../../domain/use-cases/query-skill-by-id.use-case';
 import { QuerySkillFilesUseCase } from '../../domain/use-cases/query-skill-files.use-case';
+import { QuerySkillUsagesUseCase } from '../../domain/use-cases/query-skill-usages.use-case';
 import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
 import { ReadSkillCatalogFileUseCase } from '../../domain/use-cases/read-skill-catalog-file.use-case';
 import { SearchSkillCatalogUseCase } from '../../domain/use-cases/search-skill-catalog.use-case';
@@ -60,6 +70,7 @@ import {
   SkillFileResponseSchema,
   SkillListResponseSchema,
   SkillResponseSchema,
+  SkillUsageResponseSchema,
   toSkillFileListResponse,
   toSkillFileResponse,
   toSkillListResponse,
@@ -74,6 +85,7 @@ export class SkillRouter {
     private readonly querySkillsUseCase: QuerySkillsUseCase,
     private readonly querySkillByIdUseCase: QuerySkillByIdUseCase,
     private readonly createSkillUseCase: CreateSkillUseCase,
+    private readonly cloneSkillToProjectUseCase: CloneSkillToProjectUseCase,
     private readonly updateSkillUseCase: UpdateSkillUseCase,
     private readonly deleteSkillUseCase: DeleteSkillUseCase,
     private readonly deleteSkillWithFileUseCase: DeleteSkillWithFileUseCase,
@@ -85,19 +97,24 @@ export class SkillRouter {
     private readonly executeSkillCatalogScriptUseCase: ExecuteSkillCatalogScriptUseCase,
     private readonly remoteSkillImportService: RemoteSkillImportService,
     private readonly querySkillFilesUseCase: QuerySkillFilesUseCase,
+    private readonly querySkillUsagesUseCase: QuerySkillUsagesUseCase,
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
     private readonly updateSkillFileUseCase: UpdateSkillFileUseCase,
     private readonly deleteSkillFileUseCase: DeleteSkillFileUseCase,
+    @InjectDataSource() private readonly dataSource: DataSource,
   ) {}
 
   @Query({
     input: QuerySkillsInput,
     output: SkillListResponseSchema,
   })
-  async querySkills(@Input() input?: { includeInvalid?: boolean }) {
+  async querySkills(
+    @Input()
+    input?: { includeInvalid?: boolean; projectId?: string; includeGlobal?: boolean; includeReadOnly?: boolean },
+  ) {
     this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
     const [result, error] = await ResultHelper.execute(async () => {
-      const [skills, err] = await this.querySkillsUseCase.execute({ includeInvalid: input?.includeInvalid });
+      const [skills, err] = await this.querySkillsUseCase.execute(input);
       if (err) throw err;
       if (!skills) throw new Error('QuerySkillsUseCase returned no skills');
       return toSkillListResponse(skills);
@@ -222,7 +239,8 @@ export class SkillRouter {
   async createSkill(@Input() data: CreateSkillInput) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
-      const [skill, createError] = await this.createSkillUseCase.execute(data);
+      if (!data.projectId) throw new Error('Project is required when creating a skill');
+      const [skill, createError] = await this.createSkillUseCase.execute({ ...data, originProjectId: data.projectId });
       if (createError) throw createError;
       const result = skill ? toSkillResponse(skill) : null;
       this.logger.debug(`completed`);
@@ -234,12 +252,23 @@ export class SkillRouter {
   }
 
   @Mutation({
+    input: CloneSkillToProjectInput,
+    output: SkillResponseSchema,
+  })
+  async cloneSkillToProject(@Input() input: { sourceSkillId: string; targetProjectId: string; requestedName?: string }) {
+    this.logger.debug(`input=${JSON.stringify(input)}`);
+    const skill = await this.cloneSkillToProjectUseCase.execute(input);
+    return toSkillResponse(skill);
+  }
+
+  @Mutation({
     input: MutationUpdateSkillInput,
     output: SkillResponseSchema.nullable(),
   })
   async updateSkill(@Input() data: UpdateSkillInput) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
+      await this.assertEditableSkill(data.id);
       const [skill, updateError] = await this.updateSkillUseCase.execute(data);
       if (updateError) throw updateError;
       const result = skill ? toSkillResponse(skill) : null;
@@ -258,15 +287,22 @@ export class SkillRouter {
   async deleteSkill(@Input() data: { id: string }) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
+      await this.assertEditableSkill(data.id);
+      const usages = await this.querySkillUsagesUseCase.execute(data.id);
       const deleteResult = await this.deleteSkillUseCase.execute(data.id);
       const affected = deleteResult.affected ?? 0;
-      const result = { success: affected > 0, affected };
+      const result = { success: affected > 0, affected, detachedBindings: usages.filter((usage) => usage.consumerType === 'agent').length };
       this.logger.debug(`completed`);
       return result;
     } catch (err) {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
+  }
+
+  @Query({ input: QuerySkillUsagesInput, output: SkillUsageResponseSchema.array() })
+  async querySkillUsages(@Input() input: { skillId: string }) {
+    return this.querySkillUsagesUseCase.execute(input.skillId);
   }
 
   @Mutation({
@@ -327,6 +363,7 @@ export class SkillRouter {
   async createSkillFile(@Input() data: CreateSkillFileInput) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
+      await this.assertEditableSkill(data.skillId);
       const file = await this.createSkillFileUseCase.execute(data);
       const result = toSkillFileResponse(file);
       this.logger.debug(`completed`);
@@ -344,6 +381,7 @@ export class SkillRouter {
   async updateSkillFile(@Input() data: UpdateSkillFileInput) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
+      await this.assertEditableFile(data.id);
       const file = await this.updateSkillFileUseCase.execute(data);
       if (!file) throw new Error('File not found after update');
       const result = toSkillFileResponse(file);
@@ -361,6 +399,8 @@ export class SkillRouter {
   async deleteSkillFileById(@Input() data: { fileId: string }) {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     try {
+      const file = await this.assertEditableFile(data.fileId);
+      if (file.path.toLowerCase() === 'skill.md') throw new BadRequestException('SKILL.md is required and cannot be deleted');
       const result = await this.deleteSkillFileUseCase.execute(data.fileId);
       this.logger.debug(`completed`);
       return result;
@@ -368,5 +408,18 @@ export class SkillRouter {
       this.logger.error(`error=${err instanceof Error ? err.message : String(err)}`);
       throw err;
     }
+  }
+
+  private async assertEditableSkill(skillId: string): Promise<void> {
+    const skill = await this.dataSource.getRepository(SkillEntity).findOneBy({ id: skillId });
+    if (!skill) throw new BadRequestException('Skill not found');
+    if (!skill.originProjectId || skill.originCapabilityId) throw new BadRequestException('This skill is read-only; clone it into a project first');
+  }
+
+  private async assertEditableFile(fileId: string): Promise<SkillFileEntity> {
+    const file = await this.dataSource.getRepository(SkillFileEntity).findOne({ where: { id: fileId as UUID }, relations: ['skill'] });
+    if (!file?.skill) throw new BadRequestException('Skill file not found');
+    await this.assertEditableSkill(file.skill.id);
+    return file;
   }
 }

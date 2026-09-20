@@ -1,6 +1,7 @@
 import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface ShareDialogProps {
   isOpen: boolean;
@@ -18,7 +19,7 @@ const overlayStyle: CSSProperties = {
   justifyContent: 'center',
   padding: 16,
   overflow: 'auto',
-  zIndex: 75,
+  zIndex: 1200,
 };
 
 const dialogStyle: CSSProperties = {
@@ -104,7 +105,7 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
     <div style={overlayStyle}>
       <button
         type="button"
-        aria-label="Fechar diálogo de compartilhamento"
+        aria-label={uiText('chat.close.sharing.dialog.c1e672')}
         onClick={onClose}
         style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent', cursor: 'default' }}
       />
@@ -120,10 +121,10 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div id="share-dialog-title" style={{ fontSize: 14, fontWeight: 600, color: 'var(--lk-fg)' }}>
-              Compartilhar conversa
+              {uiText('chat.share.conversation.ae8bd1')}
             </div>
             <div id="share-dialog-description" style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-              Links compartilháveis ainda não estão disponíveis neste build local. Conversa selecionada: {conversationId}.
+              {uiText('chat.shareable.links.are.not.yet.available.in.this.local.c18f52')} {conversationId}.
             </div>
           </div>
           <Button
@@ -131,7 +132,7 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label="Fechar diálogo de compartilhamento"
+            aria-label={uiText('chat.close.sharing.dialog.c1e672')}
             onClick={onClose}
             style={dialogButtonStyle}
           >
@@ -140,19 +141,19 @@ export function ShareDialog({ isOpen, onClose, conversationId, onToast }: ShareD
         </div>
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
           <Button variant="ghost" size="sm" onClick={onClose} style={dialogButtonStyle}>
-            Fechar
+            {uiText('components.close.7b2006')}
           </Button>
           <Button
             variant="default"
             size="sm"
-            aria-label="Manter esta conversa apenas local"
+            aria-label={uiText('chat.keep.this.conversation.local.only.c65577')}
             style={dialogButtonStyle}
             onClick={() => {
-              onToast('Link de compartilhamento indisponível neste build local');
+              onToast(uiText('chat.sharing.links.are.unavailable.in.this.local.build.ce07c9'));
               onClose();
             }}
           >
-            <Icon name="Split" size="sm" /> Manter conversa local
+            <Icon name="Split" size="sm" /> {uiText('chat.keep.conversation.local.772b86')}
           </Button>
         </div>
       </div>

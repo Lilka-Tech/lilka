@@ -6,10 +6,13 @@ import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/p
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
 import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
@@ -31,18 +34,19 @@ export class CopyAgentToProjectUseCase {
     @Optional() private readonly copyRefs?: HarnessRefResolverService,
     @Optional() private readonly projectRepository?: ProjectRepository,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly cloneSkillToProject?: CloneSkillToProjectUseCase,
   ) {}
 
-  async execute(agentId: UUID, targetProjectId: UUID): Promise<AgentEntity> {
+  async execute(agentId: UUID, targetProjectId: UUID, options: { selectedProjectSkillIds?: UUID[] } = {}): Promise<AgentEntity> {
     const key = `${targetProjectId}:agent:${agentId}`;
     const pending = CopyAgentToProjectUseCase.pendingCopies.get(key);
     if (pending) return pending;
-    const operation = this.copyOnce(agentId, targetProjectId).finally(() => CopyAgentToProjectUseCase.pendingCopies.delete(key));
+    const operation = this.copyOnce(agentId, targetProjectId, options).finally(() => CopyAgentToProjectUseCase.pendingCopies.delete(key));
     CopyAgentToProjectUseCase.pendingCopies.set(key, operation);
     return operation;
   }
 
-  private async copyOnce(agentId: UUID, targetProjectId: UUID): Promise<AgentEntity> {
+  private async copyOnce(agentId: UUID, targetProjectId: UUID, options: { selectedProjectSkillIds?: UUID[] }): Promise<AgentEntity> {
     this.logger.info(`Copying agent ${agentId} to project ${targetProjectId}`);
 
     const source = await this.agentRepository.findAgentById(agentId);
@@ -78,7 +82,14 @@ export class CopyAgentToProjectUseCase {
       }
     }
 
-    const portablePermissions = (source.toolCallPermissions ?? [])
+    const portablePermissions: Array<{
+      kind: ToolCallPermissionKind;
+      toolId?: UUID | null;
+      mcpId?: UUID | null;
+      skillId?: UUID | null;
+      advisorAgentId?: UUID | null;
+      advisorPolicy?: AdvisorPolicy | null;
+    }> = (source.toolCallPermissions ?? [])
       .filter((permission) => {
         if (permission.kind === 'tool') return Boolean(permission.tool) && !permission.tool?.projectId && permission.tool?.kind !== 'custom';
         if (permission.kind === 'mcp') return Boolean(permission.mcp) && !permission.mcp?.originProjectId;
@@ -90,11 +101,56 @@ export class CopyAgentToProjectUseCase {
         toolId: permission.toolId,
         mcpId: permission.mcpId,
         skillId: permission.skillId,
+        advisorAgentId: permission.advisorAgentId,
       }));
     const remappedPermissions: Array<{ kind: string; sourceId: UUID; targetId: UUID }> = [];
+    const skillDependencies: NonNullable<AgentEntity['copyReport']>['skillDependencies'] = { cloned: [], reused: [], omitted: [] };
+    const selectedProjectSkillIds = options.selectedProjectSkillIds ? new Set(options.selectedProjectSkillIds) : null;
     let copy: AgentEntity;
     const resetFields = ['acpEnv', 'knowledgeLabIds'];
-    const portableText = (field: 'name' | 'description' | 'emoji' | 'systemPrompt') => {
+    // Advisor permissions reference an advisor agent by ID. Those IDs do not exist in the
+    // destination project, so remap each source advisor to a target agent with the same name.
+    // When the target has multiple agents sharing that name, the mapping is ambiguous and that
+    // advisor permission is dropped. Record a reset when any reference is lost.
+    const targetAgentsForAdvisors = await this.agentRepository.findByProjectId(targetProjectId);
+    const targetByNormalizedName = new Map<string, UUID[]>();
+    for (const candidate of targetAgentsForAdvisors) {
+      const key = candidate.name.trim().toLowerCase();
+      const bucket = targetByNormalizedName.get(key) ?? [];
+      bucket.push(candidate.id as UUID);
+      targetByNormalizedName.set(key, bucket);
+    }
+    const sourceAdvisorPermissions = (source.toolCallPermissions ?? []).filter((permission) => permission.kind === 'advisor' && permission.advisorAgentId);
+    if (sourceAdvisorPermissions.length > 0) {
+      const mapped = new Set<UUID>();
+      for (const permission of sourceAdvisorPermissions) {
+        let name: string | undefined;
+        try {
+          const advisor = await this.agentRepository.findAgentById(permission.advisorAgentId as UUID);
+          name = advisor?.name?.trim().toLowerCase();
+        } catch {
+          // A missing source advisor is simply not portable.
+        }
+        if (!name) continue;
+        const candidates = targetByNormalizedName.get(name) ?? [];
+        // Only an unambiguous single match is portable; duplicates cannot be resolved by name.
+        if (candidates.length === 1) {
+          mapped.add(candidates[0]);
+          remappedPermissions.push({ kind: 'advisor', sourceId: permission.advisorAgentId as UUID, targetId: candidates[0] });
+        }
+      }
+      for (const advisorAgentId of mapped) {
+        const remapped = remappedPermissions.find((entry) => entry.kind === 'advisor' && entry.targetId === advisorAgentId);
+        const original = sourceAdvisorPermissions.find((permission) => permission.advisorAgentId === remapped?.sourceId);
+        portablePermissions.push({
+          kind: ToolCallPermissionKind.ADVISOR,
+          advisorAgentId,
+          ...(original?.advisorPolicy ? { advisorPolicy: structuredClone(original.advisorPolicy) } : {}),
+        });
+      }
+      if (mapped.size !== sourceAdvisorPermissions.length) resetFields.push('advisorPermissions');
+    }
+    const portableText = (field: 'name' | 'description' | 'systemPrompt') => {
       const value = source[field];
       if (typeof value !== 'string') return value;
       const sanitized = redactProjectSnapshotText(value);
@@ -116,18 +172,41 @@ export class CopyAgentToProjectUseCase {
     const acpOptions = omitRedactedOptions(redactProjectSnapshotValue(source.acpOptions)) as AgentEntity['acpOptions'];
     if (JSON.stringify(acpOptions) !== JSON.stringify(source.acpOptions)) resetFields.push('acpOptions');
     try {
+      for (const permission of source.toolCallPermissions ?? []) {
+        if (permission.kind !== 'skill' || !permission.skillId || !permission.skill?.originProjectId) continue;
+        if (selectedProjectSkillIds && !selectedProjectSkillIds.has(permission.skillId as UUID)) {
+          skillDependencies.omitted.push({ sourceId: permission.skillId as UUID, name: permission.skill.name });
+          continue;
+        }
+        if (!this.cloneSkillToProject) {
+          skillDependencies.omitted.push({ sourceId: permission.skillId as UUID, name: permission.skill.name });
+          continue;
+        }
+        const alreadyCloned = this.dataSource
+          ? await this.dataSource.getRepository(SkillEntity).findOneBy({
+              originProjectId: targetProjectId,
+              clonedFromSkillId: permission.skillId as UUID,
+            })
+          : null;
+        const cloned = await this.cloneSkillToProject.execute({
+          sourceSkillId: permission.skillId,
+          targetProjectId,
+        });
+        portablePermissions.push({ kind: ToolCallPermissionKind.SKILL, skillId: cloned.id as UUID });
+        remappedPermissions.push({ kind: 'skill', sourceId: permission.skillId as UUID, targetId: cloned.id as UUID });
+        const reportItem = { sourceId: permission.skillId as UUID, targetId: cloned.id as UUID, name: cloned.name };
+        (alreadyCloned ? skillDependencies.reused : skillDependencies.cloned).push(reportItem);
+      }
       // Only a durable mapping plus an existing destination-owned resource can
       // enable a project capability. Never fall back to parsing a source PK.
       if (this.copyRefs && this.dataSource) {
         for (const permission of source.toolCallPermissions ?? []) {
           const sourceId = permission.kind === 'tool' ? permission.toolId : permission.kind === 'mcp' ? permission.mcpId : permission.skillId;
           const owned =
-            permission.kind === 'tool'
-              ? Boolean(permission.tool?.projectId)
-              : permission.kind === 'mcp'
-                ? Boolean(permission.mcp?.originProjectId)
-                : Boolean(permission.skill?.originProjectId);
+            permission.kind === 'tool' ? Boolean(permission.tool?.projectId) : permission.kind === 'mcp' ? Boolean(permission.mcp?.originProjectId) : false;
           if (!owned || !sourceId) continue;
+          // Advisor permissions are handled separately (portable-by-name); never build a harness ref for them.
+          if (permission.kind === 'advisor') continue;
           const ref = permission.kind === 'tool' ? permission.tool?.ref : buildHarnessRef(permission.kind, sourceId);
           if (!ref) continue;
           const destinationId = await this.copyRefs.resolveMappedLocalId(targetProjectId, ref);
@@ -155,7 +234,6 @@ export class CopyAgentToProjectUseCase {
         type: source.type,
         name: uniqueName,
         description: portableText('description') as string,
-        emoji: portableText('emoji'),
         systemPrompt: portableText('systemPrompt'),
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),
@@ -167,6 +245,8 @@ export class CopyAgentToProjectUseCase {
         skillUseMode: source.skillUseMode,
         mcpUseMode: source.mcpUseMode,
         toolExecutionMode: source.toolExecutionMode,
+        injectSkillMarkdown: source.injectSkillMarkdown,
+        injectKnowledgeContext: source.injectKnowledgeContext,
         fallbackModelIds: source.fallbackModelIds,
         fallbackAcpProviderIds: source.fallbackAcpProviderIds,
         executionSequence: source.executionSequence,
@@ -176,6 +256,15 @@ export class CopyAgentToProjectUseCase {
         frequencyPenalty: source.frequencyPenalty,
         reasoningEffort: source.reasoningEffort,
         contextStrategy: source.contextStrategy,
+        // The fast decision model (System 1) is a global catalog row, like model/acpProvider —
+        // its ID is portable across projects as-is. Mode and policy are per-agent scalars/JSON.
+        cognitivePolicy: null,
+        runtimeProfile: source.runtimeProfile ?? 'inherit',
+        runtimeBehaviorOverrides: source.runtimeBehaviorOverrides ?? null,
+        executionStrategy: source.executionStrategy ?? null,
+        decisionModelId: source.decisionModelId ?? null,
+        decisionMode: source.decisionMode,
+        decisionPolicy: source.decisionPolicy ?? null,
         // Knowledge is project-owned. A copy never carries bindings across the project boundary.
         knowledgeLabIds: [],
         scopeType: AgentScopeType.PROJECT,
@@ -204,6 +293,7 @@ export class CopyAgentToProjectUseCase {
         omittedProjectPermissionCount: (source.toolCallPermissions?.length ?? 0) - portablePermissions.length,
         resetFields,
         remappedPermissions,
+        skillDependencies,
         omittedRelations: ['agent-memory', 'triggers', 'agencies', 'commands', 'conversations', 'tasks', 'history'],
       };
       return copy;

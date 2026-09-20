@@ -268,6 +268,43 @@ describe('ExecutionTraceService', () => {
     expect(JSON.stringify(detail?.snapshots[0].context)).not.toContain('sk-do-not-store-this');
   });
 
+  it('treats a repeated sourceReference as idempotent so ACP tool-call replays never break the UNIQUE constraint', async () => {
+    const projectId = randomUUID();
+    const taskId = randomUUID();
+    const events = fakeRepository();
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      fakeRepository() as any,
+      events as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository([{ id: taskId, projectId, debugTraceId: null }]) as any,
+      fakeRepository([{ id: projectId }]) as any,
+      new TraceRedactionService(),
+    );
+
+    await service.startTask(taskId);
+    // ACP emits the same tool call across `tool_call` and `tool_call_update`,
+    // so distinct idempotency keys carry an identical sourceReference.
+    const first = await service.appendTaskEvent(taskId, {
+      type: 'tool.call.started',
+      source: 'tool',
+      sourceReference: 'call-1:stream:tool-call:tool-abc',
+      idempotencyKey: 'part:call-1:0:tool',
+      payload: { toolName: 'read' },
+    });
+    const replay = await service.appendTaskEvent(taskId, {
+      type: 'tool.call.started',
+      source: 'tool',
+      sourceReference: 'call-1:stream:tool-call:tool-abc',
+      idempotencyKey: 'part:call-1:1:tool',
+      payload: { toolName: 'read', input: { path: 'a.ts' } },
+    });
+
+    expect(replay?.id).toBe(first?.id);
+    expect(events.rows.filter((row) => row.sourceReference === 'call-1:stream:tool-call:tool-abc')).toHaveLength(1);
+  });
+
   it('maps available, purged and invalid response part batches', () => {
     const available = mapResponsePartBatchSummary({
       id: 'batch-1',

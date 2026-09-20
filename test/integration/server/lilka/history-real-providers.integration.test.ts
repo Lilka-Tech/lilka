@@ -1,12 +1,10 @@
 import 'reflect-metadata';
 import { expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdtemp, rename, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
-import { harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { CurationBatchEntity } from '@/server/lilka/memories/domain/entities/curation-batch.entity';
 import { HistoryDeletionEntity } from '@/server/lilka/memories/domain/entities/history-deletion.entity';
 import { HistorySourceEntity } from '@/server/lilka/memories/domain/entities/history-source.entity';
@@ -25,7 +23,6 @@ import { MemoryRuntimeCatalogService } from '@/server/lilka/memories/domain/serv
 import { MemoryRuntimeInstallService } from '@/server/lilka/memories/domain/services/memory-runtime-install.service';
 import { MemoryStoreLifecycleService } from '@/server/lilka/memories/domain/services/memory-store-lifecycle.service';
 import { MemoryStorePathService } from '@/server/lilka/memories/domain/services/memory-store-path.service';
-import { forgetMemPalaceWalEntries } from '@/server/lilka/memories/domain/services/mempalace-wal-forgetting';
 import { provenanceRecordRead } from '@/server/lilka/memories/domain/services/provenance-record-read';
 import { reassessmentProviderOperation, reassessmentProviderState } from '@/server/lilka/memories/domain/services/reassessment-provider-operation';
 import { ScopedMemoryMcpGateway } from '@/server/lilka/memories/domain/services/scoped-memory-mcp-gateway.service';
@@ -38,7 +35,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
     const logger = { info() {}, warn() {}, error() {}, debug() {} };
     const db = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: true, entities: [MemoryCurationWriteEntity] }).initialize();
     const lifecycle = new MemoryStoreLifecycleService(db);
-    await lifecycle.onApplicationBootstrap();
+    await lifecycle.runPostListenBootstrap();
     const gateway = new ScopedMemoryMcpGateway(
       logger as any,
       new MemoryStorePathService(directory),
@@ -48,25 +45,15 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
       lifecycle,
     );
     try {
-      for (const backend of [MemoryBackendKind.OPERATIONAL, MemoryBackendKind.INVESTIGATIVE]) {
+      for (const backend of [MemoryBackendKind.OPERATIONAL]) {
         const scope = { type: MemoryStoreScopeType.USER, id: randomUUID() };
         const authority = { principalId: scope.id, target: scope, batchId: randomUUID() };
         const audit = new MemoryCurationAuditService(db.getRepository(MemoryCurationWriteEntity), {
           findOne: async ({ where }: any) => ({ id: where.id, triggerExecution: { id: randomUUID(), curation: authority } }),
         } as any);
-        const name = backend === MemoryBackendKind.OPERATIONAL ? 'memory_write_page' : 'mempalace_add_drawer';
-        if (backend === MemoryBackendKind.INVESTIGATIVE) {
-          await expect(gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_list_wings', args: {} })).rejects.toThrow(
-            'provider returned an error response',
-          );
-          await expect(gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_status', args: {} })).rejects.toThrow(
-            'provider returned an error response',
-          );
-        }
-        const args =
-          backend === MemoryBackendKind.OPERATIONAL
-            ? { path: 'notes/reuse.md', body: '# Reuse\nSynthetic fact.' }
-            : { wing: '  Validation pessoal  ', room: ' réutilisation ', content: 'Synthetic fact.' };
+        const name = 'memory_write_page';
+
+        const args = { path: 'notes/reuse.md', body: '# Reuse\nSynthetic fact.' };
         let mutations = 0,
           reads = 0;
         const execute = () =>
@@ -121,27 +108,6 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         expect(mutations).toBe(1);
         expect(await db.getRepository(MemoryCurationWriteEntity).countBy({ scopeId: scope.id })).toBe(2);
         expect(reassessmentProviderState(changed, await gateway.callTool({ backend, scope, access: ['read'], ...changed.read }))).toBe('desired');
-        if (backend === MemoryBackendKind.INVESTIGATIVE) {
-          expect((await db.query('SELECT state FROM memory_store_lifecycle'))[0].state).toBe('write-started');
-          await gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_status', args: {} });
-          expect((await db.query('SELECT state FROM memory_store_lifecycle'))[0].state).toBe('ready');
-          const paths = new MemoryStorePathService(directory);
-          await gateway.disconnect(paths.processKey({ backend, scope }));
-          const database = join(paths.resolveDataDir({ backend, scope }), 'chroma.sqlite3');
-          const heldDatabase = `${database}.validation-held`;
-          await rename(database, heldDatabase);
-          try {
-            await expect(gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_status', args: {} })).rejects.toThrow(
-              'database missing; reconciliation required',
-            );
-            expect((await db.query('SELECT state FROM memory_store_lifecycle'))[0].state).toBe('missing');
-          } finally {
-            await rename(heldDatabase, database);
-          }
-          await expect(gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_status', args: {} })).rejects.toThrow(
-            'database missing; reconciliation required',
-          );
-        }
       }
     } finally {
       await gateway.onModuleDestroy();
@@ -153,7 +119,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
 );
 
 (enabled ? it : it.skip)(
-  'writes and reads synthetic evidence through the real isolated ai-memory and MemPalace engines',
+  'writes and reads synthetic evidence through the real isolated ai-memory engine',
   async () => {
     const directory = await mkdtemp(join(tmpdir(), 'lilka-history-providers-'));
     const logger = { info() {}, warn() {}, error() {}, debug() {} };
@@ -182,44 +148,24 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
       };
     }
     try {
-      for (const backend of [MemoryBackendKind.OPERATIONAL, MemoryBackendKind.INVESTIGATIVE]) {
+      for (const backend of [MemoryBackendKind.OPERATIONAL]) {
         expect(runtimes.resolveInstalled(backend)).not.toBeNull();
         const scope = { type: MemoryStoreScopeType.USER, id: randomUUID() };
         const tools = await gateway.listTools({ backend, scope, access: ['read', 'write'] });
-        const deletionName = backend === MemoryBackendKind.OPERATIONAL ? 'memory_delete_page' : 'mempalace_delete_drawer';
+        const deletionName = 'memory_delete_page';
         expect(tools.some((tool) => tool.name === deletionName)).toBe(false);
         const maintenance = await gateway.listTools({ backend, scope, access: ['forget'] });
         expect(maintenance.some((tool) => tool.name === deletionName)).toBe(true);
         expect(tools.some((tool) => tool.access === 'write')).toBe(true);
-        const desired = backend === MemoryBackendKind.OPERATIONAL ? 'memory_write_page' : 'mempalace_add_drawer';
+        const desired = 'memory_write_page';
         const write = tools.find((tool) => tool.name === desired);
         expect(write).toBeDefined();
         if (process.env.LILKA_HISTORY_PRINT_SCHEMAS) console.info(JSON.stringify({ backend, write: write?.inputSchema }));
-        const args =
-          backend === MemoryBackendKind.OPERATIONAL
-            ? { path: 'history/fixture.md', body: '# History fixture\nThe synthetic validation fixture uses port 4567. Ação 🧠|x.' }
-            : {
-                wing: '  Validação  ',
-                room: ' história ',
-                content: 'The synthetic validation fixture uses port 4567. Ação 🧠|x.' + ' Fragmented synthetic evidence.'.repeat(80),
-                source_file: 'lilka://validation/fixture',
-              };
+        const args = { path: 'history/fixture.md', body: '# History fixture\nThe synthetic validation fixture uses port 4567. Ação 🧠|x.' };
         await expect(gateway.validateWrite({ backend, scope, name: desired, args: {} })).rejects.toThrow('Invalid memory provider arguments');
         await gateway.validateWrite({ backend, scope, name: desired, args });
         const result = await gateway.callTool({ backend, scope, access: ['write'], name: desired, args });
-        const originalChunkIds: string[] = [];
-        if (backend === MemoryBackendKind.INVESTIGATIVE) {
-          const decoded = memoryResultObject(result);
-          expect(decoded.chunks).toBeGreaterThan(1);
-          expect(Array.isArray(decoded.chunk_ids)).toBe(true);
-          originalChunkIds.push(...decoded.chunk_ids);
-          expect(originalChunkIds.length).toBe(decoded.chunks);
-          const logical = memoryResultObject(
-            await gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: decoded.drawer_id } }),
-          );
-          expect(logical.content).toBe(args.content);
-          expect(logical.chunk_ids).toEqual(originalChunkIds);
-        }
+
         const sourceId = randomUUID();
         const batchId = randomUUID();
         const source = await db.getRepository(HistorySourceEntity).save({
@@ -304,7 +250,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
           },
         });
         // Task authorization is separately tested; this fixture exercises the
-        // actual SQLite application reservation and both real provider boundaries.
+        // actual SQLite application reservation and the real ai-memory boundary.
         const application = new HistoryReassessmentApplicationService(
           db,
           {
@@ -335,14 +281,7 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         const restored = memoryResultObject(await gateway.callTool({ backend, scope, access: ['read'], ...restore.read }));
         expect(restored.body ?? restored.content ?? restored.document).toBe(replacement.expected);
         expect(reassessmentProviderState(replacement, restored)).toBe('original');
-        if (backend === MemoryBackendKind.INVESTIGATIVE) {
-          // Subsequent forgetting must also understand the audit representation
-          // of an update, whose ID stays fixed instead of hashing new content.
-          await db.getRepository(MemoryCurationWriteEntity).update(writeIntent.id, {
-            operation: restore.mutation.name,
-            request: restore.mutation.args,
-          });
-        }
+
         const operation = await db.getRepository(HistoryDeletionEntity).save({
           principalId: scope.id,
           requestKey: randomUUID(),
@@ -370,111 +309,35 @@ const enabled = Boolean(process.env.LILKA_HISTORY_REAL_PROVIDERS);
         // provider read must prove the original is still present before requeue.
         expect((await providerDeletion.reconcileRecords(operation.id)).providerOperations[0]?.state).toBe('pending');
         // Equal provider identifiers in different users must never alias. Use
-        // exactly the same fact so MemPalace also derives the same drawer ID.
+        // exactly the same page path and content in both isolated stores.
         const otherScope = { type: MemoryStoreScopeType.USER, id: randomUUID() };
-        const otherResult = await gateway.callTool({ backend, scope: otherScope, access: ['write'], name: desired, args });
+        await gateway.callTool({ backend, scope: otherScope, access: ['write'], name: desired, args });
         if (process.env.LILKA_HISTORY_PRINT_SCHEMAS) console.info(JSON.stringify({ backend, result }));
         const text = JSON.stringify(result);
         expect(text).not.toContain('"success":false');
-        if (backend === MemoryBackendKind.OPERATIONAL) {
-          const read = await gateway.callTool({ backend, scope, access: ['read'], name: 'memory_read_page', args: { path: 'history/fixture.md' } });
-          expect(JSON.stringify(read)).toContain('port 4567');
-          if (process.env.LILKA_HISTORY_PRINT_SCHEMAS) console.info(JSON.stringify({ backend, read: memoryResultObject(read) }));
-          await expect(gateway.callTool({ backend, scope, access: ['write'], name: deletionName, args: { path: 'history/fixture.md' } })).rejects.toThrow(
-            'forget access',
-          );
-          expect((await providerDeletion.removeRecords(operation.id)).providerOperations[0]?.state).toBe('logical-removed');
-          expect((await providerDeletion.reconcileRecords(operation.id)).providerOperations[0]?.absenceVerifiedAt).toBeDefined();
-          const missing = await gateway
-            .callTool({ backend, scope, access: ['read'], name: 'memory_read_page', args: { path: 'history/fixture.md' } })
-            .catch((error) => error);
-          expect(missing).toBeInstanceOf(Error);
-          expect(memoryRecordAbsent(backend, scope.id, { path: 'history/fixture.md' }, undefined, missing)).toBe(true);
-          const preserved = await gateway.callTool({
-            backend,
-            scope: otherScope,
-            access: ['read'],
-            name: 'memory_read_page',
-            args: { path: 'history/fixture.md' },
-          });
-          expect(memoryResultObject(preserved).body).toBe(args.body);
-          if (process.env.LILKA_HISTORY_PRINT_MISSING) console.info(JSON.stringify({ backend, missing: missing.message }));
-        } else {
-          const drawerId = memoryResultObject(result).drawer_id;
-          expect(memoryResultObject(otherResult).drawer_id).toBe(drawerId);
-          expect(typeof drawerId).toBe('string');
-          // Model weights come from the verified runtime, never a fresh per-user download.
-          expect(existsSync(join(directory, scope.id, 'mempalace', '.cache', 'chroma', 'onnx_models'))).toBe(false);
-          expect(existsSync(join(directory, otherScope.id, 'mempalace', '.cache', 'chroma', 'onnx_models'))).toBe(false);
-          const read = await gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: drawerId } });
-          expect(JSON.stringify(read)).toContain('port 4567');
-          if (process.env.LILKA_HISTORY_PRINT_SCHEMAS) console.info(JSON.stringify({ backend, read: memoryResultObject(read) }));
-          await expect(gateway.callTool({ backend, scope, access: ['write'], name: deletionName, args: { drawer_id: drawerId } })).rejects.toThrow(
-            'forget access',
-          );
-          expect((await providerDeletion.removeRecords(operation.id)).providerOperations[0]?.state).toBe('logical-removed');
-          const deleted = memoryResultObject(
-            await gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: drawerId } }),
-          );
-          expect(deleted.error).toBe(`Drawer not found: ${drawerId}`);
-          expect(deleted.content).toBeUndefined();
-          expect(memoryRecordAbsent(backend, scope.id, { drawer_id: drawerId }, deleted)).toBe(true);
-          for (const physicalId of originalChunkIds) {
-            const physical = await gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: physicalId } });
-            expect(memoryRecordAbsent(backend, scope.id, { drawer_id: physicalId }, physical)).toBe(true);
-          }
-          const preserved = await gateway.callTool({
-            backend,
-            scope: otherScope,
-            access: ['read'],
-            name: 'mempalace_get_drawer',
-            args: { drawer_id: drawerId },
-          });
-          expect(memoryResultObject(preserved).content).toBe(args.content);
-          await gateway.withStoppedStore(
-            { backend, scope },
-            async () => {},
-            async (dataDir) => {
-              await expect(gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: drawerId } })).rejects.toThrow(
-                'stopped for maintenance',
-              );
-              const relative = '.mempalace/wal/write_log.jsonl';
-              const wal = await harnessFilesystemIo<string>(dataDir, relative, 'readBounded', String(8 * 1024 * 1024));
-              const decodeWal = (body: string) =>
-                body
-                  .split('\n')
-                  .filter((line) => line.trim())
-                  .map((line) => JSON.parse(line));
-              expect(JSON.stringify(decodeWal(wal))).toContain(drawerId as string);
-              const filtered = forgetMemPalaceWalEntries(wal, [drawerId as string]);
-              expect(filtered.removed).toBeGreaterThanOrEqual(2);
-              expect(JSON.stringify(decodeWal(filtered.body))).not.toContain(drawerId as string);
-            },
-          );
-          expect(await deletions.runnable()).toContain(operation.id);
-          const reconciled = await providerDeletion.reconcileRecords(operation.id);
-          expect(reconciled.providerOperations[0]?.walCleanup?.state).toBe('verified');
-          expect(reconciled.providerOperations[0]?.residuals).toBe('not-inspected');
-          expect(reconciled.state).toBe('provider-pending');
-          expect(await deletions.runnable()).not.toContain(operation.id);
-          const repeated = new HistoryProviderDeletionService(db, deletions, history, gateway);
-          expect((await repeated.reconcileRecords(operation.id)).providerOperations[0]?.walCleanup).toEqual(reconciled.providerOperations[0]?.walCleanup);
-          const restarted = await gateway.callTool({ backend, scope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: drawerId } });
-          expect(memoryRecordAbsent(backend, scope.id, { drawer_id: drawerId }, restarted)).toBe(true);
-          await gateway.withStoppedStore(
-            { backend, scope },
-            async () => {},
-            async (dataDir) => {
-              const wal = await harnessFilesystemIo<string>(dataDir, '.mempalace/wal/write_log.jsonl', 'readBounded', String(8 * 1024 * 1024));
-              expect(forgetMemPalaceWalEntries(wal, [drawerId as string]).removed).toBe(0);
-            },
-          );
-          expect(
-            memoryResultObject(
-              await gateway.callTool({ backend, scope: otherScope, access: ['read'], name: 'mempalace_get_drawer', args: { drawer_id: drawerId } }),
-            ).content,
-          ).toBe(args.content);
-        }
+
+        const read = await gateway.callTool({ backend, scope, access: ['read'], name: 'memory_read_page', args: { path: 'history/fixture.md' } });
+        expect(JSON.stringify(read)).toContain('port 4567');
+        if (process.env.LILKA_HISTORY_PRINT_SCHEMAS) console.info(JSON.stringify({ backend, read: memoryResultObject(read) }));
+        await expect(gateway.callTool({ backend, scope, access: ['write'], name: deletionName, args: { path: 'history/fixture.md' } })).rejects.toThrow(
+          'forget access',
+        );
+        expect((await providerDeletion.removeRecords(operation.id)).providerOperations[0]?.state).toBe('logical-removed');
+        expect((await providerDeletion.reconcileRecords(operation.id)).providerOperations[0]?.absenceVerifiedAt).toBeDefined();
+        const missing = await gateway
+          .callTool({ backend, scope, access: ['read'], name: 'memory_read_page', args: { path: 'history/fixture.md' } })
+          .catch((error) => error);
+        expect(missing).toBeInstanceOf(Error);
+        expect(memoryRecordAbsent(backend, scope.id, { path: 'history/fixture.md' }, undefined, missing)).toBe(true);
+        const preserved = await gateway.callTool({
+          backend,
+          scope: otherScope,
+          access: ['read'],
+          name: 'memory_read_page',
+          args: { path: 'history/fixture.md' },
+        });
+        expect(memoryResultObject(preserved).body).toBe(args.body);
+        if (process.env.LILKA_HISTORY_PRINT_MISSING) console.info(JSON.stringify({ backend, missing: missing.message }));
       }
     } finally {
       await gateway.onModuleDestroy();

@@ -53,11 +53,11 @@ it('focuses the activity overlay, closes only it with Escape and restores the tr
       trigger.click();
     });
     await settle();
-    const close = container.querySelector('button[aria-label="Fechar atividade"]')!;
+    const close = container.querySelector('button[aria-label="Close activity"]')!;
     expect(document.activeElement).toBe(close);
     await act(async () => close.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     await settle();
-    expect(container.querySelector('[aria-label="Atividade da conversa"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Conversation activity"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(outerEscape).toBe(0);
   } finally {

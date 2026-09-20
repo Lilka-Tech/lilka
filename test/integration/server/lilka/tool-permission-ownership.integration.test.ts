@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { GiveToolCallPermissionUseCase } from '@/server/lilka/tool-call-permissions/application/use-cases/give-tool-call-permission.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionRouter } from '@/server/lilka/tool-call-permissions/inbound/routers/tool-call-permission.router';
@@ -78,7 +79,7 @@ it('direct router rejects foreign, automatic, incomplete, missing and unready to
     const permissions = db.getRepository(ToolCallPermissionEntity);
     const adapter = new ToolCallPermissionRepositoryAdapter(permissions, logger);
     const policy = new CapabilityPermissionPolicyService({ findById: (id: string) => tools.findOneBy({ id }) } as never, registry as never);
-    const useCase = new GiveToolCallPermissionUseCase(logger, adapter, db.getRepository(AgentEntity), policy);
+    const useCase = new GiveToolCallPermissionUseCase(logger, adapter, db.getRepository(AgentEntity), db.getRepository(SkillEntity), policy);
     const router = new ToolCallPermissionRouter(logger, useCase, {} as never);
     const granted = await router.giveToolCallPermission({
       agentId: agent.id,

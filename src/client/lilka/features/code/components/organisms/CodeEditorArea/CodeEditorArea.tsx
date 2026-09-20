@@ -11,15 +11,22 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
 import { createCodeEditorTabIconTargets } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/codeEditorTabIconTargets';
-import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
+import {
+  editorTabAddButtonStyle,
+  editorTabStyle,
+  editorTabsBarStyle,
+  editorTabsScrollStyle,
+} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { isFileTab, isTerminalTab, tabKey } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveTerminalWorktreePath } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { getScratchDocument, getScratchDocumentLabel, isScratchDocumentPath } from '@/client/lilka/features/code/utils/scratchDocuments';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { WorkspaceSelection } from '@/server/lilka/worktrees/domain/workspace-selection';
 import { filesystemContent } from '../../../documents/filesystemContent';
@@ -36,24 +43,6 @@ const containerStyle: CSSProperties = {
   minWidth: 0,
   minHeight: 0,
   background: 'var(--lk-bg)',
-};
-
-const tabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  background: 'var(--lk-bg-2)',
-  borderBottom: '1px solid var(--lk-border)',
-  minHeight: 34,
-  minWidth: 0,
-};
-
-const tabsBarScrollStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'stretch',
-  overflowX: 'auto',
-  overflowY: 'hidden',
 };
 
 const MAX_AUTOMATIC_TEXT_BYTES = 10 * 1024 * 1024;
@@ -103,8 +92,7 @@ interface CodeEditorAreaProps {
 /**
  * CodeEditorArea — re-skin of tabs + Monaco. Reuses `useEditorTabs`
  * (EditorContext) and `useMonacoEditor` from v0 so Monaco behaviour stays
- * intact; only the tabs bar is restyled to the mock (34px, accent
- * top-border on active, Sparkles on AI spec files).
+ * intact; only the shared tab chrome and AI-spec decoration are applied here.
  */
 export function CodeEditorArea({
   workspaceChange = null,
@@ -137,6 +125,7 @@ export function CodeEditorArea({
     openTerminal,
     closeTerminal,
     setActiveTab,
+    openScratchDocument,
   } = useEditorTabs();
   const { projectRoot, projectId, workspaceBoundaryRoot, isProjectScoped } = useProject();
   const showChangeDiff = false;
@@ -204,7 +193,31 @@ export function CodeEditorArea({
     }
   }, [activeTabKey, auxiliaryActive, permanentExplorerTab, setActiveTab, visibleFileTabs.length]);
 
-  const processedWorkspaceVersionRef = useRef<number | null>(null);
+  const processedWorkspaceChangeRef = useRef<CodeWorkspaceChange | null>(null);
+  const [observedWorkspaceChange, setObservedWorkspaceChange] = useState(workspaceChange);
+  useEffect(() => setObservedWorkspaceChange(workspaceChange), [workspaceChange]);
+  // The explorer only watches its root. Watch the visible editor's parent so a
+  // nested file refreshes without recursively watching the whole project.
+  const activeFileDirectory = activeFilePath?.replace(/[/\\][^/\\]+$/, '') ?? projectRoot;
+  trpc.filesystemWatcherRouter.subscribeFolderChanges.useSubscription(
+    {
+      path: activeFileDirectory,
+      recursive: false,
+      projectRoot: workspaceBoundaryRoot,
+    },
+    {
+      enabled: Boolean(activeFilePath && activeIsMonaco && !auxiliaryActive && !isScratchDocumentPath(activeFilePath)),
+      onData: (event: unknown) => {
+        const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
+        if (!Array.isArray(changedPaths)) return;
+        const paths = changedPaths.filter((path): path is string => typeof path === 'string');
+        setObservedWorkspaceChange((current) => ({
+          version: (current?.version ?? 0) + 1,
+          changedPaths: paths,
+        }));
+      },
+    },
+  );
   const closeAllChordPendingRef = useRef(false);
   const closeAllChordTimerRef = useRef<number | null>(null);
   const fileIconFor = useFileSystemIconResolver('code');
@@ -285,10 +298,10 @@ export function CodeEditorArea({
   }, [activeFilePath, activeIsMonaco, getContent, monacoOpen, openFiles, resolveFilesystemPath, workspaceBoundaryRoot]);
 
   useEffect(() => {
-    if (!workspaceChange) return;
-    if (processedWorkspaceVersionRef.current === workspaceChange.version) return;
-    processedWorkspaceVersionRef.current = workspaceChange.version;
-    const changedPaths = new Set(workspaceChange.changedPaths);
+    if (!observedWorkspaceChange) return;
+    if (processedWorkspaceChangeRef.current === observedWorkspaceChange) return;
+    processedWorkspaceChangeRef.current = observedWorkspaceChange;
+    const changedPaths = new Set(observedWorkspaceChange.changedPaths);
     for (const file of openFiles) {
       // Inactive tabs are labels only. A filesystem change must not turn them
       // into background file reads after Cowork is opened.
@@ -328,7 +341,7 @@ export function CodeEditorArea({
     replaceFileContent,
     resolveFilesystemPath,
     workspaceBoundaryRoot,
-    workspaceChange,
+    observedWorkspaceChange,
   ]);
 
   const handleReloadFromDisk = useCallback(
@@ -361,9 +374,9 @@ export function CodeEditorArea({
     const dirtyFiles = filesToClose.filter((file) => file.isDirty);
     if (dirtyFiles.length === 0) return true;
     if (dirtyFiles.length === 1) {
-      return window.confirm(`Fechar ${basename(dirtyFiles[0].path)} sem salvar?`);
+      return window.confirm(uiText('code.close.without.saving.210aba', { value0: basename(dirtyFiles[0].path) }));
     }
-    return window.confirm(`Fechar ${dirtyFiles.length} abas com alterações não salvas?`);
+    return window.confirm(uiText('code.close.tabs.with.unsaved.changes.92e7a9', { value0: dirtyFiles.length }));
   }, []);
 
   const closeEditorFiles = useCallback(
@@ -399,7 +412,7 @@ export function CodeEditorArea({
       onFileSaved?.(activeFile.path);
     } catch (error) {
       console.warn(`[code] failed to save ${activeFile.path}: ${error instanceof Error ? error.message : String(error)}`);
-      window.alert(`Não foi possível salvar ${basename(activeFile.path)}.`);
+      window.alert(uiText('code.could.not.save.9dc040', { value0: basename(activeFile.path) }));
     } finally {
       endWrite();
     }
@@ -606,14 +619,14 @@ export function CodeEditorArea({
   return (
     <div style={containerStyle} data-work-surface={auxiliaryActive ? undefined : 'files'}>
       {showTabsBar ? (
-        <div style={tabsBarStyle} role="tablist" aria-label="Open files">
+        <div style={editorTabsBarStyle} role="tablist" aria-label="Open files">
           {auxiliaryTabs}
-          {permanentExplorerTab && (!hideExplorerTab || visibleFileTabs.length > 0) ? (
+          {permanentExplorerTab && !hideExplorerTab ? (
             <div
               role="tab"
               aria-selected={showExplorer}
               tabIndex={0}
-              title={hideExplorerTab ? 'Raiz dos arquivos' : 'Arquivos'}
+              title={uiText('components.files.be74c5')}
               onClick={handleExplorerTabActivate}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -622,33 +635,17 @@ export function CodeEditorArea({
                 }
               }}
               style={{
-                display: 'flex',
-                alignItems: 'center',
+                ...editorTabStyle(showExplorer),
                 justifyContent: 'center',
-                padding: '0 10px',
                 width: 42,
                 minWidth: 42,
                 maxWidth: 42,
-                height: 34,
-                boxSizing: 'border-box',
-                flexShrink: 0,
-                background: showExplorer ? 'var(--lk-bg)' : 'transparent',
-                borderRight: '1px solid var(--lk-border)',
-                borderTop: `2px solid ${showExplorer ? 'var(--lk-accent)' : 'transparent'}`,
-                color: showExplorer ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                cursor: 'pointer',
-                userSelect: 'none',
-                outline: 'none',
               }}
             >
-              <Icon
-                name={hideExplorerTab ? 'Home' : 'Folder'}
-                size="sm"
-                style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }}
-              />
+              <Icon name="Folder" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: showExplorer ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
             </div>
           ) : null}
-          <div style={tabsBarScrollStyle}>
+          <div style={editorTabsScrollStyle}>
             {renderedTabs.map((tab) => {
               const key = tabKey(tab);
               const tabActive = (!auxiliaryActive || hideExplorerTab) && key === activeTabKey;
@@ -679,28 +676,7 @@ export function CodeEditorArea({
                         setActiveTab(key);
                       }
                     }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      padding: '0 10px',
-                      width: EDITOR_TAB_WIDTH,
-                      minWidth: EDITOR_TAB_WIDTH,
-                      maxWidth: EDITOR_TAB_WIDTH,
-                      height: 34,
-                      boxSizing: 'border-box',
-                      flexShrink: 0,
-                      background: tabActive ? 'var(--lk-bg)' : 'transparent',
-                      borderRight: '1px solid var(--lk-border)',
-                      borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
-                      color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                      fontSize: 11.5,
-                      fontFamily: 'var(--lk-ff-mono)',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                      outline: 'none',
-                      overflow: 'hidden',
-                    }}
+                    style={editorTabStyle(tabActive, true)}
                   >
                     <Icon
                       name="Terminal"
@@ -748,28 +724,7 @@ export function CodeEditorArea({
                   }}
                   onAuxClick={(e) => handleTabMiddleClick(e, tab.path)}
                   onKeyDown={(e) => handleTabKeyDown(e, tab.path)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '0 10px',
-                    width: EDITOR_TAB_WIDTH,
-                    minWidth: EDITOR_TAB_WIDTH,
-                    maxWidth: EDITOR_TAB_WIDTH,
-                    height: 34,
-                    boxSizing: 'border-box',
-                    flexShrink: 0,
-                    background: tabActive ? 'var(--lk-bg)' : 'transparent',
-                    borderRight: '1px solid var(--lk-border)',
-                    borderTop: `2px solid ${tabActive ? 'var(--lk-accent)' : 'transparent'}`,
-                    color: tabActive ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                    fontSize: 11.5,
-                    fontFamily: 'var(--lk-ff-mono)',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                    outline: 'none',
-                    overflow: 'hidden',
-                  }}
+                  style={editorTabStyle(tabActive, true)}
                 >
                   <FileSystemIconGlyph
                     icon={fileIconFor(basename(tab.path), false, false)}
@@ -783,7 +738,7 @@ export function CodeEditorArea({
                     <button
                       type="button"
                       aria-label={`Reload ${tabDisplayName(tab.path)} from disk`}
-                      title="Recarregar do disco"
+                      title={uiText('components.reload.from.disk.753dc0')}
                       onClick={(e) => handleReloadFromDisk(e, tab.path, tab.language)}
                       style={{
                         display: 'grid',
@@ -826,6 +781,15 @@ export function CodeEditorArea({
               );
             })}
             {trailingTabs}
+            <button
+              type="button"
+              aria-label={uiText('code.new.file.cf9b44')}
+              title={uiText('code.new.file.cf9b44')}
+              onClick={() => openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext')}
+              style={editorTabAddButtonStyle}
+            >
+              <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+            </button>
           </div>
         </div>
       ) : null}
@@ -875,21 +839,23 @@ export function CodeEditorArea({
             }}
           >
             <Icon name="HardDrive" size="lg" style={{ color: 'var(--lk-run)' }} />
-            <strong style={{ color: 'var(--lk-fg)' }}>Arquivo muito grande para o editor</strong>
+            <strong style={{ color: 'var(--lk-fg)' }}>{uiText('code.file.too.large.for.the.editor.f7bbf3')}</strong>
             <span style={{ maxWidth: 420, fontSize: 12.5, lineHeight: 1.45 }}>
-              {basename(largeTextFile.path)} tem {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)} MB. O conteúdo não foi lido para não travar o Cowork.
+              {basename(largeTextFile.path)} {uiText('components.has.8ac2bd')} {(largeTextFile.sizeBytes / (1024 * 1024)).toFixed(1)}{' '}
+              {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
             </span>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button
+              <Button
                 type="button"
-                className="lk-btn lk-ghost lk-sm"
+                variant="ghost"
+                size="sm"
                 onClick={() => window.open(buildWorkspaceAssetUrl(largeTextFile.path, workspaceBoundaryRoot, { download: true }), '_blank')}
               >
-                <Icon name="Download" size="sm" /> Baixar
-              </button>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => handleClosePaths([largeTextFile.path])}>
-                <Icon name="X" size="sm" /> Fechar aba
-              </button>
+                <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => handleClosePaths([largeTextFile.path])}>
+                <Icon name="X" size="sm" /> {uiText('code.close.tab.28d136')}
+              </Button>
             </div>
           </div>
         )}
@@ -910,11 +876,11 @@ export function CodeEditorArea({
             }}
           >
             <Icon name="CodeM" size="lg" style={{ color: 'var(--lk-accent)' }} />
-            <span style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600 }}>Nenhum arquivo aberto</span>
+            <span style={{ color: 'var(--lk-fg)', fontSize: 15, fontWeight: 600 }}>{uiText('code.no.file.open.9e9ccf')}</span>
             <span style={{ maxWidth: 360, lineHeight: 1.5 }}>
               {isProjectScoped
-                ? 'Selecione um arquivo no explorador à esquerda, crie um novo arquivo pelo menu de contexto ou peça ajuda ao agente no painel Cowork.'
-                : 'Abra um arquivo no painel do Code, use a busca ou peça ajuda ao chat do workspace.'}
+                ? uiText('code.select.a.file.in.the.explorer.on.the.left.481515')
+                : uiText('code.open.a.file.in.the.code.panel.use.search.57f7cf')}
             </span>
           </div>
         )}

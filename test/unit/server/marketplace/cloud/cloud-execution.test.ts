@@ -21,6 +21,14 @@ const manifest = {
   limits: { durationMs: 10_000, memoryMiB: 256, cpuMillis: 500 },
 } as const;
 
+const agencyBundle = {
+  format: 'lilka-harness-v1' as const,
+  encoding: 'tar+gzip' as const,
+  objectKey: 'cloud-bundles/tenant-a/incident.tar.gz',
+  checksum: 'sha256:0000000000000000000000000000000000000000000000000000000000000000',
+  size: 1024,
+};
+
 const preflight: PreflightContext = {
   availableTools: new Set(['tool:datadog']),
   boundSecrets: new Set(['MODEL_API_KEY']),
@@ -38,6 +46,7 @@ function setup() {
     target: { id: 'agency:incident', steps: ['triage', 'report'] },
     dependencies: { 'tool:datadog': { type: 'tool' } },
     provenance: { publisherId: 'user:1', sourceVersion: 'v1', createdAt: '2026-01-01T00:00:00.000Z' },
+    bundle: agencyBundle,
   });
   deployments.publish({
     digest: artifact.digest,
@@ -62,8 +71,10 @@ describe('cloud package and execution plane', () => {
       target: { id: 'agency:incident' },
       dependencies: { 'tool:datadog': { type: 'tool' } },
       provenance: { publisherId: 'user:1', sourceVersion: 'v1', createdAt: 'fixed' },
+      bundle: agencyBundle,
     };
     expect(createCloudSnapshot(input).digest).toBe(createCloudSnapshot({ ...input, dependencies: { 'tool:datadog': { type: 'tool' } } }).digest);
+    expect(() => createCloudSnapshot({ ...input, bundle: undefined })).toThrow('agency cloud artifacts require a harness bundle');
     expect(() => validateCloudManifest({ ...manifest, shell: true })).toThrow('unknown manifest capabilities');
     expect(() => createCloudSnapshot({ ...input, target: { prompt: 'read /Users/person/.env' } })).toThrow('local path');
   });
@@ -74,6 +85,7 @@ describe('cloud package and execution plane', () => {
       target: { id: 'agency:incident' },
       dependencies: { 'tool:datadog': { type: 'tool' } },
       provenance: { publisherId: 'user:1', sourceVersion: 'v1', createdAt: 'fixed' },
+      bundle: agencyBundle,
     });
     expect(new CloudPackageValidator().validate(artifact).status).toBe('approved');
     const calls: string[] = [];

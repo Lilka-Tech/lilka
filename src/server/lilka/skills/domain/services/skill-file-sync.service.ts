@@ -4,6 +4,7 @@ import { SkillFilesystemContract } from '../contracts/skill-filesystem.contract'
 import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import { SkillFilePathPolicy } from './skill-file-path.policy';
+import { skillStorageKey } from './skill-storage-root';
 
 @Injectable()
 export class SkillFileSyncService {
@@ -81,7 +82,7 @@ export class SkillFileSyncService {
 
     const files = SkillFilePathPolicy.filterSkillFiles(rawFiles);
     await this.filesystemService.syncSkillToFilesystem(
-      skill.name,
+      skillStorageKey(skill),
       files.map((file) => ({ path: file.path, content: file.content })),
     );
   }

@@ -160,7 +160,7 @@ export const harnessPanelBodyStyle = (minHeight = HARNESS_PANEL_MIN_HEIGHT): CSS
 
 export const harnessEntityGridStyle: CSSProperties = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+  gridTemplateColumns: 'minmax(0, 1fr)',
   gap: 8,
 };
 
@@ -171,10 +171,11 @@ export const harnessRecordingGridStyle: CSSProperties = {
 };
 
 export const harnessEntityItemStyle: CSSProperties = {
-  border: '1px solid var(--lk-border)',
+  border: '1px solid var(--harness-row-border, var(--lk-border))',
   borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  padding: 12,
+  background: 'var(--harness-row-background, var(--lk-panel))',
+  padding: '14px 16px',
+  minHeight: 70,
   display: 'flex',
   alignItems: 'center',
   gap: 10,
@@ -183,12 +184,15 @@ export const harnessEntityItemStyle: CSSProperties = {
 
 export const harnessLinkedEntityStyle: CSSProperties = {
   ...harnessEntityItemStyle,
-  flexDirection: 'column',
-  alignItems: 'stretch',
-  gap: 10,
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 12,
 };
 
 export const harnessLinkedEntityHeaderStyle: CSSProperties = {
+  flex: '1 1 220px',
   display: 'flex',
   alignItems: 'center',
   gap: 10,
@@ -196,6 +200,8 @@ export const harnessLinkedEntityHeaderStyle: CSSProperties = {
 };
 
 export const harnessLinkedEntityActionsStyle: CSSProperties = {
+  marginLeft: 'auto',
+  justifyContent: 'flex-end',
   display: 'flex',
   alignItems: 'center',
   gap: 6,

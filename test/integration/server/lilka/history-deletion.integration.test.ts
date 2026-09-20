@@ -23,8 +23,8 @@ it('persists deletion intent and revokes evidence atomically without claiming pr
   }).initialize();
   try {
     const migration = new HistoryDeletionSchemaMigrationSeed(db);
-    await migration.onApplicationBootstrap();
-    await migration.onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
+    await migration.runPostListenBootstrap();
     const owner = randomUUID();
     let principal = owner;
     let diskFailure = true;

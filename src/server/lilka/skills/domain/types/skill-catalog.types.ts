@@ -62,6 +62,7 @@ export const ExecuteSkillCatalogScriptOutputSchema = z.object({
 });
 
 export const SaveRemoteSkillInputSchema = z.object({
+  source: z.object({ catalogId: z.string().min(1), version: z.string().min(1), digest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/) }).optional(),
   name: z.string().min(1),
   description: z.string().min(1),
   files: z.array(z.object({ path: z.string(), content: z.string() })).min(1),

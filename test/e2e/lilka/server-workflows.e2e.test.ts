@@ -1,4 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { createTRPCClient, httpLink } from '@trpc/client';
 import type { Repository } from 'typeorm';
@@ -22,6 +26,9 @@ import { ProjectVisibility } from '@/server/shared/enums/project/project-visibil
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { createE2EApp, e2eModules } from './setup';
+
+const workspace = mkdtempSync(join(tmpdir(), 'lilka-server-workflows-'));
+execFileSync('git', ['init', '--quiet', workspace]);
 
 let app: any;
 let baseUrl: string;
@@ -56,7 +63,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await app.close();
+  await app?.close();
+  rmSync(workspace, { recursive: true, force: true });
 });
 
 function repository<T extends object>(entity: new () => T): Repository<T> {
@@ -99,7 +107,7 @@ describe('Lilka server workflows E2E', () => {
     expect(filesystemGroup?.slug).toBe('filesystem');
     expect(firstTool?.id).toBe(tools[0].id);
 
-    const commandProject = await trpc.projectRouter.createProject.mutate({ name: 'NVIDIA Commands E2E Project', localFolderPath: process.cwd() });
+    const commandProject = await trpc.projectRouter.createProject.mutate({ name: 'NVIDIA Commands E2E Project', localFolderPath: workspace });
     const command = await trpc.commandRouter.createCommand.mutate({
       projectId: commandProject.id,
       name: 'NVIDIA Server E2E Command',
@@ -146,7 +154,7 @@ describe('Lilka server workflows E2E', () => {
       name: 'NVIDIA Server E2E Project',
       emoji: 'NV',
       description: 'Project endpoint coverage',
-      localFolderPath: process.cwd(),
+      localFolderPath: workspace,
     });
     const withAgent = await trpc.projectRouter.linkAgent.mutate({ projectId: project.id, agentId: agent.id });
     const withAgency = await trpc.projectRouter.linkAgency.mutate({ projectId: project.id, agencyId: agency.id });

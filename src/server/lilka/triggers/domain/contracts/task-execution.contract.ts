@@ -5,4 +5,5 @@ export abstract class TaskExecutionContract {
   abstract createAgencyTask(agencyId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>>;
   abstract createAgentTask(agentId: string, input: string, context?: TriggeredTaskContext): Promise<Result<{ id: string }>>;
   abstract executeSafely(taskId: string): void;
+  abstract execute(taskId: string): Promise<void>;
 }

@@ -1,11 +1,17 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { z } from 'zod';
 import { buildHarnessRef, type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ProjectSyncMappingRepository } from '../repositories/project-sync-mapping.repository';
 
 @Injectable()
 export class HarnessRefResolverService {
-  constructor(private readonly mappingRepository: ProjectSyncMappingRepository) {}
+  constructor(
+    private readonly mappingRepository: ProjectSyncMappingRepository,
+    @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
+  ) {}
 
   async legacyEventAliases(projectId: string): Promise<Record<string, string>> {
     const eventTypes = new Set(['agent', 'agency', 'command', 'conversation', 'message', 'step', 'task', 'task-comment', 'trace', 'improvement']);
@@ -32,6 +38,11 @@ export class HarnessRefResolverService {
   }
 
   async getOrCreateHarnessRef(projectId: string, entityType: HarnessRefType, localId: string): Promise<string> {
+    const resolve = () => this.getOrCreateOwned(projectId, entityType, localId);
+    return this.dataSource ? serializeDataSourceWrite(this.dataSource, resolve) : resolve();
+  }
+
+  private async getOrCreateOwned(projectId: string, entityType: HarnessRefType, localId: string): Promise<string> {
     const existing = await this.mappingRepository.findByLocalId(projectId, entityType, localId);
     const typed = existing && this.typedCheckpointRef(entityType, existing.harnessRef);
     if (existing && !typed) return existing.harnessRef;

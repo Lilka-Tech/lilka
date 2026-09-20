@@ -23,7 +23,12 @@ export const WorkspaceRequestSchema = z.discriminatedUnion('mode', [
   }),
 ]);
 export const WorktreeAssignmentSchema = z.object({ kind: z.enum(['conversation', 'task']), id: z.string(), label: z.string() });
-export const WorktreeDescriptorSchema = WorkspaceSelectionMemberSchema.extend({ isMain: z.boolean(), assignedTo: z.array(WorktreeAssignmentSchema) });
+export const WorktreeDescriptorSchema = WorkspaceSelectionMemberSchema.extend({
+  isMain: z.boolean(),
+  assignedTo: z.array(WorktreeAssignmentSchema),
+  /** True when the checkout has no uncommitted changes and no commits missing from a remote. */
+  clean: z.boolean().optional(),
+});
 export const ListProjectWorktreesInputSchema = z.object({ projectId: UuidSchema });
 export const OpenImportedLineageInputSchema = ListProjectWorktreesInputSchema.extend({ lineageRef: z.string().min(1).max(512) });
 export const ImportedLineagesResponseSchema = z.array(
@@ -76,7 +81,7 @@ export const FileChangeEntrySchema = z.object({
   repositoryId: z.string().optional(),
   repositoryRelativePath: z.string().optional(),
   workspaceRelativePath: z.string().optional(),
-  changeArea: z.enum(['staged', 'unstaged', 'untracked']).optional(),
+  changeArea: z.enum(['staged', 'unstaged', 'untracked', 'mixed']).optional(),
   path: z.string(),
   status: z.enum(['added', 'modified', 'deleted', 'renamed']),
   oldPath: z.string().optional(),
@@ -94,6 +99,19 @@ export const FileChangeEntrySchema = z.object({
 });
 export const WorkspaceChangesResponseSchema = z.object({ changes: z.array(FileChangeEntrySchema) });
 export const CleanupOrphanInputSchema = z.object({ projectId: UuidSchema, repositoryPath: z.string().min(1), worktreePath: z.string().min(1) });
+export const DeleteProjectWorktreeInputSchema = z.object({
+  projectId: UuidSchema,
+  repositoryPath: z.string().min(1),
+  worktreePath: z.string().min(1),
+  /** Also delete the local branch checked out in the worktree (default true). */
+  deleteBranch: z.boolean().optional(),
+});
+export const DeleteProjectWorktreeResultSchema = z.object({
+  repositoryPath: z.string(),
+  worktreePath: z.string(),
+  branch: z.string(),
+  branchDeleted: z.boolean(),
+});
 export const ManagedWorktreeCleanupResultSchema = z.object({
   repositoryPath: z.string(),
   worktreePath: z.string(),

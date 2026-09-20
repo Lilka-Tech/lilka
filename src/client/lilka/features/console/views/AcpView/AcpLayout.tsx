@@ -1,32 +1,52 @@
 import { Cpu } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
-import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
-import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import {
+  ConsoleBackButton,
+  ConsoleCatalogGrid,
+  type ConsoleCatalogGridItem,
+  type ConsoleCatalogGridSection,
+} from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { consoleCatalogHighlightBadgeStyle } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { type AcpCatalogAgent } from './AcpCatalogGrid';
 import { AcpConnectionChip, providerConnectStatus } from './AcpConnectionChip';
 import { AcpEditorPanel, type AcpProvider, type PanelMode } from './AcpEditorPanel';
-
-type AcpCategory = 'installed' | 'registry';
-
-const ACP_CATEGORIES: ContextNavItem[] = [
-  { id: 'installed', label: 'Configurados', icon: 'Check' },
-  { id: 'registry', label: 'Registry', icon: 'Web' },
-];
+import { AcpRegistryBindingsManager } from './AcpRegistryBindingsManager';
 
 function commandPreview(provider: AcpProvider): string {
-  return [provider.command, ...(provider.args ?? [])].filter(Boolean).join(' ') || 'Comando não configurado';
+  return [provider.command, ...(provider.args ?? [])].filter(Boolean).join(' ') || uiText('console.command.not.configured.d173b8');
 }
 
-function toInstalledGridItem(provider: AcpProvider): ConsoleCatalogGridItem {
+function distributionLabel(type: AcpCatalogAgent['distributionType']): string {
+  switch (type) {
+    case 'npx':
+      return 'npx';
+    case 'binary':
+      return uiText('console.binary.0a7aa4');
+    case 'path':
+      return uiText('components.local.cli.ad892a');
+    default:
+      return uiText('console.unavailable.e451e5');
+  }
+}
+
+function toInstalledGridItem(provider: AcpProvider, onOpen: (id: string) => void): ConsoleCatalogGridItem {
   const status = providerConnectStatus(provider);
-  const statusLabel = status === 'connected' ? 'Teste validado' : status === 'error' ? 'Erro no teste' : 'Não testado';
+  const statusLabel =
+    status === 'connected'
+      ? uiText('components.test.passed.736ca0')
+      : status === 'error'
+        ? uiText('console.test.error.560065')
+        : uiText('console.not.tested.1d9cf3');
 
   return {
     id: provider.id,
@@ -41,22 +61,79 @@ function toInstalledGridItem(provider: AcpProvider): ConsoleCatalogGridItem {
         {provider.registryId ? <Chip>Registry</Chip> : null}
       </>
     ),
+    footer: (
+      <Button variant="ghost" size="sm" rightIcon={<Icon name="ChevR" size="sm" />} onClick={() => onOpen(provider.id)}>
+        {uiText('memories.open.bf763d')}
+      </Button>
+    ),
+  };
+}
+
+function toRegistryGridItem(agent: AcpCatalogAgent, installingId: string | null, onInstall: (registryId: string) => void): ConsoleCatalogGridItem {
+  const unsupported = agent.distributionType === 'unsupported';
+  const busy = installingId === agent.id;
+
+  return {
+    id: `registry:${agent.id}`,
+    name: agent.name,
+    description: unsupported ? uiText('console.this.agent.has.no.supported.distribution.for.this.platform.eb12bf') : agent.description,
+    meta: `v${agent.version} · ${distributionLabel(agent.distributionType)}`,
+    searchableText: agent.id,
+    iconNode: (
+      <div className="lk-acp-brand-icon" aria-hidden="true">
+        {agent.icon ? <img src={agent.icon} alt="" /> : <Icon name="Model" size="sm" />}
+      </div>
+    ),
+    badges: agent.featured ? <span style={consoleCatalogHighlightBadgeStyle}>{uiText('components.highlight.c8ddc1')}</span> : null,
+    footer: (
+      <Button
+        variant="primary"
+        size="sm"
+        disabled={unsupported || busy}
+        title={unsupported ? uiText('console.this.agent.has.no.supported.distribution.for.this.platform.eb12bf') : undefined}
+        onClick={() => onInstall(agent.id)}
+      >
+        {busy ? uiText('components.installing.199bac') : uiText('components.install.ccb19c')}
+      </Button>
+    ),
   };
 }
 
 export function AcpLayout() {
-  const [category, setCategory] = useState<AcpCategory>('installed');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [panelMode, setPanelMode] = useState<PanelMode>('detail');
+  const [installingRegistryId, setInstallingRegistryId] = useState<string | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const utils = trpc.useUtils();
   const providersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
+  const registryQuery = trpc.acpRouter.queryAcpRegistry.useQuery();
   const providers = (providersQuery.data ?? []) as unknown as AcpProvider[];
+  const registryAgents = (registryQuery.data?.agents ?? []) as AcpCatalogAgent[];
+
+  const installMutation = trpc.acpRouter.installFromRegistry.useMutation({
+    onSuccess: async (result) => {
+      await utils.acpRouter.queryAcpProviders.invalidate();
+      await utils.acpRouter.queryAcpRegistry.invalidate();
+      const installed = result as unknown as AcpProvider;
+      if (installed.lastTestStatus === 'ok') {
+        setStatusNotice(uiText('console.provider.installed.and.connection.test.passed.e8298e', { value0: installed.name }));
+        setInstallError(null);
+      } else {
+        setInstallError(installed.lastTestError ?? null);
+        setStatusNotice(uiText('console.provider.installed.but.connection.test.failed.7cf3ec', { value0: installed.name }));
+      }
+    },
+    onError: (err) => setInstallError(err.message || uiText('console.could.not.install.the.acp.agent.39e8d5')),
+    onSettled: () => setInstallingRegistryId(null),
+  });
 
   useEffect(() => {
     if (searchParams.get('install') === '1') {
-      setPanelMode('catalog');
-      setCategory('registry');
+      setPanelMode('detail');
+      setSelectedId(null);
       const next = new URLSearchParams(searchParams);
       next.delete('install');
       setSearchParams(next, { replace: true });
@@ -65,76 +142,66 @@ export function AcpLayout() {
 
   const installedProviders = providers;
 
-  const categoryCounts = useMemo(
-    () =>
-      ({
-        installed: installedProviders.length,
-        registry: 0,
-      }) as Record<AcpCategory, number>,
-    [installedProviders],
-  );
-
-  const categoriesWithCounts = useMemo(() => ACP_CATEGORIES.map((c) => ({ ...c, count: categoryCounts[c.id as AcpCategory] })), [categoryCounts]);
-
-  const handleCategorySelect = (id: string) => {
-    setCategory(id as AcpCategory);
-    setSelectedId(null);
-    if (id === 'registry') {
-      setPanelMode('catalog');
-    } else {
-      setPanelMode('detail');
-    }
-  };
+  // Registry agents that have not been configured yet, appended after the
+  // configured providers in the merged view.
+  const unconfiguredRegistryAgents = useMemo(() => registryAgents.filter((agent) => !agent.installedProviderId), [registryAgents]);
 
   const selected = useMemo(() => providers.find((p) => p.id === selectedId) ?? null, [providers, selectedId]);
-  const installedGridItems = useMemo(() => installedProviders.map(toInstalledGridItem), [installedProviders]);
-
-  const openCatalog = () => {
-    setSelectedId(null);
-    setPanelMode('catalog');
-    setCategory('registry');
-  };
 
   const openCreate = () => {
     setSelectedId(null);
     setPanelMode('create');
   };
 
+  const installFromRegistry = useCallback(
+    (registryId: string) => {
+      setInstallingRegistryId(registryId);
+      setInstallError(null);
+      setStatusNotice(null);
+      installMutation.mutate({ registryId });
+    },
+    [installMutation],
+  );
+
   const handleCreated = (id: string) => {
     if (id) {
       setSelectedId(id);
       setPanelMode('detail');
-      setCategory('installed');
     } else {
       setSelectedId(null);
       setPanelMode('create');
     }
   };
 
-  if (panelMode === 'catalog' || category === 'registry') {
-    return (
-      <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
-        <ContentShell
-          breadcrumbs={['Console', 'ACP', 'Catálogo']}
-          title="Catálogo ACP"
-          description="Instale agentes ACP do registry oficial ou configure um provedor personalizado."
-          icon="Model"
-        >
-          <AcpEditorPanel provider={null} panelMode="catalog" onCreated={handleCreated} onDeleted={() => setSelectedId(null)} onOpenCatalog={openCatalog} />
-        </ContentShell>
-      </WorkspaceShell>
-    );
-  }
+  const openProvider = useCallback((id: string) => {
+    setSelectedId(id);
+    setPanelMode('detail');
+  }, []);
+
+  const sections = useMemo(() => {
+    const result: ConsoleCatalogGridSection[] = [];
+    if (installedProviders.length > 0) {
+      result.push({
+        title: uiText('components.configured.providers.4eee73'),
+        items: installedProviders.map((provider) => toInstalledGridItem(provider, openProvider)),
+      });
+    }
+    if (unconfiguredRegistryAgents.length > 0) {
+      result.push({
+        title: uiText('components.acp.registry.d5ffa0'),
+        items: unconfiguredRegistryAgents.map((agent) => toRegistryGridItem(agent, installingRegistryId, installFromRegistry)),
+      });
+    }
+    return result;
+  }, [installedProviders, unconfiguredRegistryAgents, installingRegistryId, installFromRegistry, openProvider]);
 
   if (panelMode === 'create') {
     return (
       <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
         <ContentShell
-          breadcrumbs={['Console', 'ACP', 'Novo provedor']}
-          title="Novo provedor ACP"
-          description="Configure nome, comando e argumentos do processo."
+          breadcrumbs={['Console', 'ACP', uiText('console.new.provider.ea5c07')]}
+          title={uiText('console.new.acp.provider.76edad')}
+          description={uiText('console.configure.the.process.name.command.and.arguments.6034e3')}
           icon="Model"
           headerActions={
             <ConsoleBackButton
@@ -145,7 +212,13 @@ export function AcpLayout() {
             />
           }
         >
-          <AcpEditorPanel provider={null} panelMode="create" onCreated={handleCreated} onDeleted={() => setSelectedId(null)} onOpenCatalog={openCatalog} />
+          <AcpEditorPanel
+            provider={null}
+            panelMode="create"
+            onCreated={handleCreated}
+            onDeleted={() => setSelectedId(null)}
+            onOpenCatalog={() => setPanelMode('detail')}
+          />
         </ContentShell>
       </WorkspaceShell>
     );
@@ -154,7 +227,6 @@ export function AcpLayout() {
   if (selected) {
     return (
       <WorkspaceShell>
-        <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
         <ContentShell
           breadcrumbs={['Console', 'ACP', selected.name]}
           title={selected.name}
@@ -167,54 +239,69 @@ export function AcpLayout() {
             </>
           }
         >
-          <AcpEditorPanel provider={selected} panelMode="detail" onCreated={handleCreated} onDeleted={() => setSelectedId(null)} onOpenCatalog={openCatalog} />
+          <AcpEditorPanel
+            provider={selected}
+            panelMode="detail"
+            onCreated={handleCreated}
+            onDeleted={() => setSelectedId(null)}
+            onOpenCatalog={() => setSelectedId(null)}
+          />
         </ContentShell>
       </WorkspaceShell>
     );
   }
 
+  const isLoading = providersQuery.isLoading || registryQuery.isLoading;
+  const errorMessage =
+    installError ??
+    (providersQuery.isError
+      ? uiText('console.could.not.load.acp.providers.5697e7')
+      : registryQuery.isError
+        ? uiText('console.could.not.load.the.acp.catalog.80ad4f')
+        : null);
+  const showEmptyState =
+    installedProviders.length === 0 && unconfiguredRegistryAgents.length === 0 && !isLoading && !providersQuery.isError && !registryQuery.isError;
+
   return (
     <WorkspaceShell>
-      <ContextNav items={categoriesWithCounts} activeId={category} onSelect={handleCategorySelect} ariaLabel="Categorias ACP" />
       <ContentShell
-        breadcrumbs={['Console', 'ACP', 'Configurados']}
-        title="Provedores configurados"
-        description="Gerencie provedores Agent Communication Protocol."
+        breadcrumbs={['Console', 'ACP', uiText('components.configured.949a53')]}
+        title={uiText('components.configured.providers.4eee73')}
+        description={uiText('components.manage.agent.communication.protocol.providers.6f3770')}
         icon="Model"
       >
-        {installedProviders.length === 0 && !providersQuery.isLoading && !providersQuery.isError ? (
+        {statusNotice && (
+          <InlineStatus tone="success" compact>
+            {statusNotice}
+          </InlineStatus>
+        )}
+        {showEmptyState ? (
           <EmptyState
             icon={Cpu}
-            title="Configure um provedor ACP"
-            description="Escolha um agente do registry oficial (Claude, Codex, Kiro, Cursor...) ou configure um provedor personalizado."
+            title={uiText('components.configure.an.acp.provider.0dfc8b')}
+            description={uiText('console.choose.an.agent.from.the.official.registry.claude.codex.0f91d2')}
             density="fill"
-            actions={[
-              { label: 'Abrir catálogo', variant: 'primary', onClick: openCatalog },
-              { label: 'Agente personalizado', variant: 'secondary', onClick: openCreate },
-            ]}
+            actions={[{ label: uiText('console.custom.agent.8cff71'), variant: 'primary', onClick: openCreate }]}
           />
         ) : (
           <ConsoleCatalogGrid
-            items={installedGridItems}
-            isLoading={providersQuery.isLoading}
-            errorMessage={providersQuery.isError ? 'Falha ao carregar provedores ACP.' : null}
-            emptyTitle="Nenhum provedor"
-            emptyDescription="Instale um agente do catálogo ou crie um provedor personalizado."
-            searchPlaceholder="Buscar ACP..."
-            onItemClick={setSelectedId}
-            ariaLabel="Provedores ACP configurados"
+            sections={sections}
+            isLoading={isLoading}
+            errorMessage={errorMessage}
+            emptyTitle={uiText('console.no.providers.7637dc')}
+            emptyDescription={uiText('console.install.an.agent.from.the.catalog.or.create.a.310861')}
+            searchPlaceholder={uiText('console.search.acp.1fdc77')}
+            ariaLabel={uiText('components.configured.acp.providers.86ea57')}
             toolbar={
-              <>
-                <Button variant="ghost" size="sm" onClick={openCatalog} leftIcon={<Icon name="Web" size="sm" />}>
-                  Catálogo
-                </Button>
-                <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-                  Novo provedor
-                </Button>
-              </>
+              <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
+                {uiText('console.new.provider.ea5c07')}
+              </Button>
             }
           />
         )}
+        <div style={{ marginTop: 20, borderTop: '1px solid var(--lk-border)', paddingTop: 16 }}>
+          <AcpRegistryBindingsManager />
+        </div>
       </ContentShell>
     </WorkspaceShell>
   );

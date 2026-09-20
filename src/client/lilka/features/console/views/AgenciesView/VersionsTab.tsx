@@ -5,6 +5,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyVersionResponse } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 
@@ -139,7 +140,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
   const handleRevert = (versionId: string, versionLabel: string) => {
     if (typeof window === 'undefined') return;
     const safeLabel = formatVersionLabel(versionLabel);
-    if (window.confirm(`Reverter para ${safeLabel}? A configuração salva será restaurada. O projeto proprietário será preservado.`)) {
+    if (window.confirm(uiText('console.revert.to.saved.settings.will.be.restored.the.bd0476', { value0: safeLabel }))) {
       revertMutation.mutate({ id: versionId, agencyId });
     }
   };
@@ -148,23 +149,23 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
     <div style={rootStyle}>
       <div style={timelineContainerStyle}>
         <Button variant="default" size="sm" disabled={saveMutation.isPending || revertMutation.isPending} onClick={() => saveMutation.mutate({ agencyId })}>
-          Salvar nova versão
+          {uiText('console.save.new.version.d16d9e')}
         </Button>
         {saveMutation.isError && <InlineStatus tone="error">{saveMutation.error.message}</InlineStatus>}
         <div style={statusStackStyle}>
           {revertMutation.isPending ? (
             <InlineStatus compact icon="Refresh">
-              Restaurando a configuração da versão selecionada.
+              {uiText('console.restoring.the.selected.version.s.configuration.bc9c24')}
             </InlineStatus>
           ) : null}
           {revertMutation.isError ? (
             <InlineStatus tone="error" compact>
-              {revertMutation.error?.message ?? 'Não foi possível reverter para esta versão. Tente novamente depois de atualizar a timeline.'}
+              {revertMutation.error?.message ?? uiText('console.could.not.revert.to.this.version.refresh.the.timeline.871a4e')}
             </InlineStatus>
           ) : null}
           {versionsQuery.isError && versions.length > 0 ? (
             <InlineStatus tone="error" compact>
-              A timeline não foi atualizada. Os itens abaixo usam os dados carregados anteriormente.
+              {uiText('console.the.timeline.could.not.be.refreshed.the.items.below.60401e')}
             </InlineStatus>
           ) : null}
         </div>
@@ -173,8 +174,8 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
           <div style={stateShellStyle}>
             <EmptyState
               icon="Refresh"
-              title="Carregando versões"
-              description="A lista mostra versões da configuração da agência para comparação e restauração."
+              title={uiText('console.loading.versions.e79308')}
+              description={uiText('console.the.list.shows.agency.configuration.versions.for.comparison.and.37ff35')}
               density="fill"
               role="status"
             />
@@ -183,20 +184,20 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
           <div style={stateShellStyle}>
             <EmptyState
               icon="X"
-              title="Não foi possível carregar versões"
-              description={versionsQuery.error?.message ?? 'Atualize a timeline antes de comparar ou reverter snapshots desta agência.'}
+              title={uiText('console.could.not.load.versions.daf23d')}
+              description={versionsQuery.error?.message ?? uiText('console.refresh.the.timeline.before.comparing.or.reverting.this.agency.47270d')}
               tone="error"
               density="fill"
               role="alert"
-              actions={[{ label: 'Tentar novamente', onClick: () => void versionsQuery.refetch() }]}
+              actions={[{ label: uiText('components.try.again.04fc24'), onClick: () => void versionsQuery.refetch() }]}
             />
           </div>
         ) : versions.length === 0 ? (
           <div style={stateShellStyle}>
             <EmptyState
               icon="Git"
-              title="Nenhuma versão salva"
-              description="Use Salvar nova versão para guardar a configuração atual da agência."
+              title={uiText('console.no.saved.versions.52fffb')}
+              description={uiText('console.use.save.new.version.to.save.the.agency.s.fc240c')}
               density="fill"
             />
           </div>
@@ -224,7 +225,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                     <span className="lk-mono" style={labelStyle} title={versionLabel}>
                       {versionLabel}
                     </span>
-                    {isCurrent && <Chip tone="accent">atual</Chip>}
+                    {isCurrent && <Chip tone="accent">{uiText('components.current.1e12c8')}</Chip>}
                     <div style={actionRowStyle}>
                       <Button
                         variant="ghost"
@@ -233,7 +234,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                         onClick={() => setDiffTarget(v.id)}
                         disabled={!current || current.id === v.id}
                       >
-                        Ver diff
+                        {uiText('components.view.diff.cea235')}
                       </Button>
                       {!isCurrent && (
                         <Button
@@ -243,7 +244,7 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
                           onClick={() => handleRevert(v.id, versionLabel)}
                           disabled={revertMutation.isPending}
                         >
-                          Reverter
+                          {uiText('components.revert.13931a')}
                         </Button>
                       )}
                     </div>
@@ -264,12 +265,12 @@ export function VersionsTab({ agencyId }: VersionsTabProps) {
 
 function formatVersionLabel(label?: string | null): string {
   const value = typeof label === 'string' ? label.trim() : '';
-  return value || 'Versão sem label';
+  return value || uiText('console.unlabeled.version.cd4bff');
 }
 
 function formatVersionMessage(message?: string | null): string {
   const value = typeof message === 'string' ? message.trim() : '';
-  return value || 'Snapshot publicado sem mensagem.';
+  return value || uiText('console.snapshot.published.without.a.message.56a0ae');
 }
 
 interface DiffDrawerProps {
@@ -421,20 +422,28 @@ function DiffDrawer({ fromVersion, toVersion, onClose }: DiffDrawerProps) {
 
   return (
     <div style={diffBackdropStyle}>
-      <button type="button" aria-label="Fechar diff" onClick={onClose} style={diffBackdropButtonStyle} />
+      <button type="button" aria-label={uiText('console.close.diff.4497f2')} onClick={onClose} style={diffBackdropButtonStyle} />
       <div ref={panelRef} style={diffPanelStyle} role="dialog" aria-modal="true" aria-labelledby="agency-version-diff-title" tabIndex={-1}>
         <div style={diffHeaderStyle}>
           <div id="agency-version-diff-title" style={diffTitleStyle}>
-            Comparação de versões
+            {uiText('console.version.comparison.2adb02')}
           </div>
           <div style={{ flex: 1 }} />
-          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar diff" />
+          <Button
+            ref={closeButtonRef}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            leftIcon={<Icon name="X" size="sm" />}
+            onClick={onClose}
+            aria-label={uiText('console.close.diff.4497f2')}
+          />
         </div>
         <div style={diffBodyStyle}>
           {diff && (
             <div style={diffContentStyle}>
               {diff.metadataChanges.length > 0 && (
-                <DiffSection title="Metadados" color="var(--lk-fg-2)">
+                <DiffSection title={uiText('components.metadata.3d374f')} color="var(--lk-fg-2)">
                   {diff.metadataChanges.map((m) => (
                     <div key={m.field} className="lk-mono" style={monoDiffLineStyle}>
                       <span style={{ color: 'var(--lk-fg-3)' }}>{formatDiffValue(m.field)}:</span>{' '}
@@ -445,7 +454,7 @@ function DiffDrawer({ fromVersion, toVersion, onClose }: DiffDrawerProps) {
                 </DiffSection>
               )}
               {diff.additions.length > 0 && (
-                <DiffSection title="Steps adicionados" color="var(--lk-ok)">
+                <DiffSection title={uiText('components.steps.added.6b0f49')} color="var(--lk-ok)">
                   {diff.additions.map((s) => (
                     <div key={getDiffStepKey('addition', s)} style={diffLineStyle}>
                       <span style={{ color: 'var(--lk-ok)' }}>+ </span>
@@ -455,7 +464,7 @@ function DiffDrawer({ fromVersion, toVersion, onClose }: DiffDrawerProps) {
                 </DiffSection>
               )}
               {diff.removals.length > 0 && (
-                <DiffSection title="Steps removidos" color="var(--lk-err)">
+                <DiffSection title={uiText('components.steps.removed.53cac2')} color="var(--lk-err)">
                   {diff.removals.map((s) => (
                     <div key={getDiffStepKey('removal', s)} style={diffLineStyle}>
                       <span style={{ color: 'var(--lk-err)' }}>- </span>
@@ -465,7 +474,7 @@ function DiffDrawer({ fromVersion, toVersion, onClose }: DiffDrawerProps) {
                 </DiffSection>
               )}
               {diff.modifications.length > 0 && (
-                <DiffSection title="Steps modificados" color="var(--lk-info)">
+                <DiffSection title={uiText('components.steps.modified.1105d9')} color="var(--lk-info)">
                   {diff.modifications.map((m) => (
                     <div key={getDiffStepKey('modification', m)} style={{ padding: '6px 0', fontSize: 12, minWidth: 0 }}>
                       <div style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>~ {formatDiffValue(m.name)}</div>
@@ -481,8 +490,8 @@ function DiffDrawer({ fromVersion, toVersion, onClose }: DiffDrawerProps) {
               {!hasDiff && (
                 <EmptyState
                   icon="Git"
-                  title="Nenhuma diferença encontrada"
-                  description="A versão selecionada e a versão atual têm o mesmo snapshot para metadados e steps."
+                  title={uiText('console.no.differences.found.a49c81')}
+                  description={uiText('console.the.selected.and.current.versions.have.identical.metadata.and.8000a1')}
                   density="inline"
                 />
               )}
@@ -504,7 +513,7 @@ function DiffSection({ title, color, children }: { title: string; color: string;
 }
 
 function formatDiffValue(value: unknown): string {
-  if (value === null || value === undefined || value === '') return 'vazio';
+  if (value === null || value === undefined || value === '') return uiText('components.empty.8af2cc');
   if (typeof value === 'string') return value;
   return String(value);
 }

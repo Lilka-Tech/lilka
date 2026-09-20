@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { migratePersonalExecutionTraces } from './personal-execution-trace-migration';
 
 const MIGRATION_ID = '202608190001-execution-journal-v2';
@@ -16,14 +16,14 @@ const INTERRUPTION_TIMEOUT_MIGRATION_ID = '202609040001-conversation-generation-
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
-export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
+export class ExecutionJournalMigrationSeed  {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ExecutionJournalMigrationSeed.name) private readonly logger: PinoLogger,
     private readonly journal: ExecutionJournalService,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await serializeDataSourceWrite(this.dataSource, () => this.runMigrations());
     // Recovery closes model calls through the same SQLite write coordinator.
     // Run it after releasing the migration slot to avoid self-deadlocking the
@@ -38,7 +38,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
     );
     const alreadyApplied = (await this.dataSource.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
     if (!alreadyApplied.length) await this.backupDatabase();
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       await this.applyStructuralMigration(manager);
@@ -75,7 +75,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyStreamRecoveryMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [STREAM_RECOVERY_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
 
@@ -101,7 +101,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyInterruptionTimeoutMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [INTERRUPTION_TIMEOUT_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
 
@@ -119,7 +119,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyContextCaptureMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [CONTEXT_CAPTURE_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
 
@@ -173,7 +173,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyTimelineMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [TIMELINE_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       const existing = new Set(((await manager.query('PRAGMA table_info("message_entity")')) as Array<{ name: string }>).map((column) => column.name));
@@ -194,7 +194,7 @@ export class ExecutionJournalMigrationSeed implements OnApplicationBootstrap {
   }
 
   private async applyCorrelationMigration(): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
+    await runSerializedTransaction(this.dataSource, async (manager) => {
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [CORRELATION_MIGRATION_ID])) as Array<{ id: string }>;
       if (applied.length) return;
       const existing = new Set(((await manager.query('PRAGMA table_info("trace_event_entity")')) as Array<{ name: string }>).map((column) => column.name));

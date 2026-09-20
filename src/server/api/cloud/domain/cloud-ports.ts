@@ -1,13 +1,32 @@
+import type { CloudLilkaBundleRef } from '@/server/shared/cloud/cloud-lilka-bundle';
+
 export interface CloudRunRequest {
   tenantId: string;
   deploymentRevisionId: string;
   deliveryId: string;
   correlationId: string;
   input: Record<string, unknown>;
+  projectId: string;
+  agencyId: string;
 }
+
+export type CloudRunQueuePayload = {
+  runId: string;
+  tenantId: string;
+  deploymentRevisionId: string;
+  priority: number;
+};
 
 export abstract class CloudRunDispatcher {
   abstract enqueue(request: CloudRunRequest): Promise<{ runId: string }>;
+}
+
+export abstract class CloudRunQueuePort {
+  abstract enqueue(payload: CloudRunQueuePayload): Promise<void>;
+}
+
+export abstract class CloudPublishedBundlePort {
+  abstract put(publisherId: string, bytes: Uint8Array): Promise<CloudLilkaBundleRef>;
 }
 
 export abstract class DeploymentRevisionReader {

@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { t as uiText } from '@/client/lilka/i18n';
+import { cn } from '@/client/lilka/lib/utils';
 
 export interface EntityListItemProps {
-  emoji?: string | null;
-  fallbackEmoji: string;
   fallbackIcon?: IconName;
   showAvatar?: boolean;
   name: string;
@@ -83,8 +84,9 @@ function normalizeEntityText(value: string | undefined, fallback: string): strin
  * avatar plus an explicit uppercase type tag so entity lists are not mistaken
  * for conversation history (which renders via `ConvItem`).
  */
-export function EntityListItem({ emoji, fallbackEmoji, fallbackIcon, showAvatar = true, name, typeLabel, meta, active = false, onClick }: EntityListItemProps) {
-  const safeName = normalizeEntityText(name, 'Item sem nome');
+export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabel, meta, active = false, onClick }: EntityListItemProps) {
+  const reduced = useReducedMotion();
+  const safeName = normalizeEntityText(name, uiText('components.unnamed.item.74e927'));
   const safeTypeLabel = typeLabel ? normalizeEntityText(typeLabel, '') : '';
   const safeMeta = meta ? normalizeEntityText(meta, '') : '';
   const selectedLabel = active ? ', selecionado' : '';
@@ -96,8 +98,11 @@ export function EntityListItem({ emoji, fallbackEmoji, fallbackIcon, showAvatar 
       aria-current={active ? 'true' : undefined}
       aria-label={`${safeTypeLabel ? `${safeTypeLabel}: ` : ''}${safeName}${safeMeta ? `, ${safeMeta}` : ''}${selectedLabel}`}
       title={`${safeName}${safeMeta ? ` · ${safeMeta}` : ''}`}
+      data-motion={reduced ? 'reduce' : 'full'}
+      className={cn(!reduced && 'lk-row-motion')}
       style={{
         ...rowStyle,
+        transition: reduced ? 'none' : undefined,
         background: active ? 'var(--lk-accent-soft)' : 'transparent',
         border: `1px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
         color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',
@@ -105,7 +110,7 @@ export function EntityListItem({ emoji, fallbackEmoji, fallbackIcon, showAvatar 
     >
       {showAvatar && (
         <span style={avatarStyle} aria-hidden="true">
-          {emoji || (fallbackIcon ? <Icon name={fallbackIcon} size="sm" /> : fallbackEmoji)}
+          {<Icon name={fallbackIcon ?? 'File'} size="sm" />}
         </span>
       )}
       <div style={{ flex: 1, minWidth: 0 }}>

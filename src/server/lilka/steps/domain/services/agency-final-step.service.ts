@@ -62,7 +62,7 @@ export class AgencyFinalStepService {
     try {
       const created = await this.stepRepository.create({
         agencyId,
-        name: AGENCY_FINAL_STEP_NAME,
+        name: 'Completed',
         description: AGENCY_FINAL_STEP_DESCRIPTION,
         stepKind: 'final',
         allowedNextStepIds: [],
@@ -94,7 +94,7 @@ export class AgencyFinalStepService {
     try {
       const created = await this.stepRepository.create({
         agencyId,
-        name: AGENCY_FAIL_STEP_NAME,
+        name: 'Failed',
         description: AGENCY_FAIL_STEP_DESCRIPTION,
         stepKind: 'fail',
         allowedNextStepIds: [],
@@ -113,6 +113,8 @@ export class AgencyFinalStepService {
 
   async ensureTerminalSteps(agencyId: UUID): Promise<{ finalStep: StepEntity; failStep: StepEntity }> {
     return this.stepRepository.runInTransaction(async (repository) => {
+      // Transaction-scoped copy bound to the per-transaction repository; not a DI-resolvable singleton.
+      // nestjs-doctor-ignore-next-line architecture/no-manual-instantiation
       const service = repository === this.stepRepository ? this : new AgencyFinalStepService(this.logger, repository);
       await service.ensureFinalStep(agencyId);
       await service.ensureFailStep(agencyId);

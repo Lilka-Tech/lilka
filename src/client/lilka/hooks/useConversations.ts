@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { projectSyncOrchestrator } from '@/client/lilka/features/projects/sync/ProjectSyncOrchestrator';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { ConversationListItemResponse, ConversationSurfaceInput } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 const CODE_CONVERSATION_TITLE = 'Code workspace';
-const COWORK_CONVERSATION_TITLES = new Set(['Organizar pasta', 'Organizar Downloads']);
+const COWORK_CONVERSATION_TITLES = new Set([uiText('hooks.organize.folder.fa018e'), uiText('hooks.organize.downloads.132ea8')]);
 const CONVERSATIONS_STALE_TIME_MS = 15_000;
 
 type ConversationSurfaceFilter = ConversationSurfaceInput | 'all';
@@ -43,6 +44,7 @@ export function useConversations(options: { surface?: ConversationSurfaceFilter 
   const update = trpc.conversationRouter.updateConversation.useMutation({
     onSuccess: (conversation) => {
       invalidate();
+      void utils.conversationRouter.queryConversationById.invalidate({ id: conversation.id });
       markConversationProjectDirty(conversation);
     },
   });

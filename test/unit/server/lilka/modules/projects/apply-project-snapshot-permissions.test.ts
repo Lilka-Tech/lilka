@@ -13,7 +13,12 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     let mappedId: string | null = null;
     const agents = new Map<string, any>();
     const project: any = { id: projectId, remoteVersion: 1 };
-    const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
+    const entityRepo = {
+      create: (value: any) => value,
+      save: async (value: any) => value,
+      find: async () => [],
+      findOne: async () => null,
+    };
     const agentRepository = {
       createAgent: async (data: any) => {
         const agent = { ...data, id: `agent-${++creates}` };
@@ -62,19 +67,57 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       entityRepo as any,
       entityRepo as any,
     ) as any;
+    const portableLabRef = '00000000-0000-4000-8000-000000000081';
+    const localLabId = '00000000-0000-4000-8000-000000000082';
+    const privateLabId = '00000000-0000-4000-8000-000000000083';
+    useCase.knowledgePortable = {
+      resolvePortableLabRefs: async (id: string, refs: string[]) => {
+        expect(id).toBe(projectId);
+        expect(refs).toEqual([portableLabRef]);
+        return [localLabId];
+      },
+    };
+    const bindings: string[][] = [];
+    useCase.knowledgeBindings = {
+      replace: async (agent: any, ids: string[]) => {
+        bindings.push(ids);
+        agent.knowledgeLabBindings = [
+          { labId: localLabId, lab: { projectId, isDefault: false } },
+          { labId: privateLabId, lab: { projectId, isDefault: true } },
+        ];
+      },
+    };
     const sourceModel = '00000000-0000-4000-8000-000000000099';
     useCase.providers = { create: async () => ({ id: 'local-provider' }) };
     useCase.models = { create: async () => ({ id: 'local-model' }) };
     const snapshot = {
       ...EMPTY_PROJECT_SNAPSHOT,
-      meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Stable', linkedAgentRefs: ['agent:stable'] },
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        name: 'Stable',
+        linkedAgentRefs: ['agent:stable'],
+      },
       harness: {
         ...EMPTY_PROJECT_SNAPSHOT.harness,
-        providers: [{ ref: 'provider:portable', name: 'Portable', baseUrl: 'https://example.com' }],
-        models: [{ ref: `model:${sourceModel}`, providerRef: 'provider:portable', name: 'Portable model' }],
+        providers: [
+          {
+            ref: 'provider:portable',
+            name: 'Portable',
+            baseUrl: 'https://example.com',
+          },
+        ],
+        models: [
+          {
+            ref: `model:${sourceModel}`,
+            providerRef: 'provider:portable',
+            name: 'Portable model',
+          },
+        ],
         agents: [
           {
             ref: 'agent:stable',
+            knowledgeLabRefs: [portableLabRef],
+            injectKnowledgeContext: true,
             name: 'Stable agent',
             description: 'desc',
             type: AgentType.INTERNAL,
@@ -94,6 +137,8 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     await useCase.execute(projectId, snapshot as any);
 
     expect(creates).toBe(1);
+    expect(bindings).toEqual([[localLabId], [localLabId, privateLabId]]);
+    expect(agents.get('agent-1')?.injectKnowledgeContext).toBe(true);
     expect(mappedId).toBe('agent-1');
     expect(agents.get('agent-1')?.scopeProjectId).toBe(projectId);
     expect(agents.get('agent-1')?.executionSequence).toEqual([{ type: 'model', id: 'local-model' }]);
@@ -102,7 +147,11 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     let privateWrites = 0;
     useCase.tasks = {
       ...entityRepo,
-      findOne: async () => ({ id: 'private-task', projectId, triggerExecution: { curation: { principalId: 'owner' } } }),
+      findOne: async () => ({
+        id: 'private-task',
+        projectId,
+        triggerExecution: { curation: { principalId: 'owner' } },
+      }),
       save: async () => {
         privateWrites++;
       },
@@ -130,7 +179,11 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     let traceWrites = 0;
     useCase.traces = {
       ...entityRepo,
-      findOne: async () => ({ id: 'private-trace', projectId, taskId: 'private-task' }),
+      findOne: async () => ({
+        id: 'private-trace',
+        projectId,
+        taskId: 'private-task',
+      }),
       save: async () => {
         traceWrites++;
       },
@@ -138,7 +191,16 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     await expect(
       useCase.execute(projectId, {
         ...snapshot,
-        tasks: { ...snapshot.tasks, traces: [{ ref: 'trace:private', status: 'completed', createdAt: new Date().toISOString() }] },
+        tasks: {
+          ...snapshot.tasks,
+          traces: [
+            {
+              ref: 'trace:private',
+              status: 'completed',
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        },
       } as any),
     ).rejects.toThrow('Private curation traces');
     expect(traceWrites).toBe(0);
@@ -154,10 +216,17 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     let createdMcp = 0;
     let createdSkill = 0;
     const project = { id: projectId, remoteVersion: 1 };
-    const entityRepo = { create: (value: any) => value, save: async (value: any) => value };
+    const entityRepo = {
+      create: (value: any) => value,
+      save: async (value: any) => value,
+    };
     const useCase = new ApplyProjectSnapshotUseCase(
       { info: () => undefined, debug: () => undefined } as any,
-      { findById: async () => project, findAll: async () => [project], update: async () => undefined },
+      {
+        findById: async () => project,
+        findAll: async () => [project],
+        update: async () => undefined,
+      },
       {
         createAgent: async () => ({ id: `agent-${++createdAgent}` }),
         updateAgent: async (id: string, data: unknown) => {
@@ -169,10 +238,19 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
       { create: async () => ({ id: 'step-1' }), update: async () => undefined },
       { createConversation: async () => ({ id: 'conversation-1' }) },
       { createCommand: async (value: any) => ({ ...value, id: 'command-1' }) },
-      { create: async () => ({ id: `mcp-${++createdMcp}` }), update: async () => undefined },
-      { registerMapping: async () => undefined, resolveMappedLocalId: async () => null },
+      {
+        create: async () => ({ id: `mcp-${++createdMcp}` }),
+        update: async () => undefined,
+      },
+      {
+        registerMapping: async () => undefined,
+        resolveMappedLocalId: async () => null,
+      },
       entityRepo,
-      { create: (value: any) => ({ ...value, id: `skill-${++createdSkill}` }), save: async (value: any) => value },
+      {
+        create: (value: any) => ({ ...value, id: `skill-${++createdSkill}` }),
+        save: async (value: any) => value,
+      },
       entityRepo,
       entityRepo,
       entityRepo,
@@ -183,7 +261,11 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
     ) as any;
     const snapshot = {
       ...EMPTY_PROJECT_SNAPSHOT,
-      meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Imported', visibility: ProjectVisibility.SHARED },
+      meta: {
+        ...EMPTY_PROJECT_SNAPSHOT.meta,
+        name: 'Imported',
+        visibility: ProjectVisibility.SHARED,
+      },
       harness: {
         agents: [
           {
@@ -201,7 +283,14 @@ describe('ApplyProjectSnapshotUseCase permissions', () => {
         ],
         agencies: [],
         mcps: [{ ref: 'mcp:source', name: 'Portable MCP', tools: [] }],
-        skills: [{ ref: 'skill:source', name: 'Portable skill', description: 'desc', files: [] }],
+        skills: [
+          {
+            ref: 'skill:source',
+            name: 'Portable skill',
+            description: 'desc',
+            files: [],
+          },
+        ],
       },
     };
 

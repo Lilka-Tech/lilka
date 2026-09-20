@@ -1,4 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { registerSideChatPanelActivator } from '@/client/lilka/features/chat/sideChatTargets';
+import { useConversationSubagents } from '@/client/lilka/features/chat/subagentTargets';
 import { CodeExplorerToolbarControls } from '@/client/lilka/features/code/components/molecules/CodeExplorerToolbar';
 import { CodeEditorArea, type CodeWorkspaceChange, EXPLORER_TAB_KEY } from '@/client/lilka/features/code/components/organisms/CodeEditorArea';
 import { CodeExplorer } from '@/client/lilka/features/code/components/organisms/CodeExplorer';
@@ -7,10 +10,14 @@ import { EditorProvider, useEditor } from '@/client/lilka/features/code/contexts
 import { ProjectProvider, useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
 import { resolveWorkSurfaceFromFocus } from '@/client/lilka/features/projects/hooks/useWorkCtrlTShortcut';
+import { t as uiText } from '@/client/lilka/i18n';
 import { WORK_NEW_BLANK_EDITOR_EVENT, WORK_NEW_TERMINAL_EVENT } from '@/client/lilka/lib/events';
 import { trpc, trpcClient } from '@/client/lilka/service';
+import type { UUID } from '@/server/shared/types/uuid';
 import { type ReviewAuxiliaryView, ReviewPanelViewToggle } from './ReviewPanelViewToggle';
 import { ReviewTerminalPanel } from './ReviewTerminalPanel';
+import { SideChatsPanel } from './SideChatsPanel';
+import { SubagentDialoguePanel } from './SubagentDialoguePanel';
 
 const explorerShellStyle: CSSProperties = {
   flex: 1,
@@ -23,7 +30,7 @@ const explorerShellStyle: CSSProperties = {
 const panelBarStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
-  justifyContent: 'flex-end',
+  justifyContent: 'flex-start',
   gap: 6,
   minHeight: 30,
   padding: '3px 8px',
@@ -33,11 +40,37 @@ const panelBarStyle: CSSProperties = {
   minWidth: 0,
 };
 
-function WorkspaceFilesPanelContent() {
+function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: boolean }) {
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
+  const [searchParams] = useSearchParams();
+  const activeConversationId = searchParams.get('conversation');
+  const subagents = useConversationSubagents(activeConversationId);
   const [workspaceChange, setWorkspaceChange] = useState<CodeWorkspaceChange | null>(null);
   const [auxiliaryView, setAuxiliaryView] = useState<ReviewAuxiliaryView>('files');
+  useEffect(() => {
+    if (!showChangesOption && auxiliaryView === 'changes') setAuxiliaryView('files');
+  }, [showChangesOption, auxiliaryView]);
+  // Side chats require a parent conversation; leaving the sidechats view when
+  // there is no active conversation avoids an orphaned, empty panel.
+  useEffect(() => {
+    if (!activeConversationId && auxiliaryView === 'sidechats') setAuxiliaryView('files');
+  }, [activeConversationId, auxiliaryView]);
+  useEffect(() => {
+    registerSideChatPanelActivator((parentId) => {
+      if (activeConversationId === parentId) setAuxiliaryView('sidechats');
+    });
+    return () => registerSideChatPanelActivator(null);
+  }, [activeConversationId]);
+
+  const parentConversationQuery = trpc.conversationRouter.queryConversationById.useQuery(
+    { id: (activeConversationId ?? '') as UUID },
+    { enabled: Boolean(activeConversationId) },
+  );
+  const parentAgentId = useMemo(() => {
+    const targetId = (parentConversationQuery.data as { targetId?: unknown } | undefined)?.targetId;
+    return typeof targetId === 'string' ? targetId : null;
+  }, [parentConversationQuery.data]);
   const [explorerResetKey, setExplorerResetKey] = useState(0);
   const terminalCounter = useRef(0);
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId: projectId ?? '' }, { enabled: Boolean(projectId) });
@@ -59,7 +92,10 @@ function WorkspaceFilesPanelContent() {
       onData: (event: unknown) => {
         const changedPaths = (event as { changedPaths?: unknown } | null)?.changedPaths;
         const paths = Array.isArray(changedPaths) ? changedPaths.filter((path): path is string => typeof path === 'string') : [];
-        setWorkspaceChange((current) => ({ version: (current?.version ?? 0) + 1, changedPaths: paths }));
+        setWorkspaceChange((current) => ({
+          version: (current?.version ?? 0) + 1,
+          changedPaths: paths,
+        }));
       },
     },
   );
@@ -90,11 +126,13 @@ function WorkspaceFilesPanelContent() {
         worktreePath: terminalWorktreePath,
       });
       terminalCounter.current += 1;
-      openTerminal(session.id, `Terminal ${terminalCounter.current}`, { activate: false });
+      openTerminal(session.id, `Terminal ${terminalCounter.current}`, {
+        activate: false,
+      });
       setAuxiliaryView('terminal');
     } catch (terminalError) {
       console.warn('[workspace-files] failed to create terminal:', terminalError instanceof Error ? terminalError.message : String(terminalError));
-      window.alert('Não foi possível abrir o terminal deste workspace.');
+      window.alert(uiText('projects.could.not.open.this.workspace.s.terminal.3ba885'));
     }
   }, [openTerminal, projectId, terminalWorktreePath]);
 
@@ -106,7 +144,7 @@ function WorkspaceFilesPanelContent() {
     const onNewBlankEditor = () => {
       if (resolveWorkSurfaceFromFocus() !== 'files') return;
       if (auxiliaryView === 'terminal') return;
-      openScratchDocument('Sem título', '', 'plaintext');
+      openScratchDocument(uiText('chat.untitled.224273'), '', 'plaintext');
       setAuxiliaryView('files');
     };
     window.addEventListener(WORK_NEW_TERMINAL_EVENT, onNewTerminal);
@@ -125,13 +163,31 @@ function WorkspaceFilesPanelContent() {
         onFileOpened={activateFiles}
         explorerResetKey={explorerResetKey}
       />
+      <div style={filesToolbarBarStyle} role="toolbar" aria-label={uiText('code.explorer.tools.fd0247')}>
+        <CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />
+      </div>
     </div>
   );
 
   return (
     <>
-      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'none' : 'flex' }}>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+        }}
+      >
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'files' ? 'flex' : 'none',
+          }}
+        >
           <CodeEditorArea
             workspaceChange={workspaceChange}
             auxiliaryActive={false}
@@ -144,16 +200,52 @@ function WorkspaceFilesPanelContent() {
             onTerminalShortcut={() => void handleNewTerminal()}
           />
         </div>
-        <div style={{ flex: 1, minHeight: 0, minWidth: 0, display: auxiliaryView === 'terminal' ? 'flex' : 'none' }}>
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'terminal' ? 'flex' : 'none',
+          }}
+        >
           <ReviewTerminalPanel visible={auxiliaryView === 'terminal'} onRequestCreateTerminal={handleNewTerminal} />
         </div>
+        {activeConversationId ? (
+          <div
+            style={{
+              flex: 1,
+              minHeight: 0,
+              minWidth: 0,
+              display: auxiliaryView === 'sidechats' ? 'flex' : 'none',
+            }}
+          >
+            <SideChatsPanel
+              parentConversationId={activeConversationId}
+              parentAgentId={parentAgentId}
+              workspaceCwd={projectRoot}
+              visible={auxiliaryView === 'sidechats'}
+            />
+          </div>
+        ) : null}
+        <div
+          style={{
+            flex: 1,
+            minHeight: 0,
+            minWidth: 0,
+            display: auxiliaryView === 'subagents' ? 'flex' : 'none',
+          }}
+        >
+          <SubagentDialoguePanel subagents={subagents} visible={auxiliaryView === 'subagents'} />
+        </div>
       </div>
-      <div style={panelBarStyle} role="group" aria-label="Visualização do painel lateral">
+      {/* biome-ignore lint/a11y/useSemanticElements: this is a navigation toolbar container, not a form fieldset. */}
+      <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
         <ReviewPanelViewToggle
           view={auxiliaryView}
           onViewChange={setAuxiliaryView}
-          showChangesOption={false}
-          filesToolbarContent={<CodeExplorerToolbarControls onOpenFile={handleExplorerOpenFile} compact />}
+          showChangesOption={showChangesOption}
+          showSideChatsOption={Boolean(activeConversationId)}
+          onSideChatsClick={() => setAuxiliaryView('sidechats')}
           onNavigateToFilesRoot={navigateToFilesRoot}
           expandToFill
         />
@@ -162,7 +254,25 @@ function WorkspaceFilesPanelContent() {
   );
 }
 
-export function WorkspaceFilesPanel({ projectId, localFolderPath }: { projectId: string; localFolderPath: string }) {
+const filesToolbarBarStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  minHeight: 38,
+  padding: '4px 8px',
+  borderTop: '1px solid var(--lk-border)',
+  background: 'var(--lk-bg-2)',
+  flexShrink: 0,
+};
+
+export function WorkspaceFilesPanel({
+  projectId,
+  localFolderPath,
+  showChangesOption = false,
+}: {
+  projectId: string;
+  localFolderPath: string;
+  showChangesOption?: boolean;
+}) {
   const worktrees = trpc.worktreeRouter.listProjectWorktrees.useQuery({ projectId }, { enabled: Boolean(projectId) });
   const explorerRoot = useMemo(
     () =>
@@ -189,9 +299,10 @@ export function WorkspaceFilesPanel({ projectId, localFolderPath }: { projectId:
             minHeight: 0,
             background: 'var(--lk-bg-2)',
           }}
-          aria-label="Arquivos do workspace"
+          aria-label={uiText('projects.workspace.files.705374')}
         >
-          <WorkspaceFilesPanelContent />
+          <div className="lk-work-side-panel__band" aria-hidden="true" />
+          <WorkspaceFilesPanelContent showChangesOption={showChangesOption} />
         </aside>
       </EditorProvider>
     </ProjectProvider>

@@ -1,9 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { CloudManifest } from '@/server/api/cloud/domain/cloud-manifest';
 import type { CloudModelAdapter, CloudRuntimeSnapshot } from '@/server/api/cloud/domain/cloud-runtime';
 import { EgressPolicyService } from '@/server/api/cloud/domain/services/egress-policy.service';
 import { SecretVaultPort } from '@/server/api/cloud/domain/services/secret-vault.service';
+import { CloudPublishedBundleStore } from '@/server/api/cloud/outbound/cloud-published-bundle.store';
 import type { CloudJobEnvelope } from '@/server/shared/cloud/cloud-job.contract';
+import { type CloudLilkaBundleRef, resolveRuntimeFromHarnessBundle, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
 import { redactCloudValue } from '@/server/shared/cloud/cloud-redaction';
 import { type PortableExecutionContext, PortableExecutionContextLoader } from '../domain/portable-runner-execution';
 
@@ -21,21 +24,22 @@ export class TypeOrmPortableContextLoader extends PortableExecutionContextLoader
     private readonly database: DataSource,
     private readonly vault: SecretVaultPort,
     private readonly egress: EgressPolicyService,
+    @Optional() private readonly bundles: CloudPublishedBundleStore | null,
   ) {
     super();
   }
   async load(job: CloudJobEnvelope): Promise<PortableExecutionContext> {
     const rows = (await this.database.query(
-      `SELECT a.snapshot, a.manifest, rev.policy, rev.bindings, r.trigger
+      `SELECT a.snapshot, a.manifest, a."publisherId", rev.policy, rev.bindings, r.trigger
          FROM cloud_run r JOIN cloud_deployment_revision rev ON rev.id = r."deploymentRevisionId"
          JOIN cloud_artifact a ON a.digest = r."artifactDigest"
         WHERE r.id = $1 AND r."tenantId" = $2 AND rev.id = $3 AND a.digest = $4
           AND a.status = 'approved' AND a."suspendedAt" IS NULL LIMIT 1`,
       [job.runId, job.tenantId, job.deploymentRevisionId, job.artifactDigest],
-    )) as ContextRow[];
+    )) as Array<ContextRow & { publisherId: string }>;
     const row = rows[0];
     if (!row) throw new Error('Pinned execution snapshot is unavailable');
-    const manifest = row.manifest as { secrets?: string[]; tools?: string[]; network?: { allowHosts?: string[] } };
+    const manifest = row.manifest as unknown as CloudManifest & { secrets?: string[]; tools?: string[]; network?: { allowHosts?: string[] } };
     if ((manifest.tools?.length ?? 0) > 0) throw new Error('Portable runtime tool adapters are not configured');
     const secrets: Record<string, string> = {};
     for (const name of manifest.secrets ?? []) {
@@ -48,8 +52,7 @@ export class TypeOrmPortableContextLoader extends PortableExecutionContextLoader
       if (!secretRows[0]) throw new Error(`Secret binding is unavailable: ${name}`);
       secrets[name] = await this.vault.get(secretRows[0].vaultRef);
     }
-    const target = (row.snapshot as { target?: Record<string, unknown> }).target ?? {};
-    const snapshot = this.runtimeSnapshot(target);
+    const snapshot = await this.resolveRuntimeSnapshot(row.snapshot, manifest, row.publisherId);
     const modelPolicy = row.policy.model as { baseUrl?: string; model?: string; secretName?: string } | undefined;
     if (!modelPolicy?.baseUrl || !modelPolicy.model || !modelPolicy.secretName) throw new Error('Portable model policy is incomplete');
     const modelName = modelPolicy.model;
@@ -68,6 +71,19 @@ export class TypeOrmPortableContextLoader extends PortableExecutionContextLoader
       emit: (type, payload) => this.appendEvent(job.runId, type, payload, Object.values(secrets)),
     };
   }
+
+  private async resolveRuntimeSnapshot(snapshot: Record<string, unknown>, manifest: CloudManifest, publisherId: string): Promise<CloudRuntimeSnapshot> {
+    const bundle = snapshot.bundle as CloudLilkaBundleRef | undefined;
+    if (!bundle) {
+      if (manifest.target.kind === 'agency') throw new Error('Agency cloud artifacts require a harness bundle');
+      return this.runtimeSnapshot((snapshot.target as Record<string, unknown>) ?? {});
+    }
+    if (!this.bundles) throw new Error('Pinned harness bundle is unavailable');
+    const bytes = await this.bundles.read(bundle, publisherId);
+    const files = await unpackHarnessBundle(bytes);
+    return resolveRuntimeFromHarnessBundle(files, manifest.target);
+  }
+
   private runtimeSnapshot(target: Record<string, unknown>): CloudRuntimeSnapshot {
     const systemPrompt = typeof target.systemPrompt === 'string' ? target.systemPrompt : typeof target.prompt === 'string' ? target.prompt : undefined;
     const steps = Array.isArray(target.steps) ? target.steps : systemPrompt ? [{ id: 'agent', prompt: systemPrompt }] : [];

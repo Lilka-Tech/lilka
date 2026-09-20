@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, type EntityManager, In, IsNull, type Repository } from 'typeorm';
 import { compareAgencySteps } from '@/server/shared/constants/step-kind.constants';
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { StepEntity } from '../../domain/entities/step.entity';
 import { StepCreateData, StepRepository, StepUpdateData } from '../../domain/repositories/step.repository';
@@ -176,7 +176,7 @@ export class StepRepositoryAdapter implements StepRepository {
       maxRetries: data.maxRetries,
       stepKind: data.stepKind ?? 'normal',
     });
-    const result = this.repository.save(step);
+    const result = runSerializedRepositoryWrite(this.repository, () => this.repository.save(step));
     this.logger.debug('completed');
     return result;
   }
@@ -190,7 +190,7 @@ export class StepRepositoryAdapter implements StepRepository {
       if (value !== undefined) updatePayload[key] = value;
     }
 
-    await this.repository.update(id as UUID, updatePayload);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id as UUID, updatePayload));
     const result = await this.findById(id);
     this.logger.debug('completed');
     return result;
@@ -198,7 +198,7 @@ export class StepRepositoryAdapter implements StepRepository {
 
   async delete(id: string) {
     this.logger.debug(`input=${id}`);
-    const result = this.repository.delete(id as UUID);
+    const result = runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id as UUID));
     this.logger.debug('completed');
     return result;
   }

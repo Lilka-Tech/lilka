@@ -2,6 +2,8 @@ import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboard
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RenameDialogProps {
   isOpen: boolean;
@@ -26,7 +28,7 @@ const overlayStyle: CSSProperties = {
   justifyContent: 'center',
   padding: 16,
   overflow: 'auto',
-  zIndex: 75,
+  zIndex: 1200,
 };
 
 const dialogStyle: CSSProperties = {
@@ -43,17 +45,6 @@ const dialogStyle: CSSProperties = {
   gap: 12,
   position: 'relative',
   zIndex: 1,
-};
-
-const inputStyle: CSSProperties = {
-  padding: '10px 12px',
-  minHeight: 44,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 8,
-  background: 'var(--lk-bg-2)',
-  color: 'var(--lk-fg)',
-  fontSize: 13,
-  overflowWrap: 'anywhere',
 };
 
 const dialogButtonStyle: CSSProperties = {
@@ -102,11 +93,11 @@ export function RenameDialog({
   initialValue,
   isPending = false,
   errorMessage = null,
-  title = 'Renomear conversa',
-  description = 'Escolha um título curto para encontrar esta conversa na lista.',
-  inputLabel = 'Novo título da conversa',
-  cancelLabel = 'Manter título atual',
-  confirmLabel = 'Salvar título',
+  title = uiText('chat.rename.conversation.4fd6e2'),
+  description = uiText('chat.choose.a.short.title.to.find.this.conversation.in.769bc2'),
+  inputLabel = uiText('chat.new.conversation.title.e518a7'),
+  cancelLabel = uiText('chat.keep.current.title.ea1fb7'),
+  confirmLabel = uiText('chat.save.title.2fb017'),
   onCancel,
   onConfirm,
 }: RenameDialogProps) {
@@ -157,7 +148,7 @@ export function RenameDialog({
     <div style={overlayStyle}>
       <button
         type="button"
-        aria-label="Cancelar renomeação da conversa"
+        aria-label={uiText('chat.cancel.renaming.the.conversation.5b76be')}
         onClick={() => {
           if (!isPending) onCancel();
         }}
@@ -186,7 +177,7 @@ export function RenameDialog({
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label="Cancelar renomeação da conversa"
+            aria-label={uiText('chat.cancel.renaming.the.conversation.5b76be')}
             onClick={onCancel}
             disabled={isPending}
             type="button"
@@ -197,13 +188,14 @@ export function RenameDialog({
         </div>
         <input
           ref={inputRef}
+          className={INPUT_CLASS}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           disabled={isPending}
           aria-label={inputLabel}
           aria-describedby={errorMessage ? 'rename-dialog-error' : 'rename-dialog-help'}
           aria-invalid={errorMessage ? true : undefined}
-          style={inputStyle}
+          style={{ width: '100%', fontSize: 13, minHeight: 44, height: 44, overflowWrap: 'anywhere' }}
           maxLength={200}
         />
         {errorMessage && (
@@ -218,7 +210,7 @@ export function RenameDialog({
             {cancelLabel}
           </Button>
           <Button variant="primary" size="sm" disabled={!canConfirm} type="submit" style={dialogButtonStyle}>
-            {isPending ? 'Salvando...' : confirmLabel}
+            {isPending ? uiText('common.saving') : confirmLabel}
           </Button>
         </div>
       </form>

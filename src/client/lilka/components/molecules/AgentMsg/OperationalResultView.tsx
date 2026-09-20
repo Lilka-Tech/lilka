@@ -1,0 +1,124 @@
+import { t as uiText } from '@/client/lilka/i18n';
+import { type OperationalResult, OperationalResultSchema } from '@/server/shared/types/operational-result';
+
+export function parseOperationalResult(text: string): OperationalResult | null {
+  if (text.length > 1_000_000 || !text.trimStart().startsWith('{')) return null;
+  try {
+    const result = OperationalResultSchema.safeParse(JSON.parse(text));
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+const valueText = (value: unknown): string => (typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? ''));
+
+export function OperationalResultView({ result }: { result: OperationalResult }) {
+  const evidence = [
+    ...new Map(result.outcomes.flatMap((outcome) => ('evidence' in outcome ? outcome.evidence : [])).map((item) => [JSON.stringify(item), item])).values(),
+  ];
+  return (
+    <section aria-label={uiText('processing.decisionResult')} style={{ display: 'grid', gap: 12, fontSize: 13 }}>
+      <header>
+        <strong>{uiText('processing.decisionResult')}</strong>
+        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+          {result.engine.provider}
+          {result.engine.model ? ` · ${result.engine.model}` : ''} · {result.durationMs} ms
+        </div>
+      </header>
+      {result.outcomes.map((outcome) => {
+        if (outcome.kind === 'conclusion')
+          return (
+            <p key={outcome.id} style={{ margin: 0 }}>
+              <strong>{uiText(`processing.${outcome.status}`)}</strong>
+              {outcome.reason ? `: ${outcome.reason}` : ''}
+            </p>
+          );
+        if (outcome.kind === 'decision')
+          return (
+            <div key={outcome.id} style={{ display: 'grid', gap: 6 }}>
+              <strong>
+                {outcome.evaluation}:{' '}
+                {outcome.candidates.find((candidate) => candidate.id === outcome.selectedCandidateId)?.description ?? outcome.selectedCandidateId}
+              </strong>
+              <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{outcome.criteria}</p>
+              <dl style={{ margin: 0 }}>
+                {outcome.measures.probability ? (
+                  <>
+                    <dt>{uiText('processing.exclusiveProbability')}</dt>
+                    <dd>{outcome.measures.probability.value}</dd>
+                  </>
+                ) : null}
+                {outcome.measures.confidence ? (
+                  <>
+                    <dt>{uiText('processing.confidence')}</dt>
+                    <dd>{outcome.measures.confidence.value}</dd>
+                  </>
+                ) : null}
+                {outcome.measures.score ? (
+                  <>
+                    <dt>Score · {outcome.measures.score.meaning}</dt>
+                    <dd>
+                      {outcome.measures.score.value}
+                      {outcome.measures.score.scale ? ` (${outcome.measures.score.scale.minimum}–${outcome.measures.score.scale.maximum})` : ''}
+                    </dd>
+                  </>
+                ) : null}
+              </dl>
+              <details>
+                <summary>{uiText('processing.candidates')}</summary>
+                <ul>
+                  {outcome.candidates.map((candidate) => (
+                    <li key={candidate.id}>
+                      {candidate.id}: {candidate.description}
+                      {outcome.measures.probability?.alternatives?.[candidate.id] !== undefined
+                        ? ` · ${outcome.measures.probability.alternatives[candidate.id]}`
+                        : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </div>
+          );
+        if (outcome.kind === 'action_proposal')
+          return (
+            <p key={outcome.id}>
+              {uiText('processing.proposed')}: <strong>{outcome.operation}</strong> · {uiText('processing.pendingAuthorization')}
+            </p>
+          );
+        if (outcome.kind === 'tool_call')
+          return (
+            <p key={outcome.id}>
+              {uiText('processing.authorizedTool')}: <strong>{outcome.toolName}</strong> · {outcome.authorizationId}
+            </p>
+          );
+        if (outcome.kind === 'delegation')
+          return (
+            <p key={outcome.id}>
+              {uiText('processing.delegations')}: <strong>{outcome.recipientAgentId}</strong> · {outcome.control}
+            </p>
+          );
+        return (
+          <details key={outcome.id}>
+            <summary>{uiText('processing.observation')}</summary>
+            <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.interpretation)}</pre>
+          </details>
+        );
+      })}
+      {evidence.length ? (
+        <details>
+          <summary>{uiText('processing.evidence')}</summary>
+          {evidence.map((item) => (
+            <blockquote key={JSON.stringify(item)} style={{ margin: '8px 0', whiteSpace: 'pre-wrap' }}>
+              {item.excerpt}
+              <footer>{item.messageId ?? item.sourceId}</footer>
+            </blockquote>
+          ))}
+        </details>
+      ) : null}
+      <details>
+        <summary>{uiText('processing.inspectResult')}</summary>
+        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(result, null, 2)}</pre>
+      </details>
+    </section>
+  );
+}

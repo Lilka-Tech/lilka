@@ -1,9 +1,15 @@
 import { type CSSProperties, type MouseEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { EDITOR_TAB_WIDTH } from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabMetrics';
+import {
+  editorTabAddButtonStyle,
+  editorTabStyle,
+  editorTabsBarStyle,
+  editorTabsScrollStyle,
+} from '@/client/lilka/features/code/components/organisms/CodeEditorArea/editorTabStyles';
 import { TerminalView } from '@/client/lilka/features/code/components/organisms/TerminalView/TerminalView';
 import { useEditor } from '@/client/lilka/features/code/contexts/EditorContext';
 import { useProject } from '@/client/lilka/features/code/contexts/ProjectContext';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 
 const panelStyle: CSSProperties = {
@@ -13,25 +19,6 @@ const panelStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   background: 'var(--lk-bg)',
-};
-
-const tabsBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  background: 'var(--lk-bg-2)',
-  borderBottom: '1px solid var(--lk-border)',
-  minHeight: 34,
-  minWidth: 0,
-};
-
-const tabsBarScrollStyle: CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  display: 'flex',
-  alignItems: 'stretch',
-  overflowX: 'auto',
-  overflowY: 'hidden',
-  scrollbarWidth: 'none',
 };
 
 export function ReviewTerminalPanel({
@@ -126,8 +113,8 @@ export function ReviewTerminalPanel({
 
   return (
     <div style={rootStyle} data-work-surface="terminal" aria-hidden={!visible}>
-      <div style={tabsBarStyle} role="tablist" aria-label="Terminais abertos">
-        <div style={tabsBarScrollStyle}>
+      <div style={editorTabsBarStyle} role="tablist" aria-label={uiText('components.open.terminals.74889a')}>
+        <div style={editorTabsScrollStyle}>
           {openTerminals.map((terminal) => {
             const key = `__terminal__/${terminal.id}`;
             const selected = activeTerminalId === terminal.id;
@@ -140,34 +127,13 @@ export function ReviewTerminalPanel({
                 title={terminal.label}
                 onClick={() => setActiveTerminalId(terminal.id)}
                 onKeyDown={(event) => handleTabKeyDown(event, terminal.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '0 10px',
-                  width: EDITOR_TAB_WIDTH,
-                  minWidth: EDITOR_TAB_WIDTH,
-                  maxWidth: EDITOR_TAB_WIDTH,
-                  height: 34,
-                  boxSizing: 'border-box',
-                  flexShrink: 0,
-                  background: selected ? 'var(--lk-bg)' : 'transparent',
-                  borderRight: '1px solid var(--lk-border)',
-                  borderTop: `2px solid ${selected ? 'var(--lk-accent)' : 'transparent'}`,
-                  color: selected ? 'var(--lk-fg)' : 'var(--lk-fg-3)',
-                  fontSize: 11.5,
-                  fontFamily: 'var(--lk-ff-mono)',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                  outline: 'none',
-                  overflow: 'hidden',
-                }}
+                style={editorTabStyle(selected, true)}
               >
                 <Icon name="Terminal" size="sm" style={{ width: 12, height: 12, flexShrink: 0, color: selected ? 'var(--lk-accent)' : 'var(--lk-fg-4)' }} />
                 <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{terminal.label}</span>
                 <button
                   type="button"
-                  aria-label={`Fechar ${terminal.label}`}
+                  aria-label={uiText('projects.close.030ba4', { value0: terminal.label })}
                   onClick={(event) => void handleCloseTerminal(event, terminal.id, terminal.sessionId)}
                   style={{
                     marginLeft: 2,
@@ -188,6 +154,15 @@ export function ReviewTerminalPanel({
               </div>
             );
           })}
+          <button
+            type="button"
+            aria-label={uiText('code.new.terminal.ca1e38')}
+            title={uiText('code.new.terminal.ca1e38')}
+            onClick={() => void requestTerminal()}
+            style={editorTabAddButtonStyle}
+          >
+            <Icon name="Plus" size="sm" style={{ width: 14, height: 14 }} />
+          </button>
         </div>
       </div>
       <div style={{ flex: 1, minHeight: 0, position: 'relative', display: 'flex' }}>

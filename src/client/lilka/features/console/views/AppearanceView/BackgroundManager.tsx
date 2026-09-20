@@ -7,6 +7,7 @@ import { Card, CollapsibleCard } from '@/client/lilka/components/molecules/Card'
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { BackgroundCanvas } from '@/client/lilka/features/appearance/backgrounds/BackgroundCanvas';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import {
   type AppearanceBackgroundActivity,
@@ -30,15 +31,24 @@ type BackgroundRecord = {
 type Filter = 'all' | 'static' | 'ambient' | 'reactive' | 'custom';
 
 const EFFECT_LABELS: Record<AppearanceBackgroundEffect, string> = {
-  none: 'Sem efeito',
-  dots: 'Pontos',
-  grid: 'Grade',
-  lines: 'Linhas',
+  none: uiText('appearance.no.effect.4f5d26'),
+  dots: uiText('components.dots.bcb13b'),
+  grid: uiText('components.grid.aecc49'),
+  lines: uiText('components.lines.96ac96'),
   noise: 'Noise',
-  'gradient-flow': 'Gradiente fluido',
+  'gradient-flow': uiText('components.fluid.gradient.480c94'),
   aurora: 'Aurora',
-  particles: 'Partículas',
-  orb: 'Esfera viva',
+  particles: uiText('console.particles.a51cf1'),
+  orb: uiText('components.living.sphere.3b501d'),
+  'rb-aurora': 'React Bits · Aurora',
+  'rb-soft-aurora': 'React Bits · Soft Aurora',
+  'rb-particles': 'React Bits · Particles',
+  'rb-plasma': 'React Bits · Plasma',
+  'rb-grainient': 'React Bits · Grainient',
+  'rb-light-rays': 'React Bits · Light Rays',
+  'rb-waves': 'React Bits · Waves',
+  'rb-threads': 'React Bits · Threads',
+  'rb-ripple-grid': 'React Bits · Ripple Grid',
 };
 
 function makeDefinition(
@@ -61,6 +71,27 @@ function makeDefinition(
   };
 }
 
+function makeReactBitsDefinition(
+  effect: AppearanceBackgroundEffect,
+  kind: AppearanceBackgroundDefinition['kind'],
+  reactive: boolean,
+  overrides: Partial<AppearanceBackgroundDefinition> = {},
+): AppearanceBackgroundDefinition {
+  return {
+    manifestVersion: '1.0',
+    effect,
+    kind,
+    renderer: 'react-bits',
+    colors: ['var(--lk-accent)', 'var(--lk-info)', 'var(--lk-ok)'],
+    opacity: 0.42,
+    scale: 32,
+    intensity: 0.55,
+    speed: 0.45,
+    reactive,
+    ...overrides,
+  };
+}
+
 const EFFECT_DEFAULTS: Record<AppearanceBackgroundEffect, AppearanceBackgroundDefinition> = {
   none: makeDefinition('none', 'none', 'css', false),
   dots: makeDefinition('dots', 'static', 'css', false),
@@ -71,6 +102,15 @@ const EFFECT_DEFAULTS: Record<AppearanceBackgroundEffect, AppearanceBackgroundDe
   aurora: makeDefinition('aurora', 'ambient', 'css', false),
   particles: makeDefinition('particles', 'ambient', 'canvas2d', false),
   orb: makeDefinition('orb', 'reactive', 'canvas2d', true),
+  'rb-aurora': makeReactBitsDefinition('rb-aurora', 'ambient', false, { opacity: 0.38, speed: 0.35 }),
+  'rb-soft-aurora': makeReactBitsDefinition('rb-soft-aurora', 'ambient', true, { opacity: 0.45, intensity: 0.6 }),
+  'rb-particles': makeReactBitsDefinition('rb-particles', 'ambient', true, { opacity: 0.32, intensity: 0.5 }),
+  'rb-plasma': makeReactBitsDefinition('rb-plasma', 'ambient', true, { opacity: 0.5, speed: 0.55 }),
+  'rb-grainient': makeReactBitsDefinition('rb-grainient', 'ambient', false, { opacity: 0.55, intensity: 0.65 }),
+  'rb-light-rays': makeReactBitsDefinition('rb-light-rays', 'ambient', true, { opacity: 0.28, intensity: 0.7 }),
+  'rb-waves': makeReactBitsDefinition('rb-waves', 'ambient', false, { opacity: 0.22, scale: 28, speed: 0.4 }),
+  'rb-threads': makeReactBitsDefinition('rb-threads', 'ambient', true, { opacity: 0.35, speed: 0.5 }),
+  'rb-ripple-grid': makeReactBitsDefinition('rb-ripple-grid', 'reactive', true, { opacity: 0.4, scale: 40, intensity: 0.65 }),
 };
 
 function mapBackgrounds(data: unknown): BackgroundRecord[] {
@@ -143,7 +183,7 @@ export function BackgroundManager() {
   const filtered = backgrounds.filter((item) => filter === 'all' || (filter === 'custom' ? !item.isBuiltin : item.definition.kind === filter));
 
   const selectForEdit = (item: BackgroundRecord) => {
-    if (dirty && !window.confirm('Descartar as alterações não salvas?')) return;
+    if (dirty && !window.confirm(uiText('console.discard.unsaved.changes.b61c62'))) return;
     const next = cloneRecord(item);
     setEditingId(item.id);
     setDraft(next);
@@ -152,8 +192,10 @@ export function BackgroundManager() {
     setError(null);
   };
   const newBackground = (source?: BackgroundRecord) => {
-    if (dirty && !window.confirm('Descartar as alterações não salvas?')) return;
-    const next = source ? { ...cloneRecord(source), id: '', name: `${source.name} — cópia`, isBuiltin: false, isActive: false } : createDraft();
+    if (dirty && !window.confirm(uiText('console.discard.unsaved.changes.b61c62'))) return;
+    const next = source
+      ? { ...cloneRecord(source), id: '', name: uiText('console.copy.974dfd', { value0: source.name }), isBuiltin: false, isActive: false }
+      : createDraft();
     setEditingId(null);
     setDraft(next);
     setBaseline(JSON.stringify(next));
@@ -164,7 +206,7 @@ export function BackgroundManager() {
     setError(null);
     setMessage(null);
     const parsed = AppearanceBackgroundDefinitionSchema.safeParse(draft.definition);
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Configuração inválida.');
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? uiText('console.invalid.configuration.41c077'));
     try {
       const saved = await saveMutation.mutateAsync({
         id: editingId,
@@ -180,9 +222,9 @@ export function BackgroundManager() {
         setDraft(mapped);
         setBaseline(JSON.stringify(mapped));
       }
-      setMessage(`Background "${saved.name}" salvo. Use Aplicar para ativá-lo.`);
+      setMessage(uiText('console.background.saved.use.apply.to.activate.it.1ade8f', { value0: String(saved.name ?? '') }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Falha ao salvar background.');
+      setError(cause instanceof Error ? cause.message : uiText('console.could.not.save.the.background.b87131'));
     }
   };
   const apply = async (item: BackgroundRecord) => {
@@ -190,21 +232,21 @@ export function BackgroundManager() {
     try {
       await activateMutation.mutateAsync({ id: item.id });
       await refresh();
-      setMessage(`Background "${item.name}" aplicado.`);
+      setMessage(uiText('console.background.applied.0dc781', { value0: item.name }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Falha ao aplicar background.');
+      setError(cause instanceof Error ? cause.message : uiText('console.could.not.apply.the.background.06ba7b'));
     }
   };
   const remove = async (item: BackgroundRecord) => {
-    if (!window.confirm(`Remover o background "${item.name}"?`)) return;
+    if (!window.confirm(uiText('console.remove.background.bbc6d2', { value0: item.name }))) return;
     setError(null);
     try {
       await deleteMutation.mutateAsync({ id: item.id });
       if (editingId === item.id) newBackground();
       await refresh();
-      setMessage(`Background "${item.name}" removido.`);
+      setMessage(uiText('console.background.removed.57ddb4', { value0: item.name }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Falha ao remover background.');
+      setError(cause instanceof Error ? cause.message : uiText('console.could.not.remove.the.background.50a6d9'));
     }
   };
 
@@ -212,27 +254,32 @@ export function BackgroundManager() {
     id: item.id,
     name: item.name,
     description: item.description,
-    meta: `${EFFECT_LABELS[item.definition.effect]} · ${item.isBuiltin ? 'nativo' : 'customizado'}`,
+    meta: `${EFFECT_LABELS[item.definition.effect]} · ${item.isBuiltin ? uiText('components.native.fc6624') : uiText('components.custom.e9285c')}`,
     searchableText: `${item.definition.kind} ${item.definition.effect}`,
     iconNode: <BackgroundPreview definition={item.definition} activity="thinking" />,
-    badges: activeId === item.id ? <Chip tone="ok">ativo</Chip> : item.isBuiltin ? <Chip>nativo</Chip> : <Chip>custom</Chip>,
+    badges: (
+      <>
+        {activeId === item.id ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
+        {item.definition.renderer === 'react-bits' ? <Chip tone="info">React Bits</Chip> : item.isBuiltin ? <Chip>{uiText('components.native.fc6624')}</Chip> : <Chip>custom</Chip>}
+      </>
+    ),
     footer: (
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         <Button size="sm" variant="ghost" onClick={() => newBackground(item)} disabled={busy}>
-          Duplicar
+          {uiText('components.duplicate.c76882')}
         </Button>
         {!item.isBuiltin ? (
           <Button size="sm" variant="ghost" onClick={() => selectForEdit(item)} disabled={busy}>
-            Editar
+            {uiText('chat.edit.2b5f23')}
           </Button>
         ) : null}
         {!item.isBuiltin && activeId !== item.id ? (
           <Button size="sm" variant="ghost" onClick={() => void remove(item)} disabled={busy}>
-            Remover
+            {uiText('chat.remove.4bd4ea')}
           </Button>
         ) : null}
         <Button size="sm" variant={activeId === item.id ? 'default' : 'primary'} disabled={busy || activeId === item.id} onClick={() => void apply(item)}>
-          {activeId === item.id ? 'Selecionado' : 'Aplicar'}
+          {activeId === item.id ? uiText('components.selected.995a3d') : uiText('components.apply.4ac3b3')}
         </Button>
       </div>
     ),
@@ -250,17 +297,26 @@ export function BackgroundManager() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <Card title="Backgrounds disponíveis" subtitle={`${backgrounds.length} itens instalados`} right={<Chip>{backgrounds.length}</Chip>} pad>
+      <Card
+        title={uiText('console.available.backgrounds.d98009')}
+        subtitle={uiText('console.installed.items.025314', { value0: backgrounds.length })}
+        right={<Chip>{backgrounds.length}</Chip>}
+        pad
+      >
         <ConsoleCatalogGrid
           items={gridItems}
           isLoading={backgroundsQuery.isLoading}
           errorMessage={backgroundsQuery.error?.message ?? activeQuery.error?.message ?? null}
-          searchPlaceholder="Buscar backgrounds..."
-          ariaLabel="Backgrounds disponíveis"
+          searchPlaceholder={uiText('console.search.backgrounds.445bb0')}
+          ariaLabel={uiText('console.available.backgrounds.d98009')}
           toolbar={<FilterToolbar value={filter} onChange={setFilter} onCreate={() => newBackground()} />}
         />
       </Card>
-      <CollapsibleCard title={editingId ? `Editar ${draft.name}` : 'Criar background'} subtitle={dirty ? 'Alterações não salvas' : 'Preset ajustável'} pad>
+      <CollapsibleCard
+        title={editingId ? uiText('console.edit.b10dc0', { value0: draft.name }) : uiText('console.create.background.c22d0a')}
+        subtitle={dirty ? uiText('console.unsaved.changes.2dc981') : uiText('console.adjustable.preset.6f59c2')}
+        pad
+      >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))', gap: 18, minWidth: 0 }}>
           <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
             {error ? (
@@ -273,11 +329,15 @@ export function BackgroundManager() {
                 {message}
               </InlineStatus>
             ) : null}
-            <Field label="Nome">
-              <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} style={inputStyle} />
+            <Field label={uiText('account.name.13030d')}>
+              <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </Field>
-            <Field label="Efeito">
-              <select value={draft.definition.effect} onChange={(event) => changeEffect(event.target.value as AppearanceBackgroundEffect)} style={inputStyle}>
+            <Field label={uiText('components.effect.2ec2e9')}>
+              <select
+                className="lk-select lk-control-compact"
+                value={draft.definition.effect}
+                onChange={(event) => changeEffect(event.target.value as AppearanceBackgroundEffect)}
+              >
                 {Object.entries(EFFECT_LABELS)
                   .filter(([effect]) => effect !== 'none')
                   .map(([effect, label]) => (
@@ -287,13 +347,13 @@ export function BackgroundManager() {
                   ))}
               </select>
             </Field>
-            <Field label="Cores">
+            <Field label={uiText('components.colors.8c42d3')}>
               <div style={{ display: 'flex', gap: 8 }}>
                 {draft.definition.colors.slice(0, 3).map((color, index) => (
                   <input
                     // biome-ignore lint/suspicious/noArrayIndexKey: color controls are fixed positional slots.
                     key={`${index}-${color}`}
-                    aria-label={`Cor ${index + 1}`}
+                    aria-label={uiText('console.color.b76f9e', { value0: index + 1 })}
                     type="color"
                     value={normalizeHex(color)}
                     onChange={(event) => updateColor(index, event.target.value)}
@@ -302,14 +362,35 @@ export function BackgroundManager() {
                 ))}
               </div>
             </Field>
-            <Range label="Opacidade" min={0} max={1} step={0.01} value={draft.definition.opacity} onChange={(opacity) => updateDefinition({ opacity })} />
-            <Range label="Escala" min={8} max={128} step={1} value={draft.definition.scale} onChange={(scale) => updateDefinition({ scale })} />
+            <Range
+              label={uiText('components.opacity.7c0996')}
+              min={0}
+              max={1}
+              step={0.01}
+              value={draft.definition.opacity}
+              onChange={(opacity) => updateDefinition({ opacity })}
+            />
+            <Range
+              label={uiText('components.scale.0a1628')}
+              min={8}
+              max={128}
+              step={1}
+              value={draft.definition.scale}
+              onChange={(scale) => updateDefinition({ scale })}
+            />
             {draft.definition.kind !== 'static' ? (
-              <Range label="Velocidade" min={0} max={2} step={0.05} value={draft.definition.speed} onChange={(speed) => updateDefinition({ speed })} />
+              <Range
+                label={uiText('components.speed.18f4fe')}
+                min={0}
+                max={2}
+                step={0.05}
+                value={draft.definition.speed}
+                onChange={(speed) => updateDefinition({ speed })}
+              />
             ) : null}
             {draft.definition.renderer === 'canvas2d' ? (
               <Range
-                label="Intensidade"
+                label={uiText('components.intensity.38def7')}
                 min={0}
                 max={1}
                 step={0.01}
@@ -319,7 +400,7 @@ export function BackgroundManager() {
             ) : null}
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <Button size="sm" variant="ghost" disabled={!dirty || busy} onClick={() => setDraft(JSON.parse(baseline) as BackgroundRecord)}>
-                Resetar
+                {uiText('components.reset.41ba52')}
               </Button>
               <Button
                 size="sm"
@@ -328,15 +409,19 @@ export function BackgroundManager() {
                 disabled={!draft.name.trim() || !dirty || busy}
                 onClick={() => void save()}
               >
-                Salvar
+                {uiText('chat.save.93bf2d')}
               </Button>
             </div>
           </div>
           <div style={{ display: 'grid', gap: 10, alignContent: 'start' }}>
             <BackgroundPreview definition={draft.definition} activity={simulation} large />
             {draft.definition.effect === 'orb' ? (
-              <Field label="Simular estado">
-                <select value={simulation} onChange={(event) => setSimulation(event.target.value as AppearanceBackgroundActivity)} style={inputStyle}>
+              <Field label={uiText('components.simulate.state.45fdfc')}>
+                <select
+                  className="lk-select lk-control-compact"
+                  value={simulation}
+                  onChange={(event) => setSimulation(event.target.value as AppearanceBackgroundActivity)}
+                >
                   {[
                     'idle',
                     'pending',
@@ -358,7 +443,7 @@ export function BackgroundManager() {
               </Field>
             ) : null}
             <div style={{ color: 'var(--lk-fg-3)', fontSize: 11.5, lineHeight: 1.45 }}>
-              A prévia é isolada. Salvar não altera o workspace; use Aplicar no catálogo.
+              {uiText('console.the.preview.is.isolated.saving.does.not.change.the.cf0952')}
             </div>
           </div>
         </div>
@@ -370,8 +455,8 @@ export function BackgroundManager() {
 function createDraft(): BackgroundRecord {
   return {
     id: '',
-    name: 'Meu background',
-    description: 'Background local criado no Console.',
+    name: uiText('components.my.background.e18efb'),
+    description: uiText('components.local.background.created.in.console.d3e2b6'),
     definition: { ...EFFECT_DEFAULTS.dots, colors: [...EFFECT_DEFAULTS.dots.colors] },
     isBuiltin: false,
     isActive: false,
@@ -386,11 +471,11 @@ function FilterToolbar({ value, onChange, onCreate }: { value: Filter; onChange:
     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
       {(
         [
-          ['all', 'Todos'],
-          ['static', 'Padrões'],
-          ['ambient', 'Ambientes'],
-          ['reactive', 'Reativos'],
-          ['custom', 'Customizados'],
+          ['all', uiText('chat.all.a4114a')],
+          ['static', uiText('console.patterns.8694d7')],
+          ['ambient', uiText('components.ambient.97e4d2')],
+          ['reactive', uiText('components.reactive.cd334d')],
+          ['custom', uiText('components.custom.dac7a0')],
         ] as const
       ).map(([id, label]) => (
         <Button key={id} size="sm" variant={value === id ? 'accent' : 'ghost'} onClick={() => onChange(id)}>
@@ -398,7 +483,7 @@ function FilterToolbar({ value, onChange, onCreate }: { value: Filter; onChange:
         </Button>
       ))}
       <Button size="sm" variant="primary" leftIcon={<Icon name="Plus" size="sm" />} onClick={onCreate}>
-        Novo
+        {uiText('console.new.887bef')}
       </Button>
     </div>
   );
@@ -501,10 +586,20 @@ export async function migrateLegacyBackgrounds(
         opacity: typeof item.opacity === 'number' ? item.opacity : base.opacity,
         scale: typeof item.size === 'number' ? item.size : base.scale,
       });
-      const saved = await save({ name: item.name, description: 'Importado do editor de backgrounds anterior.', definition, preview: null });
+      const saved = await save({
+        name: item.name,
+        description: uiText('console.imported.from.the.previous.background.editor.a07d38'),
+        definition,
+        preview: null,
+      });
       createdByLegacyId.set(item.id, saved.id);
     }
-    const builtinNames: Record<string, string> = { none: 'Sem efeito', dots: 'Pontos sutis', grid: 'Grade técnica', lines: 'Linhas' };
+    const builtinNames: Record<string, string> = {
+      none: uiText('appearance.no.effect.4f5d26'),
+      dots: uiText('components.subtle.dots.1ca83c'),
+      grid: uiText('console.technical.grid.3fd3f7'),
+      lines: uiText('components.lines.96ac96'),
+    };
     const targetId = activeLegacyId
       ? (createdByLegacyId.get(activeLegacyId) ?? backgrounds.find((item) => item.name === builtinNames[activeLegacyId])?.id)
       : undefined;
@@ -514,6 +609,6 @@ export async function migrateLegacyBackgrounds(
     localStorage.removeItem(ACTIVE_BACKGROUND_STORAGE_KEY);
     return Boolean(raw || activeLegacyId);
   } catch {
-    throw new Error('Falha ao migrar os backgrounds locais');
+    throw new Error(uiText('console.could.not.migrate.local.backgrounds.f5bafa'));
   }
 }

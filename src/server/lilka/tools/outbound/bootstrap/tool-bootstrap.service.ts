@@ -1,4 +1,4 @@
-import { Injectable, OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { LilkaToolsOrchestrator } from '../tools/lilka-orchestrator';
 import { ToolGroupsSeed } from './tool-groups.seed';
 import { ToolMetadataSyncSeed } from './tool-metadata-sync.seed';
@@ -7,7 +7,7 @@ import { VideoEditorToolsPermissionsSeed } from './video-editor-tools-permission
 import { WorkspaceToolsPermissionsSeed } from './workspace-tools-permissions.seed';
 
 @Injectable()
-export class ToolBootstrapService implements OnApplicationBootstrap {
+export class ToolBootstrapService {
   constructor(
     private readonly toolGroupsSeed: ToolGroupsSeed,
     private readonly lilkaToolsOrchestrator: LilkaToolsOrchestrator,
@@ -17,7 +17,7 @@ export class ToolBootstrapService implements OnApplicationBootstrap {
     private readonly toolPermissionAudit: ToolPermissionAuditSeed,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runBootstrap(): Promise<void> {
     await this.toolGroupsSeed.seedGroups();
     this.lilkaToolsOrchestrator.registerAll();
     await this.toolMetadataSyncSeed.sync();

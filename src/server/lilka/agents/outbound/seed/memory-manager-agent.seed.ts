@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -9,15 +9,10 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
-import {
-  INVESTIGATIVE_MEMORY_CURATOR_SYSTEM_PROMPT,
-  MEMORY_MANAGER_PROMPT_VERSION,
-  OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT,
-} from './memory-manager-agent.prompt';
+import { MEMORY_MANAGER_PROMPT_VERSION, OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT } from './memory-manager-agent.prompt';
 
 export const LEGACY_MEMORY_MANAGER_AGENT_NAME = 'Memory Manager';
 export const MEMORY_MANAGER_AGENT_NAME = 'Operational Memory Curator';
-export const INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME = 'Investigative Memory Archivist';
 
 const DEFINITIONS = [
   {
@@ -31,15 +26,10 @@ const DEFINITIONS = [
     description: 'Maintains concise primary operational memory in ai-memory for server-fixed user and project scopes.',
     prompt: OPERATIONAL_MEMORY_CURATOR_SYSTEM_PROMPT,
   },
-  {
-    name: INVESTIGATIVE_MEMORY_CURATOR_AGENT_NAME,
-    description: 'Preserves source-faithful investigative memory in MemPalace for deep retrieval.',
-    prompt: INVESTIGATIVE_MEMORY_CURATOR_SYSTEM_PROMPT,
-  },
 ] as const;
 
 @Injectable()
-export class MemoryManagerAgentSeed implements OnApplicationBootstrap {
+export class MemoryManagerAgentSeed {
   constructor(
     @InjectPinoLogger(MemoryManagerAgentSeed.name) private readonly logger: PinoLogger,
     private readonly queryAgentsUseCase: QueryAgentsUseCase,
@@ -48,7 +38,7 @@ export class MemoryManagerAgentSeed implements OnApplicationBootstrap {
     @Optional() @InjectDataSource() private readonly db?: DataSource,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runBootstrap() {
     const agents = await this.queryAgentsUseCase.execute();
     const bootstrapModelId = resolveUniqueConfiguredModelId(agents);
     for (const definition of DEFINITIONS) {

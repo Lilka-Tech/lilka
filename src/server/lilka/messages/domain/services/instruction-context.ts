@@ -1,3 +1,4 @@
+import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
@@ -11,7 +12,10 @@ export type InstructionBlockSource =
   | `skill:${string}`
   | 'memory:user'
   | 'memory:project'
-  | 'conversation';
+  | 'conversation'
+  | 'project-instructions'
+  | `project-instructions:${string}`
+  | `guide:${string}`;
 
 export const LILKA_EXECUTION_CONTEXT_VERSION = 'lilka-execution-v2' as const;
 
@@ -75,6 +79,45 @@ export function taskMissionInstructionBlock(content: string): InstructionBlock |
 export function knowledgeInstructionBlock(content: string): InstructionBlock | null {
   const trimmed = content.trim();
   return trimmed ? { source: 'knowledge', content: trimmed } : null;
+}
+
+export function projectInstructionsInstructionBlock(content: string): InstructionBlock | null {
+  const trimmed = content.trim();
+  if (!trimmed) return null;
+  return {
+    source: 'project-instructions',
+    content: [
+      'Project instructions loaded by Lilka from the active portable root agents.md.',
+      'Follow these instructions for work in this project. More specific instructions override broader ones.',
+      trimmed,
+    ].join('\n'),
+  };
+}
+
+export function guideInstructionBlocks(context?: ResolvedGuideContext | null): InstructionBlock[] {
+  if (!context) return [];
+  const injected = context.injected.map(
+    (guide): InstructionBlock => ({
+      source: guide.kind === 'project-instructions' ? `project-instructions:${guide.id}` : `guide:${guide.id}`,
+      content: [
+        `Guide: ${guide.name}`,
+        `Kind: ${guide.kind}; version: ${guide.version}; hash: ${guide.hash}; required: ${guide.required ? 'yes' : 'no'}.`,
+        ...(guide.reasons.length ? [`Matched by: ${guide.reasons.join(', ')}.`] : []),
+        guide.content,
+      ].join('\n'),
+    }),
+  );
+  if (!context.discoverable.length) return injected;
+  return [
+    ...injected,
+    {
+      source: 'operational',
+      content: [
+        'Project Guides available through list_guides, search_guides, and read_guide:',
+        ...context.discoverable.map((guide) => `- ${guide.id}: ${guide.name} (${guide.kind}) — ${guide.description}`),
+      ].join('\n'),
+    },
+  ];
 }
 
 export type InstructionBlock = {

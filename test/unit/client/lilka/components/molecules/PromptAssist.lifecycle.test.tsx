@@ -62,8 +62,8 @@ describe('PromptAssist Command lifecycle', () => {
 
     let buttons = [...container.querySelectorAll('button')];
     expect(buttons).toHaveLength(2);
-    expect(container.textContent).toContain('Harness · Projeto');
-    expect(container.textContent).toContain('ACP · Sessão');
+    expect(container.textContent).toContain('Harness · Project');
+    expect(container.textContent).toContain('ACP · Session');
     await act(async () => buttons[0]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
     await act(async () => buttons[1]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
     expect(selected).toMatchObject([{ commandId: 'command-a', commandOrigin: 'harness' }, { commandOrigin: 'acp-native' }]);
@@ -77,6 +77,6 @@ describe('PromptAssist Command lifecycle', () => {
     await act(async () => root.render(<PickerHarness value="/shi" onSelected={(option) => selected.push(option)} />));
     buttons = [...container.querySelectorAll('button')];
     expect(buttons).toHaveLength(1);
-    expect(container.textContent).toContain('Nenhum comando para /shi');
+    expect(container.textContent).toContain('No commands for /shi');
   });
 });

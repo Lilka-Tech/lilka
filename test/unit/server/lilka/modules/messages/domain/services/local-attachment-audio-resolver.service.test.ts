@@ -31,3 +31,16 @@ describe('LocalAttachmentResolverService audio policy', () => {
     expect(transcribeAudio).toHaveBeenCalledTimes(2);
   });
 });
+
+it('preserves image bytes for ACP even without a model modality declaration', async () => {
+  const service = new LocalAttachmentResolverService(
+    logger,
+    {
+      stat: async () => ({ isFile: true, size: 5 }),
+      readBinary: async () => ({ mimeType: 'image/png', base64: 'aW1hZ2U=' }),
+    } as any,
+    {} as any,
+  );
+  const [part] = await service.resolve([{ path: '/tmp/screenshot.png' }], null);
+  expect(part).toMatchObject({ type: 'file', dataUrl: 'data:image/png;base64,aW1hZ2U=', path: '/tmp/screenshot.png' });
+});

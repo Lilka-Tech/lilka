@@ -36,6 +36,7 @@ describe('AiAdapter', () => {
       { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
       (overrides?.toolSetBuilder ?? { buildToolSet: () => ({}) }) as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       overrides?.mapper ?? new AiStreamMapper(),
       historyWindow,
@@ -108,11 +109,120 @@ describe('AiAdapter', () => {
       model: { id: 'model-1', name: 'model' },
       projectId: 'active-project',
       conversationId: 'active-conversation',
+      userProfileId: 'active-user',
+      traceId: 'active-trace',
+      generationRunId: 'active-run',
     } as any)) {
     }
     await discovery.executeSubagent('spawn_subagent', { prompt: 'read history', systemPrompt: 'scoped' });
     expect(seen).toHaveLength(2);
-    for (const params of seen) expect(params.executionContext).toEqual({ projectId: 'active-project', conversationId: 'active-conversation' });
+    for (const params of seen)
+      expect(params.executionContext).toEqual({
+        projectId: 'active-project',
+        conversationId: 'active-conversation',
+        userProfileId: 'active-user',
+        traceId: 'active-trace',
+        generationRunId: 'active-run',
+        currentDepth: 0,
+        maxDepth: 3,
+        ancestorDeniedEngines: undefined,
+      });
+  });
+
+  it('intercepts a per-advisor tool-call and routes it to the advisor executor with the bound id', async () => {
+    const seen: any[] = [];
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () =>
+      ({
+        fullStream: (async function* () {
+          yield {
+            type: 'tool-call',
+            toolCallId: 'advisor-call',
+            toolName: 'ask_advisor_researcher',
+            input: { question: 'How do I fix this?', context: 'stack trace' },
+          };
+        })(),
+        text: Promise.resolve(''),
+      }) as any;
+    const adapter = createAdapter({
+      mapper,
+      // The caller has a granted advisor permission -> the binding maps ask_advisor_researcher -> advisor-1.
+      bindingResolver: {
+        resolve: async () => ({
+          toolPermissions: [{ kind: 'advisor', advisorAgentId: 'advisor-1', advisorAgent: { id: 'advisor-1', name: 'Researcher' } }],
+          skills: [],
+          mcpIds: [],
+        }),
+      },
+      toolSetBuilder: { buildToolSet: async () => ({}) },
+    });
+    (adapter as any).advisorExecutor = {
+      consultAdvisorStream: async function* (params: any) {
+        seen.push(params);
+        yield { type: 'advisor-start', advisorSessionId: 's', advisorId: params.advisorRef.id, advisorName: 'A', depth: params.depth };
+        return { text: 'advisor answer', advisorId: params.advisorRef.id };
+      },
+    };
+    for await (const _chunk of adapter.generateStream({
+      agent: { id: 'caller-agent', name: 'Caller', scopeProjectId: null, systemPrompt: '' },
+      userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+      parsedPrompt: [{ type: 'text', text: 'ask' }],
+      history: [],
+      model: { id: 'model-1', name: 'model' },
+      projectId: 'active-project',
+      conversationId: 'active-conversation',
+      userProfileId: 'active-user',
+      traceId: 'active-trace',
+      generationRunId: 'active-run',
+    } as any)) {
+    }
+
+    expect(seen.length).toBeGreaterThanOrEqual(1);
+    expect(seen[0].advisorRef).toEqual({ id: 'advisor-1' });
+    expect(seen[0].question).toBe('How do I fix this?');
+    expect(seen[0].context).toBe('stack trace');
+    expect(seen[0].depth).toBe(1);
+    expect(seen[0].executionContext).toEqual({
+      projectId: 'active-project',
+      conversationId: 'active-conversation',
+      userProfileId: 'active-user',
+      traceId: 'active-trace',
+      generationRunId: 'active-run',
+      currentDepth: 0,
+      maxDepth: 3,
+      ancestorDeniedEngines: undefined,
+    });
+  });
+
+  it('does not expose advisor/subagent (intercepted) tools to a github-copilot caller', async () => {
+    let buildOptions: any;
+    const mapper = new AiStreamMapper();
+    mapper.buildStreamResult = () => ({ fullStream: (async function* () {})(), text: Promise.resolve('') }) as any;
+    const adapter = createAdapter({
+      mapper,
+      toolSetBuilder: {
+        buildToolSet: async (_permissions: any, options: any) => {
+          buildOptions = options;
+          return {};
+        },
+      },
+    });
+    // Avoid the real Copilot stream path; we only assert the tool-set options here.
+    (adapter as any).buildStreamResult = async () => ({ fullStream: (async function* () {})(), text: Promise.resolve('') });
+    try {
+      for await (const _chunk of adapter.generateStream({
+        agent: { id: 'copilot-agent', name: 'Copilot', scopeProjectId: null, systemPrompt: '' },
+        userSettings: { id: 'settings-1', defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'hi' }],
+        history: [],
+        model: { id: 'model-1', name: 'gpt', provider: { name: 'github-copilot-account' } },
+      } as any)) {
+      }
+    } catch {
+      // An empty stubbed stream throws "no meaningful output"; irrelevant to this assertion.
+    }
+    // Declaration-only intercepted tools would crash the Copilot stream, so they are withheld.
+    expect(buildOptions.subagentToolNames).toEqual([]);
   });
 
   it('does not execute an invalid or unadvertised subagent call', async () => {
@@ -214,6 +324,7 @@ describe('AiAdapter', () => {
         },
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       new AiStreamMapper(),
       historyWindow,
@@ -232,7 +343,7 @@ describe('AiAdapter', () => {
     await stream.next();
 
     expect(buildCall?.permissions).toEqual([]);
-    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] });
+    expect(buildCall?.options).toMatchObject({ subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'] });
   });
 
   it('passes agent capability options into the executable tool set', async () => {
@@ -291,6 +402,7 @@ describe('AiAdapter', () => {
         },
       } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       new AiStreamMapper(),
       historyWindow,
@@ -326,7 +438,7 @@ describe('AiAdapter', () => {
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DIRECT,
       skillRefs: ['skill-1', 'Research'],
-      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result'],
+      subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'],
     });
   });
 
@@ -647,6 +759,7 @@ describe('AiAdapter', () => {
       } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       mapper,
       historyWindow,
@@ -723,6 +836,7 @@ describe('AiAdapter', () => {
       } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       mapper,
       historyWindow,
@@ -800,6 +914,7 @@ describe('AiAdapter', () => {
       } as any,
       { buildToolSet: () => ({}) } as any,
       { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+      { consultAdvisorStream: () => {} } as any,
       progressiveInstructions,
       mapper,
       historyWindow,
@@ -900,6 +1015,7 @@ describe('AiAdapter', () => {
         toolUseMode: AgentCapabilityMode.DIRECT,
         skillUseMode: AgentCapabilityMode.DIRECT,
         mcpUseMode: AgentCapabilityMode.DIRECT,
+        injectSkillMarkdown: true,
       },
       userSettings: {
         id: 'settings-1',
@@ -913,6 +1029,7 @@ describe('AiAdapter', () => {
       parsedPrompt: [{ type: 'text', text: 'hello' }],
       history: [],
       model: { id: 'model-1', name: 'test-model', provider: { name: 'openai' } },
+      sessionContext: 'Run the project checks before finishing.',
       memoryContext: {
         userMemory: {
           scopeType: 'user',
@@ -934,7 +1051,7 @@ describe('AiAdapter', () => {
 
     expect(buildInput?.systemPrompt).toBe('Act as Lilka.');
     expect(buildInput?.instructionMessages).toBeUndefined();
-    expect(buildInput?.instructionBlocks).toHaveLength(5);
+    expect(buildInput?.instructionBlocks).toHaveLength(6);
     expect(buildInput?.instructionBlocks?.[0]?.source).toBe('lilka:execution');
     expect(buildInput?.instructionBlocks?.[1]?.content).toContain('---\nname: repo-workflow\n---\n\nRun the scoped checks.');
     expect(buildInput?.instructionBlocks?.[1]?.source).toBe('skill:skill-1');
@@ -942,6 +1059,10 @@ describe('AiAdapter', () => {
     expect(buildInput?.instructionBlocks?.[1]?.content).not.toContain('DO NOT INJECT THIS FILE');
     expect(buildInput?.instructionBlocks?.[3]).toMatchObject({ source: 'memory:user', content: expect.stringContaining('Private preference.') });
     expect(buildInput?.instructionBlocks?.[4]).toMatchObject({ source: 'memory:project', content: expect.stringContaining('Project rule.') });
+    expect(buildInput?.instructionBlocks?.[5]).toMatchObject({
+      source: 'project-instructions',
+      content: expect.stringContaining('Run the project checks before finishing.'),
+    });
     expect(contextSnapshot?.modelInput.systemPrompt).toBe('Act as Lilka.');
     expect(contextSnapshot?.modelInput.instructionMessages).toBeUndefined();
     expect(contextSnapshot?.modelInput.instructionContexts.map((context: { source: string }) => context.source)).toEqual([
@@ -950,6 +1071,7 @@ describe('AiAdapter', () => {
       'skill:skill-2',
       'memory:user',
       'memory:project',
+      'project-instructions',
     ]);
     expect(contextSnapshot?.modelInput.instructionContexts[1].content).toContain('## Repo implementation workflow');
     expect(contextSnapshot?.modelInput.instructionContexts[2].content).toContain('Run the focused checks.');
@@ -1239,5 +1361,151 @@ describe('AiAdapter', () => {
     while (!next.done) next = await stream.next();
     expect(next.value.text).toBe('');
     expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'post_task_comment' })]));
+  });
+
+  describe('CognitiveRuntimeTurnCoordinator integration', () => {
+    const createAdapterWithCoordinator = (mapper: AiStreamMapper, cognitiveCoordinator: unknown) =>
+      new AiAdapter(
+        createPinoLoggerMock() as any,
+        { getModelInstance: () => ({}), getModelInstanceAsync: async () => ({}) } as any,
+        { buildToolSet: async () => ({}) } as any,
+        { executeSubagentStream: () => {}, executeTeamStream: () => {} } as any,
+        { consultAdvisorStream: () => {} } as any,
+        progressiveInstructions,
+        mapper,
+        historyWindow,
+        new AiStreamLogRedactorService(),
+        defaultBindingResolver as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        cognitiveCoordinator as any,
+      );
+
+    const finishedStream = (mapper: AiStreamMapper) => {
+      mapper.buildStreamResult = (buildInput: any) => {
+        captured.buildInput = buildInput;
+        return {
+          fullStream: (async function* () {
+            yield { type: 'finish', finishReason: 'stop', totalUsage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } };
+          })(),
+          text: Promise.resolve('done'),
+        } as any;
+      };
+    };
+    let captured: { buildInput?: any } = {};
+
+    it('forces toolChoice to the materialized tool and restricts activeTools in AUTHORITY mode', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      const coordinator = {
+        shouldParticipate: () => true,
+        prepareTurn: async () => ({ materializedToolRouting: { toolName: 'grep', skipLlmToolSelection: true }, shadowRecords: [] }),
+        finalizeShadow: async () => {},
+      };
+      const adapter = createAdapterWithCoordinator(mapper, coordinator);
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', decisionMode: 'authority', decisionModelId: 'dm-1' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(captured.buildInput.toolChoice).toEqual({ type: 'tool', toolName: 'grep' });
+      expect(captured.buildInput.activeTools).toEqual(['grep']);
+    });
+
+    it('does not override an explicit caller-provided toolChoice even when a tool is materialized', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      const coordinator = {
+        shouldParticipate: () => true,
+        prepareTurn: async () => ({ materializedToolRouting: { toolName: 'grep', skipLlmToolSelection: true }, shadowRecords: [] }),
+        finalizeShadow: async () => {},
+      };
+      const adapter = createAdapterWithCoordinator(mapper, coordinator);
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', decisionMode: 'authority', decisionModelId: 'dm-1' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+        streamControls: { toolChoice: 'none' },
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(captured.buildInput.toolChoice).toBe('none');
+      expect(captured.buildInput.activeTools).toBeUndefined();
+    });
+
+    it('does not block generation on the cognitive turn in SHADOW mode', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      let resolvePrepare: (() => void) | undefined;
+      const pending = new Promise<void>((resolve) => {
+        resolvePrepare = resolve;
+      });
+      const coordinator = {
+        shouldParticipate: () => true,
+        prepareTurn: async () => {
+          await pending;
+          return { shadowRecords: [] };
+        },
+        finalizeShadow: async () => {},
+      };
+      const adapter = createAdapterWithCoordinator(mapper, coordinator);
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '', decisionMode: 'shadow', decisionModelId: 'dm-1' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+      } as any);
+
+      // The provider request already went out (buildInput captured) even though prepareTurn's
+      // promise has not resolved yet, proving SHADOW mode does not await the cognitive turn before
+      // generation starts. Finishing the generator itself still awaits finalizeShadow (it needs the
+      // shadow records), so resolve `pending` before draining the rest of the stream.
+      const first = await stream.next();
+      expect(first.done).toBe(false);
+      expect(captured.buildInput.toolChoice).toBeUndefined();
+
+      resolvePrepare?.();
+      let next = first;
+      while (!next.done) next = await stream.next();
+    });
+
+    it('leaves toolChoice/activeTools untouched for legacy agents with no coordinator injected', async () => {
+      captured = {};
+      const mapper = new AiStreamMapper();
+      finishedStream(mapper);
+      const adapter = createAdapter({ mapper });
+
+      const stream = adapter.generateStream({
+        agent: { id: 'agent-1', name: 'Agent', systemPrompt: '' },
+        userSettings: { id: 'settings-1', defaultTemperature: 0, defaultTimeout: 1000 },
+        parsedPrompt: [{ type: 'text', text: 'find the bug' }],
+        history: [],
+        model: { id: 'model-1', name: 'model' },
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+
+      expect(captured.buildInput.toolChoice).toBeUndefined();
+      expect(captured.buildInput.activeTools).toBeUndefined();
+    });
   });
 });

@@ -7,6 +7,7 @@ import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.en
 import { ResultHelper } from '@/server/shared/helpers/result.helper';
 import { RetryHelper } from '@/server/shared/helpers/retry.helper';
 import { StringHelper } from '@/server/shared/helpers/string.helper';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { HttpPort } from '@/server/shared/modules/http/http.port';
 import type { ProviderAuthField } from '@/server/shared/types/ai-provider.type';
 import type { Result } from '@/server/shared/types/result-helper.type';
@@ -26,6 +27,11 @@ export class ModelsSeed {
   ) {}
 
   async seedModels(providerId: string, providerConfig: ProviderSeedConfig, apiKey?: string): Promise<Result<void>> {
+    if (providerConfig.name === ProviderName.TYPESAFE) {
+      this.logger.info('TypeSafe exposes Jev (System One) decisions only; skipping LLM model catalog sync.');
+      return ResultHelper.ok(undefined);
+    }
+
     this.logger.info(`Fetching models from ${providerConfig.name} API...`);
 
     return ResultHelper.execute(async () => {
@@ -53,7 +59,11 @@ export class ModelsSeed {
     const isLocal = ProviderClassifier.isLocal(providerConfig.name);
 
     if (!hasConfiguredAuth && !isLocal && ProviderClassifier.needsApiKey(providerConfig.name)) {
-      return { ok: false, error: 'Configure uma API key ou campos de autenticação antes de testar.' };
+      return { ok: false, error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields') };
+    }
+
+    if (providerConfig.name === ProviderName.TYPESAFE) {
+      return this.testTypesafeConnection(apiKey);
     }
 
     const authConfig = this.buildProviderAuth(providerConfig, apiKey);
@@ -67,6 +77,34 @@ export class ModelsSeed {
     }
 
     return { ok: true, modelCount: discoveredModelNames.length };
+  }
+
+  private async testTypesafeConnection(apiKey?: string): Promise<{ ok: true; modelCount: number } | { ok: false; error: string }> {
+    const key = apiKey?.trim();
+    if (!key) return { ok: false, error: serverMessage('errors.models.configureAnApiKeyOrAuthenticationFields') };
+    try {
+      const response = await fetch('https://api.typesafe.ai/v1/systemone', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'jev-latest',
+          state: { summary: 'lilka-provider-test' },
+          questions: {},
+        }),
+      });
+      if (response.status === 401 || response.status === 403) {
+        return { ok: false, error: 'Invalid TypeSafe API key.' };
+      }
+      if (response.ok || response.status === 400 || response.status === 422) {
+        return { ok: true, modelCount: 1 };
+      }
+      return { ok: false, error: `TypeSafe API returned HTTP ${response.status}.` };
+    } catch {
+      return { ok: false, error: 'Could not reach the TypeSafe API.' };
+    }
   }
 
   private buildProviderAuth(providerConfig: ProviderSeedConfig, apiKey?: string): { headers: Record<string, string>; query?: Record<string, string> } {

@@ -1,0 +1,151 @@
+mod junit;
+mod manifest;
+mod runner;
+mod shard;
+mod summary;
+
+use clap::{Parser, Subcommand};
+use manifest::TestManifest;
+use runner::{max_workers_from_env, run_batches, start_batch_index_from_env, BatchResult};
+use shard::{batch_in_shard, shard_config_from_env};
+use std::path::{Path, PathBuf};
+use std::process;
+
+#[derive(Debug, Parser)]
+#[command(name = "lilka-test-runner", about = "Lilka test batch orchestrator")]
+struct Cli {
+    #[arg(long, default_value = "test/test-manifest.json")]
+    manifest: PathBuf,
+
+    #[arg(long, default_value = ".")]
+    repo_root: PathBuf,
+
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Print batches selected for the current shard.
+    Schedule,
+    /// Execute manifest batches with a worker pool.
+    Run {
+        #[arg(long, default_value = "reports/test/junit.xml")]
+        junit: PathBuf,
+
+        #[arg(long, default_value = "reports/test/summary.json")]
+        summary: PathBuf,
+    },
+    /// Verify batch file coverage against manifest metadata.
+    VerifyCoverage,
+}
+
+fn filter_batches(manifest: &TestManifest) -> (Vec<manifest::Batch>, u32, u32, usize) {
+    let (shard_index, shard_count) = shard_config_from_env();
+    let start_at = start_batch_index_from_env();
+    let mut skipped_before_start = 0usize;
+    let mut selected = Vec::new();
+
+    for (index, batch) in manifest.batches.iter().enumerate() {
+        let batch_number = index + 1;
+        if batch_number < start_at {
+            skipped_before_start += 1;
+            continue;
+        }
+        if batch.shard.map(|assigned| assigned == shard_index).unwrap_or_else(|| batch_in_shard(&batch.id, shard_index, shard_count)) {
+            selected.push(batch.clone());
+        }
+    }
+
+    (selected, shard_index, shard_count, skipped_before_start)
+}
+
+fn load_manifest(path: &Path) -> TestManifest {
+    match TestManifest::load(path) {
+        Ok(manifest) => manifest,
+        Err(error) => {
+            eprintln!("{error}");
+            process::exit(2);
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    let cli = Cli::parse();
+    let manifest = load_manifest(&cli.manifest);
+
+    match cli.command {
+        Commands::Schedule => {
+            let (batches, shard_index, shard_count, skipped) = filter_batches(&manifest);
+            let payload = serde_json::json!({
+                "shardIndex": shard_index,
+                "shardCount": shard_count,
+                "skippedBeforeStart": skipped,
+                "batches": batches,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload).expect("serialize schedule"));
+        }
+        Commands::VerifyCoverage => {
+            if let Err(error) = manifest.verify_coverage() {
+                eprintln!("test inventory verification failed: {error}");
+                process::exit(1);
+            }
+            println!(
+                "test inventory ok: {} files across {} batches",
+                manifest.total_files, manifest.total_batches
+            );
+        }
+        Commands::Run { junit, summary } => {
+            if let Err(error) = manifest.verify_coverage() {
+                eprintln!("test inventory verification failed: {error}");
+                process::exit(1);
+            }
+
+            let (batches, shard_index, shard_count, skipped_before_start) = filter_batches(&manifest);
+            if batches.is_empty() {
+                eprintln!("[test-runner] no batches selected for shard {shard_index}/{shard_count}");
+            } else {
+                eprintln!(
+                    "[test-runner] running {} batches (shard {shard_index}/{shard_count}, workers {})",
+                    batches.len(),
+                    max_workers_from_env()
+                );
+            }
+
+            let results = match run_batches(batches, &cli.repo_root, max_workers_from_env()).await {
+                Ok(results) => results,
+                Err(error) => {
+                    eprintln!("{error}");
+                    process::exit(127);
+                }
+            };
+
+            if let Err(error) = junit::write_junit(&junit, &results) {
+                eprintln!("{error}");
+                process::exit(127);
+            }
+            if let Err(error) = summary::RunSummary::from_results(&results, skipped_before_start, shard_index, shard_count).write(&summary) {
+                eprintln!("{error}");
+                process::exit(127);
+            }
+
+            let failed = results.iter().filter(|result| result.exit_code != 0).count();
+            print_run_report(&results, failed);
+            if failed > 0 {
+                process::exit(1);
+            }
+        }
+    }
+}
+
+fn print_run_report(results: &[BatchResult], failed: usize) {
+    let passed = results.len() - failed;
+    eprintln!("\n[test-runner] {passed}/{} batches passed.", results.len());
+    for result in results.iter().filter(|result| result.exit_code != 0) {
+        eprintln!(
+            "[test-runner] FAILED {} (tier {}, exit {}, {} ms, {} attempt(s))",
+            result.batch.id, result.batch.tier, result.exit_code, result.duration_ms, result.attempts
+        );
+    }
+}

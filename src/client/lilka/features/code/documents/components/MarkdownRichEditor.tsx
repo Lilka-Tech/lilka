@@ -7,6 +7,7 @@ import { Markdown } from '@tiptap/markdown';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { type CSSProperties, useEffect } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import './MarkdownRichEditor.css';
 
 /** Shared Tiptap extension set for the Notion-style markdown editing surfaces. */
@@ -18,7 +19,7 @@ export function buildMarkdownEditorExtensions(placeholder?: string) {
     TaskList,
     TaskItem.configure({ nested: true }),
     Image,
-    Placeholder.configure({ placeholder: placeholder ?? 'Escreva…' }),
+    Placeholder.configure({ placeholder: placeholder ?? uiText('components.write.210cd1') }),
   ];
 }
 

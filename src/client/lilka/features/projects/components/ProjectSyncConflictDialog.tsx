@@ -3,12 +3,13 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { SnapshotSectionConflict } from '../sync/mergeProjectSnapshots';
 
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 80,
+  zIndex: 1200,
   display: 'grid',
   placeItems: 'center',
   padding: 16,
@@ -91,13 +92,13 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
           <Icon name="Flag" size="sm" style={{ color: 'var(--lk-warn)', marginTop: 2 }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div id={titleId} style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)' }}>
-              Conflitos de sincronização
+              {uiText('projects.sync.conflicts.28eb37')}
             </div>
             <div style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', marginTop: 4, lineHeight: 1.45 }}>
-              A equipe alterou o mesmo projeto enquanto você editava. Escolha qual versão manter em cada item.
+              {uiText('projects.your.team.changed.the.same.project.while.you.were.4adc5a')}
             </div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onCancel} disabled={isPending}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} onClick={onCancel} disabled={isPending}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
@@ -115,7 +116,7 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
                     onChange={() => setResolutions((prev) => ({ ...prev, [conflict.key]: 'local' }))}
                     disabled={isPending}
                   />{' '}
-                  Manter local
+                  {uiText('components.keep.local.61bf63')}
                 </span>
                 <span style={{ color: 'var(--lk-fg-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{formatConflictValue(conflict.localValue)}</span>
               </label>
@@ -128,7 +129,7 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
                     onChange={() => setResolutions((prev) => ({ ...prev, [conflict.key]: 'remote' }))}
                     disabled={isPending}
                   />{' '}
-                  Manter remoto
+                  {uiText('components.keep.remote.502af7')}
                 </span>
                 <span style={{ color: 'var(--lk-fg-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{formatConflictValue(conflict.remoteValue)}</span>
               </label>
@@ -144,10 +145,10 @@ export function ProjectSyncConflictDialog({ isOpen, conflicts, isPending = false
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
           <Button variant="ghost" size="sm" onClick={onCancel} disabled={isPending}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button size="sm" disabled={!allResolved || isPending} onClick={() => onConfirm(resolutions)}>
-            {isPending ? 'Aplicando...' : 'Aplicar e sincronizar'}
+            {isPending ? uiText('components.applying.4a4306') : uiText('components.apply.and.sync.70e746')}
           </Button>
         </div>
       </section>

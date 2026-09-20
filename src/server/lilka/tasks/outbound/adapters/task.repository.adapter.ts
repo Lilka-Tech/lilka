@@ -387,14 +387,15 @@ export class TaskRepositoryAdapter implements TaskRepository {
 
   async prepareForResume(id: string) {
     this.logger.debug(`input=${id}`);
+    // Keep interrupted visits until the executor reads their original inputs.
+    // It removes stale running records from the new runtime after checkpointing.
     if (this.repo.manager) {
       await runSerializedManagerTransaction(this.repo.manager, async (manager) => {
         await assertHistoryDiagnosticWriteAllowed(manager, id);
         const repository = manager.getRepository(TaskEntity);
-        const task = await repository.findOneByOrFail({ id });
+        await repository.findOneByOrFail({ id });
         await repository.update(id, {
           status: TaskStatus.PENDING,
-          stepExecutions: (task.stepExecutions ?? []).filter((record) => record.status !== 'running'),
           executionRunnerId: null,
           executionHeartbeatAt: null,
         });
@@ -402,11 +403,8 @@ export class TaskRepositoryAdapter implements TaskRepository {
       this.logger.debug('completed');
       return;
     }
-    const task = await this.findById(id);
-    const stepExecutions = (task?.stepExecutions ?? []).filter((record) => record.status !== 'running');
     await this.repo.update(id as string, {
       status: TaskStatus.PENDING,
-      stepExecutions,
       executionRunnerId: null,
       executionHeartbeatAt: null,
     });

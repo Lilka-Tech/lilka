@@ -2,6 +2,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessMetricIconColors, harnessMetricIconStyle, harnessMetricValueStyle } from '../../harnessUiShared';
@@ -11,8 +12,8 @@ const HARNESS_SCOPE_SURFACES: Array<{ label: string; icon: IconName }> = [
   { label: 'Broker', icon: 'Chat' },
   { label: 'Cowork', icon: 'Code' },
   { label: 'Tasks', icon: 'Check' },
-  { label: 'Memórias', icon: 'Brain' },
-  { label: 'Gravações', icon: 'PlayO' },
+  { label: uiText('projects.memories.51bd01'), icon: 'Brain' },
+  { label: uiText('components.recordings.af7ab8'), icon: 'PlayO' },
   { label: 'Triggers', icon: 'Zap' },
 ];
 
@@ -33,9 +34,9 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
 
   return (
     <>
-      <section className={styles.projectHero} aria-label="Identidade do projeto">
+      <section className={styles.projectHero} aria-label={uiText('projects.project.identity.fb9243')}>
         <div style={{ minWidth: 0 }}>
-          <div className={styles.projectName}>{project?.name ?? 'Projeto atual'}</div>
+          <div className={styles.projectName}>{project?.name ?? uiText('projects.current.project.dae5e5')}</div>
           {project?.localFolderPath ? (
             <div className={styles.projectPath} title={project.localFolderPath}>
               {project.localFolderPath}
@@ -44,16 +45,16 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
           {project?.description ? (
             <div className={styles.projectDescription}>{project.description}</div>
           ) : (
-            <div className={styles.projectDescription}>Adicione uma descrição na Configuração para deixar claro o objetivo deste projeto.</div>
+            <div className={styles.projectDescription}>{uiText('projects.add.a.description.in.settings.to.clarify.this.project.b2d513')}</div>
           )}
         </div>
         <InlineStatus tone="info" compact role="status">
-          {project?.remoteId ? 'Sincronizado' : 'Projeto local'}
+          {project?.remoteId ? uiText('components.synced.21d92e') : uiText('projects.local.project.f4c40d')}
         </InlineStatus>
       </section>
 
-      <section className={styles.scopeSection} aria-label="Escopo do Harness">
-        <div className={styles.eyebrow}>Afeta neste projeto</div>
+      <section className={styles.scopeSection} aria-label={uiText('components.harness.scope.66f557')}>
+        <div className={styles.eyebrow}>{uiText('projects.affects.this.project.ab301e')}</div>
         <div className={styles.scopeStrip}>
           {HARNESS_SCOPE_SURFACES.map((surface) => (
             <span key={surface.label} className={styles.scopeItem}>
@@ -65,11 +66,11 @@ export function HarnessOverviewContent({ toast }: HarnessOverviewContentProps) {
       </section>
 
       <div className={styles.metrics}>
-        <MetricCard icon="conversations" label="Conversas" value={conversations.length} />
-        <MetricCard icon="agents" label="Agentes vinculados" value={linkedAgents.length} />
-        <MetricCard icon="agencies" label="Agências vinculadas" value={linkedAgencies.length} />
-        <MetricCard icon="tasks" label="Tasks e execuções" value={tasksQuery.data?.length ?? '—'} />
-        <MetricCard icon="commands" label="Commands do Harness" value={commandsQuery.data?.length ?? '—'} />
+        <MetricCard icon="conversations" label={uiText('components.conversations.86d0e6')} value={conversations.length} />
+        <MetricCard icon="agents" label={uiText('projects.linked.agents.1e2a03')} value={linkedAgents.length} />
+        <MetricCard icon="agencies" label={uiText('projects.linked.agencies.d20415')} value={linkedAgencies.length} />
+        <MetricCard icon="tasks" label={uiText('projects.tasks.and.runs.1c0514')} value={tasksQuery.data?.length ?? '—'} />
+        <MetricCard icon="commands" label={uiText('components.harness.commands.18295d')} value={commandsQuery.data?.length ?? '—'} />
       </div>
     </>
   );

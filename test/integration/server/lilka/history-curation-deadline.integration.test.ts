@@ -147,6 +147,13 @@ for (const interruption of ['deadline', 'shutdown'] as const)
         byteSize: 0,
         state: 'available',
       });
+      const source = (await db.getRepository(HistorySourceEntity).find())[0]!;
+      const batchService = new CurationBatchService(db);
+      await batchService.enqueue({
+        purpose: 'chronicle',
+        authority: { principalId, target: { type: 'user', id: principalId }, policyVersion: setting.version },
+        sources: [{ id: source.id, kind: source.kind, hash: source.hash, observedAt: source.observedAt.toISOString(), localDate: source.localDate }],
+      });
       const taskId = randomUUID();
       const cancel = mock(async (id: string, context: any) => {
         const batch = (await db.getRepository(CurationBatchEntity).find())[0]!;
@@ -161,7 +168,7 @@ for (const interruption of ['deadline', 'shutdown'] as const)
       });
       const modules = {
         get: (token: unknown) => {
-          if (token === CreateTaskUseCase) return { execute: async () => ({ id: taskId }) };
+          if (token === CreateTaskUseCase) return { execute: async () => ({ task: { id: taskId }, cloudTask: null }) };
           if (token === ExecuteTaskUseCase)
             return {
               execute: () => {

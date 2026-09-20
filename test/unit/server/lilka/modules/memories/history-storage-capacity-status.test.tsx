@@ -8,8 +8,8 @@ it('shows observed quota excess only for measured usage above the limit', () => 
   }
   const markup = renderToStaticMarkup(<HistoryStorageCapacityStatus bytes={105} maxBytes={100} />);
   expect(markup).toContain('role="status"');
-  expect(markup).toContain('acima do limite em 5 bytes');
-  expect(markup).toContain('a entrega fica pendente');
-  expect(markup).toContain('não exclui memórias derivadas');
-  expect(markup).toContain('Arquivos não indexados e filas locais');
+  expect(markup).toContain('exceeds the limit by 5 bytes');
+  expect(markup).toContain('delivery remains pending');
+  expect(markup).toContain('does not delete derived memories');
+  expect(markup).toContain('Unindexed files and local queues');
 });

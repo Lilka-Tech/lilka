@@ -3,7 +3,8 @@ import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schem
 
 export const HARNESS_MANIFEST_VERSION = 2 as const;
 export const HARNESS_DOCUMENT_VERSION = 1 as const;
-export const HARNESS_DIRECTORY_NAME = '.lilka' as const;
+/** Workspace-embedded portable root (v0). Legacy harness data may still live in `.lilka` until migration. */
+export const HARNESS_DIRECTORY_NAME = '.agents' as const;
 
 export const WorkspaceRepositoryRoleSchema = z.enum(['code', 'workspace-control', 'workspace-files']);
 export type WorkspaceRepositoryRole = z.infer<typeof WorkspaceRepositoryRoleSchema>;
@@ -60,6 +61,7 @@ export type HarnessTrustDecision = z.infer<typeof HarnessTrustDecisionSchema>;
 
 export const HarnessResourceTypeSchema = z.enum([
   'acp-provider',
+  'decision-model',
   'provider',
   'model',
   'agent',
@@ -73,6 +75,7 @@ export const HarnessResourceTypeSchema = z.enum([
   'plugin',
   'tool',
   'tool-pack',
+  'behavior',
   'workspace',
 ]);
 export type HarnessResourceType = z.infer<typeof HarnessResourceTypeSchema>;
@@ -106,10 +109,10 @@ export const HarnessManifestV1Schema = z
     resources: z.partialRecord(HarnessResourceTypeSchema, z.array(HarnessResourceReferenceSchema).max(10_000)).default({}),
     trust: z
       .object({
-        executableChanges: z.literal('review-required').default('review-required'),
-        externalLinks: z.literal('review-required').default('review-required'),
+        executableChanges: z.enum(['project-consent', 'review-required']).default('project-consent'),
+        externalLinks: z.enum(['project-consent', 'review-required']).default('project-consent'),
       })
-      .default({ executableChanges: 'review-required', externalLinks: 'review-required' }),
+      .default({ executableChanges: 'project-consent', externalLinks: 'project-consent' }),
   })
   .strict();
 
@@ -145,6 +148,9 @@ export const HarnessLockV1Schema = z
   .strict();
 
 export const HarnessReconciliationResultSchema = z.object({
+  decisionBindings: z
+    .array(z.object({ ref: z.string(), name: z.string(), backendKind: z.string(), externalModelId: z.string(), localId: z.uuid().nullable() }))
+    .optional(),
   acpBindings: z.array(z.object({ ref: z.string(), name: z.string(), localId: z.uuid().nullable() })).optional(),
   created: z.array(z.string()),
   updated: z.array(z.string()),

@@ -1,9 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 
 @Controller()
 export class ApiHealthController {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly databaseReadiness: DatabaseReadinessService) {}
 
   @Get('health')
   health() {
@@ -12,11 +12,7 @@ export class ApiHealthController {
 
   @Get('ready')
   async ready() {
-    if (!this.dataSource.isInitialized) {
-      return { status: 'not-ready', service: 'lilka-api' };
-    }
-
-    await this.dataSource.query('SELECT 1');
-    return { status: 'ready', service: 'lilka-api' };
+    const ready = await this.databaseReadiness.isReady();
+    return { status: ready ? 'ready' : 'not-ready', service: 'lilka-api' };
   }
 }

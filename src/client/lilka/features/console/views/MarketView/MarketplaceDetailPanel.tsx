@@ -3,6 +3,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { AgencyPublicPreviewPanel } from './AgencyPublicPreviewPanel';
 import styles from './MarketplaceEditorial.module.css';
 import { marketplaceTypeIcon as kindIcon, marketplaceTypeLabel as kindLabel } from './marketplaceTypes';
@@ -29,7 +30,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
 
   return (
     <div className={styles.detail}>
-      <section className={styles.hero} aria-label={`Detalhes de ${item.title}`}>
+      <section className={styles.hero} aria-label={uiText('console.details.of.5b3951', { value0: item.title })}>
         <div className={styles.heroGlyph}>
           <Icon name={kindIcon(item.type)} size="md" />
         </div>
@@ -45,18 +46,18 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
             {item.sourceLabel && <Chip style={{ fontSize: 10 }}>{item.sourceLabel}</Chip>}
             {item.active && (
               <Chip tone="ok" style={{ fontSize: 10 }}>
-                Ativo
+                {uiText('components.active.8263fd')}
               </Chip>
             )}
             {!item.active && item.installed && (
               <Chip tone="ok" style={{ fontSize: 10 }}>
-                Instalado
+                {uiText('components.installed.256806')}
               </Chip>
             )}
           </div>
           <p className={styles.heroDescription}>{item.description}</p>
           <div className={styles.heroAuthor}>
-            por <b style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{seller}</b>
+            {uiText('components.by.0e4434')} <b style={{ color: 'var(--lk-fg-2)', fontWeight: 600 }}>{seller}</b>
           </div>
         </div>
         <div>
@@ -69,7 +70,7 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       {/* Status messages */}
       {isInstalling && (
         <InlineStatus icon="Download" compact>
-          Instalando pacote do marketplace…
+          {uiText('components.installing.marketplace.package.6c0392')}
         </InlineStatus>
       )}
       {!isInstalling && installError && (
@@ -79,9 +80,11 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       )}
 
       <section className={styles.section}>
-        <div className={styles.sectionLabel}>Detalhes do pacote</div>
+        <div className={styles.sectionLabel}>{uiText('console.package.details.0d150b')}</div>
         {item.marketplaceCatalogVersion && !item.detail && (
-          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>Versão: {item.marketplaceCatalogVersion}</div>
+          <div style={{ marginTop: 8, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+            {uiText('console.version.432333')} {item.marketplaceCatalogVersion}
+          </div>
         )}
         {item.tags.length > 0 && (
           <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginTop: 4, minWidth: 0 }}>
@@ -95,14 +98,23 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
       </section>
 
       {item.detail && (
-        <section className={styles.section} aria-label="Metadados verificados do listing">
-          <div className={styles.sectionLabel}>Listing publicado</div>
+        <section className={styles.section} aria-label={uiText('components.verified.listing.metadata.3c9223')}>
+          <div className={styles.sectionLabel}>{uiText('components.listing.published.e16dcf')}</div>
           <div style={{ display: 'grid', gap: 6, marginTop: 8, fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            <span>Versão: {item.detail.version}</span>
-            <span>Licença: {item.detail.licenseCode}</span>
+            <span>
+              {uiText('console.version.432333')} {item.detail.version}
+            </span>
+            <span>
+              {uiText('console.license.aad824')} {item.detail.licenseCode}
+            </span>
             <span title={item.detail.digest}>SHA-256: {item.detail.digest.slice(0, 16)}…</span>
-            <span>Versões disponíveis: {item.detail.availableVersions.join(', ') || item.detail.version}</span>
-            <span>Permissões declaradas: {Object.keys(item.detail.permissions).length ? Object.keys(item.detail.permissions).join(', ') : 'nenhuma'}</span>
+            <span>
+              {uiText('console.available.versions.fe8bf3')} {item.detail.availableVersions.join(', ') || item.detail.version}
+            </span>
+            <span>
+              {uiText('console.declared.permissions.e47a4d')}{' '}
+              {Object.keys(item.detail.permissions).length ? Object.keys(item.detail.permissions).join(', ') : uiText('console.none.815c88')}
+            </span>
           </div>
         </section>
       )}
@@ -131,30 +143,30 @@ export function MarketplaceDetailPanel({ item, isInstalling, installError, onPre
           <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
             {item.type === 'theme'
               ? item.themePreviewTokens
-                ? 'Prévia de cores disponível sem aplicar o tema.'
-                : 'Prévia visual indisponível: cores não disponíveis localmente.'
-              : 'Ícones aplicados ao explorer do Code.'}
+                ? uiText('console.color.preview.available.without.applying.the.theme.ef47dc')
+                : uiText('console.visual.preview.unavailable.colors.are.not.available.locally.708e38')
+              : uiText('console.icons.applied.to.the.code.explorer.7a1338')}
           </span>
         </section>
       )}
 
       {/* Metrics */}
       <div className={styles.metricStrip}>
-        <Metric label="Instalações" value={item.downloadCount} detail="total" />
-        <Metric label="Comentários" value={0} detail="nenhum publicado" />
-        <Metric label="Fonte" value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
+        <Metric label={uiText('console.installs.c6b7e0')} value={item.downloadCount} detail="total" />
+        <Metric label={uiText('console.comments.6fe305')} value={0} detail={uiText('console.none.published.a9c109')} />
+        <Metric label={uiText('components.source.d8ecad')} value={item.sourceLabel ?? kindLabel(item.type)} detail={kindLabel(item.type)} />
       </div>
 
       {/* Protected note */}
       <div className={styles.protectedNote}>
         <Icon name="Lock" size="sm" />
-        <span>O preview público não expõe prompts, steps, comandos, skills internas nem o pacote exportado.</span>
+        <span>{uiText('console.the.public.preview.does.not.expose.prompts.steps.commands.fdf595')}</span>
       </div>
 
       {/* Comments */}
       <section className={styles.section}>
-        <div className={styles.sectionLabel}>Comentários públicos</div>
-        <div className={styles.emptyComment}>Nenhum comentário público registrado para este listing.</div>
+        <div className={styles.sectionLabel}>{uiText('console.public.comments.e88446')}</div>
+        <div className={styles.emptyComment}>{uiText('console.no.public.comments.on.this.listing.d07459')}</div>
       </section>
     </div>
   );

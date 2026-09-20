@@ -1,6 +1,8 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import { stripInlineReasoningTags } from '@/client/lilka/utils/reasoningText';
 import { hasMeaningfulToolPayload, mergeToolCallInput, serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
+import { type CognitiveOperationActivity, parseCognitiveOperationActivity } from './cognitive-operation-activity';
 import { inferToolOutputStatus } from './infer-tool-output-status';
 
 export interface StreamUiToolCall {
@@ -18,7 +20,7 @@ export interface StreamUiToolCall {
   acpKind?: string | null;
 }
 
-export interface StreamUiActivity {
+export interface StreamUiCompactionActivity {
   id: string;
   kind: 'context-compaction';
   status: 'running' | 'done' | 'error';
@@ -29,6 +31,30 @@ export interface StreamUiActivity {
   summary?: string;
   fallbackUsed?: boolean;
   error?: string;
+}
+export type StreamUiActivity = StreamUiCompactionActivity | CognitiveOperationActivity;
+
+export interface StreamUiSubagentDialogueEntry {
+  questionId: string;
+  question: string;
+  context?: string;
+  answer?: string;
+  status: 'pending' | 'answered';
+}
+
+export interface StreamUiSubagentToolCall {
+  name: string;
+  input?: unknown;
+}
+
+export interface StreamUiSubagent {
+  id: string;
+  depth: number;
+  role: string;
+  text: string;
+  status: 'running' | 'done' | 'error';
+  toolCalls: StreamUiSubagentToolCall[];
+  dialogue: StreamUiSubagentDialogueEntry[];
 }
 
 export type StreamUiPart =
@@ -51,6 +77,8 @@ export interface StreamUiState {
   currentReasoningPart: (StreamUiPart & { type: 'reasoning' }) | null;
   currentAgentName: string | null;
   currentStepName: string | null;
+  /** Live subagent streams (keyed by subagentId) for the subagent dialogue panel. */
+  subagents: Map<string, StreamUiSubagent>;
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
@@ -72,6 +100,8 @@ export type ParsedStreamUiEvent =
   | { type: 'tool-result'; rawEvent: Record<string, unknown> }
   | { type: 'step-start'; rawEvent: Record<string, unknown> }
   | { type: 'context-compaction'; rawEvent: Record<string, unknown> }
+  | { type: 'cognitive-operation'; activity: CognitiveOperationActivity; rawEvent: Record<string, unknown> }
+  | { type: 'subagent'; rawEvent: Record<string, unknown> }
   | { type: 'finish'; usage?: StreamUiState['usage']; rawEvent: Record<string, unknown> }
   | { type: 'error'; message: string; rawEvent: Record<string, unknown> };
 
@@ -90,6 +120,7 @@ export function createStreamUiState(): StreamUiState {
     currentReasoningPart: null,
     currentAgentName: null,
     currentStepName: null,
+    subagents: new Map(),
     usage: null,
   };
 }
@@ -99,6 +130,39 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
   const event = rawEvent as Record<string, unknown>;
   const type = typeof event.type === 'string' ? event.type : null;
 
+  if ((type === 'advisor-start' || type === 'advisor-done' || type === 'advisor-error') && typeof event.advisorSessionId === 'string') {
+    const toolCallId = `advisor:${event.advisorSessionId}`;
+    if (type === 'advisor-start')
+      return {
+        type: 'tool-call',
+        rawEvent: {
+          type: 'tool-call',
+          toolCallId,
+          toolName: `${uiText(event.control === 'transfer' ? 'agents.advisor.transfer' : 'agents.advisor.consult')}: ${typeof event.advisorName === 'string' ? event.advisorName : (event.advisorId ?? '')}`,
+          agentName: typeof event.advisorName === 'string' ? event.advisorName : null,
+          args: {
+            callerAgentId: event.callerAgentId,
+            recipientAgentId: event.advisorId,
+            input: event.input,
+            sharedContext: event.sharedContext,
+            contextPolicy: event.contextPolicy,
+            control: event.control ?? 'consult',
+            depth: event.depth,
+          },
+        },
+      };
+    return {
+      type: 'tool-result',
+      rawEvent: {
+        type: 'tool-result',
+        toolCallId,
+        result:
+          type === 'advisor-error'
+            ? { error: event.error }
+            : { result: event.result, control: event.control ?? 'consult', controlOwnerId: event.controlOwnerId },
+      },
+    };
+  }
   if (type === 'text-delta') {
     const text = getTextDelta(event);
     return text ? { type, text, rawEvent: event } : null;
@@ -111,8 +175,15 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
     return { type: 'tool-result', rawEvent: event };
   }
   if (type === 'step-start') return { type, rawEvent: event };
+  if (type === 'cognitive-operation') {
+    const activity = parseCognitiveOperationActivity(event);
+    return activity ? { type, activity, rawEvent: event } : null;
+  }
   if (type === 'context-compaction-started' || type === 'context-compaction-completed' || type === 'context-compaction-failed') {
     return { type: 'context-compaction', rawEvent: event };
+  }
+  if (typeof type === 'string' && type.startsWith('subagent-')) {
+    return { type: 'subagent', rawEvent: event };
   }
   if (type === 'finish') return { type, usage: event.totalUsage as StreamUiState['usage'], rawEvent: event };
   if (type === 'error') return { type, message: extractStreamEventErrorMessage(event.error ?? event), rawEvent: event };
@@ -178,6 +249,20 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     return state;
   }
 
+  if (parsed.type === 'cognitive-operation') {
+    if (state.parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation' && part.activity.id === parsed.activity.id))
+      return state;
+    state.parts.push({
+      type: 'activity',
+      activity: parsed.activity,
+      agentName: getPartAgentName(event) ?? state.currentAgentName,
+      stepName: getPartStepName(event) ?? state.currentStepName,
+    });
+    closeReasoningPart(state);
+    state.currentTextPart = null;
+    return state;
+  }
+
   if (parsed.type === 'finish') {
     state.usage = parsed.usage;
     return state;
@@ -193,7 +278,7 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     const toolCall: StreamUiToolCall = {
       id,
       name,
-      input: mergeToolCallInput(existing?.input ?? '', rawInput),
+      input: event.inputReplaced === true ? serializeToolPayload(rawInput) : mergeToolCallInput(existing?.input ?? '', rawInput),
       startedAt: existing?.startedAt ?? (typeof event.occurredAt === 'string' ? event.occurredAt : undefined),
       status: existing?.status ?? 'running',
       rawInput: hasMeaningfulToolPayload(serializeToolPayload(rawInput)) ? rawInput : (existing?.rawInput ?? rawInput),
@@ -269,7 +354,76 @@ export function reduceParsedStreamUiEvent(state: StreamUiState, parsed: Exclude<
     state.currentStepName = getPartStepName(event) ?? null;
   }
 
+  if (parsed.type === 'subagent') {
+    reduceSubagentEvent(state, event);
+    return state;
+  }
+
   return state;
+}
+
+function reduceSubagentEvent(state: StreamUiState, event: Record<string, unknown>): void {
+  const type = typeof event.type === 'string' ? event.type : '';
+  const subagentId = typeof event.subagentId === 'string' ? event.subagentId : '';
+  if (!subagentId) return;
+
+  if (type === 'subagent-start') {
+    state.subagents.set(subagentId, {
+      id: subagentId,
+      depth: typeof event.depth === 'number' ? event.depth : 0,
+      role: typeof event.role === 'string' && event.role ? event.role : 'Subagent',
+      text: '',
+      status: 'running',
+      toolCalls: [],
+      dialogue: [],
+    });
+    return;
+  }
+
+  const existing = state.subagents.get(subagentId);
+  if (!existing) return;
+
+  switch (type) {
+    case 'subagent-text-delta':
+      if (typeof event.text === 'string') existing.text += event.text;
+      break;
+    case 'subagent-tool-call':
+      if (typeof event.toolName === 'string' && event.toolName !== 'ask_parent') {
+        existing.toolCalls.push({ name: event.toolName, input: event.args });
+      }
+      break;
+    case 'subagent-question': {
+      const questionId = typeof event.questionId === 'string' ? event.questionId : '';
+      if (!questionId) break;
+      existing.dialogue.push({
+        questionId,
+        question: typeof event.question === 'string' ? event.question : '',
+        context: typeof event.context === 'string' ? event.context : undefined,
+        status: 'pending',
+      });
+      break;
+    }
+    case 'subagent-answer': {
+      const questionId = typeof event.questionId === 'string' ? event.questionId : '';
+      const answer = typeof event.answer === 'string' ? event.answer : '';
+      const entry = existing.dialogue.find((d) => d.questionId === questionId);
+      if (entry) {
+        entry.answer = answer;
+        entry.status = 'answered';
+      } else if (questionId) {
+        existing.dialogue.push({ questionId, question: '', answer, status: 'answered' });
+      }
+      break;
+    }
+    case 'subagent-done':
+      existing.status = 'done';
+      if (typeof event.result === 'string' && event.result) existing.text = event.result;
+      break;
+    case 'subagent-error':
+      existing.status = 'error';
+      if (typeof event.error === 'string' && event.error) existing.text = event.error;
+      break;
+  }
 }
 
 export function getTextDelta(event: Record<string, unknown>): string {
@@ -395,7 +549,7 @@ function extractStreamEventErrorMessage(error: unknown): string {
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object') {
     const e = error as { message?: string; error?: string; data?: { error?: { message?: string } }; shape?: { message?: string } };
-    return e.shape?.message || e.data?.error?.message || e.message || e.error || 'Erro na geração';
+    return e.shape?.message || e.data?.error?.message || e.message || e.error || uiText('hooks.generation.error.6eef24');
   }
-  return 'Erro na geração';
+  return uiText('hooks.generation.error.6eef24');
 }

@@ -1,6 +1,7 @@
 import { type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface WorkspaceFileContextMenuAction {
   id: string;
@@ -164,13 +165,13 @@ export function WorkspaceFileContextMenu({ x, y, label, actions, onClose }: Work
     }
   };
 
-  const menuLabel = label.trim() ? `Ações de arquivo: ${label}` : 'Ações de arquivo';
+  const menuLabel = label.trim() ? uiText('workspace-files.file.actions.639eb7', { value0: label }) : uiText('workspace-files.file.actions.23dbbe');
 
   return createPortal(
     <>
       <button
         type="button"
-        aria-label={`Fechar ${menuLabel.toLowerCase()}`}
+        aria-label={uiText('workspace-files.close.030ba4', { value0: menuLabel.toLowerCase() })}
         onClick={onClose}
         style={{ position: 'fixed', inset: 0, zIndex: 199, border: 0, background: 'transparent', padding: 0, cursor: 'default' }}
       />
@@ -184,7 +185,7 @@ export function WorkspaceFileContextMenu({ x, y, label, actions, onClose }: Work
       >
         {actions.length === 0 ? (
           <div role="status" style={emptyStyle}>
-            Nenhuma ação disponível para este arquivo.
+            {uiText('workspace-files.no.actions.available.for.this.file.69cfcf')}
           </div>
         ) : (
           actions.map((action) => (

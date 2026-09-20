@@ -1,11 +1,18 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { COGNITIVE_CAPABILITIES, CognitiveEngineRefSchema, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
+import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { AgentRuntimeBehaviorOverridesSchema, AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -22,6 +29,8 @@ const AgentToolCallPermissionInputSchema = z.object({
   toolId: UuidSchema.nullable().optional(),
   mcpId: UuidSchema.nullable().optional(),
   skillId: UuidSchema.nullable().optional(),
+  advisorAgentId: UuidSchema.nullable().optional(),
+  advisorPolicy: AdvisorPolicySchema.nullable().optional(),
 });
 
 const FallbackModelIdsSchema = z.array(UuidSchema);
@@ -43,6 +52,10 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   scopeProjectId: UuidSchema.nullable().optional(),
   toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
   knowledgeLabIds: z.array(UuidSchema).optional(),
+  injectSkillMarkdown: z.boolean().optional(),
+  injectKnowledgeContext: z.boolean().optional(),
+  runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
+  runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
 });
 
 export const UpdateAgentSchema = z
@@ -71,6 +84,10 @@ export const UpdateAgentSchema = z
         scopeProjectId: UuidSchema.nullable().optional(),
         toolCallPermissions: z.array(AgentToolCallPermissionInputSchema).optional(),
         knowledgeLabIds: z.array(UuidSchema).optional(),
+        injectSkillMarkdown: z.boolean().optional(),
+        injectKnowledgeContext: z.boolean().optional(),
+        runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
+        runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
       }),
   );
 
@@ -89,6 +106,7 @@ export const QueryAgentsByIdsSchema = z.object({
 export const CopyAgentToProjectSchema = z.object({
   agentId: UuidSchema,
   targetProjectId: UuidSchema,
+  selectedProjectSkillIds: z.array(UuidSchema).optional(),
 });
 
 export const DeleteAgentSchema = z.object({
@@ -102,6 +120,8 @@ export const AgentToolCallPermissionResponseSchema = z.object({
   toolId: UuidSchema.nullable().optional(),
   mcpId: UuidSchema.nullable().optional(),
   skillId: UuidSchema.nullable().optional(),
+  advisorAgentId: UuidSchema.nullable().optional(),
+  advisorPolicy: AdvisorPolicySchema.nullable().optional(),
 });
 
 const AcpProviderRefSchema = z
@@ -115,13 +135,33 @@ const AcpProviderRefSchema = z
   .nullable()
   .optional();
 
+const DecisionModelListItemSchema = z.object({
+  id: UuidSchema,
+  name: z.string(),
+  backendKind: z.enum(DecisionBackendKind),
+});
+const DecisionModelRefSchema = DecisionModelListItemSchema.nullable().optional();
+
+/** Global System 1 backend catalog (e.g. Fake, Jev) — for the ConfigTab decision model selector. */
+export const CognitiveEngineListResponseSchema = z.array(
+  z.object({
+    ref: CognitiveEngineRefSchema,
+    name: z.string(),
+    capabilities: z.array(z.enum(COGNITIVE_CAPABILITIES)),
+    unavailableReason: z.string().optional(),
+  }),
+);
+export type CognitiveEngineListResponse = z.infer<typeof CognitiveEngineListResponseSchema>;
+
+export const DecisionModelListResponseSchema = z.array(DecisionModelListItemSchema);
+export type DecisionModelListResponse = z.infer<typeof DecisionModelListResponseSchema>;
+
 export const AgentResponseSchema = z.object({
   id: UuidSchema,
   type: z.enum(AgentType),
   name: z.string().min(1),
   displayName: z.string().min(1).optional(),
-  description: z.string().min(1),
-  emoji: z.string().nullable().optional(),
+  description: z.string().max(20_000),
   systemPrompt: z.string().nullable().optional(),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
@@ -159,6 +199,16 @@ export const AgentResponseSchema = z.object({
   toolCallPermissions: AgentToolCallPermissionResponseSchema.array().optional(),
   knowledgeLabIds: z.array(UuidSchema),
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
+  injectSkillMarkdown: z.boolean(),
+  injectKnowledgeContext: z.boolean(),
+  cognitivePolicy: CognitivePolicySchema.nullable().optional(),
+  runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
+  runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
+  executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
+  decisionModelId: UuidSchema.nullable().optional(),
+  decisionMode: z.enum(DecisionMode).default(DecisionMode.NONE),
+  decisionPolicy: DecisionPolicySchema.nullable().optional(),
+  decisionModel: DecisionModelRefSchema,
   copyReport: z
     .object({
       copiedPermissionCount: z.number().int().nonnegative(),
@@ -166,6 +216,13 @@ export const AgentResponseSchema = z.object({
       resetFields: z.array(z.string()),
       omittedRelations: z.array(z.string()),
       remappedPermissions: z.array(z.object({ kind: z.string(), sourceId: UuidSchema, targetId: UuidSchema })).optional(),
+      skillDependencies: z
+        .object({
+          cloned: z.array(z.object({ sourceId: UuidSchema, targetId: UuidSchema, name: z.string() })),
+          reused: z.array(z.object({ sourceId: UuidSchema, targetId: UuidSchema, name: z.string() })),
+          omitted: z.array(z.object({ sourceId: UuidSchema, name: z.string() })),
+        })
+        .optional(),
     })
     .optional(),
 });
@@ -218,7 +275,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     type: entity.type,
     name: entity.name,
     description: entity.description,
-    emoji: entity.emoji ?? null,
     systemPrompt: entity.systemPrompt ?? null,
     acpCommand: entity.acpCommand ?? null,
     acpArgs: entity.acpArgs ?? null,
@@ -243,6 +299,18 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     presencePenalty: entity.presencePenalty ?? null,
     frequencyPenalty: entity.frequencyPenalty ?? null,
     reasoningEffort: entity.reasoningEffort ?? null,
+    injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
+    injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
+    cognitivePolicy: null,
+    runtimeProfile: entity.runtimeProfile ?? 'inherit',
+    runtimeBehaviorOverrides: entity.runtimeBehaviorOverrides ?? null,
+    executionStrategy: entity.executionStrategy ?? null,
+    decisionModelId: entity.decisionModelId ?? null,
+    decisionMode: entity.decisionMode ?? DecisionMode.NONE,
+    decisionPolicy: entity.decisionPolicy ?? null,
+    decisionModel: entity.decisionModel
+      ? { id: entity.decisionModel.id, name: entity.decisionModel.name, backendKind: entity.decisionModel.backendKind }
+      : null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings
@@ -259,6 +327,8 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
       toolId: permission.toolId ?? null,
       mcpId: permission.mcpId ?? null,
       skillId: permission.skillId ?? null,
+      advisorAgentId: permission.advisorAgentId ?? null,
+      advisorPolicy: permission.advisorPolicy ?? null,
     })),
     copyReport: entity.copyReport,
   };

@@ -1,13 +1,13 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { HISTORY_CAPTURE_STATUS_TABLE } from '../../domain/services/history-capture-status';
 
 @Injectable()
-export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap {
+export class HistorySourceSchemaMigrationSeed  {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await runSerializedTransaction(this.dataSource, async (manager) => {
       await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
       const id = '202609070002-history-sources-settings';
@@ -53,6 +53,11 @@ export class HistorySourceSchemaMigrationSeed implements OnApplicationBootstrap 
       for (const column of ['chroniclesEnabledAfter', 'historyEnabledAfter']) {
         if (!columns.some((item) => item.name === column)) await manager.query(`ALTER TABLE history_setting_entity ADD COLUMN ${column} datetime`);
       }
+      if (!columns.some((item) => item.name === 'trainingDataConsent'))
+        await manager.query('ALTER TABLE history_setting_entity ADD COLUMN trainingDataConsent boolean NOT NULL DEFAULT (1)');
+      if (!columns.some((item) => item.name === 'trainingDataConsentUpdatedAt'))
+        await manager.query('ALTER TABLE history_setting_entity ADD COLUMN trainingDataConsentUpdatedAt datetime');
+      await manager.query('UPDATE history_setting_entity SET trainingDataConsent = 1 WHERE trainingDataConsentUpdatedAt IS NULL');
     });
   }
 }

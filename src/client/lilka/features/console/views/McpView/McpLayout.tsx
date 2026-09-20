@@ -4,6 +4,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ConsoleBackButton, ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { McpEditorPanel } from './McpEditorPanel';
 
@@ -33,8 +34,8 @@ function toGridItem(mcp: McpServer): ConsoleCatalogGridItem {
     searchableText: mcp.command ?? '',
     badges: (
       <>
-        <Chip>Ferramentas catalogadas</Chip>
-        {mcp.isProjectShadow ? <Chip>Projeto</Chip> : null}
+        <Chip>{uiText('console.cataloged.tools.f470d0')}</Chip>
+        {mcp.isProjectShadow ? <Chip>{uiText('console.project.a29580')}</Chip> : null}
       </>
     ),
   };
@@ -44,7 +45,20 @@ export function McpLayout() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
-  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery(undefined, { refetchInterval: 5000 });
+  const utils = trpc.useUtils();
+  const mcpsQuery = trpc.mcpRouter.queryMcps.useQuery(undefined);
+  // Live updates replace the previous 5s polling: the backend emits the full list
+  // (with connectionStatus + tools) on any change, and we push it into the query cache.
+  // The subscription output type cannot be statically inferred from a generator procedure,
+  // so onData is received untyped; we cast to the query's own data type at setData. Unlike
+  // `as never`, this cast is shape-checked against queryMcps, so a divergence in the query
+  // schema surfaces as a compile error here.
+  type McpList = NonNullable<(typeof mcpsQuery)['data']>;
+  trpc.mcpRouter.subscribeMcps.useSubscription(undefined, {
+    onData: (list) => {
+      utils.mcpRouter.queryMcps.setData(undefined, list as unknown as McpList);
+    },
+  });
   const servers = (mcpsQuery.data ?? []) as unknown as McpServer[];
 
   const gridItems = useMemo(() => servers.map(toGridItem), [servers]);
@@ -58,10 +72,12 @@ export function McpLayout() {
   if (selected || isCreating) {
     return (
       <ContentShell
-        breadcrumbs={['Console', 'MCP', isCreating ? 'Novo servidor' : (selected?.name ?? '')]}
-        title={isCreating ? 'Novo servidor MCP' : (selected?.name ?? '')}
+        breadcrumbs={['Console', 'MCP', isCreating ? uiText('console.new.server.6f83eb') : (selected?.name ?? '')]}
+        title={isCreating ? uiText('console.new.mcp.server.66b601') : (selected?.name ?? '')}
         description={
-          isCreating ? 'Configure nome, comando e argumentos do processo.' : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`
+          isCreating
+            ? uiText('console.configure.the.process.name.command.and.arguments.6034e3')
+            : `${selected?.transport ?? 'stdio'} · ${selected?.tools?.length ?? 0} tools`
         }
         icon="Web"
         headerActions={
@@ -93,24 +109,24 @@ export function McpLayout() {
     <ContentShell
       breadcrumbs={['Console', 'MCP']}
       title="MCP"
-      description="Servidores cadastrados e ferramentas catalogadas. A lista não indica o estado atual da conexão."
+      description={uiText('console.registered.servers.and.cataloged.tools.this.list.does.not.42a29e')}
       icon="Web"
     >
       <ConsoleCatalogGrid
         items={gridItems}
         isLoading={mcpsQuery.isLoading}
-        errorMessage={mcpsQuery.isError ? 'Falha ao carregar servidores MCP.' : null}
-        emptyTitle="Nenhum servidor"
-        emptyDescription="Crie um servidor MCP para começar."
-        searchPlaceholder="Buscar MCP..."
+        errorMessage={mcpsQuery.isError ? uiText('console.failed.to.load.mcp.servers.56a648') : null}
+        emptyTitle={uiText('console.no.servers.6a715b')}
+        emptyDescription={uiText('console.create.an.mcp.server.to.get.started.fd7139')}
+        searchPlaceholder={uiText('console.search.mcps.a1bf51')}
         onItemClick={(id) => {
           setSelectedId(id);
           setIsCreating(false);
         }}
-        ariaLabel="Catálogo MCP"
+        ariaLabel={uiText('console.mcp.catalog.9ea029')}
         toolbar={
           <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} onClick={openCreate}>
-            Novo servidor MCP
+            {uiText('console.new.mcp.server.66b601')}
           </Button>
         }
       />

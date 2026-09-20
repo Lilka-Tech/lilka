@@ -1,39 +1,114 @@
-import { ConflictException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import type { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 
-/** Project-owned resources must be retired through their own lifecycle first. */
-const blockers = [
-  ['agent_entity', 'scopeProjectId', 'Agente'],
-  ['agency_entity', 'projectId', 'Agência'],
-  ['skill_entity', 'originProjectId', 'Skill'],
-  ['mcp_entity', 'originProjectId', 'MCP'],
-  ['trigger_entity', 'projectId', 'Trigger'],
-  ['recording_entity', 'projectId', 'Gravação'],
-  ['knowledge_lab_entity', 'projectId', 'Knowledge Lab'],
-  ['task_entity', 'projectId', 'Task'],
-  ['native_plugin', 'projectId', 'Plugin'],
-  ['tools', 'projectId', 'Tool'],
-  ['custom_tool_pack', 'projectId', 'Tool pack'],
+/**
+ * Side effects that must run *after* the deletion transaction commits, because
+ * they touch resources outside the database (files on disk, scheduler runtime,
+ * live MCP connections) and must not run if the transaction rolls back.
+ */
+export interface ProjectDeletionSideEffects {
+  /** Recording rows whose backing files still need to be removed from disk. */
+  recordings: Array<{ projectId: string; filename: string }>;
+  /** Trigger rows whose scheduler/watcher runtime must be torn down. */
+  triggers: TriggerEntity[];
+  /** MCP ids whose live connection must be disconnected. */
+  mcpIds: string[];
+}
+
+/**
+ * Project-owned resources cascade-deleted with the project, listed in
+ * dependency order so that referencing rows (triggers, steps, tasks) are
+ * removed before the agents/agencies they point at.
+ */
+const cascade = [
+  ['trigger_entity', 'projectId'],
+  ['task_entity', 'projectId'],
+  ['step_entity', null], // Removed via their owning agency; handled explicitly below.
+  ['recording_entity', 'projectId'],
+  ['knowledge_lab_entity', 'projectId'],
+  ['native_plugin', 'projectId'],
+  ['custom_tool_pack', 'projectId'],
+  ['tools', 'projectId'],
+  ['mcp_entity', 'originProjectId'],
+  ['agency_entity', 'projectId'],
+  ['agent_entity', 'scopeProjectId'],
 ] as const;
 
-export async function assertProjectDeletionHasNoOwnedResources(manager: EntityManager, projectId: string): Promise<void> {
-  const dependencies: string[] = [];
-  for (const [table, ownerColumn, label] of blockers) {
-    const metadata = manager.connection?.entityMetadatas.find((item) => item.tableName === table);
-    if (!metadata) continue; // The module may be absent in a reduced application.
-    const query = manager.getRepository(metadata.target).createQueryBuilder('resource').where(`resource.${ownerColumn} = :projectId`, { projectId });
-    if (table === 'native_plugin') query.andWhere('resource.status != :removed', { removed: 'removed' });
-    for (const resource of await query.getMany()) dependencies.push(`${label}: ${resource.name ?? resource.id} (${resource.id})`);
+function tableExists(manager: EntityManager, table: string): boolean {
+  return !!manager.connection?.entityMetadatas.find((item) => item.tableName === table);
+}
+
+function metadataFor(manager: EntityManager, table: string) {
+  return manager.connection?.entityMetadatas.find((item) => item.tableName === table);
+}
+
+/**
+ * Cascade-delete every resource a project owns, inside the caller's transaction,
+ * and return the side effects that must fire once the transaction commits.
+ *
+ * Ownership is deliberate teardown: guards that normally protect a single
+ * resource from being deleted while referenced elsewhere (system/history
+ * triggers, agents used by steps, plugin-projected MCPs) do not apply here
+ * because the whole project and all of its resources are going away together.
+ */
+export async function cascadeDeleteProjectOwnedResources(manager: EntityManager, projectId: string): Promise<ProjectDeletionSideEffects> {
+  const sideEffects: ProjectDeletionSideEffects = { recordings: [], triggers: [], mcpIds: [] };
+
+  // Collect side effects before deleting the rows they describe.
+  if (tableExists(manager, 'trigger_entity')) {
+    const metadata = metadataFor(manager, 'trigger_entity');
+    if (metadata) sideEffects.triggers = await manager.getRepository<TriggerEntity>(metadata.target).find({ where: { projectId } });
   }
-  if (dependencies.length)
-    throw new ConflictException(
-      `O projeto possui recursos que precisam ser removidos pelo seu próprio fluxo antes da exclusão: ${dependencies.join('; ')}. Nenhum recurso foi alterado.`,
-    );
+  if (tableExists(manager, 'recording_entity')) {
+    const metadata = metadataFor(manager, 'recording_entity');
+    if (metadata) {
+      const rows = await manager.getRepository(metadata.target).find({ where: { projectId } });
+      sideEffects.recordings = rows
+        .filter((row) => typeof row.filename === 'string' && row.filename.length > 0)
+        .map((row) => ({ projectId, filename: row.filename as string }));
+    }
+  }
+  if (tableExists(manager, 'mcp_entity')) {
+    const metadata = metadataFor(manager, 'mcp_entity');
+    if (metadata) {
+      const rows = await manager.getRepository(metadata.target).find({ where: { originProjectId: projectId } });
+      sideEffects.mcpIds = rows.map((row) => row.id as string);
+    }
+  }
+
+  // Remove steps of every agency owned by the project first. Steps have a
+  // NOT NULL agencyId with ON DELETE CASCADE, but we delete them explicitly to
+  // also clear steps whose subAgencyId points at an agency being removed.
+  if (tableExists(manager, 'step_entity') && tableExists(manager, 'agency_entity')) {
+    const agencyMetadata = metadataFor(manager, 'agency_entity');
+    const stepMetadata = metadataFor(manager, 'step_entity');
+    if (agencyMetadata && stepMetadata) {
+      const agencies = await manager.getRepository(agencyMetadata.target).find({ where: { projectId } });
+      const agencyIds = agencies.map((agency) => (agency as { id: string }).id);
+      if (agencyIds.length) {
+        const stepRepo = manager.getRepository(stepMetadata.target);
+        await stepRepo.createQueryBuilder().delete().where('agencyId IN (:...ids)', { ids: agencyIds }).execute();
+        await stepRepo.createQueryBuilder().delete().where('subAgencyId IN (:...ids)', { ids: agencyIds }).execute();
+      }
+    }
+  }
+
+  for (const [table, ownerColumn] of cascade) {
+    if (!ownerColumn) continue; // step_entity is handled explicitly above.
+    if (!tableExists(manager, table)) continue; // The module may be absent in a reduced application.
+    const metadata = metadataFor(manager, table);
+    if (!metadata) continue;
+    await manager.getRepository(metadata.target).createQueryBuilder().delete().where(`${ownerColumn} = :projectId`, { projectId }).execute();
+  }
+
+  return sideEffects;
 }
 
 /** Remove local project configuration; never traverse its workspace or Harness. */
 export async function deleteProjectLocalMetadata(manager: EntityManager, projectId: string): Promise<void> {
   const metadata = manager.connection?.entityMetadatas ?? [];
+  if ((await manager.query("SELECT name FROM sqlite_master WHERE type='table' AND name='behavior_prompt_history'")).length)
+    await manager.query('DELETE FROM behavior_prompt_history WHERE projectId = ?', [projectId]);
   const revisionSets = metadata.find((item) => item.tableName === 'project_workspace_revision_set_entity');
   const revisions = metadata.find((item) => item.tableName === 'project_workspace_revision_entity');
   if (revisionSets && revisions) {
@@ -59,7 +134,4 @@ export async function deleteProjectLocalMetadata(manager: EntityManager, project
     const entity = metadata.find((item) => item.tableName === table);
     if (entity) await manager.getRepository(entity.target).delete({ projectId });
   }
-  // Removed plugin tombstones retain their original project provenance and
-  // version history. The plugin service rejects
-  // operations on removed tombstones with Plugin not found.
 }

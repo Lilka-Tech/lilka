@@ -45,8 +45,12 @@ export class TriggerRouter {
 
     const triggers = await this.queryTriggersUseCase.execute(data.projectId);
 
-    this.logger.debug(`completed count=${triggers.length}`);
-    return toTriggerListResponse(triggers);
+    // Behavior-owned triggers (marker set) and server-managed history triggers are configured in
+    // the Behaviors hub / profile and hidden from the Triggers page.
+    const visible = triggers.filter((trigger) => !trigger.behaviorKey && !trigger.historySettingId);
+
+    this.logger.debug(`completed count=${visible.length}`);
+    return toTriggerListResponse(visible);
   }
 
   @Query({

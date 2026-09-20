@@ -9,7 +9,7 @@ import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/h
 import { HarnessTrustPolicy } from '@/server/lilka/harness/domain/services/harness-trust-policy.service';
 import { HARNESS_MANIFEST_VERSION } from '@/server/shared/schemas/harness-git.schema';
 
-it('binds explicit origin consent to the reviewed project, root and manifest without approving executable resources', async () => {
+it('binds explicit origin consent to the reviewed project, root and manifest while executable resources inherit project consent', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-origin-review-'));
   const security = new HarnessSecurityService();
   const filesystem = new HarnessFilesystemStore(new HarnessManifestParser(security), security);
@@ -17,7 +17,9 @@ it('binds explicit origin consent to the reviewed project, root and manifest wit
   const find = (where: Record<string, unknown>) => rows.find((row) => Object.entries(where).every(([key, value]) => row[key] === value));
   const decisions = {
     findOneBy: async (where: Record<string, unknown>) => find(where),
-    findBy: async ({ projectId }: { projectId: string }) => rows.filter((row) => row.projectId === projectId),
+    findBy: async () => {
+      throw new Error('Legacy resource decisions must not gate sharing');
+    },
     upsert: async (row: any) => {
       const existing = find({ projectId: row.projectId, resourcePath: row.resourcePath, digest: row.digest });
       if (existing) Object.assign(existing, row);
@@ -58,7 +60,8 @@ it('binds explicit origin consent to the reviewed project, root and manifest wit
     expect(rows[0].id).toBe(decisionId);
     expect((await service.reviewOrigin(harness, 'destination')).trusted).toBe(true);
     expect((await service.reviewOrigin(harness, 'other-project')).trusted).toBe(false);
-    expect((await service.inspect(harness, 'destination')).pendingReview.map((item) => item.path)).toContain('resources/commands/command.yaml');
+    expect((await service.inspect(harness, 'destination')).pendingReview).toEqual([]);
+    expect((await service.inspect(harness, 'destination')).created).toContain('resources/commands/command.yaml');
     const copied = join(root, 'copied');
     await cp(harness, copied, { recursive: true });
     expect((await service.reviewOrigin(copied, 'destination')).trusted).toBe(false);

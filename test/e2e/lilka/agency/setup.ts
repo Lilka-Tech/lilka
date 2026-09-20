@@ -10,6 +10,7 @@ import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/cr
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
@@ -30,13 +31,14 @@ import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.modul
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
-
-const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
 
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 export interface AgencyE2EContext {
@@ -50,15 +52,10 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
 
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
+      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
       TRPCModule.forRoot({}),
       GlobalModule,
+      DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: process.env.LILKA_E2E_LOG_LEVEL ?? 'silent' } }),
       ProvidersModule,
       ModelsModule,
@@ -100,45 +97,39 @@ export async function createAgencyE2EServer(): Promise<AgencyE2EContext> {
   const httpAdapter = app.getHttpAdapter();
 
   // Fixture control endpoints
-  httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', () => {
-      const parsed = JSON.parse(body);
-      if (parsed.stepId) {
-        mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
-      } else if (parsed.sequential) {
-        mockAi.registerSequentialFixture(parsed.fixture);
-      } else {
-        mockAi.registerFixture(parsed.agentName, parsed.fixture);
-      }
-      res.statusCode = 200;
-      res.end('ok');
-    });
+  httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    const parsed = JSON.parse(body);
+    if (parsed.stepId) {
+      mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
+    } else if (parsed.sequential) {
+      mockAi.registerSequentialFixture(parsed.fixture);
+    } else {
+      mockAi.registerFixture(parsed.agentName, parsed.fixture);
+    }
+    res.code(200);
+    res.send('ok');
   });
 
-  httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
+  httpAdapter.post('/__e2e/fixtures/clear', async (_req: any, res: any) => {
     mockAi.clearFixtures();
-    res.statusCode = 200;
-    res.end('ok');
+    res.code(200);
+    res.send('ok');
   });
 
   // Agency seed endpoint — creates provider, model, agents, agency, steps in one call
-  httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const seed = JSON.parse(body) as SeedPayload;
-        const result = await seedAgency(app, seed);
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(result));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message, stack: err.stack }));
-      }
-    });
+  httpAdapter.post('/__e2e/agency/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const seed = JSON.parse(body) as SeedPayload;
+      const result = await seedAgency(app, seed);
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify(result));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message, stack: err.stack }));
+    }
   });
 
   await app.init();
@@ -319,6 +310,11 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
   const { AgencyFinalStepService } = await import('@/server/lilka/steps/domain/services/agency-final-step.service');
   const finalStep = await app.get(AgencyFinalStepService).ensureFinalStep(agency.id);
   stepIds.Finalizado = finalStep.id;
+  for (const step of seed.steps) {
+    if (step.allowedNextStepNames?.includes('Finalizado')) {
+      await stepRepo.update(stepIds[step.name], { allowedNextStepIds: step.allowedNextStepNames.map((name) => stepIds[name]) });
+    }
+  }
 
   return { agencyId: agency.id, agentIds, stepIds, subAgencies: Object.keys(subAgencyResults).length ? subAgencyResults : undefined };
 }

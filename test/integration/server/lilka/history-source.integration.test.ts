@@ -161,14 +161,24 @@ it('persists device opt-in, rejects revoked/cross-user ingestion and expires raw
   };
   try {
     const migration = new HistorySourceSchemaMigrationSeed(db);
-    await migration.onApplicationBootstrap();
-    await migration.onApplicationBootstrap();
-    await new HistorySchemaMigrationSeed(db).onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
+    await migration.runPostListenBootstrap();
+    await new HistorySchemaMigrationSeed(db).runPostListenBootstrap();
     const service = new HistoryService(db, { execute: async () => ({ activeAccountId: principalId }) } as any, files as any);
     const initial = await service.setting();
     expect(initial.policy.enabled).toBe(false);
+    expect(initial.trainingDataConsent).toBe(true);
+    expect(initial.trainingDataConsentUpdatedAt).toBeNull();
+    await db.getRepository(HistorySettingEntity).update(initial.id, { trainingDataConsent: false });
+    await migration.runPostListenBootstrap();
+    expect((await service.setting()).trainingDataConsent).toBe(true);
     await expect(service.configure({ chroniclesEnabled: true }, initial.version + 1)).rejects.toThrow('configuration changed');
     expect((await service.setting()).chroniclesEnabled).toBe(false);
+    const optedOut = await service.configure({ trainingDataConsent: false });
+    expect(optedOut.trainingDataConsent).toBe(false);
+    expect(optedOut.trainingDataConsentUpdatedAt).toBeInstanceOf(Date);
+    await migration.runPostListenBootstrap();
+    expect((await service.setting()).trainingDataConsent).toBe(false);
     const enabled = await service.configure({ policy: HistoryPolicySchema.parse({ enabled: true, excludedDomains: ['secret.example'] }) });
     expect(enabled.historyEnabledAfter).toBeInstanceOf(Date);
     expect(enabled.chroniclesEnabledAfter).toBeNull();

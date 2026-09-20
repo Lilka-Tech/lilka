@@ -15,6 +15,7 @@ describe('GiveToolCallPermissionUseCase', () => {
         },
       } as never,
       { findOneBy: async () => ({ id: 'agent-a', scopeProjectId: 'project-a' }) } as never,
+      { findOneBy: async () => null } as never,
       {
         assertSelectable: async (permissions: unknown, projectId: string) => {
           checked.push({ permissions, projectId });
@@ -39,6 +40,7 @@ describe('GiveToolCallPermissionUseCase', () => {
       { info: () => undefined } as never,
       { givePermission: async () => (granted = true) } as never,
       { findOneBy: async () => ({ id: 'agent-a', scopeProjectId: 'project-a' }) } as never,
+      { findOneBy: async () => null } as never,
       { assertSelectable: async () => Promise.reject(new Error('belongs to another project')) } as never,
     );
 

@@ -2,11 +2,13 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { resolveAcpToolStrategy } from '@/server/lilka/messages/outbound/adapters/resolve-acp-tool-strategy';
 import type { AgencyCompletionMode } from '@/server/lilka/tasks/domain/types/task.types';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { agencyRuntimeCatalogCopy, listAgencyRuntimeCapabilities } from '@/server/lilka/tools/domain/descriptors/agency-runtime-capabilities';
 import { ToolRepository } from '@/server/lilka/tools/domain/repositories/tool.repository';
+import { advisorToolName, advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { isToolPermissionSelectable } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import type { CapabilityCatalogItem, CapabilityCatalogOrigin } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import type { ToolDefinition, ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
@@ -14,6 +16,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { isSubagentToolAvailable, type SubagentRole } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -139,7 +142,7 @@ export class CapabilityCatalogService {
       const readiness = await this.customToolRuntime?.readiness(tool, activeProjectId);
       const selectable = readiness?.available ?? (Boolean(tool.executor && tool.runtimeName && tool.projectId) && tool.status === 'ready');
       const selected = selectedToolIds.has(tool.id);
-      const customTransport = isAcp ? (agent.acpOptions?.acpToolStrategy === 'native' ? 'ignored' : 'mcp') : 'native-tool';
+      const customTransport = isAcp ? (resolveAcpToolStrategy(agent) === 'native' ? 'ignored' : 'mcp') : 'native-tool';
       const effective = selectable && selected && (isAcp ? customTransport !== 'ignored' : toolMode === AgentCapabilityMode.DIRECT);
       const displayName = tool.displayName?.trim() || tool.name;
       result.push({
@@ -171,8 +174,8 @@ export class CapabilityCatalogService {
             : 'NOT_SELECTED'
           : (readiness?.reasonCode ?? 'PROJECT_TOOL_NOT_READY'),
         reason: selectable
-          ? `${selected ? 'Associada' : 'Disponível'} neste projeto · v${tool.version ?? 'sem versão'} · ${tool.status}.`
-          : (readiness?.reason ?? `Indisponível para associação: estado ${tool.status}; revise executor, runtime e aprovação da revisão.`),
+          ? `${selected ? 'Linked' : 'Available'} in this project · v${tool.version ?? 'unversioned'} · ${tool.status}.`
+          : (readiness?.reason ?? `Cannot be linked: status ${tool.status}; review the executor, runtime and revision approval.`),
         permission: { kind: 'tool', id: tool.id },
         protocolEffect: customTransport,
         revision: { version: tool.version, digest: tool.digest, status: readiness?.status ?? tool.status },
@@ -193,7 +196,7 @@ export class CapabilityCatalogService {
             availability: 'dynamic',
             effective: false,
             reasonCode: 'MCP_METADATA_CACHED_NOT_PROBED',
-            reason: `Metadata persistida do MCP anexado ${mcp.name}; conexão e eficácia não foram verificadas nesta consulta.`,
+            reason: serverMessage('errors.tools.persistedMetadataForAttachedMcpConnectionAnd', [mcp.name]),
             permission: { kind: 'mcp', id: mcp.id },
             dynamicState: 'cached',
             protocolEffect: isAcp ? 'ignored' : 'native-tool',
@@ -204,7 +207,67 @@ export class CapabilityCatalogService {
       }
     }
 
+    await this.appendAdvisorItems(result, agent, activeProjectId, toolMode);
+
     return result.sort((a, b) => a.group.name.localeCompare(b.group.name) || a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Appends one synthetic `ask_advisor_<slug>` catalog item per eligible advisor agent. Eligible
+   * advisors are agents in the SAME project as the caller (globals are not eligible) excluding the
+   * caller itself. Selecting an item creates a `kind: 'advisor'` permission targeting that agent.
+   * Effective only in DIRECT tool mode and when the advisor is LLM-capable (not ACP-only).
+   */
+  private async appendAdvisorItems(
+    result: CapabilityCatalogItem[],
+    agent: AgentEntity,
+    activeProjectId: string | undefined,
+    toolMode: AgentCapabilityMode,
+  ): Promise<void> {
+    if (!activeProjectId) return;
+    const candidates = (await this.agents.find({ where: { scopeProjectId: activeProjectId as UUID }, relations: ['model'] })).filter(
+      (candidate) => candidate.id !== agent.id,
+    );
+    if (candidates.length === 0) return;
+
+    const grantedAdvisorIds = new Set(
+      (agent.toolCallPermissions ?? []).flatMap((permission) =>
+        permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId ? [permission.advisorAgentId] : [],
+      ),
+    );
+    const toolNames = advisorToolNamesFor(candidates.map((candidate) => ({ id: candidate.id, name: candidate.name })));
+
+    for (const advisor of candidates) {
+      const toolName = toolNames.get(advisor.id) ?? advisorToolName({ id: advisor.id, name: advisor.name });
+      const selected = grantedAdvisorIds.has(advisor.id as UUID);
+      const isLlmCapable = advisor.type !== AgentType.ACP;
+      const effective = selected && isLlmCapable && toolMode === AgentCapabilityMode.DIRECT;
+      result.push({
+        key: `advisor:${advisor.id}`,
+        kind: 'tool',
+        name: toolName,
+        description: `Consult the "${advisor.name}" agent as a one-shot advisor. Provide a self-contained question and optional context; the advisor answers in a single turn using its own prompt, model, and tools.`,
+        group: { key: 'advisor', name: 'Advisor' },
+        origin: 'advisor',
+        owner: { type: 'advisor', id: advisor.id, name: advisor.name },
+        scopes: ['agent'],
+        selectable: isLlmCapable,
+        selected,
+        automatic: false,
+        availability: isLlmCapable ? (effective ? 'available' : 'conditional') : 'unavailable',
+        effective,
+        reasonCode: !isLlmCapable ? 'ADVISOR_NOT_LLM' : effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
+        reason: !isLlmCapable
+          ? 'An ACP-only agent cannot be consulted as an advisor (no Lilka model).'
+          : effective
+            ? 'Included in the effective set: the agent can consult this advisor.'
+            : selected
+              ? 'Selected, but only effective in direct tool mode (DIRECT).'
+              : 'Available in the catalog, but not selected for this agent.',
+        permission: { kind: 'advisor', id: advisor.id },
+        protocolEffect: 'native-tool',
+      });
+    }
   }
 
   private item(
@@ -231,7 +294,7 @@ export class CapabilityCatalogService {
   }
 
   private protocolEffect(definition: Pick<ToolDefinition, 'name'>, agent: AgentEntity): 'fs' | 'terminal' | 'mcp' | 'ignored' {
-    const strategy = agent.acpOptions?.acpToolStrategy;
+    const strategy = resolveAcpToolStrategy(agent);
     if (strategy === 'mcp') return 'mcp';
     if (definition.name === 'file_read' || definition.name === 'file_write') return 'fs';
     if (definition.name === 'run_shell') return 'terminal';
@@ -269,14 +332,14 @@ export class CapabilityCatalogService {
   }): string {
     if (input.effective)
       return input.isAcp
-        ? 'A permissão selecionada é disponibilizada pela estratégia ACP configurada (protocolo nativo ou bridge MCP).'
-        : 'Incluída no conjunto efetivo para a configuração atual do agente.';
-    if (input.instruction) return 'Instrução interna enviada pelo runtime quando o modo progressivo correspondente está ativo.';
-    if (input.discovery) return 'Proxy automático; só fica efetivo quando há capacidades autorizadas em modo progressivo.';
-    if (input.skill) return 'Tool derivada de uma skill anexada; não possui permissão individual.';
-    if (input.background) return 'Helper automático disponível somente no modo de execução assíncrono.';
-    if (input.selectable && !input.selected) return 'Disponível no catálogo, mas não selecionada para este agente.';
-    return 'Visível para transparência, mas não efetiva neste contexto.';
+        ? 'The selected permission is exposed through the configured ACP strategy (native protocol or MCP bridge).'
+        : 'Included in the effective set for the current agent configuration.';
+    if (input.instruction) return 'Internal instruction sent by the runtime when the matching progressive mode is active.';
+    if (input.discovery) return 'Automatic proxy; only effective when authorized capabilities exist in progressive mode.';
+    if (input.skill) return 'Tool derived from an attached skill; it has no individual permission.';
+    if (input.background) return 'Automatic helper available only in asynchronous execution mode.';
+    if (input.selectable && !input.selected) return 'Available in the catalog, but not selected for this agent.';
+    return 'Visible for transparency, but not effective in this context.';
   }
 
   private sanitizeSchema(schema: ToolParametersSchema): ToolParametersSchema | undefined {

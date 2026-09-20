@@ -23,7 +23,7 @@ describe('Marketplace and Harness editorial UI contract', () => {
     const marketplaceStyles = read('src/client/lilka/features/console/views/MarketView/MarketplaceEditorial.module.css');
 
     expect(layout).toContain('variant="editorial"');
-    expect(layout).toContain('badge={item.active');
+    expect(layout).toMatch(/badge=\{\s*item\.active/);
     expect(layout).toContain('selectedItem.active');
     expect(detail).toContain('onPreview: (item: MarketItem) => void');
     expect(detail).not.toContain('onInstall: (item: MarketItem) => void');
@@ -52,7 +52,8 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(layout).toContain('path="settings/:sectionId"');
     expect(layout).toContain('<Route path="settings/team" element={<HarnessRedirect to="settings/general" />} />');
     expect(layout).toContain('path="workshop/:resourceType/:resourceId/:section"');
-    expect(layout).toContain('<Route path="overview" element={<HarnessRedirect to="resources/sharing" />} />');
+    expect(layout).toContain('<Route path="overview" element={<HarnessRedirect to="resources/agents" />} />');
+    expect(layout).toContain('<Route path="resources/sharing" element={<HarnessRedirect to="settings/general" />} />');
     expect(types).not.toContain("label: 'Visão geral'");
     expect(types).not.toContain("category: 'overview'");
     expect(types).not.toContain("label: 'TIG Roots'");
@@ -63,11 +64,10 @@ describe('Marketplace and Harness editorial UI contract', () => {
     expect(styles).toContain('.sectionItem:focus-visible');
     expect(agents).not.toContain('integrado automaticamente após o período de inatividade');
     expect(memories).toContain('<MemoryScopeDetail scopeType={MemoryScopeType.PROJECT}');
-    expect(memories).toContain('<MemoryTriggerInfoCard />');
+    expect(memories).not.toContain('<MemoryTriggerInfoCard />');
     expect(layout).toContain('onResourceTypeChange={handleResourceTypeChange}');
-    expect(shell).toContain('mobileSectionSelect');
-    expect(shell).toContain('sectionOptions.find');
-    expect(workshop).toContain('Tipos de recurso do Workshop');
+    expect(shell).toContain('showSectionPicker ? styles.sectionPickerVisible');
+    expect(workshop).toContain("aria-label={uiText('components.workshop.resource.types.dde1fc')}");
     expect(workshop).toContain('WORKSHOP_RESOURCE_TYPES.map');
   });
 });

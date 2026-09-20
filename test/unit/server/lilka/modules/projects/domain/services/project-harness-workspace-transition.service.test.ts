@@ -26,7 +26,7 @@ async function gitWorkspace(): Promise<string> {
 }
 
 async function writeHarness(root: string, originId: string): Promise<string> {
-  const harnessRoot = join(root, '.lilka');
+  const harnessRoot = join(root, '.agents');
   await mkdir(harnessRoot, { recursive: true });
   await writeFile(
     join(harnessRoot, 'manifest.yaml'),
@@ -117,6 +117,7 @@ describe('inspectProjectHarnessWorkspaceTransition', () => {
 
     expect(updated.localFolderPath).toBe(await realpath(next));
     expect(updated.orphanedHarnessPath).toBe(await realpath(previousHarness));
-    expect(updated.harnessAdoptionStatus).toBe('declined');
+    expect(updated.harnessAdoptionStatus).toBe('not_checked');
+    expect(updated.harnessSharingEnabled).toBe(false);
   });
 });

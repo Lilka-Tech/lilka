@@ -3,12 +3,8 @@ import { beforeEach, describe, expect, it, mock } from 'bun:test';
 // computer_click/move/drag/type/key genuinely control the real mouse/keyboard via
 // @jitsi/robotjs. None of that should run for real inside an automated test (it
 // would move the developer's mouse and type into whatever window has focus), so
-// robotjs is mocked here. Note: Bun's mock.module does not intercept node:
-// builtins (like node:child_process) when they're required from a *different*
-// file than the one that registered the mock, so computer_open_app/list_windows/
-// get_accessibility_tree (all read-only or targeting the always-running Finder)
-// are exercised for real below instead, alongside computer_screenshot in
-// computer-use.tools.screenshot.test.ts.
+// robotjs is mocked here. Shell-backed tools (open -a, osascript) are stubbed
+// via execAsync so the suite stays hermetic on every host OS (CI runs on Linux).
 const robotMock = {
   moveMouse: mock((_x: number, _y: number) => {}),
   mouseClick: mock((_button?: string) => {}),
@@ -39,8 +35,17 @@ const newProvider = () => new ComputerUseToolsProvider(globalFactory());
 // For mouse/keyboard tests (no appName): the anonymous deny-list check resolves
 // the frontmost app via osascript. Stub only that lookup so these tests are
 // hermetic and never blocked by whatever app is frontmost on the test host.
-// (Kept separate from newProvider so the shell-backed open_app/list_windows
-// tests still exercise the real execAsync.)
+const AX_FIELD = '\u001f';
+const SAMPLE_AX_STDOUT = `LILKA_AX_V2\n0${AX_FIELD}AXWindow${AX_FIELD}Main${AX_FIELD}${AX_FIELD}0${AX_FIELD}0${AX_FIELD}100${AX_FIELD}100\n`;
+
+const newShellProvider = (execAsync: (...args: unknown[]) => Promise<{ stdout: string; stderr: string }>) => {
+  const provider = newProvider();
+  Object.defineProperty(provider, 'execAsync', { value: execAsync });
+  return provider;
+};
+const newAccessibilityProvider = (execAsync: (...args: unknown[]) => Promise<{ stdout: string; stderr: string }>) =>
+  new ComputerUseToolsProvider(new ComputerUseServiceFactory('macos', { loadNative: () => null, execAsync }));
+// (Kept separate from newProvider so mouse tests stub only resolveFrontmostApp.)
 const newMouseProvider = () => {
   const provider = new ComputerUseToolsProvider(globalFactory());
   Object.defineProperty(provider, 'resolveFrontmostApp', { value: async () => 'TextEdit' });
@@ -114,66 +119,91 @@ describe('ComputerUseToolsProvider — mouse/keyboard (mocked robotjs)', () => {
   });
 });
 
-describe('ComputerUseToolsProvider — shell-backed tools (real, safe targets only)', () => {
-  it('computer_open_app opens/activates Finder (always running, so this is a safe no-op)', async () => {
-    const tools = newProvider().build();
-    await tools.computer_request_app_permission.execute!({ appName: 'Finder', grant: 'session' }, undefined);
-    const result = await tools.computer_open_app.execute!({ name: 'Finder' }, undefined);
+describe('ComputerUseToolsProvider — shell-backed tools', () => {
+  it('computer_open_app runs open -a for the requested app on macOS', async () => {
+    const execAsync = mock(async (command: string) => {
+      expect(command).toBe('open -a "Calculator"');
+      return { stdout: '', stderr: '' };
+    });
+    const tools = newShellProvider(execAsync).build();
+    await tools.computer_request_app_permission.execute!({ appName: 'Calculator', grant: 'session' }, undefined);
+    const result = await tools.computer_open_app.execute!({ name: 'Calculator' }, undefined);
 
-    expect(result).toEqual({ action: 'open_app', app: 'Finder' });
-  }, 15_000);
+    expect(result).toEqual({ action: 'open_app', app: 'Calculator' });
+    expect(execAsync).toHaveBeenCalledTimes(1);
+  });
 
-  it('computer_open_app surfaces a real error for a non-existent app', async () => {
-    const tools = newProvider().build();
+  it('computer_open_app surfaces exec errors for a non-existent app', async () => {
+    const execAsync = mock(async () => {
+      throw new Error('Unable to find application named "Definitely Not A Real App 12345"');
+    });
+    const tools = newShellProvider(execAsync).build();
     await tools.computer_request_app_permission.execute!({ appName: 'Definitely Not A Real App 12345', grant: 'session' }, undefined);
-    await expect(tools.computer_open_app.execute!({ name: 'Definitely Not A Real App 12345' }, undefined)).rejects.toThrow();
-  }, 15_000);
+    await expect(tools.computer_open_app.execute!({ name: 'Definitely Not A Real App 12345' }, undefined)).rejects.toThrow('Definitely Not A Real App 12345');
+    expect(execAsync).toHaveBeenCalledTimes(1);
+  });
 
-  it('computer_list_windows runs a real AppleScript via osascript and returns raw output', async () => {
-    const tools = newProvider().build();
+  it('computer_list_windows runs AppleScript via osascript and returns raw output', async () => {
+    const execAsync = mock(async (command: string) => {
+      expect(command).toStartWith('osascript');
+      expect(command).toContain('System Events');
+      return { stdout: 'appName:SampleApp, windows:{Window 1}', stderr: '' };
+    });
+    const tools = newShellProvider(execAsync).build();
     const result = (await tools.computer_list_windows.execute!({}, undefined)) as { action: string; raw: string };
 
-    expect(result.action).toBe('list_windows');
-    expect(typeof result.raw).toBe('string');
-  }, 15_000);
+    expect(result).toEqual({ action: 'list_windows', raw: 'appName:SampleApp, windows:{Window 1}' });
+    expect(execAsync).toHaveBeenCalledTimes(1);
+  });
 
-  it('computer_get_accessibility_tree returns a real tree for the frontmost app without throwing', async () => {
-    const tools = newProvider().build();
+  it('computer_get_accessibility_tree returns a tree for the frontmost app without throwing', async () => {
+    const execAsync = mock(async (command: string) => {
+      expect(command).toStartWith('osascript');
+      expect(command).toContain('frontmost is true');
+      return { stdout: SAMPLE_AX_STDOUT, stderr: '' };
+    });
+    const tools = newAccessibilityProvider(execAsync).build();
     const result = (await tools.computer_get_accessibility_tree.execute!({ maxDepth: 1 }, undefined)) as {
       action: string;
       app: string;
-      tree?: string;
+      tree?: unknown;
       error?: string;
     };
 
     expect(result.action).toBe('get_accessibility_tree');
     expect(result.app).toBe('frontmost');
-    // Depending on Accessibility permissions in the environment this either
-    // succeeds with a real tree, or fails gracefully with a structured error —
-    // either way it must never throw (verified by not needing a try/catch here).
-    expect(result.tree !== undefined || result.error !== undefined).toBe(true);
-  }, 15_000);
+    expect(result.tree).toBeDefined();
+    expect(result.error).toBeUndefined();
+    expect(execAsync).toHaveBeenCalledTimes(1);
+  });
 
   it('computer_get_accessibility_tree targets a named app when provided', async () => {
-    const tools = newProvider().build();
-    const result = (await tools.computer_get_accessibility_tree.execute!({ appName: 'Finder', maxDepth: 1 }, undefined)) as {
+    const execAsync = mock(async (command: string) => {
+      expect(command).toContain('application process "Calculator"');
+      return { stdout: SAMPLE_AX_STDOUT, stderr: '' };
+    });
+    const tools = newAccessibilityProvider(execAsync).build();
+    const result = (await tools.computer_get_accessibility_tree.execute!({ appName: 'Calculator', maxDepth: 1 }, undefined)) as {
       action: string;
       app: string;
+      tree?: unknown;
     };
 
     expect(result.action).toBe('get_accessibility_tree');
-    expect(result.app).toBe('Finder');
-  }, 15_000);
+    expect(result.app).toBe('Calculator');
+    expect(result.tree).toBeDefined();
+    expect(execAsync).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('computer_list_windows transient process enumeration', () => {
   it('retries a stale System Events process index once', async () => {
     const provider = new ComputerUseToolsProvider();
-    const execute = mock(async () => ({ stdout: 'appName:Finder, windows:{}' }));
+    const execute = mock(async () => ({ stdout: 'appName:SampleApp, windows:{}' }));
     execute.mockRejectedValueOnce(new Error('System Events: invalid index (-1719)'));
     Object.defineProperty(provider, 'execAsync', { value: execute });
     const result = await provider.build().computer_list_windows.execute!({}, undefined);
-    expect(result).toEqual({ action: 'list_windows', raw: 'appName:Finder, windows:{}' });
+    expect(result).toEqual({ action: 'list_windows', raw: 'appName:SampleApp, windows:{}' });
     expect(execute).toHaveBeenCalledTimes(2);
   });
   it('surfaces a persistent stale-index failure after one retry', async () => {

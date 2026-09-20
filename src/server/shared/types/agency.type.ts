@@ -23,5 +23,6 @@ export type SharedAgency = {
   parentAgencyId?: string | null;
   entryStepId?: string | null;
   triggerFolder?: string | null;
+  cloudEnabled?: boolean;
   steps?: SharedAgencyStep[];
 };

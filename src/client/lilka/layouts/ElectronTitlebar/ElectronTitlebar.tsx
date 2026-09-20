@@ -1,178 +1,231 @@
-import type { CSSProperties } from 'react';
-import { useCallback, useEffect, useMemo } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { type AppMode, useAppMode } from '@/client/lilka/contexts/AppModeContext';
-import { CONSOLE_CATEGORIES, type ConsoleCategoryId, consolePath } from '@/client/lilka/features/console/console-navigation';
+import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
+import { RecordingsDropdown } from '@/client/lilka/features/projects/components/ActiveRecordingsMenu';
 import { ProjectSwitcherDropdown } from '@/client/lilka/features/projects/components/ProjectSwitcherDropdown';
-import { projectWorkspacePath, resolveProjectsNavTarget, writeProjectLastTab } from '@/client/lilka/features/projects/projectWorkspaceStorage';
-import type { ProjectWorkspaceTab } from '@/client/lilka/features/projects/types';
-import {
-  type AccountTabId,
-  accountTabForSection,
-  DEFAULT_PERSONAL_SETTINGS_SECTION,
-  DEFAULT_SETTINGS_TAB_SECTION,
-  isPersonalSettingsSection,
-  personalSettingsPath,
-} from '@/client/lilka/features/settings/settings-navigation';
-import { appModeFromPathSegment, appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
-import { ElectronProfileMenu } from '@/client/lilka/layouts/ElectronTitlebar/ElectronProfileMenu';
-import { normalizeProjectWorkspaceTab } from '@/client/lilka/lib/routes';
+import { HarnessCategorySwitcher } from '@/client/lilka/features/projects/harness/HarnessCategorySwitcher';
+import { useProjectWorktreeSelection } from '@/client/lilka/features/projects/hooks/useProjectWorktreeSelection';
+import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { WorkspaceChangesBar } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
+import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
+import { t as uiText } from '@/client/lilka/i18n';
+import { isWorkSidebarRail } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
+import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 
 import { trpc } from '@/client/lilka/service';
 
+type LeftPanelKind = 'none' | 'work' | 'harness-sections' | 'harness-workshop';
+
 interface ElectronTitlebarProps {
-  activeMode: AppMode;
-  onNavigate: (mode: AppMode) => void;
   projectTitle?: string | null;
   projectId?: string | null;
-  activeTab: ProjectWorkspaceTab;
-  activeConsoleCategory: ConsoleCategoryId;
-  activeAccountTab: AccountTabId;
+  leftPanel?: LeftPanelKind;
+  /** Whether the current work view is the archived list (for the archived pin). */
+  workArchived?: boolean;
+  /** Toggle the archived work view. */
+  onToggleArchived?: () => void;
+  /** Left work sidebar is in minified rail mode — archived pin is unavailable. */
+  workLeftSidebarRail?: boolean;
+  /** Branch/workspace selector rendered next to the Home action (always visible). */
+  branchSelector?: ReactNode;
 }
-
-const PROJECT_TABS: Array<{ id: ProjectWorkspaceTab; label: string; icon: IconName }> = [
-  { id: 'work', label: 'Work', icon: 'Chat' },
-  { id: 'harness', label: 'Harness', icon: 'FolderOpen' },
-];
-
-const ACCOUNT_TABS: Array<{ id: AccountTabId; label: string; icon: IconName; to: string }> = [
-  { id: 'perfil', label: 'Perfil', icon: 'User', to: personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION) },
-  { id: 'configuracoes', label: 'Configurações', icon: 'Settings', to: personalSettingsPath(DEFAULT_SETTINGS_TAB_SECTION) },
-];
-
-const tabStyle: CSSProperties = {
-  height: 28,
-  padding: '0 10px',
-  borderRadius: 6,
-  border: '1px solid transparent',
-  background: 'transparent',
-  color: 'var(--lk-fg-3)',
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: 'pointer',
-  textDecoration: 'none',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 6,
-};
-
-const activeTabStyle: CSSProperties = {
-  background: 'var(--lk-accent-soft)',
-  color: 'var(--lk-accent)',
-  border: '1px solid color-mix(in oklab, var(--lk-accent) 42%, transparent)',
-};
 
 function projectIdFromPath(pathname: string): string | null {
   const parts = pathname.split('/').filter(Boolean);
   return parts[0] === 'projects' && parts[1] ? parts[1] : null;
 }
 
-function activeTabFromPath(pathname: string): ProjectWorkspaceTab {
-  const segment = pathname.split('/').filter(Boolean)[2];
-  return normalizeProjectWorkspaceTab(segment);
-}
-
-function activeConsoleCategoryFromPath(pathname: string): ConsoleCategoryId {
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts[0] !== 'console') return CONSOLE_CATEGORIES[0].id;
-  const match = CONSOLE_CATEGORIES.find((category) => category.id === parts[1]);
-  return match?.id ?? CONSOLE_CATEGORIES[0].id;
-}
-
-function activeAccountTabFromPath(pathname: string): AccountTabId {
-  const section = pathname.split('/').filter(Boolean)[1];
-  if (isPersonalSettingsSection(section)) return accountTabForSection(section);
-  return 'perfil';
+/**
+ * Zed-style docked toggle that lives in the fixed titlebar. It only becomes
+ * visible (via CSS data-attrs) when the matching workspace panel is collapsed,
+ * tucked against the titlebar on the correct side.
+ */
+function TitlebarDockToggle({
+  side,
+  label,
+  icon,
+  onClick,
+}: {
+  side: 'left' | 'right';
+  label: string;
+  icon: 'PanelLeftOpen' | 'PanelLeftClose' | 'PanelRightOpen' | 'PanelRightClose';
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip label={label}>
+      <button
+        type="button"
+        className={`lk-titlebar-dock-toggle lk-titlebar-dock-toggle--${side}`}
+        aria-label={label}
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onClick}
+      >
+        <Icon name={icon} size="sm" style={{ width: 15, height: 15 }} />
+      </button>
+    </Tooltip>
+  );
 }
 
 export function ElectronTitlebar({
-  activeMode,
-  onNavigate,
   projectTitle,
   projectId,
-  activeTab,
-  activeConsoleCategory,
-  activeAccountTab,
+  leftPanel = 'none',
+  workArchived = false,
+  onToggleArchived,
+  workLeftSidebarRail = false,
+  branchSelector,
 }: ElectronTitlebarProps) {
-  const hasProject = Boolean(projectId);
-  const isConsole = activeMode === 'console';
-  const isSettings = activeMode === 'settings';
+  const { workLeftSidebarHidden, toggleWorkLeftSidebarHidden, codeSidebarHidden, toggleCodeSidebarHidden } = useWorkspaceChrome();
+  const inProjectWorkspace = Boolean(projectId);
+
+  // Left toggle: fixed at the left extreme of the titlebar. Only the Work surface
+  // exposes a collapsible left sidebar; the Harness has no titlebar toggle.
+  const leftDock = (() => {
+    if (!inProjectWorkspace) return null;
+    if (leftPanel === 'work') {
+      return {
+        hidden: workLeftSidebarHidden,
+        label: workLeftSidebarHidden ? uiText('components.show.conversation.list.ef815c') : uiText('layouts.hide.conversation.list.a8ffe4'),
+        onClick: toggleWorkLeftSidebarHidden,
+      };
+    }
+    return null;
+  })();
+
+  // Right toggle: fixed at the right extreme, always present on the work surface
+  // (the changes/files side panel). Toggles open/close.
+  const rightDock = inProjectWorkspace && leftPanel === 'work';
+
+  // Harness surfaces host the category switcher (resources / workshop / settings)
+  // in the titlebar center, replacing the former vertical category column.
+  const isHarness = leftPanel === 'harness-sections' || leftPanel === 'harness-workshop';
 
   return (
-    <div className="lk-electron-titlebar">
-      <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label="Projeto">
+    <div className="lk-electron-titlebar" data-left-panel={leftPanel}>
+      {leftDock ? (
+        <TitlebarDockToggle side="left" label={leftDock.label} icon={leftDock.hidden ? 'PanelLeftOpen' : 'PanelLeftClose'} onClick={leftDock.onClick} />
+      ) : null}
+
+      {isHarness && projectId ? (
+        <div className="lk-electron-titlebar__center">
+          <HarnessCategorySwitcher projectId={projectId} />
+        </div>
+      ) : null}
+
+      {/* Archived pin: small icon docked left, just inside the open sidebar. */}
+      {leftPanel === 'work' && !workLeftSidebarHidden && onToggleArchived ? (
+        <Tooltip
+          label={
+            workLeftSidebarRail
+              ? uiText('components.expand.sidebar.9d8b65')
+              : workArchived
+                ? uiText('components.conversations.86d0e6')
+                : uiText('components.archived.40f199')
+          }
+        >
+          <button
+            type="button"
+            className="lk-work-archived-pin"
+            aria-label={uiText('components.archived.40f199')}
+            aria-pressed={workArchived}
+            disabled={workLeftSidebarRail}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={workLeftSidebarRail ? undefined : onToggleArchived}
+          >
+            <Icon name="Archive" size="sm" style={{ width: 15, height: 15 }} />
+          </button>
+        </Tooltip>
+      ) : null}
+
+      <nav className="lk-electron-titlebar__nav lk-electron-titlebar__nav--primary" aria-label={uiText('console.project.a29580')}>
         <ProjectSwitcherDropdown currentProjectId={projectId} currentProjectName={projectTitle} />
       </nav>
 
-      {hasProject && projectId ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Superfícies do projeto">
-          {PROJECT_TABS.map((tab) => (
-            <NavLink
-              key={tab.id}
-              to={projectWorkspacePath(projectId, tab.id)}
-              title={tab.id === 'work' ? 'Work — conversar, executar e acompanhar' : 'Harness — gerenciar recursos e configurar o projeto'}
-              style={() => ({ ...tabStyle, ...(activeTab === tab.id ? activeTabStyle : {}) })}
-              onClick={() => writeProjectLastTab(projectId, tab.id)}
-              aria-current={activeTab === tab.id ? 'page' : undefined}
-            >
-              <Icon name={tab.icon} size="sm" />
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
-      ) : isConsole ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Categorias do Console">
-          {CONSOLE_CATEGORIES.map((category) => (
-            <NavLink
-              key={category.id}
-              to={consolePath(category.id)}
-              title={category.label}
-              style={() => ({ ...tabStyle, ...(activeConsoleCategory === category.id ? activeTabStyle : {}) })}
-              aria-current={activeConsoleCategory === category.id ? 'page' : undefined}
-            >
-              <Icon name={category.icon} size="sm" />
-              {category.label}
-            </NavLink>
-          ))}
-        </nav>
-      ) : isSettings ? (
-        <nav className="lk-electron-titlebar__center" aria-label="Seções da conta">
-          {ACCOUNT_TABS.map((tab) => (
-            <NavLink
-              key={tab.id}
-              to={tab.to}
-              title={tab.label}
-              style={() => ({ ...tabStyle, ...(activeAccountTab === tab.id ? activeTabStyle : {}) })}
-              aria-current={activeAccountTab === tab.id ? 'page' : undefined}
-            >
-              <Icon name={tab.icon} size="sm" />
-              {tab.label}
-            </NavLink>
-          ))}
-        </nav>
-      ) : null}
-
-      <nav className="lk-electron-titlebar__actions" aria-label="Conta">
-        <ElectronProfileMenu onNavigate={onNavigate} />
+      <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
+        {branchSelector}
+        <RecordingsDropdown />
+        <Tooltip label={uiText('components.projects.2ae76d')}>
+          <NavLink
+            to="/projects"
+            className="lk-electron-titlebar__item"
+            aria-label={uiText('components.projects.2ae76d')}
+            onMouseDown={(event) => event.preventDefault()}
+          >
+            <Icon name="Home" size="sm" style={{ width: 15, height: 15 }} />
+          </NavLink>
+        </Tooltip>
       </nav>
+
+      {rightDock ? (
+        <TitlebarDockToggle
+          side="right"
+          label={codeSidebarHidden ? uiText('layouts.show.files.and.terminals.d6c239') : uiText('layouts.hide.side.panel.3eb496')}
+          icon={codeSidebarHidden ? 'PanelRightOpen' : 'PanelRightClose'}
+          onClick={toggleCodeSidebarHidden}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Branch/workspace selector rendered in the titlebar next to Home. Uses the
+ * shared worktree hook (same tRPC cache as the review panel). The active branch
+ * reflects the server-stored project workspace selection. Renders nothing when
+ * the project has no git worktrees.
+ */
+function TitlebarBranchSelector({ projectId }: { projectId: string }) {
+  const worktree = useProjectWorktreeSelection(projectId);
+  const activeRepository = worktree.resolveActiveRepository();
+  const activeMember = worktree.resolveActiveMember();
+  if (!activeRepository) return null;
+  const activateByPath = (repositoryPath: string, worktreePath: string) => {
+    const repository = worktree.repositories.find((item) => item.repositoryPath === repositoryPath);
+    const descriptor = repository?.worktrees.find((item) => item.worktreePath === worktreePath);
+    if (descriptor) worktree.onActivateWorkspace(descriptor);
+  };
+  return (
+    <div className="lk-titlebar-branch-selector">
+      <WorkspaceChangesBar
+        repositories={worktree.repositories}
+        activeRepository={activeRepository}
+        activeMember={activeMember}
+        showRepositoryPicker={worktree.hasMultipleRepositories}
+        actionsDisabled={worktree.actionsDisabled}
+        onSelectRepository={worktree.onSelectRepository}
+        onSelectWorktree={activateByPath}
+        onActivateWorkspace={(descriptor) => worktree.onActivateWorkspace(descriptor)}
+        onCreateWorktree={(repositoryPath, branch) => worktree.onCreateWorktree(repositoryPath, branch)}
+        onDeleteWorktree={(descriptor) => worktree.onDeleteWorktree(descriptor)}
+      />
     </div>
   );
 }
 
 export function ElectronTitlebarContainer() {
   const { mode, setMode } = useAppMode();
+  const { sidebarWidths, workLeftSidebarHidden } = useWorkspaceChrome();
   const location = useLocation();
   const navigate = useNavigate();
-  const routeMode = appModeFromPathSegment(location.pathname.split('/').filter(Boolean)[0]);
-  const activeMode = routeMode ?? mode;
   const activeProjectId = useMemo(() => projectIdFromPath(location.pathname), [location.pathname]);
-  const activeTab = useMemo(() => activeTabFromPath(location.pathname), [location.pathname]);
-  const activeConsoleCategory = useMemo(() => activeConsoleCategoryFromPath(location.pathname), [location.pathname]);
-  const activeAccountTab = useMemo(() => activeAccountTabFromPath(location.pathname), [location.pathname]);
   const projectQuery = trpc.projectRouter.queryProjectById.useQuery({ id: activeProjectId ?? '' }, { enabled: Boolean(activeProjectId), staleTime: 30_000 });
+
+  // Which left-side panel the current surface exposes, so the titlebar can dock
+  // the matching collapse toggle and center the project dropdown correctly.
+  const leftPanel = useMemo<'none' | 'work' | 'harness-sections' | 'harness-workshop'>(() => {
+    if (!activeProjectId) return 'none';
+    const { activeTab, harnessSubview } = projectWorkspaceContextFromPath(location.pathname, location.search);
+    if (activeTab === 'work') return 'work';
+    if (activeTab === 'harness' && harnessHasLeftSidebar(harnessSubview)) {
+      return harnessSubview === 'workshop' ? 'harness-workshop' : 'harness-sections';
+    }
+    return 'none';
+  }, [activeProjectId, location.pathname, location.search]);
 
   const goTo = useCallback(
     (next: AppMode) => {
@@ -182,6 +235,34 @@ export function ElectronTitlebarContainer() {
     },
     [location.pathname, navigate, setMode],
   );
+
+  // Archived work view state + toggle for the titlebar pin (work surface only).
+  const workArchived = useMemo(() => {
+    if (leftPanel !== 'work') return false;
+    const { workView } = projectWorkspaceContextFromPath(location.pathname, location.search);
+    return workView === 'archived';
+  }, [leftPanel, location.pathname, location.search]);
+
+  const workLeftSidebarRail = useMemo(() => {
+    if (workLeftSidebarHidden) return false;
+    const width = sidebarWidths[mode] ?? 288;
+    return isWorkSidebarRail(width);
+  }, [mode, sidebarWidths, workLeftSidebarHidden]);
+
+  const onToggleArchived = useCallback(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('view') === 'archived') {
+      params.delete('view');
+      params.delete('archive');
+    } else {
+      params.set('view', 'archived');
+      params.delete('conversation');
+      params.delete('agency');
+      params.delete('task');
+    }
+    const query = params.toString();
+    navigate(`${location.pathname}${query ? `?${query}` : ''}`);
+  }, [location.pathname, location.search, navigate]);
 
   useEffect(() => {
     const handler = (event: globalThis.KeyboardEvent): void => {
@@ -201,13 +282,13 @@ export function ElectronTitlebarContainer() {
 
   return (
     <ElectronTitlebar
-      activeMode={activeMode}
-      onNavigate={goTo}
       projectTitle={projectQuery.data?.name ?? null}
       projectId={activeProjectId}
-      activeTab={activeTab}
-      activeConsoleCategory={activeConsoleCategory}
-      activeAccountTab={activeAccountTab}
+      leftPanel={leftPanel}
+      workArchived={workArchived}
+      onToggleArchived={onToggleArchived}
+      workLeftSidebarRail={workLeftSidebarRail}
+      branchSelector={activeProjectId && leftPanel === 'work' ? <TitlebarBranchSelector projectId={activeProjectId} /> : null}
     />
   );
 }

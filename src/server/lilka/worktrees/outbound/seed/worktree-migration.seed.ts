@@ -1,6 +1,6 @@
 import type { Dir } from 'node:fs';
 import { access, opendir, rm } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -151,8 +151,14 @@ export class WorktreeMigrationSeed implements OnModuleInit {
     if (block && /^locked(?:\s|$)/m.test(block)) return { path, repositoryPath, state: 'in-use' };
     const status = await ExecHelper.execFile('git', ['status', '--porcelain=v2', '--untracked-files=all'], { cwd: path, timeout: 10_000 }).catch(() => null);
     if (!status || status.exitCode !== 0) return { path, repositoryPath, state: 'unavailable' };
-    if (/^u /m.test(status.stdout)) return { path, repositoryPath, state: 'conflicted' };
-    return { path, repositoryPath, state: status.stdout.trim() ? 'dirty' : 'clean' };
+    // The tig runtime seeded scaffold files (`.tig-*`, `1rbun`, `1rtouch`) into
+    // every managed worktree. Those artifacts make the worktree read as "dirty"
+    // and would block the cleanup forever, even though they carry no user work.
+    // Ignore them — but ONLY for worktrees living under the legacy tig root, so a
+    // real project that happens to sit in the inventory is never silently wiped.
+    const relevant = isUnderLegacyTigRoot(path) ? stripTigArtifactLines(status.stdout) : status.stdout;
+    if (/^u /m.test(relevant)) return { path, repositoryPath, state: 'conflicted' };
+    return { path, repositoryPath, state: relevant.trim() ? 'dirty' : 'clean' };
   }
 
   private async contractLegacySchema(): Promise<void> {
@@ -212,4 +218,48 @@ async function findGitWorktrees(root: string): Promise<string[]> {
 
 export function legacyTigRoot(): string {
   return resolve(process.env.LILKA_LEGACY_TIG_ROOT || join(resolveLilkaDataDirectory(), 'tig'));
+}
+
+/** True when `path` lives inside the legacy tig data root (so its scaffold is disposable). */
+export function isUnderLegacyTigRoot(path: string): boolean {
+  const root = legacyTigRoot();
+  const target = resolve(path);
+  return target === root || target.startsWith(`${root}${sep}`);
+}
+
+/**
+ * Filenames the tig runtime scaffolded into managed worktrees. They are pure
+ * bookkeeping (env captures, smoke markers, git-output dumps) and never contain
+ * user work, so their presence must not keep a legacy worktree "dirty".
+ */
+function isTigArtifactPath(relativePath: string): boolean {
+  const name = relativePath.split('/').pop() ?? relativePath;
+  return name.startsWith('.tig-') || name === '1rbun' || name === '1rtouch';
+}
+
+/**
+ * Drops porcelain=v2 entries that refer only to tig scaffold artifacts, so the
+ * remaining text is empty when a worktree holds nothing but that scaffold.
+ * Non-artifact changes (real files, conflicts) are preserved verbatim.
+ */
+export function stripTigArtifactLines(porcelainV2: string): string {
+  const kept = porcelainV2.split('\n').filter((line) => {
+    if (!line) return false;
+    const marker = line[0];
+    // `1 ` ordinary, `2 ` renamed/copied, `? ` untracked, `! ` ignored, `u ` unmerged.
+    if (marker === '1' || marker === '?' || marker === '!') {
+      // Path is the final whitespace-delimited field on these lines.
+      const filePath = line.slice(line.lastIndexOf(' ') + 1);
+      return !isTigArtifactPath(filePath);
+    }
+    if (marker === '2') {
+      // Renamed/copied: "2 <XY> ... <path>\t<origPath>"; the new path precedes the tab.
+      const head = line.split('\t')[0] ?? line;
+      const filePath = head.slice(head.lastIndexOf(' ') + 1);
+      return !isTigArtifactPath(filePath);
+    }
+    // Unmerged (`u`) or anything unexpected: keep it — never hide a real conflict.
+    return true;
+  });
+  return kept.join('\n');
 }

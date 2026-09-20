@@ -4,10 +4,14 @@ import {
   AppendHarnessEventInputSchema,
   AppendHarnessEventResponseSchema,
   DecideHarnessTrustInputSchema,
+  EnsureHarnessSharingResponseSchema,
+  ExecutePortableMigrationInputSchema,
   HarnessStatusResponseSchema,
   InitializeHarnessInputSchema,
   InitializeHarnessResponseSchema,
   MigrateHarnessInputSchema,
+  PortableMigrationPreviewSchema,
+  PreviewPortableMigrationInputSchema,
   QueryProjectByIdInput,
   ReconcileHarnessInputSchema,
   SetHarnessRepositoryInputSchema,
@@ -36,6 +40,16 @@ export class HarnessRouter {
     return this.harness.migrate(input.projectId, input.snapshot);
   }
 
+  @Query({ input: PreviewPortableMigrationInputSchema, output: PortableMigrationPreviewSchema })
+  previewPortableMigration(@Input() input: { projectId: string }) {
+    return this.harness.previewPortableMigration(input.projectId);
+  }
+
+  @Mutation({ input: ExecutePortableMigrationInputSchema, output: InitializeHarnessResponseSchema })
+  executePortableMigration(@Input() input: { projectId: string }) {
+    return this.harness.executePortableMigration(input.projectId);
+  }
+
   @Mutation({ input: SetHarnessRepositoryInputSchema, output: SetHarnessRepositoryResponseSchema })
   setHarnessRepository(@Input() input: { projectId: string; repositoryPath: string | null; cloneUrl?: string }) {
     return this.harness.setHarnessRepository(input);
@@ -46,14 +60,19 @@ export class HarnessRouter {
     return this.harness.setSharing(input);
   }
 
+  @Mutation({ input: InitializeHarnessInputSchema, output: EnsureHarnessSharingResponseSchema })
+  ensureSharingFromDisk(@Input() input: { projectId: string }) {
+    return this.harness.ensureSharingFromDisk(input.projectId);
+  }
+
   @Mutation({ input: AppendHarnessEventInputSchema, output: AppendHarnessEventResponseSchema })
   appendEvent(@Input() input: { projectId: string; event: Omit<HarnessEventV1, 'projectRef'> }) {
     return this.harness.append(input.projectId, input.event);
   }
 
   @Mutation({ input: ReconcileHarnessInputSchema, output: HarnessReconciliationResultSchema })
-  reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string> }) {
-    return this.harness.reconcile(input.projectId, input.acpBindings);
+  reconcile(@Input() input: { projectId: string; acpBindings?: Record<string, string>; decisionBindings?: Record<string, string> }) {
+    return this.harness.reconcile(input.projectId, input.acpBindings, input.decisionBindings);
   }
 
   @Mutation({ input: DecideHarnessTrustInputSchema, output: HarnessStatusResponseSchema })

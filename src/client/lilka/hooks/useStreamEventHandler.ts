@@ -95,12 +95,56 @@ export function useStreamEventHandler(options: UseStreamEventHandlerOptions) {
             role: event.role || 'Subagent',
             text: '',
             status: 'running',
+            toolCalls: [],
+            dialogue: [],
           });
           break;
         case 'subagent-text-delta':
           {
             const existing = s.subagentsMap.get(event.subagentId);
             if (existing) existing.text += event.text || '';
+          }
+          break;
+        case 'subagent-tool-call':
+          {
+            const existing = s.subagentsMap.get(event.subagentId);
+            if (existing) {
+              // ask_parent is surfaced separately via subagent-question/answer;
+              // avoid double-rendering it as a plain tool call here.
+              if (event.toolName !== 'ask_parent') {
+                existing.toolCalls = existing.toolCalls ?? [];
+                existing.toolCalls.push({ toolName: event.toolName, args: event.args, status: 'done' });
+              }
+            }
+          }
+          break;
+        case 'subagent-question':
+          {
+            const existing = s.subagentsMap.get(event.subagentId);
+            if (existing) {
+              existing.dialogue = existing.dialogue ?? [];
+              existing.dialogue.push({
+                questionId: event.questionId,
+                question: event.question,
+                context: event.context,
+                status: 'pending',
+              });
+            }
+          }
+          break;
+        case 'subagent-answer':
+          {
+            const existing = s.subagentsMap.get(event.subagentId);
+            if (existing) {
+              existing.dialogue = existing.dialogue ?? [];
+              const entry = existing.dialogue.find((d) => d.questionId === event.questionId);
+              if (entry) {
+                entry.answer = event.answer;
+                entry.status = 'answered';
+              } else {
+                existing.dialogue.push({ questionId: event.questionId, question: '', answer: event.answer, status: 'answered' });
+              }
+            }
           }
           break;
         case 'subagent-done':

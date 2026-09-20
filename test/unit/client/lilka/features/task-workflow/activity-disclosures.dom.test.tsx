@@ -37,7 +37,7 @@ it('keeps interruptions visible and remembers activity expansion across new even
     expect(rows()[0].open).toBe(false);
     expect(rows()[1].open).toBe(true);
     expect(container.textContent).toContain('BACKEND_INTERRUPTED');
-    await click('Expandir tudo');
+    await click('Expand all');
     expect(rows().every((e) => e.open)).toBe(true);
     events = [...events, { id: 'next', sequence: 3, type: 'system.info', occurredAt: new Date(), payload: {} }];
     await render();
@@ -47,7 +47,7 @@ it('keeps interruptions visible and remembers activity expansion across new even
     root = createRoot(container);
     await render();
     expect(rows()[0].open).toBe(true);
-    await click('Recolher tudo');
+    await click('Collapse all');
     expect(rows().every((e) => !e.open)).toBe(true);
     expect(container.textContent).toContain('BACKEND_INTERRUPTED');
   } finally {

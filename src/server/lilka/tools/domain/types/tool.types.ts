@@ -1,9 +1,11 @@
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
+
 export type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 
 import { z } from 'zod';
 import { HttpMethod } from '@/server/shared/enums/system/http-method.enum';
 
-export type ToolParametersSchema = Record<string, unknown>;
+export type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 
 export type ToolDbSource = 'internal' | 'instruction';
 
@@ -19,7 +21,7 @@ export type ToolDefinition = {
   group: string;
   parametersSchema: ToolParametersSchema;
   // biome-ignore lint/suspicious/noExplicitAny: Runtime-validated via JSONSchema
-  execute?: (args: any, abortSignal?: AbortSignal) => Promise<unknown>;
+  execute?: (args: any, abortSignal?: AbortSignal, scope?: { projectId?: string | null; agentId?: string | null }) => Promise<unknown>;
   /** When false, ToolMetadataSyncSeed skips persisting this tool. Default: true. */
   persist?: boolean;
   /** Postgres `source` column on first create. Default: internal. */

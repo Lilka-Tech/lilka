@@ -3,7 +3,7 @@ export type DiffLine = { type: DiffLineType; content: string; oldLineNumber?: nu
 export type DiffHunk = { oldStart: number; oldCount: number; newStart: number; newCount: number; lines: DiffLine[] };
 export type FileChangeStatus = 'added' | 'modified' | 'deleted' | 'renamed';
 export type FileChangeEntry = {
-  changeArea?: 'staged' | 'unstaged' | 'untracked';
+  changeArea?: 'staged' | 'unstaged' | 'untracked' | 'mixed';
   repositoryId?: string;
   repositoryRelativePath?: string;
   workspaceRelativePath?: string;

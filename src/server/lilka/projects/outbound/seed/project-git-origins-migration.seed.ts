@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
@@ -6,13 +6,13 @@ import { DataSource } from 'typeorm';
 const MIGRATION_ID = '202608250001-project-git-origins';
 
 @Injectable()
-export class ProjectGitOriginsMigrationSeed implements OnApplicationBootstrap {
+export class ProjectGitOriginsMigrationSeed  {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ProjectGitOriginsMigrationSeed.name) private readonly logger: PinoLogger,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.migrate();
   }
 

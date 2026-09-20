@@ -6,10 +6,11 @@ import { AgencyVersionRepository } from '@/server/lilka/agency-versions/applicat
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
 import { AgencyVersionListResponseSchema } from '@/server/lilka/agency-versions/inbound/dtos/agency-version.dto';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
 let db: DataSource;
 beforeAll(async () => {
-  db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [resolve('src/**/*.entity.ts')], synchronize: true }).initialize();
+  db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [LILKA_SQLITE_ENTITIES], synchronize: true }).initialize();
 }, 30000);
 afterAll(async () => {
   if (db?.isInitialized) await db.destroy();

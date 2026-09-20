@@ -11,7 +11,10 @@ node_modules/
 !src/client/lilka/.env.production
 /graphify-out/
 /output/
+/.lilka/
+/.agents/lilka/harness-v4/
 /scratch/
+/temp/
 /test-results/
 /.playwright-cli/
 /.DS_Store
@@ -30,15 +33,29 @@ test/e2e/lilka/agency/.server-url
 docs/
 !docs/
 docs/*
+!docs/sdd/
+!docs/sdd/*.md
+!docs/testing/
+!docs/testing/sharing*.md
+!docs/README.md
+!docs/DEVELOPMENT.md
+!docs/desktop-server/
+!docs/desktop-server/**
+!.agents/
+!.agents/lilka/
+!.agents/lilka/README.md
 !docs/agent-guides/
 docs/agent-guides/*
 !docs/agent-guides/lilka-execution-workflows.md
 graphify-out/
 
 /src/infrastructure/native/harness-fs/target/
+/src/infrastructure/native/test-runner/target/
 
 /test/performance/reports/
 
 # Native plugin fixtures require their dot-directory manifests in clean checkouts.
 !test/fixtures/plugins/**/.claude-plugin/
 !test/fixtures/plugins/**/.claude-plugin/plugin.json
+
+!.lilka

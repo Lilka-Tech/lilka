@@ -22,9 +22,22 @@ export type DirectSkillInstructionBlock = {
   content: string;
 };
 
-export function buildDirectSkillInstructionBlocks(skills: SkillInstructionSource[]): DirectSkillInstructionBlock[] {
+export type DirectSkillInstructionOptions = {
+  /**
+   * When false (default), the `SKILL.md` body is omitted and only the skill name/description are
+   * emitted. When true, the full `SKILL.md` instructions are injected. Gated per agent by
+   * `AgentEntity.injectSkillMarkdown`.
+   */
+  includeSkillMarkdown?: boolean;
+};
+
+export function buildDirectSkillInstructionBlocks(
+  skills: SkillInstructionSource[],
+  options: DirectSkillInstructionOptions = {},
+): DirectSkillInstructionBlock[] {
+  const includeSkillMarkdown = options.includeSkillMarkdown ?? false;
   return skills.map((skill, index) => {
-    const skillMarkdown = selectSkillMarkdown(skill);
+    const skillMarkdown = includeSkillMarkdown ? selectSkillMarkdown(skill) : undefined;
     const content = skillMarkdown?.content;
     const instructionBlock = content?.trim() ? `### SKILL.md\n${content}` : '';
     return {
@@ -34,12 +47,12 @@ export function buildDirectSkillInstructionBlocks(skills: SkillInstructionSource
   });
 }
 
-export function formatDirectSkillInstructions(skills: SkillInstructionSource[]): string {
+export function formatDirectSkillInstructions(skills: SkillInstructionSource[], options: DirectSkillInstructionOptions = {}): string {
   if (!skills.length) return '';
 
   const names = skills.map((skill) => skill.name).join(', ');
 
-  const blocks = buildDirectSkillInstructionBlocks(skills).map((block) => block.content);
+  const blocks = buildDirectSkillInstructionBlocks(skills, options).map((block) => block.content);
 
   return ['Skills disponíveis neste agente:', `As seguintes skills foram dadas diretamente a este agente: ${names}.`, ...blocks].join('\n\n');
 }

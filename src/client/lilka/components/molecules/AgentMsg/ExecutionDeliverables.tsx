@@ -1,4 +1,6 @@
 import { useContext, useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { t as uiText } from '@/client/lilka/i18n';
 import { executionDeliverables, recordedFileInsideProject } from '@/client/lilka/utils/execution-deliverables';
 import { redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import type { AgentMsgPart } from './AgentMsg.helpers';
@@ -49,10 +51,10 @@ export function ExecutionDeliverables({
   };
   return (
     <section
-      aria-label="Entregáveis desta execução"
+      aria-label={uiText('ui.entregaveis.desta.execucao.15d4b4')}
       style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10, display: 'grid', gap: 8, minWidth: 0 }}
     >
-      <strong>Entregáveis desta execução</strong>
+      <strong>{uiText('ui.entregaveis.desta.execucao.532b3a')}</strong>
       <span>
         {pending ? 'Resultado parcial · há pendências.' : 'Execução concluída.'}{' '}
         {files.length > 0 && validations.length === 0
@@ -60,21 +62,30 @@ export function ExecutionDeliverables({
           : 'Os resultados abaixo não atestam, por si só, o objetivo completo.'}
       </span>
       <ul style={{ paddingLeft: 18, margin: 0, display: 'grid', gap: 8 }}>
-        {entries.map((entry, index) => (
-          <li key={`${entry.call.id ?? index}:${index}`} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
+        {entries.map((entry) => (
+          <li key={entry.call.id ?? `${entry.kind}:${entry.label}`} style={{ overflowWrap: 'anywhere', minWidth: 0 }}>
             <span title={protect(entry.label)}>
               {entry.kind === 'pending' ? 'Pendente: ' : entry.kind === 'validation' ? (entry.passed ? 'Validação passou: ' : 'Validação não passou: ') : ''}
               {protect(entry.path ? entry.label.replace(entry.path, entry.path.split('/').filter(Boolean).at(-1) ?? entry.path) : entry.label)}
             </span>
             {entry.kind === 'file' && entry.call.name !== 'file_delete' && entry.path?.startsWith('/') && projectId && (
-              <button type="button" className="lk-btn lk-ghost lk-sm" disabled={loading} onClick={() => void openFile(entry.path!)}>
-                Abrir arquivo
-              </button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={loading}
+                onClick={() => {
+                  const p = entry.path;
+                  if (p) void openFile(p);
+                }}
+              >
+                {uiText('ui.abrir.arquivo.cbdb79')}
+              </Button>
             )}
             <details>
-              <summary>Ver resultado registrado</summary>
+              <summary>{uiText('ui.ver.resultado.registrado.6ef143')}</summary>
               <ToolPayloadInspector
-                label="Registro"
+                label={uiText('ui.registro.9dbdc4')}
                 value={JSON.stringify(
                   redactPresentationValue(
                     {
@@ -95,9 +106,10 @@ export function ExecutionDeliverables({
           </li>
         ))}
       </ul>
-      <button
+      <Button
         type="button"
-        className="lk-btn lk-ghost lk-sm"
+        variant="ghost"
+        size="sm"
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(
@@ -116,18 +128,18 @@ export function ExecutionDeliverables({
           }
         }}
       >
-        Copiar resultado
-      </button>
-      {loading && <span role="status">Abrindo arquivo…</span>}
+        {uiText('ui.copiar.resultado.32d630')}
+      </Button>
+      {loading && <span role="status">{uiText('ui.abrindo.arquivo.fca374')}</span>}
       {feedback && <span role="status">{feedback}</span>}
       {openedFile && (
-        <section aria-label="Arquivo do entregável" style={{ minWidth: 0 }}>
+        <section aria-label={uiText('ui.arquivo.do.entregavel.015bfe')} style={{ minWidth: 0 }}>
           <strong>{protect(openedFile.path)}</strong>
-          <p>Conteúdo atual do arquivo; pode ter mudado depois desta execução.</p>
-          <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setOpenedFile(undefined)}>
-            Fechar arquivo
-          </button>
-          <ToolPayloadInspector label="Arquivo" value={openedFile.content} />
+          <p>{uiText('ui.conteudo.atual.do.arquivo.pode.ter.mudado..a2f043')}</p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setOpenedFile(undefined)}>
+            {uiText('ui.fechar.arquivo.a82927')}
+          </Button>
+          <ToolPayloadInspector label={uiText('ui.arquivo.2232e9')} value={openedFile.content} />
         </section>
       )}
     </section>

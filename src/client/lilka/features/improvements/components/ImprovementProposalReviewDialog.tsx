@@ -5,6 +5,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 
@@ -22,15 +23,16 @@ export type ImprovementProposalSummary = {
 };
 
 const TARGET_LABELS: Record<ImprovementTargetType, string> = {
-  [ImprovementTargetType.AGENT_PROMPT]: 'Prompt de agente',
+  [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
-  [ImprovementTargetType.AGENCY]: 'Agência',
+  [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
+  [ImprovementTargetType.MEMORY]: uiText('processing.memory'),
 };
 
 const STATUS_LABELS: Record<ImprovementProposalStatus, string> = {
-  [ImprovementProposalStatus.PENDING]: 'Pendente',
-  [ImprovementProposalStatus.APPLIED]: 'Aplicada',
-  [ImprovementProposalStatus.REJECTED]: 'Rejeitada',
+  [ImprovementProposalStatus.PENDING]: uiText('components.pending.87d9a8'),
+  [ImprovementProposalStatus.APPLIED]: uiText('components.applied.e89005'),
+  [ImprovementProposalStatus.REJECTED]: uiText('components.rejected.23bf35'),
 };
 
 const overlayStyle: CSSProperties = {
@@ -122,6 +124,7 @@ export function ImprovementProposalReviewDialog({
   const titleId = `${idBase}-title`;
   const isPending = isApplying || isRejecting;
   const canReview = proposal?.status === ImprovementProposalStatus.PENDING;
+  const requiresReconciliation = Boolean(proposal?.metadata?.reconciliationRequired);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -161,7 +164,7 @@ export function ImprovementProposalReviewDialog({
       <button
         type="button"
         style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
-        aria-label="Fechar revisão de proposta"
+        aria-label={uiText('improvements.close.proposal.review.7b1adf')}
         tabIndex={-1}
         onClick={handleClose}
         disabled={isPending}
@@ -186,32 +189,68 @@ export function ImprovementProposalReviewDialog({
             </h2>
             {proposal.targetName ? <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--lk-fg-3)' }}>{proposal.targetName}</p> : null}
           </div>
-          <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={handleClose} disabled={isPending}>
+          <Button
+            ref={closeButtonRef}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={uiText('components.close.7b2006')}
+            onClick={handleClose}
+            disabled={isPending}
+          >
             <Icon name="X" size="sm" />
           </Button>
         </div>
 
         <div style={bodyStyle}>
+          {requiresReconciliation ? <InlineStatus tone="warning">{uiText('processing.reconciliationRequired')}</InlineStatus> : null}
           {actionError ? <InlineStatus tone="error">{actionError}</InlineStatus> : null}
           {actionSuccess ? <InlineStatus tone="success">{actionSuccess}</InlineStatus> : null}
 
-          <CollapsibleCard defaultExpanded title="Racional" subtitle="Motivo da proposta">
-            <p style={textStyle}>{proposal.rationale?.trim() || 'Sem racional informado.'}</p>
+          <CollapsibleCard defaultExpanded title={uiText('components.rationale.45c169')} subtitle={uiText('components.proposal.reason.739801')}>
+            <p style={textStyle}>{proposal.rationale?.trim() || uiText('improvements.no.rationale.provided.a33570')}</p>
           </CollapsibleCard>
 
           {proposal.riskAssessment ? (
-            <CollapsibleCard defaultExpanded={false} title="Riscos" subtitle="Impacto esperado">
+            <CollapsibleCard defaultExpanded={false} title={uiText('components.risks.0c0ab1')} subtitle={uiText('components.expected.impact.54db6d')}>
               <p style={textStyle}>{proposal.riskAssessment}</p>
             </CollapsibleCard>
           ) : null}
 
           {proposal.validationPlan ? (
-            <CollapsibleCard defaultExpanded={false} title="Validação" subtitle="Como conferir a mudança">
+            <CollapsibleCard defaultExpanded={false} title={uiText('chat.validation.a5089c')} subtitle={uiText('improvements.how.to.verify.the.change.56a1a4')}>
               <p style={textStyle}>{proposal.validationPlan}</p>
             </CollapsibleCard>
           ) : null}
 
-          <CollapsibleCard defaultExpanded={false} title="Mudança proposta" subtitle="Payload da alteração">
+          {typeof proposal.proposedChange?.body === 'string' || typeof proposal.proposedChange?.systemPromptDelta === 'string' ? (
+            <CollapsibleCard defaultExpanded title={uiText('improvements.proposed.change.ce7c43')}>
+              {typeof proposal.proposedChange.path === 'string' ? (
+                <p style={textStyle}>
+                  {uiText('processing.target')}: {proposal.proposedChange.path}
+                </p>
+              ) : null}
+              <pre style={codeStyle}>{String(proposal.proposedChange.body ?? proposal.proposedChange.systemPromptDelta)}</pre>
+              {typeof proposal.proposedChange.expectedVersion === 'string' ? (
+                <p style={textStyle}>
+                  {uiText('processing.expectedVersion')}: {proposal.proposedChange.expectedVersion}
+                </p>
+              ) : null}
+            </CollapsibleCard>
+          ) : null}
+          {proposal.metadata?.evidence ? (
+            <CollapsibleCard defaultExpanded title={uiText('processing.evidence')}>
+              <pre style={codeStyle}>
+                {typeof proposal.metadata.evidence === 'string' ? proposal.metadata.evidence : JSON.stringify(proposal.metadata.evidence, null, 2)}
+              </pre>
+            </CollapsibleCard>
+          ) : null}
+
+          <CollapsibleCard
+            defaultExpanded={false}
+            title={uiText('improvements.proposed.change.ce7c43')}
+            subtitle={uiText('improvements.change.payload.7fc00f')}
+          >
             <pre style={codeStyle}>{JSON.stringify(proposal.proposedChange ?? {}, null, 2)}</pre>
           </CollapsibleCard>
         </div>
@@ -228,15 +267,15 @@ export function ImprovementProposalReviewDialog({
           }}
         >
           <Button variant="ghost" size="sm" onClick={handleClose} disabled={isPending}>
-            {canReview ? 'Fechar' : 'Concluir'}
+            {canReview ? uiText('components.close.7b2006') : uiText('components.finish.13e7b0')}
           </Button>
           {canReview ? (
             <>
               <Button variant="ghost" size="sm" onClick={onReject} disabled={isPending}>
-                {isRejecting ? 'Rejeitando…' : 'Rejeitar'}
+                {isRejecting ? uiText('components.rejecting.1e80c1') : uiText('components.reject.eedfd1')}
               </Button>
-              <Button variant="primary" size="sm" onClick={onApply} disabled={isPending}>
-                {isApplying ? 'Aplicando…' : 'Aplicar'}
+              <Button variant="primary" size="sm" onClick={onApply} disabled={isPending || requiresReconciliation}>
+                {isApplying ? uiText('components.applying.b82f84') : uiText('components.apply.4ac3b3')}
               </Button>
             </>
           ) : null}

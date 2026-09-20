@@ -11,9 +11,9 @@ export class DeleteAppearanceThemeUseCase {
     private readonly logger: PinoLogger,
   ) {}
 
-  async execute(id: UUID): Promise<void> {
+  async execute(id: UUID, expectedMarketplaceId?: string): Promise<void> {
     this.logger.info(`Deleting appearance theme with id ${id}`);
 
-    await this.themeRepository.deleteManagedAppearanceTheme(id);
+    await this.themeRepository.deleteManagedAppearanceTheme(id, expectedMarketplaceId);
   }
 }

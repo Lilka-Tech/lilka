@@ -40,6 +40,9 @@ export class ImprovementProposalEntity {
   @Column({ type: 'simple-json', nullable: true })
   metadata!: Record<string, unknown> | null;
 
+  @Column({ type: 'varchar', nullable: true, unique: true })
+  idempotencyKey?: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   source!: string | null;
 

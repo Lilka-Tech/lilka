@@ -20,6 +20,38 @@ describe('JournalPartBuffer', () => {
     await buffer.flush();
     expect(batches).toHaveLength(1);
   });
+  it('never blocks the caller on write backpressure so the live stream is not stalled', async () => {
+    // A stuck/slow persistence write must not delay append(): the same async
+    // generator that appends here also yields the chunk to the UI, so blocking
+    // here makes tokens arrive in bursts ("text jumping").
+    let releaseWrite!: () => void;
+    const writeGate = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    const buffer = new JournalPartBuffer(
+      {
+        appendPartBatch: async () => {
+          await writeGate; // never resolves until we release it
+          return null;
+        },
+      } as never,
+      'execution',
+      'call',
+    );
+
+    // Append far more than the old queuedBatches>=4 backpressure cap. Each is a
+    // tool boundary, which forces an enqueueFlush per append.
+    const start = Date.now();
+    for (let index = 0; index < 50; index += 1) {
+      buffer.append({ type: 'tool-call', toolCallId: `tool-${index}`, toolName: 'noop', input: {} } as never);
+    }
+    // If append blocked on capacity this loop would hang; assert it returned promptly.
+    expect(Date.now() - start).toBeLessThan(1000);
+
+    releaseWrite();
+    await buffer.flush();
+  });
+
   it('coalesces token-sized chunks into bounded contiguous batches', async () => {
     const writes: Array<{ parts: Array<{ partIndex: number; partId?: string }> }> = [];
     const journal = {

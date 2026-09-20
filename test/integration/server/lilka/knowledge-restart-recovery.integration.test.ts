@@ -20,7 +20,12 @@ test('recovers a dead local owner before lease expiry without interrupting a liv
       "INSERT INTO knowledge_ingestion_job_entity VALUES ('dead-job','dead','unfinished','running','indexing',NULL,?,?),('live-job','live',NULL,'running','indexing',NULL,?,?)",
       [`local:${child.pid}`, future, `local:${process.pid}`, future],
     );
-    await new KnowledgeReconciliationService(db, { info() {}, warn() {} } as never).onModuleInit();
+    await new KnowledgeReconciliationService(
+      db,
+      { getConfig: async () => null } as never,
+      { model: 'fixture-model' } as never,
+      { info() {}, warn() {} } as never,
+    ).onModuleInit();
     expect((await db.query("SELECT status,stage,leaseOwner FROM knowledge_ingestion_job_entity WHERE id='dead-job'"))[0]).toEqual({
       status: 'failed',
       stage: 'recovered',

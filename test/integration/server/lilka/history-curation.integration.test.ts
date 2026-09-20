@@ -15,8 +15,8 @@ it('migrates idempotently, deduplicates batches and refuses stale workers after 
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', entities: [ChronicleEntity, CurationBatchEntity], synchronize: false }).initialize();
   try {
     const migration = new HistorySchemaMigrationSeed(db);
-    await migration.onApplicationBootstrap();
-    await migration.onApplicationBootstrap();
+    await migration.runPostListenBootstrap();
+    await migration.runPostListenBootstrap();
     expect((await db.query('SELECT * FROM lilka_schema_migration')).length).toBe(6);
     const service = new CurationBatchService(db);
     const principalId = randomUUID();

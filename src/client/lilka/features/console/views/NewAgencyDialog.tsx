@@ -1,7 +1,8 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS, TEXTAREA_CLASS, inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface NewAgencyDialogProps {
@@ -18,7 +19,7 @@ const backdropStyle: CSSProperties = {
   placeItems: 'center',
   padding: 16,
   overflow: 'auto',
-  zIndex: 75,
+  zIndex: 1200,
 };
 
 const modalStyle: CSSProperties = {
@@ -174,7 +175,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
       onClose();
     },
     onError: (err) => {
-      setErrorMessage(err.message ?? 'Erro ao criar agência.');
+      setErrorMessage(err.message ?? uiText('console.failed.to.create.the.agency.d4c090'));
     },
   });
 
@@ -195,12 +196,12 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
     const trimmedName = name.trim();
     const trimmedDescription = description.trim();
     if (!trimmedName) {
-      setErrorMessage('Informe um nome para criar a agência.');
+      setErrorMessage(uiText('console.enter.a.name.to.create.the.agency.766ee9'));
       nameInputRef.current?.focus();
       return;
     }
     if (!trimmedDescription) {
-      setErrorMessage('Informe uma descrição para explicar quando usar esta agência.');
+      setErrorMessage(uiText('console.enter.a.description.explaining.when.to.use.this.agency.fdabe4'));
       descriptionInputRef.current?.focus();
       return;
     }
@@ -217,7 +218,7 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
     <div style={backdropStyle}>
       <button
         type="button"
-        aria-label="Fechar diálogo de criação de agência"
+        aria-label={uiText('console.close.agency.creation.dialog.9a4606')}
         aria-hidden="true"
         tabIndex={-1}
         onClick={() => !busy && onClose()}
@@ -246,17 +247,17 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
           <Icon name="Agency" size="sm" aria-hidden="true" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div id="new-agency-dialog-title" style={modalTitleStyle}>
-              Nova agência
+              {uiText('agencies.new.agency.e28757')}
             </div>
             <div id="new-agency-dialog-description" style={{ marginTop: 3, fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.45, overflowWrap: 'anywhere' }}>
-              Defina o nome e a finalidade operacional da agência.
+              {uiText('console.define.the.agency.s.name.and.operational.purpose.7cce71')}
             </div>
           </div>
           <Button
             variant="ghost"
             size="sm"
             iconOnly
-            aria-label="Fechar diálogo de criação de agência"
+            aria-label={uiText('console.close.agency.creation.dialog.9a4606')}
             onClick={onClose}
             disabled={busy}
             type="button"
@@ -268,12 +269,13 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
 
         <div style={modalBodyStyle}>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Nome</span>
+            <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
             <input
               ref={nameInputRef}
+              className={INPUT_CLASS}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Pesquisa de mercado"
+              placeholder={uiText('components.e.g.market.research.87bf8f')}
               aria-describedby={errorMessage ? 'new-agency-dialog-error' : 'new-agency-dialog-description'}
               aria-invalid={errorMessage && !name.trim() ? true : undefined}
               disabled={busy}
@@ -282,13 +284,14 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
             />
           </label>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Descrição</span>
+            <span style={fieldLabelStyle}>{uiText('components.description.469768')}</span>
             <textarea
               ref={descriptionInputRef}
+              className={TEXTAREA_CLASS}
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ex.: coordena pesquisa, análise e revisão técnica."
+              placeholder={uiText('console.e.g.coordinates.research.analysis.and.technical.review.ff59bd')}
               aria-describedby={errorMessage ? 'new-agency-dialog-error' : 'new-agency-dialog-description'}
               aria-invalid={errorMessage && !description.trim() ? true : undefined}
               disabled={busy}
@@ -319,10 +322,10 @@ export function NewAgencyDialog({ onClose, onCreated, scopeProjectId }: NewAgenc
 
         <div style={modalFooterStyle}>
           <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} disabled={busy} type="submit" style={dialogButtonStyle}>
-            {busy ? 'Criando...' : 'Criar agência'}
+            {busy ? uiText('components.creating.b7fa87') : uiText('agencies.create.agency.d8e173')}
           </Button>
         </div>
       </form>

@@ -8,6 +8,8 @@ import { KnowledgeIngestionJobEntity } from '@/server/lilka/knowledge-labs/domai
 import { KnowledgeLabEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-lab.entity';
 import { KnowledgeSourceEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-source.entity';
 import { KnowledgeSourceVersionEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-source-version.entity';
+import { EntityExtractorService } from '@/server/lilka/knowledge-labs/domain/services/entity-extractor.service';
+import { KnowledgeGraphService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-graph.service';
 import { KnowledgeSourceExtractorService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-source-extractor.service';
 import { ProcessKnowledgeSourceUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/process-knowledge-source.use-case';
 import { RemoveKnowledgeSourceUseCase } from '@/server/lilka/knowledge-labs/domain/use-cases/remove-knowledge-source.use-case';
@@ -15,6 +17,7 @@ import { KnowledgeChunkRepositoryAdapter } from '@/server/lilka/knowledge-labs/o
 import { KnowledgeConnectorReaderAdapter } from '@/server/lilka/knowledge-labs/outbound/adapters/knowledge-connector-reader.adapter';
 import { KnowledgeSourceRepositoryAdapter } from '@/server/lilka/knowledge-labs/outbound/adapters/knowledge-source.repository.adapter';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { LILKA_SQLITE_ENTITIES } from '../../../shared/lilka-sqlite-test-db';
 
 let db: DataSource;
 let sources: KnowledgeSourceRepositoryAdapter;
@@ -22,7 +25,7 @@ let chunks: KnowledgeChunkRepositoryAdapter;
 let lab: KnowledgeLabEntity;
 const logger = { info() {}, error() {}, debug() {} } as never;
 beforeAll(async () => {
-  db = new DataSource({ type: 'sqlite', database: ':memory:', entities: [resolve('src/**/*.entity.ts')], synchronize: true });
+  db = new DataSource({ type: 'sqlite', database: ':memory:', entities: [LILKA_SQLITE_ENTITIES], synchronize: true });
   await db.initialize();
   await db.query(
     'CREATE VIRTUAL TABLE knowledge_chunk_fts USING fts5(chunkId UNINDEXED, labId UNINDEXED, sourceId UNINDEXED, sourceVersionId UNINDEXED, content, heading)',
@@ -45,6 +48,9 @@ function processor(
     chunks,
     { extract } as never,
     { embedMany, model: 'none' } as never,
+    new EntityExtractorService(),
+    new KnowledgeGraphService(db),
+    { ensureConfigured: async () => ({ rebuilt: false }), upsert: async () => undefined, deleteChunks: async () => undefined } as never,
     db.getRepository(KnowledgeSourceVersionEntity),
     db.getRepository(KnowledgeIngestionJobEntity),
   );

@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { compactStreamPartsForRead } from '@/server/lilka/messages/domain/services/stream-part-coalescence';
 import type { UUID } from '@/server/shared/types/uuid';
-import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationLinkedTaskService } from '../services/conversation-linked-task.service';
+import { ConversationTransitionService } from '../services/conversation-transition.service';
 
 @Injectable()
 export class QueryConversationByIdUseCase {
@@ -14,12 +15,20 @@ export class QueryConversationByIdUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly conversationLinkedTaskService: ConversationLinkedTaskService,
     private readonly contextCheckpoints: ContextCheckpointService,
+    private readonly transitions: ConversationTransitionService,
   ) {}
 
-  async execute(id: UUID): Promise<ConversationEntity> {
+  async execute(id: UUID) {
     this.logger.info(`Querying conversation with id ${id}`);
 
     const conversation = await this.conversationRepository.findConversationById(id);
+    for (const message of conversation.messages ?? []) {
+      if (message.streamParts?.length) {
+        message.streamParts = compactStreamPartsForRead(message.streamParts);
+      }
+      // Surface the stable author id under the portable `authorId` name for the client.
+      (message as { authorId?: string | null }).authorId = message.actorUserId ?? null;
+    }
     const resolved = await this.conversationLinkedTaskService.ensureLinkedTask(conversation);
     const contextCheckpoints = (await this.contextCheckpoints.findByOwner('conversation', id))
       .filter((checkpoint) => checkpoint.status === 'completed' && Boolean(checkpoint.summary?.trim()))
@@ -49,6 +58,11 @@ export class QueryConversationByIdUseCase {
 
     this.logger.info(`Conversation with id ${id} found`);
 
-    return Object.assign(resolved, { contextCheckpoints });
+    const { transitionLog: _transitionLog, ...response } = resolved;
+    return {
+      ...response,
+      contextCheckpoints,
+      transitions: this.transitions.list(resolved),
+    };
   }
 }

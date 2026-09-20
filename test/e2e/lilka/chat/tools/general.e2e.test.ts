@@ -1,18 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import type { MockFixture } from '../chat-fixture';
-import { expect, openAgentDraft, test } from '../chat-fixture';
+import { expect, expectToolCall, openAgentDraft, test } from '../chat-fixture';
 import { toolCallFixture } from '../mocks/fixtures';
 
 const AGENT_NAME = 'Assistente Geral';
 
 function messages(page: Page) {
-  return page.getByRole('region', { name: 'Mensagens da conversa' });
+  return page.getByRole('region', { name: 'Conversation messages' });
 }
 
 async function send(page: Page, prompt: string) {
-  await page.fill('textarea', prompt);
-  await page.press('textarea', 'Enter');
+  await page.fill('textarea[aria-label="Message"]', prompt);
+  await page.press('textarea[aria-label="Message"]', 'Enter');
 }
 
 test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
@@ -23,7 +23,7 @@ test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
   test('run_shell', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('run_shell', { command: 'echo hello' }, 'hello\n'));
     await send(page, 'Please run a shell command');
-    await expect(messages(page).getByText('run_shell').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'run_shell');
   });
 
   test('http_request', async ({ page, mockApi }) => {
@@ -32,49 +32,49 @@ test.describe('General / Shell / Computer-Use / Subagent Tools', () => {
       toolCallFixture('http_request', { url: 'https://api.example.com', method: 'GET' }, { status: 200, body: '{"ok":true}' }),
     );
     await send(page, 'Please make an HTTP request');
-    await expect(messages(page).getByText('http_request').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'http_request');
   });
 
   test('calculate', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('calculate', { expression: '(2+3)*4' }, '20'));
     await send(page, 'Please evaluate an expression');
-    await expect(messages(page).getByText('calculate').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'calculate');
   });
 
   test('json_parse', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('json_parse', { text: '{"key":"value"}' }, { key: 'value' }));
     await send(page, 'Please parse some JSON');
-    await expect(messages(page).getByText('json_parse').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'json_parse');
   });
 
   test('computer_screenshot', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_screenshot', {}, 'screenshot_captured'));
     await send(page, 'Please take a screenshot');
-    await expect(messages(page).getByText('computer_screenshot').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'computer_screenshot');
   });
 
   test('computer_click', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_click', { x: 100, y: 200, button: 'left' }, 'clicked'));
     await send(page, 'Please click at a position');
-    await expect(messages(page).getByText('computer_click').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'computer_click');
   });
 
   test('computer_move', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_move', { x: 300, y: 400 }, 'moved'));
     await send(page, 'Please move the cursor');
-    await expect(messages(page).getByText('computer_move').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'computer_move');
   });
 
   test('computer_drag', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_drag', { startX: 0, startY: 0, endX: 100, endY: 100 }, 'dragged'));
     await send(page, 'Please drag an element');
-    await expect(messages(page).getByText('computer_drag').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'computer_drag');
   });
 
   test('computer_type', async ({ page, mockApi }) => {
     await mockApi.registerFixture(AGENT_NAME, toolCallFixture('computer_type', { text: 'Hello World' }, 'typed'));
     await send(page, 'Please type some text');
-    await expect(messages(page).getByText('computer_type').first()).toBeVisible({ timeout: 15000 });
+    await expectToolCall(page, 'computer_type');
   });
 
   test('spawn_subagent', async ({ page, mockApi }) => {

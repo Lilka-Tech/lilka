@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 
 // --- Styles ---
@@ -108,11 +109,11 @@ export function ResourceExplorer({
   title,
   icon,
   count,
-  searchPlaceholder = 'Buscar...',
+  searchPlaceholder = uiText('components.search.f4b864'),
   search: controlledSearch,
   onSearchChange,
   onCreateClick,
-  createLabel = 'Criar',
+  createLabel = uiText('components.create.af3d3c'),
   ariaLabel,
   headerActions,
   controls,
@@ -177,7 +178,7 @@ export function ResourceExplorer({
         style={editorial ? { ...listStyle, padding: undefined } : listStyle}
         className={editorial ? styles.explorerList : undefined}
         role="listbox"
-        aria-label={`Lista: ${title}`}
+        aria-label={uiText('components.list.90850f', { value0: title })}
       >
         {children}
       </div>
@@ -257,7 +258,6 @@ export interface ResourceListItemProps {
   isActive: boolean;
   onSelect: (id: string) => void;
   badges?: string[];
-  emoji?: string | null;
   icon?: string;
   /** Additional inline content after badges. */
   trailing?: ReactNode;
@@ -265,19 +265,7 @@ export interface ResourceListItemProps {
   variant?: 'default' | 'editorial';
 }
 
-export function ResourceListItem({
-  id,
-  name,
-  description,
-  isActive,
-  onSelect,
-  badges,
-  emoji,
-  icon,
-  trailing,
-  badge,
-  variant = 'default',
-}: ResourceListItemProps) {
+export function ResourceListItem({ id, name, description, isActive, onSelect, badges, icon, trailing, badge, variant = 'default' }: ResourceListItemProps) {
   const [hovered, setHovered] = useState(false);
   const editorial = variant === 'editorial';
   const priorityBadge = badge ?? badges?.[0];
@@ -302,12 +290,10 @@ export function ResourceListItem({
     >
       {editorial ? (
         <span className={styles.resourceRow}>
-          <span className={styles.resourceGlyph}>
-            {emoji ? <span aria-hidden="true">{emoji}</span> : icon ? <Icon name={icon as IconName} size="sm" /> : <Icon name="File" size="sm" />}
-          </span>
+          <span className={styles.resourceGlyph}>{icon ? <Icon name={icon as IconName} size="sm" /> : <Icon name="File" size="sm" />}</span>
           <span className={styles.resourceCopy}>
-            <span style={itemNameStyle} title={name || 'Sem nome'}>
-              {name || 'Sem nome'}
+            <span style={itemNameStyle} title={name || uiText('components.unnamed.54e5aa')}>
+              {name || uiText('components.unnamed.54e5aa')}
             </span>
             <span className={styles.resourceMetaRow}>
               {description && (
@@ -328,8 +314,8 @@ export function ResourceListItem({
         <>
           <span style={{ ...itemNameStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
             {icon && <Icon name={icon as IconName} size="sm" style={{ flexShrink: 0, color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />}
-            {emoji ? `${emoji} ` : ''}
-            {name || 'Sem nome'}
+
+            {name || uiText('components.unnamed.54e5aa')}
           </span>
           {description && <span style={itemMetaStyle}>{description}</span>}
         </>

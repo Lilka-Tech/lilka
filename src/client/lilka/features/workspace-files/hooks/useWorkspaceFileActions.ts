@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import type { WorkspaceFileActionSettledHandler, WorkspaceFileEntry } from '../types';
 import { joinWorkspacePath, suggestedDuplicatePath, workspaceFileName, workspaceFileParentPath } from '../workspaceFilePath.helpers';
@@ -37,7 +38,7 @@ async function nextAvailableDuplicatePath(path: string, projectRoot?: string): P
     const candidate = suggestedDuplicatePath(path, index);
     if (!(await pathExists(candidate, projectRoot))) return candidate;
   }
-  throw new Error('Não foi possível encontrar um nome disponível para duplicar.');
+  throw new Error(uiText('workspace-files.could.not.find.an.available.name.for.the.duplicate.8779f8'));
 }
 
 export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions = {}) {
@@ -97,7 +98,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
 
   const rename = useCallback(
     async (entry: WorkspaceFileEntry, providedName?: string) => {
-      const nextName = (providedName ?? promptUser('Novo nome', entry.name))?.trim();
+      const nextName = (providedName ?? promptUser(uiText('code.new.name.2aab7b'), entry.name))?.trim();
       if (!nextName || nextName === entry.name) return;
       const destination = joinWorkspacePath(workspaceFileParentPath(entry.path), nextName);
       await run(async () => {
@@ -110,8 +111,8 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
 
   const deleteEntry = useCallback(
     async (entry: WorkspaceFileEntry, confirmed = false) => {
-      const label = entry.isDirectory ? 'pasta' : 'arquivo';
-      if (!confirmed && !confirmUser(`Excluir ${label} "${entry.name}"? Esta ação não pode ser desfeita.`)) return;
+      const label = entry.isDirectory ? uiText('components.folder.46139b') : uiText('components.file.df562e');
+      if (!confirmed && !confirmUser(uiText('workspace-files.delete.this.action.cannot.be.undone.dcf73b', { value0: label, value1: entry.name }))) return;
       await run(async () => {
         if (entry.isDirectory) await trpcClient.filesystemRouter.deleteDirectory.mutate({ path: entry.path, projectRoot });
         else await trpcClient.filesystemRouter.deleteFile.mutate({ path: entry.path, projectRoot });
@@ -135,7 +136,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
   const createFile = useCallback(
     async (directory: WorkspaceFileEntry) => {
       if (!directory.isDirectory) return;
-      const name = promptUser('Nome do novo arquivo', 'untitled.txt')?.trim();
+      const name = promptUser(uiText('workspace-files.new.file.name.90bf47'), 'untitled.txt')?.trim();
       if (!name) return;
       const path = joinWorkspacePath(directory.path, name);
       await run(async () => {
@@ -149,7 +150,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
   const createFolder = useCallback(
     async (directory: WorkspaceFileEntry) => {
       if (!directory.isDirectory) return;
-      const name = promptUser('Nome da nova pasta', 'Nova pasta')?.trim();
+      const name = promptUser(uiText('workspace-files.new.folder.name.1f94e1'), uiText('code.new.folder.3a0708'))?.trim();
       if (!name) return;
       const path = joinWorkspacePath(directory.path, name);
       await run(async () => {
@@ -165,7 +166,7 @@ export function useWorkspaceFileActions(options: UseWorkspaceFileActionsOptions 
       try {
         await copyToClipboard(path);
       } catch {
-        alertUser('Não foi possível copiar para a área de transferência.');
+        alertUser(uiText('workspace-files.could.not.copy.to.clipboard.2af10d'));
       }
     },
     [alertUser],

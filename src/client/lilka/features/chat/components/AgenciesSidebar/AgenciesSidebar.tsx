@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { ToggleFilterChip } from '@/client/lilka/components/molecules/ToggleFilterChip';
+import { Stagger } from '@/client/lilka/components/motion';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { getAgencyStepCount, getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 type AgencySidebarItem = Pick<AgencyResponse, 'id' | 'name' | 'description' | 'steps'>;
@@ -21,9 +25,9 @@ export interface AgenciesSidebarProps {
 type AgencyFilter = 'all' | 'configured' | 'empty';
 
 const FILTER_OPTIONS: Array<{ id: AgencyFilter; label: string }> = [
-  { id: 'all', label: 'Todas' },
-  { id: 'configured', label: 'Com etapas' },
-  { id: 'empty', label: 'Sem etapas' },
+  { id: 'all', label: uiText('components.all.8a3c34') },
+  { id: 'configured', label: uiText('chat.with.steps.6dfba3') },
+  { id: 'empty', label: uiText('agencies.no.steps.601e70') },
 ];
 
 const filterRowStyle = {
@@ -33,25 +37,10 @@ const filterRowStyle = {
   padding: '0 8px 6px',
 };
 
-function filterChipStyle(active: boolean) {
-  return {
-    height: 24,
-    padding: '0 8px',
-    borderRadius: 999,
-    border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-    background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-    color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-    fontSize: 11,
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: 'var(--lk-ff)',
-  };
-}
-
 function emptyListMessage(variant: AgenciesSidebarVariant, hasFilters: boolean): string {
-  if (hasFilters) return 'Nenhuma agência corresponde aos filtros.';
-  if (variant === 'project') return 'Nenhuma agência vinculada a este projeto. Vincule workflows no Harness.';
-  return 'Use o botão + no Workshop para criar o primeiro workflow.';
+  if (hasFilters) return uiText('chat.no.agencies.match.the.filters.ecd64c');
+  if (variant === 'project') return uiText('chat.no.agencies.linked.to.this.project.link.workflows.in.e8bf6c');
+  return uiText('chat.use.the.button.in.workshop.to.create.your.first.2ff4e5');
 }
 
 export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLoading, variant = 'workshop' }: AgenciesSidebarProps) {
@@ -81,45 +70,44 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar por nome ou descrição…"
+            placeholder={uiText('chat.search.by.name.or.description.e28084')}
             style={{ ...inputStyle, paddingLeft: 26, minHeight: 32, fontSize: 12 }}
-            aria-label="Buscar agências"
+            aria-label={uiText('chat.search.agencies.22abc6')}
           />
         </div>
       </div>
 
-      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label="Filtrar agências">
+      <fieldset style={{ ...filterRowStyle, border: 'none', margin: 0, padding: '0 8px 6px' }} aria-label={uiText('chat.filter.agencies.367506')}>
         {FILTER_OPTIONS.map((option) => {
           const active = stepFilter === option.id;
           return (
-            <button key={option.id} type="button" aria-pressed={active} onClick={() => setStepFilter(option.id)} style={filterChipStyle(active)}>
+            <ToggleFilterChip key={option.id} active={active} onClick={() => setStepFilter(option.id)}>
               {option.label}
-            </button>
+            </ToggleFilterChip>
           );
         })}
       </fieldset>
 
       <div style={{ padding: '0 6px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
-        {filtered.map((agency) => (
-          <EntityListItem
-            key={agency.id}
-            fallbackEmoji=""
-            showAvatar={false}
-            name={agency.name}
-            typeLabel="Workflow"
-            meta={getAgencyWorkflowMeta(agency)}
-            active={agency.id === activeAgencyId}
-            onClick={() => onSelectAgency(agency.id)}
-          />
-        ))}
+        <Stagger>
+          {filtered.map((agency) => (
+            <EntityListItem
+              key={agency.id}
+              showAvatar={false}
+              name={agency.name}
+              typeLabel="Workflow"
+              meta={getAgencyWorkflowMeta(agency)}
+              active={agency.id === activeAgencyId}
+              onClick={() => onSelectAgency(agency.id)}
+            />
+          ))}
+        </Stagger>
 
-        {isLoading && filtered.length === 0 && <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Carregando…</div>}
-
-        {!isLoading && filtered.length === 0 && (
-          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {emptyListMessage(variant, hasFilters)}
-          </div>
+        {isLoading && filtered.length === 0 && (
+          <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.loading.bca482')}</div>
         )}
+
+        {!isLoading && filtered.length === 0 && <EmptyState icon="Agency" density="inline" title={emptyListMessage(variant, hasFilters)} role="status" />}
       </div>
     </div>
   );

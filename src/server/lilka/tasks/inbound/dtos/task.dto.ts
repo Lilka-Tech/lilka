@@ -79,6 +79,13 @@ export namespace TaskDto {
     })
     .strict();
   export const WorkspaceStrategyEnum = z.enum(WorkspaceStrategy);
+  export const ExecutionVenueEnum = z.enum(['local', 'cloud']);
+  export const PlatformAuthInput = z
+    .object({
+      accessToken: z.string().min(1),
+      tenantId: z.uuid(),
+    })
+    .strict();
   export const CreateInput = z.object({
     type: TaskTypeEnum,
     input: z.string().optional(),
@@ -109,6 +116,8 @@ export namespace TaskDto {
     workspace: WorkspaceRequestSchema.optional(),
     /** @deprecated Compatibility with pre-workspace-request clients. */
     newWorktreeBaseBranches: z.record(z.string(), z.string()).optional(),
+    executionVenue: ExecutionVenueEnum.optional(),
+    platformAuth: PlatformAuthInput.optional(),
   });
   export const UpdateInput = z.object({
     id: z.uuid(),
@@ -135,7 +144,11 @@ export namespace TaskDto {
   export const MutationUpdateTaskInput = UpdateInput;
   export const MutationDeleteTaskInput = z.object({ id: z.uuid() });
   export const MutationRetryTaskInput = z.object({ id: z.uuid() });
-  export const MutationStartTaskInput = z.object({ id: z.uuid() });
+  export const MutationStartTaskInput = z.object({
+    id: z.uuid(),
+    executionVenue: ExecutionVenueEnum.optional(),
+    platformAuth: PlatformAuthInput.optional(),
+  });
   export const QueryTaskByIdInput = z.object({ id: z.uuid() });
   export const QueryTasksByAgencyInput = z.object({ agencyId: z.uuid(), limit: z.number().int().min(1).max(200).optional() });
   export const QueryTasksByStatusInput = z.object({ status: TaskStatusEnum });
@@ -247,6 +260,7 @@ export namespace TaskDto {
       id: z.string(),
       type: TaskTypeEnum,
       status: TaskStatusEnum,
+      executionVenue: ExecutionVenueEnum.nullable().optional(),
       input: z.string().nullable(),
       attachments: z
         .array(z.object({ path: z.string(), mimeType: z.string().optional() }))

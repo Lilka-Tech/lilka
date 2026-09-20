@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 type Provider = { id: string; name: string; command: string; args?: string[]; envData?: Record<string, string> };
@@ -27,10 +28,11 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
       aria-label={`Opções nativas de ${provider.name}`}
       style={{ display: 'grid', gap: 12, padding: 12, border: '1px solid var(--lk-border)', borderRadius: 8 }}
     >
-      <div style={{ fontWeight: 600 }}>Opções nativas · {provider.name}</div>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>
-        Carregue as opções expostas pelo ACP. As escolhas ficam neste agente e serão usadas nas próximas sessões.
-      </p>
+      <div style={{ fontWeight: 600 }}>
+        {uiText('ui.opcoes.nativas.373f0e')}
+        {provider.name}
+      </div>
+      <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('ui.carregue.as.opcoes.expostas.pelo.acp.as.es.40850f')}</p>
       <Button
         variant="default"
         size="sm"
@@ -63,7 +65,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
                 onChange={(event) => update(option.id, event.target.value)}
               >
                 <option value="" disabled>
-                  Selecione uma opção
+                  {uiText('ui.selecione.uma.opcao.175ef5')}
                 </option>
                 {option.options?.map((item) => (
                   <option key={item.value} value={item.value}>
@@ -77,7 +79,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
         ))}
       {data?.ok && data.modes && (
         <label htmlFor={`${prefix}-mode`} style={{ display: 'grid', gap: 4, fontSize: 12 }}>
-          <span>Modo ACP</span>
+          <span>{uiText('ui.modo.acp.1f8390')}</span>
           <select
             id={`${prefix}-mode`}
             style={inputStyle}
@@ -92,7 +94,7 @@ export function AcpNativeOptions({ provider, saved, onChange }: Props) {
           </select>
         </label>
       )}
-      {data?.ok && !data.configOptions.length && !data.modes && <InlineStatus>Este ACP não expõe opções de configuração.</InlineStatus>}
+      {data?.ok && !data.configOptions.length && !data.modes && <InlineStatus>{uiText('ui.este.acp.nao.expoe.opcoes.de.configuracao.fe85f5')}</InlineStatus>}
     </section>
   );
 }

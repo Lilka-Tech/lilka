@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ProjectSnapshotUnitOfWorkContract } from '../../domain/contracts/project-snapshot-unit-of-work.contract';
 
 /**
@@ -19,7 +20,13 @@ export class TypeOrmProjectSnapshotUnitOfWorkAdapter extends ProjectSnapshotUnit
   }
 
   run<TContext extends object, TResult>(context: TContext, work: (transactionalContext: TContext) => Promise<TResult>): Promise<TResult> {
-    return this.dataSource.transaction((manager) => work(this.bindObject(context, manager, new WeakMap<object, object>(), 0)));
+    // Route through the SQLite write coordinator: SQLite allows only one
+    // transaction per connection, so a raw `dataSource.transaction()` here can
+    // collide with concurrent coordinated writes (e.g. bootstrap seeds, skill
+    // mutations, Harness projection refresh) and fail with "cannot start a
+    // transaction within a transaction". The coordinator serializes writers and
+    // reuses an already-active transaction instead of nesting a second one.
+    return runSerializedTransaction(this.dataSource, (manager) => work(this.bindObject(context, manager, new WeakMap<object, object>(), 0)));
   }
 
   private bindObject<T extends object>(source: T, manager: EntityManager, seen: WeakMap<object, object>, depth: number): T {

@@ -1,6 +1,7 @@
 import type { ProjectEntity } from '../entities/project.entity';
 import type { ProjectInviteEntity } from '../entities/project-invite.entity';
 import type { ProjectMemberEntity } from '../entities/project-member.entity';
+import type { ProjectRole } from '../policies/project-access.policy';
 
 export abstract class ProjectRepository {
   abstract findById(id: string, tenantId?: string): Promise<ProjectEntity | null>;
@@ -13,7 +14,7 @@ export abstract class ProjectRepository {
   abstract findMember(projectId: string, userId: string): Promise<ProjectMemberEntity | null>;
   abstract addMember(data: Partial<ProjectMemberEntity>): Promise<ProjectMemberEntity>;
   abstract findMembers(projectId: string): Promise<ProjectMemberEntity[]>;
-  abstract updateMemberRole(projectId: string, userId: string, role: 'admin' | 'editor' | 'viewer'): Promise<boolean>;
+  abstract updateMemberRole(projectId: string, userId: string, role: ProjectRole): Promise<boolean>;
   abstract removeMember(projectId: string, userId: string): Promise<boolean>;
   abstract createInvite(data: Partial<ProjectInviteEntity>): Promise<ProjectInviteEntity>;
   abstract findInvites(projectId: string): Promise<ProjectInviteEntity[]>;

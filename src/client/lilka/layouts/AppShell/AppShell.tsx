@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { FeatureErrorBoundary } from '@/client/lilka/components/molecules/FeatureErrorBoundary';
 import { APP_MODES, type AppMode, AppModeProvider, useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { ThemeProvider } from '@/client/lilka/contexts/ThemeContext';
@@ -9,30 +9,31 @@ import { WorkspacePreferencesProvider } from '@/client/lilka/contexts/WorkspaceP
 import { LoginPage } from '@/client/lilka/features/account/LoginPage';
 import { BackgroundProvider } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
 import { ChatShellProvider } from '@/client/lilka/features/chat/hooks/useChatShellState';
+import { isConsoleSectionId } from '@/client/lilka/features/console/console-navigation';
 import { InboxModal } from '@/client/lilka/features/inbox/InboxModal';
 import { InboxPage } from '@/client/lilka/features/inbox/InboxPage';
 import { INBOX_NOTIFICATIONS_QUERY } from '@/client/lilka/features/inbox/inboxQuery';
 import { RecordingNavigationGuard } from '@/client/lilka/features/projects/components/RecordingNavigationGuard';
 import { RecordingSetupModal } from '@/client/lilka/features/projects/components/RecordingSetupModal';
 import { GlobalRecordingProvider } from '@/client/lilka/features/projects/contexts/GlobalRecordingProvider';
+import { isPersonalSettingsSection, personalSettingsPath, projectsHubPath } from '@/client/lilka/features/settings/settings-navigation';
+import { t as uiText } from '@/client/lilka/i18n';
 import { AppModeRail, appModeFromPathSegment } from '@/client/lilka/layouts/AppModeRail/AppModeRail';
 import { AutoUpdateNotice } from '@/client/lilka/layouts/AutoUpdateNotice/AutoUpdateNotice';
 import { OPEN_INBOX_MODAL_EVENT, OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
+import { prefetchRouteChunksIdle, type RouteChunkKey, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 
-const ConsolePage = lazy(() => import('@/client/lilka/features/console/ConsolePage.js').then((m) => ({ default: m.ConsolePage })));
-const SettingsPage = lazy(() => import('@/client/lilka/features/settings/SettingsPage.js').then((m) => ({ default: m.SettingsPage })));
-const SharedConversationPage = lazy(() =>
-  import('@/client/lilka/features/chat/SharedConversationPage.js').then((m) => ({ default: m.SharedConversationPage })),
-);
-const ProjectsPage = lazy(() => import('@/client/lilka/features/projects/ProjectsPage.js').then((m) => ({ default: m.ProjectsPage })));
-const ProjectWorkspaceLayout = lazy(() =>
-  import('@/client/lilka/features/projects/ProjectWorkspaceLayout.js').then((m) => ({ default: m.ProjectWorkspaceLayout })),
-);
-const LogsPage = lazy(() => import('@/client/lilka/features/logs/LogsPage.js').then((m) => ({ default: m.LogsPage })));
-const MarketPage = lazy(() => import('@/client/lilka/features/console/views/MarketView/index.js').then((m) => ({ default: m.MarketView })));
-const ConnectorsPage = lazy(() => import('@/client/lilka/features/connectors/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage })));
-const CloudPage = lazy(() => import('@/client/lilka/features/cloud/CloudPage.js').then((m) => ({ default: m.CloudPage })));
+// Lazy factories are shared with the prefetch utility so an eager prefetch
+// (on hover/focus/idle) and the routed `lazy()` resolve the exact same module
+// request — the bundler dedupes them, so prefetch warms the cache and the
+// routed load becomes instant. See lib/routePrefetch.ts.
+const SharedConversationPage = lazy(routeChunkLoaders.sharedConversation);
+const ProjectsPage = lazy(routeChunkLoaders.projects);
+const ProjectWorkspaceLayout = lazy(routeChunkLoaders.projectWorkspace);
+const LogsPage = lazy(routeChunkLoaders.logs);
+const MarketPage = lazy(routeChunkLoaders.marketplace);
+const ConnectorsPage = lazy(routeChunkLoaders.connectors);
 // LoginPage é um formulário puro e pequeno (sem fetch); importar estático evita o
 // atraso do chunk lazy + Suspense fallback ("Abrindo login") no primeiro acesso.
 
@@ -64,7 +65,7 @@ const fallbackStyle: CSSProperties = {
   fontSize: 12,
 };
 
-function RouteFallback({ title, message = 'Preparando a tela solicitada.' }: { title: string; message?: string }) {
+function RouteFallback({ title, message = uiText('components.preparing.the.requested.page.9baf31') }: { title: string; message?: string }) {
   return (
     <div style={fallbackStyle} aria-live="polite" aria-busy="true">
       <div style={{ width: 'min(420px, 100%)', display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -77,15 +78,41 @@ function RouteFallback({ title, message = 'Preparando a tela solicitada.' }: { t
   );
 }
 
+function resolveActiveMode(pathname: string, search: string): AppMode | null {
+  const segment = pathnameMode(pathname);
+  if (segment === 'projects') {
+    const view = new URLSearchParams(search).get('view');
+    if (view === 'settings') return 'settings';
+    if (view === 'notifications') return 'inbox';
+    if (view === 'marketplace') return 'marketplace';
+    if (view === 'console') return 'console';
+    return 'projects';
+  }
+  const candidate = appModeFromPathSegment(segment);
+  return candidate && isAppMode(candidate) ? candidate : null;
+}
+
+function LegacySettingsRedirect() {
+  const { section } = useParams<{ section?: string }>();
+  const target = isPersonalSettingsSection(section) ? personalSettingsPath(section) : personalSettingsPath('account');
+  return <Navigate to={target} replace />;
+}
+
+function LegacyConsoleRedirect() {
+  const { section } = useParams<{ section?: string }>();
+  const target = isConsoleSectionId(section) ? projectsHubPath('console', section) : projectsHubPath('console');
+  return <Navigate to={target} replace />;
+}
+
 function ModeRouteSync() {
   const location = useLocation();
   const { mode, setMode } = useAppMode();
 
   useEffect(() => {
-    const candidate = appModeFromPathSegment(pathnameMode(location.pathname));
-    if (!candidate || !isAppMode(candidate)) return;
+    const candidate = resolveActiveMode(location.pathname, location.search);
+    if (!candidate) return;
     if (candidate !== mode) setMode(candidate);
-  }, [location.pathname, mode, setMode]);
+  }, [location.pathname, location.search, mode, setMode]);
 
   return null;
 }
@@ -114,10 +141,26 @@ function AppShellRoutes() {
   const [recordingModalOpen, setRecordingModalOpen] = useState(false);
   const [inboxModalOpen, setInboxModalOpen] = useState(false);
   const utils = trpc.useUtils();
+  const location = useLocation();
 
   useEffect(() => {
     void utils.notificationRouter.queryNotifications.prefetch(INBOX_NOTIFICATIONS_QUERY);
   }, [utils]);
+
+  // Warm up the chunks of the destinations the user is most likely to hit next,
+  // during idle time, so navigation does not pay the download+parse cost on
+  // click. The current top-level section informs the priority order.
+  useEffect(() => {
+    const segment = pathnameMode(location.pathname);
+    const priority: RouteChunkKey[] =
+      segment === 'projects'
+        ? // On the projects list/workspace, the workspace surfaces dominate.
+          ['projectWorkspace', 'projectWork', 'harness', 'console']
+        : // Elsewhere, returning to projects is the most common next move.
+          ['projects', 'projectWorkspace', 'console'];
+    const handle = prefetchRouteChunksIdle(priority);
+    return () => handle.cancel();
+  }, [location.pathname]);
 
   // Lilka runs as a single unified chrome (the titlebar). Mark the body so the
   // titlebar styles apply in every runtime (Electron and browser/tests alike).
@@ -160,7 +203,7 @@ function AppShellRoutes() {
               path="/projects"
               element={
                 <FeatureErrorBoundary feature="Projects">
-                  <Suspense fallback={<RouteFallback title="Abrindo Projects" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.projects.186996')} />}>
                     <ProjectsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -170,50 +213,23 @@ function AppShellRoutes() {
               path="/projects/:projectId/*"
               element={
                 <FeatureErrorBoundary feature="Project Workspace">
-                  <Suspense fallback={<RouteFallback title="Abrindo workspace do projeto" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('layouts.opening.project.workspace.204e49')} />}>
                     <ProjectWorkspaceLayout />
                   </Suspense>
                 </FeatureErrorBoundary>
               }
             />
 
-            {/* Console */}
-            <Route
-              path="/console/:category/:section"
-              element={
-                <FeatureErrorBoundary feature="Console">
-                  <Suspense fallback={<RouteFallback title="Abrindo Console" />}>
-                    <ConsolePage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/console/*"
-              element={
-                <FeatureErrorBoundary feature="Console">
-                  <Suspense fallback={<RouteFallback title="Abrindo Console" />}>
-                    <ConsolePage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route
-              path="/settings/:section"
-              element={
-                <FeatureErrorBoundary feature="Configurações pessoais">
-                  <Suspense fallback={<RouteFallback title="Abrindo configurações pessoais" />}>
-                    <SettingsPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
-            <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
+            {/* Console now lives inside the projects hub (?view=console). Old routes redirect. */}
+            <Route path="/console/:category/:section" element={<LegacyConsoleRedirect />} />
+            <Route path="/console/*" element={<Navigate to={projectsHubPath('console')} replace />} />
+            <Route path="/settings/:section" element={<LegacySettingsRedirect />} />
+            <Route path="/settings" element={<Navigate to={personalSettingsPath('account')} replace />} />
             <Route
               path="/marketplace/*"
               element={
                 <FeatureErrorBoundary feature="Marketplace">
-                  <Suspense fallback={<RouteFallback title="Abrindo Marketplace" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.marketplace.3afd23')} />}>
                     <MarketPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -223,7 +239,7 @@ function AppShellRoutes() {
               path="/logs/*"
               element={
                 <FeatureErrorBoundary feature="Logs">
-                  <Suspense fallback={<RouteFallback title="Abrindo Logs" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.logs.f6b764')} />}>
                     <LogsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
@@ -242,22 +258,15 @@ function AppShellRoutes() {
               path="/connectors/*"
               element={
                 <FeatureErrorBoundary feature="Connectors">
-                  <Suspense fallback={<RouteFallback title="Abrindo Conectores" />}>
+                  <Suspense fallback={<RouteFallback title={uiText('components.opening.connectors.ae07cf')} />}>
                     <ConnectorsPage />
                   </Suspense>
                 </FeatureErrorBoundary>
               }
             />
-            <Route
-              path="/cloud"
-              element={
-                <FeatureErrorBoundary feature="Lilka Cloud">
-                  <Suspense fallback={<RouteFallback title="Abrindo Lilka Cloud" />}>
-                    <CloudPage />
-                  </Suspense>
-                </FeatureErrorBoundary>
-              }
-            />
+            {/* Lilka Cloud console retired — managed from the harness Subscription settings section. */}
+            <Route path="/cloud" element={<Navigate to="/projects" replace />} />
+            <Route path="/cloud/*" element={<Navigate to="/projects" replace />} />
             <Route
               path="/login"
               element={
@@ -271,7 +280,7 @@ function AppShellRoutes() {
             <Route
               path="/share/:token"
               element={
-                <Suspense fallback={<RouteFallback title="Abrindo conversa compartilhada" />}>
+                <Suspense fallback={<RouteFallback title={uiText('layouts.opening.shared.conversation.2d419f')} />}>
                   <SharedConversationPage />
                 </Suspense>
               }

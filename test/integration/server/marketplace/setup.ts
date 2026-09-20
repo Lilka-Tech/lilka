@@ -8,7 +8,7 @@ import { LoggerModule } from 'nestjs-pino';
 
 const entitiesPath = path.join(__dirname, '../../../../src/server/api/**/*.entity{.ts,.js}');
 
-export async function createTestApp(modules: any[] = [], providers: any[] = []) {
+export async function createTestApp(modules: any[] = [], overrides: Array<{ provide: unknown; useValue: unknown }> = []) {
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot({
@@ -22,8 +22,11 @@ export async function createTestApp(modules: any[] = [], providers: any[] = []) 
 
       ...modules,
     ],
-    providers,
   });
+
+  for (const override of overrides) {
+    builder.overrideProvider(override.provide).useValue(override.useValue);
+  }
 
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication(new FastifyAdapter());

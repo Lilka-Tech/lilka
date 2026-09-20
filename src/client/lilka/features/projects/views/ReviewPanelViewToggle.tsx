@@ -1,22 +1,24 @@
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import type { CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
-export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal';
+export type ReviewAuxiliaryView = 'changes' | 'files' | 'terminal' | 'sidechats' | 'subagents';
 
 export function ReviewPanelViewToggle({
   view,
   onViewChange,
   showChangesOption = true,
-  filesToolbarContent,
-  filesToolbarSlotRef,
+  showSideChatsOption = false,
+  onSideChatsClick,
   onNavigateToFilesRoot,
   expandToFill = false,
 }: {
   view: ReviewAuxiliaryView;
   onViewChange: (view: ReviewAuxiliaryView) => void;
   showChangesOption?: boolean;
-  filesToolbarContent?: ReactNode;
-  filesToolbarSlotRef?: Ref<HTMLDivElement>;
+  showSideChatsOption?: boolean;
+  onSideChatsClick?: () => void;
   onNavigateToFilesRoot?: () => void;
   expandToFill?: boolean;
 }) {
@@ -26,7 +28,7 @@ export function ReviewPanelViewToggle({
       onViewChange('files');
       return;
     }
-    if (view === 'terminal') {
+    if (view === 'terminal' || view === 'sidechats' || view === 'subagents') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('changes');
@@ -37,7 +39,7 @@ export function ReviewPanelViewToggle({
       onNavigateToFilesRoot?.();
       return;
     }
-    if (view === 'terminal') {
+    if (view === 'terminal' || view === 'sidechats' || view === 'subagents') {
       onNavigateToFilesRoot?.();
     }
     onViewChange('files');
@@ -47,6 +49,15 @@ export function ReviewPanelViewToggle({
     if (view !== 'terminal') onViewChange('terminal');
   };
 
+  const handleSideChatsClick = () => {
+    onSideChatsClick?.();
+    if (view !== 'sidechats') onViewChange('sidechats');
+  };
+
+  const handleSubagentsClick = () => {
+    if (view !== 'subagents') onViewChange('subagents');
+  };
+
   return (
     <div
       style={{
@@ -54,50 +65,74 @@ export function ReviewPanelViewToggle({
         ...(expandToFill ? viewToggleFillStyle : null),
       }}
       role="toolbar"
-      aria-label="Visualização do painel lateral"
+      aria-label={uiText('projects.side.panel.view.f35076')}
     >
       <div style={viewToggleRowStyle}>
         <div style={modeGroupStyle}>
+          <Button
+            type="button"
+            variant="ghost"
+            iconOnly
+            style={modeButtonStyle(view === 'files', view === 'files')}
+            onClick={handleFilesClick}
+            aria-pressed={view === 'files'}
+            aria-label={uiText('components.files.be74c5')}
+            title={uiText('components.files.be74c5')}
+          >
+            <Icon name="Folder" size="sm" />
+          </Button>
           {showChangesOption ? (
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost"
+              variant="ghost"
+              iconOnly
               style={modeButtonStyle(view === 'changes', true)}
               onClick={handleChangesClick}
               aria-pressed={view === 'changes'}
-              aria-label="Alterações"
-              title="Alterações"
+              aria-label={uiText('chat.changes.bf529a')}
+              title={uiText('chat.changes.bf529a')}
             >
               <Icon name="Git" size="sm" />
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
-            style={modeButtonStyle(view === 'terminal', false)}
+            variant="ghost"
+            iconOnly
+            style={modeButtonStyle(view === 'terminal', showSideChatsOption)}
             onClick={handleTerminalClick}
             aria-pressed={view === 'terminal'}
             aria-label="Terminal"
             title="Terminal"
           >
             <Icon name="Terminal" size="sm" />
-          </button>
-        </div>
-        <div style={filesGroupStyle(expandToFill)}>
-          <button
+          </Button>
+          {showSideChatsOption ? (
+            <Button
+              type="button"
+              variant="ghost"
+              iconOnly
+              style={modeButtonStyle(view === 'sidechats', false)}
+              onClick={handleSideChatsClick}
+              aria-pressed={view === 'sidechats'}
+              aria-label={uiText('sideChats.title')}
+              title={uiText('sideChats.title')}
+            >
+              <Icon name="Chat" size="sm" />
+            </Button>
+          ) : null}
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
-            style={modeButtonStyle(view === 'files', true)}
-            onClick={handleFilesClick}
-            aria-pressed={view === 'files'}
-            aria-label="Arquivos"
-            title="Arquivos"
+            variant="ghost"
+            iconOnly
+            style={modeButtonStyle(view === 'subagents', false)}
+            onClick={handleSubagentsClick}
+            aria-pressed={view === 'subagents'}
+            aria-label={uiText('subagentDialogue.title')}
+            title={uiText('subagentDialogue.title')}
           >
-            <Icon name="Folder" size="sm" />
-          </button>
-          <div role="group" ref={filesToolbarSlotRef} style={filesToolbarSlotStyle} aria-label="Ferramentas do explorador">
-            {!filesToolbarSlotRef ? filesToolbarContent : null}
-          </div>
+            <Icon name="Agents" size="sm" />
+          </Button>
         </div>
       </div>
     </div>
@@ -114,7 +149,7 @@ const viewToggleWrapStyle: CSSProperties = {
 const viewToggleFillStyle: CSSProperties = {
   flex: 1,
   minWidth: 0,
-  justifyContent: 'flex-end',
+  justifyContent: 'flex-start',
 };
 
 const viewToggleRowStyle: CSSProperties = {
@@ -123,16 +158,17 @@ const viewToggleRowStyle: CSSProperties = {
   gap: 6,
   minWidth: 0,
   width: '100%',
-  justifyContent: 'flex-end',
+  justifyContent: 'flex-start',
 };
 
 const groupShellStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
-  height: 22,
-  border: '1px solid var(--lk-border)',
-  borderRadius: 3,
-  overflow: 'hidden',
+  gap: 2,
+  height: 28,
+  border: 0,
+  borderRadius: 6,
+  overflow: 'visible',
   boxSizing: 'border-box',
   flexShrink: 0,
 };
@@ -141,37 +177,16 @@ const modeGroupStyle: CSSProperties = {
   ...groupShellStyle,
 };
 
-function filesGroupStyle(expandToFill: boolean): CSSProperties {
-  return {
-    ...groupShellStyle,
-    flex: expandToFill ? '1 1 0' : '0 1 auto',
-    minWidth: expandToFill ? 180 : 0,
-    maxWidth: expandToFill ? '100%' : undefined,
-  };
-}
-
-const filesToolbarSlotStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'stretch',
-  gap: 0,
-  minWidth: 0,
-  flex: 1,
-  height: 22,
-  padding: 0,
-  boxSizing: 'border-box',
-};
-
-function modeButtonStyle(active: boolean, showDivider: boolean): CSSProperties {
+function modeButtonStyle(active: boolean, _showDivider: boolean): CSSProperties {
   return {
     width: 28,
-    height: 22,
+    height: 28,
     minWidth: 28,
-    minHeight: 22,
+    minHeight: 28,
     padding: 0,
     border: 'none',
-    borderRight: showDivider ? '1px solid var(--lk-border)' : 'none',
     boxShadow: 'none',
-    borderRadius: 0,
+    borderRadius: 6,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',

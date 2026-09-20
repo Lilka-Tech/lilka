@@ -11,6 +11,7 @@ interface WorkspaceChromeContextValue {
   sidebarWidths: Partial<Record<AppMode, number>>;
   panelSizes: Partial<Record<WorkspacePanelSizeKey, number>>;
   codeSidebarHidden: boolean;
+  workLeftSidebarHidden: boolean;
   chatSidebarHidden: boolean;
   agenciesSidebarHidden: boolean;
   harnessNavigationHidden: boolean;
@@ -23,6 +24,8 @@ interface WorkspaceChromeContextValue {
   toggleSidebarCollapsed: () => void;
   setCodeSidebarHidden: (hidden: boolean) => void;
   toggleCodeSidebarHidden: () => void;
+  setWorkLeftSidebarHidden: (hidden: boolean) => void;
+  toggleWorkLeftSidebarHidden: () => void;
   setChatSidebarHidden: (hidden: boolean) => void;
   toggleChatSidebarHidden: () => void;
   setAgenciesSidebarHidden: (hidden: boolean) => void;
@@ -44,6 +47,7 @@ interface WorkspaceChromeContextValue {
 const WORK_CONVERSATION_FOCUS_STORAGE_KEY = 'lilka:work:conversationFocus';
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'lilka:workspaceSidebarCollapsed';
 const CODE_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:codeSidebarHidden';
+const WORK_LEFT_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:workLeftSidebarHidden';
 const CHAT_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:chatSidebarHidden';
 const AGENCIES_SIDEBAR_HIDDEN_STORAGE_KEY = 'lilka:agenciesSidebarHidden';
 const HARNESS_NAVIGATION_HIDDEN_STORAGE_KEY = 'lilka:harnessNavigationHidden';
@@ -167,6 +171,7 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
   }, [workConversationFocus]);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(readStoredSidebarCollapsed);
   const [codeSidebarHidden, setCodeSidebarHiddenState] = useState(readStoredCodeSidebarHidden);
+  const [workLeftSidebarHidden, setWorkLeftSidebarHiddenState] = useState(() => readStoredBoolean(WORK_LEFT_SIDEBAR_HIDDEN_STORAGE_KEY));
   const [chatSidebarHidden, setChatSidebarHiddenState] = useState(readStoredChatSidebarHidden);
   const [agenciesSidebarHidden, setAgenciesSidebarHiddenState] = useState(readStoredAgenciesSidebarHidden);
   const [harnessNavigationHidden, setHarnessNavigationHiddenState] = useState(() => readStoredBoolean(HARNESS_NAVIGATION_HIDDEN_STORAGE_KEY));
@@ -200,6 +205,19 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
     } catch {
       /* localStorage may be unavailable; ignore */
     }
+  }, [codeSidebarHidden]);
+
+  useEffect(() => {
+    document.body.dataset.workLeftSidebarHidden = workLeftSidebarHidden ? 'true' : 'false';
+    try {
+      localStorage.setItem(WORK_LEFT_SIDEBAR_HIDDEN_STORAGE_KEY, String(workLeftSidebarHidden));
+    } catch {
+      /* localStorage may be unavailable; ignore */
+    }
+  }, [workLeftSidebarHidden]);
+
+  useEffect(() => {
+    document.body.dataset.codeSidebarHidden = codeSidebarHidden ? 'true' : 'false';
   }, [codeSidebarHidden]);
 
   useEffect(() => {
@@ -290,6 +308,14 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
     setCodeSidebarHiddenState((current) => !current);
   }, []);
 
+  const setWorkLeftSidebarHidden = useCallback((hidden: boolean) => {
+    setWorkLeftSidebarHiddenState(hidden);
+  }, []);
+
+  const toggleWorkLeftSidebarHidden = useCallback(() => {
+    setWorkLeftSidebarHiddenState((current) => !current);
+  }, []);
+
   const setChatSidebarHidden = useCallback((hidden: boolean) => {
     setChatSidebarHiddenState(hidden);
   }, []);
@@ -359,6 +385,7 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       sidebarWidths,
       panelSizes,
       codeSidebarHidden,
+      workLeftSidebarHidden,
       chatSidebarHidden,
       agenciesSidebarHidden,
       harnessNavigationHidden,
@@ -372,6 +399,8 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       toggleSidebarCollapsed,
       setCodeSidebarHidden,
       toggleCodeSidebarHidden,
+      setWorkLeftSidebarHidden,
+      toggleWorkLeftSidebarHidden,
       setChatSidebarHidden,
       toggleChatSidebarHidden,
       setAgenciesSidebarHidden,
@@ -394,12 +423,15 @@ export function WorkspaceChromeProvider({ children }: { children: ReactNode }) {
       codeSidebarTab,
       chatSidebarHidden,
       agenciesSidebarHidden,
+      workLeftSidebarHidden,
       harnessNavigationHidden,
       workshopExplorerHidden,
       consoleListSidebarHidden,
       coworkChatHidden,
       panelSizes,
       setCodeSidebarHidden,
+      setWorkLeftSidebarHidden,
+      toggleWorkLeftSidebarHidden,
       setChatSidebarHidden,
       setAgenciesSidebarHidden,
       setConsoleListSidebarHidden,

@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -19,7 +19,7 @@ const LEGACY_PROMPT_MARKERS = [
 ];
 
 @Injectable()
-export class ImprovementManagerAgentSeed implements OnApplicationBootstrap {
+export class ImprovementManagerAgentSeed {
   constructor(
     @InjectPinoLogger(ImprovementManagerAgentSeed.name)
     private readonly logger: PinoLogger,
@@ -28,7 +28,7 @@ export class ImprovementManagerAgentSeed implements OnApplicationBootstrap {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runBootstrap() {
     const agents = await this.queryAgentsUseCase.execute();
     const existing = agents.find((a) => a.name === IMPROVEMENT_MANAGER_AGENT_NAME);
     if (existing) {

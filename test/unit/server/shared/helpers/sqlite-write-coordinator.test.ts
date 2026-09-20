@@ -56,6 +56,20 @@ it('allows nested repository writes without deadlocking the owning operation', a
   expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 7 }]);
 });
 
+it('does not reuse a committed transaction manager for the next transaction in one synchronization slot', async () => {
+  const db = await database();
+  await serializeDataSourceWrite(db, async () => {
+    await runSerializedTransaction(db, (manager) => manager.query('UPDATE counter SET value=1 WHERE id=1'));
+    await expect(
+      runSerializedTransaction(db, async (manager) => {
+        await manager.query('UPDATE counter SET value=2 WHERE id=1');
+        throw new Error('second transaction rolls back');
+      }),
+    ).rejects.toThrow('second transaction rolls back');
+  });
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 1 }]);
+});
+
 it('does not let a delayed descendant reuse an expired queue owner', async () => {
   const db = await database();
   let releaseChild!: () => void;
@@ -79,4 +93,110 @@ it('does not let a delayed descendant reuse an expired queue owner', async () =>
   });
   await child;
   expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 8 }]);
+});
+
+it('retries a transient SQLITE_BUSY write and eventually succeeds without surfacing the error', async () => {
+  const db = await database();
+  let attempts = 0;
+  const result = await serializeDataSourceWrite(db, async () => {
+    attempts += 1;
+    if (attempts < 3) throw new Error('SQLITE_BUSY: database is locked');
+    await db.query('UPDATE counter SET value=42 WHERE id=1');
+    return 'ok';
+  });
+  expect(result).toBe('ok');
+  expect(attempts).toBe(3);
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 42 }]);
+});
+
+it('gives up after exhausting retries and rethrows a persistent lock error', async () => {
+  const db = await database();
+  let attempts = 0;
+  await expect(
+    serializeDataSourceWrite(db, async () => {
+      attempts += 1;
+      throw new Error('SQLITE_BUSY: database is locked');
+    }),
+  ).rejects.toThrow(/SQLITE_BUSY/);
+  expect(attempts).toBeGreaterThan(1);
+});
+
+it('does not retry non-lock errors', async () => {
+  const db = await database();
+  let attempts = 0;
+  await expect(
+    serializeDataSourceWrite(db, async () => {
+      attempts += 1;
+      throw new Error('SQLITE_CONSTRAINT: UNIQUE constraint failed');
+    }),
+  ).rejects.toThrow(/UNIQUE constraint/);
+  expect(attempts).toBe(1);
+});
+
+it('reuses the active transaction manager for a nested runSerializedTransaction instead of opening a second transaction', async () => {
+  const db = await database();
+  await runSerializedTransaction(db, async (outer) => {
+    await outer.query('UPDATE counter SET value=5 WHERE id=1');
+    // A nested runSerializedTransaction on the same connection must reuse the
+    // active manager (SQLite allows one transaction per connection) — otherwise
+    // it throws "cannot start a transaction within a transaction".
+    await runSerializedTransaction(db, async (nested) => {
+      expect(nested).toBe(outer);
+      await nested.query('UPDATE counter SET value=6 WHERE id=1');
+    });
+  });
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 6 }]);
+});
+
+it('nested runSerializedTransaction shares the outer transaction atomicity (rolls back together)', async () => {
+  const db = await database();
+  await expect(
+    runSerializedTransaction(db, async (outer) => {
+      await outer.query('UPDATE counter SET value=50 WHERE id=1');
+      await runSerializedTransaction(db, async (nested) => nested.query('UPDATE counter SET value=51 WHERE id=1'));
+      throw new Error('rollback');
+    }),
+  ).rejects.toThrow('rollback');
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 0 }]);
+});
+
+it('retries the transient nested-transaction error and eventually succeeds', async () => {
+  const db = await database();
+  let attempts = 0;
+  const result = await serializeDataSourceWrite(db, async () => {
+    attempts += 1;
+    if (attempts < 2) throw new Error('SQLITE_ERROR: cannot start a transaction within a transaction');
+    return 'ok';
+  });
+  expect(result).toBe('ok');
+  expect(attempts).toBe(2);
+});
+
+it('runSerializedManagerTransaction reuses the active owner transaction instead of opening a second one', async () => {
+  const db = await database();
+  // Mirrors the journal path: an outer serialized transaction registers its
+  // manager, then an inner runSerializedManagerTransaction (invoked with a
+  // fresh default manager) must join the active transaction rather than open a
+  // second one — otherwise SQLite throws and the eventual commit fails with
+  // "Transaction is not started yet".
+  await runSerializedTransaction(db, async (outer) => {
+    await outer.query('UPDATE counter SET value=3 WHERE id=1');
+    await runSerializedManagerTransaction(db.manager, async (nested) => {
+      expect(nested).toBe(outer);
+      await nested.query('UPDATE counter SET value=4 WHERE id=1');
+    });
+  });
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 4 }]);
+});
+
+it('rolls back a nested runSerializedManagerTransaction with the outer serialized transaction', async () => {
+  const db = await database();
+  await expect(
+    runSerializedTransaction(db, async (outer) => {
+      await outer.query('UPDATE counter SET value=30 WHERE id=1');
+      await runSerializedManagerTransaction(db.manager, (nested) => nested.query('UPDATE counter SET value=31 WHERE id=1'));
+      throw new Error('rollback outer');
+    }),
+  ).rejects.toThrow('rollback outer');
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 0 }]);
 });

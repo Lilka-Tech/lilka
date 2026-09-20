@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { serverMessage } from '@/server/shared/i18n/server-messages';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { GitStatusEntity } from '../../domain/entities/git-status.entity';
 
@@ -77,7 +78,7 @@ export const PushRepositoryInputSchema = ProjectGitScopedInputSchema.extend({
   force: z.boolean().optional(),
   forceWithLease: z.boolean().optional(),
 }).refine((data) => !(data.force && data.forceWithLease), {
-  message: 'Escolha apenas um tipo de push forçado.',
+  message: serverMessage('errors.git-status.chooseOnlyOneForcepushOption'),
 });
 
 export const CommitRepositoryInputSchema = ProjectGitScopedInputSchema.extend({

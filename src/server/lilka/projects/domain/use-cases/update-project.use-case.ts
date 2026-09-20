@@ -19,6 +19,7 @@ export type UpdateProjectInput = {
   harnessRepositoryPath?: string | null;
   recordingsTtlDays?: number | null;
   useRtk?: boolean;
+  injectMemoryContext?: boolean;
 };
 
 @Injectable()
@@ -77,6 +78,9 @@ export class UpdateProjectUseCase {
       if (fields.useRtk !== undefined) {
         updateData.useRtk = fields.useRtk;
       }
+      if (fields.injectMemoryContext !== undefined) {
+        updateData.injectMemoryContext = fields.injectMemoryContext;
+      }
       const harnessTransition =
         fields.localFolderPath !== undefined || fields.harnessRepositoryPath !== undefined
           ? await inspectProjectHarnessWorkspaceTransition(existing, {
@@ -84,7 +88,10 @@ export class UpdateProjectUseCase {
               harnessRepositoryPath: fields.harnessRepositoryPath !== undefined ? updateData.harnessRepositoryPath : existing.harnessRepositoryPath,
             })
           : { orphanedHarnessPath: null, locationChanged: false };
-      if (harnessTransition.locationChanged) updateData.harnessAdoptionStatus = 'declined';
+      if (harnessTransition.locationChanged) {
+        updateData.harnessSharingEnabled = false;
+        updateData.harnessAdoptionStatus = 'not_checked';
+      }
       if (Object.keys(updateData).length > 0) {
         await this.projectRepository.update(id, updateData);
       }

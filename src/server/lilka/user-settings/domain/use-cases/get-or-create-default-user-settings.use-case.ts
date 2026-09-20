@@ -47,6 +47,18 @@ export class GetOrCreateDefaultUserSettingsUseCase {
         existing.transcriptionLanguage = null;
         needsSave = true;
       }
+      if (existing.localDisplayName === undefined) {
+        existing.localDisplayName = null;
+        needsSave = true;
+      }
+      if (existing.activeAccountName === undefined) {
+        existing.activeAccountName = null;
+        needsSave = true;
+      }
+      if (!existing.interfaceLanguage) {
+        existing.interfaceLanguage = 'en';
+        needsSave = true;
+      }
       if (needsSave) {
         await this.userSettingsRepository.saveSettings(existing);
       }

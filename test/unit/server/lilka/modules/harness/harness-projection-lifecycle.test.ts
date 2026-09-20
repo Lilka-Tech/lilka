@@ -17,8 +17,8 @@ function fixture(execute: (id: string) => Promise<unknown> = async (id) => ({ id
   const service = new HarnessProjectionRefreshService(
     { findAll: async () => projects, findById: async (id: string) => projects.find((project) => project.id === id) } as never,
     { execute } as never,
-    { isConfigured: async () => true, readManifest: async () => ({ project: {} }) } as never,
-    { resolveForProject: (project: { id: string }) => ({ harnessRoot: `/qa/${project.id}/.lilka` }) } as never,
+    { isConfigured: async () => true, readManifest: async () => ({ project: { originId: 'shared-origin' } }) } as never,
+    { resolveForProject: (project: { id: string }) => ({ harnessRoot: `/qa/${project.id}/.agents` }) } as never,
     {
       migrateV4: async (_: string, snapshot: unknown) => {
         written.push(snapshot);
@@ -58,6 +58,32 @@ it('coalesces a mutation burst and reruns after a mutation during refresh withou
     ]);
   } finally {
     release?.();
+    f.service.onApplicationShutdown();
+  }
+});
+
+it('backs off a persistently failing project so repeated invalidations do not spin the reconcile loop', async () => {
+  const executions: string[] = [];
+  const f = fixture(async (id) => {
+    executions.push(id);
+    if (id === 'a') throw new Error('resource changed outside projection');
+    return { id };
+  });
+  try {
+    // First refresh fails for 'a' (records backoff) and succeeds for 'b'.
+    await f.service.refresh();
+    expect(executions.filter((id) => id === 'a').length).toBe(1);
+
+    // A burst of invalidations for 'a' within its cooldown must not re-run its projection.
+    for (let i = 0; i < 20; i++) f.service.invalidate('a');
+    await delay(400); // beyond the 300ms debounce, still well within the 5s failure backoff
+    expect(executions.filter((id) => id === 'a').length).toBe(1);
+
+    // 'b' remains healthy and is unaffected by 'a' backing off.
+    f.service.invalidate('b');
+    await until(() => executions.filter((id) => id === 'b').length >= 2);
+    expect(executions.filter((id) => id === 'a').length).toBe(1);
+  } finally {
     f.service.onApplicationShutdown();
   }
 });

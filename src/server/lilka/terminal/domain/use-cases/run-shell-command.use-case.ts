@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { TerminalPathValidatorContract } from '../contracts/terminal-path-validator.contract';
 import { TERMINAL_SESSION_POLICY, type TerminalSessionPolicy } from '../policies/terminal-session.policy';
@@ -19,6 +20,7 @@ export class RunShellCommandUseCase {
   ) {}
 
   async execute(options: { command: string; cwd?: string; timeoutMs?: number; abortSignal?: AbortSignal }): Promise<ShellCommandResult> {
+    assertSystem2Allowed('opaque_shell_execution');
     const command = options.command?.trim();
     if (!command) {
       throw new BadRequestException('Shell command is required');

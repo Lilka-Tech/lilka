@@ -11,6 +11,7 @@ import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constant
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyContract } from '../contracts/agency.contract';
@@ -25,7 +26,7 @@ import { QualityGateEvaluator } from '../services/quality-gate-evaluator.service
 import { StepPreparationService } from '../services/step-preparation.service';
 import { TaskAbortRegistryService } from '../services/task-abort-registry.service';
 import { TaskDependencyService } from '../services/task-dependency.service';
-import { resolveExecutionCheckpoint } from '../services/task-execution-checkpoint.service';
+import { resolveExecutionCheckpoint, stripStaleRunningStepExecutions } from '../services/task-execution-checkpoint.service';
 import { TASK_EXECUTION_HEARTBEAT_INTERVAL_MS } from '../services/task-execution-lease.constants';
 import { TaskLiveEventService } from '../services/task-live-event.service';
 import { TaskStepTraversalService } from '../services/task-step-traversal.service';
@@ -80,6 +81,7 @@ export class ExecuteTaskUseCase {
   ) {}
 
   async execute(taskId: string): Promise<void> {
+    assertSystem2Allowed('queued_task_execution');
     this.logger.debug(`input=taskId="${taskId}"`);
     const task = await this.repo.findById(taskId);
     if (!task || task.status !== TaskStatus.PENDING) {
@@ -404,7 +406,8 @@ export class ExecuteTaskUseCase {
     if (!agency) throw new Error(`Agency ${executionTask.agencyId} not found`);
 
     const completedStepIds = new Set(executionTask.completedStepIds ?? []);
-    const stepExecutions = [...(executionTask.stepExecutions ?? [])];
+    const checkpointRecords = executionTask.stepExecutions ?? [];
+    const stepExecutions = stripStaleRunningStepExecutions(checkpointRecords);
     for (const record of stepExecutions) {
       if (record.status === 'completed') completedStepIds.add(record.stepId);
     }
@@ -421,7 +424,20 @@ export class ExecuteTaskUseCase {
     const finalStepId = this.agencyFinalStepService.resolveFinalStepId(allRootSteps);
     const failStepId = this.agencyFinalStepService.resolveFailStepId(allRootSteps);
     this.graphTopology?.validate(agency);
-    const entryStepId = executionTask.startStepId ?? agency.entryStepId;
+    let entryStepId = executionTask.startStepId ?? agency.entryStepId;
+    const hookWorkflow = executionTask.triggerExecution;
+    if (hookWorkflow?.workflowMode === 'simple' && hookWorkflow.stepIds?.length) {
+      const stepById = new Map(steps.map((step) => [step.id, step]));
+      const selected = hookWorkflow.stepIds.map((id) => stepById.get(id)).filter((step): step is ExecutableAgencyStep => Boolean(step));
+      if (selected.length > 0) {
+        for (let index = 0; index < selected.length; index += 1) {
+          const step = selected[index]!;
+          const nextId = selected[index + 1]?.id ?? finalStepId;
+          step.allowedNextStepIds = nextId ? [nextId] : [];
+        }
+        entryStepId = selected[0]!.id;
+      }
+    }
     if (!entryStepId) throw new Error(`Agency "${agency.name}" has no explicit entryStepId.`);
     const requestedStartIndex = allRootSteps.findIndex(
       (step) => step.id === entryStepId && !isTerminalStepKind(step.stepKind) && this.stepPrep.isExecutableStep(step),
@@ -446,7 +462,7 @@ export class ExecuteTaskUseCase {
 
     await this.persistVersionSnapshot(executionTask.id, agency.id, this.stepPrep.flattenSteps(allRootSteps));
 
-    const checkpoint = resolveExecutionCheckpoint(allRootSteps, stepExecutions, executionTask.input ?? '', {
+    const checkpoint = resolveExecutionCheckpoint(allRootSteps, checkpointRecords, executionTask.input ?? '', {
       entryStepId,
       resumeStepId: executionTask.stepId,
     });
@@ -536,7 +552,7 @@ export class ExecuteTaskUseCase {
     const startedAt = new Date().toISOString();
     const stepId = `agent:${task.agentId}`;
     const stepExecutions: NonNullable<TaskEntity['stepExecutions']> = [
-      ...(task.stepExecutions ?? []),
+      ...stripStaleRunningStepExecutions(task.stepExecutions ?? []),
       {
         stepId,
         stepName: 'Agent task',

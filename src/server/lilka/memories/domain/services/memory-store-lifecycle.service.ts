@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -10,10 +10,10 @@ export type StoreLifecycleState = 'new' | 'unverified' | 'write-started' | 'read
 
 /** Internal observations only. No model tool may assert initialization or emptiness. */
 @Injectable()
-export class MemoryStoreLifecycleService implements OnApplicationBootstrap {
+export class MemoryStoreLifecycleService  {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.db.query(`CREATE TABLE IF NOT EXISTS memory_store_lifecycle (
       bindingKey text PRIMARY KEY NOT NULL, state text NOT NULL,
       observedAt datetime NOT NULL DEFAULT CURRENT_TIMESTAMP)`);

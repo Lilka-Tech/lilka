@@ -2,7 +2,8 @@ import { Activity, type CSSProperties, lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { AppBottomBarContainer } from '@/client/lilka/layouts/AppBottomBar/AppBottomBarContainer';
+import { t as uiText } from '@/client/lilka/i18n';
+import { onIdle, routeChunkLoaders } from '@/client/lilka/lib/routePrefetch';
 import { normalizeProjectWorkspaceTab, projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { ActiveProjectProvider, useActiveProject } from './contexts/ActiveProjectContext';
 import { ActiveProjectWorkProvider } from './contexts/ActiveProjectWorkContext';
@@ -11,8 +12,10 @@ import { writeLastActiveProjectId, writeProjectLastTab } from './projectWorkspac
 import type { ProjectWorkspaceTab } from './types';
 import { useWorkspaceNavigationPerformance } from './workspaceNavigationPerformance';
 
-const ProjectWorkPage = lazy(() => import('./views/ProjectWorkPage.js').then((module) => ({ default: module.ProjectWorkPage })));
-const HarnessLayout = lazy(() => import('./harness/HarnessLayout.js').then((module) => ({ default: module.HarnessLayout })));
+// Shared with lib/routePrefetch so hover/idle prefetch and these lazy loads
+// resolve the same module request (bundler dedupes → prefetch warms the cache).
+const ProjectWorkPage = lazy(routeChunkLoaders.projectWork);
+const HarnessLayout = lazy(routeChunkLoaders.harness);
 
 const shellStyle: CSSProperties = {
   flex: 1,
@@ -54,7 +57,7 @@ function PersistentWorkSurface({ active }: { active: boolean }) {
     <Activity mode={active ? 'visible' : 'hidden'}>
       <div style={surfaceVisibleStyle}>
         <WorkspaceSurfaceActivityProvider active={active}>
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Work do projeto.</ProjectSurfaceFallback>}>
+          <Suspense fallback={<ProjectSurfaceFallback>{uiText('projects.opening.project.work.cf42c4')}</ProjectSurfaceFallback>}>
             <ProjectWorkPage />
           </Suspense>
         </WorkspaceSurfaceActivityProvider>
@@ -75,7 +78,7 @@ function TransientRoutes() {
       <Route
         path="harness/*"
         element={
-          <Suspense fallback={<ProjectSurfaceFallback>Abrindo Harness do projeto.</ProjectSurfaceFallback>}>
+          <Suspense fallback={<ProjectSurfaceFallback>{uiText('projects.opening.project.harness.e6f0ca')}</ProjectSurfaceFallback>}>
             <HarnessLayout />
           </Suspense>
         }
@@ -87,10 +90,6 @@ function TransientRoutes() {
       <Route path="browser" element={<Navigate to="../harness/resources/browser" replace />} />
     </Routes>
   );
-}
-
-function ProjectWorkspaceChrome() {
-  return <AppBottomBarContainer />;
 }
 
 function ProjectWorkspaceBodyFlag() {
@@ -105,7 +104,7 @@ function ProjectWorkspaceBodyFlag() {
 
 function ProjectWorkspaceShell() {
   const location = useLocation();
-  const { projectId, project, scope, isLoading, isError, error } = useActiveProject();
+  const { projectId, project, scope, isProjectLoading, isError, error } = useActiveProject();
   const activeTab = activeTabFromPath(location.pathname);
   useWorkspaceNavigationPerformance(activeTab);
   const isWorkTab = activeTab === 'work';
@@ -115,10 +114,34 @@ function ProjectWorkspaceShell() {
     writeLastActiveProjectId(projectId);
   }, [projectId, activeTab]);
 
-  if (isLoading) {
+  // Publish the active tab so chrome CSS can scope the full-height sidebars and
+  // transparent titlebar treatment to the Work surface only (the Harness keeps
+  // its own layout and titlebar chrome).
+  useEffect(() => {
+    document.body.dataset.workspaceTab = activeTab;
+    return () => {
+      delete document.body.dataset.workspaceTab;
+    };
+  }, [activeTab]);
+
+  // The Harness is the most likely next destination inside a workspace. Warm its
+  // chunk during idle time so the first open (and the return to Work) is instant.
+  useEffect(() => {
+    const handle = onIdle(() => {
+      void routeChunkLoaders.harness().catch(() => {});
+    });
+    return () => handle.cancel();
+  }, []);
+
+  // Block only on the essential project data (project + sync state). Linked
+  // agents/agencies load without gating the whole surface, so the workspace
+  // paints as soon as the project resolves and entity-derived UI (counts, agent
+  // pickers) fills in progressively. This breaks the previous serial waterfall
+  // that kept a full-screen spinner up until every dependent query returned.
+  if (isProjectLoading) {
     return (
       <div style={{ ...shellStyle, alignItems: 'center', justifyContent: 'center' }}>
-        <InlineStatus icon="Refresh">Carregando projeto e harness compartilhado.</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('projects.loading.project.and.shared.harness.f4d531')}</InlineStatus>
       </div>
     );
   }
@@ -128,8 +151,8 @@ function ProjectWorkspaceShell() {
       <div style={shellStyle}>
         <EmptyState
           icon="Flag"
-          title="Não foi possível carregar o projeto"
-          description={error?.message ?? 'Tente novamente em instantes.'}
+          title={uiText('projects.could.not.load.the.project.7ba134')}
+          description={error?.message ?? uiText('components.try.again.shortly.1bb9de')}
           density="fill"
           tone="error"
           role="alert"
@@ -141,7 +164,13 @@ function ProjectWorkspaceShell() {
   if (!project || !scope) {
     return (
       <div style={shellStyle}>
-        <EmptyState icon="FolderOpen" title="Projeto não encontrado" description="Volte para a lista e selecione outro projeto." density="fill" role="note" />
+        <EmptyState
+          icon="FolderOpen"
+          title={uiText('projects.project.not.found.ddd5d2')}
+          description={uiText('projects.return.to.the.list.and.select.another.project.d4a898')}
+          density="fill"
+          role="note"
+        />
       </div>
     );
   }
@@ -156,7 +185,6 @@ function ProjectWorkspaceShell() {
             <Route path="*" element={<TransientRoutes />} />
           </Routes>
         </div>
-        <ProjectWorkspaceChrome />
       </div>
     </ActiveProjectWorkProvider>
   );

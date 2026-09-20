@@ -1,6 +1,8 @@
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
+import type { CognitiveOperationChunk } from './cognitive-operation-event';
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
@@ -49,6 +51,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  cognitivePolicy?: import('./cognitive-policy').CognitivePolicy | null;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
@@ -95,6 +98,12 @@ export type ToolSetBuildOptions = {
   projectId?: string;
   useRtk?: boolean;
   generationRunId?: string;
+  /**
+   * Synthetic advisor tools granted to this agent, keyed by tool name (`ask_advisor_<slug>`),
+   * each bound to a single advisor agent id. The stream interception layer resolves the bound
+   * advisor from this map when it sees a matching tool call.
+   */
+  advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>;
 };
 
 export type FallbackContinuationHandoff = {
@@ -107,8 +116,28 @@ export type SubagentStreamEvent =
   | { type: 'subagent-start'; subagentId: string; depth: number; role: string }
   | { type: 'subagent-text-delta'; subagentId: string; depth: number; text: string }
   | { type: 'subagent-tool-call'; subagentId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'subagent-question'; subagentId: string; depth: number; questionId: string; question: string; context?: string }
+  | { type: 'subagent-answer'; subagentId: string; depth: number; questionId: string; answer: string }
   | { type: 'subagent-done'; subagentId: string; depth: number; result: string }
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
+
+export type AdvisorStreamEvent =
+  | {
+      type: 'advisor-start';
+      advisorSessionId: string;
+      advisorId: string;
+      advisorName: string;
+      depth: number;
+      callerAgentId?: string;
+      input?: string;
+      sharedContext?: string;
+      control?: 'consult' | 'transfer';
+      contextPolicy?: { includeMemory: boolean; includeKnowledge: boolean; includeGuides: boolean };
+    }
+  | { type: 'advisor-text-delta'; advisorSessionId: string; depth: number; text: string }
+  | { type: 'advisor-tool-call'; advisorSessionId: string; depth: number; toolName: string; args: unknown }
+  | { type: 'advisor-done'; advisorSessionId: string; depth: number; result: string; controlOwnerId?: string; control?: 'consult' | 'transfer' }
+  | { type: 'advisor-error'; advisorSessionId: string; depth: number; error: string };
 
 export type ConversationContextCheckpoint = {
   id: string;
@@ -185,9 +214,10 @@ export type StoredStreamPart = {
 };
 
 export type AssistantDomainStreamChunk =
+  | CognitiveOperationChunk
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
-  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; acpKind?: string | null }
+  | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; inputReplaced?: boolean; acpKind?: string | null }
   | { type: 'tool-result'; toolCallId?: string; toolName?: string; output: unknown }
   | { type: 'tool-error'; toolCallId?: string; toolName?: string; error: unknown }
   | { type: 'finish'; finishReason?: string; totalUsage?: DomainLanguageModelUsage; providerMetadata?: DomainProviderMetadata }
@@ -226,7 +256,7 @@ export type AssistantDomainStreamChunk =
       continuationPartsCount?: number;
     };
 
-export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted';
+export type GenerationInterruptionCode = 'stream_idle_timeout' | 'provider_connection_lost' | 'runtime_restart' | 'fallback_exhausted' | 'internal_error';
 
 export type GenerationInterruptedChunk = {
   type: 'generation-interrupted';
@@ -237,7 +267,13 @@ export type GenerationInterruptedChunk = {
   timeoutMs?: number;
 };
 
-export type MessageStreamChunk = (AssistantDomainStreamChunk | SubagentStreamEvent | ConversationStreamEvent | GenerationInterruptedChunk) & {
+export type MessageStreamChunk = (
+  | AssistantDomainStreamChunk
+  | SubagentStreamEvent
+  | AdvisorStreamEvent
+  | ConversationStreamEvent
+  | GenerationInterruptedChunk
+) & {
   occurredAt?: string;
 };
 
@@ -256,6 +292,28 @@ export type SubagentGenerationResult = {
   providerMetadata?: DomainProviderMetadata;
 };
 
+export type AdvisorGenerationResult = {
+  text: string;
+  control?: 'consult' | 'transfer';
+  controlOwnerId?: string;
+  advisorId?: string;
+  advisorName?: string;
+  usage?: DomainLanguageModelUsage;
+  finishReason?: string;
+  providerMetadata?: DomainProviderMetadata;
+  /** Present when the consultation failed a guard (nonexistent, self, allow-list, ACP, depth). */
+  error?: string;
+  errorCode?:
+    | 'ADVISOR_NOT_FOUND'
+    | 'ADVISOR_SELF_CONSULT'
+    | 'ADVISOR_NOT_ALLOWED'
+    | 'ADVISOR_NOT_LLM'
+    | 'ADVISOR_MAX_DEPTH'
+    | 'ADVISOR_AMBIGUOUS'
+    | 'ADVISOR_OUT_OF_SCOPE'
+    | 'ADVISOR_EMPTY_QUESTION';
+};
+
 // biome-ignore lint/suspicious/noExplicitAny: tool executors are adapter-defined SDK boundary functions.
 type DomainToolExecute = (...args: any[]) => unknown | Promise<unknown>;
 
@@ -268,7 +326,29 @@ export type DomainToolSet = Record<
   }
 >;
 
-export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result'] as const;
+export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'] as const;
+
+/**
+ * Prefix of the per-advisor synthetic tools. Each advisor agent publishes exactly one tool
+ * named `ask_advisor_<slug>` that consults that specific agent. Kept in sync with
+ * `ADVISOR_TOOL_PREFIX` in the tools domain (`advisor-tool-name.ts`); duplicated here to keep
+ * this shared type module free of server-module imports.
+ */
+export const ADVISOR_TOOL_NAME_PREFIX = 'ask_advisor_';
+
+/** True when `name` is a per-advisor synthetic tool (`ask_advisor_<slug>`). */
+export function isAdvisorStyleToolName(name: string): boolean {
+  return name.startsWith(ADVISOR_TOOL_NAME_PREFIX) && name.length > ADVISOR_TOOL_NAME_PREFIX.length;
+}
+
+/**
+ * True when a tool must be intercepted in the generation stream (not executed by the plain
+ * registry) because it runs another LLM turn: subagent tools (exact match) or any per-advisor
+ * tool (prefix match).
+ */
+export function isStreamInterceptedToolName(name: string): boolean {
+  return (SUBAGENT_TOOL_NAMES as readonly string[]).includes(name) || isAdvisorStyleToolName(name);
+}
 
 export function isSubagentToolAvailable(toolName: string, context?: { currentDepth?: number; maxDepth?: number; subagentRole?: SubagentRole }): boolean {
   if (!(SUBAGENT_TOOL_NAMES as readonly string[]).includes(toolName)) return true;
@@ -277,6 +357,11 @@ export function isSubagentToolAvailable(toolName: string, context?: { currentDep
   const maxDepth = context.maxDepth ?? 3;
   if (toolName === 'spawn_subagent_team') return depth === 0;
   if (toolName === 'spawn_subagent') return depth > 0 && context.subagentRole !== 'worker' && depth + 1 < maxDepth;
+  // `ask_parent` lets a running subagent pause and ask its parent a question.
+  // It is only meaningful once there IS a parent turn above (depth > 0). It is the
+  // mirror image of `spawn_subagent`: available to any subagent that is not at the
+  // root, including workers (each worker asks the leader that spawned it).
+  if (toolName === 'ask_parent') return depth > 0;
   return true;
 }
 export const SKILL_ACCESS_TOOL_NAMES = ['search_skills', 'read_skill', 'execute_skill_script'] as const;

@@ -1,8 +1,10 @@
-import { GoogleLogin } from '@react-oauth/google';
-import { type ReactNode, useEffect, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { Navigate, useParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
+import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { AccountSignInSection, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
@@ -10,64 +12,75 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
-import { OAuthTab } from '@/client/lilka/features/console/views/AiView/OAuthTab';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
-import { ConversationReadabilityManager } from '@/client/lilka/features/console/views/AppearanceView/ConversationReadabilityManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
+import { isUiLanguage, setUiLanguage, UI_LANGUAGE, type UiLanguage, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 import { ConversationPresentationSettings } from './ConversationPresentationSettings';
 import {
-  accountTabForSection,
   DEFAULT_PERSONAL_SETTINGS_SECTION,
   isPersonalSettingsSection,
   PERSONAL_SETTINGS_SECTIONS,
   type PersonalSettingsSection,
-  PROFILE_TAB_SECTIONS,
   personalSettingsPath,
-  SETTINGS_TAB_SECTIONS,
 } from './settings-navigation';
 
+/** Legacy `/settings/:section` URLs redirect into the projects hub. */
 export function SettingsPage() {
   const { section } = useParams<{ section?: string }>();
-  const navigate = useNavigate();
-  if (!section) return <Navigate to={personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION)} replace />;
-  if (!isPersonalSettingsSection(section)) return <Navigate to={personalSettingsPath(DEFAULT_PERSONAL_SETTINGS_SECTION)} replace />;
+  const resolved = isPersonalSettingsSection(section) ? section : DEFAULT_PERSONAL_SETTINGS_SECTION;
+  return <Navigate to={personalSettingsPath(resolved)} replace />;
+}
 
-  const activeTab = accountTabForSection(section);
-  const tabSectionIds = activeTab === 'perfil' ? PROFILE_TAB_SECTIONS : SETTINGS_TAB_SECTIONS;
-  const navItems = PERSONAL_SETTINGS_SECTIONS.filter((item) => tabSectionIds.includes(item.id));
+/**
+ * Self-contained settings surface with its own section state, for rendering
+ * inline (e.g. inside the projects layout) without relying on the route param.
+ */
+export function SettingsContent({
+  section: controlledSection,
+  onSectionChange,
+  initialSection = DEFAULT_PERSONAL_SETTINGS_SECTION,
+  embedded = true,
+}: {
+  section?: PersonalSettingsSection;
+  onSectionChange?: (section: PersonalSettingsSection) => void;
+  initialSection?: PersonalSettingsSection;
+  /** When true, skips the nested WorkspaceShell so the projects hub sidebar stays interactive. */
+  embedded?: boolean;
+}) {
+  const [internalSection, setInternalSection] = useState<PersonalSettingsSection>(initialSection);
+  const section = controlledSection ?? internalSection;
 
-  return (
-    <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <WorkspaceShell>
-        <ContextNav
-          items={navItems.map((item) => ({ ...item }))}
-          activeId={section}
-          onSelect={(next) => navigate(personalSettingsPath(next as PersonalSettingsSection))}
-          ariaLabel={activeTab === 'perfil' ? 'Perfil' : 'Configurações'}
-        />
-        <PersonalSection section={section} />
-      </WorkspaceShell>
-    </div>
+  const handleSelect = (next: PersonalSettingsSection) => {
+    onSectionChange?.(next);
+    if (!controlledSection) setInternalSection(next);
+  };
+
+  const surface = (
+    <>
+      <ContextNav
+        items={PERSONAL_SETTINGS_SECTIONS.map((item) => ({ ...item }))}
+        activeId={section}
+        onSelect={(next) => handleSelect(next as PersonalSettingsSection)}
+        ariaLabel={uiText('settings.personal.settings.50603a')}
+      />
+      <PersonalSection section={section} />
+    </>
   );
+
+  const containerStyle: CSSProperties = embedded
+    ? { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'row', overflow: 'hidden' }
+    : { flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' };
+
+  return <div style={containerStyle}>{embedded ? surface : <WorkspaceShell>{surface}</WorkspaceShell>}</div>;
 }
 
 function PersonalSection({ section }: { section: PersonalSettingsSection }): ReactNode {
   switch (section) {
     case 'account':
       return <AccountSettings />;
-    case 'connections':
-      return (
-        <PersonalContent
-          title="Contas conectadas"
-          description="Conexões OAuth pertencem ao seu perfil, mas os tokens permanecem somente neste dispositivo."
-          icon="Lock"
-        >
-          <OAuthTab />
-        </PersonalContent>
-      );
     case 'appearance':
       return <AppearanceSettings />;
     case 'notifications':
@@ -84,7 +97,7 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
 function PersonalContent({ title, description, icon, children }: { title: string; description: string; icon: string; children: ReactNode }) {
   return (
     <ContentShell
-      breadcrumbs={['Configurações pessoais', title]}
+      breadcrumbs={[uiText('settings.personal.settings.50603a'), title]}
       title={title}
       description={description}
       icon={icon}
@@ -92,6 +105,110 @@ function PersonalContent({ title, description, icon, children }: { title: string
     >
       {children}
     </ContentShell>
+  );
+}
+
+/**
+ * Editable local display name used as the author of your messages and tasks in
+ * shared harnesses. When signed in, the account name is authoritative and this
+ * field is shown read-only. No avatar/photo is ever collected.
+ */
+function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; accountName: string | null }) {
+  const utils = trpc.useUtils();
+  const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
+    onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate(),
+  });
+  const [draft, setDraft] = useState('');
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    if (query.data) setDraft(query.data.localDisplayName ?? '');
+  }, [query.data]);
+
+  if (signedIn) {
+    return (
+      <FormField
+        label={uiText('settings.username.label')}
+        helperText={uiText('settings.username.account.help')}
+        value={accountName ?? ''}
+        readOnly
+        disabled
+      />
+    );
+  }
+
+  const save = () => {
+    if (!query.data) return;
+    const next = draft.trim();
+    update.mutate({ id: query.data.id, localDisplayName: next.length ? next : null }, { onSuccess: () => setSaved(true) });
+  };
+
+  return (
+    <div style={{ display: 'grid', gap: 10 }}>
+      <FormField
+        label={uiText('settings.username.label')}
+        helperText={uiText('settings.username.help')}
+        value={draft}
+        placeholder={uiText('settings.username.placeholder')}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setSaved(false);
+        }}
+        maxLength={80}
+      />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <Button variant="default" disabled={update.isPending || !query.data} onClick={save}>
+          {uiText('settings.username.save')}
+        </Button>
+        {saved && !update.isPending ? (
+          <InlineStatus compact tone="success">
+            {uiText('settings.username.saved')}
+          </InlineStatus>
+        ) : null}
+      </div>
+      {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+    </div>
+  );
+}
+
+function InterfaceLanguageField() {
+  const utils = trpc.useUtils();
+  const query = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  const update = trpc.userSettingsRouter.updateUserSettings.useMutation({
+    onSuccess: async (settings) => {
+      await utils.userSettingsRouter.queryUserSettings.invalidate();
+      if (!settings || !isUiLanguage(settings.interfaceLanguage)) return;
+      setUiLanguage(settings.interfaceLanguage);
+      window.location.reload();
+    },
+  });
+  const selected = query.data?.interfaceLanguage ?? UI_LANGUAGE;
+  useEffect(() => {
+    const persisted = query.data?.interfaceLanguage;
+    if (!persisted || persisted === UI_LANGUAGE || !isUiLanguage(persisted)) return;
+    setUiLanguage(persisted);
+    window.location.reload();
+  }, [query.data?.interfaceLanguage]);
+
+  return (
+    <>
+      <FormSelect
+        label={uiText('settings.language.label')}
+        helperText={uiText('settings.language.help')}
+        aria-label={uiText('settings.language.label')}
+        value={selected}
+        disabled={!query.data || update.isPending}
+        onChange={(event) => {
+          if (!query.data || !isUiLanguage(event.target.value)) return;
+          update.mutate({ id: query.data.id, interfaceLanguage: event.target.value as UiLanguage });
+        }}
+      >
+        <option value="en">{uiText('settings.language.en')}</option>
+        <option value="pt">{uiText('settings.language.pt')}</option>
+        <option value="es">{uiText('settings.language.es')}</option>
+      </FormSelect>
+      {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
+    </>
   );
 }
 
@@ -105,29 +222,30 @@ function AccountSettings() {
   const [error, setError] = useState<string | null>(null);
 
   const submitMock = () => {
+    const validationError = validateMockSignIn({ name: mockName, email: mockEmail, password: mockPassword });
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     setError(null);
-    if (!mockName.trim() || !mockEmail.trim()) {
-      setError('Informe nome e e-mail para continuar.');
-      return;
-    }
-    if (mockPassword.trim().length < 4) {
-      setError('Use uma senha mock com pelo menos 4 caracteres.');
-      return;
-    }
     auth.mockLogin({ name: mockName.trim(), email: mockEmail.trim() });
   };
 
   return (
-    <PersonalContent title="Conta" description="Identidade ativa e estado da sincronização privada." icon="User">
-      <div style={{ display: 'grid', gap: 10, maxWidth: 620 }}>
+    <PersonalContent title={uiText('components.account.4d0751')} description={uiText('settings.active.identity.and.private.sync.status.ce865c')} icon="User">
+      <div style={{ display: 'grid', gap: 18, maxWidth: 620 }}>
         <InlineStatus tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'info'}>
           {auth.isAuthenticated && !auth.isMockAuth
-            ? 'Conta conectada · preferências e memória privada particionadas por conta.'
-            : 'Perfil local · funciona offline e não é enviado ao Harness.'}
+            ? uiText('settings.connected.account.preferences.and.private.memory.are.separated.by.5f7803')
+            : uiText('settings.local.profile.works.offline.and.is.not.sent.to.f350c1')}
         </InlineStatus>
+        <div className="lk-settings-fields">
+          <LocalUsernameField signedIn={auth.isAuthenticated && !auth.isMockAuth} accountName={name} />
+          <InterfaceLanguageField />
+        </div>
         {name || email ? (
-          <div style={{ padding: 16, border: '1px solid var(--lk-border)', borderRadius: 10 }}>
-            <strong>{name ?? 'Perfil Lilka'}</strong>
+          <div className="lk-form-panel">
+            <strong style={{ fontSize: 13 }}>{name ?? uiText('settings.lilka.profile.c3a837')}</strong>
             <div style={{ color: 'var(--lk-fg-3)', fontSize: 12, marginTop: 4 }}>{email}</div>
           </div>
         ) : null}
@@ -135,72 +253,29 @@ function AccountSettings() {
         {auth.isAuthenticated ? (
           <div>
             <Button variant="ghost" onClick={() => void auth.logout()}>
-              Sair
+              {uiText('components.sign.out.3ffa2a')}
             </Button>
           </div>
-        ) : auth.isAuthEnabled ? (
-          <div style={{ display: 'grid', gap: 8 }}>
-            <strong style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>Entrar</strong>
-            <div style={{ display: 'flex' }}>
-              <GoogleLogin
-                onSuccess={async (response) => {
-                  setError(null);
-                  if (!response.credential) {
-                    setError('Não foi possível obter credencial do Google.');
-                    return;
-                  }
-                  try {
-                    await auth.completeGoogleLogin(response.credential);
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Falha ao concluir login com Google.');
-                  }
-                }}
-                onError={() => setError('Login com Google cancelado ou indisponível.')}
-                useOneTap={false}
-                theme="outline"
-                size="large"
-                text="continue_with"
-                shape="rectangular"
-              />
-            </div>
-          </div>
         ) : (
-          <div style={{ display: 'grid', gap: 8 }}>
-            <strong style={{ fontSize: 12, color: 'var(--lk-fg-2)' }}>Entrar (mock local)</strong>
-            <input
-              aria-label="Nome"
-              placeholder="Nome"
-              value={mockName}
-              onChange={(event) => setMockName(event.target.value)}
-              autoComplete="name"
-              style={{ minHeight: 36, padding: '0 10px' }}
-            />
-            <input
-              aria-label="E-mail"
-              type="email"
-              placeholder="E-mail"
-              value={mockEmail}
-              onChange={(event) => setMockEmail(event.target.value)}
-              autoComplete="email"
-              style={{ minHeight: 36, padding: '0 10px' }}
-            />
-            <input
-              aria-label="Senha (mock)"
-              type="password"
-              placeholder="Senha (mock)"
-              value={mockPassword}
-              onChange={(event) => setMockPassword(event.target.value)}
-              autoComplete="current-password"
-              style={{ minHeight: 36, padding: '0 10px' }}
-            />
-            <div>
-              <Button variant="primary" onClick={submitMock}>
-                Entrar com e-mail
-              </Button>
-            </div>
-          </div>
+          <AccountSignInSection
+            error={error}
+            onError={setError}
+            mockValues={{ name: mockName, email: mockEmail, password: mockPassword }}
+            onMockChange={(patch) => {
+              if (patch.name !== undefined) setMockName(patch.name);
+              if (patch.email !== undefined) setMockEmail(patch.email);
+              if (patch.password !== undefined) setMockPassword(patch.password);
+            }}
+            onMockSubmit={submitMock}
+            onGoogleCredential={async (credential) => {
+              try {
+                await auth.completeGoogleLogin(credential);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : uiText('account.could.not.complete.google.sign.in.9441db'));
+              }
+            }}
+          />
         )}
-        {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
       </div>
     </PersonalContent>
   );
@@ -209,16 +284,12 @@ function AccountSettings() {
 function AppearanceSettings() {
   return (
     <PersonalContent
-      title="Aparência"
-      description="A seleção pertence ao seu perfil; recursos customizados continuam instalados somente neste dispositivo."
+      title={uiText('settings.appearance.8ecb9f')}
+      description={uiText('settings.the.selection.belongs.to.your.profile.custom.resources.remain.56297b')}
       icon="Settings"
     >
       <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0, gap: 18 }}>
         <ConversationPresentationSettings />
-        <section aria-label="Leitura e movimento" style={{ display: 'grid', gap: 12, minWidth: 0 }}>
-          <h2>Leitura e movimento</h2>
-          <ConversationReadabilityManager />
-        </section>
         <ThemeManager />
         <IconThemeManager />
         <FileExplorerLayoutManager />
@@ -229,12 +300,12 @@ function AppearanceSettings() {
 }
 
 const NOTIFICATION_OPTIONS = [
-  ['taskCompleted', 'Task concluída'],
-  ['taskFailed', 'Falha em task'],
-  ['triggerFailed', 'Falha em trigger'],
-  ['agentMessage', 'Mensagem de agente'],
-  ['improvementProposal', 'Proposta de melhoria'],
-  ['agencyCompleted', 'Agência concluída'],
+  ['taskCompleted', uiText('inbox.task.completed.99cb53')],
+  ['taskFailed', uiText('settings.task.failure.30f09d')],
+  ['triggerFailed', uiText('settings.trigger.failure.75975f')],
+  ['agentMessage', uiText('settings.agent.message.ec5e4e')],
+  ['improvementProposal', uiText('components.improvement.proposal.27fd6a')],
+  ['agencyCompleted', uiText('inbox.agency.completed.1a7d81')],
 ] as const;
 
 function NotificationSettings() {
@@ -242,9 +313,13 @@ function NotificationSettings() {
   const query = trpc.notificationRouter.getPreferences.useQuery();
   const update = trpc.notificationRouter.updatePreferences.useMutation({ onSuccess: () => utils.notificationRouter.getPreferences.invalidate() });
   return (
-    <PersonalContent title="Notificações" description="Escolha quais eventos aparecem no Inbox deste perfil local." icon="Bell">
+    <PersonalContent
+      title={uiText('inbox.notifications.e9c967')}
+      description={uiText('settings.choose.which.events.appear.in.this.local.profile.s.36782a')}
+      icon="Bell"
+    >
       {!query.data ? (
-        <InlineStatus>{query.isError ? 'Falha ao carregar preferências.' : 'Carregando preferências…'}</InlineStatus>
+        <InlineStatus>{query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
       ) : (
         <div style={{ display: 'grid', gap: 8, maxWidth: 620 }}>
           {NOTIFICATION_OPTIONS.map(([key, label]) => (
@@ -278,8 +353,12 @@ function AgentPreferenceSettings() {
   }, [query.data]);
   if (!query.data)
     return (
-      <PersonalContent title="Agentes" description="Defaults pessoais usados quando um agente não define um valor próprio." icon="Agents">
-        <InlineStatus>{query.isError ? 'Falha ao carregar preferências.' : 'Carregando preferências…'}</InlineStatus>
+      <PersonalContent
+        title={uiText('components.agents.9930c6')}
+        description={uiText('settings.personal.defaults.used.when.an.agent.does.not.define.b4c47c')}
+        icon="Agents"
+      >
+        <InlineStatus>{query.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
       </PersonalContent>
     );
   const save = () =>
@@ -290,25 +369,27 @@ function AgentPreferenceSettings() {
       contextWindowCapTokens: draft.context.trim() ? Number(draft.context) : null,
     });
   return (
-    <PersonalContent title="Agentes" description="Defaults pessoais usados quando um agente não define um valor próprio." icon="Agents">
-      <div style={{ display: 'grid', gap: 12, maxWidth: 620 }}>
+    <PersonalContent
+      title={uiText('components.agents.9930c6')}
+      description={uiText('settings.personal.defaults.used.when.an.agent.does.not.define.b4c47c')}
+      icon="Agents"
+    >
+      <div className="lk-settings-fields" style={{ maxWidth: 620 }}>
         {[
-          ['Temperatura', 'temperature'],
+          [uiText('components.temperature.df1278'), 'temperature'],
           ['Timeout (ms)', 'timeout'],
-          ['Teto de contexto (tokens)', 'context'],
+          [uiText('components.context.cap.tokens.c545b7'), 'context'],
         ].map(([label, key]) => (
-          <label key={key} style={{ display: 'grid', gap: 5, fontSize: 12 }}>
-            <strong>{label}</strong>
-            <input
-              type="number"
-              value={draft[key as keyof typeof draft]}
-              onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
-              style={{ minHeight: 36, padding: '0 10px' }}
-            />
-          </label>
+          <FormField
+            key={key}
+            label={label}
+            type="number"
+            value={draft[key as keyof typeof draft]}
+            onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
+          />
         ))}
         <Button variant="primary" disabled={update.isPending} onClick={save}>
-          Salvar preferências
+          {uiText('settings.save.preferences.77d894')}
         </Button>
         {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
       </div>
@@ -322,22 +403,27 @@ function VoicePreferenceSettings() {
   const update = trpc.userSettingsRouter.updateUserSettings.useMutation({ onSuccess: () => utils.userSettingsRouter.queryUserSettings.invalidate() });
   if (!query.data)
     return (
-      <PersonalContent title="Voz" description="Idioma pessoal para prompts de voz e transcrições." icon="Mic">
-        <InlineStatus>Carregando preferências…</InlineStatus>
+      <PersonalContent
+        title={uiText('components.voice.0d1c9a')}
+        description={uiText('settings.personal.language.for.voice.prompts.and.transcriptions.03be3e')}
+        icon="Mic"
+      >
+        <InlineStatus>{uiText('console.loading.preferences.1c0f4e')}</InlineStatus>
       </PersonalContent>
     );
   return (
-    <PersonalContent title="Voz" description="Idioma pessoal para prompts de voz e transcrições." icon="Mic">
-      <label style={{ display: 'grid', gap: 6, maxWidth: 420 }}>
-        <strong>Idioma preferido</strong>
-        <input
-          defaultValue={query.data.transcriptionLanguage ?? ''}
-          placeholder="Automático"
-          onBlur={(event) => update.mutate({ id: query.data.id, transcriptionLanguage: event.target.value.trim() || null })}
-          style={{ minHeight: 36, padding: '0 10px' }}
-        />
-        <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>O modelo Whisper instalado é uma configuração do dispositivo e fica no Console.</span>
-      </label>
+    <PersonalContent
+      title={uiText('components.voice.0d1c9a')}
+      description={uiText('settings.personal.language.for.voice.prompts.and.transcriptions.03be3e')}
+      icon="Mic"
+    >
+      <FormField
+        label={uiText('components.preferred.language.9064d0')}
+        helperText={uiText('settings.the.installed.whisper.model.is.a.device.setting.managed.091f40')}
+        defaultValue={query.data.transcriptionLanguage ?? ''}
+        placeholder={uiText('console.automatic.c9c992')}
+        onBlur={(event) => update.mutate({ id: query.data.id, transcriptionLanguage: event.target.value.trim() || null })}
+      />
     </PersonalContent>
   );
 }
@@ -345,9 +431,15 @@ function VoicePreferenceSettings() {
 function PersonalMemorySettings() {
   const auth = useAuth();
   return (
-    <PersonalContent title="Minha memória" description="Perfil e lembranças privadas, separados de qualquer projeto." icon="Brain">
+    <PersonalContent
+      title={uiText('console.my.memory.c4baca')}
+      description={uiText('settings.profile.and.private.memories.separate.from.any.project.dfee35')}
+      icon="Brain"
+    >
       <InlineStatus compact tone={auth.isAuthenticated && !auth.isMockAuth ? 'success' : 'info'}>
-        {auth.isAuthenticated && !auth.isMockAuth ? 'Conta conectada · sincronização privada ativa.' : 'Perfil local · disponível offline neste dispositivo.'}
+        {auth.isAuthenticated && !auth.isMockAuth
+          ? uiText('settings.connected.account.private.sync.enabled.f28320')
+          : uiText('settings.local.profile.available.offline.on.this.device.758971')}
       </InlineStatus>
       <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
     </PersonalContent>

@@ -19,18 +19,18 @@ function conversation(title: string): ConversationListItemResponse {
 
 describe('conversationPresentation', () => {
   it('detects known placeholder titles', () => {
-    expect(isPlaceholderConversation(conversation('Nova conversa'))).toBe(true);
+    expect(isPlaceholderConversation(conversation('untitled conversation'))).toBe(true);
     expect(isPlaceholderConversation(conversation('Chat com Assistente Geral'))).toBe(true);
     expect(isPlaceholderConversation(conversation('Revisar PR #42'))).toBe(false);
   });
 
   it('labels placeholder rows distinctly', () => {
-    expect(placeholderStatusLabel(conversation('Nova conversa'))).toBe('Vazia');
+    expect(placeholderStatusLabel(conversation('untitled conversation'))).toBe('Empty');
     expect(placeholderStatusLabel(conversation('Deploy checklist'))).toBeNull();
   });
 
   it('prefers non-placeholder conversations for auto-select', () => {
-    const empty = conversation('Nova conversa');
+    const empty = conversation('untitled conversation');
     const active = conversation('Planejar sprint');
     expect(pickPreferredConversation([empty, active])?.id).toBe(active.id);
     expect(pickPreferredConversation([empty])).toBeNull();

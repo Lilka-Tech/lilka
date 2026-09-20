@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { t as uiText } from '@/client/lilka/i18n';
 import { projectWorkspacePath } from '@/client/lilka/lib/routes';
 import { trpc } from '@/client/lilka/service';
 
@@ -32,21 +33,21 @@ export interface GlobalWorkspaceNoticeProps {
   surface: 'chat' | 'code';
 }
 
-export function GlobalWorkspaceNotice({ surface }: GlobalWorkspaceNoticeProps) {
+export function GlobalWorkspaceNotice({ surface: _surface }: GlobalWorkspaceNoticeProps) {
   const navigate = useNavigate();
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
   const projects = projectsQuery.data ?? [];
 
   return (
     <div style={bannerStyle} role="note">
-      <span>Trabalho sem projeto — conversas e memórias não serão agrupadas em um harness de equipe.</span>
+      <span>{uiText('components.work.without.a.project.conversations.and.memories.will.not.142746')}</span>
       {projects.length > 0 && (
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <span>Abrir no projeto:</span>
+          <span>{uiText('components.open.in.project.d197af')}</span>
           <select
-            style={selectStyle}
+            className="lk-select lk-control-compact"
             defaultValue=""
-            aria-label="Abrir superfície no projeto"
+            aria-label={uiText('components.open.surface.in.project.725034')}
             onChange={(event) => {
               const projectId = event.target.value;
               if (!projectId) return;
@@ -54,10 +55,9 @@ export function GlobalWorkspaceNotice({ surface }: GlobalWorkspaceNoticeProps) {
               event.target.value = '';
             }}
           >
-            <option value="">Selecionar…</option>
+            <option value="">{uiText('components.select.0f0431')}</option>
             {projects.map((project) => (
               <option key={project.id} value={project.id}>
-                {project.emoji ? `${project.emoji} ` : ''}
                 {project.name}
               </option>
             ))}

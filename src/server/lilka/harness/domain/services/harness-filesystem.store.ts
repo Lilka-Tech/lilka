@@ -10,6 +10,7 @@ export const HARNESS_RESOURCE_DIRECTORIES = [
   'providers',
   'models',
   'acp-providers',
+  'decision-models',
   'agents',
   'agencies',
   'skills',
@@ -21,6 +22,7 @@ export const HARNESS_RESOURCE_DIRECTORIES = [
   'recordings',
   'tools',
   'tool-packs',
+  'behaviors',
   'workspaces',
 ] as const;
 export const HARNESS_EVENT_DIRECTORIES = ['conversations', 'tasks', 'task-comments', 'traces', 'improvements'] as const;
@@ -177,6 +179,15 @@ export class HarnessFilesystemStore {
 
   async readResource(harnessRoot: string, relativePath: string): Promise<unknown> {
     return this.parser.parseUnknown(await this.readText(harnessRoot, relativePath), relativePath);
+  }
+
+  /**
+   * Value as it will read back after being written: the write→read round-trip.
+   * Digesting this (instead of the raw in-memory value) keeps projection digests
+   * stable against any YAML serialization asymmetry.
+   */
+  canonicalizeResource(value: unknown, relativePath = 'resource'): unknown {
+    return this.parser.canonicalizeUnknown(value, relativePath);
   }
 
   async listResourceFiles(harnessRoot: string): Promise<string[]> {

@@ -1,10 +1,18 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial } from 'typeorm';
+import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
+import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ConversationAutoIngestContract } from '../contracts/conversation-auto-ingest.contract';
 import { ConversationEntity } from '../entities/conversation.entity';
 import { ConversationRepository } from '../repositories/conversation.repository';
 import { ConversationTargetScopeService } from '../services/conversation-target-scope.service';
+import { ConversationTransitionService } from '../services/conversation-transition.service';
+import type { UpdateConversationInput } from '../types/update-conversation.input';
+import { QueryConversationByIdUseCase } from './query-conversation-by-id.use-case';
 
 @Injectable()
 export class UpdateConversationUseCase {
@@ -13,9 +21,16 @@ export class UpdateConversationUseCase {
     private readonly logger: PinoLogger,
     private readonly conversationRepository: ConversationRepository,
     private readonly targetScope: ConversationTargetScopeService,
+    private readonly transitions: ConversationTransitionService,
+    private readonly queryConversationById: QueryConversationByIdUseCase,
+    @Optional() private readonly autoIngest?: ConversationAutoIngestContract,
+    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
+    @Optional() private readonly sessionContextService?: SessionContextService,
   ) {}
 
-  async execute({ id, ...data }: DeepPartial<ConversationEntity> & { id: UUID }): Promise<ConversationEntity> {
+  async execute(input: UpdateConversationInput) {
+    const { id, appendTransition, ...raw } = input;
+    let data: DeepPartial<ConversationEntity> = { ...raw };
     this.logger.info(`Updating conversation with id ${id}`);
     if (data.title !== undefined) {
       const title = data.title.trim();
@@ -23,14 +38,59 @@ export class UpdateConversationUseCase {
       data = { ...data, title };
     }
 
+    const needsPrior =
+      data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined || data.archived !== undefined || appendTransition !== undefined;
+    const prior = needsPrior ? await this.conversationRepository.findConversationById(id) : null;
+
     if (data.targetId !== undefined || data.projectId !== undefined || data.kind !== undefined) {
-      const current = await this.conversationRepository.findConversationById(id);
       await this.targetScope.assertTarget({
-        kind: data.kind ?? current.kind,
-        targetId: (data.targetId !== undefined ? data.targetId : current.targetId) as string | null | undefined,
-        projectId: (data.projectId !== undefined ? data.projectId : current.projectId) as string | null | undefined,
+        kind: data.kind ?? prior!.kind,
+        targetId: (data.targetId !== undefined ? data.targetId : prior!.targetId) as string | null | undefined,
+        projectId: (data.projectId !== undefined ? data.projectId : prior!.projectId) as string | null | undefined,
       });
     }
-    return await this.conversationRepository.updateConversation(id, data);
+
+    if (prior) {
+      let transitionLog = this.transitions.list(prior);
+      const baseConversation = () => ({ ...prior, transitionLog });
+
+      if (data.targetId !== undefined && data.targetId !== prior.targetId && prior.kind === ConversationKind.AGENT) {
+        const from = prior.targetName?.trim() || 'Previous agent';
+        const to = (typeof data.targetName === 'string' ? data.targetName : prior.targetName)?.trim() || 'New agent';
+        if (from !== to) {
+          transitionLog = this.transitions.append(baseConversation(), { kind: 'agent-switch', from, to }, prior.messages ?? []);
+        }
+      }
+
+      if (appendTransition) {
+        transitionLog = this.transitions.append(baseConversation(), appendTransition, prior.messages ?? []);
+      }
+
+      if (transitionLog.length !== this.transitions.list(prior).length) {
+        data = { ...data, transitionLog };
+      }
+    }
+
+    const updated = await this.conversationRepository.updateConversation(id, data);
+
+    if (data.archived === true && prior && !prior.archived && updated.projectId && updated.kind !== ConversationKind.AGENCY) {
+      await this.lifecycleHooks?.emitAndWait({
+        hookEvent: 'SessionEnd',
+        projectId: updated.projectId,
+        conversationId: id,
+        sessionId: id,
+      });
+      await this.sessionContextService?.clear(id);
+    }
+
+    if (data.memoryExtractionStatus === MemoryExtractionStatus.COMPLETED && updated.projectId && this.autoIngest) {
+      try {
+        await this.autoIngest.autoIngestConversationIfEnabled(updated.projectId, updated.id);
+      } catch (error) {
+        this.logger.warn(`Auto-ingest for conversation ${updated.id} failed (non-fatal): ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+
+    return this.queryConversationById.execute(id);
   }
 }

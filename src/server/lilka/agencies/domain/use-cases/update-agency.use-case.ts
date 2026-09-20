@@ -1,11 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial } from 'typeorm';
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource, DeepPartial } from 'typeorm';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyGraphTopologyService } from '@/server/lilka/steps/domain/services/agency-graph-topology.service';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
-import { AgencyEntity } from '../entities/agency.entity';
+import type { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
@@ -16,9 +18,14 @@ export class UpdateAgencyUseCase {
     private readonly agencyRepository: AgencyRepository,
     private readonly agencyVersionContract: AgencyVersionContract,
     private readonly graphTopology: AgencyGraphTopologyService,
+    @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
+    return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(id, data)) : this.executeCoordinated(id, data);
+  }
+
+  private async executeCoordinated(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${id} and data ${JSON.stringify(data)}`);
     let agencyData = data;
 

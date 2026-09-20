@@ -21,6 +21,7 @@ export class ChangeTriggerStatusUseCase {
     try {
       const managed = await this.queryTriggerByIdUseCase.execute(projectId, id);
       if (managed?.historySettingId) throw new BadRequestException('Manage this automation in Chronicles and Computer History settings');
+      if (managed?.behaviorKey) throw new BadRequestException('This trigger is managed in the Behaviors hub');
       if (isActive) {
         const current = await this.queryTriggerByIdUseCase.execute(projectId, id);
         if (!current) return;

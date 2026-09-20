@@ -1,10 +1,10 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CreateSkillFileUseCase } from '../../domain/use-cases/create-skill-file.use-case';
 import { QuerySkillsUseCase } from '../../domain/use-cases/query-skills.use-case';
 
 @Injectable()
-export class SkillsRegistry implements OnApplicationBootstrap {
+export class SkillsRegistry {
   constructor(
     @InjectPinoLogger(SkillsRegistry.name)
     private readonly logger: PinoLogger,
@@ -12,9 +12,11 @@ export class SkillsRegistry implements OnApplicationBootstrap {
     private readonly createSkillFileUseCase: CreateSkillFileUseCase,
   ) {}
 
-  async onApplicationBootstrap() {
+  async runBootstrap() {
+    const [allSkills, migrateError] = await this.querySkillsUseCase.execute({ includeInvalid: true });
+    if (migrateError || !allSkills?.some((skill) => !skill.files?.length)) return;
     this.logger.info('Initializing skills registry');
-    await this.migrateExistingSkills();
+    await this.migrateExistingSkills(allSkills);
   }
 
   /**
@@ -22,11 +24,7 @@ export class SkillsRegistry implements OnApplicationBootstrap {
    * that still only have data in the deprecated `promptTemplate` column.
    * Safe to remove once all skills have been migrated to SkillFileEntity.
    */
-  private async migrateExistingSkills() {
-    const [allSkills, migrateError] = await this.querySkillsUseCase.execute({
-      includeInvalid: true,
-    });
-    if (migrateError || !allSkills) return;
+  private async migrateExistingSkills(allSkills: NonNullable<Awaited<ReturnType<QuerySkillsUseCase['execute']>>[0]>) {
     let migrated = 0;
     for (const skill of allSkills) {
       if (!skill.files || skill.files.length === 0) {

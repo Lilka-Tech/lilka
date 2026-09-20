@@ -7,11 +7,15 @@ import { ConversationTargetScopeService } from '@/server/lilka/conversations/dom
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { assertConfiguredInvocation, withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
+import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AcpDiscoveryResult, AcpLiveConnectionHandle, AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
+import { resolveAgentExecutionEntries } from './agent-execution-sequence';
 
 export type AcpWarmSessionStatus = 'warming' | 'ready' | 'busy' | 'error';
 
@@ -23,6 +27,8 @@ export type EnsureAcpWarmSessionInput = {
 };
 
 export type AcpWarmSessionSnapshot = {
+  providerId?: string;
+  providerName?: string;
   warmSessionId: UUID;
   status: AcpWarmSessionStatus;
   ok: boolean;
@@ -35,6 +41,7 @@ export type AcpWarmSessionSnapshot = {
 type WarmSessionEntry = {
   warmSessionId: UUID;
   providerId?: string;
+  providerName?: string;
   conversationId: UUID;
   key: string;
   status: AcpWarmSessionStatus;
@@ -76,11 +83,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   }
 
   async ensure(input: EnsureAcpWarmSessionInput): Promise<AcpWarmSessionSnapshot> {
-    await this.targetScope.assertAgentExecution(input);
+    await this.targetScope.assertAgentPrewarm(input);
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
     const useRtk = await this.resolveProjectRtkPreference(input.projectId);
-    const fingerprint = await this.buildFingerprint(agent, useRtk, input.projectId);
+    const conversationAcpOptions = await this.resolveConversationAcpOptions(input.conversationId);
+    const fingerprint = await this.buildFingerprint(agent, useRtk, input.projectId, conversationAcpOptions);
 
     const existingId = this.keyIndex.get(key);
     if (existingId) {
@@ -101,6 +109,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     const entry: WarmSessionEntry = {
       warmSessionId,
       providerId: this.resolvePrimaryProvider(agent)?.id,
+      providerName: this.resolvePrimaryProvider(agent)?.name,
       conversationId: input.conversationId,
       key,
       status: 'warming',
@@ -114,7 +123,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     this.sessions.set(warmSessionId, entry);
     this.keyIndex.set(key, warmSessionId);
 
-    entry.warmPromise = this.warmSession(entry, agent, input, useRtk).finally(() => {
+    entry.warmPromise = this.warmSession(entry, agent, input, useRtk, conversationAcpOptions).finally(() => {
       entry.warmPromise = null;
     });
 
@@ -150,9 +159,16 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       throw new Error(`ACP warm session ${warmSessionId} is not ready (status=${entry.status})`);
     }
     const agent = await this.agentService.queryAgentById(scope.agentId);
+    if (agent.cognitivePolicy) {
+      const invocation = assertConfiguredInvocation();
+      if (invocation?.engine.kind !== 'acp' || invocation.operation !== 'loop' || invocation.engine.id !== entry.providerId) {
+        throw new CognitiveOperationUnsupportedError('loop', 'acp_warm_engine_mismatch', invocation?.engine);
+      }
+    }
     const useRtk = await this.resolveProjectRtkPreference(scope.projectId);
+    const conversationAcpOptions = await this.resolveConversationAcpOptions(scope.conversationId);
     if (
-      entry.fingerprint !== (await this.buildFingerprint(agent, useRtk, scope.projectId)) ||
+      entry.fingerprint !== (await this.buildFingerprint(agent, useRtk, scope.projectId, conversationAcpOptions)) ||
       (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)
     ) {
       await this.release(warmSessionId);
@@ -195,6 +211,30 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return true;
   }
 
+  /**
+   * Applies a config option (or legacy mode) to the live warm session and refreshes its cached
+   * discovery in place. This is how the chat surface loads model-dependent options (reasoning,
+   * context window, …) when the user changes the model, without re-warming the session — so the
+   * options bar never blanks out into the initial loader.
+   */
+  async applyConfigOption(
+    warmSessionId: UUID,
+    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+  ): Promise<AcpWarmSessionSnapshot> {
+    const entry = this.requireEntry(warmSessionId);
+    if (entry.status !== 'ready' || !entry.connection) {
+      throw new ConflictException(`ACP warm session ${warmSessionId} is not ready (status=${entry.status}).`);
+    }
+    entry.lastHeartbeatAt = Date.now();
+    try {
+      entry.discovery = await this.acpStream.applyConfigOptionOnConnection(entry.connection, change);
+    } catch (error) {
+      this.logger.warn(`ACP warm session applyConfigOption failed warmSessionId="${warmSessionId}": ${this.errorMessage(error)}`);
+      throw error;
+    }
+    return this.toSnapshot(entry);
+  }
+
   async release(warmSessionId: UUID): Promise<void> {
     const entry = this.sessions.get(warmSessionId);
     if (!entry) return;
@@ -222,7 +262,13 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
-  private async warmSession(entry: WarmSessionEntry, agent: AgentEntity, input: EnsureAcpWarmSessionInput, useRtk: boolean): Promise<AcpWarmSessionSnapshot> {
+  private async warmSession(
+    entry: WarmSessionEntry,
+    agent: AgentEntity,
+    input: EnsureAcpWarmSessionInput,
+    useRtk: boolean,
+    conversationAcpOptions: Record<string, unknown> | null,
+  ): Promise<AcpWarmSessionSnapshot> {
     try {
       const [{ skills }, selection] = await Promise.all([
         this.capabilityResolver.resolve(input.agentId, input.projectId),
@@ -237,20 +283,31 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
       this.logger.info(`Warming ACP session warmSessionId="${entry.warmSessionId}" agentId="${input.agentId}" conversationId="${input.conversationId}"`);
 
-      const connection = await this.acpStream.openConnection({
-        agent,
-        projectId: input.projectId,
-        useRtk,
-        // The server-owned conversation worktree is authoritative. The client still
-        // sends workspaceCwd for backwards compatibility, but that path is the Cowork
-        // project root and must never replace the isolated chat workspace.
-        workspaceCwd,
-        skills,
-        permittedMcps: this.resolvePermittedMcps(agent),
-        acpCommand: provider.command,
-        acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
-        acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
-      });
+      // Per-conversation ACP options take precedence over the agent defaults, so each chat keeps
+      // its own model/effort/context/mode selections. Applied via the standard applySavedAcpOptions
+      // path by overriding the agent object we hand to openConnection for this session only.
+      const sessionAgent = conversationAcpOptions ? ({ ...agent, acpOptions: conversationAcpOptions } as AgentEntity) : agent;
+
+      const open = () =>
+        this.acpStream.openConnection({
+          agent: sessionAgent,
+          projectId: input.projectId,
+          useRtk,
+          // The server-owned conversation worktree is authoritative. The client still
+          // sends workspaceCwd for backwards compatibility, but that path is the Cowork
+          // project root and must never replace the isolated chat workspace.
+          workspaceCwd,
+          skills,
+          permittedMcps: this.resolvePermittedMcps(sessionAgent),
+          acpCommand: provider.command,
+          acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
+          acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
+        });
+      const connection = agent.cognitivePolicy
+        ? await withCognitivePolicy(agent.cognitivePolicy, () =>
+            withConfiguredInvocation(CognitiveEngineRefSchema.parse({ kind: 'acp', id: provider.id }), 'loop', open),
+          )
+        : await open();
 
       entry.connection = connection;
       entry.discovery = this.acpStream.toDiscoveryResult(connection);
@@ -285,7 +342,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return `${input.projectId}:${input.conversationId}:${input.agentId}`;
   }
 
-  private async buildFingerprint(agent: AgentEntity, useRtk = false, projectId?: UUID): Promise<string> {
+  private async buildFingerprint(
+    agent: AgentEntity,
+    useRtk = false,
+    projectId?: UUID,
+    conversationAcpOptions?: Record<string, unknown> | null,
+  ): Promise<string> {
     const provider = this.resolvePrimaryProvider(agent);
     const pluginDigests = await this.resolvePluginDigests(agent);
     const customToolConfiguration = await this.resolveCustomToolConfiguration(agent);
@@ -294,6 +356,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       .update(
         JSON.stringify({
           agent: { name: agent.name, systemPrompt: agent.systemPrompt, knowledgeLabIds: agent.knowledgeLabIds },
+          cognitivePolicy: agent.cognitivePolicy ?? null,
           skills: skills
             .map((skill) => ({
               id: skill.id,
@@ -302,8 +365,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
               files: (skill.files ?? []).map((file) => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)),
             }))
             .sort((a, b) => a.id.localeCompare(b.id)),
-          provider: provider ? { command: provider.command, args: provider.args, envData: provider.envData } : null,
-          acpOptions: agent.acpOptions ?? {},
+          provider: provider ? { id: provider.id, command: provider.command, args: provider.args, envData: provider.envData } : null,
+          acpOptions: conversationAcpOptions ?? agent.acpOptions ?? {},
           pluginDigests,
           customToolConfiguration,
           useRtk,
@@ -403,12 +466,46 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
-  private resolvePrimaryProvider(agent: AgentEntity): { id?: string; command: string; args?: string[]; envData?: Record<string, string> } | null {
+  /**
+   * Reads the per-conversation ACP option selections. These take precedence over the agent's
+   * defaults so each chat keeps its own model/effort/context/mode choices. Returns null when the
+   * conversation has none, letting callers fall back to the agent defaults.
+   */
+  private async resolveConversationAcpOptions(conversationId: UUID): Promise<Record<string, unknown> | null> {
+    if (!this.moduleRef) return null;
+    try {
+      const { DataSource } = await import('typeorm');
+      const dataSource = this.moduleRef.get(DataSource, { strict: false });
+      const rows = (await dataSource.query('SELECT acpOptions FROM conversation_entity WHERE id = ? LIMIT 1', [conversationId])) as Array<{
+        acpOptions: string | null;
+      }>;
+      const raw = rows[0]?.acpOptions;
+      if (!raw) return null;
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0 ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private resolvePrimaryProvider(
+    agent: AgentEntity,
+  ): { id?: string; name?: string; command: string; args?: string[]; envData?: Record<string, string> } | null {
+    if (agent.cognitivePolicy) {
+      const primary = resolveAgentExecutionEntries(agent)[0];
+      return primary?.type === 'acp' ? primary.entity : null;
+    }
     const sequenceProvider = agent.resolvedExecutionSequence?.find((entry) => entry.type === 'acp')?.entity as
-      | { id?: string; command?: string; args?: string[]; envData?: Record<string, string> }
+      | { id?: string; name?: string; command?: string; args?: string[]; envData?: Record<string, string> }
       | undefined;
     if (sequenceProvider?.command) {
-      return { id: sequenceProvider.id, command: sequenceProvider.command, args: sequenceProvider.args, envData: sequenceProvider.envData };
+      return {
+        id: sequenceProvider.id,
+        name: sequenceProvider.name,
+        command: sequenceProvider.command,
+        args: sequenceProvider.args,
+        envData: sequenceProvider.envData,
+      };
     }
     if (agent.acpProvider) return agent.acpProvider;
     if (agent.acpCommand) {
@@ -438,6 +535,8 @@ export class AcpWarmSessionService implements OnModuleDestroy {
   private toSnapshot(entry: WarmSessionEntry): AcpWarmSessionSnapshot {
     return {
       warmSessionId: entry.warmSessionId,
+      providerId: entry.providerId,
+      providerName: entry.providerName,
       status: entry.status,
       ok: entry.discovery.ok,
       error: entry.discovery.error ?? entry.error ?? null,

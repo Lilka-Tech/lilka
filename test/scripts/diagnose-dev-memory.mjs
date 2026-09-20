@@ -42,12 +42,18 @@ child.stderr.on('data', consume);
 
 function groupProcesses() {
   if (!child.pid || process.platform === 'win32') return [];
-  const output = execFileSync('ps', ['-axo', 'pid=,pgid=,rss=,command='], { encoding: 'utf8' });
+  const output = execFileSync('ps', ['-axo', 'pid=,pgid=,rss=,command='], {
+    encoding: 'utf8',
+  });
   return output
     .split('\n')
     .map((line) => line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/))
     .filter((match) => match && Number(match[2]) === child.pid)
-    .map((match) => ({ pid: Number(match[1]), rssMiB: Number(match[3]) / 1024, command: match[4] }));
+    .map((match) => ({
+      pid: Number(match[1]),
+      rssMiB: Number(match[3]) / 1024,
+      command: match[4],
+    }));
 }
 
 function component(command) {
@@ -65,7 +71,10 @@ function component(command) {
 function physicalFootprintMiB(pid, rssMiB) {
   if (process.platform !== 'darwin') return rssMiB;
   try {
-    const output = execFileSync('vmmap', ['-summary', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const output = execFileSync('vmmap', ['-summary', String(pid)], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
     const match = output.match(/Physical footprint:\s+([\d.]+)([KMG])/);
     if (!match) return rssMiB;
     const value = Number(match[1]);
@@ -120,7 +129,11 @@ function snapshot() {
 
 function runFirstUseCommand(command) {
   return new Promise((resolve) => {
-    const trigger = spawn(process.env.SHELL || '/bin/sh', ['-lc', command], { cwd: process.cwd(), env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const trigger = spawn(process.env.SHELL || '/bin/sh', ['-lc', command], {
+      cwd: process.cwd(),
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let output = '';
     trigger.stdout.on('data', (chunk) => (output += chunk));
     trigger.stderr.on('data', (chunk) => (output += chunk));

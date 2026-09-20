@@ -1,5 +1,5 @@
 import { expect, test } from '../agency-fixture';
-import { finalizeAgencyTaskResponse, qualityGateFail, qualityGatePass, textResponse } from '../helpers/fixture-builders';
+import { finalizeAgencyTaskResponse, qualityGateFail, qualityGatePass, sendTaskResponse } from '../helpers/fixture-builders';
 
 test.describe('Agency: Quality gate execution', () => {
   test('quality gate requests changes, retries the allowed previous step, then completes after approval', async ({ agencyApi }) => {
@@ -13,16 +13,16 @@ test.describe('Agency: Quality gate execution', () => {
           order: 1,
           agentName: 'QA',
           stepKind: 'quality_gate',
-          allowedNextStepNames: ['Work'],
+          allowedNextStepNames: ['Work', 'Finalize'],
           maxRetries: 2,
         },
         { name: 'Finalize', order: 2, agentName: 'Finalizer' },
       ],
     });
 
-    await agencyApi.registerStepFixture(seed.stepIds.Work, textResponse('Attempt 1 output'));
+    await agencyApi.registerStepFixture(seed.stepIds.Work, sendTaskResponse('Attempt 1 output', seed.stepIds.QA));
     await agencyApi.registerStepFixture(seed.stepIds.QA, qualityGateFail('Missing acceptance criteria'));
-    await agencyApi.registerStepFixture(seed.stepIds.Work, textResponse('Attempt 2 output with acceptance criteria'));
+    await agencyApi.registerStepFixture(seed.stepIds.Work, sendTaskResponse('Attempt 2 output with acceptance criteria', seed.stepIds.QA));
     await agencyApi.registerStepFixture(seed.stepIds.QA, qualityGatePass('Approved after retry'));
     await agencyApi.registerStepFixture(seed.stepIds.Finalize, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Final output after approval'));
 
@@ -30,7 +30,7 @@ test.describe('Agency: Quality gate execution', () => {
     const result = await agencyApi.waitForTask(taskId);
     const steps = result.stepExecutions ?? [];
 
-    expect(result.status).toBe('completed');
+    expect(result.status, result.output ?? undefined).toBe('completed');
     expect(result.output).toContain('Final output after approval');
 
     const workAttempts = steps.filter((step) => step.stepName === 'Work');

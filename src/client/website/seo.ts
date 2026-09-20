@@ -1,0 +1,156 @@
+export const SITE_ORIGIN = 'https://lilka.tech';
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/motion/section-01-hero.png`;
+const STRUCTURED_DATA_ID = 'lilka-structured-data';
+
+export type PageSeo = {
+  title: string;
+  description: string;
+  lang: 'en' | 'pt-BR';
+  canonicalPath: string;
+  noindex?: boolean;
+  structuredData?: Record<string, unknown> | Record<string, unknown>[];
+};
+
+const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: 'Lilka',
+    url: SITE_ORIGIN,
+    logo: DEFAULT_OG_IMAGE,
+    sameAs: ['https://github.com/Lilka-Tech/lilka'],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'Lilka',
+    url: SITE_ORIGIN,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'macOS, Windows',
+    description:
+      'Design, run, and improve AI agents with full visibility — transparent tools and skills, shared harnesses, real context, and deliberate agencies.',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Lilka',
+    url: SITE_ORIGIN,
+  },
+];
+
+const pageSeoByPath: Record<string, PageSeo> = {
+  '/': {
+    title: 'Lilka — See what your agents actually do',
+    description:
+      'Design, run, and improve AI agents with full visibility — transparent tools and skills, shared harnesses, real context, and deliberate agencies.',
+    lang: 'en',
+    canonicalPath: '/',
+    structuredData: HOME_STRUCTURED_DATA,
+  },
+  '/privacy': {
+    title: 'Privacy policy — Lilka',
+    description: 'How Lilka processes personal data on lilka.tech, Lilka Desktop, Lilka Cloud, and the marketplace.',
+    lang: 'en',
+    canonicalPath: '/privacy',
+  },
+  '/retention': {
+    title: 'Data retention — Lilka',
+    description: 'Retention periods, deletion, and storage policies for Lilka data.',
+    lang: 'en',
+    canonicalPath: '/retention',
+  },
+  '/terms': {
+    title: 'Terms of use — Lilka',
+    description: 'Lilka terms of use, Elastic License 2.0, and related legal documents.',
+    lang: 'en',
+    canonicalPath: '/terms',
+  },
+  '/contribute': {
+    title: 'Contributor agreement — Lilka',
+    description: 'Terms for contributing code, documentation, and media to the Lilka project.',
+    lang: 'en',
+    canonicalPath: '/contribute',
+  },
+  '/cla': {
+    title: 'Contributor agreement — Lilka',
+    description: 'Terms for contributing code, documentation, and media to the Lilka project.',
+    lang: 'en',
+    canonicalPath: '/contribute',
+    noindex: true,
+  },
+  '/contributors': {
+    title: 'Contributors — Lilka',
+    description: 'Public credits for people who contributed to the Lilka project.',
+    lang: 'en',
+    canonicalPath: '/contributors',
+  },
+};
+
+export function normalizeWebsitePath(pathname: string) {
+  const path = pathname.replace(/\/$/, '') || '/';
+  return path in pageSeoByPath ? path : '/';
+}
+
+export function getPageSeo(pathname: string): PageSeo {
+  return pageSeoByPath[normalizeWebsitePath(pathname)];
+}
+
+function setMeta(name: string, content: string, property = false) {
+  const attr = property ? 'property' : 'name';
+  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${name}"]`);
+  if (!element) {
+    element = document.createElement('meta');
+    element.setAttribute(attr, name);
+    document.head.appendChild(element);
+  }
+  element.setAttribute('content', content);
+}
+
+function setLink(rel: string, href: string) {
+  let element = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  if (!element) {
+    element = document.createElement('link');
+    element.setAttribute('rel', rel);
+    document.head.appendChild(element);
+  }
+  element.setAttribute('href', href);
+}
+
+function setStructuredData(data?: PageSeo['structuredData']) {
+  const existing = document.getElementById(STRUCTURED_DATA_ID) as HTMLScriptElement | null;
+  if (!data) {
+    existing?.remove();
+    return;
+  }
+
+  const script = existing ?? document.createElement('script');
+  script.id = STRUCTURED_DATA_ID;
+  script.setAttribute('type', 'application/ld+json');
+  script.textContent = JSON.stringify(data);
+  if (!existing) document.head.appendChild(script);
+}
+
+export function applyPageSeo(pathname: string) {
+  const seo = getPageSeo(pathname);
+  const canonicalUrl = `${SITE_ORIGIN}${seo.canonicalPath === '/' ? '' : seo.canonicalPath}`;
+  const ogLocale = seo.lang === 'pt-BR' ? 'pt_BR' : 'en_US';
+
+  document.title = seo.title;
+  document.documentElement.lang = seo.lang;
+  setMeta('description', seo.description);
+  setMeta('robots', seo.noindex ? 'noindex, follow' : 'index, follow');
+  setMeta('og:title', seo.title, true);
+  setMeta('og:description', seo.description, true);
+  setMeta('og:url', canonicalUrl, true);
+  setMeta('og:image', DEFAULT_OG_IMAGE, true);
+  setMeta('og:type', 'website', true);
+  setMeta('og:site_name', 'Lilka', true);
+  setMeta('og:locale', ogLocale, true);
+  setMeta('twitter:card', 'summary_large_image');
+  setMeta('twitter:title', seo.title);
+  setMeta('twitter:description', seo.description);
+  setMeta('twitter:image', DEFAULT_OG_IMAGE);
+  setLink('canonical', canonicalUrl);
+  setStructuredData(seo.structuredData);
+}

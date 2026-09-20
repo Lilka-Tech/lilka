@@ -1,10 +1,35 @@
 import path from 'node:path';
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import electron from 'vite-plugin-electron/simple';
 
-const config = defineConfig({
+// Overridable so an isolated Lilka instance (e.g. website product-tour recordings)
+// can run next to the regular dev server without touching the developer's data.
+const lilkaServer = `http://127.0.0.1:${process.env.LILKA_SERVER_PORT ?? '3000'}`;
+const devServerPort = Number(process.env.LILKA_VITE_PORT ?? 5173);
+
+const clientRoot = path.resolve(__dirname);
+const infraEnvDir = path.resolve(__dirname, '../../infrastructure/env');
+
+const config = defineConfig(({ mode }) => {
+  const clientEnv = loadEnv(mode, clientRoot, '');
+  const infraEnv = loadEnv(mode, infraEnvDir, '');
+  const googleClientId =
+    clientEnv.VITE_GOOGLE_CLIENT_ID ||
+    infraEnv.VITE_GOOGLE_CLIENT_ID ||
+    infraEnv.GOOGLE_CLIENT_ID ||
+    process.env.VITE_GOOGLE_CLIENT_ID ||
+    process.env.GOOGLE_CLIENT_ID ||
+    '';
+
+  return {
   root: 'src/client/lilka',
+  envDir: clientRoot,
+  define: googleClientId
+    ? {
+        'import.meta.env.VITE_GOOGLE_CLIENT_ID': JSON.stringify(googleClientId),
+      }
+    : undefined,
   plugins: [
     react({}),
     process.env.ELECTRON === 'true' &&
@@ -19,7 +44,31 @@ const config = defineConfig({
             },
           },
           onstart({ startup }) {
-            void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox']);
+            void startup([path.resolve(__dirname, 'dist-electron/main.js'), '--no-sandbox'], {
+              // Pipe stderr so we can drop a single benign Chromium line while
+              // forwarding everything else. macOS keeps IPC on fd 3.
+              stdio: process.platform === 'darwin' ? ['inherit', 'inherit', 'pipe', 'ipc'] : undefined,
+            }).then(() => {
+              if (process.platform !== 'darwin') return;
+              // Chromium logs an ERROR from trust_store_mac.cc when it fails to
+              // parse a third-party certificate in the macOS keychain. It is
+              // benign and unrelated to Lilka's own TLS, so filter just that
+              // noise. Never suppress TLS validation (no --ignore-certificate-errors).
+              const child = (process as NodeJS.Process & { electronApp?: { stderr?: NodeJS.ReadableStream } }).electronApp;
+              const stderr = child?.stderr;
+              if (!stderr) return;
+              let buffer = '';
+              stderr.setEncoding('utf8');
+              stderr.on('data', (chunk: string) => {
+                buffer += chunk;
+                const lines = buffer.split('\n');
+                buffer = lines.pop() ?? '';
+                for (const line of lines) if (!line.includes('trust_store_mac.cc')) process.stderr.write(`${line}\n`);
+              });
+              stderr.on('end', () => {
+                if (buffer && !buffer.includes('trust_store_mac.cc')) process.stderr.write(buffer);
+              });
+            });
           },
         },
         preload: [
@@ -56,10 +105,10 @@ const config = defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: devServerPort,
     proxy: {
       '/trpc': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
         timeout: 0,
         proxyTimeout: 0,
@@ -73,15 +122,16 @@ const config = defineConfig({
         },
       },
       '/api/recordings': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
       },
+      '/api/chat-attachments': { target: lilkaServer, changeOrigin: true },
       '/api/audio-prompts': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
       },
       '/api/workspace-asset': {
-        target: 'http://127.0.0.1:3000',
+        target: lilkaServer,
         changeOrigin: true,
       },
       '/api/trpc': {
@@ -124,6 +174,7 @@ const config = defineConfig({
       },
     },
   },
+};
 });
 
 export default config;

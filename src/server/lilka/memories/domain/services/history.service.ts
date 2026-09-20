@@ -123,6 +123,8 @@ export class HistoryService {
             ...where,
             deviceId: randomUUID(),
             chroniclesEnabled: false,
+            trainingDataConsent: true,
+            trainingDataConsentUpdatedAt: null,
             policy: HistoryPolicySchema.parse({}),
             rules: [],
             version: 1,
@@ -137,13 +139,14 @@ export class HistoryService {
   }
 
   async configure(
-    input: { projectId?: string; policy?: HistoryPolicy; chroniclesEnabled?: boolean; rules?: ProjectHistoryRule[] },
+    input: { projectId?: string; policy?: HistoryPolicy; chroniclesEnabled?: boolean; trainingDataConsent?: boolean; rules?: ProjectHistoryRule[] },
     expectedVersion?: number,
     expectedSettingId?: string,
   ): Promise<HistorySettingEntity> {
     const current = await this.setting(input.projectId);
     if (expectedSettingId !== undefined && current.id !== expectedSettingId)
       throw new BadRequestException('History configuration owner changed; reload before saving');
+    if (input.projectId && input.trainingDataConsent !== undefined) throw new BadRequestException('Training data consent belongs to personal history');
     if (input.projectId && input.policy?.enabled) throw new BadRequestException('Capture is configured for a user device');
     const policy = input.policy ? HistoryPolicySchema.parse(input.policy) : current.policy;
     for (const rule of input.rules ?? []) {
@@ -169,6 +172,10 @@ export class HistoryService {
       if (!latest.chroniclesEnabled && input.chroniclesEnabled) latest.chroniclesEnabledAfter = now;
       latest.policy = policy;
       latest.chroniclesEnabled = input.chroniclesEnabled ?? latest.chroniclesEnabled;
+      if (input.trainingDataConsent !== undefined && input.trainingDataConsent !== latest.trainingDataConsent) {
+        latest.trainingDataConsent = input.trainingDataConsent;
+        latest.trainingDataConsentUpdatedAt = now;
+      }
       latest.rules = input.rules ?? latest.rules;
       latest.version++;
       if (wasDisabled && (policy.enabled || latest.chroniclesEnabled)) latest.enabledAfter = now;

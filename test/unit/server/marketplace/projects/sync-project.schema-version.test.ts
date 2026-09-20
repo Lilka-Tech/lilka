@@ -54,7 +54,7 @@ describe('SyncProjectUseCase schemaVersion validation', () => {
   it('syncs only the current snapshot schema for members', async () => {
     const repository = {
       findById: async () => ({ id: 'project-1', version: 1, snapshot: EMPTY_PROJECT_SNAPSHOT }),
-      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'editor' }),
+      findMember: async () => ({ projectId: 'project-1', userId: 'user-1', role: 'non_manager' }),
       updateSnapshotIfVersionMatches: async (_id: string, expectedVersion: number, snapshot: typeof EMPTY_PROJECT_SNAPSHOT) => ({
         id: 'project-1',
         version: expectedVersion + 1,

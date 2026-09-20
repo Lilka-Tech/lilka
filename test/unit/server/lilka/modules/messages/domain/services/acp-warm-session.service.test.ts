@@ -11,6 +11,8 @@ import { AgentCapabilityResolverService } from '@/server/lilka/messages/domain/s
 import type { AcpLiveConnection } from '@/server/lilka/messages/outbound/adapters/acp-live-connection.type';
 import type { AcpDiscoveryResult } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
+import { assertConfiguredInvocation, withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 
 const projectId = '11111111-1111-4111-8111-111111111111' as const;
 const conversationId = '22222222-2222-4222-8222-222222222222' as const;
@@ -44,6 +46,53 @@ function createFakeConnection(discovery: AcpDiscoveryResult): AcpLiveConnection 
 }
 
 describe('AcpWarmSessionService', () => {
+  it('warms the explicit loop engine and rejects a different engine reference even when the legacy ACP differs', async () => {
+    const configured = { kind: 'acp', id: '44444444-4444-4444-8444-444444444444' } as const;
+    const legacy = { kind: 'acp', id: '55555555-5555-4555-8555-555555555555' } as const;
+    const policy = CognitivePolicySchema.parse({ version: 1, controller: 'generative', routes: { loop: { engines: [configured, legacy] } } });
+    const discovery: AcpDiscoveryResult = { ok: true, configOptions: [], modes: null, availableCommands: [] };
+    const connection = createFakeConnection(discovery);
+    const invocations: unknown[] = [];
+    const openConnection = mock(async () => {
+      invocations.push(assertConfiguredInvocation());
+      return connection;
+    });
+    const agent = {
+      id: agentId,
+      cognitivePolicy: policy,
+      acpProvider: { id: legacy.id, name: 'Legacy', command: 'legacy' },
+      resolvedCognitiveEngines: [{ type: 'acp', id: configured.id, entity: { id: configured.id, name: 'Configured', command: 'configured' } }],
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+    const service = new AcpWarmSessionService(
+      { openConnection, closeConnection: async () => {}, toDiscoveryResult: () => discovery } as never,
+      { queryAgentById: async () => agent } as never,
+      { resolve: async () => ({ skills: [] }) } as never,
+      { getOwnerSelection: async () => null } as never,
+      createPinoLoggerMock() as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
+    );
+    try {
+      const scope = { projectId, conversationId, agentId };
+      const warm = await service.ensure(scope);
+      expect(warm.status).toBe('ready');
+      expect(warm.providerId).toBe(configured.id);
+      expect(openConnection.mock.calls[0]?.[0]).toMatchObject({ acpCommand: 'configured' });
+      expect(invocations).toEqual([{ engine: configured, operation: 'loop' }]);
+      await expect(
+        withCognitivePolicy(policy, () => withConfiguredInvocation(legacy, 'loop', () => service.acquire(warm.warmSessionId, scope))),
+      ).rejects.toThrow('acp_warm_engine_mismatch');
+      const acquired = await withCognitivePolicy(policy, () => withConfiguredInvocation(configured, 'loop', () => service.acquire(warm.warmSessionId, scope)));
+      expect(acquired).toBe(connection);
+      service.releaseAcquire(warm.warmSessionId);
+      agent.cognitivePolicy = { ...policy, memory: { ...policy.memory, retrieval: false } };
+      await expect(
+        withCognitivePolicy(agent.cognitivePolicy, () => withConfiguredInvocation(configured, 'loop', () => service.acquire(warm.warmSessionId, scope))),
+      ).rejects.toThrow('configuration changed');
+    } finally {
+      service.onModuleDestroy();
+    }
+  });
   it('ensure creates a ready warm session and reuses it for the same key', async () => {
     const discovery: AcpDiscoveryResult = {
       ok: true,
@@ -57,7 +106,8 @@ describe('AcpWarmSessionService', () => {
 
     const agent = {
       id: agentId,
-      acpProvider: { id: 'prov-1', name: 'OpenCode', command: 'opencode', args: [], envData: {} },
+      acpProvider: { id: 'prov-1', name: 'Configured backend', command: 'opencode', args: [], envData: {} },
+      resolvedExecutionSequence: [{ type: 'acp', id: 'prov-1', entity: { id: 'prov-1', name: 'Mapped OpenCode', command: 'opencode', args: [], envData: {} } }],
       acpOptions: { model: 'gpt-4' },
       toolCallPermissions: [],
     } as unknown as AgentEntity;
@@ -71,7 +121,7 @@ describe('AcpWarmSessionService', () => {
         resolveExecutionPath: mock(async () => '/conversation-worktree'),
       } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId, workspaceCwd: '/shared-project-checkout' });
@@ -79,6 +129,11 @@ describe('AcpWarmSessionService', () => {
 
     expect(first.ok).toBe(true);
     expect(first.status).toBe('ready');
+    expect(first.providerName).toBe('Mapped OpenCode');
+    expect(agent.acpProvider?.name).toBe('Configured backend');
+    expect(first.providerId).toBe('prov-1');
+    expect(first).not.toHaveProperty('command');
+    expect(first).not.toHaveProperty('envData');
     expect(first.availableCommands).toEqual([{ name: 'review', description: 'Review changes' }]);
     expect(first.warmSessionId).toBe(second.warmSessionId);
     expect(openConnection).toHaveBeenCalledTimes(1);
@@ -111,6 +166,88 @@ describe('AcpWarmSessionService', () => {
     service.onModuleDestroy();
   });
 
+  it('applyConfigOption updates the live session discovery in place without re-warming', async () => {
+    const discovery: AcpDiscoveryResult = {
+      ok: true,
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          type: 'select',
+          currentValue: 'gpt-4',
+          options: [
+            { value: 'gpt-4', name: 'GPT-4' },
+            { value: 'fable', name: 'Claude Fable 5.1' },
+          ],
+        },
+      ],
+      modes: null,
+      availableCommands: [],
+    };
+    const connection = createFakeConnection(discovery);
+    const openConnection = mock(async () => connection);
+    const updatedDiscovery: AcpDiscoveryResult = {
+      ok: true,
+      configOptions: [
+        {
+          id: 'model',
+          name: 'Model',
+          type: 'select',
+          currentValue: 'fable',
+          options: [
+            { value: 'gpt-4', name: 'GPT-4' },
+            { value: 'fable', name: 'Claude Fable 5.1' },
+          ],
+        },
+        { id: 'reasoning', name: 'Reasoning', type: 'select', currentValue: 'high', options: [{ value: 'high', name: 'High' }] },
+      ],
+      modes: null,
+      availableCommands: [],
+    };
+    const applyConfigOptionOnConnection = mock(async (conn: AcpLiveConnection) => {
+      conn.discovery = updatedDiscovery;
+      return updatedDiscovery;
+    });
+
+    const agent = {
+      id: agentId,
+      acpProvider: { id: 'prov-1', name: 'Backend', command: 'opencode', args: [], envData: {} },
+      acpOptions: {},
+      toolCallPermissions: [],
+    } as unknown as AgentEntity;
+
+    const service = new AcpWarmSessionService(
+      {
+        openConnection,
+        closeConnection: mock(async () => {}),
+        toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery,
+        applyConfigOptionOnConnection,
+      } as never,
+      { queryAgentById: mock(async () => agent) } as never,
+      { resolve: mock(async () => ({ skills: [] })) } as never,
+      {
+        getOwnerSelection: mock(async () => ({ version: 1, members: [] })),
+        resolveExecutionPath: mock(async () => '/conversation-worktree'),
+      } as never,
+      createPinoLoggerMock() as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
+    );
+
+    const warm = await service.ensure({ projectId, conversationId, agentId });
+    expect(warm.status).toBe('ready');
+    expect(warm.configOptions.map((option) => option.id)).toEqual(['model']);
+
+    const snapshot = await service.applyConfigOption(warm.warmSessionId, { optionId: 'model', value: 'fable', kind: 'config' });
+
+    expect(applyConfigOptionOnConnection).toHaveBeenCalledTimes(1);
+    expect(applyConfigOptionOnConnection.mock.calls[0]?.[1]).toEqual({ optionId: 'model', value: 'fable', kind: 'config' });
+    // The snapshot returns the refreshed, model-specific options; the session was NOT re-opened.
+    expect(snapshot.configOptions.map((option) => option.id)).toEqual(['model', 'reasoning']);
+    expect(openConnection).toHaveBeenCalledTimes(1);
+
+    service.onModuleDestroy();
+  });
+
   it('invalidates changed instructions and rejects a warm ID from a different execution scope', async () => {
     const discovery: AcpDiscoveryResult = { ok: true, configOptions: [], modes: null, availableCommands: [] };
     const openConnection = mock(async () => createFakeConnection(discovery));
@@ -134,7 +271,7 @@ describe('AcpWarmSessionService', () => {
       } as never,
       { getOwnerSelection: async () => null } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
     const scope = { projectId, conversationId, agentId };
     try {
@@ -183,7 +320,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
     const session = await service.ensure({ projectId, conversationId, agentId });
 
@@ -214,7 +351,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId });
@@ -257,7 +394,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const first = await service.ensure({ projectId, conversationId, agentId });
@@ -290,7 +427,7 @@ describe('AcpWarmSessionService', () => {
       { resolve: mock(async () => ({ skills: [] })) } as never,
       { getOwnerSelection: mock(async () => null) } as never,
       createPinoLoggerMock() as never,
-      { assertAgentExecution: async () => {} } as never,
+      { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } as never,
     );
 
     const session = await service.ensure({ projectId, conversationId, agentId });
@@ -310,7 +447,7 @@ it('injects the real module context and invalidates warm approval changes', asyn
   const module = await Test.createTestingModule({
     providers: [
       AcpWarmSessionService,
-      { provide: ConversationTargetScopeService, useValue: { assertAgentExecution: async () => {} } },
+      { provide: ConversationTargetScopeService, useValue: { assertAgentPrewarm: async () => {}, assertAgentExecution: async () => {} } },
       { provide: AcpStreamPort, useValue: { openConnection, closeConnection, toDiscoveryResult: (conn: AcpLiveConnection) => conn.discovery } },
       {
         provide: AgentContract,

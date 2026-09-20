@@ -7,7 +7,7 @@ it('describes archived history without offering active conversation creation', (
   const html = renderToStaticMarkup(
     <ChatSidebar archived conversations={[]} activeId={null} onSelect={() => {}} onNewConversation={() => {}} targetIdentity={new Map()} />,
   );
-  expect(html).toContain('Nenhuma conversa arquivada');
-  expect(html).not.toContain('Nova conversa');
-  expect(html).not.toContain('Crie uma conversa');
+  expect(html).toContain('No archived conversations');
+  expect(html).not.toContain('New conversation');
+  expect(html).not.toContain('Create a');
 });

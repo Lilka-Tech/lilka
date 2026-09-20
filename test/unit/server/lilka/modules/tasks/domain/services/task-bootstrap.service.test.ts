@@ -22,7 +22,7 @@ describe('TaskBootstrapService', () => {
       } as any,
       { execute: async () => ({ resumeInterruptedTasks: true }) } as any,
     );
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
     expect(executed).toBe(false);
     expect(update.status).toBe(TaskStatus.FAILED);
     expect(update.terminalOutcome.reason).toBe('interrupted');
@@ -37,7 +37,7 @@ describe('TaskBootstrapService', () => {
       { execute: async () => (executeCalled = true) } as any,
     );
 
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
 
     expect(executeCalled).toBe(true);
   });
@@ -50,7 +50,7 @@ describe('TaskBootstrapService', () => {
       { execute: async () => (executeCalled = true) } as any,
     );
 
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
 
     expect(executeCalled).toBe(false);
   });
@@ -68,7 +68,7 @@ describe('TaskBootstrapService', () => {
       { execute: async () => ({ resumeInterruptedTasks: false }) } as any,
     );
 
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
 
     expect(executeCalled).toBe(false);
     expect(update).toEqual(

@@ -86,6 +86,156 @@ describe('ExecutionJournalService', () => {
     }
   });
 
+  it('journals an ACP tool call replayed under the same toolCallId without violating UNIQUE(traceId, sourceReference)', async () => {
+    const dataSource = await new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      entities: [ExecutionTraceEntity, TraceEventEntity, ExecutionModelCallEntity, ResponsePartBatchEntity],
+      synchronize: true,
+    }).initialize();
+    try {
+      const redaction = new TraceRedactionService();
+      const traceService = new ExecutionTraceService(
+        createPinoLoggerMock() as never,
+        dataSource.getRepository(ExecutionTraceEntity),
+        dataSource.getRepository(TraceEventEntity),
+        absentRepository as never,
+        absentRepository as never,
+        absentRepository as never,
+        absentRepository as never,
+        redaction,
+        undefined,
+        dataSource,
+      );
+      const journal = new ExecutionJournalService(
+        dataSource.getRepository(ExecutionModelCallEntity),
+        dataSource.getRepository(ResponsePartBatchEntity),
+        traceService,
+        redaction,
+        dataSource,
+      );
+      const traceRepository = dataSource.getRepository(ExecutionTraceEntity);
+      const trace = await traceRepository.save(
+        traceRepository.create({ projectId: randomUUID(), conversationId: randomUUID(), kind: 'conversation', status: 'running', schemaVersion: 2 }),
+      );
+      const call = await journal.startModelCall({ executionId: trace.id, idempotencyKey: 'acp:1', backendAttempt: 1 });
+      await journal.markModelCallSent(call.id);
+
+      // ACP emits `tool_call` then `tool_call_update`, both mapped to a
+      // `tool-call` chunk carrying the identical toolCallId. The journal must
+      // record them without violating UNIQUE(traceId, sourceReference).
+      const toolCallId = 'tool-abc';
+      await journal.appendPartBatch({
+        executionId: trace.id,
+        modelCallId: call.id,
+        parts: [
+          {
+            partId: `${call.id}:0`,
+            partIndex: 0,
+            type: 'tool-call',
+            occurredAt: new Date(),
+            toolCallId,
+            payload: { type: 'tool-call', toolCallId, toolName: 'read' },
+          },
+          {
+            partId: `${call.id}:1`,
+            partIndex: 1,
+            type: 'tool-call',
+            occurredAt: new Date(),
+            toolCallId,
+            payload: { type: 'tool-call', toolCallId, toolName: 'read', input: { path: 'a.ts' } },
+          },
+        ],
+      });
+      await journal.closeModelCall(call.id, 'completed');
+
+      const toolStartedEvents = await dataSource.getRepository(TraceEventEntity).find({ where: { traceId: trace.id, type: 'tool.call.started' } });
+      expect(toolStartedEvents).toHaveLength(2);
+      expect(toolStartedEvents.every((event) => event.toolCallId === toolCallId)).toBe(true);
+      // sourceReference must be unique so the write never hits the constraint.
+      expect(new Set(toolStartedEvents.map((event) => event.sourceReference)).size).toBe(2);
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
+  it('journals an ACP tool call replayed under the same toolCallId across separate flushes', async () => {
+    const dataSource = await new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      entities: [ExecutionTraceEntity, TraceEventEntity, ExecutionModelCallEntity, ResponsePartBatchEntity],
+      synchronize: true,
+    }).initialize();
+    try {
+      const redaction = new TraceRedactionService();
+      const traceService = new ExecutionTraceService(
+        createPinoLoggerMock() as never,
+        dataSource.getRepository(ExecutionTraceEntity),
+        dataSource.getRepository(TraceEventEntity),
+        absentRepository as never,
+        absentRepository as never,
+        absentRepository as never,
+        absentRepository as never,
+        redaction,
+        undefined,
+        dataSource,
+      );
+      const journal = new ExecutionJournalService(
+        dataSource.getRepository(ExecutionModelCallEntity),
+        dataSource.getRepository(ResponsePartBatchEntity),
+        traceService,
+        redaction,
+        dataSource,
+      );
+      const traceRepository = dataSource.getRepository(ExecutionTraceEntity);
+      const trace = await traceRepository.save(
+        traceRepository.create({ projectId: randomUUID(), conversationId: randomUUID(), kind: 'conversation', status: 'running', schemaVersion: 2 }),
+      );
+      const call = await journal.startModelCall({ executionId: trace.id, idempotencyKey: 'acp:1', backendAttempt: 1 });
+      await journal.markModelCallSent(call.id);
+
+      const toolCallId = 'tool-abc';
+      // The JournalPartBuffer flushes on every tool boundary, so `tool_call` and
+      // its later `tool_call_update` land in DISTINCT committed transactions.
+      await journal.appendPartBatch({
+        executionId: trace.id,
+        modelCallId: call.id,
+        parts: [
+          {
+            partId: `${call.id}:0`,
+            partIndex: 0,
+            type: 'tool-call',
+            occurredAt: new Date(),
+            toolCallId,
+            payload: { type: 'tool-call', toolCallId, toolName: 'read' },
+          },
+        ],
+      });
+      await journal.appendPartBatch({
+        executionId: trace.id,
+        modelCallId: call.id,
+        parts: [
+          {
+            partId: `${call.id}:1`,
+            partIndex: 1,
+            type: 'tool-call',
+            occurredAt: new Date(),
+            toolCallId,
+            payload: { type: 'tool-call', toolCallId, toolName: 'read', input: { path: 'a.ts' } },
+          },
+        ],
+      });
+      await journal.closeModelCall(call.id, 'completed');
+
+      const toolStartedEvents = await dataSource.getRepository(TraceEventEntity).find({ where: { traceId: trace.id, type: 'tool.call.started' } });
+      expect(toolStartedEvents).toHaveLength(2);
+      expect(toolStartedEvents.every((event) => event.toolCallId === toolCallId)).toBe(true);
+      expect(new Set(toolStartedEvents.map((event) => event.sourceReference)).size).toBe(2);
+    } finally {
+      await dataSource.destroy();
+    }
+  });
+
   it('pages, searches, filters, totals and exports explicit events consistently in SQLite', async () => {
     const dataSource = await new DataSource({
       type: 'sqlite',

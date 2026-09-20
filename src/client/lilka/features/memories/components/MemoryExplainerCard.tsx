@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { memoryCardStyle, memoryGranularExplainerHint, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
+import { t as uiText } from '@/client/lilka/i18n';
+import { memoryCardStyle, memoryLabelStyle, memorySectionTitleStyle } from '../memoryUiShared';
 
 const gridStyle: CSSProperties = {
   display: 'grid',
@@ -24,15 +25,15 @@ type MemoryExplainerCardProps = {
 export function MemoryExplainerCard({ compact = false, focus = 'global' }: MemoryExplainerCardProps) {
   const focusLine =
     focus === 'project'
-      ? 'O ai-memory mantém o contexto operacional deste projeto; o MemPalace preserva evidência investigativa detalhada em um store físico separado.'
-      : 'Cada usuário tem stores privados e separados: ai-memory para operação diária e MemPalace para recuperação profunda.';
+      ? uiText('memories.ai.memory.maintains.project.context.a73f2d')
+      : uiText('memories.each.user.has.separate.private.stores.ai.memory.for.106d6b');
 
   return (
     <div style={memoryCardStyle}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <Icon name="DB" size="sm" style={{ color: 'var(--lk-accent)', marginTop: 2, flexShrink: 0 }} />
         <div style={{ minWidth: 0 }}>
-          <div style={memorySectionTitleStyle}>Como funcionam as duas memórias</div>
+          <div style={memorySectionTitleStyle}>{uiText('memories.how.the.two.memory.stores.work.dc301a')}</div>
           <p style={{ fontSize: 12.5, color: 'var(--lk-fg-3)', margin: '6px 0 0', lineHeight: 1.5 }}>{focusLine}</p>
         </div>
       </div>
@@ -40,21 +41,17 @@ export function MemoryExplainerCard({ compact = false, focus = 'global' }: Memor
       {!compact && (
         <div style={gridStyle}>
           <div style={layerStyle}>
-            <div style={memoryLabelStyle}>ai-memory · operacional</div>
+            <div style={memoryLabelStyle}>{uiText('components.ai.memory.operational.405dae')}</div>
             <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>
-              Briefing e busca relevante entram como contexto tipado nas execuções internas e ACP. Não há MemoryProfile paralelo.
+              {uiText('memories.briefings.and.relevant.retrieval.enter.internal.and.acp.executions.fe7b86')}
             </div>
-          </div>
-          <div style={layerStyle}>
-            <div style={memoryLabelStyle}>MemPalace · investigativa</div>
-            <div style={{ fontSize: 12.5, color: 'var(--lk-fg-2)', marginTop: 6, lineHeight: 1.45 }}>{memoryGranularExplainerHint}</div>
           </div>
         </div>
       )}
 
       {!compact && (
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-4)', marginTop: 10, lineHeight: 1.45 }}>
-          USER e PROJECT permanecem fisicamente separados; apenas triggers explícitos podem iniciar a curadoria.
+          {uiText('memories.user.and.project.remain.physically.separate.only.explicit.triggers.7c131f')}
         </div>
       )}
     </div>

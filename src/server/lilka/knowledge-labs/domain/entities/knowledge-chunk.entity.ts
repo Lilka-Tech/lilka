@@ -31,9 +31,6 @@ export class KnowledgeChunkEntity {
   @ZodColumn({ type: 'integer', default: 0 }, z.number().int().default(0))
   position!: number;
 
-  @ZodColumn({ type: 'simple-json', nullable: true }, z.array(z.number()).nullable().optional())
-  embedding?: number[] | null;
-
   @ZodColumn({ type: 'simple-json', nullable: true }, NullableJsonObjectSchema)
   metadata?: Record<string, unknown> | null;
 

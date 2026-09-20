@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import { deleteManagedAppearance, saveManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
 import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { NATIVE_ICON_NAMES } from '@/server/shared/types/appearance-native-names';
@@ -25,8 +26,12 @@ export class AppearanceIconRepository {
     return saveManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, input, payload);
   }
 
-  deleteManagedAppearanceIcon(id: UUID): Promise<AppearanceIconEntity> {
-    return deleteManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, id);
+  deleteManagedAppearanceIcon(id: UUID, expectedMarketplaceId?: string): Promise<AppearanceIconEntity> {
+    return deleteManagedAppearance(this.dataSource, AppearanceIconEntity, NATIVE_ICON_NAMES, id, {
+      expectedMarketplaceId,
+      artifactType: 'iconTheme',
+      marketplaceInstallationEntity: MarketplaceInstallationEntity,
+    });
   }
 
   async listAppearanceIcons(): Promise<AppearanceIconEntity[]> {

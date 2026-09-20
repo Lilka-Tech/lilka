@@ -20,6 +20,7 @@ import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import {
   runSerializedManagerTransaction,
   runSerializedRepositoryWrite,
+  runSerializedTransaction,
   serializeDataSourceWrite,
 } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
@@ -797,6 +798,15 @@ export class ExecutionTraceService {
       const existing = await eventRepository.findOne({ where: { traceId, idempotencyKey } });
       if (existing) return existing;
     }
+    // A single logical stream part (e.g. an ACP tool call replayed across
+    // `tool_call`/`tool_call_update`) can arrive multiple times under distinct
+    // idempotency keys but the same sourceReference. Treat a repeated
+    // (traceId, sourceReference) as idempotent to honor the UNIQUE constraint
+    // instead of surfacing a SQLITE_CONSTRAINT failure to the caller.
+    if (input.sourceReference && input.sourceReference !== idempotencyKey) {
+      const existingBySource = await eventRepository.findOne({ where: { traceId, sourceReference: input.sourceReference } });
+      if (existingBySource) return existingBySource;
+    }
     const sequence = (trace.lastEventSequence ?? 0) + 1;
     const modelCallSequence = input.modelCallId
       ? ((await eventRepository.findOne({ where: { modelCallId: input.modelCallId }, order: { modelCallSequence: 'DESC' } }))?.modelCallSequence ?? 0) + 1
@@ -839,27 +849,25 @@ export class ExecutionTraceService {
   async closeExecution(traceId: string, status: Exclude<TraceStatus, 'running'>, payload?: unknown): Promise<void> {
     if (!this.dataSource) throw new Error('Execution close requires a transactional data source');
     await this.serialize(traceId, () =>
-      this.withSqliteWriteRetry(() =>
-        this.dataSource!.transaction(async (manager) => {
-          const repository = manager.getRepository(ExecutionTraceEntity);
-          const trace = await repository.findOne({ where: { id: traceId } });
-          if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
-          if (trace.status !== 'running') {
-            if (trace.status !== status) throw new Error(`Execution ${traceId} is already terminal (${trace.status})`);
-            return;
-          }
-          const completedAt = new Date();
-          await repository.update(traceId, { status, completedAt });
-          await this.appendExecutionEventWithManager(manager, traceId, {
-            type: `execution.${status}`,
-            source: 'runtime',
-            status,
-            occurredAt: completedAt,
-            idempotencyKey: `execution:${traceId}:terminal`,
-            payload,
-          });
-        }),
-      ),
+      this.withSerializedTransaction(async (manager) => {
+        const repository = manager.getRepository(ExecutionTraceEntity);
+        const trace = await repository.findOne({ where: { id: traceId } });
+        if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+        if (trace.status !== 'running') {
+          if (trace.status !== status) throw new Error(`Execution ${traceId} is already terminal (${trace.status})`);
+          return;
+        }
+        const completedAt = new Date();
+        await repository.update(traceId, { status, completedAt });
+        await this.appendExecutionEventWithManager(manager, traceId, {
+          type: `execution.${status}`,
+          source: 'runtime',
+          status,
+          occurredAt: completedAt,
+          idempotencyKey: `execution:${traceId}:terminal`,
+          payload,
+        });
+      }),
     );
   }
 
@@ -872,17 +880,19 @@ export class ExecutionTraceService {
       }
       const dataSource = this.dataSource;
       if (!dataSource) return this.appendEventWithRepositories(traceId, input, idempotencyKey);
-      return this.withSqliteWriteRetry(() =>
-        dataSource.transaction(async (manager) => {
-          return this.appendExecutionEventWithManager(manager, traceId, input);
-        }),
-      );
+      return this.withSerializedTransaction((manager) => this.appendExecutionEventWithManager(manager, traceId, input));
     });
   }
 
   private async appendEventWithRepositories(traceId: string, input: AppendTraceEventInput, idempotencyKey: string | null): Promise<TraceEventEntity> {
     const trace = await this.traces.findOne({ where: { id: traceId } });
     if (!trace) throw new Error(`Execution trace not found: ${traceId}`);
+    // Mirror the transactional path: honor the UNIQUE(traceId, sourceReference)
+    // constraint by treating a repeated sourceReference as idempotent.
+    if (input.sourceReference && input.sourceReference !== idempotencyKey) {
+      const existingBySource = await this.events.findOne({ where: { traceId, sourceReference: input.sourceReference } });
+      if (existingBySource) return existingBySource;
+    }
     const sequence = (trace.lastEventSequence ?? 0) + 1;
     const redactedPayload = this.redaction.sanitizeWithMetadata(input.payload ?? {});
     const event = await runSerializedRepositoryWrite(this.events, () =>
@@ -936,6 +946,20 @@ export class ExecutionTraceService {
   private async withSqliteWriteRetry<T>(operation: () => Promise<T>): Promise<T> {
     if (!this.dataSource) return operation();
     return serializeDataSourceWrite(this.dataSource, () => this.executeSqliteWriteWithRetry(operation));
+  }
+
+  /**
+   * Runs a trace write inside a serialized transaction via
+   * `runSerializedTransaction`, which registers the transaction manager on the
+   * connection ownership token. This prevents a nested serialized write from
+   * opening a SECOND `dataSource.transaction()` on SQLite's single connection
+   * ("Transaction is not started yet" / "cannot start a transaction within a
+   * transaction"). Requires an initialized transactional data source.
+   */
+  private async withSerializedTransaction<T>(operation: (manager: EntityManager) => Promise<T>): Promise<T> {
+    if (!this.dataSource) throw new Error('Serialized transaction requires a transactional data source');
+    const dataSource = this.dataSource;
+    return this.executeSqliteWriteWithRetry(() => runSerializedTransaction(dataSource, operation));
   }
 
   private async executeSqliteWriteWithRetry<T>(operation: () => Promise<T>): Promise<T> {

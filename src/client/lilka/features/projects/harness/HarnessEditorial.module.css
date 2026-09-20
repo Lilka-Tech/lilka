@@ -1,4 +1,6 @@
 .categoryNav {
+  position: relative;
+  z-index: 2;
   background: var(--lk-bg);
   gap: 5px;
 }
@@ -48,6 +50,8 @@
 }
 
 .explorer {
+  position: relative;
+  z-index: 2;
   display: flex;
   width: 268px;
   min-width: 238px;
@@ -74,7 +78,10 @@
 .sectionItem {
   position: relative;
   border: 0;
-  padding: 9px 11px;
+  min-height: 44px;
+  padding: 12px 14px;
+  border-radius: var(--lk-r-md);
+  font-size: 13.5px;
 }
 
 .sectionItem:hover {
@@ -84,7 +91,7 @@
 .sectionItem::before {
   content: "";
   position: absolute;
-  inset: 8px auto 8px 0;
+  inset: 10px auto 10px 0;
   width: 2px;
   border-radius: 999px;
   background: transparent;
@@ -100,6 +107,8 @@
 }
 
 .shell {
+  position: relative;
+  z-index: 1;
   background: var(--lk-bg-2);
 }
 
@@ -134,14 +143,11 @@
 .mobileSectionSelect {
   display: none;
   width: 100%;
-  height: 34px;
   margin-top: 12px;
-  border: 1px solid var(--lk-border);
-  border-radius: var(--lk-r-md);
-  padding: 0 10px;
-  background: var(--lk-bg-2);
-  color: var(--lk-fg);
-  font: 500 12px var(--lk-ff);
+}
+
+.sectionPickerVisible {
+  display: block;
 }
 
 .projectHero {
@@ -393,5 +399,53 @@
 
   .metric:nth-child(n + 3) {
     border-top: 1px solid var(--lk-border);
+  }
+}
+
+.entityRow {
+  transition:
+    border-color 120ms,
+    background 120ms;
+}
+.entityRow:hover {
+  --harness-row-border: var(--lk-border-strong);
+}
+button.entityRow:hover {
+  --harness-row-background: var(--lk-bg);
+}
+.entityRow:focus-visible {
+  outline: 2px solid var(--lk-accent);
+  outline-offset: 2px;
+}
+.entityIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+}
+.commandForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.commandForm > label,
+.commandForm > input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .content {
+    padding: 12px;
+  }
+  .header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px;
   }
 }

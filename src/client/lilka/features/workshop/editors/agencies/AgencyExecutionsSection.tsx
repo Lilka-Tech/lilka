@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 
 const rootStyle: CSSProperties = {
@@ -23,7 +24,12 @@ interface AgencyExecutionsSectionProps {
 export function AgencyExecutionsSection({ agency: _agency }: AgencyExecutionsSectionProps) {
   return (
     <div style={rootStyle}>
-      <EmptyState icon="Play" title="Execuções da agência" description="O histórico de execuções desta agência aparecerá aqui." density="panel" />
+      <EmptyState
+        icon="Play"
+        title={uiText('workshop.agency.executions.06e774')}
+        description={uiText('workshop.this.agency.s.execution.history.will.appear.here.383d8e')}
+        density="panel"
+      />
     </div>
   );
 }

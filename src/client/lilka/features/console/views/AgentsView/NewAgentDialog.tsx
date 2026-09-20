@@ -1,7 +1,8 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { INPUT_CLASS, TEXTAREA_CLASS, inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 const dialogBackdropStyle: CSSProperties = {
@@ -12,7 +13,7 @@ const dialogBackdropStyle: CSSProperties = {
   placeItems: 'center',
   padding: 16,
   overflow: 'auto',
-  zIndex: 75,
+  zIndex: 1200,
 };
 
 const dialogStyle: CSSProperties = {
@@ -168,14 +169,17 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const nameInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const [name, setName] = useState('');
-  const [emoji, setEmoji] = useState('');
   const [description, setDescription] = useState('');
   const [systemPrompt, setSystemPrompt] = useState('');
+  const [backendKind, setBackendKind] = useState<'none' | 'model' | 'acp'>('none');
   const [selectedModelId, setSelectedModelId] = useState('');
+  const [selectedAcpProviderId, setSelectedAcpProviderId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const models = (modelsQuery.data ?? []) as Array<{ id: string; name: string; provider?: { name?: string | null } | null }>;
+  const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
+  const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -185,7 +189,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       onClose();
     },
     onError: (err) => {
-      setErrorMessage(err.message || 'Não foi possível criar o agente.');
+      setErrorMessage(err.message || uiText('console.could.not.create.the.agent.9ee99e'));
     },
   });
 
@@ -209,25 +213,24 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
     const trimmedSystemPrompt = systemPrompt.trim();
 
     if (!trimmedName) {
-      setErrorMessage('Digite um nome para criar o agente.');
+      setErrorMessage(uiText('console.enter.a.name.to.create.the.agent.4b5353'));
       nameInputRef.current?.focus();
       return;
     }
-    if (!trimmedDescription) {
-      setErrorMessage('Descreva quando este agente deve ser usado.');
-      return;
-    }
+    const executionSequence =
+      backendKind === 'model' && selectedModelId
+        ? [{ type: 'model' as const, id: selectedModelId }]
+        : backendKind === 'acp' && selectedAcpProviderId
+          ? [{ type: 'acp' as const, id: selectedAcpProviderId }]
+          : [];
 
     createAgent.mutate({
       name: trimmedName,
-      emoji: emoji.trim() || undefined,
       description: trimmedDescription,
-      executionSequence: selectedModelId ? [{ type: 'model' as const, id: selectedModelId }] : [],
+      executionSequence,
       ...(scopeProjectId ? { scopeProjectId } : {}),
       ...(trimmedSystemPrompt ? { systemPrompt: trimmedSystemPrompt } : {}),
-      temperature: 0.7,
-      topP: 0.95,
-      frequencyPenalty: 0,
+      ...(backendKind === 'model' ? { temperature: 0.7, topP: 0.95, frequencyPenalty: 0 } : {}),
     });
   };
 
@@ -258,25 +261,35 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
           <Icon name="Agents" size="sm" aria-hidden="true" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div id="new-agent-dialog-title" style={dialogTitleStyle}>
-              Novo agente
+              {uiText('agents.new.agent.768362')}
             </div>
             <div id="new-agent-dialog-description" style={dialogDescriptionStyle}>
-              Configure nome, descrição e prompt para criar um agente reutilizável no workspace.
+              {uiText('console.configure.a.name.description.and.prompt.to.create.a.7623c1')}
             </div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar diálogo" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
+          <Button
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={uiText('components.close.dialog.ae0b45')}
+            onClick={onClose}
+            disabled={busy}
+            type="button"
+            style={dialogButtonStyle}
+          >
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>
 
         <div style={dialogBodyStyle}>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Nome</span>
+            <span style={fieldLabelStyle}>{uiText('account.name.13030d')}</span>
             <input
               ref={nameInputRef}
+              className={INPUT_CLASS}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Redator técnico"
+              placeholder={uiText('console.e.g.technical.writer.a02865')}
               disabled={busy}
               aria-invalid={errorMessage && !name.trim() ? true : undefined}
               style={controlStyle}
@@ -284,47 +297,96 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             />
           </label>
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Emoji</span>
-            <input value={emoji} onChange={(e) => setEmoji(e.target.value)} placeholder="Opcional" maxLength={16} disabled={busy} style={controlStyle} />
-          </label>
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Descrição</span>
+            <span style={fieldLabelStyle}>
+              {uiText('components.description.469768')} {uiText('components.optional.qualifier')}
+            </span>
             <textarea
+              className={TEXTAREA_CLASS}
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Ex.: revisa PRs, escreve documentação e sugere testes."
+              placeholder={uiText('console.e.g.reviews.prs.writes.documentation.and.suggests.tests.6da4ed')}
               disabled={busy}
-              aria-invalid={errorMessage && !description.trim() ? true : undefined}
               style={textAreaStyle}
               maxLength={1200}
             />
           </label>
 
           <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Prompt do sistema (opcional)</span>
+            <span style={fieldLabelStyle}>{uiText('components.system.prompt.optional.36b1d7')}</span>
             <textarea
+              className={TEXTAREA_CLASS}
               rows={6}
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
               disabled={busy}
-              placeholder="Instrução inicial que orienta o comportamento do agente. Pode ser configurado depois."
+              placeholder={uiText('console.initial.instructions.that.guide.the.agent.s.behavior.you.4f7786')}
               style={systemPromptStyle}
             />
           </label>
 
-          <label style={fieldStyle}>
-            <span style={fieldLabelStyle}>Backend inicial (opcional)</span>
-            <select value={selectedModelId} onChange={(e) => setSelectedModelId(e.target.value)} disabled={busy} style={controlStyle}>
-              <option value="">Nenhum — configurar depois</option>
-              {models.map((model) => (
-                <option key={model.id} value={model.id}>
-                  {model.name}
-                  {model.provider?.name ? ` (${model.provider.name})` : ''}
-                </option>
-              ))}
+          <div style={fieldStyle}>
+            <span style={fieldLabelStyle}>{uiText('components.initial.backend.optional.e163b4')}</span>
+            <select
+              className="lk-select lk-control-compact"
+              value={backendKind}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value === 'model' || value === 'acp' || value === 'none') {
+                  setBackendKind(value);
+                  setSelectedModelId('');
+                  setSelectedAcpProviderId('');
+                }
+              }}
+              disabled={busy}
+              style={controlStyle}
+              aria-label={uiText('components.initial.backend.optional.e163b4')}
+            >
+              <option value="none">{uiText('console.none.configure.later.00abff')}</option>
+              <option value="model">{uiText('agents.type.llm')}</option>
+              <option value="acp">{uiText('agents.type.acp')}</option>
             </select>
-          </label>
+            {backendKind === 'model' ? (
+              <select
+                className="lk-select lk-control-compact"
+                value={selectedModelId}
+                onChange={(event) => setSelectedModelId(event.target.value)}
+                disabled={busy}
+                style={controlStyle}
+                aria-label={uiText('projects.select.a.model.a1b2c4')}
+              >
+                <option value="">{uiText('projects.select.a.model.a1b2c4')}</option>
+                {models.map((model) => (
+                  <option key={model.id} value={model.id}>
+                    {model.name}
+                    {model.provider?.name ? ` (${model.provider.name})` : ''}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {backendKind === 'acp' ? (
+              <select
+                className="lk-select lk-control-compact"
+                value={selectedAcpProviderId}
+                onChange={(event) => setSelectedAcpProviderId(event.target.value)}
+                disabled={busy}
+                style={controlStyle}
+                aria-label={uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}
+              >
+                <option value="">{uiText('console.select.an.acp.provider.to.add.to.the.sequence.785527')}</option>
+                {acpProviders.map((provider) => (
+                  <option key={provider.id} value={provider.id}>
+                    {provider.name} — {provider.command}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+            {backendKind === 'acp' && !acpProvidersQuery.isLoading && acpProviders.length === 0 ? (
+              <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
+                {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
+              </span>
+            ) : null}
+          </div>
 
           {errorMessage && (
             <div
@@ -348,10 +410,10 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
 
         <div style={dialogFooterStyle}>
           <Button size="sm" onClick={onClose} disabled={busy} type="button" style={dialogButtonStyle}>
-            Cancelar
+            {uiText('components.cancel.c111e0')}
           </Button>
           <Button variant="primary" size="sm" leftIcon={<Icon name="Plus" size="sm" />} type="submit" disabled={busy} style={dialogButtonStyle}>
-            {busy ? 'Criando agente...' : 'Criar agente'}
+            {busy ? uiText('console.creating.agent.257286') : uiText('agents.create.agent.ba3b25')}
           </Button>
         </div>
       </form>

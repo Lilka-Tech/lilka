@@ -5,6 +5,7 @@ import {
   EMPTY_PROJECT_SNAPSHOT,
   MAX_PROJECT_SNAPSHOT_BYTES,
   MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS,
+  PROJECT_SNAPSHOT_VERSION,
   ProjectSnapshotSchema,
 } from '@/server/shared/schemas/project-snapshot.schema';
 
@@ -55,6 +56,60 @@ describe('ProjectSnapshotSchema V5', () => {
     expect(ProjectSnapshotSchema.safeParse({ ...EMPTY_PROJECT_SNAPSHOT, schemaVersion: 2 }).success).toBe(false);
   });
 
+  test('migrates a V9 package (without embedded authorship) to the current version', () => {
+    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, any>;
+    legacy.schemaVersion = 9;
+    legacy.conversations.items = [
+      {
+        ref: 'conversation:legacy',
+        title: 'Legacy chat',
+        kind: 'agent',
+        surface: 'chat',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        messages: [{ ref: 'message:legacy', role: 'user', content: 'hi', createdAt: '2026-01-01T00:00:00.000Z' }],
+      },
+    ];
+    const migrated = ProjectSnapshotSchema.parse(legacy);
+    expect(migrated.schemaVersion).toBe(PROJECT_SNAPSHOT_VERSION);
+    // Authorship is additive: absent in v9, parses fine with authorId/authorName undefined.
+    expect(migrated.conversations.items[0].messages[0].authorId).toBeUndefined();
+    expect(migrated.conversations.items[0].messages[0].authorName).toBeUndefined();
+  });
+
+  test('accepts embedded authorship on messages and tasks', () => {
+    const snapshot = structuredClone(EMPTY_PROJECT_SNAPSHOT);
+    snapshot.conversations.items.push({
+      ref: 'conversation:authored',
+      title: 'Authored chat',
+      kind: 'agent' as never,
+      surface: 'chat' as never,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      messages: [
+        {
+          ref: 'message:authored',
+          role: 'user' as never,
+          content: 'hello',
+          authorId: '11111111-1111-4111-8111-111111111111',
+          authorName: 'Ada Lovelace',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+    snapshot.tasks.items.push({
+      ref: 'task:authored',
+      type: 'agency',
+      status: TaskStatus.COMPLETED,
+      authorId: '11111111-1111-4111-8111-111111111111',
+      authorName: 'Ada Lovelace',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const parsed = ProjectSnapshotSchema.parse(snapshot);
+    expect(parsed.conversations.items[0].messages[0]).toMatchObject({ authorId: '11111111-1111-4111-8111-111111111111', authorName: 'Ada Lovelace' });
+    expect(parsed.tasks.items[0]).toMatchObject({ authorId: '11111111-1111-4111-8111-111111111111', authorName: 'Ada Lovelace' });
+  });
+
   test('defaults the workspace section for snapshots produced before multi-repo export', () => {
     const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as Record<string, unknown>;
     delete legacy.workspaces;
@@ -62,13 +117,13 @@ describe('ProjectSnapshotSchema V5', () => {
     expect(ProjectSnapshotSchema.parse(legacy).workspaces).toEqual({ bundles: [], lineages: [], revisionSets: [], promotions: [] });
   });
 
-  test('migrates V6 to V8 and adds empty portable capability sets', () => {
+  test('migrates V6 to the current version and adds empty portable capability sets', () => {
     const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as unknown as Record<string, unknown>;
     legacy.schemaVersion = 6;
     const harness = legacy.harness as Record<string, unknown>;
     delete harness.plugins;
     const migrated = ProjectSnapshotSchema.parse(legacy);
-    expect(migrated.schemaVersion).toBe(8);
+    expect(migrated.schemaVersion).toBe(PROJECT_SNAPSHOT_VERSION);
     expect(migrated.harness.plugins).toEqual([]);
     expect(migrated.harness.tools).toEqual([]);
     expect(migrated.harness.toolPacks).toEqual([]);
@@ -91,7 +146,7 @@ describe('ProjectSnapshotSchema V5', () => {
     ];
 
     const migrated = ProjectSnapshotSchema.parse(legacy);
-    expect(migrated.schemaVersion).toBe(8);
+    expect(migrated.schemaVersion).toBe(PROJECT_SNAPSHOT_VERSION);
     expect(migrated.tasks.comments[0]).toMatchObject({ stepRef: null, attempt: null, executionScope: null });
   });
 

@@ -32,6 +32,9 @@ export class ToolCallPermissionRouter {
       entity.toolId = data.toolId;
     } else if (data.kind === ToolCallPermissionKind.MCP) {
       entity.mcpId = data.mcpId;
+    } else if (data.kind === ToolCallPermissionKind.ADVISOR) {
+      entity.advisorAgentId = data.advisorAgentId;
+      entity.advisorPolicy = data.advisorPolicy;
     } else if (data.kind === ToolCallPermissionKind.SKILL) {
       entity.skillId = data.skillId;
     }
@@ -56,6 +59,9 @@ export class ToolCallPermissionRouter {
       entity.toolId = data.toolId;
     } else if (data.kind === ToolCallPermissionKind.MCP) {
       entity.mcpId = data.mcpId;
+    } else if (data.kind === ToolCallPermissionKind.ADVISOR) {
+      entity.advisorAgentId = data.advisorAgentId;
+      entity.advisorPolicy = data.advisorPolicy;
     } else if (data.kind === ToolCallPermissionKind.SKILL) {
       entity.skillId = data.skillId;
     }

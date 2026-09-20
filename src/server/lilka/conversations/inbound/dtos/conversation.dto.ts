@@ -4,6 +4,7 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
+import { AppendConversationTransitionSchema, ConversationTransitionSchema } from '@/server/shared/types/conversation-transition.type';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 // File/image parts are persisted in the domain shape produced by the prompt
@@ -66,6 +67,10 @@ export const ConversationMessageSchema = z.object({
   id: UuidSchema,
   role: z.enum(MessageRole).optional(),
   content: z.union([z.string(), z.array(ConversationMessageContentPartSchema)]),
+  /** Stable author id (account when signed in, otherwise installation-local). Never a photo. */
+  authorId: z.string().nullable().optional(),
+  /** Frozen author display name captured at send time, surfaced on hover. */
+  authorName: z.string().nullable().optional(),
   attachments: z.array(z.object({ id: z.string(), name: z.string(), mimeType: z.string(), size: z.number() }).passthrough()).optional(),
   toolCalls: z.array(ConversationToolCallSchema).optional(),
   parts: z.array(ConversationMessagePartSchema).optional(),
@@ -144,6 +149,9 @@ export const UpdateConversationSchema = z.object({
     .optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   archived: z.boolean().optional(),
+  acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
+  appendTransition: AppendConversationTransitionSchema.optional(),
+  updatedAt: z.coerce.date().optional(),
 });
 
 export const QueryConversationByIdSchema = z.object({
@@ -152,6 +160,15 @@ export const QueryConversationByIdSchema = z.object({
 
 export const QueryConversationsSchema = z.object({
   projectId: UuidSchema.optional(),
+});
+
+export const CreateSideChatSchema = z.object({
+  parentConversationId: UuidSchema,
+  title: z.string().trim().min(1).max(200).optional(),
+});
+
+export const QuerySideChildrenSchema = z.object({
+  parentConversationId: UuidSchema,
 });
 
 export const DeleteConversationSchema = z.object({
@@ -169,6 +186,7 @@ export const ConversationListItemResponseSchema = z.object({
   archived: z.boolean().optional(),
   projectId: z.string().nullable().optional(),
   linkedTaskId: z.string().nullable().optional(),
+  parentConversationId: z.string().nullable().optional(),
   baselineSha: z.string().nullable().optional(),
   workspaceSelection: WorkspaceSelectionSchema.nullable().optional(),
   lastMemoryExtractionAt: z.coerce.date().nullable().optional(),
@@ -180,6 +198,7 @@ export const ConversationListItemResponseSchema = z.object({
   memoryExtractionPolicyVersion: z.string().nullable().optional(),
   memoryExtractionProfileId: z.string().nullable().optional(),
   memoryExtractionProfileVersion: z.number().int().nullable().optional(),
+  acpOptions: z.record(z.string(), z.unknown()).nullable().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -187,6 +206,7 @@ export const ConversationListItemResponseSchema = z.object({
 export const ConversationResponseSchema = ConversationListItemResponseSchema.extend({
   messages: z.array(ConversationMessageSchema),
   contextCheckpoints: z.array(ConversationContextCheckpointSchema).default([]),
+  transitions: z.array(ConversationTransitionSchema).default([]),
 });
 
 export const ConversationListResponseSchema = z.array(ConversationListItemResponseSchema);
@@ -199,6 +219,8 @@ export type CreateConversationInput = z.infer<typeof CreateConversationSchema>;
 export type UpdateConversationInput = z.infer<typeof UpdateConversationSchema>;
 export type QueryConversationByIdInput = z.infer<typeof QueryConversationByIdSchema>;
 export type QueryConversationsInput = z.infer<typeof QueryConversationsSchema>;
+export type CreateSideChatInput = z.infer<typeof CreateSideChatSchema>;
+export type QuerySideChildrenInput = z.infer<typeof QuerySideChildrenSchema>;
 export type DeleteConversationInput = z.infer<typeof DeleteConversationSchema>;
 export type ConversationMessageInput = z.infer<typeof ConversationMessageSchema>;
 export type ConversationMessageContentPart = z.infer<typeof ConversationMessageContentPartSchema>;

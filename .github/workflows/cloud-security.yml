@@ -1,13 +1,11 @@
 name: cloud-security
 on:
-  pull_request:
-    branches: [main, dev]
-  push:
-    branches: [main, dev]
+  workflow_call: {}
 jobs:
   test-and-scan:
     runs-on: ubuntu-latest
-    permissions: { contents: read }
+    permissions:
+      contents: read
     services:
       postgres:
         image: postgres:16-alpine
@@ -15,40 +13,47 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: lilka_cloud_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d lilka_cloud_test"
-          --health-interval 2s --health-timeout 2s --health-retries 20
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d lilka_cloud_test" --health-interval 2s --health-timeout 2s --health-retries 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: '1.4.0' }
-      - run: bun install --frozen-lockfile
-      - name: Verify tRPC artifacts are up to date
-        run: bun run generate:check
-      - run: bun run check:runtime-policy
-      - run: bun run test:bounded -- bunx tsc --noEmit --pretty false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-ci
       - name: Run database migrations
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lilka_cloud_test
-          DATABASE_SSL: 'false'
+          DATABASE_SSL: "false"
         run: bun run test:bounded -- bun run db:migrate
-      - run: bun run test:bounded -- bun build --target=bun --outdir=./dist-runner --external sqlite3 --external @nestjs/websockets --external @nestjs/microservices --external @fastify/view --external @nestjs/platform-express --external class-transformer --external class-validator ./src/server/runner/main.ts
-      - name: Run SQLite-backed marketplace unit tests
-        env:
-          DATABASE_URL: ''
-          DATABASE_SSL: ''
-        run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=2 test/unit/server/marketplace test/unit/server/api/cloud
+      - run: mkdir -p reports/cloud
       - name: Run PostgreSQL cloud integration tests
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/lilka_cloud_test
-          DATABASE_SSL: 'false'
-        run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 test/integration/server/cloud
-      - name: Audit production dependencies
-        run: bun audit --production --audit-level=high
-      - name: Generate SBOM
-        run: bun run test:bounded -- bunx --bun @cyclonedx/cdxgen -t bun -o cloud-sbom.json
-      # Preserve the complete SBOM even when the organization artifact quota is exhausted.
-      # Generation and publication remain required steps; no continue-on-error.
-      - name: Publish SBOM in job logs
-        run: bun scripts/publish-ci-sbom.mjs cloud-sbom.json
+          DATABASE_SSL: "false"
+        run: bun run test:bounded -- bun --config=src/infrastructure/repo/bunfig.toml test --concurrency=1 --timeout=30000 --reporter=junit --reporter-outfile=reports/cloud/junit.xml --coverage --coverage-reporter=lcov --coverage-dir=reports/cloud/coverage test/integration/server/cloud test/integration/server/marketplace/postgres-tenancy-billing.integration.test.ts
+      - run: docker build --label org.opencontainers.image.revision=${{ github.sha }} --file src/infrastructure/docker/api.Dockerfile --tag lilka-api:${{ github.sha }} .
+      - name: Verify image readiness and rollback with dedicated test database
+        env:
+          API_TEST_IMAGE: lilka-api:${{ github.sha }}
+          API_TEST_DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:5432/lilka_cloud_test
+        run: bash scripts/ci/test-api-image.sh
+      - if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: docker save lilka-api:${{ github.sha }} | gzip -1 > api-image.tar.gz
+      - if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: api-image
+          path: api-image.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+          compression-level: 0
+      - if: always()
+        run: node scripts/ci/junit-summary.mjs PostgreSQL reports/cloud/junit.xml
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloud-coverage
+          path: reports/cloud/
+          retention-days: 7
+    timeout-minutes: 30

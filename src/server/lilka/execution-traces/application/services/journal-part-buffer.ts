@@ -7,8 +7,6 @@ export class JournalPartBuffer {
   private readonly pending: JournalPart[] = [];
   private write = Promise.resolve();
   private writeError: unknown;
-  private queuedBatches = 0;
-  private readonly capacityWaiters: Array<() => void> = [];
   private nextPartIndex = 0;
   private pendingBytes = 0;
 
@@ -20,7 +18,16 @@ export class JournalPartBuffer {
     private readonly maxBytes = 64 * 1024,
   ) {}
 
-  async append(chunk: MessageStreamChunk): Promise<void> {
+  /**
+   * Buffers a chunk for durable journaling. This MUST NOT block the caller: the
+   * same async generator that appends here also yields the chunk to the live UI
+   * (see AssistantStreamCollectorService.forward, which awaits onChunk BEFORE
+   * yield). Awaiting SQLite write capacity here previously stalled the generator
+   * whenever persistence fell behind, so tokens arrived at the UI in bursts
+   * ("text jumping") and the whole turn felt slow. We enqueue flushes and return
+   * synchronously; durability and error propagation happen at `flush()`.
+   */
+  append(chunk: MessageStreamChunk): void {
     const coalesced = coalesceJournalPart(this.pending.at(-1), chunk);
     if (coalesced) {
       const previous = this.pending.pop();
@@ -34,7 +41,6 @@ export class JournalPartBuffer {
       this.pending.push(boundedPart);
       this.pendingBytes += partBytes + (this.pending.length === 1 ? 2 : 1);
       if (this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes) this.enqueueFlush();
-      if (this.queuedBatches >= 4) await new Promise<void>((resolve) => this.capacityWaiters.push(resolve));
       return;
     }
 
@@ -58,7 +64,6 @@ export class JournalPartBuffer {
     // minutes thinking before the next delta or the final stream flush.
     if (['tool-call', 'tool-result', 'tool-error'].includes(chunk.type) || this.pending.length >= this.maxParts || this.pendingBytes >= this.maxBytes)
       this.enqueueFlush();
-    if (this.queuedBatches >= 4) await new Promise<void>((resolve) => this.capacityWaiters.push(resolve));
   }
 
   private boundPart(part: JournalPart): JournalPart {
@@ -104,11 +109,6 @@ export class JournalPartBuffer {
       .then(() => undefined)
       .catch((error) => {
         this.writeError ??= error;
-      })
-      .finally(() => {
-        this.queuedBatches -= 1;
-        this.capacityWaiters.shift()?.();
       });
-    this.queuedBatches += 1;
   }
 }

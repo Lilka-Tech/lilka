@@ -1,15 +1,19 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
-import { AgentEntity } from '../entities/agent.entity';
+import type { AgentEntity } from '../entities/agent.entity';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -18,6 +22,13 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
   acpProviderId?: string | null;
   fallbackAcpProviderIds?: UUID[];
   executionSequence?: ExecutionBackendEntry[];
+};
+
+/** Minimal shape of a tool-call permission input used for advisor scope validation. */
+type ToolCallPermissionInput = {
+  kind: ToolCallPermissionKind;
+  advisorAgentId?: UUID | null;
+  advisorPolicy?: AdvisorPolicy | null;
 };
 
 @Injectable()
@@ -31,13 +42,22 @@ export class CreateAgentUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
+    @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data, options)) : this.executeCoordinated(data, options);
+  }
+
+  private async executeCoordinated(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     if (!options.nativeIdentityMigration) assertCustomAgentIdentity(data);
     this.logger.info(`Creating agent with name ${data.name}`);
 
     await this.capabilityPermissions.assertSelectable(data.toolCallPermissions as never, data.scopeProjectId as string | null | undefined);
+    await this.assertAdvisorPermissionsInScope(
+      data.toolCallPermissions as ToolCallPermissionInput[] | undefined,
+      data.scopeProjectId as UUID | null | undefined,
+    );
     if (data.knowledgeLabIds !== undefined) {
       const bindings = this.knowledgeBindings;
       if (!bindings) throw new Error('Knowledge Lab binding service is unavailable');
@@ -57,7 +77,11 @@ export class CreateAgentUseCase {
       );
       mutationData = { ...data, name: data.name.trim() };
     }
-    const normalizedData = this.normalizeExecutionData(mutationData);
+    const normalizedData = this.normalizeExecutionData({
+      ...mutationData,
+      description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
+    });
+    normalizedData.cognitivePolicy = null;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,
@@ -89,6 +113,33 @@ export class CreateAgentUseCase {
 
     this.logger.info(`Agent ${agent.id} created`);
     return data.knowledgeLabIds !== undefined && this.knowledgeBindings ? this.agentRepository.findAgentById(agent.id as UUID) : agent;
+  }
+
+  /**
+   * Validates advisor-kind permissions: each referenced advisor must exist and be in the SAME
+   * project as this agent (globals are not eligible advisors). Duplicate references are
+   * collapsed. Keeps the advisor executor's project boundary enforceable and avoids dangling
+   * references.
+   */
+  private async assertAdvisorPermissionsInScope(permissions: ToolCallPermissionInput[] | undefined, scopeProjectId: UUID | null | undefined): Promise<void> {
+    if (!permissions) return;
+    const advisorIds = permissions.filter((p) => p.kind === ToolCallPermissionKind.ADVISOR).map((p) => p.advisorAgentId);
+    const ids = [...new Set(advisorIds.filter((id): id is UUID => Boolean(id)))];
+    if (ids.length === 0) return;
+    const projectId = scopeProjectId ?? null;
+    for (const id of ids) {
+      let advisor: AgentEntity | null = null;
+      try {
+        advisor = await this.agentRepository.findAgentById(id);
+      } catch {
+        advisor = null;
+      }
+      if (!advisor) throw new Error(`Unknown advisor agent: ${id}`);
+      // Same-project only: an advisor must belong to this agent's project (no globals, no cross-project).
+      if ((advisor.scopeProjectId ?? null) !== projectId) {
+        throw new Error(`Advisor "${advisor.name}" is not in this agent's project and cannot be granted as an advisor tool`);
+      }
+    }
   }
 
   /**

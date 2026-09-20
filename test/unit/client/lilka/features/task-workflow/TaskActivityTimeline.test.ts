@@ -60,7 +60,7 @@ describe('TaskActivityTimeline', () => {
     expect(JSON.parse(tools[0].input)).toEqual(input);
     expect(Date.parse(tools[0].completedAt) - Date.parse(tools[0].startedAt)).toBe(1000);
     expect(expanded.items[1].attention).toBe(true);
-    expect(expanded.items[1].subtitle).toBe('falhou');
+    expect(expanded.items[1].subtitle).toBe('failed');
   });
 
   test('keeps a denied tool visibly denied in the task timeline', () => {
@@ -84,15 +84,15 @@ describe('TaskActivityTimeline', () => {
       0,
     );
     const tool = expanded.items.find((item) => item.kind === 'tool')!;
-    expect(tool.subtitle).toBe('negada');
+    expect(tool.subtitle).toBe('denied');
     expect(tool.attention).toBe(true);
     expect(tool.awaitingConfirmation).toBe(false);
   });
 
   test('labels context compression as its own activity lifecycle', () => {
-    expect(eventLabel('context.compaction.started')).toBe('Compressão de contexto iniciada');
-    expect(eventLabel('context.compaction.completed')).toBe('Compressão de contexto concluída');
-    expect(eventLabel('context.compaction.failed')).toBe('Compressão de contexto falhou');
+    expect(eventLabel('context.compaction.started')).toBe('Context compression started');
+    expect(eventLabel('context.compaction.completed')).toBe('Context compression completed');
+    expect(eventLabel('context.compaction.failed')).toBe('Context compression failed');
   });
 
   test('merges narrative blocks split by persisted tool calls into one response', () => {
@@ -216,7 +216,7 @@ describe('TaskActivityTimeline', () => {
     const expanded = expandResponsePartBatches(batches, events);
     expect(expanded.coveredMessageIds).toEqual(new Set(['message-1']));
     expect(expanded.coveredToolCallIds).toEqual(new Set(['tool-1']));
-    expect(expanded.items.map((item) => item.title)).toEqual(['Raciocínio', 'post_task_comment', 'Raciocínio', 'Resposta']);
+    expect(expanded.items.map((item) => item.title)).toEqual(['Reasoning', 'post_task_comment', 'Reasoning', 'Response']);
     expect(expanded.items.map((item) => item.occurredAt.toISOString())).toEqual([
       '2026-09-02T20:20:14.000Z',
       '2026-09-02T20:20:15.000Z',
@@ -326,7 +326,7 @@ describe('TaskActivityTimeline', () => {
           { type: 'reasoning-delta', text: 'Vou registrar o comentário na task.' },
           { type: 'tool-call', toolCallId: 'tool-1', toolName: 'post_task_comment', input: { body: 'Teste' } },
           { type: 'tool-result', toolCallId: 'tool-1', toolName: 'post_task_comment', output: { success: true } },
-          { type: 'reasoning-delta', text: 'Comentário registrado.' },
+          { type: 'reasoning-delta', text: 'Comment recorded.' },
           { type: 'text-delta', text: 'Vou registrar o comentário na task e encaminhar ao próximo passo.' },
         ],
       },
@@ -335,7 +335,7 @@ describe('TaskActivityTimeline', () => {
       1,
     );
 
-    expect(expanded.items.map((item) => item.title)).toEqual(['Raciocínio', 'post_task_comment', 'Raciocínio', 'Resposta']);
+    expect(expanded.items.map((item) => item.title)).toEqual(['Reasoning', 'post_task_comment', 'Reasoning', 'Response']);
     expect(expanded.items[0]?.occurredAt.getTime()).toBeLessThan(new Date('2026-09-02T21:27:28.000Z').getTime());
     expect(expanded.items[1]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:28.000Z');
     expect(expanded.items[2]?.occurredAt.getTime()).toBeGreaterThan(new Date('2026-09-02T21:27:30.000Z').getTime());
@@ -394,7 +394,7 @@ describe('TaskActivityTimeline', () => {
           { type: 'tool-call', toolName: 'post_task_comment', input: { body: 'Teste' } },
           { type: 'tool-result', toolName: 'post_task_comment', output: { success: true } },
           { type: 'tool-call', toolName: 'send_task', input: { instruction: 'Handoff' } },
-          { type: 'reasoning-delta', text: 'Comentário registrado.' },
+          { type: 'reasoning-delta', text: 'Comment recorded.' },
           { type: 'text-delta', text: 'Fluxo concluído.' },
         ],
       },
@@ -403,7 +403,7 @@ describe('TaskActivityTimeline', () => {
       1,
     );
 
-    expect(expanded.items.map((item) => item.title)).toEqual(['Raciocínio', 'list_task_comments', 'post_task_comment', 'send_task', 'Raciocínio', 'Resposta']);
+    expect(expanded.items.map((item) => item.title)).toEqual(['Reasoning', 'list_task_comments', 'post_task_comment', 'send_task', 'Reasoning', 'Response']);
     expect(expanded.items[1]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:28.000Z');
     expect(expanded.items[2]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:29.000Z');
     expect(expanded.items[3]?.occurredAt.toISOString()).toBe('2026-09-02T21:27:31.000Z');
@@ -425,7 +425,7 @@ describe('TaskActivityTimeline', () => {
       ],
       records,
       'Task',
-      'Contexto geral da execução',
+      'Overall execution context',
     );
 
     expect(groups.map((group) => group.title)).toEqual(['Executor']);
@@ -505,7 +505,7 @@ describe('TaskActivityTimeline', () => {
       ],
       records,
       'Task',
-      'Contexto geral da execução',
+      'Overall execution context',
     );
 
     expect(groups.map((group) => group.title)).toEqual(['Paralelo']);
@@ -550,7 +550,7 @@ describe('TaskActivityTimeline', () => {
       ],
       records,
       'Task',
-      'Contexto geral da execução',
+      'Overall execution context',
     );
 
     expect(groups.map((group) => group.title)).toEqual(['Executor', 'Tarefa 1', 'Tarefa 2']);
@@ -605,7 +605,7 @@ describe('TaskActivityTimeline', () => {
       ],
       records,
       'Task',
-      'Contexto geral da execução',
+      'Overall execution context',
     );
     const nested = nestSubagencyActivityGroups(groups, records);
     const timeline = buildInterleavedActivityTimeline(groups, records);
@@ -643,7 +643,7 @@ describe('TaskActivityTimeline', () => {
       [{ id: 'inner', occurredAt: new Date('2026-09-02T10:05:30.000Z'), order: 1, stepId: 'inner-work', kind: 'tool', title: 'inner-tool' }],
       records,
       'Task',
-      'Contexto geral da execução',
+      'Overall execution context',
     );
     const nested = nestSubagencyActivityGroups(groups, records);
 

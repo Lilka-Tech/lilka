@@ -1,8 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import type { BillingRepository } from '@/server/api/billing/domain/repositories/billing.repository';
+import { UsageLedgerService } from '@/server/api/billing/domain/services/usage-ledger.service';
 import { CloudDataLifecycleService } from '@/server/api/cloud/domain/services/cloud-data-lifecycle.service';
 import { CloudOperationsService } from '@/server/api/cloud/domain/services/cloud-operations.service';
+import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud-run-billing.service';
+import { CloudUsageLedgerAdapter } from '@/server/api/cloud/outbound/cloud-usage-ledger.adapter';
+import type { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import { TypeOrmRunnerJobRepository } from '@/server/runner/outbound/typeorm-runner-job.repository';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -98,7 +103,7 @@ suite('PostgreSQL runner coordination', () => {
   });
 
   it('gives one runner the lease and persists one terminal outcome', async () => {
-    const repository = new TypeOrmRunnerJobRepository(dataSource);
+    const repository = createRunnerRepository(dataSource);
     const claims = await Promise.all([repository.claimNext('runner-a', 30_000), repository.claimNext('runner-b', 30_000)]);
     const claimed = claims.find(Boolean);
     expect(claims.filter(Boolean)).toHaveLength(1);
@@ -106,24 +111,25 @@ suite('PostgreSQL runner coordination', () => {
     const owner = claims[0] ? 'runner-a' : 'runner-b';
     await repository.transition(ids.run, claimed!.attemptId, owner, 'provisioning');
     await repository.transition(ids.run, claimed!.attemptId, owner, 'running');
-    await repository.complete(ids.run, claimed!.attemptId, owner, 'succeeded', { output: 'ok' }, { durationMs: 1 });
+    await repository.complete(ids.run, claimed!.attemptId, owner, 'succeeded', { output: 'ok' }, {});
     const [run] = await dataSource.query(`SELECT status,outcome FROM cloud_run WHERE id=$1`, [ids.run]);
-    const attempts = await dataSource.query(`SELECT id FROM cloud_run_attempt WHERE "runId"=$1`, [ids.run]);
+    const [attempt] = await dataSource.query(`SELECT id, usage FROM cloud_run_attempt WHERE "runId"=$1`, [ids.run]);
     expect(run.status).toBe('succeeded');
     expect(run.outcome).toEqual({ output: 'ok' });
-    expect(attempts).toHaveLength(1);
+    expect(attempt.usage.durationMs).toBeGreaterThan(0);
+    const [usage] = await dataSource.query(`SELECT metric,quantity FROM billing_usage_event WHERE "runId"=$1`, [ids.run]);
+    expect(usage).toMatchObject({ metric: 'compute_ms' });
+    expect(Number(usage.quantity)).toBeGreaterThan(0);
     const maintenance = new CloudOperationsService(dataSource, {} as never);
     const reconciled = await maintenance.runMaintenance();
     expect(reconciled.releasedReservations).toBe(1);
-    expect(reconciled.reconciledUsage).toBe(1);
-    const [usage] = await dataSource.query(`SELECT metric,quantity FROM billing_usage_event WHERE "runId"=$1`, [ids.run]);
-    expect(usage).toMatchObject({ metric: 'compute_ms', quantity: '1' });
+    expect(reconciled.reconciledUsage).toBe(0);
     const audit = await dataSource.query(
       `SELECT action,details FROM cloud_audit_event WHERE "tenantId"=$1 AND action='cloud.reconciliation.corrected' ORDER BY "createdAt"`,
       [ids.tenant],
     );
     expect(audit.some((row: { details: { kind: string } }) => row.details.kind === 'reservation_released')).toBe(true);
-    expect(audit.some((row: { details: { kind: string; alert?: boolean } }) => row.details.kind === 'usage_recovered' && row.details.alert)).toBe(true);
+    expect(audit.some((row: { details: { kind: string; alert?: boolean } }) => row.details.kind === 'usage_recovered')).toBe(false);
   });
 
   it('dead-letters an incompatible job schema without claiming it', async () => {
@@ -138,7 +144,7 @@ suite('PostgreSQL runner coordination', () => {
       ids.tenant,
       runId,
     ]);
-    const repository = new TypeOrmRunnerJobRepository(dataSource);
+    const repository = createRunnerRepository(dataSource);
     expect(await repository.claimNext('runner-schema', 30_000)).toBeNull();
     const [run] = await dataSource.query(`SELECT status,outcome FROM cloud_run WHERE id=$1`, [runId]);
     const [outbox] = await dataSource.query(`SELECT "deadLetteredAt" FROM cloud_run_outbox WHERE "runId"=$1`, [runId]);
@@ -166,7 +172,7 @@ suite('PostgreSQL runner coordination', () => {
         input.run,
       ]);
     }
-    const repository = new TypeOrmRunnerJobRepository(dataSource);
+    const repository = createRunnerRepository(dataSource);
     const claimed = await repository.claimNext('runner-fair', 30_000);
     expect(claimed?.job.tenantId).toBe(ids.tenantB);
     await dataSource.query(`DELETE FROM cloud_run WHERE id IN ($1,$2)`, [runA, runB]);
@@ -225,3 +231,40 @@ suite('PostgreSQL runner coordination', () => {
     await dataSource.query(`UPDATE cloud_legal_hold SET "liftedAt"=now() WHERE id=$1`, [holdId]);
   });
 });
+
+function createRunnerRepository(dataSource: DataSource) {
+  const cloudTasks = { syncFromRunStatus: async () => undefined } as CloudTaskProjectionService;
+  const billingRepository = {
+    recordUsage: async (input: {
+      idempotencyKey: string;
+      tenantId: string;
+      runId?: string;
+      metric: string;
+      quantity: number;
+      costCents?: number;
+      occurredAt: Date;
+      metadata?: Record<string, unknown>;
+    }) => {
+      const existing = await dataSource.query(`SELECT id FROM billing_usage_event WHERE "idempotencyKey"=$1`, [input.idempotencyKey]);
+      if (existing.length) return 'duplicate' as const;
+      await dataSource.query(
+        `INSERT INTO billing_usage_event (id,"idempotencyKey","tenantId","runId",metric,quantity,"costCents","occurredAt",metadata,"recordedAt")
+         VALUES (gen_random_uuid(),$1,$2,$3,$4,$5,$6,$7,$8,now())`,
+        [
+          input.idempotencyKey,
+          input.tenantId,
+          input.runId ?? null,
+          input.metric,
+          input.quantity,
+          input.costCents ?? 0,
+          input.occurredAt,
+          JSON.stringify(input.metadata ?? null),
+        ],
+      );
+      return 'created' as const;
+    },
+    aggregateUsage: async () => ({}),
+  } as BillingRepository;
+  const billing = new CloudRunBillingService(new CloudUsageLedgerAdapter(new UsageLedgerService(billingRepository)));
+  return new TypeOrmRunnerJobRepository(dataSource, cloudTasks, billing);
+}

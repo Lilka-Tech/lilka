@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type SpecStepStatus = 'done' | 'run' | 'queued' | 'error';
 
@@ -33,7 +34,7 @@ export function SpecDrivenFlow({ steps }: SpecDrivenFlowProps) {
         background: 'var(--lk-bg-2)',
       }}
     >
-      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginBottom: 6 }}>Fluxo da agência</div>
+      <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', marginBottom: 6 }}>{uiText('code.agency.flow.647248')}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10.5, flexWrap: 'wrap' }}>
         {steps.map((step, i) => {
           const palette = COLORS[step.status];

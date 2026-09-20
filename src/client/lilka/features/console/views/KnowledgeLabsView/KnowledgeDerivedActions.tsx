@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog';
+import { t as uiText } from '@/client/lilka/i18n';
 
 interface Props {
   kind: 'nota' | 'artefato';
@@ -64,7 +65,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
           setEditing(true);
         }}
       >
-        Editar
+        {uiText('chat.edit.2b5f23')}
       </Button>
       <Button
         type="button"
@@ -75,11 +76,11 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
           setConfirming(true);
         }}
       >
-        Excluir
+        {uiText('chat.delete.8e7c13')}
       </Button>
       {editing ? (
         <form
-          aria-label={`Editar ${kind}`}
+          aria-label={uiText('console.edit.b10dc0', { value0: kind === 'nota' ? uiText('components.note.a923f4') : uiText('components.artifact.023024') })}
           style={{ flexBasis: '100%', minWidth: 0, display: 'grid', gap: 8 }}
           onSubmit={(event) => {
             event.preventDefault();
@@ -90,7 +91,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             );
           }}
         >
-          <label htmlFor={`${id}-title`}>Título</label>
+          <label htmlFor={`${id}-title`}>{uiText('console.title.98a5ef')}</label>
           <input
             id={`${id}-title`}
             autoFocus
@@ -100,7 +101,7 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             onChange={(event) => setDraftTitle(event.target.value)}
             style={fieldStyle}
           />
-          <label htmlFor={`${id}-content`}>Conteúdo</label>
+          <label htmlFor={`${id}-content`}>{uiText('components.content.bdc1d8')}</label>
           <textarea
             id={`${id}-content`}
             required
@@ -110,11 +111,13 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
             onChange={(event) => setDraftContent(event.target.value)}
             style={fieldStyle}
           />
-          <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>Fontes já incorporadas são cópias independentes e permanecem inalteradas.</p>
+          <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>
+            {uiText('console.previously.incorporated.sources.are.independent.copies.and.remain.unchanged.49989d')}
+          </p>
           {error ? <p role="alert">{error}</p> : null}
           <div style={{ display: 'flex', gap: 8 }}>
             <Button type="submit" size="sm" disabled={pending || !draftTitle.trim() || !draftContent.trim()}>
-              {pending ? 'Salvando…' : 'Salvar'}
+              {pending ? uiText('components.saving.87ef46') : uiText('chat.save.93bf2d')}
             </Button>
             <Button
               type="button"
@@ -125,16 +128,19 @@ export function KnowledgeDerivedActions({ kind, title, content, onUpdate, onDele
                 setError(null);
               }}
             >
-              Cancelar edição
+              {uiText('console.cancel.editing.f62a5f')}
             </Button>
           </div>
         </form>
       ) : null}
       <ConfirmDialog
         isOpen={confirming}
-        title={`Excluir ${kind}`}
-        message={`Excluir “${title}”? Este ${kind === 'nota' ? 'registro de nota' : 'artefato'} será removido. Fontes já incorporadas e suas versões serão preservadas; remova essas fontes separadamente se necessário.`}
-        confirmLabel="Excluir"
+        title={uiText('console.delete.ac552f', { value0: kind === 'nota' ? uiText('components.note.a923f4') : uiText('components.artifact.023024') })}
+        message={uiText('console.delete.this.will.be.removed.previously.ingested.sources.ed4936', {
+          value0: title,
+          value1: kind === 'nota' ? uiText('components.note.record.6020cb') : uiText('components.artifact.023024'),
+        })}
+        confirmLabel={uiText('chat.delete.8e7c13')}
         isPending={pending}
         errorMessage={error}
         onCancel={() => {

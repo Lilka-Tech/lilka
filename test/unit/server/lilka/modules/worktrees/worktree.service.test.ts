@@ -200,6 +200,51 @@ describe('WorktreeService', () => {
     expect(renameAndDelete.changes.some((change) => change.status === 'deleted')).toBe(true);
   });
 
+  it('consolidates a file with both staged and unstaged edits into a single mixed entry', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-consolidate-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    // A file long enough that a staged edit near the top and an unstaged edit near
+    // the bottom land in two separate git diff hunks.
+    const baseLines = Array.from({ length: 40 }, (_, index) => `line ${index + 1}`);
+    await writeFile(join(root, 'both.txt'), `${baseLines.join('\n')}\n`);
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    // Stage an edit near the top, then leave a separate edit near the bottom unstaged.
+    const staged = [...baseLines];
+    staged[1] = 'line 2 STAGED';
+    await writeFile(join(root, 'both.txt'), `${staged.join('\n')}\n`);
+    await git(root, 'add', 'both.txt');
+    const mixed = [...staged];
+    mixed[38] = 'line 39 UNSTAGED';
+    await writeFile(join(root, 'both.txt'), `${mixed.join('\n')}\n`);
+
+    const selection = await service.defaultSelection(projectId);
+    const result = await service.queryChanges(projectId, selection);
+
+    const bothEntries = result.changes.filter((change) => change.path === 'both.txt');
+    expect(bothEntries).toHaveLength(1);
+    const [entry] = bothEntries;
+    expect(entry.changeArea).toBe('mixed');
+    // Both the staged and the unstaged edits are present in the consolidated card.
+    const addedLines = entry.hunks.flatMap((hunk) => hunk.lines).filter((line) => line.type === '+');
+    expect(addedLines.some((line) => line.content === 'line 2 STAGED')).toBe(true);
+    expect(addedLines.some((line) => line.content === 'line 39 UNSTAGED')).toBe(true);
+    // Hunks are ordered by position within the file.
+    const starts = entry.hunks.map((hunk) => hunk.newStart);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+  });
+
   it('discovers detached worktrees and provisions collision-safe managed worktrees', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-detached-'));
     const managed = await mkdtemp(join(tmpdir(), 'lilka-managed-'));
@@ -292,6 +337,64 @@ describe('WorktreeService', () => {
         branchNames: { [repositoryPath]: 'develop' },
       }),
     ).rejects.toThrow('Já existe uma branch chamada "develop"');
+  });
+
+  it('deletes a project worktree together with its branch and falls back to the main checkout', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-delete-wt-'));
+    const managed = await mkdtemp(join(tmpdir(), 'lilka-delete-wt-managed-'));
+    roots.push(root, managed);
+    process.env.LILKA_WORKTREE_ROOT = managed;
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    await writeFile(join(root, 'README.md'), 'base\n');
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+    await git(root, 'branch', 'feature/login');
+    const state: { workspaceSelection: unknown } = { workspaceSelection: null };
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: state.workspaceSelection }),
+      update: async (_id: string, patch: { workspaceSelection: unknown }) => {
+        state.workspaceSelection = patch.workspaceSelection;
+        return { affected: 1 };
+      },
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+    const repositoryPath = (await service.defaultSelection(projectId)).members[0].repositoryPath;
+
+    // Creating a worktree for an existing branch checks it out instead of branching again.
+    const created = await service.createProjectWorktree({ projectId, repositoryPath, baseBranch: 'feature/login', branchName: 'feature/login' });
+    expect(created.branch).toBe('feature/login');
+    await service.setProjectSelection(projectId, { version: 1, members: [created] });
+
+    const listed = (await service.listProjectWorktrees(projectId)).repositories[0].worktrees;
+    const main = listed.find((entry) => entry.isMain);
+    // The primary checkout never reports `clean`; the fresh worktree does (all commits exist on main).
+    expect(main?.clean).toBeUndefined();
+    expect(listed.find((entry) => entry.worktreePath === created.worktreePath)?.clean).toBe(true);
+    await expect(service.deleteProjectWorktree({ projectId, repositoryPath, worktreePath: main?.worktreePath ?? '' })).rejects.toThrow('checkout principal');
+
+    await writeFile(join(created.worktreePath, 'dirty.txt'), 'wip\n');
+    expect((await service.listProjectWorktrees(projectId)).repositories[0].worktrees.find((entry) => entry.worktreePath === created.worktreePath)?.clean).toBe(
+      false,
+    );
+    await expect(service.deleteProjectWorktree({ projectId, repositoryPath, worktreePath: created.worktreePath })).rejects.toThrow('não commitadas');
+    await rm(join(created.worktreePath, 'dirty.txt'));
+
+    // A commit that exists nowhere else (no remotes, no other local branch) blocks deletion too.
+    await writeFile(join(created.worktreePath, 'local.txt'), 'only here\n');
+    await git(created.worktreePath, 'add', '.');
+    await git(created.worktreePath, 'commit', '-m', 'local only');
+    await expect(service.deleteProjectWorktree({ projectId, repositoryPath, worktreePath: created.worktreePath })).rejects.toThrow('push');
+    await git(root, 'merge', '--ff-only', 'feature/login');
+
+    const result = await service.deleteProjectWorktree({ projectId, repositoryPath, worktreePath: created.worktreePath });
+    expect(result).toEqual({ repositoryPath, worktreePath: created.worktreePath, branch: 'feature/login', branchDeleted: true });
+    expect((await git(root, 'branch', '--list', 'feature/login')).trim()).toBe('');
+    expect((await git(root, 'worktree', 'list', '--porcelain')).includes(created.worktreePath)).toBe(false);
+    const selection = state.workspaceSelection as { members: Array<{ worktreePath: string }> };
+    expect(selection.members[0].worktreePath).toBe(main?.worktreePath);
   });
 
   it('builds one logical workspace for multiple repositories and rejects sibling paths', async () => {

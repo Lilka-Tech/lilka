@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
 import { useProjectConversations } from '@/client/lilka/hooks/useProjectConversations';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { useActiveProject } from '../contexts/ActiveProjectContext';
 import styles from './HarnessEditorial.module.css';
@@ -20,7 +21,7 @@ const explorerStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-const headerStyle: CSSProperties = {
+const _headerStyle: CSSProperties = {
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'space-between',
@@ -29,7 +30,7 @@ const headerStyle: CSSProperties = {
   flexShrink: 0,
 };
 
-const headerTitleStyle: CSSProperties = {
+const _headerTitleStyle: CSSProperties = {
   fontSize: 12,
   fontWeight: 700,
   color: 'var(--lk-fg-2)',
@@ -38,12 +39,12 @@ const headerTitleStyle: CSSProperties = {
   gap: 6,
 };
 
-const searchWrapStyle: CSSProperties = {
+const _searchWrapStyle: CSSProperties = {
   padding: '0 14px 10px',
   flexShrink: 0,
 };
 
-const searchInputStyle: CSSProperties = {
+const _searchInputStyle: CSSProperties = {
   width: '100%',
   height: 30,
   border: '1px solid var(--lk-border)',
@@ -55,7 +56,7 @@ const searchInputStyle: CSSProperties = {
   boxSizing: 'border-box',
 };
 
-const searchIconStyle: CSSProperties = {
+const _searchIconStyle: CSSProperties = {
   position: 'absolute',
   left: 8,
   top: '50%',
@@ -68,10 +69,10 @@ const listStyle: CSSProperties = {
   flex: 1,
   overflowY: 'auto',
   overflowX: 'hidden',
-  padding: '0 8px 12px',
+  padding: '8px 10px 14px',
   display: 'flex',
   flexDirection: 'column',
-  gap: 2,
+  gap: 4,
 };
 
 const itemStyle: CSSProperties = {
@@ -81,7 +82,7 @@ const itemStyle: CSSProperties = {
   padding: '10px 12px',
   display: 'flex',
   alignItems: 'center',
-  gap: 10,
+  gap: 12,
   cursor: 'pointer',
   textAlign: 'left',
   fontFamily: 'var(--lk-ff)',
@@ -101,7 +102,7 @@ const _itemHoverStyle: CSSProperties = {
 };
 
 const itemNameStyle: CSSProperties = {
-  fontSize: 13,
+  fontSize: 13.5,
   fontWeight: 600,
   lineHeight: 1.35,
   overflow: 'hidden',
@@ -112,12 +113,12 @@ const itemNameStyle: CSSProperties = {
 };
 
 const countBadgeStyle: CSSProperties = {
-  fontSize: 10,
+  fontSize: 11,
   fontWeight: 600,
   color: 'var(--lk-fg-3)',
   background: 'var(--lk-bg-2)',
-  borderRadius: 4,
-  padding: '1px 5px',
+  borderRadius: 5,
+  padding: '2px 7px',
   flexShrink: 0,
 };
 
@@ -128,7 +129,6 @@ interface HarnessSectionExplorerProps {
 }
 
 export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSelectSection }: HarnessSectionExplorerProps) {
-  const [search, setSearch] = useState('');
   const { scope } = useActiveProject();
   const projectId = scope?.projectId ?? '';
   const { conversations } = useProjectConversations(projectId);
@@ -136,15 +136,17 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
   const agentsQuery = trpc.agentRouter.queryAgents.useQuery(undefined, { staleTime: 30_000 });
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery(undefined, { staleTime: 30_000 });
   const recordingsQuery = trpc.recordingRouter.listByProject.useQuery({ projectId }, { enabled: Boolean(projectId), staleTime: 10_000 });
+  const skillsQuery = trpc.skillRouter.querySkills.useQuery(
+    { projectId, includeGlobal: false, includeReadOnly: true },
+    { enabled: Boolean(projectId), staleTime: 10_000 },
+  );
 
   const categoryConfig = HARNESS_CATEGORIES.find((c) => c.id === activeCategory) ?? HARNESS_CATEGORIES[0];
   const allSections = getSectionsForCategory(activeCategory);
 
   const sections = useMemo(() => {
-    if (!search.trim()) return allSections;
-    const term = search.toLowerCase();
-    return allSections.filter((s) => s.label.toLowerCase().includes(term));
-  }, [allSections, search]);
+    return allSections;
+  }, [allSections]);
 
   const counts = useMemo(() => {
     const linkedAgents = scope?.linkedAgents?.length ?? 0;
@@ -158,6 +160,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
       conversations: conversations.length,
       commands: commandsQuery.data?.length ?? 0,
       recordings: recordingsQuery.data?.length ?? 0,
+      skills: skillsQuery.data?.length ?? 0,
       'workshop-agents': workshopAgents,
       'workshop-agencies': workshopAgencies,
       'workshop-commands': workshopCommands,
@@ -168,6 +171,7 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     conversations.length,
     commandsQuery.data?.length,
     recordingsQuery.data?.length,
+    skillsQuery.data?.length,
     agentsQuery.data,
     agenciesQuery.data,
     projectId,
@@ -177,34 +181,10 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
     <aside
       style={{ ...explorerStyle, display: undefined, width: undefined, minWidth: undefined, background: undefined }}
       className={styles.explorer}
-      aria-label={`Seções de ${categoryConfig.label}`}
+      aria-label={uiText('projects.sections.of.01ac1a', { value0: categoryConfig.label })}
       data-harness-explorer
     >
-      <div style={{ ...headerStyle, padding: undefined }} className={styles.explorerHeader}>
-        <span style={headerTitleStyle}>
-          <Icon name={categoryConfig.icon as IconName} size="sm" />
-          {categoryConfig.label}
-        </span>
-      </div>
-
-      <div style={searchWrapStyle}>
-        <div style={{ position: 'relative' }}>
-          <span style={searchIconStyle}>
-            <Icon name="Search" size="sm" />
-          </span>
-          <input
-            type="text"
-            placeholder="Buscar seção..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            style={{ ...searchInputStyle, height: undefined, background: undefined }}
-            className={styles.explorerSearch}
-            aria-label="Buscar seção"
-          />
-        </div>
-      </div>
-
-      <div style={listStyle} role="listbox" aria-label={`Lista de seções: ${categoryConfig.label}`}>
+      <div style={listStyle} role="listbox" aria-label={uiText('projects.section.list.7b817a', { value0: categoryConfig.label })}>
         {sections.map((section) => (
           <SectionListItem
             key={section.id}
@@ -214,7 +194,9 @@ export function HarnessSectionExplorer({ activeCategory, activeSectionId, onSele
             onSelect={() => onSelectSection(section)}
           />
         ))}
-        {sections.length === 0 && <div style={{ padding: 12, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>Nenhuma seção encontrada.</div>}
+        {sections.length === 0 && (
+          <div style={{ padding: 12, fontSize: 12, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('projects.no.sections.found.410ac6')}</div>
+        )}
       </div>
     </aside>
   );
@@ -234,7 +216,7 @@ function SectionListItem({ section, isActive, count, onSelect }: { section: Harn
       style={{ ...itemStyle, padding: undefined, border: undefined, background: undefined, boxShadow: undefined }}
       className={`${styles.sectionItem} ${isActive ? styles.sectionItemActive : ''}`}
     >
-      <Icon name={section.icon as IconName} size="sm" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
+      <Icon name={section.icon as IconName} size="md" style={{ color: isActive ? 'var(--lk-accent)' : 'var(--lk-fg-3)', flexShrink: 0 }} />
       <span style={itemNameStyle}>{section.label}</span>
       {count !== undefined && count > 0 && <span style={countBadgeStyle}>{count}</span>}
     </button>

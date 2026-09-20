@@ -83,6 +83,19 @@ describe('stream utility', () => {
     expect(typeof executeStream).toBe('function');
   });
 
+  it('forwards cognitive operation events from the subscription to activity consumers without adding response text', async () => {
+    const onStreamEvent = mock();
+    const onChunk = mock();
+    const controller = executeStream({ input: { userPrompt: 'inspect intelligence' }, onStreamEvent, onChunk });
+    await waitForSubscription();
+    const event = { type: 'cognitive-operation', eventId: 'one', payload: { operation: 'loop', source: 'explicit', outcome: 'completed' } };
+    handlers?.onData(event);
+    handlers?.onComplete();
+    await expectSettled(controller.promise);
+    expect(onStreamEvent).toHaveBeenCalledWith(event);
+    expect(onChunk).not.toHaveBeenCalled();
+  });
+
   it('cleans up and resolves exactly once when cancelled', async () => {
     const onError = mock();
     const controller = executeStream({

@@ -2,6 +2,7 @@ import { type CSSProperties, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 const rootStyle: CSSProperties = {
@@ -73,7 +74,7 @@ export function CommandImplementationSection({ command, projectId, toast }: Comm
   const utils = trpc.useUtils();
   const updateMutation = trpc.commandRouter.updateCommand.useMutation({
     onSuccess: () => {
-      toast.showSuccess('Comando atualizado');
+      toast.showSuccess(uiText('components.command.updated.b064e1'));
       void utils.commandRouter.queryCommands.invalidate({ projectId });
     },
   });
@@ -93,7 +94,7 @@ export function CommandImplementationSection({ command, projectId, toast }: Comm
             style={{ height: 28, fontSize: 11 }}
           >
             <Icon name="Check" size="sm" />
-            {updateMutation.isPending ? 'Salvando...' : 'Salvar'}
+            {updateMutation.isPending ? uiText('common.saving') : uiText('chat.save.93bf2d')}
           </Button>
         </div>
         <div style={cardBodyStyle}>
@@ -101,16 +102,16 @@ export function CommandImplementationSection({ command, projectId, toast }: Comm
             style={textareaStyle}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            placeholder="Defina o template de input do comando..."
-            aria-label="Input template do comando"
+            placeholder={uiText('components.define.the.command.input.template.9d9401')}
+            aria-label={uiText('components.command.input.template.4d9f15')}
           />
           <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
-            Todas as ocorrências de <code>{'{{input}}'}</code> recebem a entrada da mensagem. Sem esse marcador, a entrada é acrescentada após o template. Se o
-            template ficar vazio, o comando usa seu nome, descrição e a entrada da mensagem.
+            {uiText('workshop.all.occurrences.of.674895')} <code>{'{{input}}'}</code>{' '}
+            {uiText('workshop.receive.the.message.input.without.this.marker.input.is.e52b22')}
           </p>
           {updateMutation.isError && (
             <InlineStatus tone="error" compact>
-              {updateMutation.error?.message ?? 'Erro ao salvar.'}
+              {updateMutation.error?.message ?? uiText('workshop.failed.to.save.564e56')}
             </InlineStatus>
           )}
         </div>

@@ -19,6 +19,8 @@ import {
   ActiveConversationGenerationsResponseSchema,
   type CancelConversationGenerationInput,
   CancelConversationGenerationInputSchema,
+  type CompactConversationContextInput,
+  CompactConversationContextInputSchema,
   ConversationGenerationConversationIdSchema,
   type ConversationGenerationConversationInput,
   ConversationGenerationRunHistorySchema,
@@ -150,10 +152,10 @@ export class MessageRouter {
   }
 
   @Mutation({
-    input: ConversationGenerationConversationIdSchema,
+    input: CompactConversationContextInputSchema,
     output: ConversationContextCheckpointSchema.nullable(),
   })
-  async compactConversationContextNow(@Input() data: ConversationGenerationConversationInput): Promise<ConversationContextCheckpoint | null> {
+  async compactConversationContextNow(@Input() data: CompactConversationContextInput): Promise<ConversationContextCheckpoint | null> {
     const conversation = await this._conversations.findConversationById(data.conversationId);
     if (!conversation.targetId) throw new BadRequestException('Conversation has no agent configured');
     const agent = await this.agents.queryAgentById(conversation.targetId);
@@ -164,6 +166,8 @@ export class MessageRouter {
       backend,
       model: agent.model ?? undefined,
       projectId: conversation.projectId,
+      focusInstruction: data.focusInstruction,
+      cognitivePolicy: agent.cognitivePolicy,
     });
     if (!checkpoint?.summary) return null;
     const sourceMessageIds = checkpoint.sourceReferences.flatMap((reference) => (reference.startsWith('message:') ? [reference.slice('message:'.length)] : []));

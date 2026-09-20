@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { PROJECT_SNAPSHOT_SCHEMA_VERSION } from '@/server/shared/schemas/project-snapshot.schema';
 import type { SyncProjectCommand } from '../dtos/project.commands';
@@ -31,7 +31,6 @@ export class SyncProjectUseCase {
     // Check membership
     const member = await this.repository.findMember(input.id, userId);
     if (!member) throw new NotFoundException('Not a member of this project');
-    if (member.role === 'viewer') throw new ForbiddenException('Viewers cannot sync project snapshots');
 
     // Conflict: client version is behind server
     if (input.version < project.version) {

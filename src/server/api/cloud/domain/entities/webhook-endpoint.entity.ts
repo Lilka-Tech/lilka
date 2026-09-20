@@ -7,6 +7,8 @@ export class WebhookEndpointEntity {
   @Column() tenantId!: string;
   @Column() publicId!: string;
   @Column() deploymentRevisionId!: string;
+  @Column({ type: 'uuid', nullable: true }) projectId!: string | null;
+  @Column({ type: 'uuid', nullable: true }) agencyId!: string | null;
   @Column({ default: 'generic' }) provider!: string;
   @Column({ default: 'inactive' }) status!: string;
   @Column() secretHash!: string;

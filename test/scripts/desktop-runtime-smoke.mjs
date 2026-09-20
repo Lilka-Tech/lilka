@@ -44,7 +44,9 @@ async function reservePort() {
 }
 
 const port = await reservePort();
-const client = createTRPCClient({ links: [httpLink({ url: `http://127.0.0.1:${port}/trpc` })] });
+const client = createTRPCClient({
+  links: [httpLink({ url: `http://127.0.0.1:${port}/trpc` })],
+});
 
 async function validateApplicationBoundary() {
   const project = await client.projectRouter.createProject.mutate({
@@ -57,7 +59,10 @@ async function validateApplicationBoundary() {
 
   const pdfPath = path.join(workspace, 'knowledge-marker.pdf');
   writeFileSync(pdfPath, readFileSync(path.join(root, 'test/fixtures/knowledge/marker.pdf')));
-  const lab = await client.knowledgeLabsRouter.createLab.mutate({ projectId: project.id, name: 'Runtime PDF' });
+  const lab = await client.knowledgeLabsRouter.createLab.mutate({
+    projectId: project.id,
+    name: 'Runtime PDF',
+  });
   const source = await client.knowledgeLabsRouter.addSource.mutate({
     projectId: project.id,
     labId: lab.id,
@@ -65,30 +70,56 @@ async function validateApplicationBoundary() {
     name: 'PDF marker',
     uri: pdfPath,
   });
-  const processed = await client.knowledgeLabsRouter.processSource.mutate({ projectId: project.id, id: source.id });
+  const processed = await client.knowledgeLabsRouter.processSource.mutate({
+    projectId: project.id,
+    id: source.id,
+  });
   if (processed.status !== 'ready') throw new Error('Bundled PDF extraction failed');
-  const retrieved = await client.knowledgeLabsRouter.retrieveKnowledge.query({ projectId: project.id, labId: lab.id, query: 'FORMAT_PDF_7391' });
+  const retrieved = await client.knowledgeLabsRouter.retrieveKnowledge.query({
+    projectId: project.id,
+    labId: lab.id,
+    query: 'FORMAT_PDF_7391',
+  });
   if (!retrieved.citations.some((citation) => citation.sourceId === source.id && citation.content.includes('FORMAT_PDF_7391')))
     throw new Error('Bundled PDF content was not retrievable');
 
   const theme = await client.appearanceThemeRouter.queryActiveAppearanceTheme.query();
   if (!theme) throw new Error('Default appearance theme was not bootstrapped');
 
-  const inside = await client.filesystemRouter.readFile.query({ path: workspaceFile, projectRoot: workspace });
+  const inside = await client.filesystemRouter.readFile.query({
+    path: workspaceFile,
+    projectRoot: workspace,
+  });
   if (inside.content !== 'runtime boundary ok') throw new Error('Workspace file content did not round-trip');
   let siblingBlocked = false;
   try {
-    await client.filesystemRouter.readFile.query({ path: siblingFile, projectRoot: workspace });
+    await client.filesystemRouter.readFile.query({
+      path: siblingFile,
+      projectRoot: workspace,
+    });
   } catch {
     siblingBlocked = true;
   }
   if (!siblingBlocked) throw new Error('Filesystem read escaped the configured project root');
 
   if (process.platform === 'darwin') {
-    const terminal = await client.terminalRouter.createSession.mutate({ cols: 80, rows: 24, projectId: project.id });
-    await client.terminalRouter.write.mutate({ sessionId: terminal.id, data: 'pwd\n' });
-    await client.terminalRouter.resize.mutate({ sessionId: terminal.id, cols: 100, rows: 30 });
-    await client.terminalRouter.destroySession.mutate({ sessionId: terminal.id });
+    const terminal = await client.terminalRouter.createSession.mutate({
+      cols: 80,
+      rows: 24,
+      projectId: project.id,
+    });
+    await client.terminalRouter.write.mutate({
+      sessionId: terminal.id,
+      data: 'pwd\n',
+    });
+    await client.terminalRouter.resize.mutate({
+      sessionId: terminal.id,
+      cols: 100,
+      rows: 30,
+    });
+    await client.terminalRouter.destroySession.mutate({
+      sessionId: terminal.id,
+    });
   }
 }
 

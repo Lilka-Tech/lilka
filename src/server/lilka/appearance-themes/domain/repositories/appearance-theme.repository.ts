@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
 import { deleteManagedAppearance, saveManagedAppearance } from '@/server/shared/helpers/appearance-managed-mutations.helper';
 import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { NATIVE_THEME_NAMES } from '@/server/shared/types/appearance-native-names';
@@ -25,8 +26,12 @@ export class AppearanceThemeRepository {
     return saveManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, input, payload);
   }
 
-  deleteManagedAppearanceTheme(id: UUID): Promise<AppearanceThemeEntity> {
-    return deleteManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, id);
+  deleteManagedAppearanceTheme(id: UUID, expectedMarketplaceId?: string): Promise<AppearanceThemeEntity> {
+    return deleteManagedAppearance(this.dataSource, AppearanceThemeEntity, NATIVE_THEME_NAMES, id, {
+      expectedMarketplaceId,
+      artifactType: 'theme',
+      marketplaceInstallationEntity: MarketplaceInstallationEntity,
+    });
   }
 
   async listAppearanceThemes(): Promise<AppearanceThemeEntity[]> {

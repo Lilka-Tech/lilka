@@ -5,34 +5,34 @@ import { join } from 'node:path';
 const source = () => readFileSync(join(process.cwd(), 'src/client/lilka/features/projects/ProjectsListLayout.tsx'), 'utf-8');
 
 describe('ProjectsListLayout', () => {
-  it('keeps the category nav while using ownership and membership labels', () => {
+  it('keeps the sidebar navigation with projects, notifications and marketplace entries', () => {
     const code = source();
-    expect(code).toContain('<ContextNav items={filterItems}');
-    expect(code).toContain("label: 'Meus projetos'");
-    expect(code).toContain("label: 'Participo'");
-    expect(code).toContain('project.ownerId === currentUserId');
-    expect(code).not.toContain("label: 'Compartilhados'");
+    expect(code).toContain("uiText('components.projects.2ae76d')");
+    expect(code).toContain("uiText('inbox.notifications.e9c967')");
+    expect(code).toContain('label="Marketplace"');
+    expect(code).toContain('label="Console"');
   });
 
-  it('keeps the home-directory project in the user-owned category', () => {
+  it('marks the default home-directory project in the grid', () => {
     const code = source();
-    expect(code).toContain('if (!project.remoteId) return true;');
+    expect(code).toContain("startsWith('Default project')");
+    expect(code).toContain('Default Project');
   });
 
-  it('opens projects directly from a card grid without a detail panel or Abrir action', () => {
+  it('opens projects directly from a card grid without a detail panel or open action', () => {
     const code = source();
-    expect(code).toContain("gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 220px), 1fr))'");
+    expect(code).toContain("gridTemplateColumns: 'repeat(4, 1fr)'");
     expect(code).toContain('onClick={() => openProject(project.id)}');
     expect(code).toContain("navigate(projectWorkspacePath(projectId, 'work'))");
     expect(code).not.toContain('ProjectDetailContent');
-    expect(code).not.toContain('Abrir projeto');
+    expect(code).not.toContain('Open project');
   });
 
-  it('keeps the floating new-project action and guiding empty state', () => {
+  it('keeps the new-project dialog and searchable empty state', () => {
     const code = source();
-    expect(code).toContain('variant="primary"');
-    expect(code).toContain('Novo projeto');
+    expect(code).toContain("uiText('chat.new.project.77aee6')");
     expect(code).toContain('{createOpen && <NewProjectDialog onSubmit={handleNewProject} onClose={() => setCreateOpen(false)} />}');
-    expect(code).toContain("title={projects.length === 0 ? 'Crie um projeto' : 'Nenhum resultado'}");
+    expect(code).toContain("uiText('projects.search.projects.63db2a')");
+    expect(code).toContain("uiText('projects.could.not.load.projects.99fa0f')");
   });
 });

@@ -1,12 +1,15 @@
 import { Injectable, Optional } from '@nestjs/common';
 import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -28,6 +31,7 @@ export class PrepareConversationContextUseCase {
     @InjectPinoLogger(PrepareConversationContextUseCase.name)
     private readonly logger: PinoLogger,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
+    @Optional() private readonly modelsRepository?: ModelsRepository,
   ) {}
 
   async compactNow(input: {
@@ -35,6 +39,8 @@ export class PrepareConversationContextUseCase {
     backend: 'model' | 'acp';
     model?: ModelEntity;
     projectId?: UUID | null;
+    focusInstruction?: string;
+    cognitivePolicy?: CognitivePolicy | null;
   }): Promise<ContextCheckpointEntity | null> {
     const durableHistory = (await this.messagesRepository.findHistoryByConversationId(input.conversationId)).filter(
       (message) =>
@@ -52,7 +58,17 @@ export class PrepareConversationContextUseCase {
     const eligible = durableHistory.filter((message) => !alreadyCompacted.has(message.id));
     const messages = eligible.slice(0, Math.max(0, eligible.length - 2));
     if (messages.length === 0) return activeCheckpoint;
-    const checkpoint = await this.updateCompaction(input.conversationId, activeCheckpoint, messages, input.backend, input.model, input.projectId);
+    const checkpoint = await this.updateCompaction(
+      input.conversationId,
+      activeCheckpoint,
+      messages,
+      input.backend,
+      input.model,
+      input.projectId,
+      null,
+      input.focusInstruction,
+      input.cognitivePolicy,
+    );
     if (!checkpoint || checkpoint.id === activeCheckpoint?.id) return checkpoint;
     await this.messagesRepository.markMessagesExcludedFromContext(
       messages.map((message) => message.id),
@@ -180,33 +196,67 @@ export class PrepareConversationContextUseCase {
     model?: ModelEntity,
     projectId?: UUID | null,
     traceId?: string | null,
+    focusInstruction?: string,
+    cognitivePolicy?: CognitivePolicy | null,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
 
-    let agentModel: LanguageModel | null = null;
-    if (backend === 'model' && model) {
-      try {
-        agentModel = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
-      } catch (error) {
-        this.logger.warn(`Failed to resolve agent model for compaction, using deterministic context fallback: ${error}`);
+    // Manual compaction can run outside the Agent's execution scope. An explicit
+    // policy does not authorize a background model, so keep the existing
+    // deterministic compaction path without resolving either inference source.
+    const deterministic = cognitivePolicy != null;
+    const agentModel = !deterministic && backend === 'model' ? await this.resolveCompactionModel(model) : null;
+
+    // Context-compression is agent-less: its system/task prompt and optional model override live in
+    // the project's behavior settings. When a behavior model is configured, it takes precedence over
+    // the conversation's agent model; otherwise we fall back to the agent model.
+    let behaviorModel: LanguageModel | null = null;
+    let behaviorSystemPrompt: string | undefined;
+    let behaviorTaskPrompt: string | undefined;
+    try {
+      const behavior = await this.systemBehaviors?.resolve('context-compression', projectId);
+      if (behavior) {
+        behaviorSystemPrompt = behavior.prompts.systemPrompt ?? behavior.prompts.conversation;
+        behaviorTaskPrompt = behavior.prompts.taskPrompt;
+        const behaviorModelId = behavior.prompts.modelId;
+        if (!deterministic && behaviorModelId && this.modelsRepository) {
+          const configured = await this.modelsRepository.findById(behaviorModelId);
+          behaviorModel = await this.resolveCompactionModel(configured ?? undefined);
+        }
       }
+    } catch (error) {
+      this.logger.warn(`Failed to resolve context-compression behavior model, using agent model: ${error}`);
     }
 
     return this.compactionService.compact({
       conversationId,
       existingCheckpoint: activeCheckpoint,
       messages: excluded,
-      agentModel,
-      modelMetadata: {
-        backend,
-        modelId: model?.id ?? null,
-        modelName: model?.name ?? null,
-        provider: model?.provider?.name ?? 'ACP',
-        contextWindow: model?.contextWindow ?? null,
-      },
+      agentModel: behaviorModel ?? agentModel,
+      compressionSystemPrompt: behaviorSystemPrompt,
+      compressionTaskPrompt: behaviorTaskPrompt,
+      focusInstruction,
+      modelMetadata: this.compactionModelMetadata(backend, model, deterministic),
       projectId,
       traceId,
     });
+  }
+
+  private compactionModelMetadata(backend: 'model' | 'acp', model: ModelEntity | undefined, deterministic: boolean): Record<string, unknown> {
+    const inference = deterministic
+      ? { modelId: null, modelName: null, provider: null, cognitivePolicySource: 'explicit', compactionMode: 'deterministic' }
+      : { modelId: model?.id ?? null, modelName: model?.name ?? null, provider: model?.provider?.name ?? 'ACP' };
+    return { backend, ...inference, contextWindow: model?.contextWindow ?? null };
+  }
+
+  private async resolveCompactionModel(model?: ModelEntity): Promise<LanguageModel | null> {
+    if (!model || isSystem2Forbidden()) return null;
+    try {
+      return await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    } catch (error) {
+      this.logger.warn(`Failed to resolve model for compaction, using deterministic context fallback: ${error}`);
+      return null;
+    }
   }
 
   private toAiModelConfig(model: ModelEntity): AiModelConfig {

@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react';
+import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type EntityIdentityKind = 'agent' | 'agency';
 export type EntityIdentityBadgeSize = 'xs' | 'sm' | 'md' | 'lg';
@@ -6,7 +8,6 @@ export type EntityIdentityBadgeSize = 'xs' | 'sm' | 'md' | 'lg';
 export interface EntityIdentityBadgeProps {
   kind: EntityIdentityKind;
   name: string;
-  emoji?: string | null;
   size?: EntityIdentityBadgeSize;
   title?: string;
   style?: CSSProperties;
@@ -20,11 +21,11 @@ const SIZE_MAP: Record<EntityIdentityBadgeSize, { box: number; radius: number; f
 };
 
 const ENTITY_KIND_LABEL: Record<EntityIdentityKind, string> = {
-  agent: 'Agente',
-  agency: 'Agência',
+  agent: uiText('components.agent.354b2d'),
+  agency: uiText('components.agency.0a20ba'),
 };
 
-const EMPTY_ENTITY_NAME = 'sem nome';
+const EMPTY_ENTITY_NAME = uiText('components.unnamed.5f460d');
 
 export function entityIdentityColor(kind: EntityIdentityKind): { background: string; foreground: string; border: string } {
   if (kind === 'agency') {
@@ -55,9 +56,7 @@ function normalizeEntityName(name: string): string {
   return name.trim().replace(/\s+/gu, ' ');
 }
 
-export function entityIdentityLabel(name: string, emoji?: string | null): string {
-  const trimmedEmoji = emoji?.trim();
-  if (trimmedEmoji) return firstGrapheme(trimmedEmoji) || trimmedEmoji;
+export function entityIdentityLabel(name: string): string {
   const words = normalizeEntityName(name).split(/\s+/u).filter(Boolean);
   if (words.length === 0) return 'L';
   const first = firstGrapheme(words[0] ?? '');
@@ -66,11 +65,9 @@ export function entityIdentityLabel(name: string, emoji?: string | null): string
   return `${first}${second || fallbackSecond}`.toLocaleUpperCase('pt-BR');
 }
 
-export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, style }: EntityIdentityBadgeProps) {
+export function EntityIdentityBadge({ kind, name, size = 'sm', title, style }: EntityIdentityBadgeProps) {
   const dimensions = SIZE_MAP[size];
   const color = entityIdentityColor(kind);
-  const label = entityIdentityLabel(name, emoji);
-  const isEmoji = Boolean(emoji?.trim());
   const displayName = normalizeEntityName(name) || EMPTY_ENTITY_NAME;
   const accessibleLabel = title ?? `${ENTITY_KIND_LABEL[kind]} ${displayName}`;
 
@@ -92,16 +89,16 @@ export function EntityIdentityBadge({ kind, name, emoji, size = 'sm', title, sty
         placeItems: 'center',
         flexShrink: 0,
         overflow: 'hidden',
-        fontSize: isEmoji ? Math.round(dimensions.font * 1.15) : dimensions.font,
+        fontSize: dimensions.font,
         fontWeight: 800,
         lineHeight: 1,
-        fontFamily: isEmoji ? 'var(--lk-ff)' : 'var(--lk-ff-mono)',
-        textTransform: isEmoji ? 'none' : 'uppercase',
+        fontFamily: 'var(--lk-ff-mono)',
+        textTransform: 'uppercase',
         userSelect: 'none',
         ...style,
       }}
     >
-      {label}
+      <Icon name={kind === 'agency' ? 'Agency' : 'Agents'} size={size === 'lg' ? 'md' : 'sm'} />
     </span>
   );
 }

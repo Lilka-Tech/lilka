@@ -21,7 +21,7 @@ describe('HarnessRepositoryPolicyService', () => {
       findById: mock(overrides.findById ?? (async () => null)),
     }) as never;
 
-  it('returns null for an empty path (reverts to embedded .lilka)', async () => {
+  it('returns null for an empty path (reverts to embedded .agents)', async () => {
     const service = new HarnessRepositoryPolicyService(makeRepo({}));
     expect(await service.validateAndNormalize('p1', null)).toBeNull();
     expect(await service.validateAndNormalize('p1', '   ')).toBeNull();
@@ -56,11 +56,11 @@ describe('HarnessRepositoryPolicyService', () => {
     expect(normalized?.endsWith('own-repo')).toBe(true);
   });
 
-  it('rejects a dedicated repository when the project already has an embedded .lilka harness', async () => {
+  it('rejects a dedicated repository when the project already has an embedded .agents harness', async () => {
     const workspace = join(dir, 'workspace');
-    const embedded = join(workspace, '.lilka');
+    const embedded = join(workspace, '.agents');
     await mkdir(embedded, { recursive: true });
-    await writeFile(join(embedded, 'manifest.yaml'), 'schemaVersion: 2\n', 'utf8');
+    await writeFile(join(embedded, 'lilka.json'), '{}\n', 'utf8');
     const repoPath = join(dir, 'dedicated-repo');
     await mkdir(repoPath, { recursive: true });
 

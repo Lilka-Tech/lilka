@@ -9,6 +9,7 @@ import {
   type ReviewCommentAttachment,
   ReviewCommentAttachmentCard,
 } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import { publishSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -28,8 +29,10 @@ describe('Changes review flow', () => {
     Object.assign(globalThis, {
       window: browser,
       document: browser.document,
+      Element: browser.Element,
       HTMLElement: browser.HTMLElement,
       HTMLTextAreaElement: browser.HTMLTextAreaElement,
+      HTMLSelectElement: browser.HTMLSelectElement,
       Node: browser.Node,
       Event: browser.Event,
       MouseEvent: browser.MouseEvent,
@@ -106,7 +109,7 @@ describe('Changes review flow', () => {
       setValue?.call(textarea, 'Use um nome mais descritivo.');
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'));
+    const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat');
     await act(async () => addButton?.click());
 
     expect(onSendLineComment).toHaveBeenCalledWith(
@@ -122,12 +125,96 @@ describe('Changes review flow', () => {
     expect(container.querySelector('[data-diff-selection-ui="stick"]')).toBeNull();
   });
 
+  it('offers side-chat targets in the diff comment popover and routes to a side chat', async () => {
+    const parentConversationId = 'parent-conv-1';
+    const sideChatId = 'side-chat-1';
+    // The SideChatsPanel publishes its open tabs; the diff popover consumes them.
+    publishSideChatTargets(parentConversationId, [{ id: sideChatId, title: 'Lateral A' }]);
+    const onSendLineComment = mock(() => undefined);
+    const addEvents: Array<{ targetConversationId?: string; comment?: string }> = [];
+    const onAdd = (event: Event) => {
+      addEvents.push((event as CustomEvent<{ targetConversationId?: string; comment?: string }>).detail);
+    };
+    window.addEventListener('lilka:work:add-review-to-chat', onAdd);
+
+    try {
+      await act(async () =>
+        root.render(
+          <ChangesPanel
+            changes={[
+              {
+                path: 'src/example.ts',
+                status: 'modified',
+                hunks: [
+                  {
+                    oldStart: 12,
+                    oldCount: 1,
+                    newStart: 12,
+                    newCount: 1,
+                    lines: [{ type: '+', content: 'const answer = 42', newLineNumber: 12 }],
+                  },
+                ],
+              },
+            ]}
+            isLoading={false}
+            error={null}
+            parentConversationId={parentConversationId}
+            onSendLineComment={onSendLineComment}
+          />,
+        ),
+      );
+
+      await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
+      const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
+      const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+      const range = document.createRange();
+      range.setStart(contentNode!, 6);
+      range.setEnd(contentNode!, 12);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+      await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'U', bubbles: true })));
+
+      // The target picker (parity with the message-selection popover) is present
+      // and offers main + the published side chat + "new side chat".
+      const select = document.querySelector<HTMLSelectElement>('[data-diff-selection-ui="comment"] select');
+      expect(select).not.toBeNull();
+      const optionValues = [...(select?.options ?? [])].map((option) => option.value);
+      expect(optionValues).toEqual(['main', sideChatId, 'new']);
+
+      // Choose the side chat and submit; the comment must be routed to it.
+      await act(async () => {
+        if (!select) return;
+        select.value = sideChatId;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
+      await act(async () => {
+        if (!textarea) return;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(textarea, 'Comentário para o lateral.');
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat');
+      await act(async () => addButton?.click());
+      // Let dispatchReviewComment resolve its rAF waits.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+
+      // Routed to the side chat, not the main chat.
+      expect(onSendLineComment).not.toHaveBeenCalled();
+      expect(addEvents.some((detail) => detail.targetConversationId === sideChatId && detail.comment === 'Comentário para o lateral.')).toBe(true);
+    } finally {
+      window.removeEventListener('lilka:work:add-review-to-chat', onAdd);
+      publishSideChatTargets(null, []);
+    }
+  });
+
   it('renders review context as an app attachment card', async () => {
     await act(async () => root.render(<ReviewCommentAttachmentCard attachment={review} onRemove={() => undefined} />));
     expect(container.textContent).toContain('src/example.ts:12');
     expect(container.textContent).toContain('const answer = 42');
     expect(container.textContent).toContain('Extraia isso para uma constante compartilhada.');
-    expect(container.querySelector('[aria-label="Remover comentário em src/example.ts, linha 12"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Remove comment on src/example.ts, line 12"]')).not.toBeNull();
   });
 
   it('clears the active selection sticks with Escape without touching submitted comments', async () => {
@@ -237,10 +324,10 @@ describe('Changes review flow', () => {
       textarea.dispatchEvent(new Event('input', { bubbles: true }));
     });
     await act(async () =>
-      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Adicionar ao chat'))?.click(),
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat')?.click(),
     );
 
-    const marker = container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]');
+    const marker = container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]');
     expect(marker).not.toBeNull();
     await act(async () => marker?.click());
     const editArea = document.querySelector<HTMLTextAreaElement>('textarea');
@@ -251,16 +338,18 @@ describe('Changes review flow', () => {
       setValue?.call(editArea, 'Comentário atualizado');
       editArea.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Salvar'))?.click());
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]')?.title).toBe('Comentário atualizado');
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Save')?.click());
+    expect(container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]')?.title).toBe('Comentário atualizado');
     expect(updateEvents).toHaveLength(1);
     expect(updateEvents[0]?.comment).toBe('Comentário atualizado');
 
     const submittedId = onSendLineComment.mock.calls[0]?.[0]?.id;
     expect(submittedId).toBeTruthy();
 
-    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Abrir comentário"]')?.click());
-    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Excluir'))?.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Open comment"]')?.click());
+    await act(async () =>
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Delete')?.click(),
+    );
     expect(container.querySelector('[data-diff-selection-ui="marker"]')).toBeNull();
     expect(removeEvents).toEqual([{ id: submittedId }]);
   });
@@ -285,9 +374,21 @@ describe('Changes review flow', () => {
     await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-expanded]')?.click());
     expect(onOpenFile).not.toHaveBeenCalled();
 
-    await act(async () => openCard?.querySelector<HTMLButtonElement>('[aria-label="Abrir arquivo src/open.ts"]')?.click());
+    const openFullFileButton = openCard?.querySelector<HTMLButtonElement>('[aria-label="View full file in Files: src/open.ts"]');
+    expect(openFullFileButton?.title).toBe('View full file in Files');
+    const openFullFileIcon = openFullFileButton?.querySelector<SVGElement>('svg');
+    expect(openFullFileIcon?.classList.contains('lucide-scan-text')).toBe(true);
+    expect(openFullFileIcon?.style.color).toBe('var(--lk-fg)');
+    openFullFileButton?.focus();
+    expect(document.activeElement).toBe(openFullFileButton);
+    await act(async () => openFullFileButton?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true })));
+    expect(document.activeElement).not.toBe(openFullFileButton);
+    await act(async () => openFullFileButton?.click());
     expect(onOpenFile).toHaveBeenCalledWith(expect.objectContaining({ path: 'src/open.ts', status: 'modified' }));
-    expect(container.querySelector<HTMLButtonElement>('[aria-label="Arquivo removido: src/deleted.ts"]')?.disabled).toBe(true);
+    const deletedFileButton = container.querySelector<HTMLButtonElement>('[aria-label="Deleted file: src/deleted.ts"]');
+    expect(deletedFileButton?.disabled).toBe(true);
+    expect(deletedFileButton?.style.opacity).toBe('1');
+    expect(deletedFileButton?.querySelector<SVGElement>('svg')?.style.color).toBe('var(--lk-fg)');
   });
 
   it('mounts large diffs progressively instead of blocking on every line', async () => {
@@ -305,7 +406,7 @@ describe('Changes review flow', () => {
     );
     await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="package-lock.json"] [aria-expanded]')?.click());
     expect(container.querySelectorAll('.lk-diff-line-row')).toHaveLength(240);
-    expect(container.querySelector('[aria-label="Carregar mais linhas de package-lock.json"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Load more lines from package-lock.json"]')).not.toBeNull();
   });
 });
 
@@ -322,7 +423,7 @@ describe('buildComposerSubmission', () => {
     const submission = buildComposerSubmission('Ajuste isso.', [file, review]);
 
     expect(submission.text).toContain('Ajuste isso.');
-    expect(submission.text).toContain('Comentário em src/example.ts:12');
+    expect(submission.text).toContain('Comment on src/example.ts:12');
     expect(submission.text).toContain('> const answer = 42');
     expect(submission.text).toContain(review.comment);
     expect(submission.attachments).toEqual([file]);

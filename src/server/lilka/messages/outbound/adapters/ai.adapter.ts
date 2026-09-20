@@ -1,10 +1,33 @@
 import { randomUUID } from 'node:crypto';
+import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { type CallSettings, type ModelMessage, type TextStreamPart, type ToolSet } from 'ai';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { BACKGROUND_PROCESS_SECTION } from '@/server/lilka/agents/outbound/seed/agent-system.prompts';
+import { wrapCognitiveMemoryTools } from '@/server/lilka/cognitive-runtime/application/services/cognitive-memory-write-tools';
+import { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
+import { cognitiveOperationTools } from '@/server/lilka/cognitive-runtime/application/services/cognitive-operation-tools';
+import {
+  CognitiveRuntimeTurnCoordinator,
+  type TurnPrepareInput,
+  type TurnPrepareResult,
+} from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
+import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
+import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
+import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import { withDecisionDeadline } from '@/server/lilka/cognitive-runtime/domain/services/decision-deadline';
+import {
+  decisionHasAuthority,
+  hasDecisionCapabilities,
+  isDecisionLed,
+  isDecisionOnly,
+} from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { resolveMemoryWriteOperation } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
+import { operationalDecisionConclusion } from '@/server/lilka/cognitive-runtime/domain/services/operational-decision-result';
+import type { CognitiveOperation, CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
@@ -13,111 +36,76 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { bindCognitivePolicy } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { bindCognitiveOperationEvents } from '@/server/shared/modules/ai/cognitive-operation-events';
+import { bindWithoutSystem2, isSystem2Forbidden, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import { resolveChildExecutionLimits } from '@/server/shared/types/cognitive-policy';
 import {
   type AssistantGenerationResult,
   type AttachedSkillMetadata,
+  isAdvisorStyleToolName,
+  isStreamInterceptedToolName,
   type MessageStreamChunk,
   type ParsedUserPrompt,
   SUBAGENT_TOOL_NAMES,
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
-  type WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
+import { AgentContract } from '../../domain/contracts/agent.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
+import { StepContextContract } from '../../domain/contracts/step-context.contract';
 import { type SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '../../domain/entities/message.entity';
 import type { ResolvedAgentCapabilities } from '../../domain/services/agent-capability-resolver.service';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import { createSystem1RuntimeModel } from '../../domain/services/agent-execution-sequence';
 import { buildDirectSkillInstructionBlocks } from '../../domain/services/capability-context.formatter';
 import { resolveEffectiveContextWindow } from '../../domain/services/context-window-policy';
 import { ConversationHistoryWindowService } from '../../domain/services/conversation-history-window.service';
 import { GenerationMetrics } from '../../domain/services/generation-metrics';
 import {
+  guideInstructionBlocks,
   type InstructionBlock,
   knowledgeInstructionBlock,
   lilkaExecutionInstructionBlock,
   memoryInstructionBlocks,
+  projectInstructionsInstructionBlock,
   resolveSystemMessageMode,
   snapshotInstructionBlocks,
   taskMissionInstructionBlock,
 } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
+import { buildSendTaskRouteCatalog } from '../../domain/services/send-task-route-validation';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
+import { buildClosedChildTools, CLOSED_DELEGATION_TOOL_NAME, createClosedChildBudget, resolveClosedDelegation } from './closed-child-tools';
+import { type ClosedWorkflowContext, closedWorkflowCandidates, closeWorkflowTool, resolveClosedWorkflow } from './closed-workflow-tools';
+import { createCognitiveExecutionModel, type ExecutionDecision, type ExecutionDecisionInput } from './cognitive-execution-model';
+import { resolveConfiguredLegacyModel } from './cognitive-legacy-model';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
-interface GenerateStreamParams {
-  agent: AgentEntity;
-  userSettings: UserSettingsEntity;
-  parsedPrompt: ParsedUserPrompt[];
-  history: MessageEntity[];
-  model: ModelEntity;
-  context?: WorkspaceContext;
-  agencyContext?: string;
-  memoryContext?: MemoryContextBundle;
-  knowledgeContext?: string;
-  taskMissionContext?: string;
-  conversationContext?: string;
-  projectId?: string;
-  generationRunId?: UUID;
-  taskId?: string;
-  taskContext?: {
-    taskId: string;
-    stepId: string | null;
-    agencyId: string | null;
-    terminalStep?: boolean;
-    canExitSubagency?: boolean;
-    completionMode?: import('@/server/lilka/tasks/domain/types/task.types').AgencyCompletionMode;
-    stepVisitId?: string | null;
-    finalStepId?: string | null;
-    failStepId?: string | null;
-    resolveStepExecutions?: () => Promise<
-      Array<{
-        stepId: string;
-        stepName: string;
-        agentName?: string | null;
-        status: string;
-        attempt?: number;
-        input: string;
-        output?: string | null;
-        startedAt?: string;
-        completedAt?: string;
-        validation?: { status: string; feedback?: string } | null;
-      }>
-    >;
-  };
-  conversationId?: string;
-  agentId?: string;
-  abortSignal?: AbortSignal;
-  modelCallId?: string;
-  onProviderRequest?: () => Promise<void> | void;
-  onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
-  onStreamPart?: (
-    part: MessageStreamChunk,
-    sourceReference: string,
-    modelAttempt: { attempt: number; modelId: string; modelName: string; modelCallId: string; parentSpanId?: string | null },
-  ) => Promise<void> | void;
-  streamControls?: {
-    toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
-    activeTools?: string[];
-  };
-}
+type GenerateStreamParams = Parameters<AiContract['generateStream']>[0];
 
 type ToolContextSnapshot = {
   description?: string;
@@ -142,6 +130,7 @@ export class AiAdapter implements AiContract {
     private readonly aiPort: AiPort,
     private readonly toolSetBuilderContract: ToolSetBuilderContract,
     private readonly subagentExecutor: SubagentExecutorContract,
+    private readonly advisorExecutor: AdvisorExecutorContract,
     private readonly progressiveInstructionService: ProgressiveInstructionContract,
     private readonly aiStreamMapper: AiStreamMapper,
     private readonly conversationHistoryWindow: ConversationHistoryWindowService,
@@ -153,10 +142,29 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
+    @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
+    @Optional() private readonly cognitiveModels?: CognitiveModelRouterService,
+    @Optional() private readonly agents?: AgentContract,
+    @Optional() private readonly stepContexts?: StepContextContract,
+    @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
   ) {}
 
-  async *generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const models = this.resolveModelSequence(params.model, params.agent.fallbackModels ?? []);
+  generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    const policy = params.agent.cognitivePolicy ?? (params.childExecution ? resolveCognitivePolicy(params.agent).policy : null);
+    const stream = bindCognitiveOperationEvents(bindCognitivePolicy(policy, this.generateStreamInternal(params)), { agentId: params.agent.id });
+    return isDecisionOnly(params.agent) || isSystem2Forbidden() ? bindWithoutSystem2(stream) : stream;
+  }
+
+  private async *generateStreamInternal(inputParams: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    let params = inputParams;
+    const decisionOnly = isDecisionOnly(params.agent);
+    if (isSystem2Forbidden() && !decisionOnly) throw new System1OnlyUnsupportedError('generative_agent');
+    if (decisionOnly) {
+      if (!hasDecisionCapabilities(params.agent) || !this.cognitiveCoordinator) throw new System1OnlyUnsupportedError('decision_configuration');
+      params = { ...params, model: createSystem1RuntimeModel(params.agent) };
+    }
+    if (params.agent.cognitivePolicy && !this.cognitiveModels) throw new CognitiveOperationUnsupportedError('loop', 'runtime_unavailable');
+    const models = decisionOnly || params.agent.cognitivePolicy ? [params.model] : this.resolveModelSequence(params.model, params.agent.fallbackModels ?? []);
     this.logger.info(
       `taskId=${params.taskId ?? '<none>'} agent=${params.agent.name} model=${params.model.name} fallbackModels=[${models
         .slice(1)
@@ -164,35 +172,176 @@ export class AiAdapter implements AiContract {
         .join(', ')}]`,
     );
     const { agent, userSettings, parsedPrompt, history } = params;
-    const compressionBehavior = await this.systemBehaviors?.resolve('context-compression', params.projectId);
-    const compressionEnabled = compressionBehavior?.enabled !== false;
-    const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+    const child = params.childExecution;
+    if (child && (child.depth > child.maxDepth || child.depth < 1)) throw new CognitiveOperationUnsupportedError('subagent_selection', 'max_depth');
+    const childLimits = resolveChildExecutionLimits(agent.cognitivePolicy);
+    const maxChildDepth = Math.min(childLimits.maxDepth, child?.maxDepth ?? childLimits.maxDepth);
+    const executionContext: SubagentExecutionContext = {
+      projectId: params.projectId,
+      conversationId: params.conversationId,
+      generationRunId: params.generationRunId,
+      traceId: params.traceId,
+      userProfileId: params.userProfileId,
+      currentDepth: child?.depth ?? 0,
+      maxDepth: maxChildDepth,
+      ancestorDeniedEngines: child?.ancestorDeniedEngines,
+    };
+    const compressionBehavior =
+      !params.childExecution && !agent.cognitivePolicy && !decisionOnly
+        ? await this.systemBehaviors?.resolve('context-compression', params.projectId)
+        : undefined;
+    const compressionEnabled = !params.childExecution && !agent.cognitivePolicy && !decisionOnly && compressionBehavior?.enabled !== false;
+    let resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const useRtk = await this.resolveProjectRtkPreference(params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
+    // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
+    // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
+    const advisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
+    const goalText = parsedPrompt
+      .map((part) => (part.type === 'text' ? part.text : ''))
+      .join('\n')
+      .trim();
+    const closedChildBudget = createClosedChildBudget(childLimits.maxCalls, childLimits.maxConcurrent);
+    let workflowContext: ClosedWorkflowContext | undefined;
+    const authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>();
+    const buildTools = async (capabilities: ResolvedAgentCapabilities, decorate = true): Promise<ToolSet> => {
+      if (agent.cognitivePolicy && decisionOnly && params.taskContext?.stepId && this.stepContexts) {
+        const step = await this.stepContexts.queryTaskStepContext(params.taskContext.stepId);
+        if (step.agentId !== agent.id || step.agencyId !== params.taskContext.agencyId)
+          throw new CognitiveOperationUnsupportedError('workflow_transition', 'step_assignment_changed');
+        params.taskContext = {
+          ...params.taskContext,
+          allowedNextStepIds: step.allowedNextStepIds,
+          finalStepId: step.finalStepId,
+          failStepId: step.failStepId,
+          stepCatalog: buildSendTaskRouteCatalog(step),
+        };
+      }
+      const available = child
+        ? await child.buildTools()
+        : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
+            cognitivePolicy: agent.cognitivePolicy,
+            onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
+            toolUseMode: agent.toolUseMode,
+            skillUseMode: agent.skillUseMode,
+            mcpUseMode: agent.mcpUseMode,
+            toolExecutionMode: agent.toolExecutionMode ?? ToolExecutionMode.SYNC,
+            workspaceCwd: params.context?.currentPath,
+            skillRefs: this.getSkillRefs(capabilities.skills),
+            attachedSkills: this.getAttachedSkills(capabilities.skills),
+            subagentDiscovery: this.buildSubagentDiscovery(
+              agent,
+              models[0],
+              params.userSettings,
+              params.memoryContext,
+              params.sessionContext,
+              params.guideContext,
+              params.abortSignal,
+              executionContext,
+            ),
+            // GitHub Copilot streams reject declaration-only tools (advisor/subagent tools are
+            // intercepted, never executed by the registry), so do not expose them to a Copilot caller.
+            subagentToolNames: models[0]?.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
+            advisorBindings: models[0]?.provider?.name === 'github-copilot-account' ? {} : advisorBindings,
+            currentDepth: 0,
+            maxDepth: maxChildDepth,
+            abortSignal: params.abortSignal,
+            taskContext: params.taskContext,
+            conversationId: params.conversationId,
+            agentId: params.agentId,
+            projectId: params.projectId,
+            useRtk,
+            generationRunId: params.generationRunId,
+          })) as ToolSet);
+      if (agent.cognitivePolicy && this.cognitiveModels) {
+        const roles = cognitiveOperationTools(agent.cognitivePolicy, this.cognitiveModels, { traceId: params.traceId, modelCallId: params.modelCallId });
+        for (const [name, role] of Object.entries(roles)) {
+          if (available[name]) throw new CognitiveOperationUnsupportedError('loop', 'reserved_tool_name');
+          available[name] = role;
+        }
+      }
+      if (decorate && agent.cognitivePolicy && isDecisionLed(agent)) {
+        // Base tools already passed runtime permissions and the curation-task allowlist.
+        // Refreshes build that same authorized surface without recursively decorating it.
+        const authorizedBindings = (base: ToolSet, permissions: ResolvedAgentCapabilities['toolPermissions']) =>
+          Object.fromEntries(Object.entries(this.buildAdvisorBindings(permissions)).filter(([name]) => Boolean(base[name])));
+        const freshBase = async () => {
+          const live = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+          return { capabilities: live, tools: await buildTools(live, false) };
+        };
+        const bindings = authorizedBindings(available, capabilities.toolPermissions);
+        if (Object.keys(bindings).length || available.spawn_subagent) {
+          const closedChildren = await buildClosedChildTools({
+            parentAgent: agent,
+            goal: goalText,
+            depth: child?.depth ?? 0,
+            maxDepth: maxChildDepth,
+            budget: closedChildBudget,
+            advisorBindings: bindings,
+            loadAdvisor: async (id) => {
+              if (!this.agents) throw new CognitiveOperationUnsupportedError('subagent_selection', 'agent_repository_unavailable');
+              return this.agents.queryAgentById(id);
+            },
+            refreshAdvisorBindings: async () => {
+              const fresh = await freshBase();
+              return authorizedBindings(fresh.tools, fresh.capabilities.toolPermissions);
+            },
+            advisorExecutor: this.advisorExecutor,
+            ...(available.spawn_subagent
+              ? {
+                  dynamic: {
+                    executor: this.subagentExecutor,
+                    model: models[0],
+                    isStillPermitted: async () => Boolean((await freshBase()).tools.spawn_subagent),
+                  },
+                }
+              : {}),
+            userSettings,
+            executionContext,
+            abortSignal: params.abortSignal,
+          });
+          if (available[CLOSED_DELEGATION_TOOL_NAME]) throw new CognitiveOperationUnsupportedError('subagent_selection', 'reserved_tool_name');
+          Object.assign(available, closedChildren);
+        }
+        const context = this.closedWorkflowContext(params);
+        workflowContext = available.send_task ? context : undefined;
+        if (context && available.send_task) {
+          const closedTool = await closeWorkflowTool({
+            tool: available.send_task,
+            goal: goalText,
+            context,
+            refresh: async () => {
+              const fresh = await freshBase();
+              const current = this.closedWorkflowContext(params);
+              if (!current) throw new CognitiveOperationUnsupportedError('workflow_transition', 'step_context_unavailable');
+              return { context: current, tool: fresh.tools.send_task };
+            },
+          });
+          if (closedTool) available.send_task = closedTool;
+        }
+      }
+      if (decorate && this.cognitiveModels && agent.cognitivePolicy) {
+        return wrapCognitiveMemoryTools({
+          tools: available,
+          policy: agent.cognitivePolicy,
+          models: this.cognitiveModels,
+          traceId: params.traceId,
+          modelCallId: params.modelCallId,
+          abortSignal: params.abortSignal,
+          getCurrentTool: async (name) => {
+            const live = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+            return (await buildTools(live, false))[name];
+          },
+          onArgumentsAuthored: (event) => {
+            authoredArguments.set(event.toolCallId, { toolName: event.toolName, input: event.input });
+          },
+        });
+      }
+      return available;
+    };
     const [promptContext, preBuiltTools, activeProject] = await Promise.all([
-      this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext),
-      this.toolSetBuilderContract.buildToolSet(resolvedCapabilities.toolPermissions, {
-        onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
-        toolUseMode: agent.toolUseMode,
-        skillUseMode: agent.skillUseMode,
-        mcpUseMode: agent.mcpUseMode,
-        toolExecutionMode: agent.toolExecutionMode ?? ToolExecutionMode.SYNC,
-        workspaceCwd: params.context?.currentPath,
-        skillRefs: this.getSkillRefs(resolvedCapabilities.skills),
-        attachedSkills: this.getAttachedSkills(resolvedCapabilities.skills),
-        subagentDiscovery: this.buildSubagentDiscovery(agent, models[0], params.userSettings, params.memoryContext, params.abortSignal, {
-          projectId: params.projectId,
-          conversationId: params.conversationId,
-        }),
-        subagentToolNames: [...SUBAGENT_TOOL_NAMES],
-        abortSignal: params.abortSignal,
-        taskContext: params.taskContext,
-        conversationId: params.conversationId,
-        agentId: params.agentId,
-        projectId: params.projectId,
-        useRtk,
-        generationRunId: params.generationRunId,
-      }) as Promise<ToolSet>,
+      this.buildPromptContext(agent, resolvedCapabilities, params.agencyContext, params.memoryContext, params.conversationContext, params.sessionContext),
+      buildTools(resolvedCapabilities),
       this.resolveActiveProject(params.projectId),
     ]);
     const { systemPrompt, instructionBlocks: baseInstructionBlocks } = promptContext;
@@ -215,26 +364,32 @@ export class AiAdapter implements AiContract {
         hasProjectMemory: Boolean(params.memoryContext?.projectMemory),
       }),
       ...baseInstructionBlocks,
+      ...guideInstructionBlocks(params.guideContext),
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
     ];
     const serializedInstructionBlocks = instructionBlocks.map((block) => block.content.trim());
     let lastError: unknown;
     let streamPartIndex = 0;
+    let strategyHistory: ModelMessage[] = [];
+    let previousStrategyState: AiStreamState | undefined;
 
     for (const [index, model] of models.entries()) {
       const configuredCap = userSettings.contextWindowCapTokens ?? null;
       const effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, configuredCap) ?? undefined;
       const effectiveModel = effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
-      const state = this.aiStreamMapper.createState();
+      const state = previousStrategyState ?? this.aiStreamMapper.createState();
       state.generationMetrics = new GenerationMetrics();
       // A caller that owns the durable journal also owns the causal identity.
       // UUID fallback keeps standalone adapter consumers backwards compatible.
       const modelCallId = index === 0 && params.modelCallId ? params.modelCallId : randomUUID();
+      const legacyChildModel = Boolean(child && !agent.cognitivePolicy && !decisionOnly);
+      let legacyModelRequested = false;
       try {
         const settings = this.toCallSettings(model, agent, userSettings, params.abortSignal);
-        const tools = preBuiltTools;
-        const providerOptions = this.buildProviderOptions(model, agent);
+        if (child?.maxOutputTokens) settings.maxOutputTokens = child.maxOutputTokens;
+        const tools = index === 0 ? preBuiltTools : await buildTools(resolvedCapabilities);
+        const providerOptions = decisionOnly ? {} : this.buildProviderOptions(model, agent);
         const toolOverhead = Object.keys(tools).length * 500;
         const historyWindow = this.conversationHistoryWindow.bound({
           history,
@@ -249,7 +404,75 @@ export class AiAdapter implements AiContract {
             sentMessages: historyWindow.length,
           })}`,
         );
-        const logicalMessages = this.toModelMessages(parsedPrompt, historyWindow);
+        const logicalMessages = [...this.toModelMessages(parsedPrompt, historyWindow), ...strategyHistory];
+
+        const requestedDecisionControl = isDecisionLed(agent);
+        const decisionControl = requestedDecisionControl && (Boolean(agent.cognitivePolicy) || model.provider?.name !== 'github-copilot-account');
+        const strategyFallbackReason = decisionControl !== requestedDecisionControl ? 'transport_owns_loop' : undefined;
+        const sdkSubagentTools = new Set<string>();
+        const attachSubagentExecutors = (currentTools: ToolSet) => {
+          for (const [name, tool] of Object.entries(currentTools)) {
+            if (tool.execute && (isStreamInterceptedToolName(name) || name === CLOSED_DELEGATION_TOOL_NAME)) sdkSubagentTools.add(name);
+          }
+          if (child?.delegation === 'caller') return;
+          if ((!decisionControl && !agent.cognitivePolicy) || !this.cognitiveCoordinator) return;
+          for (const [name, tool] of Object.entries(currentTools)) {
+            if (!isStreamInterceptedToolName(name) || tool.execute) continue;
+            sdkSubagentTools.add(name);
+            const adapter = this;
+            // Preliminary results preserve child progress; the final result enters SDK history,
+            // so the same loop returns control to System 1 after delegation.
+            tool.execute = async function* (args, options) {
+              const stream = adapter.handleSubagentToolCall(
+                name,
+                args,
+                agent,
+                model,
+                userSettings,
+                options.abortSignal ?? params.abortSignal,
+                executionContext,
+                advisorBindings,
+                params.memoryContext,
+                params.sessionContext,
+                params.guideContext,
+              );
+              let next = await stream.next();
+              while (!next.done) {
+                yield { subagentEvent: next.value };
+                next = await stream.next();
+              }
+              adapter.aiStreamMapper.captureSubagentResult(state, next.value);
+              yield next.value.text;
+            };
+          }
+        };
+        attachSubagentExecutors(tools);
+        const turnPromise = !decisionControl
+          ? this.startCognitiveTurn({
+              agent,
+              goal: goalText,
+              tools,
+              conversationId: params.conversationId,
+              taskId: params.taskId,
+              projectId: params.projectId,
+              modelCallId,
+              traceId: params.traceId,
+              toolPermissionCount: resolvedCapabilities.toolPermissions.length,
+              toolPermissions: resolvedCapabilities.toolPermissions,
+              memoryContext: params.memoryContext,
+              injectMemory: activeProject?.injectMemoryContext,
+              abortSignal: params.abortSignal,
+            })
+          : null;
+        // AUTHORITY agents can only skip the LLM's own tool-routing decision if we know the
+        // materialized choice before the provider request goes out, so this is the one path that
+        // awaits the cognitive turn inline. SHADOW/NONE stay non-blocking: turnPromise is only
+        // consumed later, in finalizeCognitiveTurn, once the stream has already completed.
+        const authorityTurn = turnPromise && decisionHasAuthority(agent) ? await turnPromise : null;
+        const forcedToolName =
+          !params.streamControls?.toolChoice && !params.streamControls?.activeTools ? authorityTurn?.materializedToolRouting?.toolName : undefined;
+        const effectiveToolChoice = forcedToolName ? ({ type: 'tool' as const, toolName: forcedToolName } as const) : params.streamControls?.toolChoice;
+        const effectiveActiveTools = forcedToolName ? [forcedToolName] : params.streamControls?.activeTools;
 
         const result = await this.buildStreamResult(settings, logicalMessages, model, tools, systemPrompt, instructionBlocks, providerOptions, {
           contextWindow: effectiveContextWindow,
@@ -258,15 +481,61 @@ export class AiAdapter implements AiContract {
             .join('\n')
             .trim(),
           useCompaction: compressionEnabled,
+          allowSystem2: !decisionOnly,
+          cognitivePolicy: agent.cognitivePolicy ?? undefined,
+          legacyChildOperation: legacyChildModel ? (decisionControl ? 'generation' : 'loop') : undefined,
+          onLegacyModelInvocation: legacyChildModel
+            ? async () => {
+                if (legacyModelRequested) return;
+                legacyModelRequested = true;
+                await this.recordLegacyChildModel(params, model, modelCallId, 'requested');
+              }
+            : undefined,
+          cognitiveModelCallId: modelCallId,
+          maxToolSteps: child?.maxToolSteps,
+          traceId: params.traceId,
           preflightPrompt: compressionBehavior?.prompts.preflight,
           taskId: params.taskId,
-          stepId: params.taskContext?.stepId,
+          stepId: params.taskContext?.stepId ?? undefined,
           conversationId: params.conversationId,
           projectId: params.projectId,
           modelId: model.id,
           providerKind: model.provider?.name ?? null,
-          toolChoice: params.streamControls?.toolChoice,
-          activeTools: params.streamControls?.activeTools,
+          toolChoice: effectiveToolChoice,
+          activeTools: effectiveActiveTools,
+          initialToolChoiceOnly: Boolean(forcedToolName),
+          initialClosedChoice:
+            agent.cognitivePolicy && forcedToolName && authorityTurn?.prefilledToolArgs
+              ? { toolName: forcedToolName, closedArgs: authorityTurn.prefilledToolArgs }
+              : undefined,
+          hasPriorExecutionResult: Boolean(
+            previousStrategyState &&
+              (previousStrategyState.accumulatedText.trim() || previousStrategyState.streamParts.some((part) => part.type === 'tool-result')),
+          ),
+          decideExecution:
+            decisionControl && this.cognitiveCoordinator
+              ? async (step) =>
+                  this.prepareExecutionStep({
+                    step,
+                    params,
+                    modelCallId,
+                    tools,
+                    workflowContext: () => workflowContext,
+                    refreshTools: async () => {
+                      resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
+                      const liveAdvisorBindings = this.buildAdvisorBindings(resolvedCapabilities.toolPermissions);
+                      for (const name of Object.keys(advisorBindings)) delete advisorBindings[name];
+                      Object.assign(advisorBindings, liveAdvisorBindings);
+                      const refreshed = await buildTools(resolvedCapabilities);
+                      attachSubagentExecutors(refreshed);
+                      for (const name of Object.keys(tools)) {
+                        if (!refreshed[name]) delete tools[name];
+                        else tools[name] = refreshed[name];
+                      }
+                      return resolvedCapabilities;
+                    },
+                  })
+              : undefined,
           onProviderRequest: async () => {
             await params.onProviderRequest?.();
             state.generationMetrics?.sent();
@@ -291,6 +560,26 @@ export class AiAdapter implements AiContract {
                 ...(snapshotTools.length ? { tools: snapshotTools } : {}),
               },
               requestMetadata: {
+                ...(child
+                  ? {
+                      childExecution: {
+                        depth: child.depth,
+                        parentAgentId: child.parentAgentId,
+                        childId: child.childId,
+                        role: child.role,
+                        policySource: child.policySource,
+                        maxDepth: child.maxDepth,
+                        maxToolSteps: child.maxToolSteps,
+                      },
+                    }
+                  : {}),
+                cognitivePolicy: agent.cognitivePolicy ? { source: 'explicit', policy: agent.cognitivePolicy } : { source: 'legacy' },
+                composition: {
+                  requestedController: requestedDecisionControl ? 'closed' : 'generative',
+                  effectiveController: decisionControl ? 'closed' : 'generative',
+                  primaryEngines: agent.cognitivePolicy?.routes.loop?.engines ?? [],
+                  ...(strategyFallbackReason ? { fallbackReason: strategyFallbackReason } : {}),
+                },
                 model: {
                   id: model.id,
                   name: model.name,
@@ -305,12 +594,28 @@ export class AiAdapter implements AiContract {
                   sendSystemPrompt: !this.usesOAuthAccountProvider(model),
                   systemMessageMode: resolveSystemMessageMode(model.provider?.name),
                   ...(Object.keys(snapshotProviderOptions).length ? { providerOptions: snapshotProviderOptions } : {}),
-                  toolChoice: params.streamControls?.toolChoice ?? 'auto',
-                  ...((params.streamControls?.activeTools ?? Object.keys(tools)).length
-                    ? { activeTools: params.streamControls?.activeTools ?? Object.keys(tools) }
-                    : {}),
+                  toolChoice: effectiveToolChoice ?? 'auto',
+                  ...((effectiveActiveTools ?? Object.keys(tools)).length ? { activeTools: effectiveActiveTools ?? Object.keys(tools) } : {}),
                 },
                 ...(customToolResolutions.size ? { customToolResolutions: [...customToolResolutions.values()] } : {}),
+                ...(params.guideContext
+                  ? {
+                      guides: {
+                        available: [...params.guideContext.injected, ...params.guideContext.discoverable].map((guide) => ({
+                          id: guide.id,
+                          name: guide.name,
+                          type: guide.kind,
+                          loading: guide.loading,
+                          version: guide.version,
+                          hash: guide.hash,
+                          selected: params.guideContext?.injected.some((item) => item.id === guide.id) ?? false,
+                          reasons: guide.reasons,
+                          estimatedTokens: 'content' in guide && typeof guide.content === 'string' ? Math.ceil(guide.content.length / 4) : 0,
+                        })),
+                        failures: params.guideContext.failures,
+                      },
+                    }
+                  : {}),
                 effectivePermissions: {
                   toolUseMode: agent.toolUseMode,
                   skillUseMode: agent.skillUseMode,
@@ -337,22 +642,56 @@ export class AiAdapter implements AiContract {
           async (part) => {
             await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, modelAttempt);
           },
-          { projectId: params.projectId, conversationId: params.conversationId },
+          executionContext,
+          advisorBindings,
+          params.memoryContext,
+          params.sessionContext,
+          params.guideContext,
+          sdkSubagentTools,
+          child?.delegation === 'caller',
+          authoredArguments,
         );
         yield* this.tryFallbackText(result, state);
         this.assertMeaningfulGeneration(params, agent, state);
 
+        await this.finalizeCognitiveTurn(turnPromise, agent, state, modelCallId, params.traceId);
+        if (legacyModelRequested) await this.recordLegacyChildModel(params, model, modelCallId, 'completed');
+
         this.logger.debug(`completed model="${model.name}" fallbackAttempt=${index > 0}`);
         return this.aiStreamMapper.toGenerationResult(state);
       } catch (error) {
+        yield* this.drainAuthoredArguments(
+          authoredArguments,
+          state,
+          async (part) => {
+            await params.onStreamPart?.(part, `${modelCallId}:${traceSourceReference(part, streamPartIndex++)}`, {
+              attempt: index + 1,
+              modelId: model.id,
+              modelName: model.name,
+              modelCallId,
+            });
+          },
+          true,
+        );
         lastError = error instanceof AiModelFallbackError ? error.originalError : error;
-        if (this.canTryNextModel(error, state, index, models.length)) {
+        if (legacyModelRequested) await this.recordLegacyChildModel(params, model, modelCallId, 'rejected', this.isAbortError(error) ? 'cancelled' : 'error');
+        if (!decisionOnly && this.canTryNextModel(error, index, models.length)) {
+          if (isDecisionLed(agent)) {
+            previousStrategyState = state;
+            strategyHistory = this.toAssistantHistoryMessages(
+              Object.assign(new MessageEntity(), {
+                content: state.accumulatedText,
+                streamParts: state.streamParts,
+              }),
+            );
+          }
           this.logger.warn(
             `[stream:model-fallback] agent="${agent.name}" failedModel="${model.name}" nextModel="${models[index + 1].name}" reason="${AiAdapter.rateLimitErrorMessage(
               lastError,
             )}"`,
           );
           const fallback = { type: 'provider-fallback' as const, from: model.name, to: models[index + 1].name, providerType: 'model' as const };
+          if (legacyModelRequested) await this.recordLegacyChildModel(params, model, modelCallId, 'fallback', 'error', models[index + 1]);
           await params.onStreamPart?.(fallback, `${modelCallId}:${traceSourceReference(fallback, streamPartIndex++)}`, {
             attempt: index + 1,
             modelId: model.id,
@@ -369,6 +708,29 @@ export class AiAdapter implements AiContract {
     throw lastError instanceof Error ? lastError : new Error(AiAdapter.rateLimitErrorMessage(lastError));
   }
 
+  private async recordLegacyChildModel(
+    params: GenerateStreamParams,
+    model: ModelEntity,
+    modelCallId: string,
+    outcome: 'requested' | 'completed' | 'rejected' | 'fallback',
+    reason?: string,
+    destination?: ModelEntity,
+  ): Promise<void> {
+    await this.cognitiveTelemetry?.recordCognitiveOperation({
+      operation: isDecisionLed(params.agent) ? 'generation' : 'loop',
+      engine: { kind: 'model', id: model.id },
+      engineName: model.name,
+      agentId: params.agent.id,
+      source: 'legacy',
+      outcome,
+      reason,
+      destination: destination ? { kind: 'model', id: destination.id } : undefined,
+      destinationName: destination?.name,
+      traceId: params.traceId,
+      modelCallId,
+    });
+  }
+
   private async *processStream(
     agent: AgentEntity,
     model: ModelEntity,
@@ -378,13 +740,30 @@ export class AiAdapter implements AiContract {
     abortSignal?: AbortSignal,
     onStreamPart?: (part: MessageStreamChunk) => Promise<void>,
     executionContext?: SubagentExecutionContext,
+    advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
+    sdkSubagentTools = new Set<string>(),
+    callerOwnsDelegation = false,
+    authoredArguments = new Map<string, { toolName: string; input: Record<string, unknown> }>(),
   ): AsyncGenerator<MessageStreamChunk> {
     for await (const chunk of result.fullStream) {
+      yield* this.drainAuthoredArguments(authoredArguments, state, onStreamPart);
       if (isContextCompactionActivityEvent(chunk)) {
         const activity = chunk as MessageStreamChunk;
         state.streamParts.push({ ...activity, occurredAt: new Date().toISOString() });
         await onStreamPart?.(activity);
         yield activity;
+        continue;
+      }
+      if (this.isSdkSubagentResult(chunk, sdkSubagentTools)) {
+        const event = this.readSdkSubagentEvent(chunk.output);
+        if (event) {
+          state.streamParts.push({ ...event, occurredAt: new Date().toISOString() });
+          await onStreamPart?.(event);
+          yield event;
+        }
         continue;
       }
       this.logChunk(chunk);
@@ -394,13 +773,20 @@ export class AiAdapter implements AiContract {
       }
       this.aiStreamMapper.captureChunk(chunk, state);
 
-      if (
-        chunk.type === 'tool-call' &&
-        !('invalid' in chunk && chunk.invalid) &&
-        model.provider?.name !== 'github-copilot-account' &&
-        (SUBAGENT_TOOL_NAMES as readonly string[]).includes(chunk.toolName)
-      ) {
-        const subagentResult = yield* this.handleSubagentToolCall(chunk.toolName, chunk.input, agent, model, userSettings, abortSignal, executionContext);
+      if (!callerOwnsDelegation && this.shouldInterceptSubagentCall(chunk, model, sdkSubagentTools)) {
+        const subagentResult = yield* this.handleSubagentToolCall(
+          chunk.toolName,
+          chunk.input,
+          agent,
+          model,
+          userSettings,
+          abortSignal,
+          executionContext,
+          advisorBindings,
+          memoryContext,
+          sessionContext,
+          guideContext,
+        );
         this.aiStreamMapper.captureSubagentResult(state, subagentResult);
         continue;
       }
@@ -412,6 +798,68 @@ export class AiAdapter implements AiContract {
     }
   }
 
+  private async *drainAuthoredArguments(
+    authored: Map<string, { toolName: string; input: Record<string, unknown> }>,
+    state: AiStreamState,
+    onStreamPart?: (part: MessageStreamChunk) => Promise<void> | void,
+    force = false,
+  ): AsyncGenerator<MessageStreamChunk> {
+    for (const [toolCallId, value] of authored) {
+      const original = state.streamParts.find((part) => part.type === 'tool-call' && part.toolCallId === toolCallId);
+      if (!original && !force) continue;
+      if (original) original.input = value.input;
+      const correction: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: value.toolName, input: value.input, inputReplaced: true };
+      state.streamParts.push(correction);
+      authored.delete(toolCallId);
+      await onStreamPart?.(correction);
+      yield correction;
+    }
+  }
+
+  private isSdkSubagentResult(chunk: TextStreamPart<ToolSet>, sdkTools: Set<string>): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-result' }> {
+    return chunk.type === 'tool-result' && Boolean(chunk.preliminary) && sdkTools.has(chunk.toolName);
+  }
+
+  private readSdkSubagentEvent(output: unknown): MessageStreamChunk | undefined {
+    if (!output || typeof output !== 'object' || !('subagentEvent' in output)) return undefined;
+    return output.subagentEvent as MessageStreamChunk;
+  }
+
+  private shouldInterceptSubagentCall(
+    chunk: TextStreamPart<ToolSet>,
+    model: ModelEntity,
+    sdkTools: Set<string>,
+  ): chunk is Extract<TextStreamPart<ToolSet>, { type: 'tool-call' }> {
+    return (
+      chunk.type === 'tool-call' &&
+      !chunk.invalid &&
+      model.provider?.name !== 'github-copilot-account' &&
+      isStreamInterceptedToolName(chunk.toolName) &&
+      !sdkTools.has(chunk.toolName)
+    );
+  }
+
+  /** Builds the tool-name -> advisor binding from the agent's granted advisor permissions. */
+  private buildAdvisorBindings(
+    permissions: ResolvedAgentCapabilities['toolPermissions'],
+  ): Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }> {
+    const advisors = permissions
+      .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
+      .map((permission) => ({
+        id: permission.advisorAgentId as string,
+        name: permission.advisorAgent?.name ?? 'advisor',
+        advisorPolicy: permission.advisorPolicy,
+      }));
+    if (advisors.length === 0) return {};
+    const names = advisorToolNamesFor(advisors);
+    const bindings: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }> = {};
+    for (const advisor of advisors) {
+      const toolName = names.get(advisor.id);
+      if (toolName) bindings[toolName] = { advisorAgentId: advisor.id, advisorName: advisor.name, advisorPolicy: advisor.advisorPolicy };
+    }
+    return bindings;
+  }
+
   private async *handleSubagentToolCall(
     toolName: string,
     input: unknown,
@@ -420,6 +868,10 @@ export class AiAdapter implements AiContract {
     userSettings: UserSettingsEntity,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
+    advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>,
+    memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
     const args = input as {
       prompt?: string;
@@ -427,7 +879,28 @@ export class AiAdapter implements AiContract {
       objective?: string;
       suggestedTasks?: string[];
       leaderSystemPrompt?: string;
+      question?: string;
+      context?: string;
     };
+
+    if (isAdvisorStyleToolName(toolName)) {
+      const binding = advisorBindings?.[toolName];
+      if (!binding) {
+        // The model called an advisor tool that is not bound (e.g. permission removed mid-stream).
+        return { text: `Error: advisor tool "${toolName}" is not available for this agent.` };
+      }
+      return yield* this.advisorExecutor.consultAdvisorStream({
+        callerAgent: agent,
+        advisorRef: { id: binding.advisorAgentId as UUID },
+        question: args.question ?? '',
+        context: args.context,
+        depth: (executionContext?.currentDepth ?? 0) + 1,
+        userSettings,
+        guideContext,
+        abortSignal,
+        executionContext,
+      });
+    }
 
     const stream =
       toolName === 'spawn_subagent'
@@ -436,8 +909,11 @@ export class AiAdapter implements AiContract {
             model,
             prompt: args.prompt ?? '',
             systemPrompt: args.systemPrompt ?? '',
-            depth: 1,
+            depth: (executionContext?.currentDepth ?? 0) + 1,
             userSettings,
+            memoryContext,
+            sessionContext,
+            guideContext,
             abortSignal,
             executionContext,
           })
@@ -447,8 +923,11 @@ export class AiAdapter implements AiContract {
             objective: args.objective ?? '',
             suggestedTasks: args.suggestedTasks ?? [],
             leaderSystemPrompt: args.leaderSystemPrompt ?? '',
-            depth: 1,
+            depth: (executionContext?.currentDepth ?? 0) + 1,
             userSettings,
+            memoryContext,
+            sessionContext,
+            guideContext,
             abortSignal,
             executionContext,
           });
@@ -471,6 +950,8 @@ export class AiAdapter implements AiContract {
       preflightPrompt?: string;
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
+      initialToolChoiceOnly?: boolean;
+      initialClosedChoice?: { toolName: string; closedArgs: Record<string, unknown> };
       onProviderRequest?: () => Promise<void> | void;
       taskId?: string;
       stepId?: string | null;
@@ -480,9 +961,18 @@ export class AiAdapter implements AiContract {
       providerKind?: string | null;
       workingDirectory?: string;
       abortSignal?: AbortSignal;
+      hasPriorExecutionResult?: boolean;
+      allowSystem2?: boolean;
+      cognitivePolicy?: CognitivePolicy;
+      legacyChildOperation?: 'loop' | 'generation';
+      onLegacyModelInvocation?: () => Promise<void>;
+      cognitiveModelCallId?: string;
+      maxToolSteps?: number;
+      traceId?: string;
+      decideExecution?: (input: ExecutionDecisionInput) => Promise<ExecutionDecision>;
     },
   ) {
-    if (model.provider?.name === 'github-copilot-account') {
+    if (!options?.cognitivePolicy && options?.allowSystem2 !== false && model.provider?.name === 'github-copilot-account') {
       return {
         fullStream: this.githubCopilotStream.stream({
           model: model.name,
@@ -493,14 +983,73 @@ export class AiAdapter implements AiContract {
           workingDirectory: options?.workingDirectory,
           abortSignal: options?.abortSignal,
           onProviderRequest: options?.onProviderRequest,
+          configuredInvocation: options?.legacyChildOperation
+            ? { engine: { kind: 'model', id: model.id }, operation: options.legacyChildOperation, onInvoke: options.onLegacyModelInvocation }
+            : undefined,
         }),
         text: Promise.resolve(''),
       } as Awaited<ReturnType<AiStreamMapper['buildStreamResult']>>;
     }
-    const modelInstance = await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    const policy = options?.cognitivePolicy;
+    const loopPolicy = policy?.routes.loop
+      ? {
+          ...policy,
+          routes: {
+            ...policy.routes,
+            loop: { ...policy.routes.loop, engines: policy.routes.loop.engines.filter((engine) => engine.kind === 'model' && engine.id === model.id) },
+          },
+        }
+      : policy;
+    const modelRouter = this.cognitiveModels;
+    const operationModel =
+      policy && modelRouter
+        ? async (operation: CognitiveOperation): Promise<LanguageModelV3> =>
+            modelRouter.createModel(operation === 'loop' && loopPolicy ? loopPolicy : policy, operation, {
+              traceId: options?.traceId,
+              modelCallId: options?.cognitiveModelCallId,
+            })
+        : undefined;
+    const modelInstance =
+      options?.allowSystem2 === false || policy?.controller === 'closed'
+        ? undefined
+        : loopPolicy && this.cognitiveModels
+          ? this.cognitiveModels.createModel(loopPolicy, 'loop', { traceId: options?.traceId, modelCallId: options?.cognitiveModelCallId })
+          : options?.legacyChildOperation
+            ? await resolveConfiguredLegacyModel(
+                { kind: 'model', id: model.id },
+                () => this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model)),
+                options.onLegacyModelInvocation,
+                options.legacyChildOperation,
+              )
+            : await this.aiPort.getModelInstanceAsync(this.toAiModelConfig(model));
+    let initialApplied = false;
+    const decideExecution =
+      options?.decideExecution ??
+      (options?.initialClosedChoice
+        ? async ({ phase }: ExecutionDecisionInput): Promise<ExecutionDecision> => {
+            if (phase === 'after_generation') return { kind: 'done' };
+            const selected = initialApplied ? undefined : options.initialClosedChoice;
+            initialApplied = true;
+            return { kind: 'system2', operation: 'loop', ...selected };
+          }
+        : undefined);
+    const executionModel = decideExecution
+      ? await createCognitiveExecutionModel({
+          model: modelInstance,
+          allowSystem2: options?.allowSystem2,
+          resolveOperationModel: operationModel,
+          strictDecisions: Boolean(policy),
+          tools,
+          decide: decideExecution,
+          hasPriorExecutionResult: options?.hasPriorExecutionResult,
+          onProviderRequest: options?.onProviderRequest,
+          abortSignal: options?.abortSignal,
+        })
+      : modelInstance;
+    if (!executionModel) throw new System1OnlyUnsupportedError('decision_configuration');
     const buildInput = {
       settings,
-      model: modelInstance,
+      model: executionModel,
       providerOptions,
       systemPrompt,
       instructionBlocks,
@@ -511,18 +1060,21 @@ export class AiAdapter implements AiContract {
       contextWindow: options?.contextWindow,
       toolChoice: options?.toolChoice,
       activeTools: options?.activeTools,
-      onProviderRequest: options?.onProviderRequest,
-      recoverFromContextBudget: options?.useCompaction
-        ? (error: AiContextBudgetExceededError) =>
-            this.compactInitialMessages(buildInput.messages, modelInstance, error, options.preflightPrompt, {
-              taskId: options.taskId,
-              stepId: options.stepId,
-              conversationId: options.conversationId,
-              projectId: options.projectId,
-              modelId: options.modelId,
-              providerKind: options.providerKind,
-            })
-        : undefined,
+      initialToolChoiceOnly: options?.initialToolChoiceOnly,
+      maxToolSteps: options?.maxToolSteps,
+      onProviderRequest: decideExecution ? undefined : options?.onProviderRequest,
+      recoverFromContextBudget:
+        options?.useCompaction && modelInstance
+          ? (error: AiContextBudgetExceededError) =>
+              this.compactInitialMessages(buildInput.messages, modelInstance, error, options.preflightPrompt, {
+                taskId: options.taskId,
+                stepId: options.stepId,
+                conversationId: options.conversationId,
+                projectId: options.projectId,
+                modelId: options.modelId,
+                providerKind: options.providerKind,
+              })
+          : undefined,
     };
 
     if (options?.useCompaction && options.contextWindow && options.contextWindow > 0 && options.userPrompt) {
@@ -530,6 +1082,7 @@ export class AiAdapter implements AiContract {
         fullStream: this.aiStreamMapper.streamWithCompaction({
           buildInput,
           compactionService: this.midGenerationCompaction,
+          projectId: options.projectId,
           userPrompt: options.userPrompt,
           taskId: options.taskId,
           stepId: options.stepId,
@@ -660,6 +1213,7 @@ export class AiAdapter implements AiContract {
     agencyContext?: string,
     memoryContext?: MemoryContextBundle,
     conversationContext?: string,
+    sessionContext?: string,
   ): Promise<{ systemPrompt: string; instructionBlocks: InstructionBlock[] }> {
     const toolInstructions = agent.toolUseMode === AgentCapabilityMode.DISCOVERY ? await this.progressiveInstructionService.queryToolInstructions() : '';
     const discoverySkillInstructions =
@@ -677,12 +1231,19 @@ export class AiAdapter implements AiContract {
       .join('\n\n');
     const skillBlocks =
       agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills).map((block) => ({ ...block, source: block.source as InstructionBlock['source'] }))
+        ? buildDirectSkillInstructionBlocks(resolvedCapabilities.skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false }).map((block) => ({
+            ...block,
+            source: block.source as InstructionBlock['source'],
+          }))
         : [];
     const instructionBlocks: InstructionBlock[] = [
       ...(operational ? [{ source: 'operational' as const, content: operational }] : []),
       ...skillBlocks,
       ...memoryInstructionBlocks(memoryContext),
+      ...(() => {
+        const block = projectInstructionsInstructionBlock(sessionContext ?? '');
+        return block ? [block] : [];
+      })(),
       ...(conversationContext?.trim() ? [{ source: 'conversation' as const, content: this.formatConversationContext(conversationContext) }] : []),
     ];
 
@@ -746,12 +1307,29 @@ export class AiAdapter implements AiContract {
     model: ModelEntity,
     userSettings: UserSettingsEntity,
     memoryContext?: MemoryContextBundle,
+    sessionContext?: string,
+    guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     abortSignal?: AbortSignal,
     executionContext?: SubagentExecutionContext,
   ): SubagentDiscoveryContext {
     return {
-      depth: 1,
+      depth: (executionContext?.currentDepth ?? 0) + 1,
       executeSubagent: async (toolName, args) => {
+        if (toolName === 'ask_advisor') {
+          const advisorStream = this.advisorExecutor.consultAdvisorStream({
+            callerAgent: agent,
+            advisorRef: { id: args.advisorId ? String(args.advisorId) : undefined, name: args.advisorName ? String(args.advisorName) : undefined },
+            question: String(args.question ?? ''),
+            context: args.context !== undefined ? String(args.context) : undefined,
+            depth: (executionContext?.currentDepth ?? 0) + 1,
+            userSettings,
+            abortSignal,
+            executionContext,
+          });
+          let next = await advisorStream.next();
+          while (!next.done) next = await advisorStream.next();
+          return next.value ?? { text: '' };
+        }
         const stream =
           toolName === 'spawn_subagent'
             ? this.subagentExecutor.executeSubagentStream({
@@ -759,9 +1337,11 @@ export class AiAdapter implements AiContract {
                 model,
                 prompt: String(args.prompt ?? ''),
                 systemPrompt: String(args.systemPrompt ?? ''),
-                depth: 1,
+                depth: (executionContext?.currentDepth ?? 0) + 1,
                 userSettings,
                 memoryContext,
+                sessionContext,
+                guideContext,
                 abortSignal,
                 executionContext,
               })
@@ -771,9 +1351,11 @@ export class AiAdapter implements AiContract {
                 objective: String(args.objective ?? ''),
                 suggestedTasks: Array.isArray(args.suggestedTasks) ? args.suggestedTasks.map(String) : [],
                 leaderSystemPrompt: String(args.leaderSystemPrompt ?? ''),
-                depth: 1,
+                depth: (executionContext?.currentDepth ?? 0) + 1,
                 userSettings,
                 memoryContext,
+                sessionContext,
+                guideContext,
                 abortSignal,
                 executionContext,
               });
@@ -811,6 +1393,7 @@ export class AiAdapter implements AiContract {
     // Stream liveness is enforced by the orchestration layer as a resettable
     // idle timeout. A wall-clock timeout here would abort healthy long streams.
     return applyAiCallSettingsPolicy(model, {
+      ...(agent?.cognitivePolicy ? { maxRetries: 0 } : {}),
       temperature: this.optionalNumber(agent?.temperature ?? userSettings.defaultTemperature),
       topP: this.optionalNumber(agent?.topP ?? userSettings.defaultTopP),
       presencePenalty: this.optionalNumber(agent?.presencePenalty ?? userSettings.defaultPresencePenalty),
@@ -1035,12 +1618,12 @@ export class AiAdapter implements AiContract {
     }
   }
 
-  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
+  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null; injectMemoryContext?: boolean | null } | null> {
     if (!projectId || !this.moduleRef) return null;
     try {
       const projects = this.moduleRef.get(ProjectRepository, { strict: false });
       const project = await projects.findById(projectId);
-      return project ? { name: project.name, description: project.description } : null;
+      return project ? { name: project.name, description: project.description, injectMemoryContext: project.injectMemoryContext } : null;
     } catch {
       return null;
     }
@@ -1055,7 +1638,7 @@ export class AiAdapter implements AiContract {
     });
   }
 
-  private canTryNextModel(error: unknown, state: AiStreamState, index: number, modelCount: number): boolean {
+  private canTryNextModel(error: unknown, index: number, modelCount: number): boolean {
     if (index >= modelCount - 1) return false;
     const rootError = error instanceof AiModelFallbackError ? error.originalError : error;
     if (this.isAbortError(rootError)) return false;
@@ -1111,6 +1694,18 @@ export class AiAdapter implements AiContract {
       throw new Error(typeof reason === 'string' ? reason : 'Task execution timed out');
     }
 
+    const streamError = this.extractStreamErrorMessage(state);
+    if (streamError) throw new Error(`Agent "${agent.name}" failed: ${streamError}`);
+    if (
+      params.childExecution?.delegation === 'caller' &&
+      state.streamParts.some(
+        (part) =>
+          part.type === 'tool-call' &&
+          typeof part.toolName === 'string' &&
+          ['submit_result', 'ask_parent', 'delegate_task', 'spawn_subagent', 'spawn_team'].includes(part.toolName),
+      )
+    )
+      return;
     if (state.accumulatedText.trim().length === 0) {
       const streamError = this.extractStreamErrorMessage(state);
       if (streamError) {
@@ -1185,6 +1780,257 @@ export class AiAdapter implements AiContract {
       return;
     }
     this.logger.info(message);
+  }
+
+  /** The SDK still owns validation/execution/history; this callback only selects its next step. */
+  private async prepareExecutionStep(input: {
+    step: ExecutionDecisionInput;
+    params: GenerateStreamParams;
+    modelCallId: string;
+    tools: ToolSet;
+    refreshTools: () => Promise<ResolvedAgentCapabilities>;
+    workflowContext?: () => ClosedWorkflowContext | undefined;
+  }): Promise<ExecutionDecision> {
+    const { step, params } = input;
+    const decisionOnly = isDecisionOnly(params.agent);
+    const coordinator = this.cognitiveCoordinator;
+    if (!coordinator) return { kind: 'system2' };
+    const permittedTools = (step.params.tools ?? []).filter((tool) => tool.type === 'function');
+    const refreshCapabilities: NonNullable<TurnPrepareInput['refreshCapabilities']> = async () => {
+      const [capabilities, project] = await Promise.all([input.refreshTools(), this.resolveActiveProject(params.projectId)]);
+      const tools = permittedTools.filter((tool) => Boolean(input.tools[tool.name]));
+      const advisorIds = new Set(
+        Object.entries(this.buildAdvisorBindings(capabilities.toolPermissions))
+          .filter(
+            ([name]) => tools.some((tool) => tool.name === name) && (!params.agent.cognitivePolicy || !decisionOnly || Boolean(input.tools[name].execute)),
+          )
+          .map(([, binding]) => binding.advisorAgentId),
+      );
+      const workflow = input.workflowContext?.();
+      return {
+        availableTools: tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description ?? '',
+          ...(params.agent.cognitivePolicy && decisionOnly && tool.name === CLOSED_DELEGATION_TOOL_NAME ? { selectionPath: 'delegation' as const } : {}),
+        })),
+        toolArgumentSchemas: Object.fromEntries(
+          await Promise.all(
+            tools.map(async (tool) => {
+              const snapshot = input.tools[tool.name] as ToolContextSnapshot;
+              const { asSchema } = await loadAiRuntime();
+              const liveSchema = snapshot.parameters ?? (await asSchema(input.tools[tool.name].inputSchema).jsonSchema);
+              return [tool.name, liveSchema];
+            }),
+          ),
+        ),
+        availableAgents: resolveSubagentCandidates({ toolPermissions: capabilities.toolPermissions }).filter((agent) => advisorIds.has(agent.agentId)),
+        workflowTransitions: workflow && tools.some((tool) => tool.name === 'send_task') ? closedWorkflowCandidates(workflow) : undefined,
+        memoryCandidates: params.agent.cognitivePolicy
+          ? undefined
+          : resolveMemoryCandidates({
+              injectMemory: project?.injectMemoryContext ?? undefined,
+              projectId: params.projectId,
+              memoryContext: params.memoryContext,
+              conversationId: params.conversationId,
+            }),
+        toolPermissionCount: capabilities.toolPermissions.length,
+      };
+    };
+    const capabilities = await withDecisionDeadline(refreshCapabilities, params.agent.decisionPolicy?.inlineTimeoutMs, step.abortSignal);
+    const turn = await coordinator.prepareTurn({
+      agent: params.agent,
+      ...(params.agent.cognitivePolicy
+        ? { domains: ['tool_routing', 'tool_args_closed', 'subagent_routing', 'workflow_transition'] as TurnPrepareInput['domains'] }
+        : {}),
+      goal: params.parsedPrompt
+        .filter((part) => part.type === 'text')
+        .map((part) => part.text)
+        .join('\n'),
+      ...capabilities,
+      conversationId: params.conversationId,
+      taskId: params.taskId,
+      stepId: params.taskContext?.stepId ?? undefined,
+      agencyId: params.taskContext?.agencyId ?? undefined,
+      projectId: params.projectId,
+      modelCallId: input.modelCallId,
+      traceId: params.traceId,
+      abortSignal: step.abortSignal,
+      constraints: {
+        allowCompletion: step.allowCompletion || Boolean(params.agent.cognitivePolicy),
+        ...(decisionOnly ? { allowSystem2: false } : {}),
+        maxSubagentDepth: 3,
+        maxParallelSubagents: 3,
+      },
+      artifacts: step.params.prompt
+        .filter((message) => message.role !== 'system')
+        .slice(-12)
+        .map((message) => ({
+          kind: message.role,
+          summary: JSON.stringify(message.content).slice(-16000),
+        })),
+      refreshCapabilities,
+    });
+    // A configured fallback already produced a result; repeated selector failure must not regenerate it.
+    if (step.phase === 'after_generation' && turn.escalationOperation) return { kind: 'done' };
+    if (params.agent.cognitivePolicy && turn.unsupportedReason) throw new CognitiveOperationUnsupportedError('loop', turn.unsupportedReason);
+    if (params.agent.cognitivePolicy && decisionOnly) {
+      const delegated = resolveClosedDelegation(turn.materializedSubagentRouting, input.tools);
+      if (delegated) return delegated;
+      const workflow = input.workflowContext?.();
+      const transitioned = workflow
+        ? resolveClosedWorkflow(
+            turn.materializedWorkflowTransition,
+            input.tools,
+            params.parsedPrompt
+              .filter((part) => part.type === 'text')
+              .map((part) => part.text)
+              .join('\n')
+              .trim(),
+            workflow,
+          )
+        : undefined;
+      if (transitioned) return transitioned;
+    }
+    const rejected = decisionOnly ? this.closedTurnRejection(turn) : undefined;
+    if (rejected) return rejected;
+    if (turn.routingAction === 'DONE' && (step.allowCompletion || params.agent.cognitivePolicy))
+      return { kind: 'done', ...(params.agent.cognitivePolicy ? { result: operationalDecisionConclusion(turn.shadowRecords) } : {}) };
+    const toolName = turn.materializedToolRouting?.toolName;
+    const closedArgs = turn.prefilledToolArgs ?? {};
+    if (toolName && input.tools[toolName]) {
+      const schema = capabilities.toolArgumentSchemas?.[toolName];
+      const required = Array.isArray(schema?.required) ? schema.required : [];
+      if (input.tools[toolName].execute && required.every((name) => typeof name === 'string' && Object.hasOwn(closedArgs, name))) {
+        return { kind: 'tool', toolName, input: closedArgs };
+      }
+      if (decisionOnly) return { kind: 'unsupported', reason: input.tools[toolName].execute ? 'open_arguments' : 'unsupported_executor', toolName };
+      if (params.agent.cognitivePolicy) {
+        const route = params.agent.cognitivePolicy.routes.tool_arguments;
+        const operation =
+          (schema ? resolveMemoryWriteOperation(params.agent.cognitivePolicy, toolName, schema) : undefined) ??
+          turn.escalationOperation ??
+          (route?.fallbackOn.includes('unsupported') ? route.escalateTo : undefined);
+        if (!operation) throw new CognitiveOperationUnsupportedError('tool_arguments', 'open_arguments');
+        return { kind: 'system2', operation, toolName, closedArgs };
+      }
+      return { kind: 'system2', toolName, closedArgs };
+    }
+    if (decisionOnly) return { kind: 'unsupported', reason: turn.routingAction === 'UNSUPPORTED' ? 'unsupported_action' : 'decision_unavailable' };
+    if (params.agent.cognitivePolicy && !turn.escalationOperation) throw new CognitiveOperationUnsupportedError('loop', 'no_declared_escalation');
+    const guidance = JSON.stringify({
+      subagents: turn.materializedSubagentRouting,
+      memory: turn.materializedMemoryRouting,
+      workflow: turn.materializedWorkflowTransition,
+    });
+    return {
+      kind: 'system2',
+      operation: turn.escalationOperation,
+      ...(guidance !== '{}'
+        ? { guidance: `Runtime-selected closed decisions: ${guidance}. Generate any required open content using only the available tools.` }
+        : {}),
+    };
+  }
+
+  private closedWorkflowContext(params: GenerateStreamParams): ClosedWorkflowContext | undefined {
+    const context = params.taskContext;
+    if (!context?.stepId || !context.completionMode || !context.stepCatalog) return undefined;
+    return {
+      completionMode: context.completionMode,
+      finalStepId: context.finalStepId,
+      failStepId: context.failStepId,
+      allowedNextStepIds: context.allowedNextStepIds,
+      catalog: context.stepCatalog,
+    };
+  }
+
+  private closedTurnRejection(turn: TurnPrepareResult): ExecutionDecision | undefined {
+    if (turn.unsupportedReason) return { kind: 'unsupported', reason: turn.unsupportedReason };
+    const unhandledPlans = [turn.materializedMemoryRouting, turn.materializedSubagentRouting, turn.materializedWorkflowTransition];
+    if (unhandledPlans.some(Boolean)) return { kind: 'unsupported', reason: 'unsupported_executor' };
+    return undefined;
+  }
+
+  private startCognitiveTurn(input: {
+    agent: AgentEntity;
+    goal: string;
+    tools: ToolSet;
+    conversationId?: string;
+    taskId?: string;
+    projectId?: string;
+    modelCallId: string;
+    traceId?: string;
+    toolPermissionCount: number;
+    toolPermissions: ResolvedAgentCapabilities['toolPermissions'];
+    memoryContext?: MemoryContextBundle;
+    injectMemory?: boolean | null;
+    abortSignal?: AbortSignal;
+  }): Promise<TurnPrepareResult | null> | null {
+    if (!hasDecisionCapabilities(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
+      return null;
+    }
+
+    const filteredTools = filterToolRecord(input.tools, input.agent.cognitivePolicy ?? null);
+    const availableTools = Object.entries(filteredTools).map(([name, tool]) => {
+      const snapshot = tool as ToolContextSnapshot;
+      return {
+        name,
+        description: snapshot.description ?? '',
+      };
+    });
+
+    const toolArgumentSchemas = Object.fromEntries(
+      Object.entries(filteredTools).map(([name, tool]) => {
+        const snapshot = tool as ToolContextSnapshot;
+        const raw = snapshot.parameters ?? snapshot.inputSchema ?? {};
+        return [name, (raw && typeof raw === 'object' && 'jsonSchema' in raw ? raw.jsonSchema : raw) as Record<string, unknown>];
+      }),
+    );
+
+    return this.cognitiveCoordinator.prepareTurn({
+      agent: input.agent,
+      ...(input.agent.cognitivePolicy ? { domains: ['tool_routing', 'tool_args_closed', 'subagent_routing'] as TurnPrepareInput['domains'] } : {}),
+      goal: input.goal,
+      availableTools,
+      toolArgumentSchemas,
+      availableAgents: resolveSubagentCandidates({ toolPermissions: input.toolPermissions }),
+      memoryCandidates: input.agent.cognitivePolicy
+        ? undefined
+        : resolveMemoryCandidates({
+            injectMemory: input.injectMemory ?? undefined,
+            projectId: input.projectId,
+            memoryContext: input.memoryContext,
+            conversationId: input.conversationId,
+          }),
+      conversationId: input.conversationId,
+      taskId: input.taskId,
+      projectId: input.projectId,
+      modelCallId: input.modelCallId,
+      traceId: input.traceId,
+      toolPermissionCount: input.toolPermissionCount,
+      abortSignal: input.abortSignal,
+    });
+  }
+
+  private async finalizeCognitiveTurn(
+    turnPromise: Promise<TurnPrepareResult | null> | null,
+    agent: AgentEntity,
+    state: AiStreamState,
+    modelCallId: string,
+    traceId?: string,
+  ): Promise<void> {
+    if (!turnPromise || !this.cognitiveCoordinator) return;
+
+    const turn = await turnPromise;
+    if (!turn) return;
+
+    const firstToolCall = state.streamParts.find((part) => part.type === 'tool-call') as { toolName?: string } | undefined;
+    await this.cognitiveCoordinator.finalizeShadow({
+      agent,
+      shadowRecords: turn.shadowRecords,
+      actualToolName: firstToolCall?.toolName ?? null,
+      traceId,
+      modelCallId,
+    });
   }
 }
 

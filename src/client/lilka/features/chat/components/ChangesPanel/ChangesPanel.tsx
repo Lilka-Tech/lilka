@@ -1,17 +1,24 @@
 import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Reveal } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
-import type { DiffLine, FileChangeEntry, FileChangeStatus } from '@/server/lilka/worktrees/domain/file-change.types';
-import { DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
+import { t as uiText } from '@/client/lilka/i18n';
+import type { DiffLine, FileChangeEntry } from '@/server/lilka/worktrees/domain/file-change.types';
+import { type CommentTarget, DiffSelectionCommentPopover } from './DiffSelectionCommentPopover';
 import {
   computeDiffCommentPopoverPosition,
   type DiffSelection,
   isPrintableCommentKey,
   linePinnedRole,
+  normalizeSelection,
   type PinnedDiffComment,
   pointComesBefore,
+  resolveDomPoint,
   type SelectionPoint,
   selectionLineNumber,
   selectionText,
@@ -30,6 +37,8 @@ export interface ChangesPanelProps {
   freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
   showRepositoryGroups?: boolean;
+  /** Active conversation whose side chats are offered as comment targets (null: main only). */
+  parentConversationId?: string | null;
   onSendLineComment?: (comment: ReviewLineCommentPayload) => void;
   onOpenFile?: (entry: FileChangeEntry) => void;
 }
@@ -119,17 +128,9 @@ const filePathStyle: CSSProperties = {
   flex: 1,
 };
 
-const statusBadgeBaseStyle: CSSProperties = {
-  fontSize: 9.5,
-  fontWeight: 600,
-  padding: '1px 5px',
-  borderRadius: 4,
-  textTransform: 'uppercase',
-  letterSpacing: 0.3,
-  flexShrink: 0,
-};
-
-const hunkContainerStyle: CSSProperties = {
+// Single outer container that wraps every hunk of a file, like GitHub's diff:
+// one bordered box per file, with hunks separated only by their `@@` header.
+const diffContainerStyle: CSSProperties = {
   margin: '0 8px 8px',
   border: '1px solid var(--lk-border)',
   borderRadius: 6,
@@ -145,6 +146,13 @@ const hunkHeaderStyle: CSSProperties = {
   borderBottom: '1px solid var(--lk-border)',
   color: 'var(--lk-fg-3)',
   fontSize: 10,
+};
+
+// Separator applied to every hunk header except the first, so consecutive hunks
+// inside the same container are divided by a top border (the "space" between them).
+const hunkHeaderSeparatorStyle: CSSProperties = {
+  ...hunkHeaderStyle,
+  borderTop: '1px solid var(--lk-border)',
 };
 
 const lineStyle: CSSProperties = {
@@ -246,26 +254,6 @@ const loadingStyle: CSSProperties = {
   fontSize: 12,
 };
 
-// ─── Status Badge ──────────────────────────────────────────────────────────────
-
-function statusColor(status: FileChangeStatus): { bg: string; fg: string } {
-  switch (status) {
-    case 'added':
-      return { bg: 'color-mix(in oklab, var(--lk-ok) 15%, transparent)', fg: 'var(--lk-ok)' };
-    case 'deleted':
-      return { bg: 'color-mix(in oklab, var(--lk-err) 15%, transparent)', fg: 'var(--lk-err)' };
-    case 'renamed':
-      return { bg: 'color-mix(in oklab, var(--lk-info) 15%, transparent)', fg: 'var(--lk-info)' };
-    default:
-      return { bg: 'color-mix(in oklab, var(--lk-warning) 15%, transparent)', fg: 'var(--lk-warning)' };
-  }
-}
-
-function StatusBadge({ status }: { status: FileChangeStatus }) {
-  const { bg, fg } = statusColor(status);
-  return <span style={{ ...statusBadgeBaseStyle, background: bg, color: fg }}>{status}</span>;
-}
-
 // ─── Diff Line Component ───────────────────────────────────────────────────────
 
 function DiffLineRow({
@@ -295,7 +283,7 @@ function DiffLineRow({
 
   const renderPinnedSegments = () => {
     if (isSelected || pinnedOnLine.length === 0) return line.content;
-    const pinned = pinnedOnLine[0]!.pinned;
+    const pinned = pinnedOnLine[0]?.pinned;
     const { start: pinStart, end: pinEnd } = pinned.selection;
     const segmentStart = lineIndex === pinStart.line ? pinStart.offset : 0;
     const segmentEnd = lineIndex === pinEnd.line ? pinEnd.offset : line.content.length;
@@ -325,7 +313,7 @@ function DiffLineRow({
         zIndex: isSelected ? 2 : pinnedHighlight ? 1 : undefined,
       }}
       className="lk-diff-line-row"
-      title="Selecione um trecho para comentar"
+      title={uiText('chat.select.a.passage.to.comment.f12803')}
     >
       <div style={lineNumberStyle}>
         <span>{lineNum ?? ''}</span>
@@ -352,18 +340,31 @@ function DiffLineRow({
   );
 }
 
-function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; filePath: string; onSendLineComment?: ChangesPanelProps['onSendLineComment'] }) {
+function HunkDiff({
+  lines,
+  filePath,
+  parentConversationId,
+  onSendLineComment,
+}: {
+  lines: DiffLine[];
+  filePath: string;
+  parentConversationId?: string | null;
+  onSendLineComment?: ChangesPanelProps['onSendLineComment'];
+}) {
   const selectionId = useId();
   const [selection, setSelection] = useState<DiffSelection | null>(null);
   const [draggingEdge, setDraggingEdge] = useState<'start' | 'end' | null>(null);
   const [openCommentId, setOpenCommentId] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   const [pinnedComments, setPinnedComments] = useState<PinnedDiffComment[]>([]);
+  // Ids currently being "moved" to another chat; our own REMOVE broadcast for
+  // these must not drop the local pinned marker (we re-add to the new target).
+  const movingIdsRef = useRef<Set<string>>(new Set());
   const [popoverPosition, setPopoverPosition] = useState<{ top: number; left: number } | null>(null);
+  const [addButtonPosition, setAddButtonPosition] = useState<{ top: number; left: number } | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const editingPinned = openCommentId && openCommentId !== 'new' ? (pinnedComments.find((entry) => entry.id === openCommentId) ?? null) : null;
   const composerSelection = editingPinned?.selection ?? selection;
-  const selectedText = composerSelection ? selectionText(lines, composerSelection) : '';
   const composerLine = composerSelection ? selectionLineNumber(lines, composerSelection) : 0;
 
   const closeComposer = useCallback(() => {
@@ -371,6 +372,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     setComment('');
     setSelection(null);
     setPopoverPosition(null);
+    setAddButtonPosition(null);
     window.getSelection()?.removeAllRanges();
   }, []);
 
@@ -386,35 +388,42 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
     const handleOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest('[data-diff-selection-ui]')) return;
+      // Use Element (not HTMLElement) so clicks landing on the SVG glyph inside a
+      // selection-UI control (the "+" button / markers) are still recognized as
+      // inside — SVGElement is not an HTMLElement, which previously cleared the
+      // selection before the click could open the composer.
+      if (target instanceof Element && target.closest('[data-diff-selection-ui]')) return;
       if (openCommentId) return;
       setSelection(null);
       setPopoverPosition(null);
+      setAddButtonPosition(null);
       window.getSelection()?.removeAllRanges();
+    };
+    const handleExternalRemove = (event: Event) => {
+      const removedId = (event as CustomEvent<{ id?: string }>).detail?.id;
+      if (!removedId) return;
+      if (movingIdsRef.current.has(removedId)) {
+        movingIdsRef.current.delete(removedId);
+        return;
+      }
+      // A comment removed elsewhere (e.g. the composer chip's X) must drop its
+      // pinned diff marker/excerpt here too.
+      setPinnedComments((current) => (current.some((entry) => entry.id === removedId) ? current.filter((entry) => entry.id !== removedId) : current));
+      if (openCommentId === removedId) closeComposer();
     };
     window.addEventListener('lilka:diff-selection-active', clearSelection);
     window.addEventListener('keydown', handleEscape);
+    window.addEventListener('lilka:work:remove-review-from-chat', handleExternalRemove);
     document.addEventListener('pointerdown', handleOutsidePointer);
     return () => {
       window.removeEventListener('lilka:diff-selection-active', clearSelection);
       window.removeEventListener('keydown', handleEscape);
+      window.removeEventListener('lilka:work:remove-review-from-chat', handleExternalRemove);
       document.removeEventListener('pointerdown', handleOutsidePointer);
     };
   }, [closeComposer, openCommentId, selectionId]);
 
-  const pointFromDom = useCallback(
-    (node: Node, offset: number): SelectionPoint | null => {
-      const element = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-      const content = element?.closest<HTMLElement>('[data-selection-line]');
-      if (!content || !rootRef.current?.contains(content)) return null;
-      const lineIndex = Number(content.dataset.selectionLine);
-      const range = document.createRange();
-      range.selectNodeContents(content);
-      range.setEnd(node, offset);
-      return { line: lineIndex, offset: Math.max(0, Math.min(lines[lineIndex]?.content.length ?? 0, range.toString().length)) };
-    },
-    [lines],
-  );
+  const pointFromDom = useCallback((node: Node, offset: number): SelectionPoint | null => resolveDomPoint(node, offset, lines, rootRef.current), [lines]);
 
   const pointAtPointer = useCallback(
     (x: number, y: number): SelectionPoint | null => {
@@ -437,7 +446,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
   );
 
   useEffect(() => {
-    if (!draggingEdge || !selection) return;
+    if (!draggingEdge) return;
     const move = (event: PointerEvent) => {
       const point = pointAtPointer(event.clientX, event.clientY);
       if (!point) return;
@@ -449,12 +458,14 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
     const stop = () => setDraggingEdge(null);
     window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', stop, { once: true });
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('pointercancel', stop);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
     };
-  }, [draggingEdge, pointAtPointer, selection]);
+  }, [draggingEdge, pointAtPointer]);
 
   const openComposer = useCallback((nextSelection: DiffSelection, initialComment = '', commentId: string | null = 'new') => {
     setSelection(nextSelection);
@@ -469,9 +480,11 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     const range = nativeSelection.getRangeAt(0);
     const start = pointFromDom(range.startContainer, range.startOffset);
     const end = pointFromDom(range.endContainer, range.endOffset);
-    if (!start || !end || !pointComesBefore(start, end)) return;
+    if (!start || !end) return;
+    const normalized = normalizeSelection(lines, start, end);
+    if (!normalized) return;
     window.dispatchEvent(new CustomEvent('lilka:diff-selection-active', { detail: { id: selectionId } }));
-    setSelection({ start, end });
+    setSelection(normalized);
     setOpenCommentId(null);
     setComment('');
     nativeSelection.removeAllRanges();
@@ -490,20 +503,36 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onSendLineComment, openCommentId, openComposer, selection]);
 
+  // Resolves a rect to anchor selection UI (popover / add button) to. Prefers the
+  // rendered end drag-stick, but falls back to the end line's content span or row
+  // so the UI still appears when the stick is absent — e.g. when the selection ends
+  // on a line clipped by the diff line limit, or before the stick has mounted.
+  const resolveEndAnchorRect = useCallback((endLine: number | null): DOMRect | null => {
+    const root = rootRef.current;
+    if (!root) return null;
+    const stick = root.querySelector('[data-selection-anchor="end"]');
+    if (stick) return stick.getBoundingClientRect();
+    if (endLine === null) return null;
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(String(endLine)) : String(endLine);
+    const lineSpan = root.querySelector(`[data-selection-line="${escaped}"]`);
+    if (lineSpan) return lineSpan.getBoundingClientRect();
+    const row = root.querySelector(`[data-selection-row="${escaped}"]`);
+    return row ? row.getBoundingClientRect() : null;
+  }, []);
+
   const updatePopoverPosition = useCallback(() => {
     if (!openCommentId || !composerSelection || !rootRef.current) {
       setPopoverPosition(null);
       return;
     }
-    const anchor =
-      rootRef.current.querySelector('[data-selection-anchor="end"]') ?? rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`);
-    if (!anchor) {
+    const pinnedAnchor = openCommentId !== 'new' ? rootRef.current.querySelector(`[data-pinned-comment-id="${openCommentId}"]`) : null;
+    const anchorRect = pinnedAnchor ? pinnedAnchor.getBoundingClientRect() : resolveEndAnchorRect(composerSelection.end.line);
+    if (!anchorRect) {
       setPopoverPosition(null);
       return;
     }
-    const anchorRect = anchor.getBoundingClientRect();
     setPopoverPosition(computeDiffCommentPopoverPosition(anchorRect));
-  }, [composerSelection, openCommentId]);
+  }, [composerSelection, openCommentId, resolveEndAnchorRect]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useLayoutEffect(() => {
@@ -521,6 +550,41 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
   }, [openCommentId, updatePopoverPosition]);
 
+  const showAddButton = Boolean(selection) && !openCommentId && Boolean(onSendLineComment);
+
+  const updateAddButtonPosition = useCallback(() => {
+    if (!showAddButton || !selection || !rootRef.current) {
+      setAddButtonPosition(null);
+      return;
+    }
+    const rect = resolveEndAnchorRect(selection.end.line);
+    if (!rect) {
+      setAddButtonPosition(null);
+      return;
+    }
+    const margin = 8;
+    const size = 24;
+    const left = Math.max(margin, Math.min(rect.left + 6, window.innerWidth - size - margin));
+    const top = Math.max(margin, Math.min(rect.bottom + 4, window.innerHeight - size - margin));
+    setAddButtonPosition({ top, left });
+  }, [showAddButton, selection, resolveEndAnchorRect]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reposition whenever the selection or content changes.
+  useLayoutEffect(() => {
+    updateAddButtonPosition();
+  }, [selection, lines, updateAddButtonPosition]);
+
+  useEffect(() => {
+    if (!showAddButton) return;
+    const handleReposition = () => updateAddButtonPosition();
+    window.addEventListener('resize', handleReposition);
+    document.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      document.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [showAddButton, updateAddButtonPosition]);
+
   const handlePinnedClick = useCallback(
     (commentId: string) => {
       const pinned = pinnedComments.find((entry) => entry.id === commentId);
@@ -530,7 +594,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     [openComposer, pinnedComments],
   );
 
-  const handleSubmitComment = () => {
+  const handleSubmitComment = (target: CommentTarget = { kind: 'main' }) => {
     if (!comment.trim() || !composerSelection || !onSendLineComment) return;
     const trimmed = comment.trim();
     const nextSelectedText = selectionText(lines, composerSelection);
@@ -540,17 +604,37 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       setPinnedComments((current) =>
         current.map((entry) => (entry.id === editingPinned.id ? { ...entry, comment: trimmed, selectedText: nextSelectedText, line: nextLine } : entry)),
       );
-      window.dispatchEvent(
-        new CustomEvent('lilka:work:update-review-to-chat', {
-          detail: { id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed },
-        }),
-      );
+      if (target.kind === 'main') {
+        window.dispatchEvent(
+          new CustomEvent('lilka:work:update-review-to-chat', {
+            detail: { id: editingPinned.id, filePath, line: nextLine, content: nextSelectedText, comment: trimmed },
+          }),
+        );
+      } else {
+        // Move to a different chat: drop from other drafts, re-add to the target
+        // with the same id. Mark as "moving" so our own REMOVE listener keeps the pin.
+        movingIdsRef.current.add(editingPinned.id);
+        window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id: editingPinned.id } }));
+        void dispatchReviewComment(target, parentConversationId ?? getActiveParentConversationId(), {
+          id: editingPinned.id,
+          filePath,
+          line: nextLine,
+          content: nextSelectedText,
+          comment: trimmed,
+        });
+      }
       closeComposer();
       return;
     }
 
     const commentId = crypto.randomUUID();
-    onSendLineComment({ id: commentId, filePath, line: nextLine, content: nextSelectedText, comment: trimmed });
+    const detail = { id: commentId, filePath, line: nextLine, content: nextSelectedText, comment: trimmed };
+    if (target.kind === 'main') {
+      // Preserve the existing main-chat delivery path (host wires onSendLineComment).
+      onSendLineComment(detail);
+    } else {
+      void dispatchReviewComment(target, parentConversationId ?? getActiveParentConversationId(), detail);
+    }
     setPinnedComments((current) => [
       ...current,
       {
@@ -586,15 +670,24 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
           onPinnedClick={handlePinnedClick}
         />
       ))}
+      {showAddButton && addButtonPosition ? (
+        <AddCommentButton
+          top={addButtonPosition.top}
+          left={addButtonPosition.left}
+          onClick={() => {
+            if (selection) openComposer(selection, '', 'new');
+          }}
+        />
+      ) : null}
       {openCommentId && composerSelection && popoverPosition ? (
         <DiffSelectionCommentPopover
           top={popoverPosition.top}
           left={popoverPosition.left}
-          selectedText={selectedText}
           comment={comment}
           editing={Boolean(editingPinned)}
           filePath={filePath}
           line={composerLine}
+          parentConversationId={parentConversationId}
           onCommentChange={setComment}
           onCancel={closeComposer}
           onSubmit={handleSubmitComment}
@@ -612,6 +705,47 @@ const selectedExcerptStyle: CSSProperties = {
   boxDecorationBreak: 'clone',
 };
 
+function AddCommentButton({ top, left, onClick }: { top: number; left: number; onClick: () => void }) {
+  return createPortal(
+    <button
+      type="button"
+      data-diff-selection-ui="add"
+      aria-label={uiText('chat.comment.on.selection.8af6f4')}
+      title={uiText('chat.comment.on.selection.8af6f4')}
+      onPointerDown={(event) => {
+        // Prevent the outside-pointer handler from clearing the selection before
+        // the click resolves, and keep the native selection intact.
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      style={{
+        position: 'fixed',
+        top,
+        left,
+        zIndex: 10000,
+        display: 'inline-grid',
+        placeItems: 'center',
+        width: 24,
+        height: 24,
+        padding: 0,
+        border: '1px solid color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border))',
+        borderRadius: 999,
+        background: 'var(--lk-accent)',
+        color: 'var(--lk-on-accent, white)',
+        boxShadow: 'var(--lk-sh-2)',
+        cursor: 'pointer',
+      }}
+    >
+      <Icon name="Plus" size="sm" style={{ width: 13, height: 13 }} />
+    </button>,
+    document.body,
+  );
+}
+
 const pinnedExcerptStyle: CSSProperties = {
   background: 'color-mix(in oklab, var(--lk-accent) 12%, transparent)',
   color: 'var(--lk-fg)',
@@ -625,7 +759,7 @@ function PinnedCommentMarker({ id, comment, onClick }: { id: string; comment: st
       type="button"
       data-diff-selection-ui="marker"
       data-pinned-comment-id={id}
-      aria-label="Abrir comentário"
+      aria-label={uiText('chat.open.comment.77358d')}
       title={comment}
       onClick={(event) => {
         event.stopPropagation();
@@ -722,10 +856,12 @@ export function limitDiffHunks(hunks: FileChangeEntry['hunks'], lineLimit: numbe
 
 function FileChangeCard({
   entry,
+  parentConversationId,
   onSendLineComment,
   onOpenFile,
 }: {
   entry: FileChangeEntry;
+  parentConversationId?: string | null;
   onSendLineComment?: ChangesPanelProps['onSendLineComment'];
   onOpenFile?: ChangesPanelProps['onOpenFile'];
 }) {
@@ -754,46 +890,53 @@ function FileChangeCard({
           <span style={filePathStyle} title={displayPath}>
             {displayPath}
           </span>
-          {entry.changeArea && (
-            <span style={badgeStyle}>{entry.changeArea === 'staged' ? 'staged' : entry.changeArea === 'unstaged' ? 'unstaged' : 'untracked'}</span>
-          )}
-          <StatusBadge status={entry.status} />
         </button>
         {onOpenFile ? (
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm lk-icon"
-            aria-label={entry.status === 'deleted' ? `Arquivo removido: ${displayPath}` : `Abrir arquivo ${displayPath}`}
-            title={entry.status === 'deleted' ? 'O arquivo foi removido desta worktree' : 'Abrir arquivo'}
+            variant="ghost"
+            size="sm"
+            iconOnly
+            aria-label={
+              entry.status === 'deleted'
+                ? uiText('chat.deleted.file.fbea66', { value0: displayPath })
+                : uiText('chat.viewFullFile.aria', { value0: displayPath })
+            }
+            title={entry.status === 'deleted' ? uiText('chat.the.file.was.removed.from.this.worktree.3e0911') : uiText('chat.viewFullFile.title')}
             disabled={entry.status === 'deleted'}
+            onPointerUp={(event) => event.currentTarget.blur()}
             onClick={() => onOpenFile(entry)}
-            style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, opacity: entry.status === 'deleted' ? 0.4 : 1 }}
+            style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, color: 'var(--lk-fg)', opacity: 1 }}
           >
-            <Icon name="File" size="sm" />
-          </button>
+            <Icon name="InspectFile" size="sm" style={{ color: 'var(--lk-fg)' }} />
+          </Button>
         ) : null}
       </div>
 
-      {!collapsed &&
-        visibleHunks.map((hunk, hunkIdx) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
-          <div key={hunkIdx} style={hunkContainerStyle}>
-            <div style={hunkHeaderStyle}>
-              @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
+      {!collapsed && visibleHunks.length > 0 && (
+        <div style={diffContainerStyle}>
+          {visibleHunks.map((hunk, hunkIdx) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: hunks are stable per entry
+            <div key={hunkIdx}>
+              <div style={hunkIdx === 0 ? hunkHeaderStyle : hunkHeaderSeparatorStyle}>
+                @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
+              </div>
+              <HunkDiff lines={hunk.lines} filePath={entry.path} parentConversationId={parentConversationId} onSendLineComment={onSendLineComment} />
             </div>
-            <HunkDiff lines={hunk.lines} filePath={entry.path} onSendLineComment={onSendLineComment} />
-          </div>
-        ))}
+          ))}
+        </div>
+      )}
       {!collapsed && visibleLineCount < totalLineCount ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 10px 12px' }}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm"
+            variant="ghost"
+            size="sm"
             onClick={() => setVisibleLineLimit((current) => Math.min(totalLineCount, current + DIFF_LINE_PAGE_SIZE))}
-            aria-label={`Carregar mais linhas de ${entry.path}`}
+            aria-label={uiText('chat.load.more.lines.from.f89ef9', { value0: entry.path })}
           >
-            Mostrar mais {Math.min(DIFF_LINE_PAGE_SIZE, totalLineCount - visibleLineCount)} linhas
-          </button>
+            {uiText('components.show.more.d30954')} {Math.min(DIFF_LINE_PAGE_SIZE, totalLineCount - visibleLineCount)} {uiText('components.rows.2e043f')}
+          </Button>
         </div>
       ) : null}
     </div>
@@ -808,11 +951,12 @@ export function ChangesPanel({
   error,
   focusedFilePath = null,
   showHeader = true,
-  emptyTitle = 'Nenhuma alteração nesta conversa',
-  emptyDescription = 'Quando o agente editar arquivos, o diff aparecerá aqui para você revisar.',
+  emptyTitle = uiText('chat.no.changes.in.this.conversation.54d7f2'),
+  emptyDescription = uiText('chat.when.the.agent.edits.files.the.diff.will.appear.33ae3c'),
   freshness = null,
   repositoryIssues = [],
   showRepositoryGroups: showRepositoryGroupsProp,
+  parentConversationId = null,
   onSendLineComment,
   onOpenFile,
 }: ChangesPanelProps) {
@@ -821,7 +965,7 @@ export function ChangesPanel({
     const id = change.repositoryId ?? '__legacy__';
     const existing = groups.find((group) => group.id === id);
     if (existing) existing.changes.push(change);
-    else groups.push({ id, label: change.repositoryRelativePath || 'Repositório', changes: [change] });
+    else groups.push({ id, label: change.repositoryRelativePath || uiText('chat.repository.074421'), changes: [change] });
     return groups;
   }, []);
   const showRepositoryGroups = showRepositoryGroupsProp ?? (repositoryGroups.length > 1 || repositoryGroups.some((group) => group.id !== '__legacy__'));
@@ -838,11 +982,11 @@ export function ChangesPanel({
       <div style={panelRootStyle} aria-busy="true">
         {showHeader && (
           <div style={panelHeaderStyle}>
-            <span style={panelTitleStyle}>Alterações</span>
+            <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
           </div>
         )}
         <div style={{ ...loadingStyle, display: 'grid', gap: 9 }}>
-          <span>Carregando alterações...</span>
+          <span>{uiText('chat.loading.changes.66533d')}</span>
           {[0, 1, 2].map((item) => (
             <span
               key={item}
@@ -861,14 +1005,14 @@ export function ChangesPanel({
       <div style={panelRootStyle}>
         {showHeader && (
           <div style={panelHeaderStyle}>
-            <span style={panelTitleStyle}>Alterações</span>
+            <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
           </div>
         )}
         <div style={emptyWrapStyle}>
           <EmptyState
             icon="Git"
-            title={isGitError ? 'Repositório git não disponível' : 'Erro ao carregar alterações'}
-            description={isGitError ? 'O painel de alterações requer um projeto com repositório git inicializado.' : error.message}
+            title={isGitError ? uiText('chat.git.repository.unavailable.fc9940') : uiText('chat.could.not.load.changes.7107f0')}
+            description={isGitError ? uiText('chat.the.changes.panel.requires.a.project.with.an.initialized.b7c5b9') : error.message}
             tone="error"
             density="inline"
           />
@@ -881,7 +1025,7 @@ export function ChangesPanel({
     <div style={panelRootStyle}>
       {showHeader && (
         <div style={panelHeaderStyle}>
-          <span style={panelTitleStyle}>Alterações</span>
+          <span style={panelTitleStyle}>{uiText('chat.changes.bf529a')}</span>
           {changes.length > 0 && <span style={badgeStyle}>{changes.length}</span>}
         </div>
       )}
@@ -890,8 +1034,10 @@ export function ChangesPanel({
         <div role="alert" style={repositoryWarningStyle}>
           {repositoryIssues.map((repository) => (
             <div key={`${repository.repositoryRelativePath}:${repository.freshness}`}>
-              <strong>{repository.repositoryRelativePath || 'Repositório'}:</strong>{' '}
-              {repository.freshness === 'failed' ? repository.statusReason || 'não foi possível atualizar o diff' : 'o diff pode estar desatualizado'}
+              <strong>{repository.repositoryRelativePath || uiText('chat.repository.074421')}:</strong>{' '}
+              {repository.freshness === 'failed'
+                ? repository.statusReason || uiText('chat.could.not.refresh.the.diff.6cd14f')
+                : uiText('components.the.diff.may.be.outdated.d8f8b7')}
             </div>
           ))}
         </div>
@@ -899,24 +1045,28 @@ export function ChangesPanel({
 
       {changes.length === 0 ? (
         <div style={emptyWrapStyle}>
-          <div style={cleanStateStyle} role="status">
+          <Reveal as="div" style={cleanStateStyle} role="status">
             <div style={cleanStateIconStyle} aria-hidden="true">
               <Icon name="Git" size="sm" />
             </div>
             <h3 style={cleanStateTitleStyle}>
-              {freshness === 'reconciling' ? 'Atualizando alterações…' : freshness === 'stale' ? 'Alterações desatualizadas' : emptyTitle}
+              {freshness === 'reconciling'
+                ? uiText('chat.refreshing.changes.7d227c')
+                : freshness === 'stale'
+                  ? uiText('chat.changes.are.out.of.date.5d32b0')
+                  : emptyTitle}
             </h3>
             <p style={cleanStateDescriptionStyle}>
               {freshness === 'reconciling'
-                ? 'O workspace mudou e um novo snapshot está sendo preparado.'
+                ? uiText('chat.the.workspace.changed.and.a.new.snapshot.is.being.33464a')
                 : freshness === 'stale'
-                  ? 'Ainda não foi possível confirmar o estado mais recente dos repositórios.'
+                  ? uiText('chat.could.not.confirm.the.latest.repository.state.yet.1093d1')
                   : emptyDescription}
             </p>
-          </div>
+          </Reveal>
         </div>
       ) : (
-        <section ref={containerRef} style={scrollerStyle} aria-label="Lista de alterações">
+        <section ref={containerRef} style={scrollerStyle} aria-label={uiText('chat.changes.list.8e6ed9')}>
           {repositoryGroups.map((group) => (
             <div key={group.id}>
               {showRepositoryGroups && (
@@ -930,6 +1080,7 @@ export function ChangesPanel({
                 <FileChangeCard
                   key={`${entry.repositoryId ?? ''}:${entry.changeArea ?? ''}:${entry.path}`}
                   entry={entry}
+                  parentConversationId={parentConversationId}
                   onSendLineComment={onSendLineComment}
                   onOpenFile={onOpenFile}
                 />

@@ -3,6 +3,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import type { UUID } from '@/server/shared/types/uuid';
 import { validateKnowledgeReferences } from './knowledge-citation-validation';
+import { KnowledgeGraphService } from './knowledge-graph.service';
+import { KnowledgeVectorStoreService } from './knowledge-vector-store.service';
 import { LocalEmbeddingProviderService } from './local-embedding-provider.service';
 
 export interface KnowledgeCitation {
@@ -35,6 +37,8 @@ export class KnowledgeRetrievalService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly embeddings: LocalEmbeddingProviderService,
+    private readonly vectorStore: KnowledgeVectorStoreService,
+    private readonly graph?: KnowledgeGraphService,
   ) {}
 
   async retrieveForAgent(input: { agentId: UUID; projectId: UUID; query: string; limit?: number }): Promise<KnowledgeRetrievalResult> {
@@ -46,6 +50,24 @@ export class KnowledgeRetrievalService {
     )) as Array<{ labId: UUID }>;
     const labIds = bindings.map((binding) => binding.labId);
     return this.retrieveLabs(labIds, input.query, input.limit);
+  }
+
+  /**
+   * Reads the per-agent `injectKnowledgeContext` toggle. Defaults to false when the agent row or
+   * column is missing so that a partial/legacy database never leaks knowledge context. Automatic
+   * retrieval must respect this flag even when active bindings exist.
+   */
+  async isKnowledgeInjectionEnabled(agentId: UUID): Promise<boolean> {
+    try {
+      const rows = (await this.dataSource.query('SELECT injectKnowledgeContext AS enabled FROM agent_entity WHERE id = ? LIMIT 1', [agentId])) as Array<{
+        enabled: unknown;
+      }>;
+      if (rows.length === 0) return false;
+      const value = rows[0].enabled;
+      return value === true || value === 1 || value === '1';
+    } catch {
+      return false;
+    }
   }
 
   async retrieveForLab(input: { projectId: UUID; labId: UUID; query: string; limit?: number }): Promise<KnowledgeRetrievalResult> {
@@ -128,6 +150,8 @@ export class KnowledgeRetrievalService {
         score: (existing?.score ?? 0) + 1 / (60 + index + 1),
       });
     });
+    await this.expandByGraph(labIds, merged, limit);
+
     const seenSources = new Map<string, number>();
     const citations = [...merged.values()]
       .sort((left, right) => right.score - left.score)
@@ -140,11 +164,89 @@ export class KnowledgeRetrievalService {
     return { policyVersion: 'knowledge-v2', query, labIds, degradedMode: queryVector ? 'hybrid' : 'lexical', lexicalMode, citations };
   }
 
+  /**
+   * Graph-assisted expansion: from the entities of the current top chunks, walk one hop in the lab's
+   * entity co-occurrence graph and pull in chunks that mention the neighboring entities. New chunks
+   * enter `merged` with a discounted score so they can surface connected material without displacing
+   * direct matches. Bounded and fully non-fatal — a graph outage degrades to plain retrieval.
+   */
+  private async expandByGraph(labIds: UUID[], merged: Map<string, KnowledgeCitation>, limit: number): Promise<void> {
+    const graph = this.graph;
+    if (!graph || labIds.length === 0 || merged.size === 0) return;
+    try {
+      const top = [...merged.values()].sort((left, right) => right.score - left.score).slice(0, 5);
+      const topIds = top.map((citation) => citation.chunkId);
+      if (topIds.length === 0) return;
+      const idPlaceholders = topIds.map(() => '?').join(',');
+      const entityRows = (await this.dataSource.query(`SELECT entities FROM knowledge_chunk_entity WHERE id IN (${idPlaceholders})`, topIds)) as Array<{
+        entities: unknown;
+      }>;
+      const seedEntities = [...new Set(entityRows.flatMap((row) => this.parseEntities(row.entities)))].slice(0, 12);
+      if (seedEntities.length === 0) return;
+
+      const neighborsByLab = await Promise.all(labIds.map((labId) => graph.neighbors(labId, seedEntities, 12)));
+      const neighborEntities = [...new Set(neighborsByLab.flat().map((n) => n.entity))].slice(0, 24);
+      if (neighborEntities.length === 0) return;
+
+      const placeholders = labIds.map(() => '?').join(',');
+      // Match chunks whose entities JSON contains any neighbor entity. LIKE on the JSON array text is
+      // a cheap, index-free filter appropriate for the bounded candidate set.
+      const likeClauses = neighborEntities.map(() => 'c.entities LIKE ?').join(' OR ');
+      const likeParams = neighborEntities.map((entity) => `%${JSON.stringify(entity).slice(1, -1)}%`);
+      const rows = (await this.dataSource.query(
+        `SELECT c.id AS chunkId, c.labId, c.sourceId, c.sourceVersionId, c.content, c.metadata AS location, s.name AS sourceTitle
+         FROM knowledge_chunk_entity c JOIN knowledge_source_entity s ON s.id = c.sourceId
+         JOIN knowledge_source_version_entity v ON v.id = c.sourceVersionId
+         WHERE c.labId IN (${placeholders}) AND s.status = 'ready'
+           AND s.publishedVersionId = c.sourceVersionId AND v.status = 'ready'
+           AND (${likeClauses}) LIMIT ?`,
+        [...labIds, ...likeParams, limit * 2],
+      )) as Array<Record<string, unknown>>;
+
+      rows.forEach((row, index) => {
+        const chunkId = row.chunkId as UUID;
+        if (merged.has(chunkId)) return;
+        merged.set(chunkId, {
+          labId: row.labId as UUID,
+          sourceId: row.sourceId as UUID,
+          sourceVersionId: (row.sourceVersionId as UUID | null) ?? null,
+          chunkId,
+          sourceTitle: String(row.sourceTitle ?? 'Source'),
+          location: this.parseJson(row.location),
+          lexicalScore: 0,
+          semanticScore: null,
+          // Discounted so graph-expanded chunks rank below direct lexical/semantic matches.
+          score: 0.5 / (60 + index + 1),
+          content: String(row.content ?? ''),
+        });
+      });
+    } catch {
+      // Non-fatal: expansion is best-effort. Ignore and return the base results.
+    }
+  }
+
+  private parseEntities(value: unknown): string[] {
+    let parsed: unknown = value;
+    if (typeof value === 'string') {
+      try {
+        parsed = JSON.parse(value);
+      } catch {
+        return [];
+      }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((item) => String(item ?? '').trim()).filter((entity) => entity.length > 0);
+  }
+
   formatContext(result: KnowledgeRetrievalResult, maxChars = 12_000): string {
     return this.prepareContext(result, maxChars).context;
   }
 
-  prepareContext(result: KnowledgeRetrievalResult, maxChars = 12_000): { context: string; citations: KnowledgeCitationReference[] } {
+  prepareContext(
+    result: KnowledgeRetrievalResult,
+    maxChars = 12_000,
+    includeFragments = false,
+  ): { context: string; citations: KnowledgeCitationReference[]; fragments?: { prefix: string; items: Array<{ chunkId: string; context: string }> } } {
     const citations: KnowledgeCitationReference[] = [];
     if (result.citations.length === 0) return { context: '', citations };
     const header = [
@@ -155,6 +257,7 @@ export class KnowledgeRetrievalService {
       'Matched chunks:',
     ];
     let used = header.join('\n');
+    const fragments = { prefix: used, items: [] as Array<{ chunkId: string; context: string }> };
     if (used.length > maxChars) return { context: '', citations };
     let included = 0;
     for (const citation of result.citations) {
@@ -164,10 +267,11 @@ export class KnowledgeRetrievalService {
       const block = `\n\n${meta}\n${citation.content.trim()}`;
       if (used.length + block.length > maxChars) break;
       used += block;
+      if (includeFragments) fragments.items.push({ chunkId: citation.chunkId, context: block });
       citations.push({ chunkId: citation.chunkId, sourceId: citation.sourceId, sourceVersionId: citation.sourceVersionId, location: citation.location });
       included++;
     }
-    return { context: included ? used : '', citations };
+    return { context: included ? used : '', citations, ...(includeFragments ? { fragments } : {}) };
   }
 
   validateCitationReferences(result: KnowledgeRetrievalResult, references: KnowledgeCitationReference[]): KnowledgeCitationValidation {
@@ -181,61 +285,44 @@ export class KnowledgeRetrievalService {
     return { policyVersion: 'knowledge-v2', query, labIds, degradedMode: 'lexical', lexicalMode: 'none', citations: [] };
   }
 
+  /**
+   * Native KNN over the sqlite-vec store. Replaces the previous brute-force scan (which parsed every
+   * chunk embedding in JS and capped at 5000 rows, risking missed candidates). The vec table returns
+   * the true nearest neighbors; we then hydrate content/metadata/title for the matched chunk ids and
+   * convert distance to a bounded similarity for RRF fusion downstream.
+   */
   private async semanticCandidates(labIds: UUID[], query: number[], limit: number): Promise<KnowledgeCitation[]> {
-    const placeholders = labIds.map(() => '?').join(',');
+    const hits = await this.vectorStore.knn(labIds, query, limit);
+    if (hits.length === 0) return [];
+    const byId = new Map(hits.map((hit) => [hit.chunkId, hit.distance]));
+    const idPlaceholders = hits.map(() => '?').join(',');
     const rows = (await this.dataSource.query(
-      `SELECT c.id AS chunkId, c.labId, c.sourceId, c.sourceVersionId, c.content, c.embedding, c.metadata AS location, s.name AS sourceTitle
+      `SELECT c.id AS chunkId, c.labId, c.sourceId, c.sourceVersionId, c.content, c.metadata AS location, s.name AS sourceTitle
        FROM knowledge_chunk_entity c JOIN knowledge_source_entity s ON s.id = c.sourceId
-       JOIN knowledge_source_version_entity v ON v.id = c.sourceVersionId
-       WHERE c.labId IN (${placeholders}) AND s.status = 'ready'
-         AND s.publishedVersionId = c.sourceVersionId AND v.status = 'ready'
-         AND c.embedding IS NOT NULL LIMIT 5000`,
-      labIds,
+       WHERE c.id IN (${idPlaceholders})`,
+      hits.map((hit) => hit.chunkId),
     )) as Array<Record<string, unknown>>;
     return rows
       .map((row) => {
-        const vector = this.parseVector(row.embedding);
-        const metadata = this.parseJson(row.location);
-        const embeddingModel = typeof metadata?.embeddingModel === 'string' ? metadata.embeddingModel : null;
-        const similarity = vector && vector.length === query.length && embeddingModel === this.embeddings.model ? this.cosine(query, vector) : -1;
+        const chunkId = row.chunkId as UUID;
+        const distance = byId.get(chunkId) ?? Number.POSITIVE_INFINITY;
+        // sqlite-vec default metric is L2; map distance to a bounded (0,1] similarity for fusion.
+        const similarity = 1 / (1 + distance);
         return {
           labId: row.labId as UUID,
           sourceId: row.sourceId as UUID,
           sourceVersionId: (row.sourceVersionId as UUID | null) ?? null,
-          chunkId: row.chunkId as UUID,
+          chunkId,
           sourceTitle: String(row.sourceTitle ?? 'Source'),
-          location: metadata,
+          location: this.parseJson(row.location),
           lexicalScore: 0,
           semanticScore: similarity,
           score: 0,
           content: String(row.content ?? ''),
         } satisfies KnowledgeCitation;
       })
-      .filter((citation) => (citation.semanticScore ?? -1) >= 0.25)
       .sort((left, right) => (right.semanticScore ?? -1) - (left.semanticScore ?? -1))
       .slice(0, limit);
-  }
-
-  private parseVector(value: unknown): number[] | null {
-    if (Array.isArray(value)) return value.map(Number);
-    try {
-      const parsed = JSON.parse(String(value));
-      return Array.isArray(parsed) ? parsed.map(Number) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private cosine(left: number[], right: number[]): number {
-    let dot = 0;
-    let leftNorm = 0;
-    let rightNorm = 0;
-    for (let index = 0; index < left.length; index++) {
-      dot += left[index] * right[index];
-      leftNorm += left[index] ** 2;
-      rightNorm += right[index] ** 2;
-    }
-    return dot / (Math.sqrt(leftNorm) * Math.sqrt(rightNorm) || 1);
   }
 
   private parseJson(value: unknown): Record<string, unknown> | null {

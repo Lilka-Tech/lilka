@@ -1,12 +1,12 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
-export class HistoryDeletionSchemaMigrationSeed implements OnApplicationBootstrap {
+export class HistoryDeletionSchemaMigrationSeed  {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await runSerializedTransaction(this.db, async (manager) => {
       await manager.query(`CREATE TABLE IF NOT EXISTS history_deletion_entity (
         id varchar PRIMARY KEY NOT NULL, principalId varchar NOT NULL, requestKey varchar NOT NULL,

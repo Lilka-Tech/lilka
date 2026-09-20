@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
@@ -8,12 +7,13 @@ import { SkillRepository } from '../repositories/skill.repository';
 import { SkillFileRepository } from '../repositories/skill-file.repository';
 import type { ManifestScript } from '../types/skill.types';
 import { SkillFileSyncService } from './skill-file-sync.service';
+import { resolveSkillStorageRoot } from './skill-storage-root';
 
 export type { ManifestScript };
 
 @Injectable()
 export class SkillScriptService {
-  private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
+  private readonly skillsDir = resolveSkillStorageRoot();
 
   constructor(
     @InjectPinoLogger(SkillScriptService.name)

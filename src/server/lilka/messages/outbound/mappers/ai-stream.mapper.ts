@@ -23,7 +23,7 @@ import type {
 import type { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
-import { hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
+import { hasSuccessfulAdvisorTransfer, hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
 
 export type AiStreamState = {
   generationMetrics?: GenerationMetrics;
@@ -48,6 +48,9 @@ export type BuildStreamResultInput = {
   contextWindow?: number | null;
   toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
   activeTools?: string[];
+  /** A coprocessor choice governs the first SDK step; caller constraints remain persistent. */
+  initialToolChoiceOnly?: boolean;
+  maxToolSteps?: number;
   onProviderRequest?: () => Promise<void> | void;
   recoverFromContextBudget?: (
     error: AiContextBudgetExceededError,
@@ -133,12 +136,19 @@ export class AiStreamMapper {
       messages: providerPrompt.messages,
       tools: preparedInput.tools,
       stopWhen: [
-        stepCountIs(MAX_AGENT_STREAM_STEPS),
+        hasSuccessfulAdvisorTransfer,
+        stepCountIs(Math.min(MAX_AGENT_STREAM_STEPS, Math.max(1, preparedInput.maxToolSteps ?? MAX_AGENT_STREAM_STEPS))),
         ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
         ...(contextStop ? [contextStop] : []),
       ],
       ...(preparedInput.toolChoice ? { toolChoice: preparedInput.toolChoice } : {}),
       ...(preparedInput.activeTools?.length ? { activeTools: preparedInput.activeTools } : {}),
+      ...(preparedInput.initialToolChoiceOnly
+        ? {
+            prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+              stepNumber > 0 ? { toolChoice: 'auto' as const, activeTools: Object.keys(preparedInput.tools) } : undefined,
+          }
+        : {}),
     });
   }
 
@@ -191,6 +201,7 @@ export class AiStreamMapper {
     compactionService: MidGenerationCompactionService;
     userPrompt: string;
     taskId?: string;
+    projectId?: string | null;
     stepId?: string | null;
     modelMetadata?: Record<string, unknown> | null;
   }): AsyncGenerator<TextStreamPart<ToolSet> | ContextCompactionActivityEvent> {
@@ -302,6 +313,7 @@ export class AiStreamMapper {
           steps: accumulatedSteps,
           contextWindow,
           taskId: input.taskId,
+          projectId: input.projectId,
           stepId: input.stepId,
           modelMetadata: input.modelMetadata,
           compactionIteration: iteration,
@@ -329,6 +341,11 @@ export class AiStreamMapper {
 
       currentMessages = await this.buildCompactedMessages(compactionResult.summary, compactionResult.retainedSteps);
       currentSystemPrompt = buildInput.systemPrompt;
+      // Compaction starts another SDK stream, but the initial cognitive choice
+      // has already been consumed by this generation. Caller constraints persist.
+      if (currentInput.initialToolChoiceOnly) {
+        currentInput = { ...currentInput, initialToolChoiceOnly: false, toolChoice: 'auto', activeTools: Object.keys(currentInput.tools) };
+      }
     }
   }
 

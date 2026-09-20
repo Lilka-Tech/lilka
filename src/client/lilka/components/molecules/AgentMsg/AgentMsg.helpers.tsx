@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import type { Components } from 'react-markdown';
 
 import type { AcpUserPromptAnswer, AcpUserPromptOutcome, AcpUserPromptState } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
+import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { serializeToolPayload } from '@/client/lilka/utils/tool-payload';
 
 export interface AgentMsgToolCall {
@@ -25,7 +26,7 @@ export interface AgentMsgToolCall {
   stepName?: string | null;
 }
 
-export interface AgentMsgActivity {
+export interface AgentMsgCompactionActivity {
   id: string;
   kind: 'context-compaction';
   status: 'running' | 'done' | 'error';
@@ -37,6 +38,7 @@ export interface AgentMsgActivity {
   fallbackUsed?: boolean;
   error?: string;
 }
+export type AgentMsgActivity = AgentMsgCompactionActivity | CognitiveOperationActivity;
 
 export type AgentMsgPart =
   | { type: 'text'; text: string; agentName?: string | null; stepName?: string | null }
@@ -97,12 +99,12 @@ function safeJsonString(value: unknown): string {
  * font scale (no plugin-driven CSS file needed for the chat surface).
  */
 export function buildMarkdownComponents(compact: boolean): Components {
-  const baseFont = compact ? 12 : 13.5;
+  const baseFont = compact ? 12 : 13;
   const scaled = (size: number) => `calc(${size}px * var(--lk-chat-font-scale, 1))`;
-  const paragraph: CSSProperties = { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.65, overflowWrap: 'anywhere' };
-  const list: CSSProperties = { margin: '6px 0 6px 18px', padding: 0, fontSize: scaled(baseFont), lineHeight: 1.6, overflowWrap: 'anywhere' };
+  const paragraph: CSSProperties = { margin: 0, fontSize: scaled(baseFont), lineHeight: 1.58, overflowWrap: 'anywhere' };
+  const list: CSSProperties = { margin: '4px 0 4px 18px', padding: 0, fontSize: scaled(baseFont), lineHeight: 1.55, overflowWrap: 'anywhere' };
   const heading: CSSProperties = {
-    margin: '10px 0 4px',
+    margin: '8px 0 3px',
     fontWeight: 650,
     lineHeight: 1.3,
     color: 'var(--lk-fg)',
@@ -156,9 +158,9 @@ export function buildMarkdownComponents(compact: boolean): Components {
         {children}
       </li>
     ),
-    h1: ({ children }) => <div style={{ ...heading, fontSize: scaled(16) }}>{children}</div>,
-    h2: ({ children }) => <div style={{ ...heading, fontSize: scaled(14) }}>{children}</div>,
-    h3: ({ children }) => <div style={{ ...heading, fontSize: scaled(13) }}>{children}</div>,
+    h1: ({ children }) => <div style={{ ...heading, fontSize: scaled(15) }}>{children}</div>,
+    h2: ({ children }) => <div style={{ ...heading, fontSize: scaled(13.5) }}>{children}</div>,
+    h3: ({ children }) => <div style={{ ...heading, fontSize: scaled(12.5) }}>{children}</div>,
     strong: ({ children }) => <strong style={{ fontWeight: 600 }}>{children}</strong>,
     em: ({ children }) => <em style={{ fontStyle: 'italic' }}>{children}</em>,
     table: ({ children }) => (
@@ -188,7 +190,7 @@ export function buildMarkdownComponents(compact: boolean): Components {
       const isBlock = Boolean(language);
       if (isBlock && isFlowDiagramText(text, language)) {
         return (
-          <code style={{ ...codeBlock, padding: 0, whiteSpace: 'normal', overflowX: 'visible' }}>
+          <code style={{ ...codeBlock, padding: 0, margin: '7px 0', border: 0, background: 'transparent', whiteSpace: 'normal', overflowX: 'visible' }}>
             <FlowDiagram source={text} compact={compact} />
           </code>
         );
@@ -244,9 +246,10 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
 
   return (
     <span
+      data-flow-diagram=""
       style={{
         display: 'block',
-        padding: compact ? 10 : 12,
+        padding: 0,
         overflowX: 'auto',
         maxWidth: '100%',
       }}
@@ -255,7 +258,7 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
         style={{
           display: 'grid',
           justifyItems: 'center',
-          gap: compact ? 5 : 7,
+          gap: compact ? 3 : 4,
           minWidth: 0,
         }}
       >
@@ -263,22 +266,23 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
           // biome-ignore lint/suspicious/noArrayIndexKey: parsed diagram nodes are static within a rendered markdown block
           <span key={`${node}-${index}`} style={{ display: 'contents' }}>
             <span
+              data-flow-node=""
               style={{
                 display: 'block',
-                width: 'min(100%, 680px)',
-                padding: compact ? '7px 10px' : '8px 12px',
-                border: '1px solid var(--lk-border-strong)',
-                borderRadius: 7,
-                background: 'var(--lk-panel)',
+                width: '100%',
+                maxWidth: 440,
+                padding: compact ? '5px 9px' : '6px 10px',
+                border: '1px solid var(--lk-border)',
+                borderRadius: 6,
+                background: 'color-mix(in srgb, var(--lk-bg-2) 70%, transparent)',
                 color: 'var(--lk-fg)',
                 fontFamily: 'var(--lk-ff)',
-                fontSize: compact ? 12 : 13,
-                fontWeight: 600,
+                fontSize: compact ? 11.5 : 12,
+                fontWeight: 550,
                 lineHeight: 1.35,
                 textAlign: 'center',
                 whiteSpace: 'normal',
                 overflowWrap: 'anywhere',
-                boxShadow: 'var(--lk-sh-1)',
               }}
               title={node}
             >
@@ -291,7 +295,7 @@ function FlowDiagram({ source, compact }: { source: string; compact: boolean }) 
                   display: 'block',
                   color: 'var(--lk-fg-3)',
                   fontFamily: 'var(--lk-ff)',
-                  fontSize: compact ? 16 : 18,
+                  fontSize: compact ? 13 : 14,
                   lineHeight: 1,
                 }}
               >

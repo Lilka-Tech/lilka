@@ -10,11 +10,11 @@ import { ProjectRepository } from '../repositories/project.repository';
  * Enforces the strict 1:1 harness location model:
  *
  * - A project has at most one harness location — either the embedded
- *   `<localFolderPath>/.lilka` folder or a dedicated external repository.
+ *   `<localFolderPath>/.agents` folder or a dedicated external repository.
  * - A dedicated repository is used by at most one project.
  *
  * Returns the normalized (canonical) path to persist, or `null` to clear the
- * dedicated link and fall back to the embedded `.lilka` model.
+ * dedicated link and fall back to the embedded `.agents` model.
  */
 @Injectable()
 export class HarnessRepositoryPolicyService {
@@ -45,17 +45,14 @@ export class HarnessRepositoryPolicyService {
       if (canonicalWorkspace) {
         // The dedicated harness must live outside the code workspace: writing
         // manifest.yaml/resources/ into the project's own repository (or inside
-        // its embedded .lilka) would corrupt the workspace.
+        // its embedded `.agents`) would corrupt the workspace.
         if (canonicalPath === canonicalWorkspace || this.isInside(canonicalPath, canonicalWorkspace)) {
           throw new BadRequestException('O repositório de harness dedicado deve ficar fora da pasta do projeto.');
         }
-        const embeddedHarness = join(canonicalWorkspace, HARNESS_DIRECTORY_NAME);
-        const embeddedConfigured = await access(join(embeddedHarness, 'manifest.yaml'))
-          .then(() => true)
-          .catch(() => false);
+        const embeddedConfigured = await this.hasEmbeddedHarness({ localFolderPath: canonicalWorkspace });
         if (embeddedConfigured) {
           throw new ConflictException(
-            'O projeto já possui um harness embutido em .lilka. Remova-o antes de vincular um repositório de harness dedicado — um projeto só pode ter um harness.',
+            'O projeto já possui um harness embutido em `.agents`. Remova-o antes de vincular um repositório de harness dedicado — um projeto só pode ter um harness.',
           );
         }
       }
@@ -81,11 +78,11 @@ export class HarnessRepositoryPolicyService {
     return Boolean(rel) && !rel.startsWith('..') && !parsePath(rel).root;
   }
 
-  /** True when the project already has an embedded `.lilka` harness configured. */
+  /** True when the project already has an embedded portable harness configured under `.agents`. */
   async hasEmbeddedHarness(project: Pick<ProjectEntity, 'localFolderPath'>): Promise<boolean> {
     const localFolderPath = project.localFolderPath?.trim();
     if (!localFolderPath) return false;
-    return access(join(localFolderPath, HARNESS_DIRECTORY_NAME, 'manifest.yaml'))
+    return access(join(localFolderPath, HARNESS_DIRECTORY_NAME, 'lilka.json'))
       .then(() => true)
       .catch(() => false);
   }

@@ -1,67 +1,90 @@
+import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useConversationPresentation } from '@/client/lilka/contexts/ConversationPresentationContext';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { metricNumber } from '@/shared/generation-metrics';
+import styles from './GenerationMetricsView.module.css';
+import { type MetricsUsage, resolveGenerationMetrics } from './resolve-generation-metrics';
 
-type Usage = { inputTokens?: number; outputTokens?: number; costUsd?: number; costStatus?: 'local' | 'calculated' | 'unavailable' };
-const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined);
-const formatCost = (value: number) =>
-  value > 0 && value < 0.00000001 ? '< 0,00000001' : new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 8 }).format(value);
-const format = (value: number | undefined, suffix = '') =>
-  value === undefined ? 'Não disponível' : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(value)}${suffix}`;
+const format = (value: number, decimals = 1) => new Intl.NumberFormat(UI_LOCALE, { maximumFractionDigits: decimals }).format(value);
+const time = (value: number) => (value < 1000 ? `${format(value, 0)} ms` : `${format(value / 1000)} s`);
 
-export function GenerationMetricsView({
-  telemetry,
-  usage,
-  duration,
-  streaming,
-}: {
-  telemetry?: unknown;
-  usage?: Usage | null;
-  duration?: string;
-  streaming: boolean;
-}) {
+export function GenerationMetricsView(props: { telemetry?: unknown; usage?: MetricsUsage | null; duration?: string; outputText?: string; streaming: boolean }) {
   const preference = useConversationPresentation();
-  if (!preference?.showMetrics) return null;
-  const raw = telemetry && typeof telemetry === 'object' ? (telemetry as Record<string, unknown>) : {};
-  const measured = raw.version === 1 && raw.source === 'lilka-observed-ai-stream' ? raw : {};
-  const interval = number(measured.generationIntervalMs);
-  const output = number(measured.outputTokens);
-  const rate = !streaming && interval !== undefined && interval > 0 && output !== undefined ? output / (interval / 1000) : undefined;
-  const first = !streaming ? number(measured.timeToFirstDeltaMs) : undefined;
+  if (!preference?.showMetrics || props.streaming) return null;
+  const metrics = resolveGenerationMetrics(props);
+  const costValue = metricNumber(props.usage?.costUsd);
   const cost =
-    usage?.costStatus === 'local'
-      ? 'Local, sem cobrança por token'
-      : usage?.costStatus !== 'unavailable' && number(usage?.costUsd) !== undefined
-        ? `Estimado: US$ ${formatCost(usage!.costUsd!)}`
-        : 'Não disponível';
+    props.usage?.costStatus === 'local'
+      ? uiText('components.local.no.per.token.charge.92b5c8')
+      : props.usage?.costStatus !== 'unavailable' && costValue !== undefined
+        ? `${props.usage?.costStatus === 'calculated' ? '≈ ' : ''}US$ ${costValue > 0 && costValue < 0.00000001 ? '< 0.00000001' : format(costValue, 8)}`
+        : undefined;
+  const rateTitle = uiText(`metrics.rate.${metrics.rateBasis}`);
+  const tokenTitle = uiText(metrics.estimatedOutput ? 'metrics.tokens.estimated' : 'metrics.tokens.reported');
+  const firstTitle = uiText(`metrics.first.${metrics.firstTokenBasis}`);
+  const values = [
+    ...(metrics.rate !== undefined
+      ? [{ label: uiText('metrics.speed'), value: `${metrics.estimatedRate ? '≈ ' : ''}${format(metrics.rate)} tokens/s`, title: rateTitle }]
+      : []),
+    ...(metrics.output !== undefined
+      ? [{ label: uiText('metrics.output'), value: `${metrics.estimatedOutput ? '≈ ' : ''}${format(metrics.output, 0)}`, title: tokenTitle }]
+      : []),
+    ...(metrics.firstToken !== undefined ? [{ label: uiText('metrics.first'), value: time(metrics.firstToken), title: firstTitle }] : []),
+    ...(metrics.duration !== undefined ? [{ label: uiText('metrics.duration'), value: time(metrics.duration), title: uiText('metrics.duration.help') }] : []),
+    ...(metrics.input !== undefined ? [{ label: uiText('metrics.input'), value: format(metrics.input, 0), title: uiText('metrics.input.help') }] : []),
+    ...(cost !== undefined ? [{ label: uiText('components.cost.3f2c8b'), value: cost, title: uiText('metrics.cost.help') }] : []),
+  ];
   return (
-    <details aria-label="Métricas de geração" style={{ fontSize: 12, color: 'var(--lk-fg-2)', minWidth: 0, overflowWrap: 'anywhere' }}>
-      <summary
-        style={{ cursor: 'pointer', minHeight: 32 }}
-        title="Média final dos tokens de saída informados pelo provedor nos intervalos observados de emissão. Exclui fila e espera por ferramentas; não é taxa instantânea."
-      >
-        Métricas · {streaming ? 'aguardando conclusão' : rate === undefined ? 'tokens/s não disponível' : `${format(rate)} tokens/s (média final)`}
+    <details className={styles.metrics} aria-label={uiText('components.generation.metrics.4d92a9')}>
+      <summary className={styles.summary}>
+        <span className={styles.heading}>
+          <Icon name="Zap" size="sm" />
+          {uiText('metrics.title')}
+        </span>
+        <span className={styles.highlights}>
+          {metrics.rate !== undefined && (
+            <span title={rateTitle}>
+              {metrics.estimatedRate ? '≈ ' : ''}
+              {format(metrics.rate)} <span className={styles.muted}>{uiText('ui.tokens.s.5cae4f')}</span>
+            </span>
+          )}
+          {metrics.output !== undefined && (
+            <span title={tokenTitle}>
+              {metrics.estimatedOutput ? '≈ ' : ''}
+              {format(metrics.output, 0)} <span className={styles.muted}>{uiText('metrics.tokens')}</span>
+            </span>
+          )}
+          {metrics.firstToken !== undefined && (
+            <span title={firstTitle}>
+              {time(metrics.firstToken)} <span className={styles.muted}>{uiText('ui.ttft.df092b')}</span>
+            </span>
+          )}
+          {metrics.duration !== undefined && (
+            <span title={uiText('metrics.duration.help')}>
+              {time(metrics.duration)} <span className={styles.muted}>{uiText('metrics.total')}</span>
+            </span>
+          )}
+          {values.length === 0 && <span className={styles.muted}>{uiText('metrics.no.data')}</span>}
+        </span>
+        <span className={styles.chevron}>
+          <Icon name="Chev" size="sm" />
+        </span>
       </summary>
-      <dl style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 8, margin: '8px 0' }}>
-        <dt>Tempo registrado da execução</dt>
-        <dd style={{ margin: 0 }}>{duration ?? 'Não disponível'}</dd>
-        <dt>Tempo até primeiro token</dt>
-        <dd style={{ margin: 0 }}>{format(first, ' ms')}</dd>
-        <dt>Tokens de entrada (provedor)</dt>
-        <dd style={{ margin: 0 }}>{format(number(usage?.inputTokens))}</dd>
-        <dt>Tokens de saída (provedor)</dt>
-        <dd style={{ margin: 0 }}>{format(number(usage?.outputTokens))}</dd>
-        <dt>Custo</dt>
-        <dd style={{ margin: 0 }}>{cost}</dd>
-        <dt>Tokens de saída no intervalo medido</dt>
-        <dd style={{ margin: 0 }}>{format(output)}</dd>
-        <dt>Intervalo de emissão medido</dt>
-        <dd style={{ margin: 0 }}>{format(interval, ' ms')}</dd>
-      </dl>
-      <p style={{ margin: '8px 0' }}>
-        Origem: tokens informados pelo provedor; tempos observados localmente pelo Lilka. Primeiro token corresponde ao primeiro delta de texto, raciocínio ou
-        argumentos recebido após o envio. Tokens/s refere-se ao modelo principal desta execução, sem somar tokens de subagentes, e usa somente os intervalos
-        entre deltas de cada etapa do modelo, sem ferramentas ou fila. Atualização ao concluir, sem estimar tokens por caracteres. Dados ausentes ou incompletos
-        permanecem não disponíveis.
-      </p>
+      <div className={styles.body}>
+        <dl className={styles.grid}>
+          {values.map((metric) => (
+            <div key={metric.label} title={metric.title} className={styles.metric}>
+              <dt>{metric.label}</dt>
+              <dd>{metric.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className={styles.note}>
+          {metrics.estimatedOutput ? uiText('metrics.tokens.estimated') : uiText('metrics.tokens.reported')}
+          {metrics.rate !== undefined && ` ${rateTitle}`}
+          {metrics.firstToken === undefined && ` ${uiText('metrics.first.missing')}`}
+        </p>
+      </div>
     </details>
   );
 }

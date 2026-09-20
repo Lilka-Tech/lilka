@@ -50,7 +50,7 @@ it('probes the investigative root before initialization and rejects unsafe or lo
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
     const lifecycle = new MemoryStoreLifecycleService(db);
-    await lifecycle.onApplicationBootstrap();
+    await lifecycle.runPostListenBootstrap();
     const gateway = Object.create(ScopedMemoryMcpGateway.prototype);
     gateway.lifecycle = lifecycle;
     const binding = { backend: MemoryBackendKind.INVESTIGATIVE, scope: { type: MemoryStoreScopeType.USER, id: 'owner' }, dataDir: '/private/store' };
@@ -81,14 +81,14 @@ it('never treats legacy or previously written missing stores as new', async () =
   const db = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
     let service = new MemoryStoreLifecycleService(db);
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
     const binding = { backend: MemoryBackendKind.INVESTIGATIVE, scope: { type: MemoryStoreScopeType.USER, id: 'user-a' }, dataDir: '/private/store-a' };
     expect(await service.observe(binding, { rootExists: false, databaseExists: false })).toBe('new');
     expect(await service.read(binding)).toBe('new');
     expect(await service.observe(binding, { rootExists: true, databaseExists: false })).toBe('new');
     await service.startWrite(binding);
     service = new MemoryStoreLifecycleService(db);
-    await service.onApplicationBootstrap();
+    await service.runPostListenBootstrap();
     expect(await service.observe(binding, { rootExists: false, databaseExists: false })).toBe('write-started');
     await service.confirmReady(binding);
     expect(await service.observe(binding, { rootExists: true, databaseExists: true })).toBe('ready');

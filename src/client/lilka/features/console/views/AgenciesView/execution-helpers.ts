@@ -1,5 +1,6 @@
 import type { StatusKind } from '@/client/lilka/components/molecules/StatusChip';
 import { buildSpawnedTaskGroups } from '@/client/lilka/features/task-workflow/utils/spawnedTaskGroups';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import type { StepResponse } from '@/server/lilka/steps/inbound/dtos/steps.dto';
@@ -58,6 +59,7 @@ export interface AgentVersionSnapshot {
 export interface TaskLike {
   id: string;
   status: TaskStatus;
+  executionVenue?: 'cloud' | null;
   input: string | null;
   attachments?: Array<{ path: string; mimeType?: string }> | null;
   output?: string | null;
@@ -100,12 +102,12 @@ export function toStartedLabel(createdAt: Date | string): string {
   const date = typeof createdAt === 'string' ? new Date(createdAt) : createdAt;
   const diffMs = Date.now() - date.getTime();
   const minutes = Math.floor(diffMs / 60_000);
-  if (minutes < 1) return 'agora mesmo';
-  if (minutes < 60) return `há ${minutes} min`;
+  if (minutes < 1) return uiText('components.just.now.1defc1');
+  if (minutes < 60) return uiText('console.min.ago.1cf63b', { value0: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `há ${hours}h`;
+  if (hours < 24) return uiText('console.h.ago.ba7af6', { value0: hours });
   const days = Math.floor(hours / 24);
-  return `há ${days}d`;
+  return uiText('console.d.ago.92cb95', { value0: days });
 }
 
 export function taskLabel(task: TaskLike, agencyName: string): string {
@@ -262,7 +264,7 @@ export function displayTaskLabel(task: TaskLike, agencyName: string, conversatio
 
 export function resolveTaskErrorMessage(task: TaskLike, fallback?: string | null, agentMap?: Map<string, Pick<AgentResponse, 'id' | 'name'>>): string {
   const failedRecord = [...(task.stepExecutions ?? [])].reverse().find((record) => record.status === 'failed');
-  const raw = failedRecord?.output ?? task.output ?? fallback ?? 'A task falhou durante a execução.';
+  const raw = failedRecord?.output ?? task.output ?? fallback ?? uiText('console.the.task.failed.during.execution.6db32a');
   return humanizeAgentErrorMessage(raw, agentMap);
 }
 
@@ -271,15 +273,15 @@ export function humanizeAgentErrorMessage(raw: string, agentMap?: Map<string, Pi
   if (noModelMatch) {
     const agentName = agentMap?.get(noModelMatch[1])?.name ?? failedRecordAgentName(raw);
     if (agentName) {
-      return `O agente "${agentName}" não tem modelo configurado. Abra Console → Agentes e configure um modelo local ou provedor ACP.`;
+      return uiText('console.agent.has.no.model.configured.open.its.project.dd6188', { value0: agentName });
     }
-    return 'Um agente desta agência não tem modelo configurado. Abra Console → Agentes e configure um modelo local ou provedor ACP.';
+    return uiText('console.an.agent.in.this.agency.has.no.model.configured.daebf1');
   }
 
   const genericAgentMatch = raw.match(/Agent ([0-9a-f-]{36})/i);
   if (genericAgentMatch && agentMap?.has(genericAgentMatch[1])) {
     const agentName = agentMap.get(genericAgentMatch[1])?.name;
-    if (agentName) return raw.replace(genericAgentMatch[0], `Agente "${agentName}"`);
+    if (agentName) return raw.replace(genericAgentMatch[0], uiText('console.agent.aa0d33', { value0: agentName }));
   }
 
   return raw;
@@ -357,12 +359,13 @@ export function buildCardForStep(
     status,
     input: record?.input ?? task.input ?? null,
     output,
-    error: status === 'error' ? (output ?? 'Erro na execução') : null,
+    error: status === 'error' ? (output ?? uiText('console.run.error.d1f9c6')) : null,
     agentName: record?.agentName ?? agentVersion?.agentName ?? agent?.name ?? null,
     agentId: record?.agentId ?? agentVersion?.agentId ?? step.agentId ?? null,
     agencyVersionLabel: task.agencyVersionLabel ?? 'draft',
     agentVersionLabel: record?.agentVersionLabel ?? agentVersion?.agentVersionLabel ?? null,
     validationStatus,
+    executionVenue: task.executionVenue === 'cloud' ? 'cloud' : null,
   };
 }
 

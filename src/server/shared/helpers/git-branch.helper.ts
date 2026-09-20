@@ -5,6 +5,32 @@ export function isUserFacingGitBranch(branch: string): boolean {
   return branch.length > 0 && !branch.startsWith(LILKA_MANAGED_BRANCH_PREFIX);
 }
 
+/** Parses `git for-each-ref --format=%(refname)` output for branch pickers. */
+export function parseGitRepositoryBranchListing(stdout: string): string[] {
+  const locals = new Set<string>();
+  const remotes = new Set<string>();
+  for (const line of stdout.split('\n')) {
+    const ref = line.trim();
+    if (!ref) continue;
+    if (ref.startsWith('refs/heads/')) {
+      locals.add(ref.slice('refs/heads/'.length));
+      continue;
+    }
+    if (!ref.startsWith('refs/remotes/')) continue;
+    const remoteRef = ref.slice('refs/remotes/'.length);
+    if (!remoteRef || remoteRef.endsWith('/HEAD')) continue;
+    remotes.add(remoteRef);
+  }
+  const names = new Set(locals);
+  for (const remote of remotes) {
+    const slash = remote.indexOf('/');
+    const short = slash >= 0 ? remote.slice(slash + 1) : remote;
+    if (!short) continue;
+    if (!locals.has(short)) names.add(remote);
+  }
+  return [...names].sort((left, right) => left.localeCompare(right));
+}
+
 /**
  * Sanitizes an arbitrary user-provided string into a value that satisfies
  * `git check-ref-format` for a branch name (and is safe as a `git worktree add

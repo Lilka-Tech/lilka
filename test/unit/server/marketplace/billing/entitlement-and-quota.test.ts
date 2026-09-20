@@ -35,4 +35,11 @@ describe('cloud entitlements and quotas', () => {
     await expect(quotas.reserveCloudRun('tenant-a', 'run-a')).rejects.toBeInstanceOf(ForbiddenException);
     expect(billing.reserveRun).not.toHaveBeenCalled();
   });
+  test('monthly compute budget blocks before reserving a run', async () => {
+    const entitlements = { require: mock(async () => ({ ...proPlan })) };
+    const billing = { aggregateUsage: mock(async () => ({ compute_ms: 1000 })), reserveRun: mock(async () => ({ id: 'reservation' })) };
+    const quotas = new QuotaService(entitlements as never, billing as never);
+    await expect(quotas.reserveCloudRun('tenant-a', 'run-a')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(billing.reserveRun).not.toHaveBeenCalled();
+  });
 });

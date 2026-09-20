@@ -6,13 +6,17 @@ import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
+import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
 import { CommandTaskValidationService } from '../services/command-task-validation.service';
 import { StepPreparationService } from '../services/step-preparation.service';
+import { TaskExecutionVenueService } from '../services/task-execution-venue.service';
+import type { CreateTaskResult } from '../types/create-task.result';
 import type { CreateTaskInput } from '../types/task.types';
 import { ExecuteTaskUseCase } from './execute-task.use-case';
+import { StartCloudAgencyTaskUseCase } from './start-cloud-agency-task.use-case';
 
 /**
  * Creates a task and (unless gated by a dependency) kicks execution off.
@@ -35,13 +39,24 @@ export class CreateTaskUseCase {
     private readonly logger: PinoLogger,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
     private readonly worktrees: WorktreeService,
+    private readonly venueService: TaskExecutionVenueService,
+    private readonly startCloudAgencyTaskUseCase: StartCloudAgencyTaskUseCase,
     private readonly commandTasks?: CommandTaskValidationService,
   ) {}
 
-  async execute(data: CreateTaskInput): Promise<TaskEntity | null> {
+  async execute(data: CreateTaskInput): Promise<CreateTaskResult> {
+    assertSystem2Allowed('queued_task_creation');
     this.logger.debug(`input=${JSON.stringify({ type: data.type })}`);
     try {
       if (data.type === TaskType.AGENCY && data.agencyId) {
+        const agency = await this.agencyService.queryAgencyById(data.agencyId);
+        if (!agency) throw new Error(`Agency ${data.agencyId} not found`);
+        const venue = this.venueService.resolve(data, { cloudEnabled: agency.cloudEnabled ?? true });
+        if (venue === 'cloud') {
+          const cloudTask = await this.startCloudAgencyTaskUseCase.execute(data);
+          this.logger.debug(`completed cloudTaskId="${cloudTask.id}"`);
+          return { task: null, cloudTask };
+        }
         await this.assertAgencyHasExecutableSteps(data.agencyId);
       }
 
@@ -87,7 +102,7 @@ export class CreateTaskUseCase {
         if (taskId && workspaceRequest?.mode === 'isolated' && provisionedSelection) await this.worktrees.removeManagedSelection(provisionedSelection);
         this.logger.warn(`error=Failed to create task`);
         this.logger.debug(`completed`);
-        return task;
+        return { task, cloudTask: null };
       }
       if (!task.dependsOnTaskId && data.autoStart !== false) {
         this.executeTaskUseCase.execute(task.id).catch((err) => {
@@ -96,7 +111,7 @@ export class CreateTaskUseCase {
         });
       }
       this.logger.debug(`completed`);
-      return task;
+      return { task, cloudTask: null };
     } catch (error) {
       this.logger.error(`error=${error instanceof Error ? error.message : String(error)}`);
       throw error;

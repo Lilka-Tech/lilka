@@ -228,7 +228,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
     void (async () => {
       const profile = await apiTrpcClient.userRouter.getMyProfile.query();
-      await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: profile.id });
+      await trpcClient.userSettingsRouter.syncActiveAccount.mutate({ userId: profile.id, displayName: profile.displayName ?? null });
     })().catch(() => undefined);
   }, [isAuthenticated, isLoading, isMockAuth]);
 

@@ -6,6 +6,8 @@ import { CreateConversationSchema, UpdateConversationSchema } from '@/server/lil
 
 const id = '11111111-1111-4111-8111-111111111111' as const;
 const logger = { info() {}, warn() {}, error() {}, debug() {} } as never;
+const transitions = { list: (conversation: { transitionLog?: unknown[] }) => conversation.transitionLog ?? [], append: () => [] } as never;
+const queryUpdated = { execute: async () => ({ id, title: 'Renamed', archived: true }) } as never;
 describe('conversation lifecycle', () => {
   it('rejects whitespace before repository and workspace side effects', async () => {
     expect(CreateConversationSchema.safeParse({ title: ' \t ', kind: 'agent' }).success).toBe(false);
@@ -14,12 +16,21 @@ describe('conversation lifecycle', () => {
     const repo = { createConversation: write, updateConversation: write } as never;
     const scope = { assertTarget: write } as never;
     await expect(new CreateConversationUseCase(logger, repo, {} as never, scope).execute({ title: '   ' })).rejects.toThrow('título');
-    await expect(new UpdateConversationUseCase(logger, repo, scope).execute({ id, title: '\t ' })).rejects.toThrow('título');
+    await expect(new UpdateConversationUseCase(logger, repo, scope, transitions, queryUpdated).execute({ id, title: '\t ' })).rejects.toThrow('título');
     expect(write).not.toHaveBeenCalled();
   });
   it('trims rename while retaining identity and other fields', async () => {
     const updateConversation = mock(async (key: string, data: object) => ({ id: key, ...data }));
-    const update = new UpdateConversationUseCase(logger, { updateConversation } as never, {} as never);
+    const update = new UpdateConversationUseCase(
+      logger,
+      {
+        findConversationById: async () => ({ id, archived: false, projectId: null, kind: 'agent' }),
+        updateConversation,
+      } as never,
+      {} as never,
+      transitions,
+      queryUpdated,
+    );
     expect(await update.execute({ id, title: ' Renamed ', archived: true })).toEqual({ id, title: 'Renamed', archived: true });
   });
   for (const failAt of [null, 'cancel', 'release'] as const) {
@@ -44,6 +55,7 @@ describe('conversation lifecycle', () => {
       const moduleRef = { get: (token: { name: string }) => (token.name === 'ConversationGenerationRunService' ? run : warm) };
       const repo = {
         findConversationById: async () => ({ id }),
+        findSideChildren: async () => [],
         deleteConversation: async () => {
           events.push('delete');
           return { id };
@@ -66,4 +78,203 @@ describe('conversation lifecycle', () => {
       }
     });
   }
+
+  it('emits SessionEnd and clears session context when deleting a project conversation', async () => {
+    const projectId = '22222222-2222-4222-8222-222222222222' as const;
+    const hookEvents: Array<{ hookEvent: string; projectId: string; conversationId: string }> = [];
+    const lifecycleHooks = {
+      emitAndWait: async (payload: { hookEvent: string; projectId: string; conversationId: string; sessionId: string }) => {
+        hookEvents.push(payload);
+      },
+    };
+    let clearedConversationId: string | undefined;
+    const sessionContextService = {
+      clear: async (conversationId: string) => {
+        clearedConversationId = conversationId;
+      },
+    };
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const repo = {
+      findConversationById: async () => ({ id, projectId, kind: 'agent' }),
+      findSideChildren: async () => [],
+      deleteConversation: async () => ({ id }),
+    };
+    const worktrees = { cleanupOwnedSelection: async () => [] };
+    const deletion = new DeleteConversationUseCase(
+      logger,
+      repo as never,
+      worktrees as never,
+      moduleRef as never,
+      lifecycleHooks as never,
+      sessionContextService as never,
+    );
+
+    await deletion.execute(id);
+
+    expect(hookEvents).toEqual([{ hookEvent: 'SessionEnd', projectId, conversationId: id, sessionId: id }]);
+    expect(clearedConversationId).toBe(id);
+  });
+
+  it('skips SessionEnd when deleting an already archived conversation', async () => {
+    const projectId = '22222222-2222-4222-8222-222222222222' as const;
+    let hookCalled = false;
+    const lifecycleHooks = {
+      emitAndWait: async () => {
+        hookCalled = true;
+      },
+    };
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const deletion = new DeleteConversationUseCase(
+      logger,
+      {
+        findConversationById: async () => ({ id, projectId, kind: 'agent', archived: true }),
+        findSideChildren: async () => [],
+        deleteConversation: async () => ({ id }),
+      } as never,
+      { cleanupOwnedSelection: async () => [] } as never,
+      moduleRef as never,
+      lifecycleHooks as never,
+    );
+
+    await deletion.execute(id);
+
+    expect(hookCalled).toBe(false);
+  });
+
+  it('emits SessionEnd when archiving a project conversation', async () => {
+    const projectId = '22222222-2222-4222-8222-222222222222' as const;
+    const hookEvents: string[] = [];
+    const lifecycleHooks = {
+      emitAndWait: async (payload: { hookEvent: string }) => {
+        hookEvents.push(payload.hookEvent);
+      },
+    };
+    const update = new UpdateConversationUseCase(
+      logger,
+      {
+        findConversationById: async () => ({ id, archived: false, projectId, kind: 'agent' }),
+        updateConversation: async (_key: string, data: object) => ({ id, projectId, kind: 'agent', ...data }),
+      } as never,
+      {} as never,
+      transitions,
+      { execute: async () => ({ id, projectId, kind: 'agent', archived: true }) } as never,
+      undefined,
+      lifecycleHooks as never,
+      { clear: async () => {} } as never,
+    );
+
+    await update.execute({ id, archived: true });
+
+    expect(hookEvents).toEqual(['SessionEnd']);
+  });
+
+  it('cascade-deletes hidden side chats before deleting the parent conversation', async () => {
+    const childA = '33333333-3333-4333-8333-333333333333' as const;
+    const childB = '44444444-4444-4444-8444-444444444444' as const;
+    const deleted: string[] = [];
+    const sideChildrenByParent: Record<string, Array<{ id: string }>> = {
+      [id]: [{ id: childA }, { id: childB }],
+      [childA]: [],
+      [childB]: [],
+    };
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const repo = {
+      findConversationById: async (key: string) => ({ id: key, projectId: null, kind: 'agent', archived: true }),
+      findSideChildren: async (key: string) => sideChildrenByParent[key] ?? [],
+      deleteConversation: async (key: string) => {
+        deleted.push(key);
+        return { id: key };
+      },
+    };
+    const worktrees = { cleanupOwnedSelection: async () => [] };
+    const deletion = new DeleteConversationUseCase(logger, repo as never, worktrees as never, moduleRef as never);
+
+    await deletion.execute(id);
+
+    // Children are deleted before the parent.
+    expect(deleted).toEqual([childA, childB, id]);
+  });
+
+  it('skips worktree cleanup for side chats because the parent owns the shared worktree', async () => {
+    const childId = '33333333-3333-4333-8333-333333333333' as const;
+    const parentId = '11111111-1111-4111-8111-111111111111' as const;
+    const events: string[] = [];
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const repo = {
+      // The deleted conversation is a side chat: it carries parentConversationId.
+      findConversationById: async () => ({
+        id: childId,
+        projectId: null,
+        kind: 'agent',
+        archived: true,
+        parentConversationId: parentId,
+        workspaceSelection: { version: 1, members: [{ managed: true }] },
+      }),
+      findSideChildren: async () => [],
+      deleteConversation: async () => ({
+        id: childId,
+        parentConversationId: parentId,
+        workspaceSelection: { version: 1, members: [{ managed: true }] },
+      }),
+    };
+    const worktrees = {
+      cleanupOwnedSelection: async () => {
+        events.push('worktree');
+        return [];
+      },
+    };
+    const deletion = new DeleteConversationUseCase(logger, repo as never, worktrees as never, moduleRef as never);
+
+    await deletion.execute(childId);
+
+    // The side chat must NOT trigger cleanup of the parent-owned worktree.
+    expect(events).not.toContain('worktree');
+  });
+
+  it('still cleans up the worktree for a root (non-side) conversation', async () => {
+    const rootId = '55555555-5555-4555-8555-555555555555' as const;
+    const events: string[] = [];
+    const moduleRef = {
+      get: (token: { name: string }) =>
+        token.name === 'ConversationGenerationRunService'
+          ? { queryActiveByConversationId: async () => null, cancel: async () => {} }
+          : { releaseForConversation: async () => {} },
+    };
+    const repo = {
+      findConversationById: async () => ({ id: rootId, projectId: null, kind: 'agent', archived: true, parentConversationId: null }),
+      findSideChildren: async () => [],
+      deleteConversation: async () => ({ id: rootId, parentConversationId: null, workspaceSelection: { version: 1, members: [] } }),
+    };
+    const worktrees = {
+      cleanupOwnedSelection: async () => {
+        events.push('worktree');
+        return [];
+      },
+    };
+    const deletion = new DeleteConversationUseCase(logger, repo as never, worktrees as never, moduleRef as never);
+
+    await deletion.execute(rootId);
+
+    expect(events).toContain('worktree');
+  });
 });

@@ -11,6 +11,8 @@ const selection = {
   version: 1 as const,
   members: [{ repositoryPath: '/repo', repositoryRelativePath: '.', worktreePath: '/repo', branch: 'main', detached: false, managed: false }],
 };
+const venue = { resolve: () => 'local' as const } as never;
+const cloud = { execute: async () => ({ id: 'cloud-task' }) } as never;
 
 describe('CreateTaskUseCase', () => {
   it('validates inherited command ownership before persistence or worktree creation', async () => {
@@ -35,7 +37,7 @@ describe('CreateTaskUseCase', () => {
         return selection;
       },
     } as never;
-    const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees, validation);
+    const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees, venue, cloud, validation);
     await expect(
       useCase.execute({
         type: TaskType.COMMAND,
@@ -55,7 +57,7 @@ describe('CreateTaskUseCase', () => {
       create: async (input: Record<string, unknown>) => (captured = { id: 'child', ...input }),
     } as never;
     const worktrees = { currentSelection: async () => selection } as never;
-    const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees);
+    const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees, venue, cloud);
     await useCase.execute({ type: TaskType.RAW, spawnedByTaskId: 'parent', autoStart: false });
     expect(captured).toMatchObject({ projectId: 'project-1', workspaceSelection: selection });
   });
@@ -78,7 +80,7 @@ describe('CreateTaskUseCase', () => {
         calls.push('rollback');
       },
     } as never;
-    const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees);
+    const useCase = new CreateTaskUseCase(repository, executor, agencies, steps, logger, projects, worktrees, venue, cloud);
     await expect(
       useCase.execute({ type: TaskType.RAW, projectId: 'project-1', newWorktreeBaseBranches: { '/repo': 'main' }, autoStart: false }),
     ).rejects.toThrow('db failed');

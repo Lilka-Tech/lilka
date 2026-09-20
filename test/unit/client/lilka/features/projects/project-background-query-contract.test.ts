@@ -24,8 +24,26 @@ describe('project background query contract', () => {
   });
 
   it('does not poll all project conversations for memory automation status', () => {
-    const automation = read('src/client/lilka/features/memories/hooks/useMemoryAutomationInfo.ts');
+    const automation = read('src/client/lilka/features/memories/components/MemoryScopePanel.tsx');
 
     expect(automation).not.toContain('refetchInterval: 5_000');
+  });
+
+  it('drives workspace changes from the filesystem watcher instead of polling', () => {
+    const view = read('src/client/lilka/features/projects/views/WorkspaceChangesView.tsx');
+
+    expect(view).not.toContain('refetchInterval: 15_000');
+    expect(view).not.toContain('refetchInterval: 10_000');
+    expect(view).toContain('filesystemWatcherRouter.subscribeFolderChanges.useSubscription');
+    expect(view).toContain('worktreeRouter.listProjectWorktrees.invalidate');
+    expect(view).toContain('worktreeRouter.queryWorkspaceChanges.invalidate');
+  });
+
+  it('drives the MCP catalog from a live subscription instead of polling', () => {
+    const layout = read('src/client/lilka/features/console/views/McpView/McpLayout.tsx');
+
+    expect(layout).not.toContain('refetchInterval: 5000');
+    expect(layout).toContain('mcpRouter.subscribeMcps.useSubscription');
+    expect(layout).toContain('mcpRouter.queryMcps.setData');
   });
 });

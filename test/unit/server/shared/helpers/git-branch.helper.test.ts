@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   isUserFacingGitBranch,
   LILKA_MANAGED_BRANCH_PREFIX,
+  parseGitRepositoryBranchListing,
   sanitizeGitBranchName,
   suggestBranchNameFromTitle,
 } from '@/server/shared/helpers/git-branch.helper';
@@ -19,6 +20,18 @@ describe('git-branch.helper', () => {
   it('treats a free-name worktree branch as user-facing (no lilka/ prefix)', () => {
     expect(isUserFacingGitBranch('minha-feature-nova')).toBe(true);
     expect(isUserFacingGitBranch('feature/checkout-fix')).toBe(true);
+  });
+});
+
+describe('parseGitRepositoryBranchListing', () => {
+  it('keeps local branches and adds remote-only refs without duplicating locals', () => {
+    expect(
+      parseGitRepositoryBranchListing(
+        ['refs/heads/main', 'refs/heads/feature/test', 'refs/remotes/origin/main', 'refs/remotes/origin/feature/remote-only', 'refs/remotes/origin/HEAD'].join(
+          '\n',
+        ),
+      ),
+    ).toEqual(['feature/test', 'main', 'origin/feature/remote-only']);
   });
 });
 

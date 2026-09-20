@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { AGENCY_KANBAN_TASK_LIMIT } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { appendLiveProgressLine, type LiveProgressLine, toLiveProgressLine } from '@/client/lilka/features/console/views/AgenciesView/LiveProgress';
+import { applyCloudTaskLiveEvent, type CloudTaskLiveEvent } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { isTerminalExecutionEvent, taskLiveSubscriptionManager } from '@/client/lilka/features/task-workflow/hooks/task-live-subscription.manager';
-import { trpc } from '@/client/lilka/service';
+import { t as uiText } from '@/client/lilka/i18n';
+import { apiTrpc, trpc } from '@/client/lilka/service';
 
 export const DISABLED_TASK_PROGRESS_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -38,6 +41,7 @@ interface UseLiveTaskProgressOptions<Task> {
   taskId: string | null | undefined;
   enabled?: boolean;
   subscribe?: boolean;
+  executionVenue?: 'cloud' | 'local' | null;
   onTimelineTask?: (task: Task) => void;
   onEvent?: (event: Record<string, unknown>) => void;
   onComplete?: (event: Record<string, unknown>) => void;
@@ -139,6 +143,7 @@ export function useLiveTaskProgress<Task = unknown>({
   taskId,
   enabled = true,
   subscribe = true,
+  executionVenue = null,
   onTimelineTask,
   onEvent,
   onComplete,
@@ -148,7 +153,8 @@ export function useLiveTaskProgress<Task = unknown>({
   const utilsRef = useRef(utils);
   utilsRef.current = utils;
   const resolvedTaskId = taskId ?? DISABLED_TASK_PROGRESS_ID;
-  const isEnabled = enabled && Boolean(taskId);
+  const isCloudTask = executionVenue === 'cloud';
+  const isEnabled = enabled && Boolean(taskId) && !isCloudTask;
   const [state, setState] = useState<LiveTaskProgressState>(EMPTY_STATE);
   const [timelineTask, setTimelineTask] = useState<Task | null>(null);
   const [liveStopped, setLiveStopped] = useState(false);
@@ -258,7 +264,7 @@ export function useLiveTaskProgress<Task = unknown>({
       if (event.type === 'stream-gap') {
         setState((current) => ({
           ...current,
-          errorMessage: 'Parte do histórico ao vivo expirou; reconciliando com a timeline persistida…',
+          errorMessage: uiText('task-workflow.part.of.the.live.history.expired.reconciling.with.the.11d0f5'),
         }));
         void refetchTimelineRef.current();
         return;
@@ -318,7 +324,7 @@ export function applyAgencyExecutionEventToTask(task: Record<string, unknown>, e
     const record = {
       ...(recordIndex >= 0 && records[recordIndex] && typeof records[recordIndex] === 'object' ? (records[recordIndex] as Record<string, unknown>) : {}),
       stepId,
-      stepName: typeof event.stepName === 'string' ? event.stepName : 'Etapa',
+      stepName: typeof event.stepName === 'string' ? event.stepName : uiText('components.step.a15572'),
       agentName: typeof event.agentName === 'string' ? event.agentName : null,
       status: 'running',
       attempt,
@@ -423,4 +429,29 @@ export function useAgencyTaskLiveSync(agencyId: string, enabled = true): void {
       }
     });
   }, [agencyId, enabled]);
+}
+
+export function useAgencyCloudTaskLiveSync(agencyId: string, enabled = true): void {
+  const utils = trpc.useUtils();
+  const utilsRef = useRef(utils);
+  utilsRef.current = utils;
+
+  apiTrpc.cloudTasks.subscribeAgencyCloudTasks.useSubscription(
+    { agencyId },
+    {
+      enabled,
+      onData: (raw) => {
+        const event = raw as unknown as CloudTaskLiveEvent;
+        utilsRef.current.taskRouter.queryTasksByAgency.setData({ agencyId, limit: AGENCY_KANBAN_TASK_LIMIT }, (old) => {
+          const current = (old ?? []) as TaskLike[];
+          const next = applyCloudTaskLiveEvent(current, event);
+          return next === current ? old : (next as never);
+        });
+
+        if (event.type === 'task.comment') {
+          void utilsRef.current.taskRouter.queryTaskComments.invalidate({ taskId: event.task.id });
+        }
+      },
+    },
+  );
 }

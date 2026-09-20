@@ -13,6 +13,7 @@ import { HarnessEventJournal } from './harness-event-journal.service';
 import { HarnessFilesystemStore } from './harness-filesystem.store';
 
 const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; values: (snapshot: ProjectSnapshot) => Array<Record<string, unknown>> }> = [
+  { type: 'decision-model', directory: 'decision-models', values: (snapshot) => snapshot.harness.decisionModels ?? [] },
   { type: 'acp-provider', directory: 'acp-providers', values: (snapshot) => snapshot.harness.acpProviders ?? [] },
   { type: 'provider', directory: 'providers', values: (snapshot) => snapshot.harness.providers },
   { type: 'model', directory: 'models', values: (snapshot) => snapshot.harness.models },
@@ -23,6 +24,7 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
   { type: 'mcp', directory: 'mcps', values: (snapshot) => snapshot.harness.mcps },
   { type: 'plugin', directory: 'plugins', values: (snapshot) => snapshot.harness.plugins },
   { type: 'tool', directory: 'tools', values: (snapshot) => snapshot.harness.tools },
+  { type: 'behavior', directory: 'behaviors', values: (snapshot) => snapshot.harness.behaviors },
   { type: 'tool-pack', directory: 'tool-packs', values: (snapshot) => snapshot.harness.toolPacks },
   { type: 'trigger', directory: 'triggers', values: (snapshot) => snapshot.triggers },
   {
@@ -81,7 +83,7 @@ export class HarnessMigrationService {
       project: { id: projectId, originId: originId ?? null, name: snapshot.meta.name, description: snapshot.meta.description ?? null },
       resources,
       referenceAliases: { ...referenceAliases, ...snapshot.meta.referenceAliases },
-      trust: { executableChanges: 'review-required', externalLinks: 'review-required' },
+      trust: { executableChanges: 'project-consent', externalLinks: 'project-consent' },
     };
     const workspace: WorkspaceManifestV1 = {
       schemaVersion: 1,
@@ -123,7 +125,7 @@ export class HarnessMigrationService {
             }
           }
         }
-        references.push({ id, path, digest: this.resourceDigest(value) });
+        references.push({ id, path, digest: this.resourceDigest(this.filesystem.canonicalizeResource(value, path)) });
       }
       if (references.length) resources[layout.type] = references;
     }

@@ -1,5 +1,7 @@
 import type { CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 
 const rootStyle: CSSProperties = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' };
@@ -17,17 +19,17 @@ const toolbarStyle: CSSProperties = {
 export function HtmlBrowserViewer({ ctx }: DocumentViewerProps) {
   return (
     <div style={rootStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Visualização HTML">
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.html.preview.e46116')}>
         <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
-          <Icon name="Web" size="sm" /> Navegador
+          <Icon name="Web" size="sm" /> {uiText('components.browser.d4fd11')}
         </span>
         <div style={{ flex: 1 }} />
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={ctx.requestOpenAsText}>
-          <Icon name="CodeM" size="sm" /> Abrir como texto
-        </button>
+        <Button type="button" variant="ghost" size="sm" onClick={ctx.requestOpenAsText}>
+          <Icon name="CodeM" size="sm" /> {uiText('code.open.as.text.8222e3')}
+        </Button>
       </div>
       <iframe
-        title={`Navegador: ${ctx.descriptor.name}`}
+        title={uiText('code.browser.522650', { value0: ctx.descriptor.name })}
         src={ctx.assetUrl}
         sandbox="allow-forms allow-popups allow-scripts"
         style={{ flex: 1, minHeight: 0, width: '100%', border: 0, background: '#fff' }}

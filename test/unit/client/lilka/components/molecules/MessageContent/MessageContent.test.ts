@@ -12,6 +12,6 @@ describe('messageContentToText', () => {
       { type: 'file', mediaType: 'text/plain', url: 'file:///src/foo.ts', delivery: 'text' },
     ]);
     expect(text).toContain('veja');
-    expect(text).toContain('[arquivo: foo.ts]');
+    expect(text).toContain('[file: foo.ts]');
   });
 });

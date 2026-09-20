@@ -18,6 +18,7 @@ export class DeleteTriggerUseCase {
     try {
       const current = await this.triggerRepository.findByProjectAndId(projectId, id);
       if (current?.historySettingId) throw new BadRequestException('Disable this automation in Chronicles and Computer History settings');
+      if (current?.behaviorKey) throw new BadRequestException('This trigger is managed in the Behaviors hub');
       const trigger = await this.triggerRepository.remove(projectId, id);
       if (!trigger) return null;
       this.triggerRuntimeNotifier.notifyDeleted(trigger);

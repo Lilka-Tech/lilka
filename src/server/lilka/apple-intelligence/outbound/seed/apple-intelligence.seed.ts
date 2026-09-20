@@ -9,7 +9,7 @@ import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases
 import { QueryProvidersUseCase } from '@/server/lilka/providers/domain/use-cases/query-providers.use-case';
 import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/update-provider.use-case';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import { ApfelAvailabilityGuard } from '../../domain/services/apfel-availability-guard.service';
+import { ApfelAvailabilityService } from '../../domain/services/apfel-availability.service';
 import { ApfelProcessManager, type AppleIntelligenceModel } from '../../domain/services/apfel-process-manager.service';
 
 @Injectable()
@@ -20,7 +20,7 @@ export class AppleIntelligenceSeed implements OnApplicationBootstrap, OnModuleDe
   constructor(
     @InjectPinoLogger(AppleIntelligenceSeed.name)
     private readonly logger: PinoLogger,
-    private readonly availabilityGuard: ApfelAvailabilityGuard,
+    private readonly availabilityGuard: ApfelAvailabilityService,
     private readonly processManager: ApfelProcessManager,
     private readonly queryProvidersUseCase: QueryProvidersUseCase,
     private readonly createProviderUseCase: CreateProviderUseCase,

@@ -11,8 +11,8 @@ import { MarketplaceCatalogModule } from '@/server/lilka/marketplace-catalog/mar
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { LilkaMarketplaceMetadataVerifier } from '@/server/lilka/skills/outbound/adapters/catalog/lilka-marketplace-metadata.verifier';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { lilkaSqliteTypeOrmRoot } from '../../../../shared/lilka-sqlite-test-db';
 
-const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
 const fixturePath = path.join(__dirname, '../../../../fixtures/marketplace/catalog-v2-index.json');
 
 const oldCatalogUrl = process.env.LILKA_MARKETPLACE_CATALOG_URL;
@@ -42,18 +42,7 @@ beforeAll(async () => {
   process.env.LILKA_MARKETPLACE_CATALOG_URL = `http://127.0.0.1:${server.port}/catalog/index.json`;
 
   const moduleRef = await Test.createTestingModule({
-    imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
-      GlobalModule,
-      LoggerModule.forRoot(),
-      MarketplaceCatalogModule,
-    ],
+    imports: [TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()), GlobalModule, LoggerModule.forRoot(), MarketplaceCatalogModule],
   })
     // This local catalog integration must not wait for external model discovery.
     .overrideProvider(ProvidersSeed)

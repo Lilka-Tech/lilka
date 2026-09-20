@@ -54,29 +54,21 @@ it('fails explicitly when a project has no folder or no longer exists', async ()
   }
 });
 
-it('rejects another project skill in template/input but preserves own and global skills', async () => {
-  const foreignProject = await database.getRepository(ProjectEntity).save({ name: 'Foreign skill owner', localFolderPath: join(root, 'b') });
-  const name = 'BoundarySkill' + Date.now();
-  const foreign = await database.getRepository(SkillEntity).save({ name, description: 'Owned foreign skill fixture', originProjectId: foreignProject.id });
-  await database.getRepository(SkillFileEntity).save({ skill: foreign, path: 'SKILL.md', content: 'FOREIGN_SKILL_SENTINEL' });
-  for (const projectId of [project.id, undefined]) await expect(resolver.resolve('Use //' + name, projectId as never)).rejects.toThrow('active project');
+it('uses installed skills globally but refuses ambiguous names', async () => {
+  const foreignProject = await database.getRepository(ProjectEntity).save({ name: 'Skill origin', localFolderPath: join(root, 'b') });
+  const name = 'GlobalSkill' + Date.now();
+  const skill = await database.getRepository(SkillEntity).save({ name, description: 'Provenance is not ownership', originProjectId: foreignProject.id });
+  await database.getRepository(SkillFileEntity).save({ skill, path: 'SKILL.md', content: 'GLOBAL_SKILL_SENTINEL' });
+  for (const projectId of [project.id, undefined]) {
+    const result = await resolver.resolve('Use //' + name, projectId as never);
+    expect(result.explicitSkills.map((entry) => entry.id)).toEqual([skill.id]);
+    expect(JSON.stringify(result.parts)).toContain('GLOBAL_SKILL_SENTINEL');
+  }
   const command = await database
     .getRepository(CommandEntity)
-    .save({ projectId: project.id, name: 'skill-' + crypto.randomUUID(), description: 'Skill boundary', inputTemplate: '//' + name + ' {{input}}' });
-  await expect(resolver.resolve('/' + command.name + ' input', project.id as never, command.id as never, 'harness')).rejects.toThrow('active project');
-  const global = await database.getRepository(SkillEntity).save({ name: 'Global' + name, description: 'Owned global skill fixture' });
-  await database.getRepository(SkillFileEntity).save({ skill: global, path: 'SKILL.md', content: 'GLOBAL_SKILL_CONTENT' });
-  const own = await database.getRepository(SkillEntity).save({ name, description: 'Owned local skill fixture', originProjectId: project.id });
-  await database.getRepository(SkillFileEntity).save({ skill: own, path: 'SKILL.md', content: 'OWN_SKILL_CONTENT' });
-  const globalAlias = await database.getRepository(SkillEntity).save({ name, description: 'Owned global alias fixture' });
-  await database.getRepository(SkillFileEntity).save({ skill: globalAlias, path: 'SKILL.md', content: 'GLOBAL_ALIAS_CONTENT' });
-  const result = await resolver.resolve('Use //' + name + ' //' + global.name, project.id as never);
-  expect(result.explicitSkills.map((skill) => skill.id)).toEqual([own.id, global.id]);
-  expect(JSON.stringify(result.parts)).not.toContain('FOREIGN_SKILL_SENTINEL');
-  expect(JSON.stringify(result.parts)).toContain('OWN_SKILL_CONTENT');
-  expect(JSON.stringify(result.parts)).toContain('GLOBAL_SKILL_CONTENT');
-  const withoutProject = await resolver.resolve('Use //' + name);
-  expect(withoutProject.explicitSkills.map((skill) => skill.id)).toEqual([globalAlias.id]);
-  expect(JSON.stringify(withoutProject.parts)).not.toContain('FOREIGN_SKILL_SENTINEL');
-  expect((await resolver.resolve('//Unknown' + name, project.id as never)).prompt).toBe('//Unknown' + name);
+    .save({ projectId: project.id, name: 'skill-' + crypto.randomUUID(), description: 'Global skill', inputTemplate: '//' + name + ' {{input}}' });
+  const expanded = await resolver.resolve('/' + command.name + ' input', project.id as never, command.id as never, 'harness');
+  expect(expanded.explicitSkills.map((entry) => entry.id)).toEqual([skill.id]);
+  await database.getRepository(SkillEntity).save({ name, description: 'Ambiguous duplicate', originProjectId: project.id });
+  await expect(resolver.resolve('Use //' + name, project.id as never)).rejects.toThrow('ambiguous');
 });

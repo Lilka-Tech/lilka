@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { AgencyConversationExecutionPanel } from '@/client/lilka/features/chat/components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export interface AgencyTaskHistoryModalProps {
@@ -23,7 +24,7 @@ export interface AgencyTaskHistoryModalProps {
 const overlayStyle: CSSProperties = {
   position: 'fixed',
   inset: 0,
-  zIndex: 120,
+  zIndex: 1200,
   display: 'grid',
   placeItems: 'center',
   padding: '24px 16px',
@@ -111,7 +112,7 @@ export function AgencyTaskHistoryModal({
       setDeleteConfirmOpen(false);
       onClose();
     },
-    onError: (error) => setDeleteError(error.message || 'Não foi possível excluir a task.'),
+    onError: (error) => setDeleteError(error.message || uiText('projects.could.not.delete.the.task.7d359f')),
   });
   const archiveTask = trpc.taskRouter.updateTask.useMutation({
     onSuccess: async () => {
@@ -119,7 +120,7 @@ export function AgencyTaskHistoryModal({
       setArchiveConfirmOpen(false);
       onClose();
     },
-    onError: (error) => setArchiveError(error.message || 'Não foi possível arquivar a task.'),
+    onError: (error) => setArchiveError(error.message || uiText('projects.could.not.archive.the.task.65101e')),
   });
 
   useEffect(() => {
@@ -157,7 +158,7 @@ export function AgencyTaskHistoryModal({
             id={titleId}
             style={{ fontSize: 15, fontWeight: 700, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
           >
-            {taskLabel?.trim() || 'Histórico da task'}
+            {taskLabel?.trim() || uiText('projects.task.history.d3a7f4')}
           </div>
           {agencyName && (
             <div style={{ marginTop: 3, fontSize: 12.5, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -169,7 +170,7 @@ export function AgencyTaskHistoryModal({
           variant="ghost"
           size="sm"
           iconOnly
-          aria-label={archivedView ? 'Desarquivar task' : 'Arquivar task'}
+          aria-label={archivedView ? uiText('components.unarchive.task.2a1804') : uiText('components.archive.task.753e03')}
           disabled={archiveTask.isPending}
           onClick={() => {
             setArchiveError(null);
@@ -186,7 +187,7 @@ export function AgencyTaskHistoryModal({
           variant="ghost"
           size="sm"
           iconOnly
-          aria-label="Excluir task"
+          aria-label={uiText('projects.delete.task.cffdf6')}
           disabled={deleteTask.isPending}
           onClick={() => {
             setDeleteError(null);
@@ -196,7 +197,7 @@ export function AgencyTaskHistoryModal({
         >
           <Icon name="Trash" size="sm" />
         </Button>
-        <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label="Fechar histórico da task" onClick={onClose}>
+        <Button ref={closeButtonRef} variant="ghost" size="sm" iconOnly aria-label={uiText('projects.close.task.history.198966')} onClick={onClose}>
           <Icon name="X" size="sm" />
         </Button>
       </div>
@@ -205,9 +206,12 @@ export function AgencyTaskHistoryModal({
       </div>
       <ConfirmDialog
         isOpen={archiveConfirmOpen}
-        title="Arquivar esta task?"
-        message={`Arquivar "${taskLabel?.trim() || taskId}"${agencyName ? ` de "${agencyName}"` : ''}? A task sairá do board ativo e poderá ser recuperada em Arquivadas.`}
-        confirmLabel="Arquivar task"
+        title={uiText('projects.archive.this.task.caa40e')}
+        message={uiText('projects.archive.the.task.will.leave.the.active.board.ef6bd4', {
+          value0: taskLabel?.trim() || taskId,
+          value1: agencyName ? uiText('projects.from.3fcc33', { value0: agencyName }) : '',
+        })}
+        confirmLabel={uiText('components.archive.task.753e03')}
         isPending={archiveTask.isPending}
         errorMessage={archiveError}
         onConfirm={() => archiveTask.mutate({ id: taskId, archivedAt: new Date() })}
@@ -218,9 +222,12 @@ export function AgencyTaskHistoryModal({
       />
       <ConfirmDialog
         isOpen={deleteConfirmOpen}
-        title="Excluir esta task?"
-        message={`Excluir "${taskLabel?.trim() || taskId}"${agencyName ? ` de "${agencyName}"` : ''}? O histórico será removido permanentemente e o processamento em andamento será interrompido. Worktrees gerenciados limpos podem ser removidos; alterações locais serão preservadas.`}
-        confirmLabel="Excluir task"
+        title={uiText('projects.delete.this.task.53b02a')}
+        message={uiText('projects.delete.history.will.be.permanently.removed.and.active.e5cf52', {
+          value0: taskLabel?.trim() || taskId,
+          value1: agencyName ? uiText('projects.from.3fcc33', { value0: agencyName }) : '',
+        })}
+        confirmLabel={uiText('projects.delete.task.cffdf6')}
         isPending={deleteTask.isPending}
         errorMessage={deleteError}
         onConfirm={() => deleteTask.mutate({ id: taskId })}

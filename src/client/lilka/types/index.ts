@@ -18,12 +18,24 @@ export interface ChatMessageWithChunks extends ChatMessage {
   stepKey?: string;
 }
 
+export interface SubagentDialogueEntry {
+  questionId: string;
+  question: string;
+  context?: string;
+  answer?: string;
+  status: 'pending' | 'answered';
+}
+
 export interface SubagentState {
   id: string;
   depth: number;
   role: string;
   text: string;
   status: 'running' | 'done' | 'error';
+  /** Tool calls the subagent made (rendered inline in the subagent view). */
+  toolCalls?: ToolCallState[];
+  /** ask_parent question/answer round-trips with the parent agent. */
+  dialogue?: SubagentDialogueEntry[];
 }
 
 export interface ToolCallState {
@@ -43,17 +55,19 @@ export type MessagePart =
   | { type: 'text'; text: string }
   | {
       type: 'activity';
-      activity: {
-        id: string;
-        kind: 'context-compaction';
-        status: 'running' | 'done' | 'error';
-        scope: 'preflight' | 'mid-generation';
-        iteration: number;
-        estimatedInputTokens?: number;
-        safeInputTokens?: number;
-        summary?: string;
-        fallbackUsed?: boolean;
-        error?: string;
-      };
+      activity:
+        | import('../utils/cognitive-operation-activity').CognitiveOperationActivity
+        | {
+            id: string;
+            kind: 'context-compaction';
+            status: 'running' | 'done' | 'error';
+            scope: 'preflight' | 'mid-generation';
+            iteration: number;
+            estimatedInputTokens?: number;
+            safeInputTokens?: number;
+            summary?: string;
+            fallbackUsed?: boolean;
+            error?: string;
+          };
     }
   | { type: 'subagents'; subagents: Map<string, SubagentState> };

@@ -21,7 +21,6 @@ const KIRO_CUSTOM_AGENT: AcpCustomRegistryAgent = {
   website: 'https://kiro.dev/docs/cli/acp',
   authors: ['AWS'],
   license: 'proprietary',
-  featured: true,
   distributionType: 'path',
   pathCommand: 'kiro-cli',
   pathArgs: ['acp'],

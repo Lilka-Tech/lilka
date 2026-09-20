@@ -17,9 +17,9 @@ test('summarizes persisted permission selections and labels the count as selecte
     ],
   } as any;
   const html = renderToStaticMarkup(<AgentOverviewSection agent={agent} onNavigate={() => {}} />);
-  expect(html).toContain('27 tools selecionadas');
-  expect(html).toContain('1 skills selecionadas');
-  expect(html).toContain('1 MCPs selecionados');
+  expect(html).toContain('27 selected tools');
+  expect(html).toContain('1 selected skills');
+  expect(html).toContain('1 selected MCPs');
   expect(html).toContain('Qwen');
   expect(html).not.toContain('[object Object]');
   const acp = renderToStaticMarkup(<AgentOverviewSection agent={{ ...agent, type: 'acp' }} onNavigate={() => {}} />);

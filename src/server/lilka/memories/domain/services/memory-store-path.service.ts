@@ -6,18 +6,22 @@ import { MemoryBackendKind, MemoryStoreScopeType, type ResolveMemoryStoreInput }
 
 const MEMORY_BACKEND_DIRECTORY: Record<MemoryBackendKind, string> = {
   [MemoryBackendKind.OPERATIONAL]: 'ai-memory',
-  [MemoryBackendKind.INVESTIGATIVE]: 'mempalace',
+  [MemoryBackendKind.INVESTIGATIVE]: '',
 };
 
 @Injectable()
 export class MemoryStorePathService {
   private readonly userMemoryRoot: string;
+  private readonly projectMemoryRoot: string;
 
   constructor(
     @Optional() @Inject('LILKA_MEMORY_USER_ROOT') userMemoryRoot = process.env.LILKA_MEMORY_USER_ROOT?.trim() ||
       join(resolveLilkaDataDirectory(), 'memory', 'users'),
+    @Optional() @Inject('LILKA_MEMORY_PROJECT_ROOT') projectMemoryRoot = process.env.LILKA_MEMORY_PROJECT_ROOT?.trim() ||
+      join(resolveLilkaDataDirectory(), 'memory', 'projects'),
   ) {
     this.userMemoryRoot = resolve(userMemoryRoot);
+    this.projectMemoryRoot = resolve(projectMemoryRoot);
   }
 
   resolveDataDir(input: ResolveMemoryStoreInput): string {
@@ -37,7 +41,16 @@ export class MemoryStorePathService {
       throw new BadRequestException('Project memory requires an absolute configured local folder');
     }
 
-    return this.containedPath(resolve(projectRoot), '.lilka', 'memory', backendDirectory);
+    return this.containedPath(this.projectMemoryRoot, input.scope.id, backendDirectory);
+  }
+
+  resolvePortableWikiRoot(input: ResolveMemoryStoreInput): string | null {
+    if (input.scope.type !== MemoryStoreScopeType.PROJECT) return null;
+    const project = input.project;
+    if (!project || project.id !== input.scope.id) throw new BadRequestException('The active project does not match the requested memory scope');
+    const rootValue = project.portableRoot?.trim() || (project.localFolderPath?.trim() ? join(project.localFolderPath, '.agents') : '');
+    if (!rootValue || !isAbsolute(rootValue)) throw new BadRequestException('Project memory requires an absolute portable root');
+    return this.containedPath(resolve(rootValue), 'memories');
   }
 
   processKey(input: Pick<ResolveMemoryStoreInput, 'backend' | 'scope'>): string {

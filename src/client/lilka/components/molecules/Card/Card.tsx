@@ -1,5 +1,7 @@
 import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Reveal } from '@/client/lilka/components/motion';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface CardProps {
   title?: ReactNode;
@@ -21,10 +23,14 @@ const cardShellStyle: CSSProperties = {
 /**
  * Card — bordered panel with optional title/subtitle/right header slot.
  * Mirrors mock `Card` (agent-config.jsx:80-95).
+ *
+ * The shell is wrapped in a `Reveal` so it fades/rises in when motion is
+ * allowed and renders statically under `prefers-reduced-motion`. The public API
+ * (slots/props) and single-div structure are unchanged.
  */
 export function Card({ title, subtitle, right, pad = true, children }: CardProps) {
   return (
-    <div style={cardShellStyle}>
+    <Reveal as="div" style={cardShellStyle}>
       {title && (
         <div
           style={{
@@ -48,7 +54,7 @@ export function Card({ title, subtitle, right, pad = true, children }: CardProps
         </div>
       )}
       {children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
-    </div>
+    </Reveal>
   );
 }
 
@@ -86,14 +92,14 @@ const titleButtonStyle: CSSProperties = {
 /**
  * CollapsibleCard — Card with a minimal chevron control to expand or collapse the section.
  */
-export function CollapsibleCard({ defaultExpanded = true, right, children, pad, title, subtitle }: CollapsibleCardProps) {
+export function CollapsibleCard({ defaultExpanded = true, right, children, pad = true, title, subtitle }: CollapsibleCardProps) {
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const titleText = typeof title === 'string' ? title : 'esta seção';
+  const titleText = typeof title === 'string' ? title : uiText('components.this.section.330ad1');
 
   const toggleExpanded = () => setExpanded((current) => !current);
 
   return (
-    <div style={cardShellStyle}>
+    <Reveal as="div" style={cardShellStyle}>
       <div
         style={{
           padding: '12px 16px',
@@ -107,7 +113,10 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad, 
         <button
           type="button"
           aria-expanded={expanded}
-          aria-label={`${expanded ? 'Recolher' : 'Expandir'} seção ${titleText}`}
+          aria-label={uiText('components.section.1cd6e4', {
+            value0: expanded ? uiText('components.collapse.a5691e') : uiText('components.expand.a06da2'),
+            value1: titleText,
+          })}
           onClick={toggleExpanded}
           style={chevronButtonStyle}
         >
@@ -131,6 +140,6 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad, 
         {right ? <div style={{ flexShrink: 0, minWidth: 0, marginLeft: 'auto' }}>{right}</div> : null}
       </div>
       {expanded && children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
-    </div>
+    </Reveal>
   );
 }

@@ -34,11 +34,11 @@ async function waitUntilReady(child: ChildProcess, logPath: string): Promise<voi
   while (Date.now() < deadline) {
     if (await canConnect()) return;
     if (child.exitCode !== null) {
-      throw new Error(`O servidor local do Lilka encerrou com código ${child.exitCode}. Log: ${logPath}`);
+      throw new Error(`The local Lilka server exited with code ${child.exitCode}. Log: ${logPath}`);
     }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  throw new Error(`O servidor local do Lilka não ficou pronto em ${STARTUP_TIMEOUT_MS / 1000}s. Log: ${logPath}`);
+  throw new Error(`The local Lilka server was not ready after ${STARTUP_TIMEOUT_MS / 1000}s. Log: ${logPath}`);
 }
 
 export async function startDesktopServer(input: {
@@ -60,17 +60,20 @@ export async function startDesktopServer(input: {
   mkdirSync(input.logsPath, { recursive: true });
   const logPath = path.join(input.logsPath, 'lilka-server.log');
   const logFd = openSync(logPath, 'a');
+  const childEnv: Record<string, string> = {
+    NODE_ENV: 'DEV',
+    PORT: String(LOCAL_SERVER_PORT),
+    LILKA_COMPACT_LOGS: 'true',
+    LILKA_LOG_LEVEL: 'warn',
+    LILKA_DESKTOP_WORKING_DIRECTORY: input.userDataPath,
+  };
   const child = spawn(bunExecutable, [serverEntry], {
     // Bun resolves the few external runtime modules from cwd. The server moves
     // to userData before bootstrap so application-relative paths stay writable.
     cwd: runtimeRoot,
     env: {
       ...process.env,
-      NODE_ENV: 'DEV',
-      PORT: String(LOCAL_SERVER_PORT),
-      LILKA_COMPACT_LOGS: 'true',
-      LILKA_LOG_LEVEL: 'warn',
-      LILKA_DESKTOP_WORKING_DIRECTORY: input.userDataPath,
+      ...childEnv,
     },
     stdio: ['ignore', logFd, logFd],
   });

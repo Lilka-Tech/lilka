@@ -1,4 +1,5 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import type { FileTypeCategory, FileViewPreset } from '@/shared/helpers/file-type-classifier.helper';
 
 @Entity()
 export class UserSettingsEntity {
@@ -8,6 +9,18 @@ export class UserSettingsEntity {
   /** Authenticated Lilka account currently owning private desktop state. */
   @Column({ type: 'varchar', nullable: true })
   activeAccountId?: string | null;
+
+  /** Display name of the authenticated account, cached locally for authorship without a round-trip. */
+  @Column({ type: 'varchar', nullable: true })
+  activeAccountName?: string | null;
+
+  /** User-editable local username used as message/task authorship when signed out. No avatar/photo. */
+  @Column({ type: 'varchar', nullable: true })
+  localDisplayName?: string | null;
+
+  /** Lilka interface language selected for this local user profile. */
+  @Column({ type: 'varchar', default: 'en' })
+  interfaceLanguage!: string;
 
   @Column({ type: 'float', default: 0.7 })
   defaultTemperature!: number;
@@ -65,4 +78,16 @@ export class UserSettingsEntity {
   /** Optional Whisper language hint. Null keeps automatic language detection. */
   @Column({ type: 'varchar', nullable: true })
   transcriptionLanguage?: string | null;
+
+  /** Active file-tree view preset. Drives the type filter applied client-side (AD-009/AD-010). */
+  @Column({ type: 'varchar', default: 'finder' })
+  fileViewPreset!: FileViewPreset;
+
+  /** Explicit file-type categories the tree shows. Null lets the active preset decide. */
+  @Column({ type: 'simple-json', nullable: true })
+  fileViewTypes?: FileTypeCategory[] | null;
+
+  /** Whether the first-run view-preference onboarding prompt has already run (ONB-01). Seeds view preset only; never a role (AD-006). */
+  @Column({ type: 'boolean', default: false })
+  onboardingCompleted!: boolean;
 }

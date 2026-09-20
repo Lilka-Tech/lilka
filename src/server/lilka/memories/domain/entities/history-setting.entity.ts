@@ -10,6 +10,8 @@ export class HistorySettingEntity {
   @Column('varchar') scopeId!: string;
   @Column('varchar') deviceId!: string;
   @Column('boolean', { default: false }) chroniclesEnabled!: boolean;
+  @Column('boolean', { default: true }) trainingDataConsent!: boolean;
+  @Column('datetime', { nullable: true }) trainingDataConsentUpdatedAt!: Date | null;
   @Column('simple-json') policy!: HistoryPolicy;
   @Column('simple-json') rules!: ProjectHistoryRule[];
   @Column('integer', { default: 1 }) version!: number;

@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { Reveal } from '@/client/lilka/components/motion';
 
 export interface EmptyStateAction {
   label: string;
@@ -12,7 +13,7 @@ export interface EmptyStateAction {
 export interface EmptyStateProps {
   icon: LucideIcon | IconName;
   title: string;
-  description: string;
+  description?: string;
   tone?: 'neutral' | 'info' | 'warning' | 'error';
   density?: 'panel' | 'inline' | 'fill';
   role?: 'status' | 'note' | 'alert';
@@ -119,12 +120,12 @@ export function EmptyState({ icon, title, description, tone = 'neutral', density
   const densityStyle = densityStyles[density];
 
   return (
-    <div style={{ ...baseContainerStyle, ...densityStyle }} role={role}>
+    <Reveal as="div" style={{ ...baseContainerStyle, ...densityStyle }} role={role}>
       <div style={{ ...iconWrapperStyle, background: toneStyle.background, color: toneStyle.color, border: `1px solid ${toneStyle.border}` }}>
         {renderIcon(icon)}
       </div>
       <h3 style={titleStyle}>{title}</h3>
-      <p style={descStyle}>{description}</p>
+      {description ? <p style={descStyle}>{description}</p> : null}
       {actions && actions.length > 0 && (
         <div style={actionsRowStyle}>
           {actions.map((action) => (
@@ -141,6 +142,6 @@ export function EmptyState({ icon, title, description, tone = 'neutral', density
         </div>
       )}
       {children}
-    </div>
+    </Reveal>
   );
 }

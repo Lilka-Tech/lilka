@@ -8,11 +8,11 @@ const makeProjects = (project: unknown) =>
   }) as never;
 
 describe('HarnessLocationResolver', () => {
-  it('resolves the embedded .lilka root when no dedicated repository is set', () => {
+  it('resolves the embedded .agents root when no dedicated repository is set', () => {
     const resolver = new HarnessLocationResolver(makeProjects(null));
     const location = resolver.resolveForProject({ localFolderPath: '/workspace/app', harnessRepositoryPath: null });
     expect(location.mode).toBe('project');
-    expect(location.harnessRoot).toBe(join(resolve('/workspace/app'), '.lilka'));
+    expect(location.harnessRoot).toBe(join(resolve('/workspace/app'), '.agents'));
   });
 
   it('resolves the dedicated repository as the harness root', () => {
@@ -26,7 +26,7 @@ describe('HarnessLocationResolver', () => {
     const resolver = new HarnessLocationResolver(makeProjects(null));
     const location = resolver.resolveForProject({ localFolderPath: '/workspace/app', harnessRepositoryPath: '/shared/harness-repo' });
     expect(location.mode).toBe('dedicated');
-    expect(location.harnessRoot).not.toContain('.lilka');
+    expect(location.harnessRoot).not.toContain('.agents');
   });
 
   it('throws when neither a workspace nor a dedicated repository is configured', () => {

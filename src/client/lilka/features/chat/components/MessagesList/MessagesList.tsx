@@ -1,19 +1,38 @@
 import lilkaLogo from '@brand/logo-mark.jpeg';
-import { type CSSProperties, Fragment, type ReactNode, useMemo } from 'react';
+import { type CSSProperties, Fragment, type ReactNode, useMemo, useRef } from 'react';
 import { type AcpUserPromptAnswer, AcpUserPromptCard, type AcpUserPromptOutcome } from '@/client/lilka/components/molecules/AcpUserPromptCard/index';
 import { AgencyFlowInline } from '@/client/lilka/components/molecules/AgencyFlowInline';
 import { buildEntry } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
-import { AgentMsg, type AgentMsgPart, type AgentMsgProps, type AgentMsgToolCall } from '@/client/lilka/components/molecules/AgentMsg';
+import {
+  AgentMsg,
+  type AgentMsgPart,
+  type AgentMsgProps,
+  type AgentMsgToolCall,
+  MessageCommentContext,
+  type ResponseCommentWrapper,
+} from '@/client/lilka/components/molecules/AgentMsg';
+import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import { Reveal } from '@/client/lilka/components/motion';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
+import {
+  conversationTransitionAriaLabel,
+  conversationTransitionLabel,
+  providerFallbackAriaLabel,
+  providerFallbackLabel,
+} from '@/client/lilka/features/chat/conversation-transition-label';
 import { useAutoScroll } from '@/client/lilka/hooks/useAutoScroll';
 import type { ConversationStreamingState } from '@/client/lilka/hooks/useConversationStream';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
+import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { extractStructuredToolErrorMessage, inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import { mergeToolCallInput } from '@/client/lilka/utils/tool-payload';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
+import type { ConversationTransition } from '@/server/shared/types/conversation-transition.type';
 import type { ConversationContextCheckpoint } from '@/server/shared/types/message-generation.type';
+import { MessageSelectableSegment, MessageSelectionLayer } from './MessageSelectionLayer';
 
 export interface MessagesListProps {
   conversation: ConversationResponse;
@@ -22,39 +41,34 @@ export interface MessagesListProps {
   /** Optional ordered list of step names for agencies (used by `AgencyFlowInline`). */
   agencySteps?: string[];
   onRespondToAcpUserPrompt?: (input: { outcome: AcpUserPromptOutcome; answers?: AcpUserPromptAnswer[] }) => void | Promise<void>;
+  /** Edits a past user message: truncates everything after it and resends the edited text. */
+  onEditUserMessage?: (messageId: string, newText: string) => void | Promise<void>;
 }
 
-const fallbackBadgeStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
+const transitionStackStyle: CSSProperties = {
+  display: 'flex',
+  flexDirection: 'column',
   gap: 4,
-  padding: '2px 8px',
-  borderRadius: 6,
-  background: 'color-mix(in oklab, var(--lk-warning) 12%, transparent)',
-  border: '1px solid color-mix(in oklab, var(--lk-warning) 25%, var(--lk-border))',
-  color: 'var(--lk-fg-2)',
-  fontSize: 11,
-  fontWeight: 500,
-  fontFamily: 'var(--lk-ff)',
+  width: '100%',
 };
 
-function FallbackBadge({ from, to, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+function ProviderFallbackDivider({ from, to, providerType, reason }: { from: string; to: string; providerType: 'model' | 'acp'; reason?: string }) {
+  const resolvedFrom = from || uiText('chat.source.unavailable.f95147');
+  const resolvedTo = to || uiText('chat.destination.unavailable.ab6c48');
   return (
-    <div style={fallbackBadgeStyle} title={reason}>
-      <span style={{ opacity: 0.7 }}>⚡</span>
-      <span>
-        {from} com erro, utilizando provider fallback {to}
-      </span>
-    </div>
+    <ConversationTransitionDivider ariaLabel={providerFallbackAriaLabel()} info={reason}>
+      {providerFallbackLabel({ from: resolvedFrom, to: resolvedTo, providerType, reason })}
+    </ConversationTransitionDivider>
   );
 }
 
-const fallbackBadgesContainerStyle: CSSProperties = {
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  marginLeft: 38,
-};
+function PersistedTransitionDivider({ transition }: { transition: ConversationTransition }) {
+  return (
+    <ConversationTransitionDivider ariaLabel={conversationTransitionAriaLabel(transition)} info={transition.reason}>
+      {conversationTransitionLabel(transition)}
+    </ConversationTransitionDivider>
+  );
+}
 
 const listStyle: CSSProperties = {
   width: '100%',
@@ -93,31 +107,6 @@ const emptyMessageLogoStyle: CSSProperties = {
   opacity: 0.9,
 };
 
-const attachmentListStyle: CSSProperties = {
-  marginLeft: 38,
-  display: 'flex',
-  flexWrap: 'wrap',
-  gap: 6,
-  minWidth: 0,
-};
-
-const attachmentChipStyle: CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 4,
-  maxWidth: 'min(100%, 360px)',
-  padding: '3px 8px',
-  background: 'var(--lk-bg-2)',
-  border: '1px solid var(--lk-border)',
-  borderRadius: 999,
-  fontSize: 10.5,
-  color: 'var(--lk-fg-2)',
-  fontFamily: 'var(--lk-ff-mono)',
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-};
-
 export function messageRecordedDuration(message: ConversationResponse['messages'][number]): string | undefined {
   const start = message.generationStartedAt ?? message.firstPartAt;
   const end = message.completedAt ?? message.failedAt ?? message.cancelledAt;
@@ -128,8 +117,32 @@ export function messageRecordedDuration(message: ConversationResponse['messages'
   return typeof message.durationMs === 'number' && message.durationMs >= 0 ? `${(message.durationMs / 1000).toFixed(1)}s` : undefined;
 }
 
-export function semanticMessageContent(content: ConversationResponse['messages'][number]['content']) {
-  return content;
+export function semanticMessageContent(
+  content: ConversationResponse['messages'][number]['content'],
+  attachments: ConversationResponse['messages'][number]['attachments'] = [],
+): ConversationResponse['messages'][number]['content'] {
+  if (!attachments.length) return content;
+  const parts = typeof content === 'string' ? (content.trim() ? [{ type: 'text' as const, text: content }] : []) : [...content];
+  for (const attachment of attachments) {
+    const path = typeof attachment.path === 'string' ? attachment.path : undefined;
+    const duplicate = parts.some(
+      (part) =>
+        part.type !== 'text' &&
+        (part.attachmentId === attachment.id ||
+          (path ? part.path === path : part.name === attachment.name && (part.mimeType ?? part.mediaType) === attachment.mimeType)),
+    );
+    if (duplicate) continue;
+    parts.push({
+      type: attachment.mimeType.startsWith('image/') ? 'image' : 'file',
+      attachmentId: attachment.id,
+      name: attachment.name,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      path,
+      ...(typeof attachment.dataUrl === 'string' ? { dataUrl: attachment.dataUrl } : {}),
+    });
+  }
+  return parts;
 }
 
 /**
@@ -144,7 +157,7 @@ export function semanticMessageContent(content: ConversationResponse['messages']
  * label. Documented as a gap; a single top-of-thread strip is the defensible
  * minimum until that metadata lands.
  */
-export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt }: MessagesListProps) {
+export function MessagesList({ conversation, streaming, agencySteps, onRespondToAcpUserPrompt, onEditUserMessage }: MessagesListProps) {
   const readability = conversationReadabilityStyle(useConversationReadability().preference);
   const streamingPartsCount = streaming?.parts.length ?? 0;
   const streamingAgencyStepsCount = streaming?.agencySteps.length ?? 0;
@@ -154,9 +167,24 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   );
 
   const assistantEntry = useMemo(
-    () => buildEntry({ id: conversation.targetId ?? conversation.id, name: conversation.targetName ?? 'Assistente', role: '', kind: conversation.kind }),
+    () =>
+      buildEntry({
+        id: conversation.targetId ?? conversation.id,
+        name: conversation.targetName ?? uiText('components.assistant.4bd9b3'),
+        role: '',
+        kind: conversation.kind,
+      }),
     [conversation.id, conversation.targetId, conversation.targetName, conversation.kind],
   );
+
+  const streamingIdentity = useRef<{
+    key: string;
+    entry: typeof assistantEntry;
+  } | null>(null);
+  const streamingKey = streaming ? `${conversation.id}:${streaming.runId ?? 'active'}` : null;
+  if (!streamingKey) streamingIdentity.current = null;
+  else if (streamingIdentity.current?.key !== streamingKey) streamingIdentity.current = { key: streamingKey, entry: assistantEntry };
+  const runningAssistantEntry = streamingIdentity.current?.entry ?? assistantEntry;
 
   const assistantCount = useMemo(() => conversation.messages.filter((m) => m.role === 'assistant').length, [conversation.messages]);
 
@@ -168,10 +196,35 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
       const parts = resolveAgentMsgParts(msg);
       const toolsFromParts = parts?.filter((p): p is AgentMsgPart & { type: 'tool-call' } => p.type === 'tool-call').map((p) => p.toolCall) ?? [];
       const tools: AgentMsgToolCall[] =
-        toolsFromParts.length > 0 ? toolsFromParts : (msg.toolCalls ?? []).map((t) => ({ id: t.id, name: t.name, input: t.input, out: t.output }));
+        toolsFromParts.length > 0
+          ? toolsFromParts
+          : (msg.toolCalls ?? []).map((t) => ({
+              id: t.id,
+              name: t.name,
+              input: t.input,
+              out: t.output,
+            }));
       cache.set(i, { parts, tools });
     });
     return cache;
+  }, [conversation.messages]);
+
+  // Stable comment-wrapper per assistant message. Building the wrapper inline in the
+  // render map would create a fresh function on every render, invalidating the
+  // MessageCommentContext consumers (every ResponsePart) each streaming tick. We
+  // memoize one stable wrapper per message id, keyed by conversation id, so the
+  // Provider value is referentially stable across renders.
+  const segmentWrapperByMessageId = useMemo(() => {
+    const map = new Map<string, ResponseCommentWrapper>();
+    for (const msg of conversation.messages) {
+      if (msg.role !== 'assistant') continue;
+      map.set(msg.id, ({ source, children, segmentKey }) => (
+        <MessageSelectableSegment segmentKey={segmentKey} source={source}>
+          {children}
+        </MessageSelectableSegment>
+      ));
+    }
+    return map;
   }, [conversation.messages]);
 
   // Auto-scroll respects when the user has scrolled up (see useAutoScroll).
@@ -188,7 +241,10 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
   const contextCheckpoints = useMemo(() => {
     const merged = new Map<string, ConversationContextCheckpoint>();
     for (const checkpoint of conversation.contextCheckpoints ?? []) {
-      merged.set(checkpoint.id, { ...checkpoint, createdAt: new Date(checkpoint.createdAt).toISOString() });
+      merged.set(checkpoint.id, {
+        ...checkpoint,
+        createdAt: new Date(checkpoint.createdAt).toISOString(),
+      });
     }
     for (const checkpoint of streaming?.contextCheckpoints ?? []) merged.set(checkpoint.id, checkpoint);
     return [...merged.values()].sort((left, right) => left.version - right.version);
@@ -203,6 +259,30 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
     }
     return result;
   }, [contextCheckpoints]);
+  const transitionsByAnchor = useMemo(() => {
+    const grouped = new Map<string, ConversationTransition[]>();
+    for (const transition of conversation.transitions ?? []) {
+      const anchor = transition.afterMessageId ?? '__start__';
+      const existing = grouped.get(anchor) ?? [];
+      existing.push(transition);
+      grouped.set(anchor, existing);
+    }
+    return grouped;
+  }, [conversation.transitions]);
+
+  const renderTransitionsAfter = (anchorMessageId: string | null) => {
+    const key = anchorMessageId ?? '__start__';
+    const transitions = transitionsByAnchor.get(key) ?? [];
+    if (transitions.length === 0) return null;
+    return (
+      <div style={transitionStackStyle}>
+        {transitions.map((transition) => (
+          <PersistedTransitionDivider key={transition.id} transition={transition} />
+        ))}
+      </div>
+    );
+  };
+
   const unanchoredCheckpoints = contextCheckpoints.filter(
     (checkpoint) => !checkpoint.coveredUntilMessageId || !conversation.messages.some((message) => message.id === checkpoint.coveredUntilMessageId),
   );
@@ -223,37 +303,37 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 
   return (
     <div className="lk-conversation-reading">
-      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label="Mensagens da conversa">
+      <section ref={containerRef} style={{ ...scrollerStyle, ...readability }} aria-label={uiText('chat.conversation.messages.0c3607')}>
         <div style={{ ...listStyle, gap: 'var(--lk-chat-message-gap, 22px)' }} role="log" aria-live="polite" aria-relevant="additions text">
           {showAgencyFlow && (
             <AgencyFlowInline
-              agencyName={conversation.targetName ?? 'Agência'}
+              agencyName={conversation.targetName ?? uiText('components.agency.0a20ba')}
               agents={liveAgencySteps}
               activeIdx={streaming ? activeIdx : Math.min(assistantCount - 1, liveAgencySteps.length)}
             />
           )}
+
+          {renderTransitionsAfter(null)}
 
           {conversation.messages.map((msg, i) => {
             const checkpointEvents = checkpointsByAnchor.get(msg.id) ?? [];
             const degradedEvents = degradedBeforeMessage.get(msg.id) ?? [];
             let messageNode: ReactNode = null;
             if (msg.role === 'user') {
-              const visibleContent = semanticMessageContent(msg.content);
+              const visibleContent = semanticMessageContent(msg.content, msg.attachments);
               const hasVisibleBody = typeof visibleContent === 'string' ? visibleContent.trim().length > 0 : visibleContent.length > 0;
+              const editableText = typeof visibleContent === 'string' ? visibleContent : messageContentToText(msg.content);
               messageNode = (
                 // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                 <div key={`u-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {hasVisibleBody && <UserMsg text={visibleContent} />}
-                  {msg.attachments && msg.attachments.length > 0 && (
-                    <fieldset style={{ ...attachmentListStyle, marginBlock: 0, padding: 0, border: 0 }}>
-                      <legend style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Anexos da mensagem</legend>
-                      {msg.attachments.map((att) => (
-                        <span key={att.id} title={`${att.name} · ${att.mimeType} · ${(att.size / 1024).toFixed(1)} KB`} style={attachmentChipStyle}>
-                          <span aria-hidden="true">📎</span>
-                          <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{att.name}</span>
-                        </span>
-                      ))}
-                    </fieldset>
+                  {hasVisibleBody && (
+                    <UserMsg
+                      text={visibleContent}
+                      authorName={msg.authorName ?? null}
+                      createdAt={msg.createdAt}
+                      editableText={editableText}
+                      onEdit={onEditUserMessage ? (next) => onEditUserMessage(msg.id, next) : undefined}
+                    />
                   )}
                 </div>
               );
@@ -264,55 +344,77 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
               // overlap, while keeping partial streaming and prior history visible.
               const hideDuplicate = Boolean(streaming && i === lastAssistantIndex && shouldHideDuplicatePersistedAssistant(msg, streaming));
               if (!hideDuplicate) {
+                const origin = msg.providerMetadata?.agent as { id?: unknown; name?: unknown } | undefined;
+                const messageAgent = buildEntry({
+                  id: typeof origin?.id === 'string' ? origin.id : msg.id,
+                  name: typeof origin?.name === 'string' ? origin.name : uiText('components.assistant.4bd9b3'),
+                  role: '',
+                  kind: conversation.kind,
+                });
                 const cached = resolvedPartsCache.get(i);
                 const parts = cached?.parts;
                 const tools = cached?.tools ?? [];
                 const persistedFallbacks = msg.providerMetadata?.fallbackEvents as
-                  | Array<{ from: string; to: string; providerType: 'model' | 'acp'; reason?: string }>
+                  | Array<{
+                      from: string;
+                      to: string;
+                      providerType: 'model' | 'acp';
+                      reason?: string;
+                    }>
                   | undefined;
                 messageNode = (
                   // biome-ignore lint/suspicious/noArrayIndexKey: persisted messages are append-only, indexed rendering is stable
                   <div key={`a-${i}`} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {persistedFallbacks && persistedFallbacks.length > 0 && (
-                      <div style={fallbackBadgesContainerStyle}>
+                      <div style={transitionStackStyle}>
                         {persistedFallbacks.map((event, fi) => (
                           // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only per message
-                          <FallbackBadge key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                          <ProviderFallbackDivider key={`fb-${fi}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
                         ))}
                       </div>
                     )}
-                    <AgentMsg
-                      projectId={conversation.projectId}
-                      executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
-                      executionStatus={
-                        msg.lifecycleStatus === 'failed'
-                          ? 'error'
-                          : msg.lifecycleStatus === 'accepted'
-                            ? 'pending'
-                            : msg.lifecycleStatus === 'generating'
-                              ? 'running'
-                              : msg.lifecycleStatus === 'legacy'
-                                ? undefined
-                                : msg.lifecycleStatus
-                      }
-                      agentName={assistantEntry.name}
-                      agentColor={assistantEntry.color}
-                      agentAvatar={assistantEntry.avatar}
-                      body={msg.content}
-                      tools={tools}
-                      parts={parts}
-                      handoff={msg.handoff}
-                      usage={msg.usage as AgentMsgProps['usage']}
-                      generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
-                      duration={messageRecordedDuration(msg)}
-                      groupByAgent={conversation.kind === 'agency'}
-                      hideIdentity={conversation.kind !== 'agency'}
-                    />
+                    <MessageSelectionLayer
+                      conversationId={conversation.id}
+                      parentConversationId={conversation.parentConversationId ?? conversation.id}
+                      messageId={msg.id}
+                      disabled={Boolean(streaming && i === lastAssistantIndex)}
+                    >
+                      <MessageCommentContext.Provider value={streaming && i === lastAssistantIndex ? null : (segmentWrapperByMessageId.get(msg.id) ?? null)}>
+                        <AgentMsg
+                          executionKey={`${conversation.projectId ?? 'global'}:${conversation.id}:${msg.generationRunId ?? msg.id}`}
+                          executionStatus={
+                            msg.lifecycleStatus === 'failed'
+                              ? 'error'
+                              : msg.lifecycleStatus === 'accepted'
+                                ? 'pending'
+                                : msg.lifecycleStatus === 'generating'
+                                  ? 'running'
+                                  : msg.lifecycleStatus === 'legacy'
+                                    ? undefined
+                                    : msg.lifecycleStatus
+                          }
+                          agentName={messageAgent.name}
+                          agentColor={messageAgent.color}
+                          agentAvatar={messageAgent.avatar}
+                          body={msg.content}
+                          tools={tools}
+                          parts={parts}
+                          handoff={msg.handoff}
+                          activitySummary={typeof msg.providerMetadata?.activitySummary === 'string' ? msg.providerMetadata.activitySummary : null}
+                          usage={msg.usage as AgentMsgProps['usage']}
+                          generationMetrics={msg.providerMetadata?.lilkaGenerationMetrics}
+                          duration={messageRecordedDuration(msg)}
+                          groupByAgent={conversation.kind === 'agency'}
+                          hideIdentity={conversation.kind !== 'agency'}
+                        />
+                      </MessageCommentContext.Provider>
+                    </MessageSelectionLayer>
                   </div>
                 );
               }
             }
-            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0) return null;
+            const transitionsAfter = renderTransitionsAfter(msg.id);
+            if (!messageNode && checkpointEvents.length === 0 && degradedEvents.length === 0 && !transitionsAfter) return null;
             return (
               <Fragment key={msg.id}>
                 {degradedEvents.map((checkpoint) => (
@@ -322,6 +424,7 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
                 {checkpointEvents.map((checkpoint) => (
                   <ContextCheckpointDivider key={checkpoint.id} checkpoint={checkpoint} />
                 ))}
+                {transitionsAfter}
               </Fragment>
             );
           })}
@@ -331,29 +434,34 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
           ))}
 
           {!hasVisibleMessages && !streaming && (
-            <div style={emptyMessageStyle} role="status">
+            <Reveal as="div" style={emptyMessageStyle} role="status">
               <img src={lilkaLogo} alt="Lilka" style={emptyMessageLogoStyle} />
-            </div>
+            </Reveal>
           )}
 
           {streaming && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               {streaming.fallbackEvents.length > 0 && (
-                <div style={fallbackBadgesContainerStyle}>
+                <div style={transitionStackStyle}>
                   {streaming.fallbackEvents.map((event, index) => (
                     // biome-ignore lint/suspicious/noArrayIndexKey: fallback events are append-only during stream
-                    <FallbackBadge key={`fallback-${index}`} from={event.from} to={event.to} providerType={event.providerType} reason={event.reason} />
+                    <ProviderFallbackDivider
+                      key={`fallback-${index}`}
+                      from={event.from}
+                      to={event.to}
+                      providerType={event.providerType}
+                      reason={event.reason}
+                    />
                   ))}
                 </div>
               )}
               <AgentMsg
-                projectId={conversation.projectId}
                 executionKey={streaming.runId ? `${conversation.projectId ?? 'global'}:${conversation.id}:${streaming.runId}` : undefined}
                 executionStatus="running"
                 progress={streaming.progress}
-                agentName={assistantEntry.name}
-                agentColor={assistantEntry.color}
-                agentAvatar={assistantEntry.avatar}
+                agentName={runningAssistantEntry.name}
+                agentColor={runningAssistantEntry.color}
+                agentAvatar={runningAssistantEntry.avatar}
                 body={streaming.text}
                 tools={streaming.toolCalls}
                 parts={streaming.parts}
@@ -376,8 +484,27 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
         </div>
       </section>
       {isUserAtTop && (
-        <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>
-          {hasNewContent ? 'Novas mensagens · Ir para o fim' : 'Ir para o fim'}
+        <button
+          type="button"
+          className="lk-conversation-reading__end"
+          onClick={scrollToBottom}
+          aria-label={hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
+          title={hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14" />
+            <path d="m19 12-7 7-7-7" />
+          </svg>
         </button>
       )}
     </div>
@@ -387,25 +514,25 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
 function ContextCheckpointDivider({ checkpoint, degraded = false }: { checkpoint: ConversationContextCheckpoint; degraded?: boolean }) {
   const reduction = checkpoint.tokensBefore > 0 ? Math.max(0, checkpoint.tokensBefore - checkpoint.tokensAfter) : null;
   return (
-    <section role="status" aria-label={`Contexto resumido, versão ${checkpoint.version}`} style={checkpointStyle}>
+    <section role="status" aria-label={uiText('chat.summarized.context.version.246b2a', { value0: checkpoint.version })} style={checkpointStyle}>
       <div aria-hidden="true" style={checkpointRuleStyle} />
       <details open style={{ width: '100%' }}>
         <summary style={checkpointSummaryStyle}>
-          <span>Contexto resumido</span>
+          <span>{uiText('components.summarized.context.ce3ed2')}</span>
           <span style={checkpointMetaStyle}>
-            {checkpoint.sourceMessageCount} mensagem(ns)
-            {reduction !== null ? ` · ~${reduction.toLocaleString('pt-BR')} tokens liberados` : ''}
+            {checkpoint.sourceMessageCount} {uiText('components.messages.725711')}
+            {reduction !== null ? uiText('chat.tokens.freed.2eaadb', { value0: reduction.toLocaleString(UI_LOCALE) }) : ''}
           </span>
         </summary>
         <div style={checkpointBodyStyle}>
           <pre style={checkpointTextStyle}>{checkpoint.summary}</pre>
-          {checkpoint.fallbackUsed && <p style={checkpointWarningStyle}>O resumo automático falhou; este é o fallback que foi usado.</p>}
-          {checkpoint.continuity === 'not_retransmitted' && (
-            <p style={checkpointWarningStyle}>
-              As mensagens anteriores não foram reenviadas pela Lilka. A sessão ACP permaneceu ativa e ainda pode conservá-las internamente.
-            </p>
+          {checkpoint.fallbackUsed && (
+            <p style={checkpointWarningStyle}>{uiText('chat.automatic.summarization.failed.this.is.the.fallback.that.was.84cc13')}</p>
           )}
-          {degraded && <p style={checkpointWarningStyle}>A mensagem de referência não está disponível; a posição deste evento é aproximada.</p>}
+          {checkpoint.continuity === 'not_retransmitted' && (
+            <p style={checkpointWarningStyle}>{uiText('chat.lilka.did.not.resend.the.previous.messages.the.acp.7b1ba0')}</p>
+          )}
+          {degraded && <p style={checkpointWarningStyle}>{uiText('chat.the.reference.message.is.unavailable.this.event.s.position.9832de')}</p>}
         </div>
       </details>
     </section>
@@ -419,9 +546,23 @@ const checkpointStyle: CSSProperties = {
   fontSize: 12,
 };
 
-const checkpointRuleStyle: CSSProperties = { height: 1, background: 'var(--lk-border)', marginBottom: 8 };
-const checkpointSummaryStyle: CSSProperties = { cursor: 'pointer', display: 'flex', justifyContent: 'space-between', gap: 12, fontWeight: 650 };
-const checkpointMetaStyle: CSSProperties = { fontWeight: 400, color: 'var(--lk-fg-3)', textAlign: 'right' };
+const checkpointRuleStyle: CSSProperties = {
+  height: 1,
+  background: 'var(--lk-border)',
+  marginBottom: 8,
+};
+const checkpointSummaryStyle: CSSProperties = {
+  cursor: 'pointer',
+  display: 'flex',
+  justifyContent: 'space-between',
+  gap: 12,
+  fontWeight: 650,
+};
+const checkpointMetaStyle: CSSProperties = {
+  fontWeight: 400,
+  color: 'var(--lk-fg-3)',
+  textAlign: 'right',
+};
 const checkpointBodyStyle: CSSProperties = {
   marginTop: 8,
   padding: '10px 12px',
@@ -436,7 +577,11 @@ const checkpointTextStyle: CSSProperties = {
   lineHeight: 1.5,
   color: 'var(--lk-fg)',
 };
-const checkpointWarningStyle: CSSProperties = { margin: '8px 0 0', color: 'var(--lk-warning)', lineHeight: 1.4 };
+const checkpointWarningStyle: CSSProperties = {
+  margin: '8px 0 0',
+  color: 'var(--lk-warning)',
+  lineHeight: 1.4,
+};
 
 export function shouldHideDuplicatePersistedAssistant(msg: ConversationResponse['messages'][number], streaming: ConversationStreamingState): boolean {
   if (messageContentToText(msg.content) !== streaming.text) return false;
@@ -478,7 +623,18 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
     const part = raw as Record<string, unknown>;
     const type = typeof part.type === 'string' ? part.type : '';
 
-    if (type === 'text-delta') {
+    if (type === 'cognitive-operation') {
+      const activity = parseCognitiveOperationActivity(part);
+      if (!activity || activityPartById.has(activity.id)) continue;
+      const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+      activityPartById.set(activity.id, next);
+      parts.push(next);
+      currentText = null;
+      currentReasoning = null;
+      continue;
+    }
+
+    if (type === 'text-delta' || type === 'text') {
       const text = typeof part.text === 'string' ? part.text : '';
       if (!text) continue;
       if (!currentText && text.trim().length === 0) continue;
@@ -523,7 +679,10 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       const existing = activityPartById.get(id);
       if (existing) existing.activity = activity;
       else {
-        const next: AgentMsgPart & { type: 'activity' } = { type: 'activity', activity };
+        const next: AgentMsgPart & { type: 'activity' } = {
+          type: 'activity',
+          activity,
+        };
         activityPartById.set(id, next);
         parts.push(next);
       }
@@ -595,11 +754,13 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       const observedAt = typeof part.occurredAt === 'string' && Number.isFinite(Date.parse(part.occurredAt)) ? part.occurredAt : undefined;
       if (type === 'tool-call') toolCall.startedAt ??= observedAt;
       else toolCall.completedAt = observedAt;
-      if (bufferedInput) {
+      if (part.inputReplaced === true && id) toolInputBuffer.delete(id);
+      if (bufferedInput && part.inputReplaced !== true) {
         toolCall.input = mergeToolCallInput(toolCall.input, bufferedInput);
       }
       if (part.input !== undefined || part.args !== undefined || part.rawInput !== undefined) {
-        toolCall.input = mergeToolCallInput(toolCall.input, part.input ?? part.args ?? part.rawInput ?? '');
+        const input = part.input ?? part.args ?? part.rawInput ?? '';
+        toolCall.input = part.inputReplaced === true ? stringifyPayload(input) : mergeToolCallInput(toolCall.input, input);
       }
       if (typeof part.acpKind === 'string') toolCall.acpKind = part.acpKind;
       if (type === 'tool-result' || type === 'tool-output-available') {
@@ -607,7 +768,7 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
         toolCall.status = inferToolOutputStatus(toolCall.out) ?? 'done';
       }
       if (type === 'tool-error' || type === 'tool-output-error' || type === 'tool-output-denied') {
-        const fallback = type === 'tool-output-denied' ? 'A saída da ferramenta foi negada.' : 'A execução da ferramenta falhou.';
+        const fallback = type === 'tool-output-denied' ? uiText('chat.tool.output.was.denied.fdae10') : uiText('chat.tool.execution.failed.b01d67');
         const message = errorTextValue(part.error) ?? errorTextValue(part.errorText) ?? errorTextValue(part.output) ?? fallback;
         toolCall.out = stringifyPayload({ error: message });
         toolCall.status = type === 'tool-output-denied' ? 'denied' : 'error';
@@ -617,7 +778,10 @@ function hydrateAgentMsgPartsFromStreamParts(streamParts: NonNullable<Conversati
       if (existing) {
         existing.toolCall = toolCall;
       } else {
-        const next: AgentMsgPart & { type: 'tool-call' } = { type: 'tool-call', toolCall };
+        const next: AgentMsgPart & { type: 'tool-call' } = {
+          type: 'tool-call',
+          toolCall,
+        };
         toolPartByKey.set(key, next);
         parts.push(next);
       }
@@ -642,12 +806,28 @@ function toAgentMsgPart(part: NonNullable<ConversationResponse['messages'][numbe
       agentName: part.agentName,
       stepName: part.stepName,
     };
-    return { type: 'tool-call', toolCall, agentName: part.agentName, stepName: part.stepName };
+    return {
+      type: 'tool-call',
+      toolCall,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
   }
   if (part.type === 'reasoning') {
-    return { type: 'reasoning', text: part.text, isActive: part.isActive, agentName: part.agentName, stepName: part.stepName };
+    return {
+      type: 'reasoning',
+      text: part.text,
+      isActive: part.isActive,
+      agentName: part.agentName,
+      stepName: part.stepName,
+    };
   }
-  return { type: 'text', text: part.text, agentName: part.agentName, stepName: part.stepName };
+  return {
+    type: 'text',
+    text: part.text,
+    agentName: part.agentName,
+    stepName: part.stepName,
+  };
 }
 
 function textValue(value: unknown): string | undefined {

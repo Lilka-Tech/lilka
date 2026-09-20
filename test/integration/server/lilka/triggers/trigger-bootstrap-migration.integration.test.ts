@@ -9,6 +9,7 @@ import { AssignOrphansToDefaultProjectSeed } from '@/server/lilka/projects/outbo
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
 describe('trigger ownership bootstrap migration (SQLite)', () => {
   let dataSource: DataSource;
@@ -19,7 +20,7 @@ describe('trigger ownership bootstrap migration (SQLite)', () => {
     dataSource = await new DataSource({
       type: 'sqlite',
       database: ':memory:',
-      entities: [path.join(process.cwd(), 'src/**/*.entity{.ts,.js}')],
+      entities: [LILKA_SQLITE_ENTITIES],
       synchronize: true,
     }).initialize();
     project = await dataSource

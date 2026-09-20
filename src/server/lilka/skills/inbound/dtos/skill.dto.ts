@@ -34,10 +34,23 @@ export const SkillResponseSchema = z.object({
   name: z.string(),
   description: z.string(),
   files: SkillFileResponseSchema.array().optional(),
+  installationOrigin: z.enum(['system', 'downloaded', 'local']).default('local'),
   groupId: z.string().nullable().optional(),
   group: SkillGroupRefSchema,
   originCapabilityId: z.uuid().nullable().optional(),
   originProjectId: z.uuid().nullable().optional(),
+  projectId: z.uuid().nullable(),
+  scope: z.enum(['global', 'project']),
+  editable: z.boolean(),
+  sourceType: z.enum(['system', 'marketplace', 'plugin', 'local']),
+  clonedFrom: z
+    .object({
+      skillId: z.uuid(),
+      version: z.string().nullable(),
+      clonedAt: z.string().datetime(),
+    })
+    .nullable(),
+  fileCount: z.number().int().nonnegative(),
 });
 
 export const SkillListResponseSchema = SkillResponseSchema.array();
@@ -53,7 +66,25 @@ export const InstallSkillResponseSchema = z.object({ success: z.boolean() });
 export const DeleteSkillResponseSchema = z.object({
   success: z.boolean(),
   affected: z.number().int().nonnegative(),
+  detachedBindings: z.number().int().nonnegative().default(0),
 });
+export const SkillUsageResponseSchema = z.discriminatedUnion('consumerType', [
+  z.object({
+    consumerType: z.literal('agent'),
+    consumerId: z.uuid(),
+    consumerName: z.string(),
+    projectId: z.uuid().nullable(),
+    agentId: z.uuid(),
+    agentName: z.string(),
+  }),
+  z.object({
+    consumerType: z.literal('agency'),
+    consumerId: z.uuid(),
+    consumerName: z.string(),
+    projectId: z.uuid().nullable(),
+    viaAgentIds: z.array(z.uuid()),
+  }),
+]);
 export const DeleteSkillFileResponseSchema = z.object({ success: z.boolean() });
 export const SearchSkillCatalogOutput = SearchSkillCatalogOutputSchema;
 export const ReadSkillCatalogOutput = ReadSkillCatalogOutputSchema;
@@ -100,6 +131,24 @@ export function toSkillResponse(entity: SkillEntity | SkillWithFiles): SkillResp
     name: entity.name,
     description: entity.description,
     files: files ? files.map((file) => toSkillFileResponse(file)) : undefined,
+    installationOrigin: entity.installationOrigin ?? 'local',
+    originProjectId: entity.originProjectId ?? null,
+    originCapabilityId: entity.originCapabilityId ?? null,
+    projectId: entity.originProjectId ?? null,
+    scope: entity.originProjectId ? 'project' : 'global',
+    editable: Boolean(entity.originProjectId) && !entity.originCapabilityId,
+    sourceType: entity.originCapabilityId
+      ? 'plugin'
+      : entity.installationOrigin === 'downloaded'
+        ? 'marketplace'
+        : entity.installationOrigin === 'system'
+          ? 'system'
+          : 'local',
+    clonedFrom:
+      entity.clonedFromSkillId && entity.clonedAt
+        ? { skillId: entity.clonedFromSkillId, version: entity.clonedFromVersion ?? null, clonedAt: entity.clonedAt.toISOString() }
+        : null,
+    fileCount: files?.length ?? 0,
     groupId: entity.groupId ?? null,
     group: entity.group
       ? {

@@ -1,3 +1,10 @@
+import type { CloudRuntimeSnapshot } from '@/server/shared/cloud/cloud-runtime-snapshot.types';
+
+export type {
+  CloudRuntimeSnapshot,
+  CloudRuntimeStep,
+} from '@/server/shared/cloud/cloud-runtime-snapshot.types';
+
 export interface CloudModelAdapter {
   generate(input: {
     system: string;
@@ -6,25 +13,11 @@ export interface CloudModelAdapter {
     signal?: AbortSignal;
   }): Promise<{ text: string; usage?: Record<string, number> }>;
 }
+
 export interface CloudToolAdapter {
   call(name: string, input: unknown): Promise<unknown>;
 }
-export interface CloudRuntimeStep {
-  id: string;
-  prompt: string;
-  modelRequirement?: string;
-  tool?: { name: string; input: unknown };
-  qualityGate?: { includes: string };
-  maxAttempts?: number;
-  allowedNextStepIds?: string[];
-  stepKind?: 'normal' | 'quality_gate' | 'final' | 'fail';
-}
-export interface CloudRuntimeSnapshot {
-  kind: 'agent' | 'agency';
-  systemPrompt: string;
-  entryStepId?: string;
-  steps: CloudRuntimeStep[];
-}
+
 export type CloudRuntimeEventSink = (type: string, payload: Record<string, unknown>) => Promise<void>;
 
 export class CloudLilkaRuntime {
@@ -67,7 +60,12 @@ export class CloudLilkaRuntime {
           signal,
         });
         output = result.text;
-        trace.push({ stepId: step.id, attempt, usage: result.usage ?? {}, qualityPassed: !step.qualityGate || output.includes(step.qualityGate.includes) });
+        trace.push({
+          stepId: step.id,
+          attempt,
+          usage: result.usage ?? {},
+          qualityPassed: !step.qualityGate || output.includes(step.qualityGate.includes),
+        });
         await emit('step.attempt.completed', {
           stepId: step.id,
           attempt,

@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial, Not, Repository } from 'typeorm';
 import { KnowledgeSourceStatus } from '@/server/shared/enums/knowledge-labs/knowledge-source-status.enum';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { KnowledgeSourceEntity } from '../../domain/entities/knowledge-source.entity';
 import { KnowledgeSourceRepository } from '../../domain/repositories/knowledge-source.repository';
@@ -26,7 +27,7 @@ export class KnowledgeSourceRepositoryAdapter implements KnowledgeSourceReposito
   }
 
   async create(data: DeepPartial<KnowledgeSourceEntity>): Promise<KnowledgeSourceEntity> {
-    const result = await this.repository.save(data);
+    const result = await runSerializedRepositoryWrite(this.repository, () => this.repository.save(data));
     return this.findById(result.id as UUID);
   }
 
@@ -34,13 +35,13 @@ export class KnowledgeSourceRepositoryAdapter implements KnowledgeSourceReposito
     await this.findById(id);
     // A late ingestion stage must never reactivate a source removed by the user.
     const criteria = data.status && data.status !== KnowledgeSourceStatus.DISABLED ? { id, status: Not(KnowledgeSourceStatus.DISABLED) } : { id };
-    await this.repository.update(criteria, data as unknown as Record<string, unknown>);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(criteria, data as unknown as Record<string, unknown>));
     return this.findById(id);
   }
 
   async delete(id: UUID): Promise<KnowledgeSourceEntity> {
     const source = await this.findById(id);
-    await this.repository.delete(id);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id));
     return source;
   }
 

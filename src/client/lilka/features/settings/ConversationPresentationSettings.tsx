@@ -1,35 +1,43 @@
+import { Reveal } from '@/client/lilka/components/motion';
 import { useConversationPresentation } from '@/client/lilka/contexts/ConversationPresentationContext';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export function ConversationPresentationSettings() {
   const presentation = useConversationPresentation();
+  const reduced = useReducedMotion();
   if (!presentation) return null;
+  const animate = !reduced;
   return (
-    <section aria-label="Apresentação da conversa" style={{ display: 'grid', gap: 10, padding: 16, border: '1px solid var(--lk-border)', borderRadius: 8 }}>
-      <h2 style={{ fontSize: 15, margin: 0 }}>Apresentação da conversa</h2>
-      <label style={{ display: 'grid', gap: 6, maxWidth: 360 }}>
-        Detalhes da atividade
-        <select
-          className="lk-select"
-          value={presentation.mode}
-          onChange={(event) => presentation.setMode(event.target.value === 'detailed' ? 'detailed' : 'summary')}
-        >
-          <option value="summary">Resumido</option>
-          <option value="detailed">Detalhado</option>
-        </select>
-      </label>
-      <label className="lk-checkbox-label" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+    <Reveal
+      as="section"
+      aria-label={uiText('settings.conversation.presentation.6ef7d6')}
+      style={{
+        display: 'grid',
+        gap: 10,
+        padding: 16,
+        border: '1px solid var(--lk-border)',
+        borderRadius: 8,
+      }}
+    >
+      <h2 style={{ fontSize: 15, margin: 0 }}>{uiText('settings.conversation.presentation.6ef7d6')}</h2>
+      <label
+        className="lk-checkbox-label"
+        data-motion={animate ? 'control' : 'static'}
+        style={{ display: 'flex', gap: 8, alignItems: 'center', transition: animate ? 'color 0.12s var(--ease-out)' : 'none' }}
+      >
         <input
           className="lk-checkbox"
           type="checkbox"
           checked={presentation.showMetrics}
           onChange={(event) => presentation.setShowMetrics(event.target.checked)}
         />
-        Mostrar métricas de geração
+
+        {uiText('settings.show.generation.metrics.48dcad')}
       </label>
-      <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-2)' }}>
-        Preferência deste perfil neste dispositivo. Altera somente a apresentação; histórico, agente e execução permanecem os mesmos. Falhas e ações necessárias
-        continuam visíveis.
+      <p id="conversation-presentation-help" style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-2)' }}>
+        {uiText('settings.reasoning.and.tools.are.grouped.in.a.collapsible.activity.dropdown.7f1a2b')}
       </p>
-    </section>
+    </Reveal>
   );
 }

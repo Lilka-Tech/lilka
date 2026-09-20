@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -15,7 +15,7 @@ import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
  * atomic reclaim. That prevents a new process from double-running fresh work.
  */
 @Injectable()
-export class TaskBootstrapService implements OnApplicationBootstrap {
+export class TaskBootstrapService  {
   constructor(
     @InjectPinoLogger(TaskBootstrapService.name)
     private readonly logger: PinoLogger,
@@ -24,7 +24,7 @@ export class TaskBootstrapService implements OnApplicationBootstrap {
     @Optional() private readonly settings?: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     this.logger.info(`rescuing orphaned tasks`);
 
     const pending = await this.repo.findByStatus(TaskStatus.PENDING);

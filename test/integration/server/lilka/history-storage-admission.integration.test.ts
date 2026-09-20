@@ -88,7 +88,7 @@ for (const segmented of [false, true])
         entities: [HistorySettingEntity, HistorySourceEntity],
       }).initialize();
       try {
-        await new HistorySourceSchemaMigrationSeed(db).onApplicationBootstrap();
+        await new HistorySourceSchemaMigrationSeed(db).runPostListenBootstrap();
         await mkdir(join(directory, 'runtime/native'), { recursive: true });
         await copyFile(process.env.LILKA_CHECKPOINT_NATIVE_BINARY!, join(directory, 'runtime/native/harness-fs.node'));
         host.resourcesPath = directory;

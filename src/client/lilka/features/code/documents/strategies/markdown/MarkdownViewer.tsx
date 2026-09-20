@@ -1,8 +1,10 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { buildMarkdownComponents } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
+import { t as uiText } from '@/client/lilka/i18n';
 import { PlainTextMonacoEditor } from '../../components/PlainTextMonacoEditor';
 import type { DocumentViewerProps } from '../../types';
 
@@ -77,7 +79,7 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
       await ctx.save(draftContent);
       setPreviewContent(draftContent);
     } catch {
-      window.alert('Não foi possível salvar o arquivo.');
+      window.alert(uiText('code.could.not.save.the.file.96021d'));
     }
   }, [ctx, draftContent]);
 
@@ -100,31 +102,33 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do documento">
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
         <div style={modeToggleStyle}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
+            variant="ghost"
+            iconOnly
             style={modeButtonStyle(mode === 'read')}
             onClick={enterRead}
             aria-pressed={mode === 'read'}
-            aria-label="Ler"
-            title="Ler"
+            aria-label={uiText('components.read.a8af6d')}
+            title={uiText('components.read.a8af6d')}
           >
             <Icon name="Eye" size="sm" />
-          </button>
+          </Button>
           {ctx.editable && (
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost"
+              variant="ghost"
+              iconOnly
               style={modeButtonStyle(mode === 'edit')}
               onClick={() => setMode('edit')}
               aria-pressed={mode === 'edit'}
-              aria-label="Editar"
-              title="Editar"
+              aria-label={uiText('chat.edit.2b5f23')}
+              title={uiText('chat.edit.2b5f23')}
             >
               <Icon name="Pencil" size="sm" />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -137,7 +141,7 @@ export function MarkdownViewer({ ctx }: DocumentViewerProps) {
                 {previewContent}
               </ReactMarkdown>
             ) : (
-              <span style={{ color: 'var(--lk-fg-3)' }}>Documento vazio. Clique em Editar para começar.</span>
+              <span style={{ color: 'var(--lk-fg-3)' }}>{uiText('code.empty.document.click.edit.to.get.started.d98ac5')}</span>
             )}
           </div>
         ) : (

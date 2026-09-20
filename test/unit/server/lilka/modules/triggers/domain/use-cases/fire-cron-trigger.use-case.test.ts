@@ -3,6 +3,7 @@ import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-c
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { behaviorHookCronSubscriberId } from '@/shared/helpers/cron-schedule.helper';
 
 const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
@@ -11,8 +12,9 @@ function buildUseCase(
     trigger?: Record<string, unknown> | null;
     conversation?: Record<string, unknown> | null;
     resumeResult?: [Record<string, unknown> | null, Error | null];
-    agencyName?: string;
+    behaviorKey?: string;
     behaviorEnabled?: boolean;
+    behaviorHookCron?: { handleTick: (event: { subscriberId: string; cronExpression: string }) => Promise<void> };
   } = {},
 ) {
   const changeTriggerStatus = mock(async () => {});
@@ -56,14 +58,31 @@ function buildUseCase(
     } as any,
     { assertRunnable: async () => {} } as any,
     undefined,
-    { findOne: async () => (overrides.agencyName ? { name: overrides.agencyName } : null) } as any,
+    { findOne: async () => (overrides.behaviorKey ? { behaviorKey: overrides.behaviorKey } : null) } as any,
     { resolve: async () => ({ enabled: overrides.behaviorEnabled ?? true }) } as any,
+    overrides.behaviorHookCron as any,
   );
 
   return { useCase, createAgencyTask, executeSafely, conversationResume, changeTriggerStatus };
 }
 
 describe('FireCronTriggerUseCase', () => {
+  it('delegates behavior hook cron ticks to BehaviorHookCronService', async () => {
+    const handleTick = mock(async () => {});
+    const { useCase, createAgencyTask } = buildUseCase({ behaviorHookCron: { handleTick } });
+
+    await useCase.handle({
+      subscriberId: behaviorHookCronSubscriberId('hook-1'),
+      cronExpression: '0 9 * * *',
+    });
+
+    expect(handleTick).toHaveBeenCalledWith({
+      subscriberId: behaviorHookCronSubscriberId('hook-1'),
+      cronExpression: '0 9 * * *',
+    });
+    expect(createAgencyTask).not.toHaveBeenCalled();
+  });
+
   it('creates and executes a task for an active cron trigger', async () => {
     const { useCase, createAgencyTask, executeSafely } = buildUseCase();
 
@@ -95,7 +114,7 @@ describe('FireCronTriggerUseCase', () => {
   });
 
   it('does not run a disabled Memory Extraction behavior', async () => {
-    const { useCase, createAgencyTask } = buildUseCase({ agencyName: 'Memory Extraction', behaviorEnabled: false });
+    const { useCase, createAgencyTask } = buildUseCase({ behaviorKey: 'memory-extraction', behaviorEnabled: false });
     await useCase.handle({ subscriberId: 'trigger-1', cronExpression: '0 9 * * *' });
     expect(createAgencyTask).not.toHaveBeenCalled();
   });

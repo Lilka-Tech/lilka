@@ -269,6 +269,15 @@ export class CursorOverlay {
  * Exported for testing. `accentColor` is the default color for the `'default'`
  * cursor; per-message `color` overrides it for other cursors.
  */
+/**
+ * Serializes a value to JSON safe for embedding inside an inline <script> tag: escapes `<`
+ * (and `/` after it) so a payload containing `</script>` cannot break out of the script
+ * context. See the HTML spec's restrictions on script content.
+ */
+function jsonForScript(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
 export function buildOverlayHtml(accentColor: string): string {
   const html = `<!doctype html><html><head><meta charset="utf-8"><style>
     html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent;cursor:none}
@@ -281,7 +290,7 @@ export function buildOverlayHtml(accentColor: string): string {
   </style></head><body>
     <div id="cursors"></div>
     <script>
-      const DEFAULT_ACCENT = ${JSON.stringify(accentColor)};
+      const DEFAULT_ACCENT = ${jsonForScript(accentColor)};
       const root = document.getElementById('cursors');
       // Each cursor: { el, x, y }. Keyed by cursorId so parallel agents are isolated.
       const cursors = new Map();

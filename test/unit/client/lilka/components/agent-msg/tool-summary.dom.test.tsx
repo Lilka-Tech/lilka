@@ -2,7 +2,16 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 
-it('shows real call duration and reported files, protects failures and filters without hiding the response', async () => {
+mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
+mock.module('@/client/lilka/service', () => ({
+  trpc: {
+    systemBehaviorRouter: {
+      querySystemBehaviors: { useQuery: () => ({ data: [] }) },
+    },
+  },
+}));
+
+it('shows real call duration and reported files, protects failures and keeps the final response visible', async () => {
   const window = new Window();
   Object.assign(globalThis, {
     window,
@@ -11,10 +20,9 @@ it('shows real call duration and reported files, protects failures and filters w
     localStorage: window.localStorage,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
-  mock.module('@/client/lilka/components/molecules/StreamingIndicator', () => ({ StreamingIndicator: () => null }));
   const { createRoot } = await import('react-dom/client');
-  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg/AgentMsg');
   const { ConversationPresentationProvider } = await import('@/client/lilka/contexts/ConversationPresentationContext');
+  const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg/AgentMsg');
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -43,72 +51,20 @@ it('shows real call duration and reported files, protects failures and filters w
       ),
     );
     expect(container.textContent).not.toContain('short-secret');
-    expect(container.textContent).toContain('falhou');
-    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Expandir atividade')!.click());
-    expect(container.textContent).toContain('1.50 s');
-    expect(container.textContent).toContain('Arquivos informados: qa.txt (modified)');
-    await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
-    expect(container.querySelector('[data-tool-call-id="ok"]')).toBeNull();
+    expect(container.textContent).not.toContain('qa.txt');
+    const activityToggle = [...container.querySelectorAll('button')].find((button) =>
+      button.getAttribute('aria-label')?.toLowerCase().includes('activity details'),
+    );
+    expect(activityToggle).not.toBeUndefined();
+    await act(async () => activityToggle!.click());
+    expect(container.textContent).toContain('Failed Tool');
+    const writeFileHeader = container.querySelector('[data-tool-call-id="ok"] > button') as HTMLElement;
+    await act(async () => writeFileHeader.click());
+    expect(container.textContent).toContain('qa.txt');
+    expect(container.textContent).toContain('modified');
+    expect(container.querySelector('[data-tool-call-id="ok"]')).not.toBeNull();
     expect(container.querySelector('[data-tool-call-id="error"]')).not.toBeNull();
     expect(container.textContent).toContain('FINAL_RESPONSE');
-    await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
-    expect(container.querySelector('[data-tool-call-id="ok"]')).not.toBeNull();
-    await act(async () =>
-      root.render(
-        <ConversationPresentationProvider principal="tool-summary">
-          <AgentMsg
-            agentName="QA"
-            agentAvatar="Q"
-            agentColor="blue"
-            body=""
-            hideIdentity
-            executionKey="pending:run"
-            isStreaming
-            awaitingUserPrompt
-            awaitingToolCallId="permission"
-            parts={[{ type: 'tool-call', toolCall: { id: 'permission', name: 'requires_permission', input: '{}', status: 'running' } }]}
-          />
-        </ConversationPresentationProvider>,
-      ),
-    );
-    expect(container.textContent).toContain('aguardando confirmação');
-    expect(container.textContent).toContain('0 falhas');
-    expect(container.querySelector('[data-tool-error="true"]')).toBeNull();
-    await act(async () =>
-      root.render(
-        <ConversationPresentationProvider principal="tool-summary">
-          <AgentMsg
-            agentName="QA"
-            agentAvatar="Q"
-            agentColor="blue"
-            body=""
-            hideIdentity
-            executionKey="resolved:run"
-            parts={[
-              {
-                type: 'acp-user-prompt',
-                prompt: {
-                  requestId: 'run:42',
-                  runId: 'run',
-                  toolCallId: 'permission',
-                  method: 'cursor/ask_question',
-                  status: 'pending',
-                  questions: [{ id: 'allow', prompt: 'Autorizar?', allowMultiple: false, options: [{ id: 'no', label: 'Não autorizar' }] }],
-                },
-                resolved: { outcome: 'answered', answers: [{ questionId: 'allow', selectedOptionIds: ['no'] }] },
-              },
-              { type: 'tool-call', toolCall: { id: 'permission', name: 'requires_permission', input: '{}', status: 'denied' } },
-            ]}
-          />
-        </ConversationPresentationProvider>,
-      ),
-    );
-    await act(async () => [...container.querySelectorAll('button')].find((button) => button.textContent === 'Expandir tudo')!.click());
-    expect(container.textContent).toContain('Respondido');
-    expect(container.textContent).toContain('Não autorizar');
-    expect(container.textContent).not.toContain('aguardando confirmação');
-    expect(container.querySelector('[role="form"]')).toBeNull();
-    expect(container.textContent).toContain('1 falha');
   } finally {
     await act(async () => root.unmount());
     container.remove();

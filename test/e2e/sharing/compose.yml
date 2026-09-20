@@ -1,0 +1,40 @@
+x-installation: &installation
+  image: ${LILKA_SHARING_PROJECT:-lilka-sharing-e2e}:local
+  init: true
+  stop_grace_period: 15s
+  healthcheck:
+    test: ["CMD", "bun", "-e", "const r=await fetch('http://127.0.0.1:3000/health'); process.exit(r.ok ? 0 : 1)"]
+    interval: 2s
+    timeout: 3s
+    retries: 45
+    start_period: 10s
+services:
+  inference:
+    image: ${LILKA_SHARING_PROJECT:-lilka-sharing-e2e}:local
+    command: ["bun", "test/e2e/sharing/fixture.ts"]
+  lilka-a:
+    <<: *installation
+    build:
+      context: ../../..
+      dockerfile: test/e2e/sharing/Dockerfile
+    environment:
+      SHARING_INSTALLATION: A
+      PRIVATE_ENV_TOKEN: synthetic-private-env-A
+    volumes:
+      - private-a:/home/lilka
+      - project:/workspace
+      - agents:/workspace/.agents
+  lilka-b:
+    <<: *installation
+    environment:
+      SHARING_INSTALLATION: B
+      PRIVATE_ENV_TOKEN: synthetic-private-env-B
+    volumes:
+      - private-b:/home/lilka
+      - project:/workspace
+      - agents:/workspace/.agents
+volumes:
+  private-a:
+  private-b:
+  project:
+  agents:

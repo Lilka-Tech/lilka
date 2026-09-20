@@ -1,8 +1,9 @@
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Input, Mutation, Options, type ProcedureOptions, Query, Router, Subscription } from 'nestjs-trpc';
 import { throwDomainError } from '@/server/shared/trpc/domain-error';
 import { McpConnectionContract } from '../../domain/contracts/mcp-connection.contract';
 import type { McpEntity } from '../../domain/entities/mcp.entity';
+import { McpLiveEventService } from '../../domain/services/mcp-live-event.service';
 import { ConnectMcpUseCase } from '../../domain/use-cases/connect-mcp.use-case';
 import { CreateMcpUseCase } from '../../domain/use-cases/create-mcp.use-case';
 import { DeleteMcpUseCase } from '../../domain/use-cases/delete-mcp.use-case';
@@ -35,6 +36,7 @@ export class McpRouter {
     private readonly connectMcpUseCase: ConnectMcpUseCase,
     private readonly disconnectMcpUseCase: DisconnectMcpUseCase,
     private readonly connection: McpConnectionContract,
+    private readonly liveEvents: McpLiveEventService,
   ) {}
 
   private withConnectionStatus(mcp: McpEntity) {
@@ -67,7 +69,9 @@ export class McpRouter {
   async createMcp(@Input() data: CreateMcpInput): Promise<McpEntity> {
     this.logger.info(`Creating MCP with name ${data.name}`);
 
-    return this.withConnectionStatus(await this.createMcpUseCase.execute(data).catch(throwDomainError));
+    const created = this.withConnectionStatus(await this.createMcpUseCase.execute(data).catch(throwDomainError));
+    this.liveEvents.publishChanged();
+    return created;
   }
 
   @Mutation({
@@ -79,7 +83,9 @@ export class McpRouter {
 
     const { id, ...payload } = data;
 
-    return this.withConnectionStatus(await this.updateMcpUseCase.execute(id, payload).catch(throwDomainError));
+    const updated = this.withConnectionStatus(await this.updateMcpUseCase.execute(id, payload).catch(throwDomainError));
+    this.liveEvents.publishChanged();
+    return updated;
   }
 
   @Mutation({
@@ -89,7 +95,9 @@ export class McpRouter {
   async deleteMcp(@Input() data: DeleteMcpInput): Promise<McpEntity> {
     this.logger.info(`Deleting MCP with id ${data.id}`);
 
-    return this.withConnectionStatus(await this.deleteMcpUseCase.execute(data.id));
+    const deleted = this.withConnectionStatus(await this.deleteMcpUseCase.execute(data.id));
+    this.liveEvents.publishChanged();
+    return deleted;
   }
 
   @Mutation({
@@ -99,7 +107,9 @@ export class McpRouter {
   async connectMcp(@Input() data: ConnectMcpInput): Promise<McpEntity> {
     this.logger.info(`Connecting MCP with id ${data.id}`);
 
-    return this.withConnectionStatus(await this.connectMcpUseCase.execute(data.id));
+    const connected = this.withConnectionStatus(await this.connectMcpUseCase.execute(data.id));
+    this.liveEvents.publishChanged();
+    return connected;
   }
 
   @Mutation({
@@ -109,6 +119,30 @@ export class McpRouter {
   async disconnectMcp(@Input() data: DisconnectMcpInput): Promise<McpEntity> {
     this.logger.info(`Disconnecting MCP with id ${data.id}`);
 
-    return this.withConnectionStatus(await this.disconnectMcpUseCase.execute(data.id));
+    const disconnected = this.withConnectionStatus(await this.disconnectMcpUseCase.execute(data.id));
+    this.liveEvents.publishChanged();
+    return disconnected;
+  }
+
+  @Subscription({
+    output: McpListResponseSchema,
+  })
+  async *subscribeMcps(@Options() options: ProcedureOptions) {
+    this.logger.info('Subscribing to MCP inventory changes');
+
+    // Attach the change listener BEFORE taking the snapshot so any publishChanged()
+    // fired while the snapshot query is in-flight is captured (and coalesced into the
+    // next re-emit) instead of being lost in the snapshot-vs-subscribe gap.
+    const changes = this.liveEvents.subscribe(options.signal);
+
+    // Emit the full list once as a snapshot, then re-emit on every change signal.
+    yield await this.snapshot();
+    for await (const _ of changes) {
+      yield await this.snapshot();
+    }
+  }
+
+  private async snapshot(): Promise<McpEntity[]> {
+    return (await this.queryMcpsUseCase.execute()).map((mcp) => this.withConnectionStatus(mcp));
   }
 }

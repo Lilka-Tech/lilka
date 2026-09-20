@@ -59,11 +59,8 @@ it('bounds candidate pages and charges conflicting reads before provider access'
       if (revokeDuringRead) revoked = true;
       return [{ type: 'text', text: JSON.stringify({ body: changed ? 'External update' : content }) }];
     });
-    const service = new HistoryReassessmentService(
-      db,
-      {} as any,
-      { withStoreExclusive: async (_scope: unknown, callback: () => unknown) => callback(), callTool } as any,
-    );
+    const gateway = { withStoreExclusive: async (_scope: unknown, callback: () => unknown) => callback(), callTool };
+    const service = new HistoryReassessmentService(db, {} as any, {} as any, gateway as any);
     service.authorizeTask = async () => {
       if (revoked) throw new Error('Permission revoked');
       return { authority, batch: { sources: [{ id: randomUUID() }] }, policy: HistoryPolicySchema.parse({ maxReadCalls: 3 }) } as any;
@@ -135,11 +132,8 @@ it('withholds candidate content when its project, record or decision changes dur
       await duringRead();
       return [{ type: 'text', text: JSON.stringify({ body: content }) }];
     });
-    const service = new HistoryReassessmentService(
-      db,
-      { assertProject } as any,
-      { withStoreExclusive: async (_scope: unknown, callback: () => unknown) => callback(), callTool } as any,
-    );
+    const gateway = { withStoreExclusive: async (_scope: unknown, callback: () => unknown) => callback(), callTool };
+    const service = new HistoryReassessmentService(db, {} as any, { assertProject } as any, gateway as any);
     const sources = [{ id: randomUUID() }];
     service.authorizeTask = async () => ({ authority, batch: { sources, reassessmentDecision: decision }, policy: HistoryPolicySchema.parse({}) }) as any;
 

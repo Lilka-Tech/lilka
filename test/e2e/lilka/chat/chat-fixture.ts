@@ -35,7 +35,33 @@ export async function openAgentDraft(page: Page, agentName = 'Assistente Geral')
   const agent = agents.find((candidate) => candidate.name === agentName) ?? agents[0];
   if (!agent) throw new Error('No agents available in chat e2e server');
   await page.goto(`/projects/${projectId}/chat?agent=${agent.id}`);
-  await page.waitForSelector('textarea:not([disabled])', { timeout: 15_000 });
+  await page.waitForSelector('textarea[aria-label="Message"]:not([disabled])', {
+    timeout: 15_000,
+  });
+}
+
+/** Assert the actual tool card, not the fake model's prose repeating its name. */
+export async function expectToolCall(page: Page, toolName: string): Promise<void> {
+  const messages = page.getByRole('region', { name: 'Conversation messages' });
+  const activity = messages.getByRole('button', {
+    name: 'Show activity details',
+    exact: true,
+  });
+  const title = messages.getByTitle(toolName, { exact: true }).first();
+  await expect(activity.or(title).first()).toBeVisible({ timeout: 15_000 });
+  // Persistence can regroup inline steps after the composer leaves streaming.
+  // Re-resolve the current presentation until the actual card is accessible.
+  await expect(async () => {
+    if (await activity.isVisible()) await activity.click({ timeout: 1_000 });
+    await expect(title).toBeVisible({ timeout: 500 });
+    const disclosure = title.locator('xpath=ancestor::*[@role="button"][1]');
+    const closedDisclosure = disclosure.locator('xpath=self::*[@aria-expanded="false"]');
+    if (await closedDisclosure.isVisible()) await closedDisclosure.click({ timeout: 1_000 });
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+    const detailsId = await disclosure.getAttribute('aria-controls', { timeout: 500 });
+    if (!detailsId) throw new Error(`Tool ${toolName} has no details association`);
+    await expect(page.locator(`[id="${detailsId}"]`)).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 15_000, intervals: [100, 250, 500] });
 }
 
 export interface MockApi {

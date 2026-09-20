@@ -45,7 +45,7 @@ describe('Custom icon package rename form', () => {
         />,
       ),
     );
-    expect(container.querySelector('label')?.textContent).toContain('Novo nome do pacote de ícones');
+    expect(container.querySelector('label')?.textContent).toContain('New icon pack name');
     expect(container.querySelector('input')?.maxLength).toBe(120);
     await act(async () => container.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     expect(saved).toEqual(['Custom icons']);

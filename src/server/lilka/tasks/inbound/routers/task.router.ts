@@ -32,7 +32,7 @@ import {
   type UpdateTaskInput,
 } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 import { toTaskExecutionStreamEvent, toTaskExecutionTimelineResponse } from '@/server/lilka/tasks/inbound/mappers/task-execution-timeline.mapper';
-import { toTaskListResponse, toTaskResponse } from '@/server/lilka/tasks/inbound/mappers/task-response.mapper';
+import { cloudTaskToTaskResponse, toTaskListResponse, toTaskResponse } from '@/server/lilka/tasks/inbound/mappers/task-response.mapper';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskExecutionSubscribeGuardService } from '../../domain/services/task-execution-subscribe-guard.service';
 import { TaskLiveEventService } from '../../domain/services/task-live-event.service';
@@ -164,8 +164,9 @@ export class TaskRouter {
   })
   async createTask(@Input() data: CreateTaskInput) {
     this.logger.info(`Creating task of type ${data.type}`);
-    const task = await this.createTaskUseCase.execute(data);
-    return task ? toTaskResponse(task) : null;
+    const result = await this.createTaskUseCase.execute(data);
+    if (result.cloudTask) return cloudTaskToTaskResponse(result.cloudTask);
+    return result.task ? toTaskResponse(result.task) : null;
   }
 
   @Mutation({

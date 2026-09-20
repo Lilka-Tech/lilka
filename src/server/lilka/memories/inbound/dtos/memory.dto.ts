@@ -4,12 +4,12 @@ import { MemoryBackendKind, MemoryRuntimeStatus, MemoryStoreScopeType } from '..
 const JsonRecordSchema = z.record(z.string(), z.unknown());
 
 export const MemoryRuntimeTargetSchema = z.object({
-  backend: z.enum(MemoryBackendKind),
+  backend: z.literal(MemoryBackendKind.OPERATIONAL),
   scopeType: z.enum(MemoryStoreScopeType),
   projectId: z.uuid().nullable().optional(),
 });
 
-export const MemoryRuntimeInstallSchema = z.object({ backend: z.enum(MemoryBackendKind) });
+export const MemoryRuntimeInstallSchema = z.object({ backend: z.literal(MemoryBackendKind.OPERATIONAL) });
 
 export const MemoryRuntimeInstallResponseSchema = z.object({
   backend: z.enum(MemoryBackendKind),
@@ -26,7 +26,13 @@ export const MemoryRuntimeBindingSchema = z.object({
   runtimeVersion: z.string(),
   status: z.enum(MemoryRuntimeStatus),
   processKey: z.string(),
+  wikiRoot: z.string().nullable().optional(),
+  portableWikiMode: z.enum(['stopped-store-bridge', 'direct-external-wiki']).nullable().optional(),
 });
+
+export const ExecuteMemoryRuntimeOperationSchema = MemoryRuntimeTargetSchema.extend({ operation: z.string().min(1), arguments: JsonRecordSchema.optional() });
+export type ExecuteMemoryRuntimeOperationInput = z.infer<typeof ExecuteMemoryRuntimeOperationSchema>;
+export const MemoryRuntimeOperationResponseSchema = z.object({ content: z.unknown() });
 
 export const MemoryRuntimeToolsSchema = z.object({
   binding: MemoryRuntimeBindingSchema,

@@ -133,7 +133,7 @@ export class TaskTools {
           projectId?: string;
           workspaceStrategy?: WorkspaceStrategy;
         }) => {
-          const task = await this.createTaskUseCase.execute({
+          const result = await this.createTaskUseCase.execute({
             type: type as TaskType,
             agencyId,
             commandId,
@@ -144,11 +144,13 @@ export class TaskTools {
             projectId,
             workspaceStrategy,
             autoStart: false,
+            executionVenue: 'local',
           });
+          const task = result.task;
           return WorkspaceToolResultHelper.build('task', 'created', {
-            id: task?.id,
+            id: task?.id ?? result.cloudTask?.id,
             navigateTo: { panel: 'TASKS_DASHBOARD' },
-            extra: { status: task?.status, spawnedByTaskId: task?.spawnedByTaskId ?? null },
+            extra: { status: task?.status ?? result.cloudTask?.status, spawnedByTaskId: task?.spawnedByTaskId ?? null },
           });
         },
       },

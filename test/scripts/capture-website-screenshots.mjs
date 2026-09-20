@@ -86,7 +86,9 @@ async function getRendererPage(browser) {
 }
 
 async function preparePage(page) {
-  await page.goto('http://localhost:5173/projects', { waitUntil: 'domcontentloaded' });
+  await page.goto('http://localhost:5173/projects', {
+    waitUntil: 'domcontentloaded',
+  });
   await page.waitForLoadState('networkidle', { timeout: 45_000 }).catch(() => undefined);
   await page.evaluate(() => {
     localStorage.setItem('lilka:codeSidebarHidden', 'false');
@@ -110,13 +112,18 @@ async function capture(page, filename, { url, waitFor, setup }) {
       .first()
       .waitFor({ state: 'visible', timeout: 90_000 });
 
-    const showChanges = page.getByRole('button', { name: /Mostrar alterações|Ocultar alterações/ });
+    const showChanges = page.getByRole('button', {
+      name: /Mostrar alterações|Ocultar alterações/,
+    });
     if (await showChanges.count()) {
       const pressed = await showChanges.first().getAttribute('aria-pressed');
       if (pressed !== 'true') await showChanges.first().click();
     }
 
-    const changesTab = page.getByRole('button', { name: 'Alterações', exact: true });
+    const changesTab = page.getByRole('button', {
+      name: 'Alterações',
+      exact: true,
+    });
     if (await changesTab.count()) await changesTab.first().click();
   }
 
@@ -131,7 +138,11 @@ async function capture(page, filename, { url, waitFor, setup }) {
   }
 
   await sleep(1000);
-  await page.screenshot({ path: resolve(outputDir, filename), type: 'png', animations: 'disabled' });
+  await page.screenshot({
+    path: resolve(outputDir, filename),
+    type: 'png',
+    animations: 'disabled',
+  });
   process.stdout.write(`[screenshots] saved ${filename}\n`);
 }
 

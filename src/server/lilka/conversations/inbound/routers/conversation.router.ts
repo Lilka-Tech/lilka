@@ -3,6 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { CreateConversationUseCase } from '../../domain/use-cases/create-conversation.use-case';
+import { CreateSideChatUseCase } from '../../domain/use-cases/create-side-chat.use-case';
 import { DeleteConversationUseCase } from '../../domain/use-cases/delete-conversation.use-case';
 import { QueryConversationByIdUseCase } from '../../domain/use-cases/query-conversation-by-id.use-case';
 import { QueryConversationsUseCase } from '../../domain/use-cases/query-conversations.use-case';
@@ -12,6 +13,8 @@ import {
   ConversationResponseSchema,
   type CreateConversationInput,
   CreateConversationSchema,
+  type CreateSideChatInput,
+  CreateSideChatSchema,
   type DeleteConversationInput,
   DeleteConversationResponseSchema,
   DeleteConversationSchema,
@@ -19,6 +22,8 @@ import {
   QueryConversationByIdSchema,
   type QueryConversationsInput,
   QueryConversationsSchema,
+  type QuerySideChildrenInput,
+  QuerySideChildrenSchema,
   type UpdateConversationInput,
   UpdateConversationSchema,
 } from '../dtos/conversation.dto';
@@ -31,6 +36,7 @@ export class ConversationRouter {
     private readonly queryConversationsUseCase: QueryConversationsUseCase,
     private readonly queryConversationByIdUseCase: QueryConversationByIdUseCase,
     private readonly createConversationUseCase: CreateConversationUseCase,
+    private readonly createSideChatUseCase: CreateSideChatUseCase,
     private readonly updateConversationUseCase: UpdateConversationUseCase,
     private readonly deleteConversationUseCase: DeleteConversationUseCase,
   ) {
@@ -66,6 +72,30 @@ export class ConversationRouter {
 
     try {
       return await this.createConversationUseCase.execute(input);
+    } catch (error) {
+      throwConversationMutationError(error);
+    }
+  }
+
+  @Query({
+    input: QuerySideChildrenSchema,
+    output: ConversationListResponseSchema,
+  })
+  async querySideChildren(@Input() input: QuerySideChildrenInput) {
+    this.logger.info(`Querying side chats for parent ${input.parentConversationId}`);
+
+    return this.queryConversationsUseCase.querySideChildren(input.parentConversationId);
+  }
+
+  @Mutation({
+    input: CreateSideChatSchema,
+    output: ConversationResponseSchema,
+  })
+  async createSideChat(@Input() input: CreateSideChatInput) {
+    this.logger.info(`Creating side chat from parent ${input.parentConversationId}`);
+
+    try {
+      return await this.createSideChatUseCase.execute(input);
     } catch (error) {
       throwConversationMutationError(error);
     }

@@ -1,4 +1,5 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { detectEditorLanguage } from '@/client/lilka/features/code/utils/detectEditorLanguage';
 import { isScratchDocumentPath, registerScratchDocument } from '@/client/lilka/features/code/utils/scratchDocuments';
 import { trpcClient } from '@/client/lilka/service';
 
@@ -93,26 +94,7 @@ function toInitialTabs(state: StoredEditorState): OpenTab[] {
 }
 
 function detectLanguage(path: string): string {
-  const ext = path.split('.').pop()?.toLowerCase() || '';
-  const map: Record<string, string> = {
-    ts: 'typescript',
-    tsx: 'typescriptreact',
-    js: 'javascript',
-    jsx: 'javascriptreact',
-    json: 'json',
-    css: 'css',
-    html: 'html',
-    md: 'markdown',
-    yaml: 'yaml',
-    yml: 'yaml',
-    py: 'python',
-    rs: 'rust',
-    go: 'go',
-    sh: 'shell',
-    bash: 'shell',
-    zsh: 'shell',
-  };
-  return map[ext] || 'plaintext';
+  return detectEditorLanguage(path);
 }
 
 export function parseStoredEditorState(raw: string | null): StoredEditorState {
@@ -122,7 +104,7 @@ export function parseStoredEditorState(raw: string | null): StoredEditorState {
     const openFiles = Array.isArray(parsed.openFiles)
       ? parsed.openFiles
           .filter((file) => typeof file.path === 'string')
-          .map((file) => ({ ...file, type: 'file' as const, language: file.language || detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
+          .map((file) => ({ ...file, type: 'file' as const, language: detectLanguage(file.path), isDirty: false, changedOnDisk: false }))
       : [];
     const openTerminals = Array.isArray(parsed.openTerminals)
       ? parsed.openTerminals.filter(

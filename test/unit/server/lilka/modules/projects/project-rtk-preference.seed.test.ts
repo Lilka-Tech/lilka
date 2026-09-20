@@ -17,8 +17,8 @@ describe('ProjectRtkPreferenceSeed', () => {
     await dataSource.query("INSERT INTO project_entity(id, name) VALUES ('project-1', 'Existing')");
     const seed = new ProjectRtkPreferenceSeed(dataSource, createPinoLoggerMock() as any);
 
-    await seed.onApplicationBootstrap();
-    await seed.onApplicationBootstrap();
+    await seed.runPostListenBootstrap();
+    await seed.runPostListenBootstrap();
 
     const columns = (await dataSource.query('PRAGMA table_info("project_entity")')) as Array<{ name: string }>;
     const rows = (await dataSource.query("SELECT useRtk FROM project_entity WHERE id = 'project-1'")) as Array<{ useRtk: number }>;

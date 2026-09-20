@@ -13,11 +13,11 @@ export enum MemoryStoreScopeType {
 
 export enum MemoryRuntimeStatus {
   MISSING = 'missing',
+  DEGRADED = 'degraded',
   INSTALLING = 'installing',
   STOPPED = 'stopped',
   STARTING = 'starting',
   READY = 'ready',
-  DEGRADED = 'degraded',
   FAILED = 'failed',
   UPGRADING = 'upgrading',
 }
@@ -33,6 +33,11 @@ export type MemoryStoreBinding = {
   backend: MemoryBackendKind;
   scope: MemoryStoreScope;
   dataDir: string;
+  /** Portable Markdown authority for project stores; null for user stores. */
+  wikiRoot?: string | null;
+  /** How project Markdown reaches wikiRoot. The pinned provider does not yet
+   * support a distinct external wiki, so this remains an explicit bridge. */
+  portableWikiMode?: 'stopped-store-bridge' | 'direct-external-wiki' | null;
   runtimeVersion: string;
   status: MemoryRuntimeStatus;
   processKey: string;
@@ -41,5 +46,5 @@ export type MemoryStoreBinding = {
 export type ResolveMemoryStoreInput = {
   backend: MemoryBackendKind;
   scope: MemoryStoreScope;
-  project?: { id: UUID | string; localFolderPath?: string | null } | null;
+  project?: { id: UUID | string; localFolderPath?: string | null; portableRoot?: string | null } | null;
 };

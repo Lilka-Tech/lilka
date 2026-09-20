@@ -17,7 +17,11 @@ export class ToolCallPermissionRepositoryAdapter implements ToolCallPermissionRe
   async givePermission(permission: ToolCallPermissionEntity): Promise<ToolCallPermissionEntity> {
     this.logger.info(`Giving tool-call permission for agent ${permission.agentId}`);
 
-    const result = await this.repository.save(permission);
+    const existing =
+      permission.kind === 'advisor' && permission.advisorAgentId
+        ? await this.repository.findOneBy({ agentId: permission.agentId, kind: permission.kind, advisorAgentId: permission.advisorAgentId })
+        : null;
+    const result = await this.repository.save(existing ? { ...existing, advisorPolicy: permission.advisorPolicy ?? existing.advisorPolicy } : permission);
 
     this.logger.info(`Given tool-call permission ${result.id}`);
 
@@ -33,6 +37,7 @@ export class ToolCallPermissionRepositoryAdapter implements ToolCallPermissionRe
       ...(entity.toolId ? { toolId: entity.toolId } : {}),
       ...(entity.mcpId ? { mcpId: entity.mcpId } : {}),
       ...(entity.skillId ? { skillId: entity.skillId } : {}),
+      ...(entity.advisorAgentId ? { advisorAgentId: entity.advisorAgentId } : {}),
     });
 
     this.logger.info(`Removed tool-call permission for agent ${entity.agentId}`);

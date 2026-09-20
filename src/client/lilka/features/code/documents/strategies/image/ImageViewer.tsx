@@ -1,5 +1,8 @@
 import { type CSSProperties, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
 
@@ -34,42 +37,47 @@ export function ImageViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas da imagem">
-        <button
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.image.tools.c27ae0')}>
+        <Button
           type="button"
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          aria-label="Diminuir zoom"
-          title="Diminuir zoom"
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={uiText('components.zoom.out.6a1d87')}
+          title={uiText('components.zoom.out.6a1d87')}
           onClick={() => setZoomIndex((i) => Math.max(0, i - 1))}
         >
           <Icon name="Minus" size="sm" />
-        </button>
+        </Button>
         <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', minWidth: 44, textAlign: 'center' }}>
           {Math.round(zoom * 100)}%
         </span>
-        <button
+        <Button
           type="button"
-          className="lk-btn lk-ghost lk-sm lk-icon"
-          aria-label="Aumentar zoom"
-          title="Aumentar zoom"
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={uiText('components.zoom.in.3f2e3f')}
+          title={uiText('components.zoom.in.3f2e3f')}
           onClick={() => setZoomIndex((i) => Math.min(ZOOM_STEPS.length - 1, i + 1))}
         >
           <Icon name="Plus" size="sm" />
-        </button>
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setZoomIndex(3)}>
-          Ajustar
-        </button>
+        </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setZoomIndex(3)}>
+          {uiText('components.fit.8a91ae')}
+        </Button>
         <div style={{ flex: 1 }} />
-        <button
+        <Button
           type="button"
-          className="lk-btn lk-ghost lk-sm"
+          variant="ghost"
+          size="sm"
           onClick={() => ctx.ai.compose('Descreva esta imagem e o que ela contém.', { attachmentPath: ctx.descriptor.path })}
         >
-          <Icon name="Sparkles" size="sm" /> Perguntar à IA
-        </button>
-        <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name}>
-          <Icon name="Download" size="sm" /> Baixar
-        </a>
+          <Icon name="Sparkles" size="sm" /> {uiText('components.ask.ai.5d7b75')}
+        </Button>
+        <LinkButton variant="ghost" size="sm" href={downloadUrl} download={ctx.descriptor.name}>
+          <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
+        </LinkButton>
       </div>
       <div style={canvasStyle}>
         <img

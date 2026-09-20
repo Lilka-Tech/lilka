@@ -8,6 +8,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
@@ -46,8 +47,10 @@ import { ProjectRepositoryAdapter } from '@/server/lilka/projects/outbound/adapt
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recording.entity';
+import { SkillFilesystemContract } from '@/server/lilka/skills/domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
+import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -65,8 +68,8 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { ToolArtifactV1Schema, ToolPackArtifactV1Schema } from '@/server/shared/schemas/custom-tool.schema';
 import { EMPTY_PROJECT_SNAPSHOT, type ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
+import { lilkaSqliteTypeOrmRoot } from '../../../../shared/lilka-sqlite-test-db';
 
-const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
 const now = '2026-08-19T12:00:00.000Z';
 
 class LateFailingProjectRepositoryAdapter extends ProjectRepositoryAdapter {
@@ -155,11 +158,44 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           ],
           versions: [{ version: 0, snapshotJson: { fixture: true }, isCurrent: true }],
         },
-        { ref: 'agency:source', name: 'Source agency', description: 'Trigger source agency', entryStepRef: null, steps: [], versions: [] },
+        {
+          ref: 'agency:source',
+          name: 'Source agency',
+          description: 'Trigger source agency',
+          entryStepRef: null,
+          steps: [],
+          versions: [],
+        },
       ],
-      commands: [{ ref: 'command:main', name: 'Run', description: 'Run command', inputTemplate: '{{input}}' }],
-      mcps: [{ ref: 'mcp:main', name: 'Fixture MCP', tools: [{ name: 'lookup', description: 'Lookup', parametersSchema: { type: 'object' } }] }],
-      skills: [{ ref: 'skill:main', name: 'Fixture skill', description: 'Skill', files: [{ path: 'SKILL.md', content: '# Skill' }] }],
+      commands: [
+        {
+          ref: 'command:main',
+          name: 'Run',
+          description: 'Run command',
+          inputTemplate: '{{input}}',
+        },
+      ],
+      mcps: [
+        {
+          ref: 'mcp:main',
+          name: 'Fixture MCP',
+          tools: [
+            {
+              name: 'lookup',
+              description: 'Lookup',
+              parametersSchema: { type: 'object' },
+            },
+          ],
+        },
+      ],
+      skills: [
+        {
+          ref: 'skill:main',
+          name: 'Fixture skill',
+          description: 'Skill',
+          files: [{ path: 'SKILL.md', content: '# Skill' }],
+        },
+      ],
     },
     memories: {
       profile: {
@@ -169,8 +205,22 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
         source: 'test',
         updatedAt: now,
       },
-      entries: [{ ref: 'memory:main', title: 'Memory', content: 'Remember this', tags: ['fixture'], active: true, source: 'test', updatedAt: now }],
-      scopeSetting: { enabled: true, maxContextEntries: 12, config: { mode: 'fixture' } },
+      entries: [
+        {
+          ref: 'memory:main',
+          title: 'Memory',
+          content: 'Remember this',
+          tags: ['fixture'],
+          active: true,
+          source: 'test',
+          updatedAt: now,
+        },
+      ],
+      scopeSetting: {
+        enabled: true,
+        maxContextEntries: 12,
+        config: { mode: 'fixture' },
+      },
     },
     conversations: {
       items: [
@@ -183,7 +233,14 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           targetName: 'Main agency',
           pinned: true,
           updatedAt: now,
-          messages: [{ ref: 'message:main', role: MessageRole.USER, content: 'Hello', createdAt: now }],
+          messages: [
+            {
+              ref: 'message:main',
+              role: MessageRole.USER,
+              content: 'Hello',
+              createdAt: now,
+            },
+          ],
         },
       ],
     },
@@ -212,7 +269,16 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           createdAt: now,
         },
       ],
-      traces: [{ ref: 'trace:main', taskRef: 'task:main', conversationRef: 'conversation:main', status: 'completed', createdAt: now, completedAt: now }],
+      traces: [
+        {
+          ref: 'trace:main',
+          taskRef: 'task:main',
+          conversationRef: 'conversation:main',
+          status: 'completed',
+          createdAt: now,
+          completedAt: now,
+        },
+      ],
     },
     recordings: [
       {
@@ -291,7 +357,7 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
   };
 }
 
-describe('project snapshot comprehensive integration', () => {
+describe.serial('project snapshot comprehensive integration', () => {
   let moduleRef: Awaited<ReturnType<ReturnType<typeof Test.createTestingModule>['compile']>>;
   let dataSource: DataSource;
   let applySnapshot: ApplyProjectSnapshotUseCase;
@@ -301,15 +367,11 @@ describe('project snapshot comprehensive integration', () => {
 
   beforeAll(async () => {
     const builder = Test.createTestingModule({
-      imports: [
-        TypeOrmModule.forRoot({ type: 'sqlite', database: ':memory:', entities: [entitiesPath], synchronize: true, autoLoadEntities: true }),
-        LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
-        GlobalModule,
-        ProjectsModule,
-      ],
+      imports: [TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()), LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }), GlobalModule, ProjectsModule],
     });
     builder.overrideProvider(ProjectRepository).useClass(LateFailingProjectRepositoryAdapter);
     moduleRef = await builder.compile();
+    await moduleRef.get(AcpRegistryBindingsService).onModuleInit();
     dataSource = moduleRef.get(DataSource);
     applySnapshot = moduleRef.get(ApplyProjectSnapshotUseCase);
     buildSnapshot = moduleRef.get(BuildProjectSnapshotUseCase);
@@ -378,7 +440,14 @@ describe('project snapshot comprehensive integration', () => {
     const expected = portableEntities.map((entity) => dataSource.getMetadata(entity).tableName);
     for (const tableName of expected) {
       currentTable = tableName;
-      (refresh as any).captureMutation({ metadata: { tableName }, entity: { projectId: project.id, scopeType: 'project', scopeId: project.id } });
+      (refresh as any).captureMutation({
+        metadata: { tableName },
+        entity: {
+          projectId: project.id,
+          scopeType: 'project',
+          scopeId: project.id,
+        },
+      });
     }
     expect(observed).toEqual(expected);
     refresh.onApplicationShutdown();
@@ -422,16 +491,30 @@ describe('project snapshot comprehensive integration', () => {
     });
 
     const importedProvider = await dataSource.getRepository(ProviderEntity).findOneByOrFail({ name: 'Imported provider' });
-    expect(importedProvider).toMatchObject({ baseUrl: 'https://models.example.test/v1', configurationRequired: true });
+    expect(importedProvider).toMatchObject({
+      baseUrl: 'https://models.example.test/v1',
+      configurationRequired: true,
+    });
     expect(importedProvider.apiKey).toBeFalsy();
-    expect(importedProvider.authFields?.[0]).toMatchObject({ name: 'Authorization', value: '' });
+    expect(importedProvider.authFields?.[0]).toMatchObject({
+      name: 'Authorization',
+      value: '',
+    });
     const roundTrip = await buildSnapshot.execute(project.id);
     expect(roundTrip.harness.providers[0]).not.toHaveProperty('apiKey');
     expect(JSON.stringify(roundTrip)).not.toContain('value');
     expect(JSON.stringify(roundTrip.tasks.traces)).not.toContain('instructionContexts');
     expect(roundTrip.harness.agents[0]?.modelRef).toBe(roundTrip.harness.models[0]?.ref);
-    expect(roundTrip.memories).toEqual({ entries: [], profile: null, scopeSetting: null });
-    expect(roundTrip.workspaces.revisionSets[0]?.revisions[0]).toEqual({ repositoryRelativePath: '.', baseSha: 'base', headSha: 'head' });
+    expect(roundTrip.memories).toEqual({
+      entries: [],
+      profile: null,
+      scopeSetting: null,
+    });
+    expect(roundTrip.workspaces.revisionSets[0]?.revisions[0]).toEqual({
+      repositoryRelativePath: '.',
+      baseSha: 'base',
+      headSha: 'head',
+    });
 
     const trigger = await dataSource.getRepository(TriggerEntity).findOneByOrFail({ projectId: project.id });
     const mappings = new Map(firstMappings.map((mapping) => [mapping.harnessRef, mapping.localId]));
@@ -456,14 +539,19 @@ describe('project snapshot comprehensive integration', () => {
       isActive: false,
     });
 
-    await applySnapshot.execute(project.id, snapshot, { reviewedHarness: true });
+    await applySnapshot.execute(project.id, snapshot, {
+      reviewedHarness: true,
+    });
     expect((await dataSource.getRepository(TriggerEntity).findOneByOrFail({ projectId: project.id })).isActive).toBe(true);
 
     expect(roundTrip.tasks.items).toHaveLength(1);
   });
 
   it('imports a colliding project name without renaming the source and keeps the resolved name on reapply', async () => {
-    const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Collision source', visibility: ProjectVisibility.PRIVATE });
+    const source = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Collision source',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     const snapshot = comprehensiveSnapshot(source.name);
     const first = await applySnapshot.execute(project.id, snapshot);
     expect(first.name).toBe('Collision source (2)');
@@ -479,6 +567,7 @@ describe('project snapshot comprehensive integration', () => {
     const security = new HarnessSecurityService();
     const filesystem = new HarnessFilesystemStore(new HarnessManifestParser(security), security);
     const migration = new HarnessMigrationService(filesystem, new HarnessEventJournal(filesystem, security));
+    let tearingDown = false;
     const refresh = new HarnessProjectionRefreshService(
       projects,
       buildSnapshot,
@@ -488,6 +577,7 @@ describe('project snapshot comprehensive integration', () => {
       dataSource,
       {
         warn: (message: string) => {
+          if (tearingDown) return;
           throw new Error(message);
         },
       } as never,
@@ -502,9 +592,11 @@ describe('project snapshot comprehensive integration', () => {
         )
       ).join('\n');
     try {
-      await dataSource
-        .getRepository(ProjectEntity)
-        .update(project.id, { localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' });
+      await dataSource.getRepository(ProjectEntity).update(project.id, {
+        localFolderPath: root,
+        harnessSharingEnabled: true,
+        harnessAdoptionStatus: 'adopted',
+      });
       const artifact = ToolArtifactV1Schema.parse({
         schemaVersion: 1,
         type: 'tool',
@@ -628,11 +720,15 @@ describe('project snapshot comprehensive integration', () => {
         }
         throw new Error(`Missing projection ${marker}`);
       }
-      await dataSource.getRepository(CustomToolPackEntity).update(pack.id, { artifact: { ...packArtifact, description: 'QA_CONTINUOUS_PACK' } });
+      await dataSource.getRepository(CustomToolPackEntity).update(pack.id, {
+        artifact: { ...packArtifact, description: 'QA_CONTINUOUS_PACK' },
+      });
       await expectProjection('QA_CONTINUOUS_PACK');
       await dataSource.getRepository(PluginVersionEntity).update(version.id, { version: '1.0.1-qa-version' });
       await expectProjection('1.0.1-qa-version');
-      await dataSource.getRepository(PluginComponentEntity).update(component.id, { componentRef: 'skill:qa-continuous-component' });
+      await dataSource.getRepository(PluginComponentEntity).update(component.id, {
+        componentRef: 'skill:qa-continuous-component',
+      });
       await expectProjection('skill:qa-continuous-component');
       const secondVersion = await dataSource.getRepository(PluginVersionEntity).save({
         pluginId: plugin.id,
@@ -657,18 +753,31 @@ describe('project snapshot comprehensive integration', () => {
       await expectProjection('3.0.0-qa-required');
       expect(await readAll()).not.toContain('/private/local-only');
       expect(await readAll()).not.toContain('PRIVATE_USER_MEMORY_MUST_NOT_BE_SHARED');
-      expect(() => execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root, stdio: 'ignore' })).toThrow();
+      expect(() =>
+        execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
+          cwd: root,
+          stdio: 'ignore',
+        }),
+      ).toThrow();
     } finally {
+      tearingDown = true;
+      await dataSource.getRepository(ProjectEntity).update(project.id, {
+        localFolderPath: null,
+        harnessSharingEnabled: false,
+        harnessAdoptionStatus: 'absent',
+      });
+      await delay(100);
       refresh.onApplicationShutdown();
-      await delay(50);
-      await dataSource
-        .getRepository(ProjectEntity)
-        .update(project.id, { localFolderPath: null, harnessSharingEnabled: false, harnessAdoptionStatus: 'absent' });
+      await delay(300);
       await rm(root, { recursive: true, force: true });
     }
   }, 45_000);
 
   it('rolls back every aggregate when the final project update fails', async () => {
+    // A prior projection test intentionally mutates snapshot refs directly and can
+    // leave its managed directory without a matching ref row. Isolate this rollback
+    // assertion from that filesystem fixture before exercising the transaction.
+    await moduleRef.get(SkillFilesystemContract).removeSkillDirectory(skillStorageKey({ name: 'Fixture skill', originProjectId: project.id }));
     const beforeCounts = await counts();
     const beforeProject = await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: project.id });
     projects.failAtFinalUpdate = true;
@@ -681,9 +790,11 @@ describe('project snapshot comprehensive integration', () => {
   });
   it('binds portable ACP refs atomically, preserves them on reexport and rolls back a failed first import', async () => {
     const target = await dataSource.getRepository(ProjectEntity).save({ name: 'ACP destination', visibility: ProjectVisibility.PRIVATE });
-    const local = await dataSource
-      .getRepository(AcpProviderEntity)
-      .save({ name: 'Configured destination ACP', command: 'local-command', envData: { SECRET: 'local-private-value' } });
+    const local = await dataSource.getRepository(AcpProviderEntity).save({
+      name: 'Configured destination ACP',
+      command: 'local-command',
+      envData: { SECRET: 'local-private-value' },
+    });
     const sourceId = '00000000-0000-4000-8000-000000000083';
     const ref = `acp-provider:${sourceId}`;
     const input: any = structuredClone(EMPTY_PROJECT_SNAPSHOT);
@@ -703,18 +814,22 @@ describe('project snapshot comprehensive integration', () => {
       },
     ];
     const before = await counts();
-    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow(/ACP local/);
+    await expect(applySnapshot.execute(target.id, input)).rejects.toThrow(/Portable ACP requirement/);
     expect(await counts()).toEqual(before);
     projects.failAtFinalUpdate = true;
     try {
-      await expect(applySnapshot.execute(target.id, input, { acpBindings: { [ref]: local.id } })).rejects.toThrow(
-        'injected failure after complete snapshot apply',
-      );
+      await expect(
+        applySnapshot.execute(target.id, input, {
+          acpBindings: { [ref]: local.id },
+        }),
+      ).rejects.toThrow('injected failure after complete snapshot apply');
     } finally {
       projects.failAtFinalUpdate = false;
     }
     expect(await counts()).toEqual(before);
-    await applySnapshot.execute(target.id, input, { acpBindings: { [ref]: local.id } });
+    await applySnapshot.execute(target.id, input, {
+      acpBindings: { [ref]: local.id },
+    });
     const imported = await dataSource.getRepository(AgentEntity).findOneByOrFail({ scopeProjectId: target.id });
     expect(imported.executionSequence).toEqual([{ type: 'acp', id: local.id }]);
     const first = await counts();
@@ -732,12 +847,19 @@ describe('project snapshot comprehensive integration', () => {
   it('exports persisted agency version history through ProjectsModule and imports every revision', async () => {
     const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Version source', visibility: ProjectVisibility.PRIVATE });
     await applySnapshot.execute(source.id, comprehensiveSnapshot('Version source'));
-    const sourceMapping = await dataSource
-      .getRepository(ProjectSyncMappingEntity)
-      .findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const sourceMapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({
+      projectId: source.id,
+      entityType: 'agency',
+      harnessRef: 'agency:main',
+    });
     const versions = dataSource.getRepository(AgencyVersionEntity);
     await versions.update({ agencyId: sourceMapping.localId }, { isCurrent: false });
-    await versions.save({ agencyId: sourceMapping.localId, version: 1, snapshotJson: { name: 'Version one', steps: [] } as never, isCurrent: true });
+    await versions.save({
+      agencyId: sourceMapping.localId,
+      version: 1,
+      snapshotJson: { name: 'Version one', steps: [] } as never,
+      isCurrent: true,
+    });
     const exported = await buildSnapshot.execute(source.id);
     const history = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions;
     expect(history.map((version) => version.version).sort()).toEqual([0, 1]);
@@ -745,37 +867,65 @@ describe('project snapshot comprehensive integration', () => {
 
     const target = await dataSource.getRepository(ProjectEntity).save({ name: 'Version target', visibility: ProjectVisibility.PRIVATE });
     await applySnapshot.execute(target.id, exported);
-    const targetMapping = await dataSource
-      .getRepository(ProjectSyncMappingEntity)
-      .findOneByOrFail({ projectId: target.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const targetMapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({
+      projectId: target.id,
+      entityType: 'agency',
+      harnessRef: 'agency:main',
+    });
     expect(targetMapping.localId).not.toBe(sourceMapping.localId);
-    const imported = await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } });
+    const imported = await versions.find({
+      where: { agencyId: targetMapping.localId },
+      order: { version: 'ASC' },
+    });
     expect(imported.map((version) => version.version)).toEqual([0, 1]);
     expect(imported.find((version) => version.isCurrent)?.version).toBe(1);
     await applySnapshot.execute(target.id, exported);
-    expect((await versions.find({ where: { agencyId: targetMapping.localId }, order: { version: 'ASC' } })).map((version) => version.id)).toEqual(
-      imported.map((version) => version.id),
-    );
+    expect(
+      (
+        await versions.find({
+          where: { agencyId: targetMapping.localId },
+          order: { version: 'ASC' },
+        })
+      ).map((version) => version.id),
+    ).toEqual(imported.map((version) => version.id));
   });
 
   it('rebinds agency version configuration before selecting it in another project', async () => {
-    const source = await dataSource.getRepository(ProjectEntity).save({ name: 'Selectable version source', visibility: ProjectVisibility.PRIVATE });
+    const source = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Selectable version source',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     const input = comprehensiveSnapshot('Selectable version source');
     input.harness.agencies.forEach((agency) => {
       agency.versions = [];
     });
     await applySnapshot.execute(source.id, input);
     const mappings = dataSource.getRepository(ProjectSyncMappingEntity);
-    const origin = await mappings.findOneByOrFail({ projectId: source.id, entityType: 'agency', harnessRef: 'agency:main' });
+    const origin = await mappings.findOneByOrFail({
+      projectId: source.id,
+      entityType: 'agency',
+      harnessRef: 'agency:main',
+    });
     const exported = await buildSnapshot.execute(source.id);
     const portableVersion = exported.harness.agencies.find((agency) => agency.ref === 'agency:main')!.versions[0]!;
     expect(portableVersion.snapshotJson.entryStepRef).toBe(input.harness.agencies[0]!.entryStepRef);
     expect(portableVersion.snapshotJson).not.toHaveProperty('entryStepId');
     expect(portableVersion.snapshotJson).not.toHaveProperty('projectId');
-    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'Selectable version target', visibility: ProjectVisibility.PRIVATE });
+    const target = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Selectable version target',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     await applySnapshot.execute(target.id, exported);
-    const imported = await mappings.findOneByOrFail({ projectId: target.id, entityType: 'agency', harnessRef: 'agency:main' });
-    const expectedStep = await mappings.findOneByOrFail({ projectId: target.id, entityType: 'step', harnessRef: input.harness.agencies[0]!.entryStepRef! });
+    const imported = await mappings.findOneByOrFail({
+      projectId: target.id,
+      entityType: 'agency',
+      harnessRef: 'agency:main',
+    });
+    const expectedStep = await mappings.findOneByOrFail({
+      projectId: target.id,
+      entityType: 'step',
+      harnessRef: input.harness.agencies[0]!.entryStepRef!,
+    });
     const version = await dataSource.getRepository(AgencyVersionEntity).findOneByOrFail({ agencyId: imported.localId, version: 0 });
     await moduleRef.get(AgencyVersionRepository).markVersionAsCurrent(imported.localId as never, version.id);
     const selected = await dataSource.getRepository(AgencyEntity).findOneByOrFail({ id: imported.localId });
@@ -785,19 +935,37 @@ describe('project snapshot comprehensive integration', () => {
   });
 
   it('rejects historical foreign step references before writing any imported data', async () => {
-    const target = await dataSource.getRepository(ProjectEntity).save({ name: 'History untouched', visibility: ProjectVisibility.PRIVATE });
+    const target = await dataSource.getRepository(ProjectEntity).save({
+      name: 'History untouched',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     const input = comprehensiveSnapshot('History should not apply');
-    input.harness.agencies[0]!.versions = [{ version: 1, isCurrent: true, snapshotJson: { name: 'Foreign version', entryStepRef: 'step:not-in-this-agency' } }];
+    input.harness.agencies[0]!.versions = [
+      {
+        version: 1,
+        isCurrent: true,
+        snapshotJson: {
+          name: 'Foreign version',
+          entryStepRef: 'step:not-in-this-agency',
+        },
+      },
+    ];
     await expect(applySnapshot.execute(target.id, input)).rejects.toThrow('Snapshot agency version entry ref');
     expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: target.id })).name).toBe('History untouched');
     expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: target.id })).toBe(0);
-    input.harness.agencies[0]!.versions[0]!.snapshotJson = { name: 'Legacy foreign version', entryStepId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' };
+    input.harness.agencies[0]!.versions[0]!.snapshotJson = {
+      name: 'Legacy foreign version',
+      entryStepId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    };
     await expect(applySnapshot.execute(target.id, input)).rejects.toThrow('Snapshot agency version entry ref');
     expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: target.id })).toBe(0);
   });
 
   it('keeps imported portable references consistent when exporting every collection again', async () => {
-    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Stable reference source', visibility: ProjectVisibility.PRIVATE });
+    const owner = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Stable reference source',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     await applySnapshot.execute(owner.id, comprehensiveSnapshot('Stable reference source'));
     const exported = await buildSnapshot.execute(owner.id);
     expect(exported.tasks.traces[0].conversationRef).toBe(exported.conversations.items[0].ref);
@@ -817,17 +985,30 @@ describe('project snapshot comprehensive integration', () => {
   });
 
   it('preserves imported message IDs and local conversation additions on reapply', async () => {
-    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Message reapply source', visibility: ProjectVisibility.PRIVATE });
+    const owner = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Message reapply source',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     const snapshot = comprehensiveSnapshot('Message reapply source');
     await applySnapshot.execute(owner.id, snapshot);
-    const mapping = await dataSource
-      .getRepository(ProjectSyncMappingEntity)
-      .findOneByOrFail({ projectId: owner.id, entityType: 'conversation', harnessRef: 'conversation:main' });
+    const mapping = await dataSource.getRepository(ProjectSyncMappingEntity).findOneByOrFail({
+      projectId: owner.id,
+      entityType: 'conversation',
+      harnessRef: 'conversation:main',
+    });
     const repository = dataSource.getRepository(MessageEntity);
-    const imported = await repository.findOneByOrFail({ conversationId: mapping.localId });
-    const local = await repository.save({ conversationId: mapping.localId, role: MessageRole.ASSISTANT, content: 'Private local conversation addition' });
+    const imported = await repository.findOneByOrFail({
+      conversationId: mapping.localId,
+    });
+    const local = await repository.save({
+      conversationId: mapping.localId,
+      role: MessageRole.ASSISTANT,
+      content: 'Private local conversation addition',
+    });
     await applySnapshot.execute(owner.id, snapshot);
-    const after = await repository.find({ where: { conversationId: mapping.localId } });
+    const after = await repository.find({
+      where: { conversationId: mapping.localId },
+    });
     expect(after.map((message) => message.id).sort()).toEqual([imported.id, local.id].sort());
     expect(after.find((message) => message.id === local.id)?.content).toBe('Private local conversation addition');
     snapshot.conversations.items[0].messages[0].content = 'Updated shared content';
@@ -837,24 +1018,48 @@ describe('project snapshot comprehensive integration', () => {
   });
 
   it('adopts an unambiguous legacy message without deleting unrelated local messages', async () => {
-    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Legacy message source', visibility: ProjectVisibility.PRIVATE });
+    const owner = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Legacy message source',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     const snapshot = comprehensiveSnapshot('Legacy message source');
     await applySnapshot.execute(owner.id, snapshot);
     const mappings = dataSource.getRepository(ProjectSyncMappingEntity);
-    const conversation = await mappings.findOneByOrFail({ projectId: owner.id, entityType: 'conversation', harnessRef: 'conversation:main' });
+    const conversation = await mappings.findOneByOrFail({
+      projectId: owner.id,
+      entityType: 'conversation',
+      harnessRef: 'conversation:main',
+    });
     const messages = dataSource.getRepository(MessageEntity);
-    const imported = await messages.findOneByOrFail({ conversationId: conversation.localId });
+    const imported = await messages.findOneByOrFail({
+      conversationId: conversation.localId,
+    });
     await mappings.delete({ projectId: owner.id, entityType: 'message' });
-    const local = await messages.save({ conversationId: conversation.localId, role: MessageRole.ASSISTANT, content: 'Preserved legacy local addition' });
+    const local = await messages.save({
+      conversationId: conversation.localId,
+      role: MessageRole.ASSISTANT,
+      content: 'Preserved legacy local addition',
+    });
     snapshot.conversations.items[0].messages[0].content = 'Legacy source edit';
     await applySnapshot.execute(owner.id, snapshot);
     expect((await messages.findOneByOrFail({ id: imported.id })).content).toBe('Legacy source edit');
     expect((await messages.findOneByOrFail({ id: local.id })).content).toBe('Preserved legacy local addition');
-    expect((await mappings.findOneByOrFail({ projectId: owner.id, entityType: 'message', harnessRef: 'message:main' })).localId).toBe(imported.id);
+    expect(
+      (
+        await mappings.findOneByOrFail({
+          projectId: owner.id,
+          entityType: 'message',
+          harnessRef: 'message:main',
+        })
+      ).localId,
+    ).toBe(imported.id);
   });
 
   it('rejects message refs that alias another resource before changing the project', async () => {
-    const owner = await dataSource.getRepository(ProjectEntity).save({ name: 'Reserved message ref', visibility: ProjectVisibility.PRIVATE });
+    const owner = await dataSource.getRepository(ProjectEntity).save({
+      name: 'Reserved message ref',
+      visibility: ProjectVisibility.PRIVATE,
+    });
     const snapshot = comprehensiveSnapshot('Aliased message ref');
     snapshot.conversations.items[0].messages[0].ref = 'agent:main';
     await expect(applySnapshot.execute(owner.id, snapshot)).rejects.toThrow('message ref');

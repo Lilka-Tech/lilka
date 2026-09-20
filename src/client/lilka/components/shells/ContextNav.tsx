@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import type { IconName } from '@/client/lilka/components/atoms/Icon/iconMap';
+import { t as uiText } from '@/client/lilka/i18n';
 import styles from './editorialShells.module.css';
 
 // --- Styles ---
@@ -47,7 +48,7 @@ const itemLabelStyle: CSSProperties = {
   color: 'var(--lk-fg-3)',
   whiteSpace: 'normal',
   maxWidth: '100%',
-  overflowWrap: 'anywhere',
+  overflowWrap: 'normal',
 };
 
 const itemLabelActiveStyle: CSSProperties = {
@@ -61,6 +62,26 @@ const countStyle: CSSProperties = {
   opacity: 0.7,
 };
 
+const groupLabelStyle: CSSProperties = {
+  width: '100%',
+  padding: '6px 2px 2px',
+  fontSize: 9,
+  fontWeight: 700,
+  letterSpacing: '0.07em',
+  textTransform: 'uppercase',
+  color: 'var(--lk-accent)',
+  textAlign: 'center',
+  lineHeight: 1.2,
+};
+
+const groupStyle: CSSProperties = {
+  width: '100%',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 4,
+};
+
 // --- Types ---
 
 export interface ContextNavItem {
@@ -71,8 +92,16 @@ export interface ContextNavItem {
   status?: 'running' | 'unread';
 }
 
-export interface ContextNavProps {
+export interface ContextNavGroup {
+  id: string;
+  label: string;
   items: ContextNavItem[];
+}
+
+export interface ContextNavProps {
+  items?: ContextNavItem[];
+  /** When provided, items render under category headers. Takes precedence over `items`. */
+  groups?: ContextNavGroup[];
   footerItems?: ContextNavItem[];
   activeId: string;
   onSelect: (id: string) => void;
@@ -84,7 +113,16 @@ export interface ContextNavProps {
 
 // --- Component ---
 
-export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLabel = 'Navegação contextual', footer, variant = 'default' }: ContextNavProps) {
+export function ContextNav({
+  items = [],
+  groups,
+  footerItems = [],
+  activeId,
+  onSelect,
+  ariaLabel = uiText('components.context.navigation.aec058'),
+  footer,
+  variant = 'default',
+}: ContextNavProps) {
   const editorial = variant === 'editorial';
 
   const renderItem = (item: ContextNavItem) => {
@@ -111,15 +149,20 @@ export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLa
           </span>
         )}
         {item.status === 'running' && (
-          <span role="img" aria-label="Em andamento" title="Em andamento" style={{ display: 'inline-flex', color: 'var(--lk-run)' }}>
+          <span
+            role="img"
+            aria-label={uiText('components.in.progress.5ca373')}
+            title={uiText('components.in.progress.5ca373')}
+            style={{ display: 'inline-flex', color: 'var(--lk-run)' }}
+          >
             <Icon name="Refresh" size="sm" style={{ width: 11, height: 11, animation: 'lk-context-nav-spin 0.9s linear infinite' }} />
           </span>
         )}
         {item.status === 'unread' && (
           <span
             role="img"
-            aria-label="Atualização não visualizada"
-            title="Atualização não visualizada"
+            aria-label={uiText('components.unseen.update.d89fdc')}
+            title={uiText('components.unseen.update.d89fdc')}
             style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--lk-info)', flexShrink: 0 }}
           />
         )}
@@ -134,7 +177,16 @@ export function ContextNav({ items, footerItems = [], activeId, onSelect, ariaLa
       aria-label={ariaLabel}
       data-context-nav
     >
-      {items.map(renderItem)}
+      {groups
+        ? groups.map((group) => (
+            <div key={group.id} style={groupStyle}>
+              <span style={groupLabelStyle} data-group-label>
+                {group.label}
+              </span>
+              {group.items.map(renderItem)}
+            </div>
+          ))
+        : items.map(renderItem)}
       {footerItems.length > 0 && <div style={{ marginTop: 'auto', width: '100%' }}>{footerItems.map(renderItem)}</div>}
       {footer && <div style={{ marginTop: 'auto', width: '100%' }}>{footer}</div>}
     </nav>

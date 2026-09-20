@@ -21,6 +21,7 @@ import { NativePluginInspectorService } from '@/server/lilka/plugins/domain/serv
 import { NativePluginStorageService } from '@/server/lilka/plugins/outbound/native-plugin-storage.service';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
+import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -87,11 +88,11 @@ export class NativePluginService {
       const storagePath = await this.storage.commit(staged.root, digest);
       const namespaceBase = this.slug(inspection.name);
       const namespace = scope === 'project' ? `${namespaceBase}.${projectId}` : namespaceBase;
-      return await serializeDataSourceWrite(this.dataSource, async () => {
-        const existing = await this.plugins.findOne({ where: { namespace } });
+      return await runSerializedTransaction(this.dataSource, async (manager) => {
+        const existing = await manager.getRepository(PluginEntity).findOne({ where: { namespace } });
         if (existing && existing.format !== inspection.format)
           throw new BadRequestException(`Plugin namespace ${namespace} already belongs to ${existing.format}`);
-        return await this.dataSource.transaction(async (manager) => {
+        {
           const pluginRepo = manager.getRepository(PluginEntity);
           const versionRepo = manager.getRepository(PluginVersionEntity);
           const componentRepo = manager.getRepository(PluginComponentEntity);
@@ -104,9 +105,9 @@ export class NativePluginService {
               format: inspection.format,
               scope,
               projectId: projectId ?? null,
-              status: existing?.activeVersionId ? existing.status : 'review-required',
-              trusted: existing?.trusted ?? false,
-              degradedReason: existing?.degradedReason ?? null,
+              status: existing?.activeVersionId && existing.status !== 'removed' ? existing.status : 'review-required',
+              trusted: existing?.status === 'removed' ? false : (existing?.trusted ?? false),
+              degradedReason: existing?.status === 'removed' ? null : (existing?.degradedReason ?? null),
             }),
           );
           let version = await versionRepo.findOne({ where: { pluginId: plugin.id, digest } });
@@ -171,12 +172,12 @@ export class NativePluginService {
           if (!plugin.activeVersionId) {
             plugin.activeVersionId = version.id;
             plugin.pendingVersionId = version.id;
-          } else if (plugin.activeVersionId !== version.id) {
+          } else if (existing?.status === 'removed' || plugin.activeVersionId !== version.id) {
             plugin.pendingVersionId = version.id;
           }
           await pluginRepo.save(plugin);
           return this.toResponse(plugin, version, componentRows);
-        });
+        }
       });
     } finally {
       await staged.cleanup();
@@ -421,8 +422,9 @@ export class NativePluginService {
     // from SQLite if any later projection or commit fails.
     for (const component of currentComponents) {
       if (component.projectionType !== 'skill' || !component.projectionId) continue;
-      touchedSkills.add(component.namespace);
-      await this.skillFiles?.removeSkillDirectory(component.namespace);
+      const storageKey = skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId });
+      touchedSkills.add(storageKey);
+      await this.skillFiles?.removeSkillDirectory(storageKey);
     }
     try {
       for (const component of this.sortComponentsForProjection(targetComponents.filter((item) => item.compatibility === 'supported')))
@@ -578,10 +580,13 @@ export class NativePluginService {
 
   private async runProjectionTransaction<T>(pluginId: string, work: (touchedSkills: Set<string>) => Promise<T>): Promise<T> {
     return serializeDataSourceWrite(this.dataSource, async () => {
+      const plugin = await this.requirePlugin(pluginId);
       const before = (await this.components.find({ where: { pluginId } })).filter(
         (component) => component.projectionType === 'skill' && component.projectionId,
       );
-      const previousByName = new Map(before.map((component) => [component.namespace, component.projectionId!]));
+      const previousByName = new Map(
+        before.map((component) => [skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId }), component.projectionId!]),
+      );
       const touchedSkills = new Set<string>();
       try {
         return await this.dataSource.transaction(async () => {
@@ -589,7 +594,7 @@ export class NativePluginService {
           const remaining = new Set(
             (await this.components.find({ where: { pluginId } }))
               .filter((component) => component.projectionType === 'skill' && component.projectionId)
-              .map((component) => component.namespace),
+              .map((component) => skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId })),
           );
           for (const name of previousByName.keys()) {
             if (remaining.has(name)) continue;
@@ -687,7 +692,7 @@ export class NativePluginService {
     if (component.kind === 'skill' && component.sourcePath) {
       const skillRoot = path.dirname(path.join(version.storagePath, component.sourcePath));
       const files = await this.readTextTree(skillRoot);
-      touchedSkills.add(component.namespace);
+      touchedSkills.add(skillStorageKey({ name: component.namespace, originProjectId: plugin.projectId }));
       const [skill, error] = await this.createSkill.execute({
         name: component.namespace,
         description: component.description || `${component.name} from ${plugin.name}`,

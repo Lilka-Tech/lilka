@@ -3,11 +3,9 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Injectable } from '@nestjs/common';
 
-export abstract class SecretVaultPort {
-  abstract put(tenantId: string, secretId: string, version: number, plaintext: string): Promise<string>;
-  abstract get(vaultRef: string): Promise<string>;
-  abstract delete(vaultRef: string): Promise<void>;
-}
+import { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
+
+export { SecretVaultPort } from '@/server/shared/ports/secret-vault.port';
 
 /** Development adapter. Production must bind SecretVaultPort to a managed KMS/vault adapter. */
 @Injectable()

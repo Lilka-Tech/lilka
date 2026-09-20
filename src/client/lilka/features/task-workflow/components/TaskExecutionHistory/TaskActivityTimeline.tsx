@@ -1,4 +1,5 @@
 import { type CSSProperties, createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
@@ -9,11 +10,14 @@ import {
 } from '@/client/lilka/components/molecules/AgentMsg/ExecutionPresentation';
 import { GenerationMetricsView } from '@/client/lilka/components/molecules/AgentMsg/GenerationMetricsView';
 import { ToolErrorControls } from '@/client/lilka/components/molecules/AgentMsg/ToolErrorControls';
+import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { useConversationPresentation, usePresentationDisclosure } from '@/client/lilka/contexts/ConversationPresentationContext';
 import { resolveAgentMsgParts } from '@/client/lilka/features/chat/components/MessagesList/MessagesList';
 import type { StepExecutionRecord, TaskExecutionMessageLike, TaskLike } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
 import { sortStepExecutions } from '@/client/lilka/features/console/views/AgenciesView/execution-helpers';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { parseCognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import { inferToolOutputStatus } from '@/client/lilka/utils/infer-tool-output-status';
 import type { ConversationResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 import { appendNarrativeText } from '@/shared/helpers/narrative-text.helper';
@@ -193,7 +197,7 @@ function sortActivityGroups(entries: ActivityGroup[]): ActivityGroup[] {
     const leftTime = activityGroupSortTime(left);
     const rightTime = activityGroupSortTime(right);
     if (leftTime !== rightTime) return leftTime - rightTime;
-    return left.sortIndex - right.sortIndex || left.title.localeCompare(right.title, 'pt-BR');
+    return left.sortIndex - right.sortIndex || left.title.localeCompare(right.title, UI_LOCALE);
   });
 }
 
@@ -221,9 +225,16 @@ function buildSubagencyActivityChildren(
 }
 
 export function formatRecordExecutionSummary(record: StepExecutionRecord): string {
-  const state = { running: 'Em execução', completed: 'Concluído', failed: 'Falhou', skipped: 'Ignorado' }[record.status];
+  const state = {
+    running: uiText('chat.running.5e1461'),
+    completed: uiText('console.completed.dbeb4d'),
+    failed: uiText('components.failed.fb6ff5'),
+    skipped: uiText('components.ignored.488f1c'),
+  }[record.status];
   const elapsed = record.startedAt && record.completedAt ? Date.parse(record.completedAt) - Date.parse(record.startedAt) : Number.NaN;
-  return Number.isFinite(elapsed) && elapsed >= 0 ? `${state} em ${(elapsed / 1000).toFixed(1)}s` : `${state} · tempo não disponível`;
+  return Number.isFinite(elapsed) && elapsed >= 0
+    ? uiText('task-workflow.in.s.aa929c', { value0: state, value1: (elapsed / 1000).toFixed(1) })
+    : uiText('task-workflow.time.unavailable.7ef77f', { value0: state });
 }
 
 export function buildActivityGroups(items: TimelineItem[], records: StepExecutionRecord[], scopeTitle: string, scopeSubtitle: string): ActivityGroup[] {
@@ -247,7 +258,12 @@ export function buildActivityGroups(items: TimelineItem[], records: StepExecutio
       key,
       executionSummary: record ? formatRecordExecutionSummary(record) : undefined,
       title: record?.stepName ?? (key === 'task' ? scopeTitle : `Step ${key.slice(0, 8)}`),
-      subtitle: record?.agentName ? `Agente ${record.agentName}${record.attempt ? ` · tentativa ${record.attempt}` : ''}` : scopeSubtitle,
+      subtitle: record?.agentName
+        ? uiText('task-workflow.agent.c7daa1', {
+            value0: record.agentName,
+            value1: record.attempt ? uiText('task-workflow.attempt.2863a4', { value0: record.attempt }) : '',
+          })
+        : scopeSubtitle,
       items: [],
       children: [],
       sortIndex: sortIndexByKey.get(key) ?? Number.POSITIVE_INFINITY,
@@ -381,7 +397,7 @@ function buildJournalToolSchedule(events: TraceEvent[]): JournalToolScheduleEntr
     if (!key || seen.has(key)) continue;
     seen.add(key);
     const payload = event.payload ?? {};
-    const toolName = typeof payload.toolName === 'string' && payload.toolName ? payload.toolName : 'Ferramenta';
+    const toolName = typeof payload.toolName === 'string' && payload.toolName ? payload.toolName : uiText('components.tool.d4dfd0');
     entries.push({
       key,
       toolName,
@@ -470,7 +486,7 @@ export function expandMessageStreamToTimelineItems(
     if (part.type !== 'tool-call') continue;
     const timing = resolveStreamToolJournalTiming(
       part.toolCall?.id,
-      part.toolCall?.name ?? 'Ferramenta',
+      part.toolCall?.name ?? uiText('components.tool.d4dfd0'),
       stepId,
       schedule,
       toolStartedAt,
@@ -495,7 +511,7 @@ export function expandMessageStreamToTimelineItems(
         stepId,
         attemptHint,
         kind: 'system',
-        title: 'Pedido ao usuário',
+        title: uiText('components.user.input.requested.1d4d9c'),
         attention: !part.resolved && (part.prompt.status === 'pending' || part.prompt.status === 'submitting'),
         content: <AgentMsgPartsList parts={[part]} compact={false} />,
       });
@@ -504,6 +520,25 @@ export function expandMessageStreamToTimelineItems(
     if (part.type === 'activity') {
       const occurredAt = new Date(cursor + 1);
       cursor = occurredAt.getTime();
+      if (part.activity.kind === 'cognitive-operation') {
+        if (events.some((event) => event.type === 'cognitive.operation' && event.payload?.eventId === part.activity.id)) continue;
+        const event = { type: 'cognitive.operation', payload: part.activity.payload };
+        const presentation = cognitiveEventPresentation(event);
+        if (presentation)
+          items.push({
+            id: `cognitive:${part.activity.id}`,
+            occurredAt,
+            order: 100_000 + index * 100 + partIndex,
+            stepId,
+            attemptHint,
+            kind: presentation.attention ? 'error' : 'system',
+            attention: presentation.attention,
+            title: presentation.title,
+            preview: presentation.summary,
+            content: <CognitiveOperationDetails event={event} />,
+          });
+        continue;
+      }
       items.push({
         id: `message-${message.id ?? index}:activity:${part.activity.id ?? partIndex}`,
         occurredAt,
@@ -521,7 +556,7 @@ export function expandMessageStreamToTimelineItems(
 
     if (part.type === 'tool-call') {
       const toolCallId = part.toolCall?.id;
-      const toolName = part.toolCall?.name ?? 'Ferramenta';
+      const toolName = part.toolCall?.name ?? uiText('components.tool.d4dfd0');
       const input = part.toolCall?.input ?? '';
       const output = part.toolCall?.out;
       const status = part.toolCall?.status;
@@ -543,14 +578,14 @@ export function expandMessageStreamToTimelineItems(
         attention: awaitingConfirmation || status === 'error' || status === 'denied',
         awaitingConfirmation,
         subtitle: awaitingConfirmation
-          ? 'aguardando confirmação'
+          ? uiText('components.awaiting.confirmation.d1ce0a')
           : status === 'denied'
-            ? 'negada'
+            ? uiText('components.denied.5ee239')
             : status === 'error'
-              ? 'falhou'
+              ? uiText('components.failed.5599c7')
               : status === 'running'
-                ? 'em execução'
-                : 'concluída',
+                ? uiText('components.running.bb3647')
+                : uiText('components.completed.8fb556'),
         preview: (status === 'error' || status === 'denied' ? output : input)?.slice(0, 180),
         content: (
           <AgentMsgPartsList
@@ -598,7 +633,7 @@ export function expandMessageStreamToTimelineItems(
         attemptHint,
         kind: 'message',
         isResponse: part.type === 'text',
-        title: part.type === 'reasoning' ? 'Raciocínio' : 'Resposta',
+        title: part.type === 'reasoning' ? uiText('components.reasoning.b25905') : uiText('components.response.40f5bf'),
         preview: text.slice(0, 180),
         content: <AgentMsgPartsList parts={[{ type: part.type, text }]} compact={false} />,
       });
@@ -622,35 +657,35 @@ export function eventLabel(type: string): string {
   return (
     (
       {
-        'task.started': 'Task iniciada',
-        'task.completed': 'Task concluída',
-        'task.terminal': 'Resultado terminal confirmado',
-        'step.started': 'Passo iniciado',
-        'step.completed': 'Passo concluído',
-        'step.failed': 'Passo falhou',
-        'model.request': 'Interação enviada ao modelo',
-        'model.request.prepared': 'Chamada ao modelo preparada',
-        'model.request.sent': 'Chamada enviada ao modelo',
-        'model.response': 'Resposta do modelo concluída',
-        'model.response.completed': 'Resposta do modelo concluída',
-        'model.response.failed': 'Chamada ao modelo falhou',
-        'model.failed': 'Chamada ao modelo falhou',
-        'model.fallback': 'Provider falhou; fallback acionado',
-        'model.continuation_handoff': 'Handoff de continuação entre providers',
-        'model.stream.idle_timeout': 'Provider ficou sem responder',
-        'generation.interrupted': 'Geração interrompida',
-        'context.compacted': 'Contexto compactado',
-        'context.compaction_failed': 'Compactação do contexto falhou',
-        'context.compaction.started': 'Compressão de contexto iniciada',
-        'context.compaction.completed': 'Compressão de contexto concluída',
-        'context.compaction.failed': 'Compressão de contexto falhou',
-        'message.persisted': 'Mensagem salva',
-        'message.accepted': 'Mensagem recebida',
-        'execution.started': 'Execução iniciada',
-        'execution.completed': 'Execução concluída',
-        'execution.failed': 'Execução falhou',
-        'execution.abandoned': 'Execução anterior substituída',
-        'workspace.created': 'Workspace preparado',
+        'task.started': uiText('components.task.started.177f24'),
+        'task.completed': uiText('inbox.task.completed.99cb53'),
+        'task.terminal': uiText('components.terminal.outcome.confirmed.7b8065'),
+        'step.started': uiText('components.step.started.f8a2bb'),
+        'step.completed': uiText('task-workflow.step.completed.a97ae9'),
+        'step.failed': uiText('components.step.failed.aba404'),
+        'model.request': uiText('task-workflow.interaction.sent.to.the.model.6bb955'),
+        'model.request.prepared': uiText('task-workflow.model.call.prepared.56737f'),
+        'model.request.sent': uiText('task-workflow.call.sent.to.the.model.b86911'),
+        'model.response': uiText('task-workflow.model.response.completed.a353e6'),
+        'model.response.completed': uiText('task-workflow.model.response.completed.a353e6'),
+        'model.response.failed': uiText('task-workflow.model.call.failed.d29523'),
+        'model.failed': uiText('task-workflow.model.call.failed.d29523'),
+        'model.fallback': uiText('components.provider.failed.fallback.activated.e94d13'),
+        'model.continuation_handoff': uiText('task-workflow.continuation.handoff.between.providers.7a6e75'),
+        'model.stream.idle_timeout': uiText('task-workflow.provider.stopped.responding.478069'),
+        'generation.interrupted': uiText('task-workflow.generation.interrupted.471812'),
+        'context.compacted': uiText('components.context.compressed.2fbd61'),
+        'context.compaction_failed': uiText('task-workflow.context.compaction.failed.8d6f93'),
+        'context.compaction.started': uiText('task-workflow.context.compression.started.2656a8'),
+        'context.compaction.completed': uiText('task-workflow.context.compression.completed.a8dc25'),
+        'context.compaction.failed': uiText('task-workflow.context.compression.failed.fbc1e7'),
+        'message.persisted': uiText('components.message.saved.fc5c68'),
+        'message.accepted': uiText('components.message.received.0d110d'),
+        'execution.started': uiText('task-workflow.execution.started.e77feb'),
+        'execution.completed': uiText('task-workflow.execution.completed.312548'),
+        'execution.failed': uiText('task-workflow.execution.failed.70b1e2'),
+        'execution.abandoned': uiText('task-workflow.previous.execution.replaced.19ba9a'),
+        'workspace.created': uiText('components.workspace.prepared.20952b'),
       } as Record<string, string>
     )[type] ?? type
   );
@@ -698,7 +733,7 @@ function partTextFromPayload(payload: Record<string, unknown>): string {
 function toolNameFromPayload(payload: Record<string, unknown>): string {
   if (typeof payload.toolName === 'string' && payload.toolName) return payload.toolName;
   if (typeof payload.name === 'string' && payload.name) return payload.name;
-  return 'Ferramenta';
+  return uiText('components.tool.d4dfd0');
 }
 
 function isNarrativeStreamPartType(type: string): boolean {
@@ -797,7 +832,7 @@ export function expandResponsePartBatches(
       stepId,
       kind: 'message',
       isResponse: !isReasoning,
-      title: isReasoning ? 'Raciocínio' : 'Resposta',
+      title: isReasoning ? uiText('components.reasoning.b25905') : uiText('components.response.40f5bf'),
       preview: text.slice(0, 180),
       content: <AgentMsgPartsList parts={[{ type: isReasoning ? 'reasoning' : 'text', text }]} compact={false} />,
     });
@@ -840,6 +875,27 @@ export function expandResponsePartBatches(
 
     flushPendingNarrative();
 
+    if (part.type === 'cognitive-operation') {
+      const activity = parseCognitiveOperationActivity(payload);
+      if (!activity || events.some((event) => event.type === 'cognitive.operation' && event.payload?.eventId === activity.id)) continue;
+      if (items.some((item) => item.id === `cognitive:${activity.id}`)) continue;
+      const event = { type: 'cognitive.operation', payload: activity.payload };
+      const presentation = cognitiveEventPresentation(event);
+      if (presentation)
+        items.push({
+          id: `cognitive:${activity.id}`,
+          occurredAt,
+          order,
+          stepId,
+          kind: presentation.attention ? 'error' : 'system',
+          attention: presentation.attention,
+          title: presentation.title,
+          preview: presentation.summary,
+          content: <CognitiveOperationDetails event={event} />,
+        });
+      continue;
+    }
+
     if (part.type === 'tool-call') {
       const toolCallId = part.toolCallId ?? (typeof payload.toolCallId === 'string' ? payload.toolCallId : undefined);
       const toolName = toolNameFromPayload(payload);
@@ -851,7 +907,7 @@ export function expandResponsePartBatches(
         stepId,
         kind: 'tool',
         title: toolName,
-        subtitle: 'em execução',
+        subtitle: uiText('components.running.bb3647'),
         preview: input.slice(0, 180),
         content: (
           <AgentMsgPartsList
@@ -873,13 +929,20 @@ export function expandResponsePartBatches(
       if (toolCallId) coveredToolCallIds.add(toolCallId);
       const existing = toolCallId ? pendingTools.get(`${streamKey(batch)}:${toolCallId}`) : undefined;
       const toolName =
-        typeof payload.toolName === 'string' || typeof payload.name === 'string' ? toolNameFromPayload(payload) : (existing?.item.title ?? 'Ferramenta');
+        typeof payload.toolName === 'string' || typeof payload.name === 'string'
+          ? toolNameFromPayload(payload)
+          : (existing?.item.title ?? uiText('components.tool.d4dfd0'));
       const output =
         asText(payload.output ?? payload.result ?? payload.error) ??
-        (Object.keys(payload).length ? JSON.stringify(payload, null, 2) : 'Conteúdo da saída não disponível neste registro.');
+        (Object.keys(payload).length ? JSON.stringify(payload, null, 2) : uiText('task-workflow.output.content.is.not.available.in.this.record.43c4ff'));
       const status = part.type === 'tool-error' ? 'error' : (inferToolOutputStatus(output) ?? 'done');
       const item: TimelineItem = existing?.item ?? { id: `batch-${batch.id}:${part.partIndex}`, occurredAt, order, stepId, kind: 'tool', title: toolName };
-      item.subtitle = status === 'denied' ? 'negada' : status === 'error' ? 'falhou' : 'concluída';
+      item.subtitle =
+        status === 'denied'
+          ? uiText('components.denied.5ee239')
+          : status === 'error'
+            ? uiText('components.failed.5599c7')
+            : uiText('components.completed.8fb556');
       item.attention = status === 'error' || status === 'denied';
       item.preview = (item.attention ? output : (existing?.input ?? output)).slice(0, 180);
       item.content = (
@@ -968,7 +1031,7 @@ function buildTimeline(
       order: 0,
       stepId: null,
       kind: 'step',
-      title: 'Missão recebida',
+      title: uiText('task-workflow.mission.received.1679f9'),
       preview: originalTaskInput.slice(0, 180),
       content: <pre style={payloadStyle}>{originalTaskInput}</pre>,
     });
@@ -985,7 +1048,7 @@ function buildTimeline(
     const payloadStepId = typeof payload.stepId === 'string' ? payload.stepId : null;
     if (isJournalToolEventType(event.type)) {
       const result = correlationKey ? resultByKey.get(correlationKey) : undefined;
-      const toolName = typeof payload.toolName === 'string' ? payload.toolName : 'Ferramenta';
+      const toolName = typeof payload.toolName === 'string' ? payload.toolName : uiText('components.tool.d4dfd0');
       const input = asText(payload.input ?? payload.args) ?? '';
       const output = asText(result?.payload?.output ?? result?.payload?.result ?? payload.error);
       const failed = event.type === 'tool.call.failed';
@@ -997,7 +1060,11 @@ function buildTimeline(
         kind: 'tool',
         title: toolName,
         attention: failed,
-        subtitle: failed ? 'falhou' : result ? 'concluída' : 'sem resultado registrado',
+        subtitle: failed
+          ? uiText('components.failed.5599c7')
+          : result
+            ? uiText('components.completed.8fb556')
+            : uiText('task-workflow.no.result.recorded.e803a5'),
         preview: ((failed ? output : input) ?? '').slice(0, 180),
         content: (
           <AgentMsgPartsList
@@ -1020,6 +1087,21 @@ function buildTimeline(
       continue;
     }
     const snapshot = resolveEventSnapshot(event, snapshots);
+    const cognitive = cognitiveEventPresentation(event);
+    if (cognitive) {
+      items.push({
+        id: event.id,
+        occurredAt: new Date(event.occurredAt),
+        order: event.sequence,
+        stepId: event.stepId ?? payloadStepId ?? snapshot?.stepId ?? null,
+        attention: cognitive.attention,
+        kind: cognitive.attention ? 'error' : 'system',
+        title: cognitive.title,
+        preview: cognitive.summary,
+        content: <CognitiveOperationDetails event={event} />,
+      });
+      continue;
+    }
     const isError = event.type.includes('failed') || event.type.includes('error') || event.type === 'generation.interrupted';
     const isModel = event.type === 'model.request' || event.type === 'model.request.prepared';
     const isCompactionCompleted = event.type === 'context.compaction.completed' || event.type === 'context.compacted';
@@ -1035,14 +1117,18 @@ function buildTimeline(
       ),
       kind: isError ? 'error' : isModel ? 'model' : event.type.startsWith('step.') || event.type.startsWith('task.') ? 'step' : 'system',
       title: eventLabel(event.type),
-      subtitle: isModel && snapshot?.context.kind === 'context-compaction-request' ? 'Compactação de contexto' : undefined,
+      subtitle: isModel && snapshot?.context.kind === 'context-compaction-request' ? uiText('task-workflow.context.compaction.8f962b') : undefined,
       preview: isModel
-        ? `System prompt, messages, skills, tools, memória, anexos e configuração enviados${snapshot?.transportCaptureLevel === 'exact_transport' ? ' (transporte exato).' : '.'}`
+        ? uiText('task-workflow.system.prompt.messages.skills.tools.memory.attachments.and.6940c1', {
+            value0: snapshot?.transportCaptureLevel === 'exact_transport' ? ' (transporte exato).' : '.',
+          })
         : asText(payload.summary ?? payload.error ?? payload.reason ?? payload.message),
       content:
         isCompactionCompleted && compactionSummary ? (
           <details>
-            <summary style={rawSummaryStyle}>{fallbackUsed ? 'Contexto de fallback usado' : 'Contexto resumido pelo modelo'}</summary>
+            <summary style={rawSummaryStyle}>
+              {fallbackUsed ? uiText('components.fallback.context.used.174808') : uiText('components.context.summarized.by.the.model.88a33c')}
+            </summary>
             <pre style={payloadStyle}>{compactionSummary}</pre>
           </details>
         ) : snapshot ? (
@@ -1090,13 +1176,23 @@ function buildTimeline(
       attemptHint,
       kind: 'message',
       isResponse: message.role === 'assistant',
-      title: `Mensagem · ${{ user: 'usuário', assistant: 'assistente', system: 'sistema', tool: 'ferramenta' }[message.role ?? ''] ?? message.role ?? 'origem desconhecida'}`,
+      title: uiText('task-workflow.message.c2b82e', {
+        value0:
+          {
+            user: uiText('task-workflow.user.96dd38'),
+            assistant: uiText('components.assistant.fc0cd5'),
+            system: uiText('components.system.2bd603'),
+            tool: uiText('components.tool.5918c9'),
+          }[message.role ?? ''] ??
+          message.role ??
+          uiText('components.unknown.origin.111ee9'),
+      }),
       preview,
       content: (
         <div style={{ display: 'grid', gap: 10 }}>
           {parts.length > 0 && <AgentMsgPartsList parts={parts} compact={false} />}
           <details>
-            <summary style={rawSummaryStyle}>Ver entidade completa</summary>
+            <summary style={rawSummaryStyle}>{uiText('components.view.full.entity.1526f8')}</summary>
             <pre style={payloadStyle}>{JSON.stringify(body, null, 2)}</pre>
           </details>
         </div>
@@ -1144,10 +1240,10 @@ export function resolveTimelineRecord(
 }
 
 function formatTimestamp(date: Date): string {
-  if (date.getTime() === 0) return 'início';
+  if (date.getTime() === 0) return uiText('task-workflow.start.521162');
   return Number.isNaN(date.getTime())
-    ? 'horário indisponível'
-    : date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    ? uiText('task-workflow.time.unavailable.589a12')
+    : date.toLocaleTimeString(UI_LOCALE, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 }
 
 export function TaskActivityTimeline({
@@ -1188,9 +1284,19 @@ export function TaskActivityTimeline({
   );
   const traceError = traceQueries.find((query) => query.isError)?.error;
   if ((runsQuery.isLoading || traceQueries.some((query) => query.isLoading)) && messages.length === 0)
-    return <div style={emptyStyle}>Carregando atividade dos agentes…</div>;
-  if (runsQuery.isError) return <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>Não foi possível listar os journals: {runsQuery.error.message}</div>;
-  if (traceError) return <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>Não foi possível carregar o journal: {traceError.message}</div>;
+    return <div style={emptyStyle}>{uiText('conversation-debugger.loading.agent.activity.d573b2')}</div>;
+  if (runsQuery.isError)
+    return (
+      <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>
+        {uiText('task-workflow.could.not.list.journals.7c7f30')} {runsQuery.error.message}
+      </div>
+    );
+  if (traceError)
+    return (
+      <div style={{ ...emptyStyle, color: 'var(--lk-err)' }}>
+        {uiText('task-workflow.could.not.load.journal.70c4aa')} {traceError.message}
+      </div>
+    );
   return (
     <AgentActivityTimeline
       presentationKey={`${projectId}:${task.id}:activity`}
@@ -1216,7 +1322,7 @@ export function AgentActivityTimeline({
   messages = [],
   originalTaskInput,
   scopeTitle = 'Task',
-  scopeSubtitle = 'Contexto geral da execução',
+  scopeSubtitle = uiText('task-workflow.overall.execution.context.7cf0a4'),
   grouped = true,
 }: {
   presentationKey?: string;
@@ -1269,19 +1375,19 @@ export function AgentActivityTimeline({
         ].map((key) => [key, open]),
       ),
     );
-  if (items.length === 0) return <div style={emptyStyle}>Nenhuma atividade detalhada foi registrada.</div>;
+  if (items.length === 0) return <div style={emptyStyle}>{uiText('task-workflow.no.detailed.activity.was.recorded.835fe9')}</div>;
   return (
     <ToolPresentationSecretsContext.Provider value={presentationSecrets}>
       <TimelineMetrics.Provider value={{ records, messages }}>
         <TimelinePresentationKey.Provider value={prefix}>
           <div ref={root} style={{ display: 'grid', gap: 8 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(true)}>
-                Expandir tudo
-              </button>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(false)}>
-                Recolher tudo
-              </button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
+                {uiText('components.expand.all.90a16c')}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(false)}>
+                {uiText('components.collapse.all.66e596')}
+              </Button>
             </div>
             {allItems.some((item) => item.kind === 'tool') && (
               <ToolErrorControls
@@ -1360,7 +1466,7 @@ function ActivityGroupPanel({ group, nested = false }: { group: ActivityGroup; n
             <strong style={{ fontSize: nested ? 13 : 13.5 }}>{group.title}</strong>
             <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
               {group.executionSummary ? `${group.executionSummary} · ` : ''}
-              {group.subtitle} · {countActivityGroupActions(group)} ações
+              {group.subtitle} · {countActivityGroupActions(group)} {uiText('task-workflow.actions.b6c286')}
             </span>
           </span>
           <Icon name="Chev" size="sm" />
@@ -1379,6 +1485,7 @@ function ActivityGroupPanel({ group, nested = false }: { group: ActivityGroup; n
         metricMessages.map((message, index) => (
           <GenerationMetricsView
             key={message.id ?? index}
+            outputText={message.output ?? (typeof message.content === 'string' ? message.content : undefined)}
             telemetry={message.generationMetrics}
             usage={message.usage as Parameters<typeof GenerationMetricsView>[0]['usage']}
             duration={
@@ -1408,9 +1515,12 @@ function SubagencyActivityGroupPanel({ group, nested = false }: { group: Subagen
       >
         <summary style={groupSummaryStyle}>
           <span style={{ display: 'grid', gap: 2, minWidth: 0 }}>
-            <strong style={{ fontSize: nested ? 13 : 13.5 }}>Subagência · {group.agencyName}</strong>
+            <strong style={{ fontSize: nested ? 13 : 13.5 }}>
+              {uiText('task-workflow.subagency.908f2e')} {group.agencyName}
+            </strong>
             <span style={{ fontSize: 11.5, color: 'var(--lk-fg-3)' }}>
-              {group.wrapperStepName} · Tentativa {group.wrapperAttempt} · {countSubagencyActivityActions(group)} ações
+              {group.wrapperStepName} {uiText('components.attempt.e156a6')} {group.wrapperAttempt} · {countSubagencyActivityActions(group)}{' '}
+              {uiText('task-workflow.actions.b6c286')}
             </span>
           </span>
           <Icon name="Chev" size="sm" />
@@ -1439,7 +1549,7 @@ function TimelineRow({ item }: { item: TimelineItem }) {
   );
   if (item.isResponse)
     return (
-      <section aria-label="Resposta registrada" style={rowStyle}>
+      <section aria-label={uiText('components.response.recorded.5e70cf')} style={rowStyle}>
         <div style={rowSummaryStyle}>
           <strong>{item.kind === 'tool' ? redactPresentationText(item.title, secrets) : item.title}</strong>
         </div>
@@ -1514,7 +1624,7 @@ const groupSummaryStyle: CSSProperties = {
 };
 const groupBodyStyle: CSSProperties = { display: 'grid', gap: 7, padding: 10, borderTop: '1px solid var(--lk-border)' };
 const nestedGroupStyle: CSSProperties = { borderColor: 'var(--lk-border)', background: 'var(--lk-bg)' };
-const nestedGroupsStyle: CSSProperties = { display: 'grid', gap: 8, paddingTop: 4 };
+const _nestedGroupsStyle: CSSProperties = { display: 'grid', gap: 8, paddingTop: 4 };
 const flatTimelineStyle: CSSProperties = { display: 'grid', gap: 7 };
 const rowStyle: CSSProperties = { border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', overflow: 'hidden' };
 const rowSummaryStyle: CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 9, padding: '10px 11px', cursor: 'pointer', listStyle: 'none' };

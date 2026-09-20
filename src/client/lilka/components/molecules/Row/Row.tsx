@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RowProps {
   label: string;
@@ -10,7 +11,7 @@ export interface RowProps {
  * Mirrors mock `Row` (agent-config.jsx:207-214).
  */
 export function Row({ label, children }: RowProps) {
-  const normalizedLabel = label.trim() || 'Campo';
+  const normalizedLabel = label.trim() || uiText('components.field.9c0347');
 
   return (
     <div

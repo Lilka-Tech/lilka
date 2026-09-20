@@ -31,8 +31,29 @@ function copyPrunedNativeDependencies(): void {
     for (const file of ['package.json', 'index.js']) copy(`node_modules/file-uri-to-path/${file}`, `${destinationRoot}/file-uri-to-path/${file}`);
   }
 
+  copySqliteVec();
+
   const pty = ptyFilename();
   copy(`node_modules/bun-pty/rust-pty/target/release/${pty}`, `native/${pty}`);
+}
+
+/**
+ * Stages the required sqlite-vec vector-search extension. The JS shim resolves its native binary
+ * from a sibling platform package (`sqlite-vec-<os>-<arch>/vec0.<ext>`), so both the shim and the
+ * matching platform package must be copied side by side into the runtime node_modules staging dirs.
+ * The extension is required at runtime (startup fails without it), so a missing binary is fatal.
+ */
+function copySqliteVec(): void {
+  const os = process.platform === 'win32' ? 'windows' : process.platform;
+  const platformPackage = `sqlite-vec-${os}-${process.arch}`;
+  const extension = process.platform === 'win32' ? 'dll' : process.platform === 'darwin' ? 'dylib' : 'so';
+  for (const destinationRoot of ['node_modules', 'modules']) {
+    for (const file of ['package.json', 'index.cjs', 'index.mjs', 'index.d.ts']) {
+      copy(`node_modules/sqlite-vec/${file}`, `${destinationRoot}/sqlite-vec/${file}`);
+    }
+    copy(`node_modules/${platformPackage}/package.json`, `${destinationRoot}/${platformPackage}/package.json`);
+    copy(`node_modules/${platformPackage}/vec0.${extension}`, `${destinationRoot}/${platformPackage}/vec0.${extension}`);
+  }
 }
 
 function copyCopilotRuntime(): void {
@@ -99,7 +120,16 @@ async function main(): Promise<void> {
     // identifiers stable in Bun; its name preservation changes decorated entity names.
     minify: { syntax: true, whitespace: true, identifiers: false },
     sourcemap: process.env.LILKA_DESKTOP_DIAGNOSTIC_BUILD === 'true' ? 'external' : 'none',
-    external: ['sqlite3', '@nestjs/websockets', '@nestjs/microservices', '@fastify/view', '@nestjs/platform-express', 'class-transformer', 'class-validator'],
+    external: [
+      'sqlite3',
+      'sqlite-vec',
+      '@nestjs/websockets',
+      '@nestjs/microservices',
+      '@fastify/view',
+      '@nestjs/platform-express',
+      'class-transformer',
+      'class-validator',
+    ],
   });
 
   if (!build.success) {

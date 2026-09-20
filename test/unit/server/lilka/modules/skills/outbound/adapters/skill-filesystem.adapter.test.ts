@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'bun:test';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { resolveSkillStorageRoot } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -12,6 +13,22 @@ describe('SkillFilesystemAdapter', () => {
     if (!tmpDir) return;
     await fs.rm(tmpDir, { recursive: true, force: true });
     tmpDir = null;
+  });
+
+  it('isolates runtime skill files under the data override and preserves the default', async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-skill-runtime-'));
+    expect(resolveSkillStorageRoot({})).toBe(path.join(os.homedir(), '.agents', 'skills'));
+    const before = process.env.LILKA_DATA_DIR;
+    let adapter: SkillFilesystemAdapter;
+    try {
+      process.env.LILKA_DATA_DIR = tmpDir;
+      adapter = new SkillFilesystemAdapter(createPinoLoggerMock() as any);
+    } finally {
+      if (before === undefined) delete process.env.LILKA_DATA_DIR;
+      else process.env.LILKA_DATA_DIR = before;
+    }
+    await adapter!.syncSkillToFilesystem('isolated', [{ path: 'SKILL.md', content: '# Isolated' }]);
+    expect(await fs.readFile(path.join(tmpDir, 'skills/isolated/SKILL.md'), 'utf8')).toBe('# Isolated');
   });
 
   it('does not read operating-system metadata as skill files', async () => {

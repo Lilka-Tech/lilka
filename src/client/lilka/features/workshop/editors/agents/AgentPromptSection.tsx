@@ -8,7 +8,7 @@ const rootStyle: CSSProperties = {
   minWidth: 0,
   display: 'flex',
   flexDirection: 'column',
-  overflow: 'auto',
+  overflow: 'hidden',
 };
 
 interface AgentPromptSectionProps {

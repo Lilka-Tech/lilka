@@ -21,7 +21,9 @@ export function historyAccessibilityTextCapture(root: AxNode, maxChars = 100_000
   const parts: string[] = [];
   let remaining = maxChars;
   while (frames.length && remaining > 0) {
-    const next = frames[frames.length - 1]!.next();
+    const frame = frames[frames.length - 1];
+    if (!frame) break;
+    const next = frame.next();
     if (next.done) {
       frames.pop();
       continue;
@@ -34,7 +36,11 @@ export function historyAccessibilityTextCapture(root: AxNode, maxChars = 100_000
       }
       if (!remaining) break;
       let end = Math.min(value.length, remaining);
-      if (end < value.length && end > 0 && /[\uD800-\uDBFF]/.test(value[end - 1]!) && /[\uDC00-\uDFFF]/.test(value[end]!)) end--;
+      if (end < value.length && end > 0) {
+        const prev = value[end - 1];
+        const curr = value[end];
+        if (prev && curr && /[\uD800-\uDBFF]/.test(prev) && /[\uDC00-\uDFFF]/.test(curr)) end--;
+      }
       const part = value.slice(0, end);
       parts.push(part);
       remaining -= part.length;

@@ -16,6 +16,7 @@ import { RecordingEntity } from '@/server/lilka/recordings/domain/entities/recor
 import { QueryRecordingsUseCase } from '@/server/lilka/recordings/domain/use-cases/query-recordings.use-case';
 import { RecordingsModule } from '@/server/lilka/recordings/recordings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { lilkaSqliteTypeOrmRoot } from '../../shared/lilka-sqlite-test-db';
 
 let workspace: string;
 let ownedProjectId: string | undefined;
@@ -29,17 +30,9 @@ let recordingRepository: Repository<RecordingEntity>;
 beforeAll(async () => {
   workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'lilka-recording-e2e-'));
   execFileSync('git', ['init', '-b', 'main', workspace], { stdio: 'ignore' });
-  const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
-
   const moduleRef = await Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
+      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
       TRPCModule.forRoot({}),
       GlobalModule,
       LoggerModule.forRoot({

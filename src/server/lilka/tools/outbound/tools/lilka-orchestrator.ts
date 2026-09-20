@@ -4,6 +4,7 @@ import { AgentTools } from './lilka/agent.tools';
 import { AgentMigrationTools } from './lilka/agent-migration.tools';
 import { CommandTools } from './lilka/command.tools';
 import { ConversationTools } from './lilka/conversation.tools';
+import { ConversationProcessingTools } from './lilka/conversation-processing.tools';
 import { ImprovementTools } from './lilka/improvement.tools';
 import { KnowledgeLabTools } from './lilka/knowledge-lab.tools';
 import { McpTools } from './lilka/mcp.tools';
@@ -22,6 +23,7 @@ import { ValidationTools } from './lilka/validation.tools';
 export class LilkaToolsOrchestrator {
   constructor(
     private readonly agencyTools: AgencyTools,
+    private readonly conversationProcessingTools: ConversationProcessingTools,
     private readonly agentMigrationTools: AgentMigrationTools,
     private readonly agentTools: AgentTools,
     private readonly modelTools: ModelTools,
@@ -43,6 +45,7 @@ export class LilkaToolsOrchestrator {
 
   registerAll(): void {
     this.agencyTools.registerAll();
+    this.conversationProcessingTools.registerAll();
     this.agentMigrationTools.registerAll();
     this.agentTools.registerAll();
     this.modelTools.registerAll();

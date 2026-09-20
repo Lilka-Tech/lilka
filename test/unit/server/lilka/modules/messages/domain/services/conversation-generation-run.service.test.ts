@@ -137,6 +137,34 @@ describe('ConversationGenerationRunService', () => {
     expect(await service.queryActiveByConversationId(CONVERSATION_ID as any)).toBeNull();
   });
 
+  it('cancels pending subagent questions on the dialogue coordinator when a live run is cancelled', async () => {
+    const cancelledRuns: string[] = [];
+    const dialogueCoordinator = {
+      cancelAll: (runId: string) => cancelledRuns.push(runId),
+      hasPending: () => false,
+    };
+    const service = new ConversationGenerationRunService(
+      {
+        execute: async function* (input: { abortSignal?: AbortSignal }) {
+          await new Promise<void>((resolve) => input.abortSignal?.addEventListener('abort', () => resolve(), { once: true }));
+          yield { type: 'text-delta', text: 'cancelled' };
+          return 'cancelled';
+        },
+      } as any,
+      createRunRepoMock() as any,
+      createLivenessMock() as any,
+      createAcpCoordinatorMock() as any,
+      createPinoLoggerMock() as any,
+      dialogueCoordinator as any,
+    );
+
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'hello' } as any);
+    await waitForActive(CONVERSATION_ID, service, true);
+    await service.cancel({ runId: run.runId, conversationId: CONVERSATION_ID as any });
+
+    expect(cancelledRuns).toContain(run.runId);
+  });
+
   it('replays only events after the requested event index', async () => {
     const service = createService(async function* () {
       yield { type: 'text-delta', text: 'first' };

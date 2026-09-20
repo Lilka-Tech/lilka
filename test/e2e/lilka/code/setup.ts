@@ -11,6 +11,7 @@ import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { FilesystemWatcherModule } from '@/server/lilka/filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from '@/server/lilka/git-status/git-status.module';
@@ -39,13 +40,14 @@ import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.modul
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 import { MockAiAdapter } from '../chat/mocks/mock-ai.adapter';
-
-const entitiesPath = path.join(__dirname, '../../../../src/**/*.entity{.ts,.js}');
 
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 export interface CodeE2EContext {
@@ -59,15 +61,10 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
 
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
+      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
       TRPCModule.forRoot({}),
       GlobalModule,
+      DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
       ProvidersModule,
       ModelsModule,
@@ -102,97 +99,85 @@ export async function createCodeE2EServer(): Promise<CodeE2EContext> {
   const app = moduleRef.createNestApplication(new FastifyAdapter());
   const httpAdapter = app.getHttpAdapter();
 
-  httpAdapter.post('/__e2e/fixtures', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', () => {
-      const parsed = JSON.parse(body);
-      if (parsed.stepId) {
-        mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
-      } else if (parsed.sequential) {
-        mockAi.registerSequentialFixture(parsed.fixture);
-      } else {
-        mockAi.registerFixture(parsed.agentName, parsed.fixture);
-      }
-      res.statusCode = 200;
-      res.end('ok');
-    });
+  httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    const parsed = JSON.parse(body);
+    if (parsed.stepId) {
+      mockAi.registerStepFixture(parsed.stepId, parsed.fixture);
+    } else if (parsed.sequential) {
+      mockAi.registerSequentialFixture(parsed.fixture);
+    } else {
+      mockAi.registerFixture(parsed.agentName, parsed.fixture);
+    }
+    res.code(200);
+    res.send('ok');
   });
 
-  httpAdapter.post('/__e2e/fixtures/clear', (_req: any, res: any) => {
+  httpAdapter.post('/__e2e/fixtures/clear', async (_req: any, res: any) => {
     mockAi.clearFixtures();
-    clearRuntimeState(app)
+    return clearRuntimeState(app)
       .then(() => {
-        res.statusCode = 200;
-        res.end('ok');
+        res.code(200);
+        res.send('ok');
       })
       .catch((error) => {
-        res.statusCode = 500;
-        res.end(error instanceof Error ? error.message : String(error));
+        res.code(500);
+        res.send(error instanceof Error ? error.message : String(error));
       });
   });
-  httpAdapter.get('/__e2e/generations', (_req: any, res: any) => {
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify(mockAi.getGenerationLog()));
+  httpAdapter.get('/__e2e/generations', async (_req: any, res: any) => {
+    res.code(200);
+    res.header('Content-Type', 'application/json');
+    res.send(JSON.stringify(mockAi.getGenerationLog()));
   });
 
-  httpAdapter.post('/__e2e/agency/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const seed = JSON.parse(body) as SeedPayload;
-        const result = await seedAgency(app, seed);
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify(result));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
+  httpAdapter.post('/__e2e/agency/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const seed = JSON.parse(body) as SeedPayload;
+      const result = await seedAgency(app, seed);
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify(result));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message }));
+    }
   });
 
-  httpAdapter.post('/__e2e/agent/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { name, projectId } = JSON.parse(body) as { name: string; projectId?: string | null };
-        const agentId = await seedAgent(app, name);
-        if (projectId) await app.get(LinkAgentToProjectUseCase).execute({ projectId, agentId });
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ agentId }));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message }));
-      }
-    });
+  httpAdapter.post('/__e2e/agent/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const { name, projectId } = JSON.parse(body) as { name: string; projectId?: string | null };
+      const agentId = await seedAgent(app, name, projectId);
+      if (projectId) await app.get(LinkAgentToProjectUseCase).execute({ projectId, agentId });
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify({ agentId }));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message }));
+    }
   });
 
-  httpAdapter.post('/__e2e/project/seed', (req: any, res: any) => {
-    let body = '';
-    req.on('data', (chunk: string) => (body += chunk));
-    req.on('end', async () => {
-      try {
-        const { name, localFolderPath } = JSON.parse(body) as { name: string; localFolderPath: string };
-        const createProject = app.get(CreateProjectUseCase);
-        const [project, error] = await createProject.execute({ name, localFolderPath });
-        if (error || !project) {
-          res.statusCode = 500;
-          res.end(JSON.stringify({ error: error?.message ?? 'Failed to create project' }));
-          return;
-        }
-        res.statusCode = 200;
-        res.setHeader('Content-Type', 'application/json');
-        res.end(JSON.stringify({ projectId: project.id }));
-      } catch (err: any) {
-        res.statusCode = 500;
-        res.end(JSON.stringify({ error: err.message }));
+  httpAdapter.post('/__e2e/project/seed', async (req: any, res: any) => {
+    const body = JSON.stringify(req.body ?? {});
+    try {
+      const { name, localFolderPath } = JSON.parse(body) as { name: string; localFolderPath: string };
+      const createProject = app.get(CreateProjectUseCase);
+      const [project, error] = await createProject.execute({ name, localFolderPath });
+      if (error || !project) {
+        res.code(500);
+        res.send(JSON.stringify({ error: error?.message ?? 'Failed to create project' }));
+        return;
       }
-    });
+      res.code(200);
+      res.header('Content-Type', 'application/json');
+      res.send(JSON.stringify({ projectId: project.id }));
+    } catch (err: any) {
+      res.code(500);
+      res.send(JSON.stringify({ error: err.message }));
+    }
   });
 
   await app.init();
@@ -266,16 +251,19 @@ async function ensureModelId(app: INestApplication): Promise<string> {
 }
 
 // Creates (or reuses) a model-backed agent so the Cowork chat can converse with it.
-async function seedAgent(app: INestApplication, name: string): Promise<string> {
+async function seedAgent(app: INestApplication, name: string, projectId?: string | null): Promise<string> {
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
   const agentRepo = ds.getRepository('AgentEntity');
-  const existing = await agentRepo.findOne({ where: { name } });
+  const existing = (await agentRepo.find({ where: { name } })).find(
+    (agent: { scopeProjectId?: string | null }) => (agent.scopeProjectId ?? null) === (projectId ?? null),
+  );
   if (existing) return existing.id;
 
   const modelId = await ensureModelId(app);
   const agent = (await app.get(CreateAgentUseCase).execute({
     name,
+    ...(projectId ? { scopeType: 'project', scopeProjectId: projectId } : {}),
     description: `E2E agent ${name}`,
     systemPrompt: `You are ${name}`,
     modelId,
@@ -287,23 +275,8 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
   const { DataSource } = await import('typeorm');
   const ds = app.get(DataSource);
 
-  const modelId = await ensureModelId(app);
-
-  const agentRepo = ds.getRepository('AgentEntity');
-  const createAgent = app.get(CreateAgentUseCase);
   const agentIds: Record<string, string> = {};
-  for (const agentName of seed.agents) {
-    let agent = await agentRepo.findOne({ where: { name: agentName } });
-    if (!agent) {
-      agent = (await createAgent.execute({
-        name: agentName,
-        description: `E2E agent ${agentName}`,
-        systemPrompt: `You are ${agentName}`,
-        modelId,
-      })) as unknown as { id: string };
-    }
-    agentIds[agentName] = agent.id;
-  }
+  for (const agentName of seed.agents) agentIds[agentName] = await seedAgent(app, agentName, seed.projectId);
 
   const createAgency = app.get(CreateAgencyUseCase);
   const agency = await createAgency.execute({
@@ -327,17 +300,22 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
     stepIds[stepInput.name] = step.id;
   }
 
-  const stepRepo = ds.getRepository('StepEntity');
-  for (const stepInput of seed.steps) {
-    const stepIndex = seed.steps.indexOf(stepInput);
-    const nextNames = stepInput.allowedNextStepNames ?? (stepIndex < seed.steps.length - 1 ? [seed.steps[stepIndex + 1].name] : []);
-    if (nextNames.length) {
-      const allowedNextStepIds = nextNames.map((name) => stepIds[name]).filter((id): id is string => !!id);
-      if (allowedNextStepIds.length) {
-        await stepRepo.update(stepIds[stepInput.name], { allowedNextStepIds });
-      }
-    }
-  }
+  await linkSeedSteps(ds.getRepository('StepEntity'), seed.steps, stepIds);
 
+  const { AgencyFinalStepService } = await import('@/server/lilka/steps/domain/services/agency-final-step.service');
+  stepIds.Finalizado = (await app.get(AgencyFinalStepService).ensureFinalStep(agency.id)).id;
   return { agencyId: agency.id, agentIds, stepIds };
+}
+
+async function linkSeedSteps(
+  stepRepo: { update: (id: string, data: { allowedNextStepIds: string[] }) => Promise<unknown> },
+  steps: SeedPayload['steps'],
+  stepIds: Record<string, string>,
+) {
+  for (const [index, step] of steps.entries()) {
+    const next = steps[index + 1];
+    const names = step.allowedNextStepNames ?? (next ? [next.name] : []);
+    const allowedNextStepIds = names.map((name) => stepIds[name]).filter((id): id is string => Boolean(id));
+    if (allowedNextStepIds.length) await stepRepo.update(stepIds[step.name], { allowedNextStepIds });
+  }
 }

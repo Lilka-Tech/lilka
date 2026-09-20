@@ -1,7 +1,20 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { homedir } from 'node:os';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { assertAcpCognitiveInvocation } from './acp-cognitive-boundary';
+
+/**
+ * ACP providers are launched from npx/bunx, PATH-resolved CLIs, or absolute
+ * binaries under ~/.lilka/acp. None of them should inherit the Lilka server
+ * checkout as cwd: npm walks upward from cwd and can apply incompatible
+ * package.json overrides before npx-based providers (Kilo, Claude ACP, etc.)
+ * start.
+ */
+export function resolveAcpSpawnCwd(_command: string): string {
+  return homedir();
+}
 
 export interface AcpProcess {
   child: ChildProcess;
@@ -19,6 +32,8 @@ export class AcpProcessManager {
   ) {}
 
   spawn(agent: AgentEntity, abortSignal?: AbortSignal, overrides?: { command?: string; args?: string; env?: string }): AcpProcess {
+    assertAcpCognitiveInvocation(agent.cognitivePolicy);
+    abortSignal?.throwIfAborted();
     const command = overrides?.command ?? agent.acpCommand;
     if (!command) throw new Error(`Agent ${agent.id} has no ACP command configured`);
     const args = this.parseArgs(overrides?.args !== undefined ? overrides.args : agent.acpArgs);
@@ -26,10 +41,25 @@ export class AcpProcessManager {
 
     this.logger.info(`Spawning ACP process: ${command} ${args.join(' ')}`);
 
+    // Spawn the ACP binary directly. Using `shell: true` routes the launch
+    // through `/bin/sh -c`, which both opens a command-injection surface and,
+    // under this runtime's file-descriptor pressure, intermittently fails the
+    // piped-stdio launch with `EBADF: bad file descriptor, posix_spawn
+    // '/bin/sh'`. ACP commands are always an absolute binary path plus an argv
+    // array, so no shell is needed.
     const child = spawn(command, args, {
       stdio: ['pipe', 'pipe', 'pipe'],
       env,
-      shell: true,
+      cwd: resolveAcpSpawnCwd(command),
+      windowsHide: true,
+    });
+
+    let spawnError: Error | null = null;
+    // `EBADF` and similar launch failures surface asynchronously via the
+    // 'error' event with no pid, rather than throwing from spawn(). Capture the
+    // first error so callers can retry on a transient descriptor failure.
+    child.once('error', (err) => {
+      spawnError = err;
     });
 
     const kill = () => {
@@ -47,9 +77,13 @@ export class AcpProcessManager {
       this.logger.error(`ACP process error: ${err.message}`);
     });
 
-    if (!child.stdin || !child.stdout || !child.stderr) {
+    // A failed launch (e.g. transient `EBADF` from posix_spawn under fd
+    // pressure) leaves the child without a pid and without usable stdio.
+    // Surface it synchronously so the connection layer can retry the spawn.
+    if (spawnError || child.pid === undefined || !child.stdin || !child.stdout || !child.stderr) {
       kill();
-      throw new Error(`ACP process stdio was not available for ${command}`);
+      const detail = spawnError ? `: ${(spawnError as Error).message}` : '';
+      throw new Error(`ACP process failed to spawn for ${command}${detail}`);
     }
 
     return {

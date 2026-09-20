@@ -78,11 +78,14 @@ describe('MemoryTools dual MCP boundary', () => {
 
     await registered.get('list_operational_memory_tools').execute({ scopeType: 'user' });
     await registered.get('read_operational_memory').execute({ scopeType: 'user', operation: 'memory_status' });
-    await registered.get('write_investigative_memory').execute({ scopeType: 'user', operation: 'mempalace_kg_add', arguments: { content: 'fact' } });
+    await registered
+      .get('write_operational_memory')
+      .execute({ scopeType: 'user', operation: 'memory_write_page', arguments: { path: 'facts.md', body: 'fact' } });
 
     expect(calls[0]).toMatchObject({ backend: 'operational', access: ['read', 'write'], scope: { type: 'user', id: 'account-1' } });
     expect(calls[1]).toMatchObject({ backend: 'operational', access: ['read'], scope: { type: 'user', id: 'account-1' } });
-    expect(calls[2]).toMatchObject({ backend: 'investigative', access: ['write'], scope: { type: 'user', id: 'account-1' } });
+    expect(calls[2]).toMatchObject({ backend: 'operational', access: ['write'], scope: { type: 'user', id: 'account-1' } });
+    expect(registered.has('write_investigative_memory')).toBe(false);
     expect(registered.has('create_memory')).toBe(false);
   });
 

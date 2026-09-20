@@ -14,6 +14,7 @@ import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { lilkaSqliteTypeOrmRoot } from '../../../../shared/lilka-sqlite-test-db';
 import { modules } from '../setup';
 
 // ---------------------------------------------------------------------------
@@ -149,9 +150,9 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   @Injectable()
   class NoOpSeed {
     async onApplicationBootstrap() {}
+    async runBootstrap() {}
+    async runPostListenBootstrap() {}
   }
-
-  const entitiesPath = path.join(__dirname, '../../../../../src/**/*.entity{.ts,.js}');
 
   const allModules = [
     modules.agencies,
@@ -171,10 +172,7 @@ async function createTestAppWithMockAi(MockClass: typeof AiContract = MockAiAdap
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
+        ...lilkaSqliteTypeOrmRoot(),
         autoLoadEntities: true,
       }),
 

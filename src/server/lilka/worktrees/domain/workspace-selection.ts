@@ -50,6 +50,8 @@ export type ManagedWorktreeCleanupResult = {
 export type WorktreeDescriptor = WorkspaceSelectionMember & {
   isMain: boolean;
   assignedTo: Array<{ kind: Exclude<WorkspaceSelectionOwnerKind, 'project'>; id: string; label: string }>;
+  /** No uncommitted changes and every commit already exists on a remote (or another local branch). Unknown when undefined. */
+  clean?: boolean;
 };
 
 export type CreateManagedWorktreeInput = {

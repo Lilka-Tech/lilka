@@ -49,9 +49,9 @@ it('keeps metrics beside their own task step and hidden by personal preference',
         </ConversationPresentationProvider>,
       ),
     );
-    expect(container.querySelectorAll('[aria-label="Métricas de geração"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[aria-label="Generation metrics"]')).toHaveLength(0);
     await act(async () => preference!.setShowMetrics(true));
-    const metrics = [...container.querySelectorAll('[aria-label="Métricas de geração"]')];
+    const metrics = [...container.querySelectorAll('[aria-label="Generation metrics"]')];
     expect(metrics).toHaveLength(2);
     expect(metrics[0].textContent).toContain('10 tokens/s');
     expect(metrics[0].parentElement?.textContent).toContain('Response first');

@@ -7,7 +7,7 @@ describe('TestProviderUseCase', () => {
     const useCase = new TestProviderUseCase(createPinoLoggerMock() as any, { findById: async () => null } as any, {} as any);
 
     const result = await useCase.execute('missing-id');
-    expect(result).toEqual({ ok: false, error: 'Provider não encontrado.' });
+    expect(result).toEqual({ ok: false, error: 'Provider not found.' });
   });
 
   it('delegates connection test to ModelsSeed', async () => {

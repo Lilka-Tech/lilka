@@ -20,6 +20,9 @@ export type RemoveModelPreferenceData = {
 
 export type UserSettingsUpdatePayload = {
   activeAccountId?: string | null;
+  activeAccountName?: string | null;
+  localDisplayName?: string | null;
+  interfaceLanguage?: string;
   defaultTemperature?: number;
   defaultTopP?: number;
   defaultPresencePenalty?: number;

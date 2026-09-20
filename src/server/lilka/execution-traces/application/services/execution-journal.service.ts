@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThanOrEqual, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { DataSource, type EntityManager, LessThanOrEqual, MoreThanOrEqual, type QueryDeepPartialEntity, Repository } from 'typeorm';
 import { type AppendTraceEventInput, ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -10,7 +10,7 @@ import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entitie
 import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/services/trace-redaction.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import { HistoryDiagnosticRevokedError } from '@/server/lilka/memories/domain/services/history-diagnostic-write-guard';
-import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 export type JournalPart = { partId?: string; partIndex: number; type: string; occurredAt: Date; payload: unknown; toolCallId?: string | null };
 
@@ -57,56 +57,52 @@ export class ExecutionJournalService {
     modelId?: string | null;
     activeCheckpointId?: string | null;
   }): Promise<ExecutionModelCallEntity> {
-    return this.withSqliteWriteRetry(() =>
-      this.dataSource.transaction(async (manager) => {
-        await this.traces.assertDiagnosticWriteWithManager(manager, input.executionId);
-        const repository = manager.getRepository(ExecutionModelCallEntity);
-        const existing = await repository.findOne({ where: { executionId: input.executionId, idempotencyKey: input.idempotencyKey } });
-        if (existing) return existing;
-        const preparedAt = new Date();
-        const call = await repository.save(
-          repository.create({ ...input, phase: input.phase ?? 'initial', backendAttempt: input.backendAttempt ?? 1, preparedAt, nextPartIndex: 0 }),
-        );
-        await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
-          type: 'model.request.prepared',
-          modelCallId: call.id,
-          attemptId: input.attemptId,
-          stepId: input.stepId,
-          stepVisitId: input.stepVisitId,
-          idempotencyKey: `${input.idempotencyKey}:prepared`,
-          occurredAt: preparedAt,
-          source: 'model',
-          status: 'prepared',
-          payload: { providerKind: input.providerKind, modelId: input.modelId, activeCheckpointId: input.activeCheckpointId },
-        });
-        return call;
-      }),
-    );
+    return this.withSerializedTransaction(async (manager) => {
+      await this.traces.assertDiagnosticWriteWithManager(manager, input.executionId);
+      const repository = manager.getRepository(ExecutionModelCallEntity);
+      const existing = await repository.findOne({ where: { executionId: input.executionId, idempotencyKey: input.idempotencyKey } });
+      if (existing) return existing;
+      const preparedAt = new Date();
+      const call = await repository.save(
+        repository.create({ ...input, phase: input.phase ?? 'initial', backendAttempt: input.backendAttempt ?? 1, preparedAt, nextPartIndex: 0 }),
+      );
+      await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
+        type: 'model.request.prepared',
+        modelCallId: call.id,
+        attemptId: input.attemptId,
+        stepId: input.stepId,
+        stepVisitId: input.stepVisitId,
+        idempotencyKey: `${input.idempotencyKey}:prepared`,
+        occurredAt: preparedAt,
+        source: 'model',
+        status: 'prepared',
+        payload: { providerKind: input.providerKind, modelId: input.modelId, activeCheckpointId: input.activeCheckpointId },
+      });
+      return call;
+    });
   }
 
   async markModelCallSent(modelCallId: string): Promise<void> {
-    await this.withSqliteWriteRetry(() =>
-      this.dataSource.transaction(async (manager) => {
-        const repository = manager.getRepository(ExecutionModelCallEntity);
-        const call = await repository.findOne({ where: { id: modelCallId } });
-        if (!call) throw new Error(`Model call not found: ${modelCallId}`);
-        await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
-        if (call.sentAt) return;
-        const sentAt = new Date();
-        await repository.update(modelCallId, { sentAt, status: 'sent' });
-        await this.traces.appendExecutionEventWithManager(manager, call.executionId, {
-          type: 'model.request.sent',
-          modelCallId,
-          attemptId: call.attemptId,
-          stepId: call.stepId,
-          stepVisitId: call.stepVisitId,
-          source: 'model',
-          status: 'sent',
-          occurredAt: sentAt,
-          idempotencyKey: `${call.idempotencyKey}:sent`,
-        });
-      }),
-    );
+    await this.withSerializedTransaction(async (manager) => {
+      const repository = manager.getRepository(ExecutionModelCallEntity);
+      const call = await repository.findOne({ where: { id: modelCallId } });
+      if (!call) throw new Error(`Model call not found: ${modelCallId}`);
+      await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
+      if (call.sentAt) return;
+      const sentAt = new Date();
+      await repository.update(modelCallId, { sentAt, status: 'sent' });
+      await this.traces.appendExecutionEventWithManager(manager, call.executionId, {
+        type: 'model.request.sent',
+        modelCallId,
+        attemptId: call.attemptId,
+        stepId: call.stepId,
+        stepVisitId: call.stepVisitId,
+        source: 'model',
+        status: 'sent',
+        occurredAt: sentAt,
+        idempotencyKey: `${call.idempotencyKey}:sent`,
+      });
+    });
   }
 
   async appendCriticalEvent(executionId: string, event: AppendTraceEventInput) {
@@ -114,20 +110,18 @@ export class ExecutionJournalService {
   }
 
   async correlateMessage(modelCallId: string, messageId: string): Promise<void> {
-    await this.withSqliteWriteRetry(() =>
-      this.dataSource.transaction(async (manager) => {
-        const call = await manager.getRepository(ExecutionModelCallEntity).findOneByOrFail({ id: modelCallId });
-        await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
-        await manager.getRepository(ResponsePartBatchEntity).update({ modelCallId }, { messageId });
-        await manager
-          .getRepository(TraceEventEntity)
-          .createQueryBuilder()
-          .update()
-          .set({ messageId })
-          .where('modelCallId = :modelCallId AND messageId IS NULL', { modelCallId })
-          .execute();
-      }),
-    );
+    await this.withSerializedTransaction(async (manager) => {
+      const call = await manager.getRepository(ExecutionModelCallEntity).findOneByOrFail({ id: modelCallId });
+      await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
+      await manager.getRepository(ResponsePartBatchEntity).update({ modelCallId }, { messageId });
+      await manager
+        .getRepository(TraceEventEntity)
+        .createQueryBuilder()
+        .update()
+        .set({ messageId })
+        .where('modelCallId = :modelCallId AND messageId IS NULL', { modelCallId })
+        .execute();
+    });
   }
 
   async getModelCall(modelCallId: string): Promise<ExecutionModelCallEntity> {
@@ -246,149 +240,148 @@ export class ExecutionJournalService {
     if (ordered.some((part, index) => part.partIndex !== start + index)) throw new Error(`Response batch must be contiguous: ${start}..${end}`);
     if (new Set(ordered.map((part) => part.partId).filter(Boolean)).size !== ordered.filter((part) => part.partId).length)
       throw new Error('Response batch contains duplicate partId values');
-    return this.withSqliteWriteRetry(() =>
-      this.dataSource.transaction(async (manager) => {
-        const callRepository = manager.getRepository(ExecutionModelCallEntity);
-        const batchRepository = manager.getRepository(ResponsePartBatchEntity);
-        await this.traces.assertDiagnosticWriteWithManager(manager, input.executionId);
-        const existing = await batchRepository.findOne({ where: { modelCallId: input.modelCallId, partIndexStart: start, partIndexEnd: end } });
-        if (existing) {
-          if (existing.digest !== digest) throw new Error(`Conflicting response batch digest for ${input.modelCallId}:${start}:${end}`);
-          return existing;
-        }
-        const overlap = await batchRepository.findOne({
-          where: [{ modelCallId: input.modelCallId, partIndexStart: LessThanOrEqual(end), partIndexEnd: MoreThanOrEqual(start) }],
-        });
-        if (overlap) throw new Error(`Response batch overlaps existing range ${overlap.partIndexStart}..${overlap.partIndexEnd}`);
-        const call = await callRepository.findOne({ where: { id: input.modelCallId } });
-        if (!call || call.executionId !== input.executionId) throw new Error('Model call does not belong to execution');
-        if (start !== call.nextPartIndex) throw new Error(`Response batch gap: expected ${call.nextPartIndex}, received ${start}`);
-        const batch = await batchRepository.save(
-          batchRepository.create({
-            executionId: input.executionId,
-            modelCallId: input.modelCallId,
-            messageId: input.messageId ?? null,
-            partIndexStart: start,
-            partIndexEnd: end,
-            partCount: ordered.length,
-            byteLength: Buffer.byteLength(body),
-            digest,
-            body,
-            firstOccurredAt: ordered[0].occurredAt,
-            lastOccurredAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
-          }),
-        );
-        const event = await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
-          type: 'response.part',
+    return this.withSerializedTransaction(async (manager) => {
+      const callRepository = manager.getRepository(ExecutionModelCallEntity);
+      const batchRepository = manager.getRepository(ResponsePartBatchEntity);
+      await this.traces.assertDiagnosticWriteWithManager(manager, input.executionId);
+      const existing = await batchRepository.findOne({ where: { modelCallId: input.modelCallId, partIndexStart: start, partIndexEnd: end } });
+      if (existing) {
+        if (existing.digest !== digest) throw new Error(`Conflicting response batch digest for ${input.modelCallId}:${start}:${end}`);
+        return existing;
+      }
+      const overlap = await batchRepository.findOne({
+        where: [{ modelCallId: input.modelCallId, partIndexStart: LessThanOrEqual(end), partIndexEnd: MoreThanOrEqual(start) }],
+      });
+      if (overlap) throw new Error(`Response batch overlaps existing range ${overlap.partIndexStart}..${overlap.partIndexEnd}`);
+      const call = await callRepository.findOne({ where: { id: input.modelCallId } });
+      if (!call || call.executionId !== input.executionId) throw new Error('Model call does not belong to execution');
+      if (start !== call.nextPartIndex) throw new Error(`Response batch gap: expected ${call.nextPartIndex}, received ${start}`);
+      const batch = await batchRepository.save(
+        batchRepository.create({
+          executionId: input.executionId,
           modelCallId: input.modelCallId,
-          attemptId: call.attemptId,
-          stepId: call.stepId,
-          stepVisitId: call.stepVisitId,
-          messageId: input.messageId,
-          source: 'model',
-          idempotencyKey: `part-batch:${input.modelCallId}:${start}:${end}`,
-          occurredAt: ordered[0].occurredAt,
-          payload: { batchId: batch.id, partIndexStart: start, partIndexEnd: end, partCount: ordered.length, digest },
-        });
-        await batchRepository.update(batch.id, { eventId: event.id });
-        await callRepository.update(call.id, {
-          nextPartIndex: end + 1,
-          status: 'streaming',
-          responseStartedAt: call.responseStartedAt ?? ordered[0].occurredAt,
-          lastResponsePartAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
-        });
-        for (const part of ordered) {
-          const toolType =
-            part.type === 'tool-call'
-              ? 'tool.call.started'
-              : part.type === 'tool-result'
-                ? 'tool.call.completed'
-                : part.type === 'tool-error'
-                  ? 'tool.call.failed'
-                  : null;
-          if (toolType)
-            await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
-              type: toolType,
-              modelCallId: input.modelCallId,
-              attemptId: call.attemptId,
-              stepId: call.stepId,
-              stepVisitId: call.stepVisitId,
-              messageId: input.messageId,
-              toolCallId: part.toolCallId,
-              source: 'tool',
-              sourceReference: `${input.modelCallId}:${traceSourceReference(part.payload, part.partIndex)}`,
-              occurredAt: part.occurredAt,
-              idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:tool`,
-              payload: part.payload,
-            });
-          const contextEventType =
-            part.type === 'context-compaction-started'
-              ? 'context.compaction.started'
-              : part.type === 'context-compaction-completed'
-                ? 'context.compaction.completed'
-                : part.type === 'context-compaction-failed'
-                  ? 'context.compaction.failed'
-                  : null;
-          if (contextEventType)
-            await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
-              type: contextEventType,
-              modelCallId: input.modelCallId,
-              attemptId: call.attemptId,
-              stepId: call.stepId,
-              stepVisitId: call.stepVisitId,
-              messageId: input.messageId,
-              source: 'system',
-              sourceReference: `${input.modelCallId}:${traceSourceReference(part.payload, part.partIndex)}`,
-              occurredAt: part.occurredAt,
-              idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:context-compaction`,
-              payload: part.payload,
-            });
-        }
-        return { ...batch, eventId: event.id };
-      }),
-    );
+          messageId: input.messageId ?? null,
+          partIndexStart: start,
+          partIndexEnd: end,
+          partCount: ordered.length,
+          byteLength: Buffer.byteLength(body),
+          digest,
+          body,
+          firstOccurredAt: ordered[0].occurredAt,
+          lastOccurredAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
+        }),
+      );
+      const event = await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
+        type: 'response.part',
+        modelCallId: input.modelCallId,
+        attemptId: call.attemptId,
+        stepId: call.stepId,
+        stepVisitId: call.stepVisitId,
+        messageId: input.messageId,
+        source: 'model',
+        idempotencyKey: `part-batch:${input.modelCallId}:${start}:${end}`,
+        occurredAt: ordered[0].occurredAt,
+        payload: { batchId: batch.id, partIndexStart: start, partIndexEnd: end, partCount: ordered.length, digest },
+      });
+      await batchRepository.update(batch.id, { eventId: event.id });
+      await callRepository.update(call.id, {
+        nextPartIndex: end + 1,
+        status: 'streaming',
+        responseStartedAt: call.responseStartedAt ?? ordered[0].occurredAt,
+        lastResponsePartAt: ordered.at(-1)?.occurredAt ?? ordered[0].occurredAt,
+      });
+      for (const part of ordered) {
+        const toolType =
+          part.type === 'tool-call'
+            ? 'tool.call.started'
+            : part.type === 'tool-result'
+              ? 'tool.call.completed'
+              : part.type === 'tool-error'
+                ? 'tool.call.failed'
+                : null;
+        if (toolType)
+          await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
+            type: toolType,
+            modelCallId: input.modelCallId,
+            attemptId: call.attemptId,
+            stepId: call.stepId,
+            stepVisitId: call.stepVisitId,
+            messageId: input.messageId,
+            toolCallId: part.toolCallId,
+            source: 'tool',
+            // partIndex keeps the reference unique even when an ACP backend
+            // replays the same toolCallId across tool_call/tool_call_update,
+            // which would otherwise collide on UNIQUE(traceId, sourceReference).
+            sourceReference: `${input.modelCallId}:${part.partIndex}:${traceSourceReference(part.payload, part.partIndex)}`,
+            occurredAt: part.occurredAt,
+            idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:tool`,
+            payload: part.payload,
+          });
+        const contextEventType =
+          part.type === 'context-compaction-started'
+            ? 'context.compaction.started'
+            : part.type === 'context-compaction-completed'
+              ? 'context.compaction.completed'
+              : part.type === 'context-compaction-failed'
+                ? 'context.compaction.failed'
+                : null;
+        if (contextEventType)
+          await this.traces.appendExecutionEventWithManager(manager, input.executionId, {
+            type: contextEventType,
+            modelCallId: input.modelCallId,
+            attemptId: call.attemptId,
+            stepId: call.stepId,
+            stepVisitId: call.stepVisitId,
+            messageId: input.messageId,
+            source: 'system',
+            sourceReference: `${input.modelCallId}:${part.partIndex}:${traceSourceReference(part.payload, part.partIndex)}`,
+            occurredAt: part.occurredAt,
+            idempotencyKey: `part:${input.modelCallId}:${part.partIndex}:context-compaction`,
+            payload: part.payload,
+          });
+      }
+      return { ...batch, eventId: event.id };
+    });
   }
 
   async closeModelCall(modelCallId: string, status: 'completed' | 'failed' | 'cancelled' | 'abandoned' | 'compacted', payload?: unknown): Promise<void> {
-    await this.withSqliteWriteRetry(() =>
-      this.dataSource.transaction(async (manager) => {
-        const repository = manager.getRepository(ExecutionModelCallEntity);
-        const call = await repository.findOne({ where: { id: modelCallId } });
-        if (!call) throw new Error(`Model call not found: ${modelCallId}`);
-        try {
-          await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
-        } catch (error) {
-          if (!(error instanceof HistoryDiagnosticRevokedError)) throw error;
-          const terminal = ['completed', 'failed', 'cancelled', 'abandoned', 'compacted'].includes(call.status);
-          // Revocation forbids publishing the incoming payload, not retiring a
-          // model lifecycle. Otherwise bootstrap recovery retries it forever.
-          await repository.update(modelCallId, { usage: null, ...(!terminal ? { status: 'cancelled' as const, cancelledAt: new Date() } : {}) });
-          return;
-        }
-        if (['completed', 'failed', 'cancelled', 'abandoned', 'compacted'].includes(call.status)) {
-          if (call.status !== status) throw new Error(`Model call ${modelCallId} is already terminal (${call.status})`);
-          return;
-        }
-        const at = new Date();
-        const timestampField =
-          status === 'completed' || status === 'compacted' || status === 'abandoned' ? 'completedAt' : status === 'failed' ? 'failedAt' : 'cancelledAt';
-        const usage = extractModelCallUsage(payload);
-        await repository.update(modelCallId, { status, [timestampField]: at, ...(usage ? { usage } : {}) } as QueryDeepPartialEntity<ExecutionModelCallEntity>);
-        const requestWasSent = Boolean(call.sentAt || call.responseStartedAt);
-        await this.traces.appendExecutionEventWithManager(manager, call.executionId, {
-          type: requestWasSent ? `model.response.${status}` : `lilka.generation.preparation.${status}`,
-          modelCallId,
-          attemptId: call.attemptId,
-          stepId: call.stepId,
-          stepVisitId: call.stepVisitId,
-          source: requestWasSent ? 'model' : 'system',
-          status,
-          occurredAt: at,
-          idempotencyKey: `${call.idempotencyKey}:terminal`,
-          payload,
-        });
-      }),
-    );
+    await this.withSerializedTransaction(async (manager) => {
+      const repository = manager.getRepository(ExecutionModelCallEntity);
+      const call = await repository.findOne({ where: { id: modelCallId } });
+      if (!call) throw new Error(`Model call not found: ${modelCallId}`);
+      try {
+        await this.traces.assertDiagnosticWriteWithManager(manager, call.executionId);
+      } catch (error) {
+        if (!(error instanceof HistoryDiagnosticRevokedError)) throw error;
+        const terminal = ['completed', 'failed', 'cancelled', 'abandoned', 'compacted'].includes(call.status);
+        // Revocation forbids publishing the incoming payload, not retiring a
+        // model lifecycle. Otherwise bootstrap recovery retries it forever.
+        await repository.update(modelCallId, { usage: null, ...(!terminal ? { status: 'cancelled' as const, cancelledAt: new Date() } : {}) });
+        return;
+      }
+      if (['completed', 'failed', 'cancelled', 'abandoned', 'compacted'].includes(call.status)) {
+        if (call.status !== status) throw new Error(`Model call ${modelCallId} is already terminal (${call.status})`);
+        return;
+      }
+      const at = new Date();
+      const timestampField =
+        status === 'completed' || status === 'compacted' || status === 'abandoned' ? 'completedAt' : status === 'failed' ? 'failedAt' : 'cancelledAt';
+      const usage = extractModelCallUsage(payload);
+      await repository.update(modelCallId, { status, [timestampField]: at, ...(usage ? { usage } : {}) } as QueryDeepPartialEntity<ExecutionModelCallEntity>);
+      const requestWasSent = Boolean(call.sentAt || call.responseStartedAt);
+      await this.traces.appendExecutionEventWithManager(manager, call.executionId, {
+        type: requestWasSent ? `model.response.${status}` : `lilka.generation.preparation.${status}`,
+        modelCallId,
+        attemptId: call.attemptId,
+        stepId: call.stepId,
+        stepVisitId: call.stepVisitId,
+        source: requestWasSent ? 'model' : 'system',
+        status,
+        occurredAt: at,
+        idempotencyKey: `${call.idempotencyKey}:terminal`,
+        payload,
+      });
+    });
   }
 
   async recoverOpenLifecycles(cutoff: Date): Promise<number> {
@@ -404,37 +397,45 @@ export class ExecutionJournalService {
 
   /** Purges large response bodies only; the immutable batch/event digest remains as a tombstone. */
   async purgeResponseBodies(input: { projectId: string; olderThan: Date; reason: string }): Promise<number> {
-    return this.withSqliteWriteRetry(() =>
-      this.dataSource.transaction(async (manager) => {
-        const traces = await manager.getRepository(ExecutionTraceEntity).find({ where: { projectId: input.projectId } });
-        const executionIds = traces.map((trace) => trace.id);
-        if (!executionIds.length) return 0;
-        const candidates = await manager
-          .getRepository(ResponsePartBatchEntity)
-          .createQueryBuilder('batch')
-          .where('batch.executionId IN (:...executionIds)', { executionIds })
-          .andWhere('batch.createdAt < :olderThan', { olderThan: input.olderThan })
-          .andWhere('batch.purged = :purged', { purged: false })
-          .getMany();
-        for (const batch of candidates) {
-          const purgedAt = new Date();
-          await manager.getRepository(ResponsePartBatchEntity).update(batch.id, { body: null, purged: true, purgedAt, purgeReason: input.reason });
-          await this.traces.appendExecutionEventWithManager(manager, batch.executionId, {
-            type: 'response.part.purged',
-            modelCallId: batch.modelCallId,
-            source: 'retention',
-            occurredAt: purgedAt,
-            idempotencyKey: `part-batch:${batch.id}:purged`,
-            payload: { batchId: batch.id, digest: batch.digest, reason: input.reason, purgedAt: purgedAt.toISOString(), policy: 'project-age-threshold' },
-          });
-        }
-        return candidates.length;
-      }),
-    );
+    return this.withSerializedTransaction(async (manager) => {
+      const traces = await manager.getRepository(ExecutionTraceEntity).find({ where: { projectId: input.projectId } });
+      const executionIds = traces.map((trace) => trace.id);
+      if (!executionIds.length) return 0;
+      const candidates = await manager
+        .getRepository(ResponsePartBatchEntity)
+        .createQueryBuilder('batch')
+        .where('batch.executionId IN (:...executionIds)', { executionIds })
+        .andWhere('batch.createdAt < :olderThan', { olderThan: input.olderThan })
+        .andWhere('batch.purged = :purged', { purged: false })
+        .getMany();
+      for (const batch of candidates) {
+        const purgedAt = new Date();
+        await manager.getRepository(ResponsePartBatchEntity).update(batch.id, { body: null, purged: true, purgedAt, purgeReason: input.reason });
+        await this.traces.appendExecutionEventWithManager(manager, batch.executionId, {
+          type: 'response.part.purged',
+          modelCallId: batch.modelCallId,
+          source: 'retention',
+          occurredAt: purgedAt,
+          idempotencyKey: `part-batch:${batch.id}:purged`,
+          payload: { batchId: batch.id, digest: batch.digest, reason: input.reason, purgedAt: purgedAt.toISOString(), policy: 'project-age-threshold' },
+        });
+      }
+      return candidates.length;
+    });
   }
 
-  private async withSqliteWriteRetry<T>(operation: () => Promise<T>): Promise<T> {
-    return serializeDataSourceWrite(this.dataSource, () => this.executeSqliteWriteWithRetry(operation));
+  /**
+   * Runs a journal write inside a serialized transaction. Uses
+   * `runSerializedTransaction` (not `dataSource.transaction()` directly) so the
+   * transaction's EntityManager is registered on the connection's ownership
+   * token. Any nested serialized write — including the trace-service writes this
+   * journal invokes — then reuses that manager instead of opening a SECOND
+   * transaction on SQLite's single connection, which previously surfaced as
+   * "Transaction is not started yet, start transaction before committing or
+   * rolling it back." while journaling a successful generation.
+   */
+  private async withSerializedTransaction<T>(operation: (manager: EntityManager) => Promise<T>): Promise<T> {
+    return this.executeSqliteWriteWithRetry(() => runSerializedTransaction(this.dataSource, operation));
   }
 
   private async executeSqliteWriteWithRetry<T>(operation: () => Promise<T>): Promise<T> {

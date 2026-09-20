@@ -13,12 +13,10 @@ import { SKILL_TOOL_GROUP, WORKSPACE_TOOL_GROUP } from '../../domain/types/tool.
 import { QueryToolsUseCase } from '../../domain/use-cases/query-tools.use-case';
 
 const OPERATIONAL_CURATOR = 'Operational Memory Curator';
-const INVESTIGATIVE_CURATOR = 'Investigative Memory Archivist';
-const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, INVESTIGATIVE_CURATOR, 'Chronicle Curator']);
+const MEMORY_CURATORS = new Set([OPERATIONAL_CURATOR, 'Chronicle Curator']);
 const DEFAULT_AGENT_NAMES = new Set(['Assistente Geral', 'Orch', 'Turbo', 'Improvement Manager', 'Lilka', 'General Assistant', ...MEMORY_CURATORS]);
 const MEMORY_WRITE_TOOLS = new Set([
   'write_operational_memory',
-  'write_investigative_memory',
   'publish_chronicle',
   'publish_reassessment_decision',
   'read_reassessment_record',
@@ -71,9 +69,7 @@ export class WorkspaceToolsPermissionsSeed {
                 ? ['read_trigger_source', 'read_curation_sources', 'read_previous_chronicle', 'publish_chronicle'].includes(name)
                 : CURATOR_COMMON_TOOLS.has(name)) ||
               (defaultAgent.name === OPERATIONAL_CURATOR &&
-                ['list_operational_memory_tools', 'read_operational_memory', 'write_operational_memory'].includes(name)) ||
-              (defaultAgent.name === INVESTIGATIVE_CURATOR &&
-                ['list_investigative_memory_tools', 'read_investigative_memory', 'write_investigative_memory'].includes(name)),
+                ['list_operational_memory_tools', 'read_operational_memory', 'write_operational_memory'].includes(name)),
           )
         : toolNames.filter((name) => !MEMORY_WRITE_TOOLS.has(name) && name !== 'read_trigger_source');
 

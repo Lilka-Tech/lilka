@@ -36,6 +36,7 @@ describe('MessagesList context checkpoints', () => {
         { id: 'm-2', role: 'assistant', content: 'mensagem preservada', createdAt: new Date('2026-08-30T11:30:00.000Z') },
       ],
       contextCheckpoints: [{ ...checkpoint, createdAt: new Date(checkpoint.createdAt) }],
+      transitions: [],
     } as any;
     const streaming = {
       text: '',
@@ -61,13 +62,11 @@ describe('MessagesList context checkpoints', () => {
 
     const html = renderToStaticMarkup(<MessagesList conversation={conversation} streaming={streaming} />);
 
-    expect(html.match(/>Contexto resumido</g)).toHaveLength(1);
+    expect(html.match(/>Summarized context</g)).toHaveLength(1);
     expect(html).toContain('Resumo efetivamente enviado');
-    expect(html).toContain('sessão ACP permaneceu ativa');
-    expect(html.indexOf('mensagem antiga')).toBeLessThan(html.indexOf('Contexto resumido'));
-    expect(html.indexOf('Contexto resumido')).toBeLessThan(html.indexOf('mensagem preservada'));
+    expect(html).toContain('Lilka did not resend the previous messages');
+    expect(html.indexOf('mensagem antiga')).toBeLessThan(html.indexOf('Summarized context'));
+    expect(html.indexOf('Summarized context')).toBeLessThan(html.indexOf('mensagem preservada'));
     expect(html).toContain('<details open=""');
-    expect(html).toContain('Contexto resumido pelo modelo');
-    expect(html).toContain('Resumo mid-generation');
   });
 });

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { includeUserContextLimit?: boolean } = {}) {
@@ -14,7 +16,12 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
     if (settings.data?.contextWindowCapTokens) setCapText(String(settings.data.contextWindowCapTokens));
   }, [settings.data?.contextWindowCapTokens]);
 
-  if (!settings.data) return <InlineStatus compact>{settings.isError ? 'Falha ao carregar preferências.' : 'Carregando preferências…'}</InlineStatus>;
+  if (!settings.data)
+    return (
+      <InlineStatus compact>
+        {settings.isError ? uiText('console.failed.to.load.preferences.28b52e') : uiText('console.loading.preferences.1c0f4e')}
+      </InlineStatus>
+    );
 
   return (
     <section style={{ maxWidth: 760, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -28,10 +35,9 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
             onChange={(event) => update.mutate({ id: settings.data.id, resumeInterruptedTasks: event.target.checked })}
           />
           <span>
-            <strong style={{ display: 'block' }}>Retomar tasks automaticamente após reiniciar</strong>
+            <strong style={{ display: 'block' }}>{uiText('console.automatically.resume.tasks.after.restart.e4de0a')}</strong>
             <span style={{ display: 'block', marginTop: 5, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
-              A retomada pode voltar a chamar modelos e ferramentas. Quando desativada, tasks interrompidas são marcadas como falha e podem ser reexecutadas
-              manualmente.
+              {uiText('console.resuming.may.invoke.models.and.tools.again.when.disabled.f85582')}
             </span>
           </span>
         </label>
@@ -52,15 +58,15 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
               }
             />
             <span>
-              <strong style={{ display: 'block' }}>Limitar globalmente a janela de contexto</strong>
+              <strong style={{ display: 'block' }}>{uiText('components.limit.context.window.globally.8c9467')}</strong>
               <span style={{ display: 'block', marginTop: 5, color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5 }}>
-                Usa o menor valor entre este teto e a janela informada pelo modelo ou ACP. Desativado por padrão.
+                {uiText('console.uses.the.lower.of.this.limit.and.the.context.bf12a1')}
               </span>
             </span>
           </label>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <input
-              aria-label="Teto global de contexto em tokens"
+              aria-label={uiText('components.global.context.cap.in.tokens.b75e18')}
               type="number"
               min={1}
               step={1000}
@@ -83,22 +89,23 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
                 padding: '0 10px',
               }}
             />
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost lk-sm"
+              variant="ghost"
+              size="sm"
               disabled={settings.data.contextWindowCapTokens === null || update.isPending}
               onClick={() => {
                 setCapText('150000');
                 update.mutate({ id: settings.data.id, contextWindowCapTokens: 150_000 });
               }}
             >
-              Usar 150.000
-            </button>
+              {uiText('components.use.150.000.ffdd21')}
+            </Button>
             <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>tokens</span>
           </div>
         </div>
       ) : null}
-      <InlineStatus compact>A mudança vale para novas gerações e não interrompe execuções que estão ativas agora.</InlineStatus>
+      <InlineStatus compact>{uiText('console.the.change.applies.to.new.generations.and.does.not.6080aa')}</InlineStatus>
       {update.isError ? <InlineStatus tone="error">{update.error.message}</InlineStatus> : null}
     </section>
   );

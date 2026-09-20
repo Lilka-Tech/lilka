@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import type { AcpDiscoveryResultResponse } from '@/server/lilka/acps/inbound/dtos/acp-provider.dto';
 
@@ -13,22 +14,54 @@ export interface UseAcpWarmSessionOptions {
 }
 
 export interface UseAcpWarmSessionReturn {
+  providerName: string | null;
   warmSessionId: string | null;
   status: AcpWarmSessionStatus;
   discovery: AcpDiscoveryResultResponse | null;
   refresh: () => void;
+  /** Replaces the current discovery in place (e.g. after a live config-option change) without re-warming. */
+  patchDiscovery: (discovery: AcpDiscoveryResultResponse) => void;
 }
 
 const HEARTBEAT_MS = 30_000;
 const RELEASE_DELAY_MS = 250;
 
+type WarmSessionReleases = {
+  owner: { identity: string; pending: boolean; sessionId: string | null } | null;
+  deferred: Map<string, string>;
+};
+
+function releaseUnusedSession(releases: WarmSessionReleases, sessionId: string, scopeIdentity: string) {
+  const active = releases.owner;
+  if (active?.sessionId === sessionId) {
+    releases.deferred.delete(sessionId);
+    return;
+  }
+  // The backend may have reused this session before its response reaches us.
+  if (active?.identity === scopeIdentity && active.pending) {
+    releases.deferred.set(sessionId, scopeIdentity);
+    return;
+  }
+  releases.deferred.delete(sessionId);
+  void trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: sessionId }).catch(() => {});
+}
+
+function releaseDeferredSessions(releases: WarmSessionReleases) {
+  for (const [sessionId, identity] of releases.deferred) releaseUnusedSession(releases, sessionId, identity);
+}
+
 export function useAcpWarmSession({ projectId, conversationId, agentId, workspaceCwd, enabled = true }: UseAcpWarmSessionOptions): UseAcpWarmSessionReturn {
+  const [providerName, setProviderName] = useState<string | null>(null);
   const [warmSessionId, setWarmSessionId] = useState<string | null>(null);
   const [status, setStatus] = useState<AcpWarmSessionStatus>('idle');
   const [discovery, setDiscovery] = useState<AcpDiscoveryResultResponse | null>(null);
   const warmSessionIdRef = useRef<string | null>(null);
   const scopeKeyRef = useRef<string | null>(null);
-  const releaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Identity of the current chat scope (project+conversation+agent) WITHOUT the
+   * refresh token. A change here is a real scope switch (clear options); a change
+   * only in `refreshToken` is an explicit reconnect of the SAME scope. */
+  const scopeIdentityRef = useRef<string | null>(null);
+  const releasesRef = useRef<WarmSessionReleases>({ owner: null, deferred: new Map() });
   const workspaceCwdRef = useRef(workspaceCwd);
   const [refreshToken, setRefreshToken] = useState(0);
 
@@ -44,6 +77,10 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     setRefreshToken((value) => value + 1);
   }, []);
 
+  const patchDiscovery = useCallback((next: AcpDiscoveryResultResponse) => {
+    setDiscovery(next);
+  }, []);
+
   useEffect(() => {
     warmSessionIdRef.current = warmSessionId;
   }, [warmSessionId]);
@@ -52,25 +89,36 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     if (!enabled || !projectId || !conversationId || !agentId) {
       warmSessionIdRef.current = null;
       setStatus('idle');
+      setProviderName(null);
       setDiscovery(null);
       setWarmSessionId(null);
       return;
     }
 
-    const scopeKey = `${projectId}:${conversationId}:${agentId}:${refreshToken}`;
+    const scopeIdentity = `${projectId}:${conversationId}:${agentId}`;
+    const scopeKey = `${scopeIdentity}:${refreshToken}`;
+    // A true scope switch (different chat/agent) must clear stale options; a
+    // same-scope reconnect (only refreshToken changed) or a benign re-render
+    // must NOT — otherwise the options bar tears down and rebuilds, which the
+    // user sees as "flickering" (load → unload → load) during generation.
+    const isScopeSwitch = scopeIdentityRef.current !== scopeIdentity;
+    scopeIdentityRef.current = scopeIdentity;
     scopeKeyRef.current = scopeKey;
+    const owner = { identity: scopeIdentity, pending: true, sessionId: null as string | null };
+    releasesRef.current.owner = owner;
     let disposed = false;
-
-    if (releaseTimerRef.current) {
-      clearTimeout(releaseTimerRef.current);
-      releaseTimerRef.current = null;
-    }
 
     void (async () => {
       if (disposed || scopeKeyRef.current !== scopeKey) return;
 
-      setStatus('warming');
-      setDiscovery(null);
+      // Only reset the surface on a real scope switch. On a same-scope reconnect,
+      // keep the last known discovery/status visible until the fresh result
+      // arrives so the options never blink out.
+      if (isScopeSwitch) {
+        setStatus('warming');
+        setProviderName(null);
+        setDiscovery(null);
+      }
 
       try {
         const result = await trpcClient.acpRouter.ensureWarmSession.mutate({
@@ -80,13 +128,17 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
           workspaceCwd: workspaceCwdRef.current,
         });
         if (disposed || scopeKeyRef.current !== scopeKey) {
-          await trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: result.warmSessionId }).catch(() => {});
+          releaseUnusedSession(releasesRef.current, result.warmSessionId, scopeIdentity);
           return;
         }
 
+        owner.pending = false;
+        owner.sessionId = result.warmSessionId;
+        releaseDeferredSessions(releasesRef.current);
         warmSessionIdRef.current = result.warmSessionId;
         setWarmSessionId(result.warmSessionId);
-        setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : 'warming');
+        setProviderName(result.providerName ?? null);
+        setStatus(result.status === 'error' || !result.ok ? 'error' : result.status === 'ready' ? 'ready' : result.status === 'busy' ? 'busy' : 'warming');
         setDiscovery({
           ok: result.ok,
           error: result.error ?? null,
@@ -97,31 +149,42 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
         });
       } catch {
         if (!disposed) {
+          owner.pending = false;
+          releaseDeferredSessions(releasesRef.current);
           setStatus('error');
-          setDiscovery({ ok: false, error: 'Falha ao aquecer sessão ACP', configOptions: [], modes: null, availableCommands: [], agentCapabilities: null });
+          setDiscovery({
+            ok: false,
+            error: uiText('hooks.failed.to.warm.up.acp.session.aa7a2b'),
+            configOptions: [],
+            modes: null,
+            availableCommands: [],
+            agentCapabilities: null,
+          });
         }
       }
     })();
 
     return () => {
       disposed = true;
+      if (releasesRef.current.owner === owner) releasesRef.current.owner = null;
+      // Deferred releases must also finish if the pending request is abandoned.
+      setTimeout(() => releaseDeferredSessions(releasesRef.current), RELEASE_DELAY_MS);
       const currentId = warmSessionIdRef.current;
       if (currentId) {
         warmSessionIdRef.current = null;
         setWarmSessionId(null);
-        if (releaseTimerRef.current) clearTimeout(releaseTimerRef.current);
-        releaseTimerRef.current = setTimeout(() => {
-          releaseTimerRef.current = null;
-          void trpcClient.acpRouter.releaseWarmSession.mutate({ warmSessionId: currentId }).catch(() => {});
-        }, RELEASE_DELAY_MS);
+        setTimeout(() => releaseUnusedSession(releasesRef.current, currentId, scopeIdentity), RELEASE_DELAY_MS);
       }
-      setStatus('idle');
-      setDiscovery(null);
+      // Intentionally do NOT clear status/providerName/discovery here. The next
+      // effect run either re-warms the SAME scope (and should keep the options
+      // visible), switches scope (cleared at the top of the effect), or disables
+      // the hook (cleared in the disabled branch). Clearing on every cleanup made
+      // the options bar blink out on any benign dependency change.
     };
   }, [enabled, projectId, conversationId, agentId, refreshToken]);
 
   useEffect(() => {
-    if (!warmSessionId || status !== 'ready') return;
+    if (!warmSessionId || (status !== 'ready' && status !== 'busy')) return;
 
     const intervalId = window.setInterval(() => {
       void trpcClient.acpRouter.heartbeatWarmSession
@@ -135,5 +198,12 @@ export function useAcpWarmSession({ projectId, conversationId, agentId, workspac
     return () => window.clearInterval(intervalId);
   }, [warmSessionId, status, refresh]);
 
-  return { warmSessionId, status, discovery, refresh };
+  return {
+    warmSessionId,
+    status,
+    discovery,
+    refresh,
+    patchDiscovery,
+    providerName,
+  };
 }

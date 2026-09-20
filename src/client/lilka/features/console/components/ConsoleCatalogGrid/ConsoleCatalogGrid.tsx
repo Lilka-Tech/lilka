@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Stagger } from '@/client/lilka/components/motion';
+import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import {
@@ -12,11 +14,13 @@ import {
   consoleCatalogCardInteractiveStyle,
   consoleCatalogCardMetaStyle,
   consoleCatalogCardStyle,
+  consoleCatalogCardTitleRowStyle,
   consoleCatalogCardTitleStyle,
   consoleCatalogGridStyle,
   consoleCatalogSectionTitleStyle,
   consoleCatalogToolbarStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export type ConsoleCatalogGridItem = {
   id: string;
@@ -49,6 +53,10 @@ export type ConsoleCatalogGridProps = {
   onItemClick?: (id: string) => void;
   selectedId?: string | null;
   ariaLabel?: string;
+  /** Skeleton card count while `isLoading` is true. */
+  loadingSkeletonCount?: number;
+  /** Staggered entry animation per card (off by default — poor fit for bulk-loaded catalogs). */
+  staggerEntries?: boolean;
 };
 
 function itemMatchesSearch(item: ConsoleCatalogGridItem, term: string): boolean {
@@ -63,7 +71,26 @@ function filterItems(items: ConsoleCatalogGridItem[], term: string): ConsoleCata
 
 function renderIcon(item: ConsoleCatalogGridItem) {
   if (item.iconNode) return item.iconNode;
-  if (item.icon) return <Icon name={item.icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />;
+  if (item.icon) {
+    return (
+      <span
+        style={{
+          flexShrink: 0,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 28,
+          height: 28,
+          borderRadius: 8,
+          background: 'var(--lk-bg-2)',
+          border: '1px solid var(--lk-border)',
+          color: 'var(--lk-accent)',
+        }}
+      >
+        <Icon name={item.icon} size="sm" />
+      </span>
+    );
+  }
   return null;
 }
 
@@ -83,6 +110,7 @@ function CatalogCard({
         ...consoleCatalogCardInteractiveStyle,
         border: selected ? '1px solid var(--lk-accent)' : consoleCatalogCardInteractiveStyle.border,
         boxShadow: selected ? 'var(--lk-sh-1)' : undefined,
+        background: selected ? 'var(--lk-bg-2)' : consoleCatalogCardInteractiveStyle.background,
       }
     : consoleCatalogCardStyle;
 
@@ -91,14 +119,16 @@ function CatalogCard({
       <div style={consoleCatalogCardHeaderStyle}>
         {renderIcon(item)}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={consoleCatalogCardTitleStyle}>{item.name}</div>
-            {item.badges}
+          <div style={consoleCatalogCardTitleRowStyle}>
+            <div style={consoleCatalogCardTitleStyle} title={item.name}>
+              {item.name}
+            </div>
+            {item.badges ? <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>{item.badges}</div> : null}
           </div>
           {item.meta ? <div style={consoleCatalogCardMetaStyle}>{item.meta}</div> : null}
         </div>
       </div>
-      {item.description ? <p style={{ ...consoleCatalogCardDescStyle, margin: 0 }}>{item.description}</p> : null}
+      {item.description ? <p style={consoleCatalogCardDescStyle}>{item.description}</p> : null}
       {item.footer ? <div style={{ ...consoleCatalogCardFooterStyle, justifyContent: 'flex-end' }}>{item.footer}</div> : null}
     </>
   );
@@ -123,21 +153,33 @@ export function ConsoleCatalogGrid({
   sections,
   isLoading = false,
   errorMessage = null,
-  emptyTitle = 'Nenhum item encontrado',
-  emptyDescription = 'Ajuste os filtros ou crie um novo item.',
-  searchPlaceholder = 'Buscar...',
+  emptyTitle = uiText('console.no.items.found.ea7cf0'),
+  emptyDescription = uiText('console.adjust.the.filters.or.create.a.new.item.feb959'),
+  searchPlaceholder = uiText('components.search.f4b864'),
   searchValue,
   onSearchChange,
   toolbar,
   onItemClick,
   selectedId = null,
-  ariaLabel = 'Catálogo',
+  ariaLabel = uiText('console.catalog.d92b81'),
+  loadingSkeletonCount = 8,
+  staggerEntries = false,
 }: ConsoleCatalogGridProps) {
   const [localSearch, setLocalSearch] = useState('');
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
   const search = searchValue ?? localSearch;
   const setSearch = onSearchChange ?? setLocalSearch;
   const term = search.trim().toLowerCase();
   const interactive = Boolean(onItemClick);
+
+  const toggleSection = (title: string) => {
+    setCollapsedSections((current) => {
+      const next = new Set(current);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+  };
 
   const filteredSections = useMemo(() => {
     if (sections?.length) {
@@ -147,6 +189,17 @@ export function ConsoleCatalogGrid({
   }, [items, sections, term]);
 
   const totalCount = filteredSections.reduce((count, section) => count + section.items.length, 0);
+  const staggerChildStyle: CSSProperties = { display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0 };
+
+  const renderSectionItems = (sectionItems: ConsoleCatalogGridItem[]) => {
+    const cards = sectionItems.map((item) => (
+      <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
+    ));
+    if (staggerEntries) {
+      return <Stagger childStyle={staggerChildStyle}>{cards}</Stagger>;
+    }
+    return cards;
+  };
 
   return (
     <div role="region" style={{ display: 'flex', flexDirection: 'column', gap: 16 }} aria-label={ariaLabel}>
@@ -158,7 +211,8 @@ export function ConsoleCatalogGrid({
             placeholder={searchPlaceholder}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            style={{ ...inputStyle, paddingLeft: 28, width: '100%' }}
+            disabled={isLoading}
+            style={{ ...inputStyle, paddingLeft: 28, width: '100%', opacity: isLoading ? 0.6 : 1 }}
           />
         </div>
         {toolbar}
@@ -169,28 +223,77 @@ export function ConsoleCatalogGrid({
           {errorMessage}
         </InlineStatus>
       ) : null}
-      {isLoading ? <InlineStatus compact>Carregando...</InlineStatus> : null}
+
+      {isLoading ? (
+        <ConsoleCatalogGridSkeleton
+          count={loadingSkeletonCount}
+          showSearch={false}
+          aria-label={ariaLabel ? `${ariaLabel} — ${uiText('components.loading.9e0a40')}` : uiText('components.loading.9e0a40')}
+        />
+      ) : null}
 
       {!isLoading &&
-        filteredSections.map((section) => (
-          <section key={section.title || 'default'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {section.title ? <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3> : null}
-            <div style={consoleCatalogGridStyle}>
-              {section.items.map((item) => (
-                <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
-              ))}
-            </div>
-          </section>
-        ))}
+        filteredSections.map((section) => {
+          // Collapsing only applies to titled provider groups. While searching,
+          // sections stay expanded so matches are never hidden behind a
+          // collapsed header.
+          const collapsible = Boolean(section.title) && !term;
+          const collapsed = collapsible && collapsedSections.has(section.title);
+          const panelId = `console-catalog-section-${section.title}`;
+          return (
+            <section key={section.title || 'default'} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {section.title ? (
+                collapsible ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleSection(section.title)}
+                    aria-expanded={!collapsed}
+                    aria-controls={panelId}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      fontFamily: 'var(--lk-ff)',
+                    }}
+                  >
+                    <Icon
+                      name="ChevR"
+                      size="sm"
+                      style={{ color: 'var(--lk-fg-3)', flexShrink: 0, transform: collapsed ? 'none' : 'rotate(90deg)', transition: 'transform 0.12s' }}
+                    />
+                    <h3 style={{ ...consoleCatalogSectionTitleStyle, margin: 0 }}>{section.title}</h3>
+                  </button>
+                ) : (
+                  <h3 style={consoleCatalogSectionTitleStyle}>{section.title}</h3>
+                )
+              ) : null}
+              {collapsed ? null : (
+                <div id={panelId} style={consoleCatalogGridStyle}>
+                  {renderSectionItems(section.items)}
+                </div>
+              )}
+            </section>
+          );
+        })}
 
       {!isLoading && !errorMessage && totalCount === 0 ? (
-        <EmptyState icon="Grid" title={search ? 'Nenhum resultado' : emptyTitle} description={search ? 'Ajuste a busca.' : emptyDescription} density="panel" />
+        <EmptyState
+          icon="Grid"
+          title={search ? uiText('code.no.results.44deb7') : emptyTitle}
+          description={search ? uiText('components.adjust.your.search.70fbbd') : emptyDescription}
+          density="panel"
+        />
       ) : null}
     </div>
   );
 }
 
-export function ConsoleBackButton({ onClick, label = 'Voltar' }: { onClick: () => void; label?: string }) {
+export function ConsoleBackButton({ onClick, label = uiText('components.back.6da1db') }: { onClick: () => void; label?: string }) {
   return (
     <Button variant="ghost" size="sm" leftIcon={<Icon name="ChevL" size="sm" />} onClick={onClick}>
       {label}

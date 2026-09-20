@@ -6,6 +6,8 @@ import {
   CleanupOrphanInputSchema,
   CreateManagedWorktreeInputSchema,
   CreateProjectWorktreeInputSchema,
+  DeleteProjectWorktreeInputSchema,
+  DeleteProjectWorktreeResultSchema,
   ImportedLineagesResponseSchema,
   LegacyWorkspaceCleanupStatusSchema,
   ListProjectWorktreesInputSchema,
@@ -82,5 +84,10 @@ export class WorktreeRouter {
   @Mutation({ input: CleanupOrphanInputSchema, output: ManagedWorktreeCleanupResultSchema })
   cleanupOrphan(@Input() input: { projectId: string; repositoryPath: string; worktreePath: string }) {
     return this.worktrees.cleanupOrphan(input.projectId, input.repositoryPath, input.worktreePath);
+  }
+
+  @Mutation({ input: DeleteProjectWorktreeInputSchema, output: DeleteProjectWorktreeResultSchema })
+  deleteProjectWorktree(@Input() input: { projectId: string; repositoryPath: string; worktreePath: string; deleteBranch?: boolean }) {
+    return this.worktrees.deleteProjectWorktree(input);
   }
 }

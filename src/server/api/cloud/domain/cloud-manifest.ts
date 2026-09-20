@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { CloudLilkaBundleRef } from '@/server/shared/cloud/cloud-lilka-bundle';
 
 export const CLOUD_MANIFEST_VERSION = 2 as const;
 
@@ -20,6 +21,7 @@ export interface CloudSnapshot {
   target: Record<string, unknown>;
   dependencies: Record<string, Record<string, unknown>>;
   provenance: { publisherId: string; sourceVersion: string; createdAt: string };
+  bundle?: CloudLilkaBundleRef;
 }
 
 export interface SnapshotArtifact {
@@ -83,15 +85,42 @@ function assertSnapshotSafe(value: unknown, path = 'snapshot'): void {
   }
 }
 
-export function createCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { manifest: unknown }): SnapshotArtifact {
+function assertBundleRef(value: unknown): CloudLilkaBundleRef | undefined {
+  if (value === undefined) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('snapshot.bundle must be an object');
+  const bundle = value as Partial<CloudLilkaBundleRef>;
+  if (bundle.format !== 'lilka-harness-v1' || bundle.encoding !== 'tar+gzip') throw new Error('snapshot.bundle uses an unsupported format');
+  if (!bundle.objectKey || !bundle.checksum || typeof bundle.size !== 'number' || bundle.size < 1) throw new Error('snapshot.bundle reference is incomplete');
+  if (!/^sha256:[a-f0-9]{64}$/.test(bundle.checksum)) throw new Error('snapshot.bundle checksum must be sha256');
+  if (LOCAL_PATH.test(bundle.objectKey)) throw new Error('snapshot.bundle objectKey contains a local path');
+  return {
+    format: 'lilka-harness-v1',
+    encoding: 'tar+gzip',
+    objectKey: bundle.objectKey,
+    checksum: bundle.checksum,
+    size: bundle.size,
+  };
+}
+
+export function assembleCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { manifest: unknown; bundle?: unknown }): SnapshotArtifact {
   const manifest = validateCloudManifest(input.manifest);
-  const snapshot: CloudSnapshot = { ...input, manifest };
+  const bundle = assertBundleRef(input.bundle);
+  const snapshot: CloudSnapshot = { ...input, manifest, bundle };
   assertSnapshotSafe(snapshot.target);
   assertSnapshotSafe(snapshot.dependencies);
+  if (bundle) assertSnapshotSafe(bundle);
   const dependencyIds = new Set(Object.keys(snapshot.dependencies));
   const required = [manifest.target.id, ...(manifest.tools ?? [])];
   const missing = required.filter((id) => id !== manifest.target.id && !dependencyIds.has(id));
   if (missing.length) throw new Error(`missing snapshot dependencies: ${missing.join(', ')}`);
   const canonicalJson = canonicalize(snapshot);
   return { snapshot, canonicalJson, digest: `sha256:${createHash('sha256').update(canonicalJson).digest('hex')}` };
+}
+
+export function createCloudSnapshot(input: Omit<CloudSnapshot, 'manifest'> & { manifest: unknown; bundle?: unknown }): SnapshotArtifact {
+  const artifact = assembleCloudSnapshot(input);
+  if (artifact.snapshot.manifest.target.kind === 'agency' && !artifact.snapshot.bundle) {
+    throw new Error('agency cloud artifacts require a harness bundle');
+  }
+  return artifact;
 }

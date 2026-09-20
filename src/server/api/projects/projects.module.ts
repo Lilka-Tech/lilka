@@ -1,11 +1,18 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BillingModule } from '../billing/billing.module';
+import { createConfiguredSecretVault } from '../cloud/domain/services/secret-vault.factory';
+import { SecretVaultPort } from '../cloud/domain/services/secret-vault.service';
 import { TenancyModule } from '../tenancy/tenancy.module';
 import { UserAccountsModule } from '../users/user-accounts.module';
 import { ProjectEntity } from './domain/entities/project.entity';
 import { ProjectInviteEntity } from './domain/entities/project-invite.entity';
 import { ProjectMemberEntity } from './domain/entities/project-member.entity';
+import { ProjectSecretAuditEventEntity } from './domain/entities/project-secret-audit-event.entity';
+import { ProjectSecretMetadataEntity } from './domain/entities/project-secret-metadata.entity';
 import { ProjectRepository } from './domain/repositories/project.repository';
+import { ProjectMembershipService } from './domain/services/project-membership.service';
+import { ProjectSecretService } from './domain/services/project-secret.service';
 import { CreateProjectUseCase } from './domain/use-cases/create-project.use-case';
 import { CreateProjectInviteUseCase } from './domain/use-cases/create-project-invite.use-case';
 import { DeleteProjectUseCase } from './domain/use-cases/delete-project.use-case';
@@ -19,13 +26,28 @@ import { RevokeProjectInviteUseCase } from './domain/use-cases/revoke-project-in
 import { RotateProjectInviteUseCase } from './domain/use-cases/rotate-project-invite.use-case';
 import { SyncProjectUseCase } from './domain/use-cases/sync-project.use-case';
 import { ProjectRouter } from './inbound/routers/project.router';
+import { ProjectSecretRouter } from './inbound/routers/project-secret.router';
 import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.repository';
 
+// The circular module dependencies nestjs-doctor reports here originate from the lilka ProjectsModule
+// (merged by class name): ProjectsModule <-> AgencyModule/AgentsModule/CommandsModule are resolved with
+// NestJS forwardRef(), the framework's sanctioned mechanism for necessary module cycles. This api
+// ProjectsModule itself imports no such modules.
+// nestjs-doctor-ignore-next-line architecture/no-circular-module-deps
 @Module({
-  imports: [TypeOrmModule.forFeature([ProjectEntity, ProjectMemberEntity, ProjectInviteEntity]), UserAccountsModule, TenancyModule],
+  imports: [
+    TypeOrmModule.forFeature([ProjectEntity, ProjectMemberEntity, ProjectInviteEntity, ProjectSecretMetadataEntity, ProjectSecretAuditEventEntity]),
+    UserAccountsModule,
+    TenancyModule,
+    BillingModule,
+  ],
   providers: [
     ProjectRouter,
+    ProjectSecretRouter,
     { provide: ProjectRepository, useClass: TypeOrmProjectRepository },
+    { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
+    ProjectMembershipService,
+    ProjectSecretService,
     CreateProjectUseCase,
     CreateProjectInviteUseCase,
     RevokeProjectInviteUseCase,
@@ -39,5 +61,6 @@ import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.re
     JoinProjectByInviteUseCase,
     SyncProjectUseCase,
   ],
+  exports: [ProjectRepository, ProjectMembershipService],
 })
 export class ProjectsModule {}

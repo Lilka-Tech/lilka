@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { MemoryBackendKind } from '@/server/lilka/memories/domain/memory-runtime.types';
-import { MemoryRuntimeCatalogService } from '@/server/lilka/memories/domain/services/memory-runtime-catalog.service';
+import { AI_MEMORY_PORTABLE_WIKI_CAPABILITY, MemoryRuntimeCatalogService } from '@/server/lilka/memories/domain/services/memory-runtime-catalog.service';
 
 describe('MemoryRuntimeCatalogService', () => {
   const catalog = new MemoryRuntimeCatalogService();
@@ -16,13 +16,16 @@ describe('MemoryRuntimeCatalogService', () => {
     });
   });
 
-  it('pins MemPalace in an isolated Python runtime', () => {
-    expect(catalog.resolve(MemoryBackendKind.INVESTIGATIVE, 'darwin', 'arm64')).toMatchObject({
-      version: '3.9.0',
-      kind: 'python-package',
-      executable: 'bin/mempalace-mcp',
-      package: 'mempalace==3.9.0',
+  it('keeps direct portable-wiki mode disabled for the pinned runtime', () => {
+    expect(AI_MEMORY_PORTABLE_WIKI_CAPABILITY).toEqual({
+      version: '2.0.3',
+      externalWikiRoot: false,
+      hostManagedWikiGit: false,
     });
+  });
+
+  it('rejects the removed investigative backend', () => {
+    expect(() => catalog.resolve(MemoryBackendKind.INVESTIGATIVE, 'darwin', 'arm64')).toThrow('Unsupported memory backend');
   });
 
   it('fails closed on an unsupported ai-memory platform', () => {

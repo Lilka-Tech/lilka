@@ -19,6 +19,9 @@ describe('ProviderClassifier', () => {
     it('classifies local, hosted, and custom providers', () => {
       expect(ProviderClassifier.defaultBillingMode('lmstudio')).toBe(ProviderBillingMode.LOCAL);
       expect(ProviderClassifier.defaultBillingMode('openai')).toBe(ProviderBillingMode.METERED);
+      expect(ProviderClassifier.defaultBillingMode('deepinfra')).toBe(ProviderBillingMode.METERED);
+      expect(ProviderClassifier.defaultBillingMode('bedrock')).toBe(ProviderBillingMode.METERED);
+      expect(ProviderClassifier.defaultBillingMode('azure')).toBe(ProviderBillingMode.METERED);
       expect(ProviderClassifier.defaultBillingMode('custom')).toBe(ProviderBillingMode.UNKNOWN);
     });
   });
@@ -46,6 +49,17 @@ describe('ProviderClassifier', () => {
     it('returns true for fireworks', () => expect(ProviderClassifier.needsApiKey('fireworks')).toBe(true));
     it('returns true for cerebras', () => expect(ProviderClassifier.needsApiKey('cerebras')).toBe(true));
     it('returns true for sambanova', () => expect(ProviderClassifier.needsApiKey('sambanova')).toBe(true));
+    it('returns true for azure', () => expect(ProviderClassifier.needsApiKey('azure')).toBe(true));
+    it('returns true for nebius', () => expect(ProviderClassifier.needsApiKey('nebius')).toBe(true));
+    it('returns true for crusoe', () => expect(ProviderClassifier.needsApiKey('crusoe')).toBe(true));
+    it('returns true for baseten', () => expect(ProviderClassifier.needsApiKey('baseten')).toBe(true));
+    it('returns true for deepinfra', () => expect(ProviderClassifier.needsApiKey('deepinfra')).toBe(true));
+    it('returns true for google-vertex', () => expect(ProviderClassifier.needsApiKey('google-vertex')).toBe(true));
+    it('returns true for parasail', () => expect(ProviderClassifier.needsApiKey('parasail')).toBe(true));
+    it('returns true for scaleway', () => expect(ProviderClassifier.needsApiKey('scaleway')).toBe(true));
+    it('returns true for novita', () => expect(ProviderClassifier.needsApiKey('novita')).toBe(true));
+    it('returns true for bedrock', () => expect(ProviderClassifier.needsApiKey('bedrock')).toBe(true));
+    it('returns true for coreweave', () => expect(ProviderClassifier.needsApiKey('coreweave')).toBe(true));
     it('returns false for ollama (local)', () => expect(ProviderClassifier.needsApiKey('ollama')).toBe(false));
     it('returns false for llamacpp (local)', () => expect(ProviderClassifier.needsApiKey('llamacpp')).toBe(false));
     it('returns false for vllm (local)', () => expect(ProviderClassifier.needsApiKey('vllm')).toBe(false));

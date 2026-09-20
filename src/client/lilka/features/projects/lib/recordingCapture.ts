@@ -1,3 +1,4 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI, setPendingDesktopCaptureSource } from '@/client/lilka/lib/electron';
 import type { DesktopSource } from '@/client/lilka/types/electron';
 
@@ -50,7 +51,7 @@ export function getDisplayMediaOptions(isElectronEnv: boolean, audioPreference: 
 export function displaySourceFromTrack(track: MediaStreamTrack): DesktopSource {
   return {
     id: track.id,
-    name: formatRecordingSourceLabel(track.label, 'Tela compartilhada'),
+    name: formatRecordingSourceLabel(track.label, uiText('components.shared.screen.28d63e')),
     thumbnail: '',
     appIcon: null,
     isScreen: true,
@@ -66,8 +67,8 @@ export function formatRecordingSourceLabel(label: string | undefined, fallback: 
 
 export function emptyRecordingError(isElectronEnv: boolean): string {
   return isElectronEnv
-    ? 'A gravação ficou vazia. Verifique a permissão de Gravação de Tela e tente novamente.'
-    : 'A gravação ficou vazia. Compartilhe uma tela ou aba e aguarde alguns segundos antes de parar.';
+    ? uiText('projects.the.recording.is.empty.check.screen.recording.permission.and.f3302e')
+    : uiText('projects.the.recording.is.empty.share.a.screen.or.tab.5aec03');
 }
 
 export async function captureDisplayStream(
@@ -140,7 +141,7 @@ async function waitForVideoReady(video: HTMLVideoElement): Promise<void> {
     };
     const onError = () => {
       cleanup();
-      reject(new Error('Não foi possível preparar uma das janelas selecionadas.'));
+      reject(new Error(uiText('projects.could.not.prepare.one.of.the.selected.windows.d6d92f')));
     };
     const cleanup = () => {
       video.removeEventListener('loadeddata', onReady);
@@ -153,7 +154,7 @@ async function waitForVideoReady(video: HTMLVideoElement): Promise<void> {
 
 export function compositeDisplayVideoStreams(streams: MediaStream[], fps = 15): { stream: MediaStream; cleanup: () => void } {
   if (streams.length === 0) {
-    throw new Error('Nenhuma fonte de vídeo selecionada.');
+    throw new Error(uiText('projects.no.video.source.selected.c7d180'));
   }
 
   const videos = streams.map((stream) => {
@@ -167,7 +168,7 @@ export function compositeDisplayVideoStreams(streams: MediaStream[], fps = 15): 
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('Não foi possível compor as janelas selecionadas.');
+    throw new Error(uiText('projects.could.not.combine.the.selected.windows.5c9c2e'));
   }
 
   const { cols, rows } = computeGridLayout(streams.length);
@@ -246,7 +247,7 @@ export async function composeRecordingStream(displayStreams: MediaStream[], audi
   const output = new MediaStream();
 
   if (displayStreams.length === 0) {
-    throw new Error('A fonte selecionada não retornou vídeo.');
+    throw new Error(uiText('projects.the.selected.source.did.not.return.video.c56cb3'));
   }
 
   let videoTrack: MediaStreamTrack;
@@ -255,7 +256,7 @@ export async function composeRecordingStream(displayStreams: MediaStream[], audi
   if (displayStreams.length === 1) {
     const firstVideoTrack = displayStreams[0]?.getVideoTracks()[0];
     if (!firstVideoTrack) {
-      throw new Error('A fonte selecionada não retornou vídeo.');
+      throw new Error(uiText('projects.the.selected.source.did.not.return.video.c56cb3'));
     }
     videoTrack = firstVideoTrack;
   } else {
@@ -264,14 +265,14 @@ export async function composeRecordingStream(displayStreams: MediaStream[], audi
     const compositeVideoTrack = composite.stream.getVideoTracks()[0];
     if (!compositeVideoTrack) {
       composite.cleanup();
-      throw new Error('Não foi possível compor o vídeo das fontes selecionadas.');
+      throw new Error(uiText('projects.could.not.combine.video.from.the.selected.sources.42cd73'));
     }
     videoTrack = compositeVideoTrack;
     rawStreams.push(composite.stream);
   }
 
   if (!videoTrack) {
-    throw new Error('A fonte selecionada não retornou vídeo.');
+    throw new Error(uiText('projects.the.selected.source.did.not.return.video.c56cb3'));
   }
   output.addTrack(videoTrack);
 
@@ -307,7 +308,7 @@ export async function composeRecordingStream(displayStreams: MediaStream[], audi
 
 export function stopMediaRecorder(recorder: MediaRecorder, chunks: Blob[]): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    recorder.onerror = () => reject(new Error('Falha ao finalizar a gravação.'));
+    recorder.onerror = () => reject(new Error(uiText('projects.failed.to.finish.recording.b5a1b7')));
     recorder.onstop = () => {
       resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' }));
     };

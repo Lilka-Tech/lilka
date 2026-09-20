@@ -36,7 +36,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const result = await this.messageRepo.find({
       where: { task: { id: taskId } },
-      order: { createdAt: 'ASC' },
+      order: { createdAt: 'ASC', id: 'ASC' },
     });
 
     this.logger.info(`Result: ${result.length}`);
@@ -49,7 +49,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const result = await this.messageRepo.find({
       where: { conversationId: conversationId },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     this.logger.info(`Result: ${result.length}`);
@@ -62,7 +62,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const result = await this.messageRepo.find({
       where: { conversationId, contextExcluded: false },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     this.logger.info(`Active context result: ${result.length}`);
@@ -75,6 +75,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     prompt: ParsedUserPrompt[],
     actorUserId?: UUID | null,
     generationRunId?: string,
+    authorName?: string | null,
   ): Promise<MessageEntity> {
     this.logger.info(`Creating user conversation message: ${JSON.stringify({ conversationId, parts: prompt.length })}`);
 
@@ -83,12 +84,14 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       this.messageRepo.save({
         role: MessageRole.USER,
         actorUserId: actorUserId ?? null,
+        authorName: authorName ?? null,
         generationRunId: generationRunId ?? null,
         content: prompt,
         input: this.stringifyPrompt(prompt),
         conversationId: conversationId,
         conversation: { id: conversationId },
         acceptedAt,
+        createdAt: acceptedAt,
         lifecycleStatus: 'completed',
       }),
     );
@@ -123,6 +126,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
         generationStartedAt: firstPartAt,
         firstPartAt,
         completedAt,
+        createdAt: new Date(),
         lifecycleStatus: 'completed',
       }),
     );
@@ -134,13 +138,20 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return message;
   }
 
-  async createUserTaskMessage(taskId: UUID, stepId: UUID | null, prompt: ParsedUserPrompt[], actorUserId?: UUID | null): Promise<MessageEntity> {
+  async createUserTaskMessage(
+    taskId: UUID,
+    stepId: UUID | null,
+    prompt: ParsedUserPrompt[],
+    actorUserId?: UUID | null,
+    authorName?: string | null,
+  ): Promise<MessageEntity> {
     this.logger.info(`Creating user task message: ${JSON.stringify({ taskId, stepId, parts: prompt.length })}`);
 
     const acceptedAt = new Date();
     const result = await this.saveTaskMessage(taskId, {
       role: MessageRole.USER,
       actorUserId: actorUserId ?? null,
+      authorName: authorName ?? null,
       content: prompt,
       input: this.stringifyPrompt(prompt),
       taskId,
@@ -148,6 +159,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       stepId,
       ...(stepId ? { step: { id: stepId } } : {}),
       acceptedAt,
+      createdAt: acceptedAt,
       lifecycleStatus: 'completed',
     });
     result.persistedAt = new Date();
@@ -182,6 +194,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       generationStartedAt: firstPartAt,
       firstPartAt,
       completedAt,
+      createdAt: new Date(),
       lifecycleStatus: 'completed',
     });
     message.persistedAt = new Date();

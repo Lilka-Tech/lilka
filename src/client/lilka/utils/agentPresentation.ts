@@ -1,14 +1,20 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
-const LILKA_ASSISTANT_NAMES = new Set(['Assistente Geral', 'Orch', 'Improvement Manager', 'Operational Memory Curator', 'Investigative Memory Archivist']);
+// These agents are grouped as system by name in case a legacy row predates the SYSTEM type migration.
+const LILKA_ASSISTANT_NAMES = new Set([
+  'Assistente Geral',
+  'Orch',
+  'Improvement Manager',
+  'Operational Memory Curator',
+  'Investigative Memory Archivist',
+  'Conversation Titler',
+]);
 const SYSTEM_AGENT_NAMES = new Set<string>();
 
 export type AgentSidebarGroupId = 'user' | 'acp' | 'system';
 
-export type AgentSidebarItem = Pick<
-  AgentResponse,
-  'id' | 'name' | 'description' | 'emoji' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'
-> & {
+export type AgentSidebarItem = Pick<AgentResponse, 'id' | 'name' | 'description' | 'type' | 'acpCommand' | 'acpProvider' | 'model' | 'displayName'> & {
   executionSequence?: Array<{ type: string; id: string; name: string; command?: string; provider?: { id: string; name: string } | null }>;
 };
 
@@ -20,7 +26,7 @@ export function getAgentListLabel(agent: Pick<AgentResponse, 'name' | 'displayNa
  * ACP is an execution backend, not an agent "owner" — an ACP agent still uses its own Lilka
  * prompt/tools/skills/memory. The only thing that never applies to it is the Lilka model
  * selector (`ModelEntity`/`ProviderEntity`): when the ACP itself exposes a model choice, it's a
- * dynamic ACP option configured on the agent edit screen (see `AgentResponse.acpOptions`).
+ * dynamic ACP option configured in chat (see `AgentResponse.acpOptions`).
  */
 export function isAcpAgent(agent: {
   type?: string;
@@ -44,9 +50,9 @@ export function getPrimaryAcpProvider(agent: {
 }
 
 export function getAgentRoleLabel(agent: Pick<AgentResponse, 'type' | 'name'>): string {
-  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return 'sistema';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return uiText('components.system.2bd603');
   if (agent.type === 'acp') return 'ACP';
-  return 'usuário';
+  return uiText('task-workflow.user.96dd38');
 }
 
 export function classifyAgentGroup(agent: AgentSidebarItem): AgentSidebarGroupId {
@@ -64,7 +70,10 @@ export function getAgentExecutionLabel(
   agent: Pick<AgentResponse, 'type' | 'acpCommand' | 'acpProvider' | 'model'> & { executionSequence?: Array<{ type: string; name: string }> | null },
 ): string {
   if (agent.executionSequence && agent.executionSequence.length > 0) {
-    return agent.executionSequence[0].name || (agent.executionSequence[0].type === 'acp' ? 'ACP externo' : 'Sem modelo');
+    return (
+      agent.executionSequence[0].name ||
+      (agent.executionSequence[0].type === 'acp' ? uiText('components.external.acp.e4f0d1') : uiText('utils.no.model.d9664b'))
+    );
   }
   if (isAcpAgent(agent)) {
     if (agent.acpProvider?.name) return agent.acpProvider.name;
@@ -73,10 +82,10 @@ export function getAgentExecutionLabel(
       const shortCommand = command.length > 28 ? `${command.slice(0, 25)}…` : command;
       return shortCommand;
     }
-    return 'ACP externo';
+    return uiText('components.external.acp.e4f0d1');
   }
   const modelName = typeof agent.model?.name === 'string' ? agent.model.name.trim() : '';
-  return modelName || 'Sem modelo';
+  return modelName || uiText('utils.no.model.d9664b');
 }
 
 /** Whether missing model is a real configuration problem (LLM agents only). */
@@ -91,7 +100,7 @@ export function isMissingLlmModel(
 }
 
 export function getAgentSidebarTypeLabel(agent: AgentSidebarItem): string | undefined {
-  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return 'Sistema';
+  if (LILKA_ASSISTANT_NAMES.has(agent.name) || agent.type === 'system') return uiText('components.system.c00416');
   return undefined;
 }
 
@@ -129,19 +138,18 @@ export function findDuplicateAgentNames(agents: AgentSidebarItem[]): Set<string>
   return new Set([...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name));
 }
 
-export const AGENT_COPY_PREVIEW =
-  'Copia configuração portátil e associa recursos globais ou já preparados no destino. Segredos, Knowledge, memória e vínculos externos ficam de fora. Backends ausentes impedem a cópia; conflitos de nome recebem um nome único. Reimportar abre a cópia existente, sem atualizá-la.';
+export const AGENT_COPY_PREVIEW = uiText('utils.copies.portable.configuration.and.links.global.resources.or.resources.dfc124');
 
 export function describeAgentCopy(report?: AgentResponse['copyReport']): string {
-  if (!report) return 'Cópia existente aberta. As alterações da origem não foram aplicadas.';
+  if (!report) return uiText('utils.existing.copy.opened.source.changes.were.not.applied.d237b0');
   const omitted = report?.omittedProjectPermissionCount ?? 0;
-  const parts = ['Agente copiado.'];
+  const parts = [uiText('utils.agent.copied.0855d7')];
   const remapped = report?.remappedPermissions?.length ?? 0;
-  if (remapped) parts.push(`${remapped} dependência(s) associadas aos recursos correspondentes deste projeto.`);
-  if (omitted) parts.push(`${omitted} dependência(s) do projeto de origem não foram copiadas.`);
-  parts.push('Segredos, Knowledge, memória e vínculos locais não são copiados.');
+  if (remapped) parts.push(uiText('utils.dependency.dependencies.linked.to.the.corresponding.resources.in.114d2d', { value0: remapped }));
+  if (omitted) parts.push(uiText('utils.dependency.dependencies.from.the.source.project.were.not.426f16', { value0: omitted }));
+  parts.push(uiText('utils.secrets.knowledge.memory.and.local.links.are.not.copied.adcaea'));
   if (report?.resetFields.some((field) => ['acpCommand', 'acpArgs', 'acpOptions'].includes(field))) {
-    parts.push('A configuração ACP continha credenciais e foi removida ou reduzida. Revise os backends antes de executar.');
+    parts.push(uiText('utils.acp.configuration.contained.credentials.and.was.removed.or.reduced.9ad7f2'));
   }
   return parts.join(' ');
 }

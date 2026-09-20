@@ -4,6 +4,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
 import { QuotaService } from '@/server/api/billing/domain/services/quota.service';
+import { CloudTaskService } from '@/server/api/cloud-tasks/domain/services/cloud-task.service';
+import { CloudRunBullmqProducer } from '@/server/api/cloud-tasks/outbound/cloud-run-bullmq.producer';
 import { CLOUD_JOB_SCHEMA_VERSION } from '@/server/shared/cloud/cloud-job.contract';
 import { CloudRunDispatcher, type CloudRunRequest, DeploymentRevisionReader, TenantLimitReader } from '../domain/cloud-ports';
 import { CloudDeploymentEntity, CloudDeploymentRevisionEntity, CloudRunEntity, CloudRunOutboxEntity } from '../domain/entities/cloud-execution.entity';
@@ -55,6 +57,8 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
     @InjectRepository(CloudDeploymentEntity) private readonly deployments: Repository<CloudDeploymentEntity>,
     @InjectRepository(CloudRunEntity) private readonly runs: Repository<CloudRunEntity>,
     private readonly killSwitches: CloudKillSwitchService,
+    private readonly cloudTasks: CloudTaskService,
+    private readonly bullmq: CloudRunBullmqProducer,
   ) {
     super();
   }
@@ -62,7 +66,17 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
   async enqueue(request: CloudRunRequest): Promise<{ runId: string }> {
     const idempotencyKey = `webhook:${request.deliveryId}`;
     const existing = await this.runs.findOneBy({ tenantId: request.tenantId, idempotencyKey });
-    if (existing) return { runId: existing.id };
+    if (existing) {
+      await this.cloudTasks.createForRun({
+        tenantId: request.tenantId,
+        projectId: request.projectId,
+        agencyId: request.agencyId,
+        cloudRunId: existing.id,
+        trigger: existing.trigger,
+        status: 'pending',
+      });
+      return { runId: existing.id };
+    }
     const revision = await this.revisions.findOneBy({ id: request.deploymentRevisionId, tenantId: request.tenantId });
     if (!revision) throw new BadRequestException('Deployment revision not found');
     const deployment = await this.deployments.findOneBy({
@@ -116,6 +130,15 @@ export class TypeOrmCloudRunDispatcher extends CloudRunDispatcher {
         );
       });
       const persisted = await this.runs.findOneByOrFail({ tenantId: request.tenantId, idempotencyKey });
+      await this.cloudTasks.createForRun({
+        tenantId: request.tenantId,
+        projectId: request.projectId,
+        agencyId: request.agencyId,
+        cloudRunId: persisted.id,
+        trigger: persisted.trigger,
+        status: 'pending',
+      });
+      await this.bullmq.enqueue({ runId: persisted.id, tenantId: request.tenantId, deploymentRevisionId: request.deploymentRevisionId, priority: 0 });
       return { runId: persisted.id };
     } catch (error) {
       await this.quota.releaseCloudRun(idempotencyKey);

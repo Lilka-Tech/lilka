@@ -3,11 +3,19 @@ import { readFile } from 'node:fs/promises';
 import { resolveFromUrl } from '@/client/lilka/features/projects/harness/HarnessLayout';
 
 describe('Harness responsive navigation and canonical routes', () => {
-  it('normalizes an unknown resources section to the canonical sharing route', () => {
+  it('normalizes an unknown resources section to the canonical agents route', () => {
     expect(resolveFromUrl({ sectionId: 'unknown' }, '/projects/project-1/harness/resources/unknown')).toMatchObject({
       activeCategory: 'resources',
-      activeSection: { id: 'sharing' },
-      canonicalPath: 'resources/sharing',
+      activeSection: { id: 'agents' },
+      canonicalPath: 'resources/agents',
+    });
+  });
+
+  it('normalizes an unknown settings section to the canonical general route', () => {
+    expect(resolveFromUrl({ sectionId: 'unknown' }, '/projects/project-1/harness/settings/unknown')).toMatchObject({
+      activeCategory: 'settings',
+      activeSection: { id: 'general' },
+      canonicalPath: 'settings/general',
     });
   });
 

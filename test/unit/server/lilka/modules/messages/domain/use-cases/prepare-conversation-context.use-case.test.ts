@@ -37,6 +37,50 @@ describe('PrepareConversationContextUseCase checkpoints', () => {
       ['old-user', 'old-assistant'],
     ]);
   });
+
+  it('forwards the manual focus instruction to compaction and omits it on the automatic path', async () => {
+    const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
+    const focusValues: Array<string | undefined> = [];
+    const service = new PrepareConversationContextUseCase(
+      {
+        boundWithExclusions: () => ({
+          history: [{ id: 'latest-assistant', content: 'latest-assistant' }],
+          excluded: [{ id: 'old-user', content: 'old-user' }],
+        }),
+      } as any,
+      {
+        findHistoryByConversationId: async () => history,
+        markMessagesExcludedFromContext: async () => undefined,
+      } as any,
+      { findActive: async () => null } as any,
+      {
+        compact: async (input: any) => {
+          focusValues.push(input.focusInstruction);
+          return { id: 'checkpoint', summary: 'summary' };
+        },
+      } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+    );
+
+    await service.compactNow({
+      conversationId: 'conversation-id' as any,
+      backend: 'model',
+      model: { id: 'model', name: 'Model' } as any,
+      focusInstruction: 'Foque na fase de testes de smoke',
+    });
+    await service.execute({
+      conversationId: 'conversation-id' as any,
+      strategy: AgentContextStrategy.COMPACTION,
+      history: [{ id: 'latest-assistant', content: 'latest-assistant' }] as any,
+      currentPrompt: [{ type: 'text', text: 'continue' }],
+      backend: 'model',
+      model: { id: 'model', name: 'Model', contextWindow: 1000 } as any,
+    });
+
+    expect(focusValues[0]).toBe('Foque na fase de testes de smoke');
+    expect(focusValues[1]).toBeUndefined();
+  });
   it('forces sliding window and never calls compaction when Intelligence disables it globally', async () => {
     const compact = mock(async () => {
       throw new Error('must not compact');

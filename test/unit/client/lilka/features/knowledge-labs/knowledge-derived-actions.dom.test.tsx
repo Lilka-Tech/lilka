@@ -48,7 +48,7 @@ it('retains edit data on failure, permits retry, and returns focus after success
       />,
     ),
   );
-  await act(async () => button('Editar').click());
+  await act(async () => button('Edit').click());
   const form = container.querySelector('form')!;
   await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   expect(container.querySelector('[role="alert"]')?.textContent).toBe('Offline fixture');
@@ -59,7 +59,7 @@ it('retains edit data on failure, permits retry, and returns focus after success
     { title: 'Original', content: 'Authored body' },
   ]);
   expect(container.querySelector('form')).toBeNull();
-  expect(document.activeElement).toBe(button('Editar'));
+  expect(document.activeElement).toBe(button('Edit'));
 });
 it('requires confirmation, preserves the record on cancel/error, and prevents repeated deletion while pending', async () => {
   let calls = 0;
@@ -80,19 +80,20 @@ it('requires confirmation, preserves the record on cancel/error, and prevents re
       />,
     ),
   );
-  await act(async () => button('Excluir').click());
-  expect(container.textContent).toContain('Fontes já incorporadas e suas versões serão preservadas');
-  await act(async () => button('Cancelar').click());
+  await act(async () => button('Delete').click());
+  expect(container.textContent).toContain('Previously ingested sources and their versions will be preserved');
+  await act(async () => button('Cancel').click());
   expect(calls).toBe(0);
-  await act(async () => button('Excluir').click());
+  await act(async () => button('Delete').click());
   const confirm = () => container.querySelector('[role="dialog"]')!.querySelectorAll('button');
-  const deleteButton = () => Array.from(confirm()).find((item) => item.textContent === 'Excluir')!;
+  const deleteButton = () => Array.from(confirm()).find((item) => item.textContent === 'Delete')!;
   await act(async () => deleteButton().click());
   expect(container.textContent).toContain('Delete fixture failed');
   await act(async () => deleteButton().click());
   expect(calls).toBe(2);
-  expect(button('Excluindo...').disabled).toBe(true);
-  await act(async () => button('Excluindo...').click());
+  const deletingButton = () => [...container.querySelectorAll('button')].find((item) => item.textContent?.startsWith('Deleting'))!;
+  expect(deletingButton().disabled).toBe(true);
+  await act(async () => deletingButton().click());
   expect(calls).toBe(2);
   await act(async () => finish());
   expect(container.querySelector('[role="dialog"]')).toBeNull();

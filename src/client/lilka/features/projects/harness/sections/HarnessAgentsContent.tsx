@@ -4,9 +4,11 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { useProjects } from '@/client/lilka/hooks/useProjects';
+import { t as uiText } from '@/client/lilka/i18n';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
 import { harnessEntityGridStyle, harnessLinkedEntityActionsStyle, harnessLinkedEntityHeaderStyle, harnessLinkedEntityStyle } from '../../harnessUiShared';
 import { projectHarnessWorkshopPath } from '../../projectWorkspaceStorage';
+import styles from '../HarnessEditorial.module.css';
 
 interface HarnessAgentsContentProps {
   toast: { showSuccess: (msg: string) => void; showInfo: (msg: string) => void; showError: (msg: string) => void };
@@ -37,15 +39,17 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
     <>
       <div style={harnessEntityGridStyle}>
         {linkedAgents.map((agent) => (
-          <div key={agent.id} style={harnessLinkedEntityStyle}>
+          <div key={agent.id} className={styles.entityRow} style={harnessLinkedEntityStyle}>
             <div style={harnessLinkedEntityHeaderStyle}>
-              <span style={{ width: 22, flexShrink: 0, textAlign: 'center' }}>{agent.emoji || '•'}</span>
+              <span className={styles.entityIcon}>
+                <Icon name="Agents" size="sm" />
+              </span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                   {agent.name}
                 </div>
-                <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {agent.description || 'Sem descrição'}
+                <div style={{ fontSize: 12, lineHeight: 1.5, marginTop: 4, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
+                  {agent.description || uiText('console.no.description.583d8a')}
                 </div>
               </div>
             </div>
@@ -54,11 +58,16 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
                 variant="ghost"
                 size="sm"
                 onClick={() =>
-                  mutateProjectRelation(unlinkAgent, { projectId, agentId: agent.id }, 'Agente desvinculado do projeto', 'Erro ao desvincular agente')
+                  mutateProjectRelation(
+                    unlinkAgent,
+                    { projectId, agentId: agent.id },
+                    uiText('projects.agent.unlinked.from.project.c45761'),
+                    uiText('projects.failed.to.unlink.agent.020fd2'),
+                  )
                 }
                 style={{ color: 'var(--lk-err)' }}
               >
-                <Icon name="X" size="sm" /> Desvincular
+                <Icon name="X" size="sm" /> {uiText('components.unlink.cfb7f1')}
               </Button>
             </div>
           </div>
@@ -68,11 +77,13 @@ export function HarnessAgentsContent({ toast }: HarnessAgentsContentProps) {
       {linkedAgents.length === 0 && (
         <EmptyState
           icon="Agents"
-          title="Nenhum agente vinculado"
-          description="Crie ou importe agentes no Workshop para disponibilizá-los no Broker e no Cowork deste projeto."
+          title={uiText('projects.no.linked.agents.f40161')}
+          description={uiText('projects.create.or.import.agents.in.workshop.to.make.them.82cc31')}
           density="inline"
           role="note"
-          actions={[{ label: 'Ir para Workshop', variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agents')) }]}
+          actions={[
+            { label: uiText('projects.go.to.workshop.0f011c'), variant: 'primary', onClick: () => navigate(projectHarnessWorkshopPath(projectId, 'agents')) },
+          ]}
         />
       )}
     </>

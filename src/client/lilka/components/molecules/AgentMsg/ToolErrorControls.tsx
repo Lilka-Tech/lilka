@@ -1,4 +1,6 @@
 import { type RefObject, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export function ToolErrorControls({
   root,
@@ -35,16 +37,17 @@ export function ToolErrorControls({
             setPosition(-1);
           }}
         />
-        Somente ferramentas com erro
+
+        {uiText('components.only.failed.tools.221178')}
       </label>
-      <button type="button" className="lk-btn lk-ghost lk-sm" disabled={!count} onClick={() => navigate(-1)}>
-        Falha anterior
-      </button>
-      <button type="button" className="lk-btn lk-ghost lk-sm" disabled={!count} onClick={() => navigate(1)}>
-        Próxima falha
-      </button>
+      <Button type="button" variant="ghost" size="sm" disabled={!count} onClick={() => navigate(-1)}>
+        {uiText('components.previous.failure.f0713a')}
+      </Button>
+      <Button type="button" variant="ghost" size="sm" disabled={!count} onClick={() => navigate(1)}>
+        {uiText('components.next.failure.b26225')}
+      </Button>
       <span>
-        {count} {count === 1 ? 'falha' : 'falhas'}
+        {count} {count === 1 ? uiText('components.failure.c3975d') : uiText('components.failures.c658a8')}
       </span>
     </div>
   );

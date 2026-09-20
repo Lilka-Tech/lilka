@@ -1,15 +1,19 @@
-import { Module } from '@nestjs/common';
+import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CognitiveRuntimeModule } from '@/server/lilka/cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
+import { GuidesModule } from '@/server/lilka/guides/guides.module';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
+import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
+import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
-import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -19,12 +23,12 @@ import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.m
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { WorktreesModule } from '@/server/lilka/worktrees/worktrees.module';
-import { AiPort, OAUTH_PROVIDER_ADAPTER } from '@/server/shared/modules/ai/ai.port';
-import { CustomOpenAiCompatibleProviderFactory } from '@/server/shared/modules/ai/custom-openai.port';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import { AcpStreamPort } from './domain/contracts/acp-stream.port';
+import { AdvisorExecutorContract } from './domain/contracts/advisor-executor.contract';
 import { AgentContract } from './domain/contracts/agent.contract';
 import { AiContract } from './domain/contracts/ai.contract';
+import { CognitiveContextSelectionContract } from './domain/contracts/cognitive-context-selection.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
@@ -58,6 +62,7 @@ import { MessageStreamService } from './domain/services/message-stream.service';
 import { MidGenerationCompactionService } from './domain/services/mid-generation-compaction.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
 import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-tracker.service';
+import { SubagentDialogueCoordinator } from './domain/services/subagent-dialogue-coordinator.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
@@ -67,8 +72,10 @@ import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
 import { AcpStreamAdapter } from './outbound/adapters/acp-stream.adapter';
+import { AdvisorExecutorAdapter } from './outbound/adapters/advisor-executor.adapter';
 import { AgentAdapter } from './outbound/adapters/agent.adapter';
 import { AiAdapter } from './outbound/adapters/ai.adapter';
+import { CognitiveContextSelectionService } from './outbound/adapters/cognitive-context-selection.service';
 import { CommandAdapter } from './outbound/adapters/command.adapter';
 import { ConversationAdapter } from './outbound/adapters/conversation.adapter';
 import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/conversation-compaction.repository.adapter';
@@ -85,33 +92,36 @@ import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.a
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
+import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
 import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-redactor.service';
 
 @Module({
   imports: [
+    AcpBindingsModule,
     TypeOrmModule.forFeature([MessageEntity, ConversationCompactionEntity, ConversationGenerationRunEntity, ProjectEntity]),
     UserSettingsModule,
     ToolsModule,
-    AgentsModule,
+    forwardRef(() => AgentsModule),
     AgencyCoreModule,
     CommandsModule,
     SkillsModule,
     FilesystemModule,
-    ConversationsModule,
+    forwardRef(() => ConversationsModule),
     StepsModule,
-    SystemBehaviorsModule,
+    forwardRef(() => SystemBehaviorsModule),
     MemoriesModule,
+    ModelsModule,
+    ModelEnginesModule,
     KnowledgeLabsModule,
+    GuidesModule,
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,
+    CognitiveRuntimeModule,
     TaskCommentsModule,
     WorktreesModule,
   ],
   providers: [
-    AiPort,
-    CustomOpenAiCompatibleProviderFactory,
-    { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
     GitHubCopilotStreamAdapter,
     { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
     { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
@@ -126,6 +136,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     AcpUserPromptCoordinator,
+    SubagentDialogueCoordinator,
     StreamIdlePauseTracker,
     FallbackContinuationService,
     ConversationGenerationRunService,
@@ -144,6 +155,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpWarmSessionService,
     AiStreamMapper,
     AiStreamLogRedactorService,
+    MessageAuthorshipMigrationSeed,
     MessageRouter,
 
     { provide: AiContract, useClass: AiAdapter },
@@ -153,12 +165,14 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: CommandContract, useClass: CommandAdapter },
     { provide: SkillContract, useClass: SkillAdapter },
     { provide: FileContentContract, useClass: FileContentAdapter },
+    { provide: CognitiveContextSelectionContract, useClass: CognitiveContextSelectionService },
     { provide: MemoryContextContract, useClass: MemoryContextAdapter },
     { provide: KnowledgeContextContract, useClass: KnowledgeContextAdapter },
     { provide: ProgressiveInstructionContract, useClass: ProgressiveInstructionAdapter },
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },
+    { provide: AdvisorExecutorContract, useClass: AdvisorExecutorAdapter },
   ],
   exports: [
     GenerateTaskStepMessageUseCase,
@@ -168,6 +182,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     AcpWarmSessionService,
     AcpStreamAdapter,
     AcpStreamPort,
+    MessagesRepository,
   ],
 })
 export class MessagesModule {}

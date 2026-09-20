@@ -1,3 +1,5 @@
+import { CloudHarnessCheckpointEntity } from '../../runner/harness/domain/entities/cloud-harness-checkpoint.entity';
+import { CloudHarnessSessionEntity } from '../../runner/harness/domain/entities/cloud-harness-session.entity';
 import { AgencyCatalogEntryEntity } from '../agency-catalog/domain/entities/agency-catalog-entry.entity';
 import { MarketplaceAppearanceIconEntity } from '../appearance/domain/entities/marketplace-appearance-icon.entity';
 import { MarketplaceAppearanceThemeEntity } from '../appearance/domain/entities/marketplace-appearance-theme.entity';
@@ -21,10 +23,13 @@ import {
   CloudRunEventEntity,
   CloudRunOutboxEntity,
 } from '../cloud/domain/entities/cloud-execution.entity';
+import { CloudProjectFileEntity } from '../cloud/domain/entities/cloud-project-file.entity';
 import { CloudAuditEventEntity, CloudCallbackDeliveryEntity, CloudDeadLetterEntity, CloudKillSwitchEntity } from '../cloud/domain/entities/operations.entity';
+import { ProjectSharingStateEntity } from '../cloud/domain/entities/project-sharing-state.entity';
 import { SecretBindingEntity, SecretMetadataEntity } from '../cloud/domain/entities/secret-metadata.entity';
 import { WebhookDeliveryEntity } from '../cloud/domain/entities/webhook-delivery.entity';
 import { WebhookEndpointEntity } from '../cloud/domain/entities/webhook-endpoint.entity';
+import { CloudTaskCommentEntity, CloudTaskEntity } from '../cloud-tasks/domain/entities/cloud-task.entity';
 import { TenantApiKeyEntity } from '../marketplace/domain/entities/api-key.entity';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ProjectInviteEntity } from '../projects/domain/entities/project-invite.entity';
@@ -62,10 +67,16 @@ export const API_ENTITIES = [
   CloudKillSwitchEntity,
   CloudDeadLetterEntity,
   CloudCallbackDeliveryEntity,
+  CloudProjectFileEntity,
+  ProjectSharingStateEntity,
   SecretMetadataEntity,
   SecretBindingEntity,
   WebhookDeliveryEntity,
   WebhookEndpointEntity,
+  CloudTaskEntity,
+  CloudTaskCommentEntity,
+  CloudHarnessSessionEntity,
+  CloudHarnessCheckpointEntity,
   TenantApiKeyEntity,
   ProjectInviteEntity,
   ProjectMemberEntity,

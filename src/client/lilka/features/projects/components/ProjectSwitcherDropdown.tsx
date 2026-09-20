@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { t as uiText } from '@/client/lilka/i18n';
+import { prefetchRouteChunk } from '@/client/lilka/lib/routePrefetch';
 import { trpc } from '@/client/lilka/service';
 import { projectWorkspacePath, writeLastActiveProjectId } from '../projectWorkspaceStorage';
-import { RecordingsMenuSection } from './ActiveRecordingsMenu';
 
 interface ProjectSwitcherDropdownProps {
   currentProjectId?: string | null;
@@ -25,7 +26,7 @@ const triggerStyle: CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   gap: 4,
-  height: 24,
+  height: 28,
   padding: '0 8px',
   borderRadius: 6,
   border: 'none',
@@ -89,12 +90,6 @@ const activeItemStyle: CSSProperties = {
   fontWeight: 650,
 };
 
-const separatorStyle: CSSProperties = {
-  height: 1,
-  margin: '4px 8px',
-  background: 'var(--lk-border)',
-};
-
 const nameSpanStyle: CSSProperties = {
   overflow: 'hidden',
   textOverflow: 'ellipsis',
@@ -103,9 +98,39 @@ const nameSpanStyle: CSSProperties = {
   minWidth: 0,
 };
 
+const rowStyle: CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  width: '100%',
+  transition: 'background 80ms ease',
+};
+
+const rowItemStyle: CSSProperties = {
+  ...itemStyle,
+  flex: 1,
+  minWidth: 0,
+};
+
+const gearButtonStyle: CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  width: 28,
+  height: 28,
+  marginRight: 6,
+  flexShrink: 0,
+  border: 'none',
+  borderRadius: 6,
+  background: 'transparent',
+  color: 'var(--lk-fg-3)',
+  cursor: 'pointer',
+  transition: 'background 80ms ease, color 80ms ease, opacity 80ms ease',
+};
+
 export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }: ProjectSwitcherDropdownProps) {
   const [open, setOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [hoveredItemId, setHoveredItemId] = useState<string | null>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -113,6 +138,19 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const navigate = useNavigate();
 
   const projectsQuery = trpc.projectRouter.queryProjects.useQuery(undefined, { staleTime: 30_000 });
+  const utils = trpc.useUtils();
+
+  // Same warm-up as the projects list: prefetch the target project's data so the
+  // switch does not wait for the request to start only after the shell mounts.
+  const prefetchProject = useCallback(
+    (projectId: string) => {
+      if (projectId === currentProjectId) return;
+      prefetchRouteChunk('projectWork');
+      void utils.projectRouter.queryProjectById.prefetch({ id: projectId });
+      void utils.projectRouter.getProjectSyncState.prefetch({ projectId });
+    },
+    [currentProjectId, utils],
+  );
 
   const openMenu = useCallback(() => {
     setOpen((prev) => {
@@ -147,21 +185,21 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const projects = (projectsQuery.data ?? []).slice().sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
   const handleSelect = (projectId: string) => {
-    if (projectId !== currentProjectId) {
-      writeLastActiveProjectId(projectId);
-      navigate(projectWorkspacePath(projectId, 'work'));
-    }
+    // Always navigate to the project's work (broker) tab, even when it is the
+    // current project — the user may be on another tab (e.g. harness) and expect
+    // clicking the project name to take them back to the broker view.
+    writeLastActiveProjectId(projectId);
+    navigate(projectWorkspacePath(projectId, 'work'));
     setOpen(false);
   };
 
-  const handleGoToProjects = () => {
-    navigate('/projects');
+  const handleOpenHarness = (projectId: string) => {
+    writeLastActiveProjectId(projectId);
+    navigate(projectWorkspacePath(projectId, 'harness'));
     setOpen(false);
   };
 
-  const triggerLabel = currentProjectName ?? 'Projetos';
-
-  return (
+  return currentProjectId ? (
     <div ref={wrapperRef} style={wrapperStyle}>
       <button
         ref={triggerRef}
@@ -172,64 +210,73 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
         onMouseLeave={() => setHovered(false)}
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label={currentProjectName ? `Projeto atual: ${currentProjectName}` : 'Selecionar projeto'}
+        aria-label={currentProjectName ? uiText('projects.current.project.d848fc', { value0: currentProjectName }) : uiText('components.select.project.3d8174')}
       >
-        <Icon name="FolderOpen" size="sm" style={{ width: 13, height: 13, flexShrink: 0, opacity: 0.8 }} />
-        <span style={nameSpanStyle}>{triggerLabel}</span>
-        <Icon name="Chev" size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
+        <span style={nameSpanStyle}>{currentProjectName ?? uiText('components.projects.2ae76d')}</span>
+        <Icon name={open ? 'Chev' : 'ChevR'} size="sm" style={{ width: 12, height: 12, flexShrink: 0, opacity: 0.7 }} />
       </button>
 
       {open && menuPos
         ? createPortal(
-            <div ref={menuRef} role="menu" style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }} aria-label="Selecionar projeto">
+            <div
+              ref={menuRef}
+              role="menu"
+              style={{ ...menuStyle, top: menuPos.top, left: menuPos.left }}
+              aria-label={uiText('components.select.project.3d8174')}
+            >
               {projects.map((project) => {
                 const isCurrent = project.id === currentProjectId;
+                const isRowHovered = hoveredItemId === project.id;
                 return (
-                  <button
-                    key={project.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={isCurrent}
-                    style={isCurrent ? activeItemStyle : itemStyle}
-                    onClick={() => handleSelect(project.id)}
-                    onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
-                    }}
-                    onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = 'transparent';
-                    }}
-                  >
-                    {isCurrent ? (
-                      <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-                    ) : (
-                      <span style={{ width: 12, flexShrink: 0 }} />
-                    )}
-                    <span style={nameSpanStyle}>{project.name}</span>
-                  </button>
+                  <div key={project.id} style={{ ...rowStyle, background: isRowHovered ? 'var(--lk-accent-soft)' : 'transparent' }}>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isCurrent}
+                      style={{ ...(isCurrent ? activeItemStyle : itemStyle), ...rowItemStyle, background: 'transparent' }}
+                      onClick={() => handleSelect(project.id)}
+                      onMouseEnter={() => {
+                        prefetchProject(project.id);
+                        setHoveredItemId(project.id);
+                      }}
+                      onMouseLeave={() => setHoveredItemId((current) => (current === project.id ? null : current))}
+                    >
+                      {isCurrent ? (
+                        <Icon name="Check" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
+                      ) : (
+                        <span style={{ width: 12, flexShrink: 0 }} />
+                      )}
+                      <span style={nameSpanStyle}>{project.name}</span>
+                    </button>
+                    <button
+                      type="button"
+                      style={{
+                        ...gearButtonStyle,
+                        opacity: isRowHovered ? 1 : 0,
+                        pointerEvents: isRowHovered ? 'auto' : 'none',
+                        background: isRowHovered ? 'var(--lk-accent-soft)' : 'transparent',
+                        color: isRowHovered ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
+                      }}
+                      aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                      title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                      aria-hidden={!isRowHovered}
+                      tabIndex={isRowHovered ? 0 : -1}
+                      onMouseEnter={() => setHoveredItemId(project.id)}
+                      onMouseLeave={() => setHoveredItemId((current) => (current === project.id ? null : current))}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleOpenHarness(project.id);
+                      }}
+                    >
+                      <Icon name="Settings" size="sm" style={{ width: 14, height: 14 }} />
+                    </button>
+                  </div>
                 );
               })}
-              <div style={separatorStyle} />
-              <button
-                type="button"
-                role="menuitem"
-                style={itemStyle}
-                onClick={handleGoToProjects}
-                onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = 'var(--lk-accent-soft)';
-                }}
-                onMouseLeave={(e) => {
-                  (e.currentTarget as HTMLElement).style.background = 'transparent';
-                }}
-              >
-                <Icon name="Grid" size="sm" style={{ width: 12, height: 12, flexShrink: 0 }} />
-                <span style={nameSpanStyle}>Ver todos os projetos</span>
-              </button>
-              <div style={separatorStyle} />
-              <RecordingsMenuSection onNavigate={() => setOpen(false)} />
             </div>,
             document.body,
           )
         : null}
     </div>
-  );
+  ) : null;
 }

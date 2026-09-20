@@ -16,5 +16,8 @@
     "ui": "@/client/lilka/components/ui",
     "lib": "@/client/lilka/lib",
     "hooks": "@/client/lilka/hooks"
+  },
+  "registries": {
+    "@react-bits": "https://reactbits.dev/r/{name}.json"
   }
 }

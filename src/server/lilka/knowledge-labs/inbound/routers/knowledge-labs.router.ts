@@ -10,6 +10,7 @@ import { KnowledgeArtifactRepository } from '../../domain/repositories/knowledge
 import { KnowledgeNoteRepository } from '../../domain/repositories/knowledge-note.repository';
 import { KnowledgeSourceRepository } from '../../domain/repositories/knowledge-source.repository';
 import { KnowledgeAccessPolicyService } from '../../domain/services/knowledge-access-policy.service';
+import { KnowledgeGraphService } from '../../domain/services/knowledge-graph.service';
 import { KnowledgeRetrievalService } from '../../domain/services/knowledge-retrieval.service';
 import { AddKnowledgeSourceUseCase } from '../../domain/use-cases/add-knowledge-source.use-case';
 import { CreateKnowledgeArtifactUseCase } from '../../domain/use-cases/create-knowledge-artifact.use-case';
@@ -17,6 +18,7 @@ import { CreateKnowledgeLabUseCase } from '../../domain/use-cases/create-knowled
 import { CreateKnowledgeNoteUseCase } from '../../domain/use-cases/create-knowledge-note.use-case';
 import { DeleteKnowledgeLabUseCase } from '../../domain/use-cases/delete-knowledge-lab.use-case';
 import { IncorporateDerivedKnowledgeUseCase } from '../../domain/use-cases/incorporate-derived-knowledge.use-case';
+import { IngestProjectHistoryUseCase } from '../../domain/use-cases/ingest-project-history.use-case';
 import { ProcessKnowledgeSourceUseCase } from '../../domain/use-cases/process-knowledge-source.use-case';
 import { QueryKnowledgeLabByIdUseCase } from '../../domain/use-cases/query-knowledge-lab-by-id.use-case';
 import { QueryKnowledgeLabsUseCase } from '../../domain/use-cases/query-knowledge-labs.use-case';
@@ -44,6 +46,9 @@ import {
   IncorporateDerivedResponseSchema,
   IncorporateDerivedSchema,
   IngestionJobPageResponseSchema,
+  IngestProjectHistoryResponseSchema,
+  IngestProjectHistorySchema,
+  KnowledgeGraphResponseSchema,
   KnowledgePageInputSchema,
   type LabDetailResponse,
   LabDetailResponseSchema,
@@ -52,11 +57,14 @@ import {
   NoteListResponseSchema,
   type NoteResponse,
   NoteResponseSchema,
+  PendingIngestionResponseSchema,
   ProcessSourceSchema,
   QueryArtifactsSchema,
+  QueryKnowledgeGraphSchema,
   QueryLabByIdSchema,
   QueryLabsSchema,
   QueryNotesSchema,
+  QueryPendingIngestionSchema,
   QuerySourcesSchema,
   RemoveSourceSchema,
   RetrieveKnowledgeResponseSchema,
@@ -99,7 +107,9 @@ export class KnowledgeLabsRouter {
     private readonly noteRepository: KnowledgeNoteRepository,
     private readonly sourceRepository: KnowledgeSourceRepository,
     private readonly incorporateDerivedUseCase: IncorporateDerivedKnowledgeUseCase,
+    private readonly ingestProjectHistoryUseCase: IngestProjectHistoryUseCase,
     private readonly retrievalService: KnowledgeRetrievalService,
+    private readonly graphService: KnowledgeGraphService,
     private readonly accessPolicy: KnowledgeAccessPolicyService,
     @InjectRepository(KnowledgeSourceVersionEntity)
     private readonly versionRepository: Repository<KnowledgeSourceVersionEntity>,
@@ -327,5 +337,21 @@ export class KnowledgeLabsRouter {
     await this.accessPolicy.assertLabInProject(derived.labId, data.projectId).catch(throwDomainError);
     const { projectId: _projectId, ...input } = data;
     return this.incorporateDerivedUseCase.execute(input);
+  }
+
+  @Query({ input: QueryPendingIngestionSchema, output: PendingIngestionResponseSchema })
+  async queryPendingIngestion(@Input() data: { projectId: UUID }) {
+    return this.ingestProjectHistoryUseCase.listPending(data.projectId).catch(throwDomainError);
+  }
+
+  @Mutation({ input: IngestProjectHistorySchema, output: IngestProjectHistoryResponseSchema })
+  async ingestProjectHistory(@Input() data: { projectId: UUID; origins?: Array<'conversation' | 'chronicle' | 'memory'> }) {
+    return this.ingestProjectHistoryUseCase.execute({ projectId: data.projectId, origins: data.origins }).catch(throwDomainError);
+  }
+
+  @Query({ input: QueryKnowledgeGraphSchema, output: KnowledgeGraphResponseSchema })
+  async queryKnowledgeGraph(@Input() data: { projectId: UUID; labId: UUID }) {
+    await this.accessPolicy.assertLabInProject(data.labId, data.projectId).catch(throwDomainError);
+    return this.graphService.getGraph(data.labId);
   }
 }

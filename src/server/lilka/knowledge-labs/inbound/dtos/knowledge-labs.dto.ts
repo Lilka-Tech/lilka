@@ -27,6 +27,7 @@ export const UpdateLabSchema = z.object({
   description: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
   status: z.enum(['active', 'archived']).optional(),
+  autoIngestConversations: z.boolean().optional(),
 });
 
 export const QueryLabByIdSchema = z.object({ id: UuidSchema, projectId: UuidSchema });
@@ -271,6 +272,8 @@ export const LabResponseSchema = z.object({
   projectId: UuidSchema,
   tags: z.array(z.string()),
   status: z.enum(['active', 'archived']),
+  isDefault: z.boolean(),
+  autoIngestConversations: z.boolean(),
   sourceCount: z.number(),
   artifactCount: z.number(),
   createdAt: z.string(),
@@ -287,6 +290,37 @@ export const SourceListResponseSchema = z.array(SourceResponseSchema);
 export const ChunkListResponseSchema = z.array(ChunkResponseSchema);
 export const NoteListResponseSchema = z.array(NoteResponseSchema);
 export const ArtifactListResponseSchema = z.array(ArtifactResponseSchema);
+
+const ProjectHistoryOriginSchema = z.enum(['conversation', 'chronicle', 'memory']);
+
+export const IngestProjectHistorySchema = z.object({
+  projectId: UuidSchema,
+  origins: z.array(ProjectHistoryOriginSchema).optional(),
+});
+
+export const IngestProjectHistoryResponseSchema = z.object({
+  labId: UuidSchema,
+  created: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+  skipped: z.number().int().nonnegative(),
+  processed: z.number().int().nonnegative(),
+});
+
+export const QueryPendingIngestionSchema = z.object({ projectId: UuidSchema });
+
+export const PendingIngestionResponseSchema = z.object({
+  conversation: z.number().int().nonnegative(),
+  chronicle: z.number().int().nonnegative(),
+  memory: z.number().int().nonnegative(),
+});
+
+export const QueryKnowledgeGraphSchema = z.object({ projectId: UuidSchema, labId: UuidSchema });
+
+export const KnowledgeGraphResponseSchema = z.object({
+  labId: UuidSchema,
+  nodes: z.array(z.object({ id: z.string(), label: z.string(), degree: z.number().int().nonnegative() })),
+  edges: z.array(z.object({ source: z.string(), target: z.string(), weight: z.number().int().positive() })),
+});
 
 // --- Types ---
 
@@ -379,6 +413,8 @@ export function toLabResponse(entity: KnowledgeLabEntity): LabResponse {
     projectId: entity.projectId,
     tags: entity.tags ?? [],
     status: entity.status,
+    isDefault: entity.isDefault ?? false,
+    autoIngestConversations: entity.autoIngestConversations ?? false,
     sourceCount: entity.sources?.length ?? 0,
     artifactCount: entity.artifacts?.length ?? 0,
     createdAt: entity.createdAt?.toISOString() ?? new Date().toISOString(),

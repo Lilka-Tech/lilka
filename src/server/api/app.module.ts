@@ -4,12 +4,15 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
+import { localizeServerError } from '@/server/shared/i18n/server-messages';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { AgencyCatalogModule } from './agency-catalog/agency-catalog.module';
 import { AppearanceModule } from './appearance/appearance.module';
 import { AuthModule } from './auth/auth.module';
 import { BillingModule } from './billing/billing.module';
 import { CatalogPublishingModule } from './catalog-publishing/catalog-publishing.module';
 import { CloudModule } from './cloud/cloud.module';
+import { CloudTasksModule } from './cloud-tasks/cloud-tasks.module';
 import { MarketplaceModule } from './marketplace/marketplace.module';
 import { ProjectsModule } from './projects/projects.module';
 import { createApiDatabaseOptions, requireApiAuthSecrets } from './shared/api-database.config';
@@ -44,12 +47,20 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
 
 @Module({
   imports: [
-    TRPCModule.forRoot({ context: MarketplaceTrpcContext, logger: trpcLogger }),
+    TRPCModule.forRoot({
+      context: MarketplaceTrpcContext,
+      logger: trpcLogger,
+      errorFormatter({ shape }) {
+        const localized = localizeServerError(shape.message);
+        return { ...shape, message: localized.message, data: { ...shape.data, ...(localized.domainCode ? { domainCode: localized.domainCode } : {}) } };
+      },
+    }),
     LogModule,
     OrmModule,
     AuthModule,
     CatalogPublishingModule,
     CloudModule,
+    CloudTasksModule,
     UsersModule,
     SkillCatalogModule,
     AgencyCatalogModule,
@@ -60,6 +71,6 @@ const trpcLogger = process.env.LILKA_COMPACT_LOGS === 'true' ? new ConsoleLogger
     MarketplaceModule,
   ],
   controllers: [ApiHealthController],
-  providers: [MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
+  providers: [DatabaseReadinessService, MarketplaceTrpcContext, { provide: APP_FILTER, useClass: PublicApiExceptionFilter }],
 })
 export class AppModule {}

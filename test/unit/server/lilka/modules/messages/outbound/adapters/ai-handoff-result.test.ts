@@ -38,3 +38,17 @@ it('does not hide rejected handoff, stream failure or explicit cancellation', ()
     ),
   ).toThrow('cancelled');
 });
+
+it('CRU-22 preserves a child control result but never hides a subsequent stream failure', () => {
+  const adapter = Object.create(AiAdapter.prototype) as any;
+  const params = { childExecution: { delegation: 'caller' } };
+  const parts = [{ type: 'tool-call', toolName: 'submit_result', toolCallId: 'result', input: { result: 'done' } }];
+  expect(() => adapter.assertMeaningfulGeneration(params, { name: 'child' }, { accumulatedText: '', streamParts: parts })).not.toThrow();
+  expect(() =>
+    adapter.assertMeaningfulGeneration(
+      params,
+      { name: 'child' },
+      { accumulatedText: 'partial', streamParts: [...parts, { type: 'error', error: new Error('child failed') }] },
+    ),
+  ).toThrow('child failed');
+});

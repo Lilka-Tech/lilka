@@ -2,8 +2,7 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 
 export type AcpToolStrategy = 'native' | 'mcp' | 'hybrid';
 
-export function resolveAcpToolStrategy(agent: AgentEntity): AcpToolStrategy {
-  const raw = agent.acpOptions?.acpToolStrategy;
-  if (raw === 'native' || raw === 'mcp' || raw === 'hybrid') return raw;
+/** ACP agents always use hybrid: native fs/terminal plus lilka-workspace MCP for the rest. */
+export function resolveAcpToolStrategy(_agent: AgentEntity): AcpToolStrategy {
   return 'hybrid';
 }

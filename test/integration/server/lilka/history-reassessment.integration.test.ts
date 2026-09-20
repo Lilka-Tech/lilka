@@ -10,10 +10,15 @@ import { MemoryCurationWriteEntity } from '@/server/lilka/memories/domain/entiti
 import { HistoryPolicySchema } from '@/server/lilka/memories/domain/history.types';
 import { MemoryBackendKind, MemoryStoreScopeType } from '@/server/lilka/memories/domain/memory-runtime.types';
 import { ChroniclePublicationService } from '@/server/lilka/memories/domain/services/chronicle-publication.service';
+import { CurationBatchService } from '@/server/lilka/memories/domain/services/curation-batch.service';
 import { CurationSourceAccessService } from '@/server/lilka/memories/domain/services/curation-source-access.service';
 import type { HistoryService } from '@/server/lilka/memories/domain/services/history.service';
 import { HistoryReassessmentService } from '@/server/lilka/memories/domain/services/history-reassessment.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+
+function reassessmentService(db: DataSource, history: HistoryService) {
+  return new HistoryReassessmentService(db, new CurationBatchService(db), history);
+}
 
 it('prepares owned metadata and stages authorized evidence without starting agency work', async () => {
   const db = await new DataSource({
@@ -52,7 +57,7 @@ it('prepares owned metadata and stages authorized evidence without starting agen
         return { source: await db.getRepository(HistorySourceEntity).findOneByOrFail({ id }), content: null, screenshot: null };
       },
     } as unknown as HistoryService;
-    const service = new HistoryReassessmentService(db, history);
+    const service = reassessmentService(db, history);
     const sources = db.getRepository(HistorySourceEntity);
     const evidence = await sources.save(
       sources.create({
@@ -149,7 +154,7 @@ it('prepares owned metadata and stages authorized evidence without starting agen
         return typeof value === 'function' ? value.bind(target) : value;
       },
     });
-    const taskAccess = new HistoryReassessmentService(taskDb, history);
+    const taskAccess = reassessmentService(taskDb, history);
     await expect(taskAccess.authorizeTask(taskFixture.id)).rejects.toThrow('lease');
     await db
       .getRepository(CurationBatchEntity)
@@ -165,7 +170,7 @@ it('prepares owned metadata and stages authorized evidence without starting agen
     expect(decision.taskId).toBe(taskFixture.id);
     expect(decision.promptVersion.startsWith('curation-task-sha256:')).toBe(true);
     expect(await taskAccess.publishDecision(taskFixture.id, decisionInput)).toEqual(decision);
-    expect(await new HistoryReassessmentService(taskDb, history).publishDecision(taskFixture.id, decisionInput)).toEqual(decision);
+    expect(await reassessmentService(taskDb, history).publishDecision(taskFixture.id, decisionInput)).toEqual(decision);
     await expect(taskAccess.publishDecision(taskFixture.id, { outcome: 'remove', reason: 'No useful fact', reviewedSourceIds: [evidence.id] })).rejects.toThrow(
       'cannot be overwritten',
     );
@@ -261,7 +266,7 @@ it('prepares owned metadata and stages authorized evidence without starting agen
     expect((await deletions.findOneByOrFail({ id: deletion.id })).providerOperations[0]!.state).toBe('pending');
     await writes.update(write.id, { status: 'completed' });
     let principalReads = 0;
-    const switching = new HistoryReassessmentService(db, {
+    const switching = reassessmentService(db, {
       principal: async () => (++principalReads === 1 ? owner : randomUUID()),
     } as unknown as HistoryService);
     await expect(switching.prepare(deletion.id, write.id)).rejects.toThrow('account changed');
@@ -273,7 +278,7 @@ it('prepares owned metadata and stages authorized evidence without starting agen
     await sources.update(evidence.id, { projectId });
     await expect(service.prepare(deletion.id, write.id)).rejects.toThrow('Project denied');
     let projectChecks = 0;
-    const revoking = new HistoryReassessmentService(db, {
+    const revoking = reassessmentService(db, {
       principal: async () => owner,
       assertProject: async () => {
         if (++projectChecks === 2) throw new Error('Project revoked');

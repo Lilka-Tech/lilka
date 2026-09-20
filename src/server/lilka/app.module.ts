@@ -2,14 +2,15 @@ import { existsSync, mkdirSync } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ConsoleLogger, Module } from '@nestjs/common';
-
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { compactLogMethod } from '@/server/shared/helpers/compact-log-method.helper';
 import { localHttpLogRedaction } from '@/server/shared/helpers/local-http-log-redaction';
 import { publicRpcErrorData } from '@/server/shared/helpers/public-rpc-error-data';
+import { localizeServerError } from '@/server/shared/i18n/server-messages';
 import { EnvModule } from '@/server/shared/modules/env/env.port';
+import { DatabaseReadinessService } from '@/server/shared/modules/runtime/database-readiness.service';
 import { GlobalModule } from '../shared/modules/global.module';
 import { AcpsModule } from './acps/acps.module';
 import { AgencyModule } from './agencies/agencies.module';
@@ -20,17 +21,22 @@ import { AppearanceIconsModule } from './appearance-icons/appearance-icons.modul
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
+import { LilkaDeferredBootstrapLauncher } from './bootstrap/lilka-deferred-bootstrap.launcher';
+import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
+import { CognitiveRuntimeModule } from './cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
-import { SqliteIntegrityService } from './database/sqlite-integrity.service';
+import { DatabaseModule } from './database/database.module';
+import { SqliteQueryIsolationMiddleware } from './database/middlewares/sqlite-query-isolation.middleware';
 import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
 import { GitStatusModule } from './git-status/git-status.module';
+import { GuidesModule } from './guides/guides.module';
 import { HarnessModule } from './harness/harness.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
@@ -48,6 +54,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { ProvidersModule } from './providers/providers.module';
 import { RecordingsModule } from './recordings/recordings.module';
 import { SchedulerModule } from './scheduler/scheduler.module';
+import { SecretsModule } from './secrets/secrets.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
 import { SystemBehaviorsModule } from './system-behaviors/system-behaviors.module';
@@ -108,11 +115,13 @@ const DomainModules = [
   AppearanceIconsModule,
   AppearanceThemesModule,
   CommandsModule,
+  CognitiveRuntimeModule,
   ConversationsModule,
   ConversationTemplatesModule,
   FilesystemModule,
   FilesystemWatcherModule,
   GitStatusModule,
+  GuidesModule,
   HarnessModule,
   MarketplaceCatalogModule,
   ImprovementsModule,
@@ -129,6 +138,7 @@ const DomainModules = [
   ProvidersModule,
   RecordingsModule,
   SchedulerModule,
+  SecretsModule,
   SkillsModule,
   StepsModule,
   SystemBehaviorsModule,
@@ -161,12 +171,16 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
   imports: [
     TRPCModule.forRoot({
       logger: trpcLogger,
+      globalMiddlewares: [SqliteQueryIsolationMiddleware],
       errorFormatter({ shape, error }) {
         const promptDirective = toPromptDirectiveError(error.cause);
+        const localized = localizeServerError(shape.message);
         return {
           ...shape,
+          message: localized.message,
           data: {
             ...publicRpcErrorData(shape.data),
+            ...(localized.domainCode ? { domainCode: localized.domainCode } : {}),
             ...(promptDirective ? { promptDirective } : {}),
           },
         };
@@ -176,9 +190,16 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     EnvModule,
     LogModule,
     OrmModule,
+    DatabaseModule,
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator, SqliteIntegrityService],
+  providers: [
+    LilkaBootstrapOrchestrator,
+    LilkaDeferredBootstrapLauncher,
+    PostListenBootstrapRunner,
+    DatabaseReadinessService,
+    SqliteQueryIsolationMiddleware,
+  ],
 })
 export class AppModule {}

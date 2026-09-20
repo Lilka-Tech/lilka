@@ -82,6 +82,23 @@ describe('McpConnectionAdapter security', () => {
     expect(stdioOptions[0].env?.SECRET_FROM_PROCESS).toBeUndefined();
   });
 
+  it('publishes a live change event when a live connection closes spontaneously', async () => {
+    process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
+    let published = 0;
+    const liveEvents = {
+      publishChanged: () => {
+        published += 1;
+      },
+    };
+    const adapter = new McpConnectionAdapter({ info() {}, error() {}, debug() {} }, new McpSecurityPolicyService(), { resolve: async () => ({}) }, liveEvents);
+    const mcp = { id: '00000000-0000-4000-8000-000000000030', name: 'Runtime close', transport: McpTransport.STDIO, command: 'node', args: ['server.js'] };
+    await adapter.connect(mcp);
+    const client = adapter.clients.get(mcp.id);
+    client.onclose();
+    expect(adapter.isConnected(mcp.id)).toBe(false);
+    expect(published).toBe(1);
+  });
+
   it('clears closed sessions without letting an old close remove a new connection', async () => {
     process.env.LILKA_MCP_STDIO_ALLOWLIST = 'node';
     const adapter = new McpConnectionAdapter({ info() {}, error() {}, debug() {} }, new McpSecurityPolicyService(), { resolve: async () => ({}) });

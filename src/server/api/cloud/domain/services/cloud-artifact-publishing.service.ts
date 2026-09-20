@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import type { CloudManifest } from '../cloud-manifest';
+import { assertValidHarnessBundle, resolveRuntimeFromHarnessBundle, unpackHarnessBundle } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { type CloudManifest, createCloudSnapshot, type SnapshotArtifact } from '../cloud-manifest';
 import { CloudPackageValidator } from '../cloud-package-validator';
+import { CloudPublishedBundlePort } from '../cloud-ports';
 import { CloudSnapshotBuilder, type SnapshotAgencySource, type SnapshotAgentSource } from '../cloud-snapshot.builder';
 import { CloudArtifactEntity } from '../entities/cloud-execution.entity';
 import { CloudAuditEventEntity } from '../entities/operations.entity';
@@ -17,18 +19,23 @@ export class CloudArtifactPublishingService {
   constructor(
     @InjectRepository(CloudArtifactEntity) private readonly artifacts: Repository<CloudArtifactEntity>,
     @InjectRepository(CloudAuditEventEntity) private readonly audit: Repository<CloudAuditEventEntity>,
+    @Optional() private readonly bundles: CloudPublishedBundlePort | null,
   ) {}
 
   async publish(
     tenantId: string,
     actorId: string,
-    input: { manifest: CloudManifest; source: PublishSource; sourceVersion: string },
+    input: { manifest: CloudManifest; source: PublishSource; sourceVersion: string; bundleBytes?: Uint8Array },
   ): Promise<CloudArtifactEntity> {
+    if (input.manifest.target.kind === 'agency' && !input.bundleBytes?.length) {
+      throw new BadRequestException('Agency cloud artifacts require a harness bundle');
+    }
     const provenance = { publisherId: tenantId, sourceVersion: input.sourceVersion, createdAt: new Date().toISOString() };
-    const snapshot =
+    const base =
       input.source.kind === 'agent'
         ? this.builder.buildAgent(input.manifest, input.source.value, provenance)
         : this.builder.buildAgency(input.manifest, input.source.value, provenance);
+    const snapshot = await this.attachBundle(tenantId, input.manifest, base, input.bundleBytes);
     const existing = await this.artifacts.findOneBy({ digest: snapshot.digest });
     if (existing) return existing;
     const validation = this.validator.validate(snapshot);
@@ -43,7 +50,11 @@ export class CloudArtifactPublishingService {
         suspendedAt: null,
       }),
     );
-    await this.record(tenantId, actorId, 'cloud_artifact.published', { digest: artifact.digest, status: artifact.status });
+    await this.record(tenantId, actorId, 'cloud_artifact.published', {
+      digest: artifact.digest,
+      status: artifact.status,
+      bundle: snapshot.snapshot.bundle?.checksum ?? null,
+    });
     return artifact;
   }
 
@@ -70,6 +81,25 @@ export class CloudArtifactPublishingService {
     await this.artifacts.save(artifact);
     await this.record(tenantId, actorId, 'cloud_artifact.reviewed', { digest, status, reason: reason.trim() });
     return artifact;
+  }
+
+  private async attachBundle(tenantId: string, manifest: CloudManifest, base: SnapshotArtifact, bundleBytes?: Uint8Array) {
+    if (!bundleBytes) {
+      if (manifest.target.kind === 'agency') throw new BadRequestException('Agency cloud artifacts require a harness bundle');
+      return base;
+    }
+    if (!this.bundles) throw new BadRequestException('Cloud harness bundle storage is not configured');
+    const files = await unpackHarnessBundle(bundleBytes);
+    assertValidHarnessBundle(files);
+    resolveRuntimeFromHarnessBundle(files, manifest.target);
+    const bundle = await this.bundles.put(tenantId, bundleBytes);
+    return createCloudSnapshot({
+      manifest: base.snapshot.manifest,
+      target: base.snapshot.target,
+      dependencies: base.snapshot.dependencies,
+      provenance: base.snapshot.provenance,
+      bundle,
+    });
   }
 
   private async record(tenantId: string, actorId: string, action: string, details: Record<string, unknown>) {

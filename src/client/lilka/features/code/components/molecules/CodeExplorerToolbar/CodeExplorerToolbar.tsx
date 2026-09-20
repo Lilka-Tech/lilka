@@ -4,6 +4,7 @@ import { type CSSProperties, useCallback, useMemo, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { useWorkspacePreferences } from '@/client/lilka/contexts/WorkspacePreferencesContext';
 import { resolveCodeExplorerRoot } from '@/client/lilka/features/code/utils/resolveTerminalWorktreePath';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc, trpcClient } from '@/client/lilka/service';
 import { CodeFileSearchField } from '../CodeFileSearchField';
 
@@ -37,42 +38,47 @@ export function CodeExplorerToolbarControls({ onOpenFile, compact = false }: Cod
     <div
       style={{
         display: 'flex',
-        alignItems: 'stretch',
-        gap: compact ? 0 : 4,
+        alignItems: 'center',
+        gap: compact ? 6 : 4,
         minWidth: 0,
         width: compact ? '100%' : undefined,
         flex: compact ? 1 : undefined,
-        height: compact ? 22 : undefined,
+        height: compact ? 30 : undefined,
+        padding: compact ? 2 : undefined,
+        border: compact ? '1px solid var(--lk-border)' : undefined,
+        borderRadius: compact ? 7 : undefined,
+        background: compact ? 'var(--lk-bg)' : undefined,
+        boxShadow: compact ? 'inset 0 1px 0 color-mix(in srgb, var(--lk-fg) 4%, transparent)' : undefined,
       }}
     >
       <button
         type="button"
         aria-pressed={!showProtectedFiles}
-        aria-label={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
-        title={showProtectedFiles ? 'Ocultar arquivos protegidos' : 'Mostrar arquivos protegidos'}
+        aria-label={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
+        title={showProtectedFiles ? uiText('code.hide.protected.files.0f902d') : uiText('code.show.protected.files.5a4295')}
         onClick={() => updatePreferences({ codeHideConfiguredFiles: showProtectedFiles })}
         style={{
           ...iconButtonStyle,
           height: compact ? '100%' : iconButtonStyle.height,
-          alignSelf: compact ? 'stretch' : undefined,
-          borderRadius: compact ? 0 : iconButtonStyle.borderRadius,
+          alignSelf: compact ? 'center' : undefined,
+          borderRadius: compact ? 4 : iconButtonStyle.borderRadius,
           color: showProtectedFiles ? 'var(--lk-fg-3)' : 'var(--lk-accent)',
+          background: !showProtectedFiles && compact ? 'var(--lk-accent-soft)' : 'transparent',
         }}
       >
         <Icon name={showProtectedFiles ? 'Eye' : 'EyeOff'} size="sm" />
       </button>
-      {compact ? <div aria-hidden style={{ width: 1, background: 'var(--lk-border)', flexShrink: 0 }} /> : null}
       <CodeFileSearchField onOpenFile={handleOpenFile} compact={compact} />
     </div>
   );
 }
 
 const compactIconButtonStyle: CSSProperties = {
-  width: 22,
-  height: 22,
-  minWidth: 22,
-  minHeight: 22,
-  borderRadius: 0,
+  width: 26,
+  height: 26,
+  minWidth: 26,
+  minHeight: 26,
+  borderRadius: 5,
   border: 0,
   background: 'transparent',
   color: 'var(--lk-fg-3)',
@@ -136,13 +142,13 @@ export function CodeExplorerToolbar({ placement = 'bottom', showTerminalButton =
   }, [openTerminal, projectId, projectRoot, terminalWorktreePath]);
 
   return (
-    <div role="toolbar" style={toolbarStyle(placement)} aria-label="Ferramentas do explorador">
+    <div role="toolbar" style={toolbarStyle(placement)} aria-label={uiText('code.explorer.tools.fd0247')}>
       <CodeExplorerToolbarControls onOpenFile={onOpenFile} />
       {showTerminalButton ? (
         <button
           type="button"
-          aria-label="Novo terminal"
-          title="Novo terminal"
+          aria-label={uiText('code.new.terminal.ca1e38')}
+          title={uiText('code.new.terminal.ca1e38')}
           disabled={!projectRoot || !projectId}
           onClick={() => void handleNewTerminal()}
           style={{

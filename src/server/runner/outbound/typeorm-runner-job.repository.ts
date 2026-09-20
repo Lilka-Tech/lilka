@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { CloudRunBillingService } from '@/server/api/cloud/domain/services/cloud-run-billing.service';
+import { CloudTaskProjectionService } from '@/server/api/cloud-tasks/domain/services/cloud-task-projection.service';
 import {
   assertCloudRunTransition,
   CLOUD_JOB_SCHEMA_VERSION,
@@ -25,7 +27,11 @@ type ClaimRow = {
 
 @Injectable()
 export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
-  constructor(private readonly dataSource: DataSource) {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly cloudTasks: CloudTaskProjectionService,
+    private readonly billing: CloudRunBillingService,
+  ) {
     super();
   }
 
@@ -128,6 +134,7 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
       await manager.query(`UPDATE cloud_run_attempt SET status = $1 WHERE id = $2`, [next === 'running' ? 'running' : 'leased', attemptId]);
       await this.appendEvent(manager, runId, next, { runnerId, attemptId });
     });
+    await this.cloudTasks.syncFromRunStatus(runId, next);
   }
 
   async complete(
@@ -138,20 +145,32 @@ export class TypeOrmRunnerJobRepository extends RunnerJobRepository {
     outcome: Record<string, unknown>,
     usage: Record<string, number>,
   ): Promise<void> {
-    await this.dataSource.transaction(async (manager) => {
-      const rows = (await manager.query(`SELECT status FROM cloud_run WHERE id = $1 FOR UPDATE`, [runId])) as Array<{ status: CloudRunState }>;
+    const billing = await this.dataSource.transaction(async (manager) => {
+      const rows = (await manager.query(`SELECT status, "tenantId" FROM cloud_run WHERE id = $1 FOR UPDATE`, [runId])) as Array<{
+        status: CloudRunState;
+        tenantId: string;
+      }>;
       const current = rows[0]?.status;
-      if (!current) throw new Error('Cloud run not found');
+      const tenantId = rows[0]?.tenantId;
+      if (!current || !tenantId) throw new Error('Cloud run not found');
       assertCloudRunTransition(current, status);
-      const result = await manager.query(
-        `UPDATE cloud_run_attempt SET status = $1, usage = $2, "terminalAt" = now()
-          WHERE id = $3 AND "runId" = $4 AND "leaseOwner" = $5 AND status IN ('leased', 'running') RETURNING id`,
-        [status, JSON.stringify(usage), attemptId, runId, runnerId],
+      const attemptResult = await manager.query(
+        `UPDATE cloud_run_attempt SET status = $1, "terminalAt" = now()
+          WHERE id = $2 AND "runId" = $3 AND "leaseOwner" = $4 AND status IN ('leased', 'running')
+          RETURNING id, "startedAt", "terminalAt"`,
+        [status, attemptId, runId, runnerId],
       );
-      if (!Array.isArray(result) || !result[0]?.length) throw new Error('Runner does not own the attempt lease');
+      const attempt = unwrapRows<{ id: string; startedAt: Date; terminalAt: Date }>(attemptResult)[0];
+      if (!attempt) throw new Error('Runner does not own the attempt lease');
+      const durationMs = Math.max(0, Math.floor(new Date(attempt.terminalAt).getTime() - new Date(attempt.startedAt).getTime()));
+      const normalizedUsage = { ...usage, durationMs };
+      await manager.query(`UPDATE cloud_run_attempt SET usage = $1 WHERE id = $2`, [JSON.stringify(normalizedUsage), attemptId]);
       await manager.query(`UPDATE cloud_run SET status = $1, outcome = $2, "terminalAt" = now() WHERE id = $3`, [status, JSON.stringify(outcome), runId]);
-      await this.appendEvent(manager, runId, status, { runnerId, attemptId, outcome, usage });
+      await this.appendEvent(manager, runId, status, { runnerId, attemptId, outcome, usage: normalizedUsage });
+      return { tenantId, durationMs, occurredAt: new Date(attempt.terminalAt) };
     });
+    await this.billing.recordAttemptCompute({ attemptId, runId, tenantId: billing.tenantId, durationMs: billing.durationMs, occurredAt: billing.occurredAt });
+    await this.cloudTasks.syncFromRunStatus(runId, status, outcome);
   }
 
   async recoverStale(now = new Date()): Promise<number> {

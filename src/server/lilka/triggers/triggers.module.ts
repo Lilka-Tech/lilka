@@ -104,6 +104,7 @@ import { TriggerRuntimeRegistrationAdapter } from './outbound/adapters/trigger-r
     FileChangeHandlerContract,
     CronTickHandlerContract,
     TriggerRuntimeRegistrationAdapter,
+    TriggerRuntimeNotifierContract,
   ],
 })
 export class TriggersModule {}

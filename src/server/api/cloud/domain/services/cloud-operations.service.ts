@@ -65,10 +65,7 @@ export class CloudOperationsService {
               jsonb_build_object('attemptId',a.id,'source','runner-reconciliation')::text, now()
          FROM cloud_run_attempt a JOIN cloud_run r ON r.id = a."runId"
          CROSS JOIN LATERAL (VALUES
-           ('compute_ms', COALESCE((a.usage->>'durationMs')::numeric,0)),
-           ('input_tokens', COALESCE((a.usage->>'inputTokens')::numeric,0)),
-           ('output_tokens', COALESCE((a.usage->>'outputTokens')::numeric,0)),
-           ('egress_bytes', COALESCE((a.usage->>'egressBytes')::numeric,0))
+           ('compute_ms', GREATEST(0, floor(extract(epoch from (COALESCE(a."terminalAt", r."terminalAt", now()) - a."startedAt")) * 1000)))
          ) mapped(metric,quantity)
         WHERE a.status IN ('succeeded','failed','cancelled','timed_out') AND mapped.quantity > 0
        ON CONFLICT ("idempotencyKey") DO NOTHING RETURNING id,"tenantId"`,

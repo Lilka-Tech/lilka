@@ -1,10 +1,7 @@
-import { Injectable, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
@@ -18,11 +15,10 @@ export class FireEventTriggerUseCase {
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
-    @Optional() @InjectRepository(AgentEntity) private readonly agents?: Repository<AgentEntity>,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
   ) {}
 
   async execute(event: { type: TriggerType; projectId: string; context?: string; source?: TriggerSourceRefs; firedAt?: Date }): Promise<void> {
+    if (isSystem2Forbidden()) return;
     const { type: eventType, projectId, context } = event;
     const triggers = await this.triggerRepository.findByProjectAndType(projectId, eventType);
     if (!triggers.length) return;
@@ -46,11 +42,6 @@ export class FireEventTriggerUseCase {
       };
 
       if (trigger.agentId) {
-        const agent = await this.agents?.findOne({ where: { id: trigger.agentId as never } });
-        if (agent?.name === 'Conversation Titler' && this.systemBehaviors) {
-          const behavior = await this.systemBehaviors.resolve('conversation-title', projectId);
-          if (!behavior.enabled) continue;
-        }
         const [task, err] = await this.taskExecution.createAgentTask(trigger.agentId, input, taskContext);
         if (err) {
           this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agent task for event trigger');

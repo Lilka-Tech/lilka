@@ -1,6 +1,12 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
+import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
+import { SystemBehaviorsModule } from '@/server/lilka/system-behaviors/system-behaviors.module';
 import { AcpProviderEntity } from '../acps/domain/entities/acp-provider.entity';
+import { AgencyModule } from '../agencies/agencies.module';
 import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
@@ -9,7 +15,10 @@ import { ProjectLinkContract } from '../agents/domain/contracts/project-link.con
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
+import { GuidesModule } from '../guides/guides.module';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
+import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
 import { ModelsModule } from '../models/models.module';
@@ -78,6 +87,7 @@ import { TypeOrmProjectSnapshotUnitOfWorkAdapter } from './outbound/adapters/typ
 import { TypeOrmProjectSyncMappingRepository } from './outbound/adapters/typeorm-project-sync-mapping.repository';
 import { AssignOrphansToDefaultProjectSeed } from './outbound/seed/assign-orphans-to-default-project.seed';
 import { ProjectGitOriginsMigrationSeed } from './outbound/seed/project-git-origins-migration.seed';
+import { ProjectMemoryInjectionSeed } from './outbound/seed/project-memory-injection.seed';
 import { ProjectRtkPreferenceSeed } from './outbound/seed/project-rtk-preference.seed';
 import { ProjectWorkspaceSnapshotMigrationSeed } from './outbound/seed/project-workspace-snapshot-migration.seed';
 import { ResourceNameUniquenessMigrationSeed } from './outbound/seed/resource-name-uniqueness-migration.seed';
@@ -85,7 +95,10 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
 
 @Module({
   imports: [
+    AcpBindingsModule,
     TypeOrmModule.forFeature([
+      SystemBehaviorSettingEntity,
+      BehaviorHookBindingEntity,
       AcpProviderEntity,
       ProjectEntity,
       ProjectSyncMappingEntity,
@@ -98,6 +111,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
       TaskEntity,
       TaskCommentEntity,
       ExecutionTraceEntity,
+      TraceEventEntity,
       RecordingEntity,
       TriggerEntity,
       ImprovementProposalEntity,
@@ -108,18 +122,23 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
       CustomToolPackEntity,
       CustomToolRevisionEntity,
       CustomToolApprovalEntity,
+      DecisionModelEntity,
     ]),
     forwardRef(() => AgencyCoreModule),
+    forwardRef(() => AgencyModule),
     AgencyVersionsModule,
     forwardRef(() => AgentsModule),
     ConversationsModule,
     CommandsModule,
     McpsModule,
+    KnowledgeLabsModule,
+    GuidesModule,
     ModelsModule,
     ProvidersModule,
     forwardRef(() => PluginsModule),
     SkillsModule,
     StepsModule,
+    SystemBehaviorsModule,
   ],
   providers: [
     ProjectRouter,
@@ -160,6 +179,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     { provide: ConversationProjectContract, useClass: ConversationProjectAdapter },
     AssignOrphansToDefaultProjectSeed,
     ProjectRtkPreferenceSeed,
+    ProjectMemoryInjectionSeed,
     ProjectGitOriginsMigrationSeed,
     ProjectWorkspaceSnapshotMigrationSeed,
     ResourceNameUniquenessMigrationSeed,
@@ -173,6 +193,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     ProjectSnapshotUnitOfWorkContract,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
+    QueryProjectByIdUseCase,
     CreateProjectUseCase,
     UpdateProjectUseCase,
     DeleteProjectUseCase,

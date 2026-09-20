@@ -8,11 +8,16 @@ export type ExecutionBackendType = (typeof ExecutionBackendType)[number];
 export type ExecutionBackendEntry = {
   type: ExecutionBackendType;
   id: UUID;
+  registryId?: string;
 };
 
 export const ExecutionBackendEntrySchema = z.object({
   type: z.enum(ExecutionBackendType),
   id: UuidSchema,
+  registryId: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/)
+    .optional(),
 });
 
 export const ExecutionSequenceSchema = z.array(ExecutionBackendEntrySchema).default([]);

@@ -1,0 +1,5 @@
+[
+  "test/unit/server/lilka/modules/tools/outbound/tools/transcription.tools.test.ts",
+  "test/unit/server/lilka/tools/domain/services/transcription.service.test.ts",
+  "test/unit/server/lilka/tools/office/office-conversion.service.test.ts"
+]

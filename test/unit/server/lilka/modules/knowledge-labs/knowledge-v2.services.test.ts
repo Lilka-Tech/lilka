@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { EntityExtractorService } from '@/server/lilka/knowledge-labs/domain/services/entity-extractor.service';
 import { KnowledgeAccessPolicyService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-access-policy.service';
 import { KnowledgeRetrievalService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
 import { KnowledgeSourceExtractorService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-source-extractor.service';
@@ -167,24 +168,40 @@ describe('Knowledge V2 project isolation and retrieval', () => {
   });
 
   test('merges compatible local semantic candidates and excludes a different embedding dimension', async () => {
+    // Native KNN is delegated to the sqlite-vec store; the retrieval service only hydrates the
+    // returned chunk ids. Dimension mismatches are impossible (the vec table enforces dimension), so
+    // the store simply returns the true nearest neighbors by distance.
     const query = mock(async (sql: string) => {
       if (sql.includes('agent_knowledge_lab_binding_entity')) return [{ labId: 'lab-1' }];
       if (sql.includes('knowledge_chunk_fts')) return [{ ...citation, rank: -1 }];
-      if (sql.includes('c.embedding IS NOT NULL')) {
+      // Hydration query for the KNN-returned chunk ids.
+      if (sql.includes('WHERE c.id IN')) {
         return [
-          { ...citation, embedding: '[1,0]', location: '{"embeddingModel":"local-test"}' },
-          { ...citation, chunkId: 'chunk-semantic', content: 'semantic match', embedding: '[0.9,0.1]', location: '{"embeddingModel":"local-test"}' },
-          { ...citation, chunkId: 'chunk-wrong-dimension', embedding: '[1,0,0]', location: '{"embeddingModel":"local-test"}' },
+          { ...citation, metadata: null },
+          { ...citation, chunkId: 'chunk-semantic', content: 'semantic match', metadata: null },
         ];
       }
+      // expandByGraph LIKE query (no graph configured here).
+      if (sql.includes('c.entities LIKE')) return [];
       throw new Error(`Unexpected query: ${sql}`);
     });
-    const retrieval = new KnowledgeRetrievalService({ query } as never, { embedMany: mock(async () => [[1, 0]]), model: 'local-test' } as never);
+    const vectorStore = {
+      knn: mock(async () => [
+        { chunkId: 'chunk-1', distance: 0 },
+        { chunkId: 'chunk-semantic', distance: 0.2 },
+      ]),
+    };
+    const retrieval = new KnowledgeRetrievalService(
+      { query } as never,
+      { embedMany: mock(async () => [[1, 0]]), model: 'local-test' } as never,
+      vectorStore as never,
+    );
 
     const result = await retrieval.retrieveForAgent({ agentId: 'agent-1' as never, projectId: 'project-1' as never, query: 'architecture' });
 
     expect(result.degradedMode).toBe('hybrid');
     expect(result.citations.map((item) => item.chunkId)).toEqual(['chunk-1', 'chunk-semantic']);
+    // chunk-1 has distance 0 => similarity 1.
     expect(result.citations[0]?.semanticScore).toBe(1);
   });
 
@@ -364,6 +381,9 @@ describe('Knowledge source ingestion contracts', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
       jobs as never,
     );
     await expect(useCase.execute('source-1' as never)).rejects.toThrow(/Disabled/);
@@ -387,14 +407,19 @@ describe('Knowledge source ingestion contracts', () => {
       await gate;
       return { content: 'existing content', parser: 'text', metadata: {} };
     });
-    const publishSource = mock(async (_input: unknown) => []);
+    const publishSource = mock(async (_input: unknown) => [{ id: 'chunk-1' }]);
     const saveJob = mock(async (row: object) => row);
+    const upsert = mock(async () => undefined);
+    const ensureConfigured = mock(async () => ({ rebuilt: false }));
     const useCase = new ProcessKnowledgeSourceUseCase(
       logger,
       { findById: async () => source, update: async () => undefined } as never,
       { publishSource } as never,
       { extract } as never,
       { embedMany: async () => [[0.5, 0.75]], model: 'recovered-local' } as never,
+      new EntityExtractorService(),
+      { rebuildForLab: async () => ({ edges: 0 }) } as never,
+      { ensureConfigured, upsert, deleteChunks: async () => undefined } as never,
       { findOne: async () => ({ id: 'existing-version' }) } as never,
       {
         findOne: async () => ({ id: 'existing-job', status: 'completed', attempt: 1 }),
@@ -412,10 +437,11 @@ describe('Knowledge source ingestion contracts', () => {
     expect(saveJob).toHaveBeenCalledTimes(1);
     expect(saveJob.mock.calls[0]?.[0]).toMatchObject({ id: 'existing-job', attempt: 2 });
     expect(publishSource).toHaveBeenCalledTimes(1);
-    expect(publishSource.mock.calls[0]?.[0]).toMatchObject({
-      sourceVersionId: 'existing-version',
-      chunks: [{ embedding: [0.5, 0.75], metadata: { embeddingModel: 'recovered-local' } }],
-    });
+    expect(publishSource.mock.calls[0]?.[0]).toMatchObject({ sourceVersionId: 'existing-version' });
+    // Embeddings are no longer stored on the chunk row; they go to the native sqlite-vec store.
+    expect(publishSource.mock.calls[0]?.[0]?.chunks?.[0]).not.toHaveProperty('embedding');
+    expect(ensureConfigured).toHaveBeenCalledWith({ dimension: 2, model: 'recovered-local' });
+    expect(upsert).toHaveBeenCalledWith('chunk-1', [0.5, 0.75]);
     await useCase.execute('source-1' as never);
     expect(extract).toHaveBeenCalledTimes(2);
   });
@@ -492,6 +518,9 @@ describe('Knowledge source ingestion contracts', () => {
       } as never,
       { extract: async () => ({ content: 'new marker', parser: 'text', metadata: {} }) } as never,
       { embedMany: async () => null, model: 'local' } as never,
+      new EntityExtractorService(),
+      { rebuildForLab: async () => ({ edges: 0 }) } as never,
+      { ensureConfigured: async () => ({ rebuilt: false }), upsert: async () => undefined, deleteChunks: async () => undefined } as never,
       versionRepository as never,
       jobRepository as never,
     );

@@ -1,4 +1,3 @@
-import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 
@@ -12,6 +11,7 @@ import { AppearanceIconsModule } from '@/server/lilka/appearance-icons/appearanc
 import { AppearanceThemesModule } from '@/server/lilka/appearance-themes/appearance-themes.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
+import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
@@ -29,12 +29,13 @@ import { TriggersModule } from '@/server/lilka/triggers/triggers.module';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
-
-const entitiesPath = path.join(__dirname, '../../../src/**/*.entity{.ts,.js}');
+import { lilkaSqliteTypeOrmRoot } from '../../shared/lilka-sqlite-test-db';
 
 @Injectable()
 class NoOpSeed {
   async onApplicationBootstrap() {}
+  async runBootstrap() {}
+  async runPostListenBootstrap() {}
 }
 
 import { TRPCModule } from 'nestjs-trpc';
@@ -46,16 +47,11 @@ type E2EAppOptions = {
 export async function createE2EApp(modules: any[] = [], options: E2EAppOptions = {}) {
   const builder = Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'sqlite',
-        database: ':memory:',
-        entities: [entitiesPath],
-        synchronize: true,
-        autoLoadEntities: true,
-      }),
+      TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
       TRPCModule.forRoot({}),
 
       GlobalModule,
+      DatabaseModule,
       ProjectsModule,
       LoggerModule.forRoot({
         pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },

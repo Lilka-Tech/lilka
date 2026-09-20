@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { groupWorktrees, WorkspaceChangesBar, worktreeDisplayLabel } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
+import { groupWorktrees, listBranchPickerEntries, WorkspaceChangesBar, worktreeDisplayLabel } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
 import type { WorktreeDescriptor } from '@/server/lilka/worktrees/domain/workspace-selection';
 
 function makeWorktree(overrides: Partial<WorktreeDescriptor>): WorktreeDescriptor {
@@ -55,6 +55,16 @@ describe('worktree grouping and labelling', () => {
     // Orphan managed worktree without owner uses a short handle, never a constant "detached".
     expect(worktreeDisplayLabel(orphanWorktree)).toBe('a1b2c3d');
   });
+
+  it('lists every user-facing branch and links checked-out refs to their worktree', () => {
+    const featureWorktree = makeWorktree({ worktreePath: '/repo/.lilka/wt-3', branch: 'feature/login', managed: true, isMain: false });
+    // Detached worktrees expose a SHA as `branch` and are therefore not listed as refs.
+    expect(listBranchPickerEntries(['main', 'develop', 'lilka/task-1'], [mainWorktree, isolatedWorktree, featureWorktree])).toEqual([
+      { branch: 'develop', worktree: null },
+      { branch: 'feature/login', worktree: featureWorktree },
+      { branch: 'main', worktree: mainWorktree },
+    ]);
+  });
 });
 
 describe('WorkspaceChangesBar', () => {
@@ -86,7 +96,12 @@ describe('WorkspaceChangesBar', () => {
     container.remove();
   });
 
-  const repository = { repositoryPath: '/repo', repositoryRelativePath: 'bfb-ms-bss-customer-subscription', worktrees: [mainWorktree, isolatedWorktree] };
+  const repository = {
+    repositoryPath: '/repo',
+    repositoryRelativePath: 'bfb-ms-bss-customer-subscription',
+    branches: ['main', 'develop'],
+    worktrees: [mainWorktree, isolatedWorktree],
+  };
 
   it('shows the active branch/workspace label on the inline bar', async () => {
     await act(async () =>
@@ -123,7 +138,7 @@ describe('WorkspaceChangesBar', () => {
     expect(container.querySelector(branchSegment)).not.toBeNull();
   });
 
-  it('opens a popover grouping worktrees into Principal and Isolados and activates the picked workspace', async () => {
+  it('opens a popover listing branches first and detached worktrees after a separator, without group headers', async () => {
     const onActivateWorkspace = mock(() => undefined);
     await act(async () =>
       root.render(
@@ -139,11 +154,12 @@ describe('WorkspaceChangesBar', () => {
     );
 
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
     expect(menu).not.toBeNull();
-    // Groups are exposed as ARIA radio groups.
-    expect(menu?.querySelector('[role="group"][aria-label="Principal"]')).not.toBeNull();
-    expect(menu?.querySelector('[role="group"][aria-label="Isolados"]')).not.toBeNull();
+    // Everything renders flat: no "Base branch" / "Isolated" / "Other" headers.
+    expect(menu?.querySelectorAll('[role="group"]').length).toBe(0);
+    expect(menu?.textContent).not.toContain('Isolated');
+    expect(menu?.textContent).not.toContain('orphaned');
     expect(menu?.textContent).toContain('Refatorar checkout');
 
     const isolatedItem = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find((button) =>
@@ -151,6 +167,60 @@ describe('WorkspaceChangesBar', () => {
     );
     await act(async () => isolatedItem?.click());
     expect(onActivateWorkspace).toHaveBeenCalledWith(isolatedWorktree);
+  });
+
+  it('offers a create-worktree action for branches without checkout and a delete action only for clean, unassigned worktrees', async () => {
+    const onCreateWorktree = mock(() => undefined);
+    const onDeleteWorktree = mock(() => undefined);
+    const dirtyWorktree = makeWorktree({ worktreePath: '/repo/.lilka/wt-dirty', branch: 'feature/wip', managed: true, isMain: false, clean: false });
+    const cleanWorktree = { ...orphanWorktree, clean: true };
+    const repositoryWithBranches = {
+      ...repository,
+      branches: ['main', 'feature/login'],
+      worktrees: [mainWorktree, { ...isolatedWorktree, clean: true }, cleanWorktree, dirtyWorktree],
+    };
+    await act(async () =>
+      root.render(
+        <WorkspaceChangesBar
+          repositories={[repositoryWithBranches]}
+          activeRepository={repositoryWithBranches}
+          activeMember={mainWorktree}
+          onSelectRepository={() => undefined}
+          onSelectWorktree={() => undefined}
+          onActivateWorkspace={() => undefined}
+          onCreateWorktree={onCreateWorktree}
+          onDeleteWorktree={onDeleteWorktree}
+        />,
+      ),
+    );
+    await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    expect(menu?.textContent).not.toContain('Not checked out');
+
+    const create = menu?.querySelector<HTMLButtonElement>('[aria-label="Create worktree for this branch"]');
+    expect(create).not.toBeNull();
+    await act(async () => create?.click());
+    expect(onCreateWorktree).toHaveBeenCalledWith(repository.repositoryPath, 'feature/login');
+    // Row actions do not close the menu; the list refreshes in place.
+    expect(document.querySelector('[aria-label="Select branch or workspace"]')).not.toBeNull();
+
+    const deletes = [...(menu?.querySelectorAll<HTMLButtonElement>('[aria-label="Delete worktree and branch"]') ?? [])];
+    // Non-main worktrees get a delete action; the main checkout never does.
+    // Order follows the menu: branch rows (feature/wip) then extra rows (in-use, clean).
+    expect(deletes).toHaveLength(3);
+    const [dirty, inUse, clean] = deletes;
+    // Uncommitted/unpushed work blocks deletion.
+    expect(dirty?.disabled).toBe(true);
+    // A worktree still assigned to a conversation cannot be deleted either, even when clean.
+    expect(inUse?.disabled).toBe(true);
+    await act(async () => inUse?.click());
+    expect(onDeleteWorktree).not.toHaveBeenCalled();
+    expect(clean?.disabled).toBe(false);
+    await act(async () => clean?.click());
+    expect(onDeleteWorktree).toHaveBeenCalledWith(cleanWorktree);
+    // Deletable worktrees are flagged "clean" instead of the old "orphaned" hint.
+    expect(menu?.textContent).toContain('clean');
+    expect(menu?.textContent).not.toContain('orphaned');
   });
 
   it('closes the popover on Escape', async () => {
@@ -167,9 +237,9 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    expect(document.querySelector('[aria-label="Selecionar branch ou workspace"]')).not.toBeNull();
+    expect(document.querySelector('[aria-label="Select branch or workspace"]')).not.toBeNull();
     await act(async () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
-    expect(document.querySelector('[aria-label="Selecionar branch ou workspace"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Select branch or workspace"]')).toBeNull();
   });
 
   it('moves focus to arrow-navigable menu items when opened (menu keyboard contract)', async () => {
@@ -186,43 +256,45 @@ describe('WorkspaceChangesBar', () => {
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
     const items = [...(menu?.querySelectorAll<HTMLElement>('[data-popover-item]') ?? [])];
     expect(items.length).toBeGreaterThan(1);
+    const activeItem = items.find((item) => item.getAttribute('aria-checked') === 'true') ?? items[0];
     // The active item receives focus on open.
-    expect(document.activeElement).toBe(items[0]);
+    expect(document.activeElement).toBe(activeItem);
     await act(async () => menu?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })));
-    // Focus moved off the first item.
-    expect(document.activeElement).not.toBe(items[0]);
+    // Focus moved off the active item.
+    expect(document.activeElement).not.toBe(activeItem);
   });
 
-  it('marks selectable worktrees as menuitemradio and contextual actions as menuitem', async () => {
+  it('marks selectable worktrees as menuitemradio and row actions as menuitem', async () => {
+    const cleanWorktree = { ...orphanWorktree, clean: true };
     await act(async () =>
       root.render(
         <WorkspaceChangesBar
-          repositories={[{ ...repository, worktrees: [mainWorktree, orphanWorktree] }]}
-          activeRepository={{ ...repository, worktrees: [mainWorktree, orphanWorktree] }}
-          activeMember={orphanWorktree}
+          repositories={[{ ...repository, worktrees: [mainWorktree, cleanWorktree] }]}
+          activeRepository={{ ...repository, worktrees: [mainWorktree, cleanWorktree] }}
+          activeMember={cleanWorktree}
           onSelectRepository={() => undefined}
           onSelectWorktree={() => undefined}
           onActivateWorkspace={() => undefined}
-          onCopyPath={() => undefined}
-          onCleanupOrphan={() => undefined}
+          onDeleteWorktree={() => undefined}
         />,
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
-    const cleanup = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((b) => b.textContent?.includes('Remover órfã'));
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    const remove = menu?.querySelector<HTMLButtonElement>('[aria-label="Delete worktree and branch"]');
     // Actions are menuitem (not radio) — no aria-checked.
-    expect(cleanup).not.toBeUndefined();
-    expect(cleanup?.getAttribute('aria-checked')).toBeNull();
+    expect(remove?.getAttribute('role')).toBe('menuitem');
+    expect(remove?.getAttribute('aria-checked')).toBeNull();
     // Worktree entries remain radios.
     expect(menu?.querySelectorAll('[role="menuitemradio"]').length).toBeGreaterThan(0);
+    // The legacy orphan action is gone; the row action replaces it.
+    expect(menu?.textContent).not.toContain('Remove orphan');
   });
 
-  it('exposes Copiar caminho for the main worktree (no discovery regression)', async () => {
-    const onCopyPath = mock(() => undefined);
+  it('does not expose contextual actions for the main worktree', async () => {
     await act(async () =>
       root.render(
         <WorkspaceChangesBar
@@ -232,20 +304,43 @@ describe('WorkspaceChangesBar', () => {
           onSelectRepository={() => undefined}
           onSelectWorktree={() => undefined}
           onActivateWorkspace={() => undefined}
-          onCopyPath={onCopyPath}
+          onDeleteWorktree={() => undefined}
         />,
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
-    const copy = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])].find((b) => b.textContent?.includes('Copiar caminho'));
-    expect(copy).not.toBeUndefined();
-    await act(async () => copy?.click());
-    expect(onCopyPath).toHaveBeenCalledWith(mainWorktree);
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    expect(menu?.textContent).not.toContain('Copy path');
+    const mainRow = [...(menu?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])].find((b) => b.textContent?.trim() === 'main');
+    expect(mainRow?.parentElement?.querySelector('[aria-label="Delete worktree and branch"]')).toBeNull();
   });
 
-  it('exposes orphan cleanup only when the active managed worktree has no owner', async () => {
-    const onCleanupOrphan = mock(() => undefined);
+  it('lists unchecked-out branches as disabled and only activates checked-out branches', async () => {
+    const onActivateWorkspace = mock(() => undefined);
+    await act(async () =>
+      root.render(
+        <WorkspaceChangesBar
+          repositories={[repository]}
+          activeRepository={repository}
+          activeMember={mainWorktree}
+          onSelectRepository={() => undefined}
+          onSelectWorktree={() => undefined}
+          onActivateWorkspace={onActivateWorkspace}
+        />,
+      ),
+    );
+    await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    const develop = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find((button) => button.textContent?.includes('develop'));
+    expect(develop?.disabled).toBe(true);
+    const main = [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])].find(
+      (button) => button.textContent?.includes('main') && !button.textContent?.includes('develop'),
+    );
+    await act(async () => main?.click());
+    expect(onActivateWorkspace).toHaveBeenCalledWith(mainWorktree);
+  });
+
+  it('does not flag a worktree as clean while its state is unknown', async () => {
     await act(async () =>
       root.render(
         <WorkspaceChangesBar
@@ -255,15 +350,13 @@ describe('WorkspaceChangesBar', () => {
           onSelectRepository={() => undefined}
           onSelectWorktree={() => undefined}
           onActivateWorkspace={() => undefined}
-          onCleanupOrphan={onCleanupOrphan}
+          onDeleteWorktree={() => undefined}
         />,
       ),
     );
     await act(async () => container.querySelector<HTMLButtonElement>(branchSegment)?.click());
-    const menu = document.querySelector<HTMLElement>('[aria-label="Selecionar branch ou workspace"]');
-    const cleanupButton = [...(menu?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find((button) => button.textContent?.includes('Remover órfã'));
-    expect(cleanupButton).not.toBeUndefined();
-    await act(async () => cleanupButton?.click());
-    expect(onCleanupOrphan).toHaveBeenCalledWith(orphanWorktree);
+    const menu = document.querySelector<HTMLElement>('[aria-label="Select branch or workspace"]');
+    expect(menu?.textContent).not.toContain('clean');
+    expect(menu?.querySelector<HTMLButtonElement>('[aria-label="Delete worktree and branch"]')?.disabled).toBe(true);
   });
 });

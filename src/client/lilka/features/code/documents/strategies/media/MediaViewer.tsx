@@ -1,5 +1,8 @@
 import { type CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 import { buildWorkspaceAssetUrl } from '../../useWorkspaceAssetUrl';
 
@@ -31,27 +34,27 @@ export function MediaViewer({ ctx }: DocumentViewerProps) {
 
   return (
     <div style={wrapStyle}>
-      <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas de mídia">
+      <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.media.tools.35114f')}>
         <Icon name={isVideo ? 'Film' : 'Music'} size="sm" />
         <span style={{ fontSize: 12, color: 'var(--lk-fg-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ctx.descriptor.name}</span>
         <div style={{ flex: 1 }} />
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => ctx.ai.attachToChat(ctx.descriptor.path)}>
-          <Icon name="Sparkles" size="sm" /> Adicionar ao chat
-        </button>
-        <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name}>
-          <Icon name="Download" size="sm" /> Baixar
-        </a>
+        <Button type="button" variant="ghost" size="sm" onClick={() => ctx.ai.attachToChat(ctx.descriptor.path)}>
+          <Icon name="Sparkles" size="sm" /> {uiText('chat.add.to.chat.a253ae')}
+        </Button>
+        <LinkButton variant="ghost" size="sm" href={downloadUrl} download={ctx.descriptor.name}>
+          <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
+        </LinkButton>
       </div>
       <div style={stageStyle}>
         {isVideo ? (
           // biome-ignore lint/a11y/useMediaCaption: user media files rarely ship caption tracks
           <video src={ctx.assetUrl} controls style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: 8, background: '#000' }}>
-            Seu ambiente não suporta reprodução de vídeo.
+            {uiText('code.your.environment.does.not.support.video.playback.91e01e')}
           </video>
         ) : (
           // biome-ignore lint/a11y/useMediaCaption: audio files have no caption track
           <audio src={ctx.assetUrl} controls style={{ width: 'min(560px, 100%)' }}>
-            Seu ambiente não suporta reprodução de áudio.
+            {uiText('code.your.environment.does.not.support.audio.playback.19b958')}
           </audio>
         )}
       </div>

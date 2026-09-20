@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expectToolCall } from '../../chat/chat-fixture';
 import { expect, test } from '../code-fixture';
 import { codeChatPanel, ensureCodeChatOpen, waitForCodeExplorer } from '../helpers/code-ui';
 import { errorResponse, multiStepResponse, reasoningResponse, textResponse, toolCallResponse } from '../helpers/fixture-builders';
@@ -21,16 +22,12 @@ async function openCoworkChat(page: Page) {
 
 async function pickAgent(page: Page, agentName: string) {
   await openCoworkChat(page);
-  await page.getByRole('button', { name: 'Selecionar agente' }).click();
-  // Match by the exact agent-name label so seeded agencies' agents (whose
-  // descriptions may contain the same words) don't cause ambiguity.
-  await page
-    .getByRole('listbox')
-    .getByRole('button')
-    .filter({ has: page.getByText(agentName, { exact: true }) })
-    .first()
-    .click();
-  await expect(panel(page).locator('textarea')).toBeEnabled({ timeout: 10_000 });
+  await panel(page)
+    .getByRole('combobox', { name: /^Agent:/ })
+    .selectOption({ label: agentName });
+  await expect(panel(page).locator('textarea')).toBeEnabled({
+    timeout: 10_000,
+  });
 }
 
 async function sendMessage(page: Page, text: string, key: 'Enter' | 'Meta+Enter' | 'Control+Enter' = 'Enter') {
@@ -47,7 +44,9 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
     await sendMessage(page, 'Help me with this code');
 
-    await expect(panel(page).getByText('Help me with this code')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('Help me with this code')).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(panel(page).getByText('Hello from the code assistant')).toBeVisible({ timeout: 15_000 });
   });
 
@@ -58,7 +57,7 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
     await sendMessage(page, 'Read the file');
 
-    await expect(panel(page).getByText('file_read').first()).toBeVisible({ timeout: 15_000 });
+    await expectToolCall(page, 'file_read');
     await expect(panel(page).getByText('I read the file for you.')).toBeVisible({ timeout: 15_000 });
   });
 
@@ -68,8 +67,16 @@ test.describe('Code Chat: Agent Conversations', () => {
       AGENT_NAME,
       multiStepResponse(
         [
-          { toolName: 'file_read', input: { path: 'src/main.ts' }, output: 'export function hello() {}' },
-          { toolName: 'file_write', input: { path: 'src/main.ts', content: 'updated' }, output: 'Written' },
+          {
+            toolName: 'file_read',
+            input: { path: 'src/main.ts' },
+            output: 'export function hello() {}',
+          },
+          {
+            toolName: 'file_write',
+            input: { path: 'src/main.ts', content: 'updated' },
+            output: 'Written',
+          },
         ],
         'I updated the file.',
       ),
@@ -78,9 +85,11 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
     await sendMessage(page, 'Update main.ts');
 
-    await expect(panel(page).getByText('file_read').first()).toBeVisible({ timeout: 15_000 });
-    await expect(panel(page).getByText('file_write').first()).toBeVisible({ timeout: 15_000 });
-    await expect(panel(page).getByText('I updated the file.')).toBeVisible({ timeout: 15_000 });
+    await expectToolCall(page, 'file_read');
+    await expectToolCall(page, 'file_write');
+    await expect(panel(page).getByText('I updated the file.')).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('renders error state on stream failure', async ({ page, mockApi }) => {
@@ -104,7 +113,9 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
     await sendMessage(page, 'Think about this');
 
-    await expect(panel(page).getByText('Here is the answer.')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('Here is the answer.')).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('empty message is blocked (send button disabled)', async ({ page, mockApi }) => {
@@ -113,7 +124,7 @@ test.describe('Code Chat: Agent Conversations', () => {
 
     await pickAgent(page, AGENT_NAME);
 
-    await expect(panel(page).getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    await expect(panel(page).getByRole('button', { name: 'Send', exact: true })).toBeDisabled();
   });
 
   test('textarea re-enables after streaming completes', async ({ page, mockApi }) => {
@@ -134,8 +145,12 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
     await sendMessage(page, 'Cmd enter test', 'Meta+Enter');
 
-    await expect(panel(page).getByText('Cmd enter test')).toBeVisible({ timeout: 10_000 });
-    await expect(panel(page).getByText('Received via cmd enter')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('Cmd enter test')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(panel(page).getByText('Received via cmd enter')).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('Ctrl+Enter also sends message', async ({ page, mockApi }) => {
@@ -145,8 +160,12 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
     await sendMessage(page, 'Ctrl enter test', 'Control+Enter');
 
-    await expect(panel(page).getByText('Ctrl enter test')).toBeVisible({ timeout: 10_000 });
-    await expect(panel(page).getByText('Received via ctrl enter')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('Ctrl enter test')).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(panel(page).getByText('Received via ctrl enter')).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('multiple sequential messages in same conversation', async ({ page, mockApi }) => {
@@ -157,16 +176,22 @@ test.describe('Code Chat: Agent Conversations', () => {
     await pickAgent(page, AGENT_NAME);
 
     await sendMessage(page, 'First question');
-    await expect(panel(page).getByText('First answer')).toBeVisible({ timeout: 15_000 });
-    await expect(panel(page).locator('textarea')).toBeEnabled({ timeout: 15_000 });
+    await expect(panel(page).getByText('First answer')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(panel(page).locator('textarea')).toBeEnabled({
+      timeout: 15_000,
+    });
 
     await panel(page).locator('textarea').fill('Second question');
-    await panel(page).getByRole('button', { name: 'Enviar' }).click();
-    await expect(panel(page).getByText('Second question')).toBeVisible({ timeout: 15_000 });
+    await panel(page).getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(panel(page).getByRole('region', { name: 'Conversation messages' }).getByText('Second question')).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => mockApi.generationLog()).toHaveLength(2);
-    await expect(panel(page).getByText('Second answer')).toBeVisible({ timeout: 15_000 });
+    await expect(panel(page).getByText('Second answer')).toBeVisible({
+      timeout: 15_000,
+    });
 
     await expect(panel(page).getByText('First question')).toBeVisible();
-    await expect(panel(page).getByText('Second question')).toBeVisible();
+    await expect(panel(page).getByRole('region', { name: 'Conversation messages' }).getByText('Second question')).toBeVisible();
   });
 });

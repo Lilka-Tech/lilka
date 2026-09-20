@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeleteResult, In, Repository } from 'typeorm';
+import { DeleteResult, In, IsNull, Repository } from 'typeorm';
 import z from 'zod';
 import { SkillEntity } from '../../domain/entities/skill.entity';
 import { SkillFileEntity } from '../../domain/entities/skill-file.entity';
@@ -56,6 +56,11 @@ export class SkillRepositoryAdapter implements SkillRepository {
 
   async findByOriginProjectId(projectId: string): Promise<SkillWithFiles[]> {
     const skills = await this.repo.find({ where: { originProjectId: projectId }, relations: ['group'] });
+    return this.hydrateFilesForMany(skills);
+  }
+
+  async findByScope(projectId: string | null): Promise<SkillWithFiles[]> {
+    const skills = await this.repo.find({ where: { originProjectId: projectId ?? IsNull() }, relations: ['group'] });
     return this.hydrateFilesForMany(skills);
   }
 

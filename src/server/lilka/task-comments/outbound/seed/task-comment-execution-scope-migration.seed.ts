@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
@@ -6,10 +6,10 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export const TASK_COMMENT_EXECUTION_SCOPE_MIGRATION_ID = '202609010001-task-comment-execution-scope';
 
 @Injectable()
-export class TaskCommentExecutionScopeMigrationSeed implements OnApplicationBootstrap {
+export class TaskCommentExecutionScopeMigrationSeed  {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.dataSource.query(
       'CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)',
     );

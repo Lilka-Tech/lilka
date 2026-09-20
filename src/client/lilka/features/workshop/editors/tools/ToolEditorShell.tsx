@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
 import { TOOL_SECTIONS } from '../../workshop.types';
@@ -61,7 +62,7 @@ export function ToolEditorShell({
   const save = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: () => {
       void utils.customToolRouter.list.invalidate({ projectId });
-      toast.showSuccess('Revisão salva. Revise as capabilities antes de aprovar o novo digest.');
+      toast.showSuccess(uiText('workshop.revision.saved.review.capabilities.before.approving.the.new.digest.dd67c1'));
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -74,7 +75,7 @@ export function ToolEditorShell({
     onSuccess: () => {
       setSecretValue('');
       void utils.customToolRouter.list.invalidate({ projectId });
-      toast.showSuccess('Secret salvo somente nesta máquina.');
+      toast.showSuccess(uiText('workshop.secret.saved.only.on.this.machine.b9ef4e'));
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -94,7 +95,7 @@ export function ToolEditorShell({
   const approve = trpc.customToolRouter.approve.useMutation({
     onSuccess: () => {
       void utils.customToolRouter.list.invalidate({ projectId });
-      toast.showSuccess('Capabilities aprovadas para esta versão e digest.');
+      toast.showSuccess(uiText('workshop.capabilities.approved.for.this.version.and.digest.63735f'));
     },
     onError: (error) => toast.showError(error.message),
   });
@@ -102,20 +103,20 @@ export function ToolEditorShell({
   if (catalog.isLoading)
     return (
       <main style={panelStyle}>
-        <InlineStatus icon="Refresh">Carregando tool...</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('workshop.loading.tool.00d257')}</InlineStatus>
       </main>
     );
   if (catalog.isError)
     return (
       <div style={panelStyle}>
         <InlineStatus tone="error">{catalog.error.message}</InlineStatus>
-        <Button onClick={() => void catalog.refetch()}>Tentar novamente</Button>
+        <Button onClick={() => void catalog.refetch()}>{uiText('components.try.again.04fc24')}</Button>
       </div>
     );
   if (!tool)
     return (
       <div style={panelStyle}>
-        <InlineStatus>Tool não encontrada neste projeto.</InlineStatus>
+        <InlineStatus>{uiText('workshop.tool.not.found.in.this.project.c06a45')}</InlineStatus>
       </div>
     );
   const executor = tool.executor as { type?: string; runtime?: string } | null;
@@ -127,13 +128,7 @@ export function ToolEditorShell({
   const parsed = parseDefinition(definition);
   const hasDraftChanges = JSON.stringify(parsed) !== JSON.stringify(initialArtifact);
   const actionPending = save.isPending || approve.isPending || test.isPending;
-  const nextStep = hasDraftChanges
-    ? 'Alterações não salvas. Salve a revisão antes de aprovar ou executar; o teste usa a revisão salva.'
-    : tool.status === 'ready'
-      ? 'Revisão salva e capacidades aprovadas. Pronta para executar com identidade de teste.'
-      : tool.status === 'review-required'
-        ? 'Revisão salva. Revise e aprove as capacidades deste digest antes de executar.'
-        : `Revisão salva. Resolva a configuração ou indisponibilidade indicada (${tool.status}) antes de executar.`;
+  const unsavedChangesHint = uiText('workshop.unsaved.changes.save.the.revision.before.approving.or.running.e28b95');
   const patch = (update: Record<string, unknown>) => {
     if (!parsed) return;
     setDefinition(JSON.stringify({ ...parsed, ...update }, null, 2));
@@ -175,73 +170,78 @@ export function ToolEditorShell({
                   approve: false,
                 });
               } catch {
-                toast.showError('A definição não é JSON válido.');
+                toast.showError(uiText('workshop.the.definition.is.not.valid.json.b167af'));
               }
             }}
             disabled={actionPending || !hasDraftChanges}
-            title="Salvar a definição como revisão; isso não aprova capacidades nem executa a tool"
+            title={uiText('workshop.save.the.definition.as.a.revision.this.does.not.a190b8')}
           >
-            {save.isPending ? 'Salvando revisão…' : 'Salvar revisão'}
+            {save.isPending ? uiText('workshop.saving.revision.7ea543') : uiText('workshop.save.revision.9316f0')}
           </Button>
           <Button
             variant="default"
-            title="Autorizar as capacidades da revisão salva e do digest atual"
+            title={uiText('workshop.authorize.the.capabilities.of.the.saved.revision.and.current.8ede5b')}
             onClick={() => approve.mutate({ projectId, toolRef })}
             disabled={actionPending || hasDraftChanges || tool.status === 'ready'}
           >
-            {approve.isPending ? 'Aprovando…' : 'Aprovar capabilities'}
+            {approve.isPending ? uiText('components.approving.19f73f') : uiText('components.approve.capabilities.518226')}
           </Button>
         </div>
       }
     >
       <div style={panelStyle}>
-        <div style={{ ...mutedStyle, marginBottom: 12 }}>
-          {executor?.type ?? 'unresolved'} · {tool.version} · {tool.status}
-        </div>
-        <InlineStatus tone={hasDraftChanges ? 'warning' : 'info'}>{nextStep}</InlineStatus>
+        {hasDraftChanges ? (
+          <InlineStatus tone="warning" style={{ marginBottom: 12 }}>
+            {unsavedChangesHint}
+          </InlineStatus>
+        ) : null}
         {degraded ? (
           <div style={warningStyle}>
-            <strong>Enforcement degradado.</strong> Timeout, ambiente mínimo, limites e redação continuam ativos, mas filesystem, rede ou subprocessos não estão
-            tecnicamente isolados nesta plataforma.
+            <strong>{uiText('components.enforcement.degraded.883c4d')}</strong>{' '}
+            {uiText('workshop.timeout.minimal.environment.limits.and.redaction.remain.active.but.8253d8')}
           </div>
         ) : null}
         {section === 'test' ? (
-          <section style={sectionStyle}>
-            <label style={labelStyle}>
-              Input JSON
-              <textarea style={editorStyle} value={testInput} onChange={(event) => setTestInput(event.target.value)} />
-            </label>
-            <Button
-              disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
-              title={nextStep}
-              onClick={() => {
-                try {
-                  test.mutate({
-                    projectId,
-                    toolRef,
-                    input: JSON.parse(testInput),
-                  });
-                } catch {
-                  setTestResult('{"error":"Input inválido"}');
-                }
-              }}
-            >
-              {test.isPending ? 'Executando…' : 'Executar com identidade de teste'}
-            </Button>
-            <label style={labelStyle}>
-              Output, logs e enforcement
-              <textarea readOnly style={editorStyle} value={testResult} />
-            </label>
-          </section>
+          executor?.type === 'cognitive-runtime' ? (
+            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}</p>
+          ) : (
+            <section style={sectionStyle}>
+              <label style={labelStyle}>
+                Input JSON
+                <textarea style={editorStyle} value={testInput} onChange={(event) => setTestInput(event.target.value)} />
+              </label>
+              <Button
+                disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
+                title={hasDraftChanges ? unsavedChangesHint : undefined}
+                onClick={() => {
+                  try {
+                    test.mutate({
+                      projectId,
+                      toolRef,
+                      input: JSON.parse(testInput),
+                    });
+                  } catch {
+                    setTestResult('{"error":"Input inválido"}');
+                  }
+                }}
+              >
+                {test.isPending ? uiText('components.running.95f229') : uiText('workshop.run.with.test.identity.e8bc26')}
+              </Button>
+              <label style={labelStyle}>
+                {uiText('components.output.logs.and.enforcement.f3cd30')}
+                <textarea readOnly style={editorStyle} value={testResult} />
+              </label>
+            </section>
+          )
         ) : section === 'traces' ? (
           <section style={sectionStyle}>
-            <p style={mutedStyle}>Cada execução registra revisão, digest, executor e enforcement sem persistir argumentos, outputs ou secrets.</p>
+            <p style={mutedStyle}>{uiText('workshop.each.execution.records.revision.digest.executor.and.enforcement.without.1bd74b')}</p>
             {(traces.data ?? []).map((trace) => (
               <article key={trace.id} style={cardStyle}>
                 <strong>{trace.status}</strong> · {trace.source === 'workshop' ? 'teste do Workshop' : trace.source} · {trace.executor} · {trace.enforcement} ·{' '}
                 {trace.durationMs}ms
                 <div style={mutedStyle}>
-                  {new Date(trace.createdAt).toLocaleString()} · {trace.digest.slice(0, 12)}
+                  {new Date(trace.createdAt).toLocaleString(UI_LOCALE)} · {trace.digest.slice(0, 12)}
                 </div>
                 {trace.error ? <pre style={preStyle}>{JSON.stringify(trace.error, null, 2)}</pre> : null}
               </article>
@@ -252,31 +252,34 @@ export function ToolEditorShell({
             {(revisions.data ?? []).map((revision) => (
               <article key={revision.id} style={cardStyle}>
                 <strong>{revision.version}</strong> · {revision.digest}
-                <div style={mutedStyle}>{new Date(revision.createdAt).toLocaleString()}</div>
+                <div style={mutedStyle}>{new Date(revision.createdAt).toLocaleString(UI_LOCALE)}</div>
               </article>
             ))}
           </section>
         ) : section === 'security' ? (
           <section style={sectionStyle}>
-            <p style={mutedStyle}>Capabilities declaradas</p>
+            <p style={mutedStyle}>{uiText('components.declared.capabilities.4ed4f1')}</p>
             <pre style={preStyle}>{JSON.stringify(tool.permissionManifest, null, 2)}</pre>
             <p style={mutedStyle}>
-              Secrets: {(secrets.data ?? []).map((item) => `${item.name}: ${item.configured ? 'configurado' : 'pendente'}`).join(', ') || 'nenhum'}. Valores
-              nunca entram no Harness.
+              Secrets:{' '}
+              {(secrets.data ?? [])
+                .map((item) => `${item.name}: ${item.configured ? uiText('components.configured.c94bb0') : uiText('console.pending.76603d')}`)
+                .join(', ') || uiText('workshop.none.006e5b')}
+              {uiText('components.values.never.enter.the.harness.9fe22c')}
             </p>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 style={inputStyle}
-                aria-label="Nome do secret"
-                placeholder="Nome declarado"
+                aria-label={uiText('workshop.secret.name.f3fae4')}
+                placeholder={uiText('workshop.declared.name.5ef05c')}
                 value={secretName}
                 onChange={(event) => setSecretName(event.target.value)}
               />
               <input
                 style={inputStyle}
-                aria-label="Valor local do secret"
+                aria-label={uiText('components.local.secret.value.41dc90')}
                 type="password"
-                placeholder="Valor local"
+                placeholder={uiText('components.local.value.5a2a94')}
                 value={secretValue}
                 onChange={(event) => setSecretValue(event.target.value)}
               />
@@ -290,27 +293,20 @@ export function ToolEditorShell({
                   })
                 }
               >
-                Salvar secret
+                {uiText('workshop.save.secret.fe01dc')}
               </Button>
             </div>
           </section>
         ) : (
           <section style={sectionStyle}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: 12,
-              }}
-            >
-              <p style={mutedStyle}>A versão é imutável. Salvar um digest novo exige revisão explícita das capabilities.</p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 4 }}>
               <Button variant="ghost" onClick={() => setAdvanced((value) => !value)}>
-                {advanced ? 'Editor guiado' : 'JSON avançado'}
+                {advanced ? uiText('components.guided.editor.cc102d') : uiText('workshop.advanced.json.4ab32a')}
               </Button>
             </div>
             {advanced || !parsed ? (
               <textarea
-                aria-label="Definição JSON da tool"
+                aria-label={uiText('workshop.tool.json.definition.cff342')}
                 spellCheck={false}
                 style={{ ...editorStyle, minHeight: 520 }}
                 value={definition}
@@ -384,27 +380,32 @@ function GuidedToolEditor({
           'index.ts': 'const input = await Bun.stdin.json();\nconsole.log(JSON.stringify(input));\n',
         },
       },
+      'cognitive-runtime': {
+        type: 'cognitive-runtime',
+        behaviorKey: 'reasoning-auxiliary',
+      },
     };
     patch({ executor: defaults[next] });
   };
   return (
     <div style={sectionStyle}>
       <div style={gridStyle}>
-        <Field label="Nome" value={String(artifact.name ?? '')} onChange={(name) => patch({ name })} />
+        <Field label={uiText('account.name.13030d')} value={String(artifact.name ?? '')} onChange={(name) => patch({ name })} />
         <Field label="runtimeName" value={String(artifact.runtimeName ?? '')} onChange={(runtimeName) => patch({ runtimeName })} />
-        <Field label="Versão" value={String(artifact.version ?? '')} onChange={(version) => patch({ version })} />
+        <Field label={uiText('console.version.eb428e')} value={String(artifact.version ?? '')} onChange={(version) => patch({ version })} />
         <label style={labelStyle}>
           Executor
-          <select style={inputStyle} value={type} onChange={(event) => setType(event.target.value)}>
+          <select className="lk-select lk-control-compact" value={type} onChange={(event) => setType(event.target.value)}>
             <option value="http">HTTP</option>
             <option value="mcp">MCP</option>
-            <option value="composition">Composição</option>
+            <option value="composition">{uiText('workshop.composition.894081')}</option>
             <option value="script">Script</option>
+            <option value="cognitive-runtime">{uiText('workshop.cognitiveRuntimeTool.a1c050')}</option>
           </select>
         </label>
       </div>
       <label style={labelStyle}>
-        Descrição
+        {uiText('components.description.469768')}
         <textarea
           style={{ ...editorStyle, minHeight: 90 }}
           value={String(artifact.description ?? '')}
@@ -414,17 +415,33 @@ function GuidedToolEditor({
       {type === 'http' ? (
         <div style={gridStyle}>
           <Field label="URL" value={String(executor.url ?? '')} onChange={(url) => patchExecutor({ url })} />
-          <Field label="Método" value={String(executor.method ?? 'GET')} onChange={(method) => patchExecutor({ method })} />
+          <Field label={uiText('workshop.method.49ddd8')} value={String(executor.method ?? 'GET')} onChange={(method) => patchExecutor({ method })} />
         </div>
       ) : null}
       {type === 'mcp' ? (
         <div style={gridStyle}>
           <Field
-            label="Requisito MCP"
+            label={uiText('components.mcp.requirement.2aa3d3')}
             value={String(executor.serverRequirementRef ?? '')}
             onChange={(serverRequirementRef) => patchExecutor({ serverRequirementRef })}
           />
-          <Field label="Tool remota" value={String(executor.remoteToolName ?? '')} onChange={(remoteToolName) => patchExecutor({ remoteToolName })} />
+          <Field
+            label={uiText('components.remote.tool.535706')}
+            value={String(executor.remoteToolName ?? '')}
+            onChange={(remoteToolName) => patchExecutor({ remoteToolName })}
+          />
+        </div>
+      ) : null}
+      {type === 'cognitive-runtime' ? (
+        <div style={gridStyle}>
+          <Field
+            label={uiText('workshop.cognitiveRuntimeTool.behaviorKey.a1c051')}
+            value={String(executor.behaviorKey ?? 'reasoning-auxiliary')}
+            onChange={(behaviorKey) => patchExecutor({ behaviorKey })}
+          />
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45, gridColumn: '1 / -1' }}>
+            {uiText('workshop.cognitiveRuntimeTool.help.a1c052')}
+          </p>
         </div>
       ) : null}
       {type === 'script' ? (
@@ -434,7 +451,7 @@ function GuidedToolEditor({
             <Field label="Entrypoint" value={String(executor.entrypoint ?? '')} onChange={(entrypoint) => patchExecutor({ entrypoint })} />
           </div>
           <label style={labelStyle}>
-            Arquivos JSON
+            {uiText('workshop.json.files.2a2b09')}
             <textarea
               style={{ ...editorStyle, minHeight: 260 }}
               value={JSON.stringify(executor.files ?? {}, null, 2)}
@@ -500,7 +517,7 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
   const update = (index: number, patch: Partial<CompositionNodeDraft>) =>
     onChange(drafts.map((node, current) => (current === index ? { ...node, ...patch } : node)));
   return (
-    <section style={sectionStyle} aria-label="Editor visual do DAG">
+    <section style={sectionStyle} aria-label={uiText('components.visual.dag.editor.27861a')}>
       <div
         style={{
           display: 'flex',
@@ -509,8 +526,8 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
         }}
       >
         <div>
-          <strong>Fluxo da composição</strong>
-          <div style={mutedStyle}>Cada card é um nó; dependências podem executar em paralelo quando ficam prontas.</div>
+          <strong>{uiText('workshop.composition.workflow.c58bf4')}</strong>
+          <div style={mutedStyle}>{uiText('workshop.each.card.is.a.node.dependencies.can.run.in.dcb2ea')}</div>
         </div>
         <Button
           variant="default"
@@ -527,17 +544,21 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
             ])
           }
         >
-          Adicionar nó
+          {uiText('workshop.add.node.e91800')}
         </Button>
       </div>
-      {graphError ? <InlineStatus icon="Flag">{graphError}</InlineStatus> : <InlineStatus icon="Check">DAG válido e acíclico</InlineStatus>}
+      {graphError ? (
+        <InlineStatus icon="Flag">{graphError}</InlineStatus>
+      ) : (
+        <InlineStatus icon="Check">{uiText('workshop.valid.acyclic.dag.758c9c')}</InlineStatus>
+      )}
       <div style={gridStyle}>
         {drafts.map((node, index) => (
           <article key={node.id} style={cardStyle}>
-            <Field label="ID do nó" value={node.id} onChange={(id) => update(index, { id })} />
+            <Field label={uiText('workshop.node.id.afb599')} value={node.id} onChange={(id) => update(index, { id })} />
             <Field label="Tool ref" value={node.toolRef} onChange={(toolRef) => update(index, { toolRef })} />
             <Field
-              label="Depende de (vírgulas)"
+              label={uiText('workshop.depends.on.comma.separated.2ea019')}
               value={(node.dependsOn ?? []).join(', ')}
               onChange={(value) =>
                 update(index, {
@@ -560,7 +581,7 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
               />
             </label>
             <label style={labelStyle}>
-              Mapping de input
+              {uiText('components.input.mapping.39e96e')}
               <textarea
                 style={{ ...editorStyle, minHeight: 90 }}
                 value={typeof node.input === 'string' ? node.input : JSON.stringify(node.input ?? '$input', null, 2)}
@@ -574,7 +595,7 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
               />
             </label>
             <Button variant="ghost" onClick={() => onChange(drafts.filter((_, current) => current !== index))}>
-              Remover nó
+              {uiText('workshop.remove.node.89a78e')}
             </Button>
           </article>
         ))}
@@ -584,11 +605,12 @@ function CompositionEditor({ nodes, onChange }: { nodes: unknown[]; onChange: (n
 }
 
 function validateCompositionDraft(nodes: CompositionNodeDraft[]): string | null {
-  if (!nodes.length) return 'Adicione pelo menos um nó.';
+  if (!nodes.length) return uiText('workshop.add.at.least.one.node.1588ff');
   const ids = new Set(nodes.map((node) => node.id));
-  if (ids.size !== nodes.length) return 'IDs de nós devem ser únicos.';
-  if (nodes.some((node) => !node.id || !node.toolRef)) return 'Todo nó precisa de ID e tool ref.';
-  if (nodes.some((node) => node.dependsOn.some((dependency) => !ids.has(dependency)))) return 'Há uma dependência que aponta para um nó inexistente.';
+  if (ids.size !== nodes.length) return uiText('workshop.node.ids.must.be.unique.0b6d69');
+  if (nodes.some((node) => !node.id || !node.toolRef)) return uiText('workshop.every.node.needs.an.id.and.tool.reference.288018');
+  if (nodes.some((node) => node.dependsOn.some((dependency) => !ids.has(dependency))))
+    return uiText('workshop.a.dependency.points.to.a.nonexistent.node.6378f1');
   const visiting = new Set<string>();
   const visited = new Set<string>();
   const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -601,7 +623,7 @@ function validateCompositionDraft(nodes: CompositionNodeDraft[]): string | null 
     visited.add(id);
     return true;
   };
-  return nodes.every((node) => visit(node.id)) ? null : 'O grafo contém um ciclo.';
+  return nodes.every((node) => visit(node.id)) ? null : uiText('workshop.the.graph.contains.a.cycle.0ef52c');
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {

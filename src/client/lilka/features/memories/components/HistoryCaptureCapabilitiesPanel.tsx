@@ -1,56 +1,59 @@
+import { t as uiText } from '@/client/lilka/i18n';
 import type { HistoryCaptureCapabilities } from '@/server/shared/schemas/history-capture-capabilities';
 
 export function HistoryCaptureCapabilitiesPanel({ capabilities }: { capabilities?: HistoryCaptureCapabilities }) {
   if (!capabilities) return null;
   return (
     <details>
-      <summary>Capacidades de captura deste dispositivo</summary>
+      <summary>{uiText('components.capture.capabilities.of.this.device.30cd44')}</summary>
       <p style={{ fontSize: 12 }}>
-        Plataforma: {capabilities.platform}. Esta lista informa adaptadores implementados, não confirma permissões nem captura bem-sucedida.
+        {uiText('components.platform.aa489e')} {capabilities.platform}
+        {uiText('memories.this.list.reports.implemented.adapters.it.does.not.confirm.096f9c')}
       </p>
       <p style={{ fontSize: 12 }}>
-        Imagem:{' '}
-        {capabilities.screenshotAdapter === 'electron' ? 'adaptador presente; depende de permissão e superfície selecionada' : 'adaptador não implementado'}.
+        {uiText('components.image.98d376')}{' '}
+        {capabilities.screenshotAdapter === 'electron'
+          ? uiText('memories.adapter.present.depends.on.permission.and.the.selected.surface.26afb5')
+          : uiText('memories.adapter.not.implemented.471f9a')}
+        .
       </p>
       {capabilities.platform === 'linux' && (
         <p style={{ fontSize: 12 }}>
-          Sessão Linux: {capabilities.linuxSession ?? 'unknown'}. Integração de sessão com portal Wayland:{' '}
+          {uiText('memories.linux.session.3e98d7')} {capabilities.linuxSession ?? 'unknown'}
+          {uiText('memories.wayland.portal.session.integration.673bd0')}{' '}
           {capabilities.waylandPortalSession === 'not-implemented'
-            ? 'não implementada; a presença do adaptador Electron não comprova suporte Wayland'
-            : 'não informada por esta versão do aplicativo'}
+            ? uiText('memories.not.implemented.the.electron.adapter.does.not.prove.wayland.ee8d5b')
+            : uiText('memories.not.reported.by.this.app.version.5bcb37')}
           .
         </p>
       )}
       <p style={{ fontSize: 12 }}>
-        Texto de acessibilidade:{' '}
+        {uiText('components.accessibility.text.a22f3d')}{' '}
         {capabilities.accessibilityAdapter === 'not-implemented'
-          ? 'não implementado nesta plataforma; imagens não equivalem a captura textual'
-          : 'adaptador presente; depende de permissão e conteúdo acessível na janela'}
+          ? uiText('memories.not.implemented.on.this.platform.images.are.not.equivalent.f7c0b0')
+          : uiText('memories.adapter.present.depends.on.permission.and.accessible.window.content.545901')}
         .
       </p>
       <p style={{ fontSize: 12 }}>
-        Identidade nativa da janela ativa:{' '}
-        {capabilities.activeWindowIdentity !== 'not-implemented' ? 'adaptador presente' : 'não implementada nesta plataforma'}.
+        {uiText('components.native.active.window.identity.8545fd')}{' '}
+        {capabilities.activeWindowIdentity !== 'not-implemented'
+          ? uiText('components.adapter.present.d52580')
+          : uiText('memories.not.implemented.on.this.platform.b1f906')}
+        .
       </p>
-      {capabilities.platform === 'linux' && (
-        <p style={{ fontSize: 12 }}>
-          No Linux/X11, a captura exige Python 3 com GI/AT-SPI, serviço de acessibilidade da sessão e xprop. O pacote Debian declara essas dependências;
-          AppImage depende da instalação no sistema. A sessão Wayland ainda não tem integração de identidade e acessibilidade para esta captura. Esta lista não
-          verifica se os componentes estão disponíveis.
-        </p>
-      )}
+      {capabilities.platform === 'linux' && <p style={{ fontSize: 12 }}>{uiText('memories.on.linux.x11.capture.requires.python.3.with.gi.ebd797')}</p>}
       <p style={{ fontSize: 12 }}>
-        Vínculo por pasta:{' '}
+        {uiText('memories.folder.binding.d96ea4')}{' '}
         {capabilities.documentPathAdapter === 'mac-ax-document'
-          ? 'adaptador presente; exige caminho de documento fornecido pelo aplicativo e verificado no disco'
-          : 'leitura do caminho do documento não implementada nesta plataforma'}
-        . Títulos de janelas não determinam o projeto.
+          ? uiText('components.adapter.present.requires.an.application.provided.document.path.verified.0f07ff')
+          : uiText('memories.document.path.reading.is.not.implemented.on.this.platform.e78eef')}
+        {uiText('memories.window.titles.do.not.determine.the.project.6764a2')}
       </p>
       <p style={{ fontSize: 12 }}>
-        Origem de sites:{' '}
+        {uiText('components.website.origin.0e6719')}{' '}
         {capabilities.browserOriginApps.length
-          ? `adaptadores para ${capabilities.browserOriginApps.join(', ')}; dependem de Automação autorizada`
-          : 'sem adaptador implementado nesta plataforma'}
+          ? uiText('memories.adapters.for.require.authorized.automation.b4f47b', { value0: capabilities.browserOriginApps.join(', ') })
+          : uiText('memories.no.adapter.implemented.on.this.platform.9659ae')}
         .
       </p>
     </details>

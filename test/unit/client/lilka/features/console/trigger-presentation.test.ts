@@ -41,19 +41,16 @@ describe('triggerPresentation', () => {
   it('flags incomplete file-watch triggers', () => {
     const incomplete = trigger({ folderPath: null, agencyId: null });
     expect(isTriggerIncomplete(incomplete, lookup)).toBe(true);
-    expect(getTriggerIssues(incomplete, lookup).map((issue) => issue.message)).toEqual([
-      'Caminho de arquivo ou pasta não definido.',
-      'Nenhuma agência vinculada.',
-    ]);
+    expect(getTriggerIssues(incomplete, lookup).map((issue) => issue.message)).toEqual(['File or folder path is not set.', 'No linked agency.']);
   });
 
   it('explains paused triggers and execution blockers', () => {
     const paused = trigger({ isActive: false });
-    expect(getPauseReason(paused, lookup)).toContain('Pausado manualmente');
-    expect(getTriggerExecutionStatus(paused, lookup)).toContain('Não executará');
+    expect(getPauseReason(paused, lookup)).toContain('Manually paused');
+    expect(getTriggerExecutionStatus(paused, lookup)).toContain('Will not run');
 
     const broken = trigger({ agencyId: 'missing-agency' });
-    expect(getTriggerExecutionStatus(broken, lookup)).toContain('Agência vinculada não encontrada');
+    expect(getTriggerExecutionStatus(broken, lookup)).toContain('Linked agency not found');
   });
 
   it('groups triggers by type in stable order', () => {
@@ -70,8 +67,8 @@ describe('triggerPresentation', () => {
       TriggerType.AGENT_RESPONSE_COMPLETE,
       TriggerType.CONVERSATION_END,
     ]);
-    expect(triggerTypeLabel(TriggerType.AGENT_RESPONSE_COMPLETE)).toBe('Resposta do agente');
-    expect(triggerTypeLabel(TriggerType.ERROR_DETECTED)).toBe('Erro detectado');
+    expect(triggerTypeLabel(TriggerType.AGENT_RESPONSE_COMPLETE)).toBe('Agent response');
+    expect(triggerTypeLabel(TriggerType.ERROR_DETECTED)).toBe('Error detected');
   });
 
   it('resolves cron and event targets distinctly', () => {

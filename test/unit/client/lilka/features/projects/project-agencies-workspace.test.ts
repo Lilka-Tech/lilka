@@ -45,10 +45,10 @@ describe('project agencies workspace', () => {
 
   it('exposes work tab labels in presentation helpers', () => {
     expect(projectWorkspaceTabLabel('work')).toBe('Work');
-    expect(projectWorkspaceHeading('work')).toBe('Work · Projeto');
+    expect(projectWorkspaceHeading('work')).toBe('Work · Project');
   });
 
   it('exposes agency details in Workshop so its name can be edited', () => {
-    expect(AGENCY_SECTIONS.find((section) => section.id === 'details')?.label).toBe('Detalhes');
+    expect(AGENCY_SECTIONS.find((section) => section.id === 'details')?.label).toBe('Details');
   });
 });

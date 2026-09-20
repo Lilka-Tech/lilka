@@ -1,3 +1,5 @@
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { t as uiText } from '@/client/lilka/i18n';
 export interface ToggleProps {
   on: boolean;
   onChange?: (next: boolean) => void;
@@ -10,14 +12,19 @@ export interface ToggleProps {
 /**
  * Toggle — 44x44 switch target with a 30x18 visual pill and 14x14 thumb.
  * Mirrors mock `Toggle` (agent-config.jsx:338-352).
+ *
+ * The thumb/track slide is disabled under `prefers-reduced-motion` (transition
+ * set to `none`), so state changes are instant without motion. Controlled
+ * state, `onChange` and aria are unchanged.
  */
 export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: ToggleProps) {
+  const reduced = useReducedMotion();
   const control = (
     <button
       type="button"
       role="switch"
       aria-checked={on}
-      aria-label={ariaLabel ?? label ?? 'Alternar opção'}
+      aria-label={ariaLabel ?? label ?? uiText('components.toggle.option.4a075d')}
       disabled={disabled}
       onClick={() => !disabled && onChange?.(!on)}
       style={{
@@ -43,7 +50,7 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
           borderRadius: 999,
           background: on ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
           position: 'relative',
-          transition: 'background .15s',
+          transition: reduced ? 'none' : 'background .15s',
         }}
       >
         <span
@@ -55,7 +62,7 @@ export function Toggle({ on, onChange, disabled, label, helpText, ariaLabel }: T
             height: 14,
             borderRadius: 999,
             background: '#fff',
-            transition: 'left .15s',
+            transition: reduced ? 'none' : 'left .15s',
             boxShadow: '0 1px 2px rgba(0,0,0,0.2)',
           }}
         />

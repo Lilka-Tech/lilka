@@ -1,5 +1,8 @@
 import { type CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { OfficeEditorMode } from '../useOfficeDocumentEditor';
 
 const toolbarStyle: CSSProperties = {
@@ -32,38 +35,33 @@ export interface OfficeEditorToolbarProps {
 /** Shared toolbar (title, Ler/Editar toggle, Salvar, IA, Baixar) for office document viewers. */
 export function OfficeEditorToolbar({ name, icon, editable, mode, onRead, onEdit, canSave, onSave, onAskAi, downloadUrl }: OfficeEditorToolbarProps) {
   return (
-    <div style={toolbarStyle} role="toolbar" aria-label="Ferramentas do documento">
+    <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
       <Icon name={icon} size="sm" style={{ color: 'var(--lk-fg-2)' }} />
       <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 240 }} title={name}>
         {name}
       </span>
       <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
-        <button type="button" className="lk-btn lk-ghost lk-sm" style={toggleStyle(mode === 'read')} onClick={onRead} aria-pressed={mode === 'read'}>
-          <Icon name="Eye" size="sm" /> Ler
-        </button>
+        <Button type="button" variant="ghost" size="sm" style={toggleStyle(mode === 'read')} onClick={onRead} aria-pressed={mode === 'read'}>
+          <Icon name="Eye" size="sm" /> {uiText('components.read.a8af6d')}
+        </Button>
         {editable && (
-          <button type="button" className="lk-btn lk-ghost lk-sm" style={toggleStyle(mode === 'edit')} onClick={onEdit} aria-pressed={mode === 'edit'}>
-            <Icon name="Pencil" size="sm" /> Editar
-          </button>
+          <Button type="button" variant="ghost" size="sm" style={toggleStyle(mode === 'edit')} onClick={onEdit} aria-pressed={mode === 'edit'}>
+            <Icon name="Pencil" size="sm" /> {uiText('chat.edit.2b5f23')}
+          </Button>
         )}
       </div>
       {mode === 'edit' && (
-        <button type="button" className="lk-btn lk-sm" disabled={!canSave} onClick={onSave}>
-          <Icon name="Check" size="sm" /> Salvar
-        </button>
+        <Button type="button" size="sm" disabled={!canSave} onClick={onSave}>
+          <Icon name="Check" size="sm" /> {uiText('chat.save.93bf2d')}
+        </Button>
       )}
       <div style={{ flex: 1 }} />
-      <button type="button" className="lk-btn lk-ghost lk-sm" onClick={onAskAi}>
-        <Icon name="Sparkles" size="sm" /> Perguntar à IA
-      </button>
-      <a
-        className="lk-btn lk-ghost lk-sm"
-        href={downloadUrl}
-        download={name}
-        style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-      >
-        <Icon name="Download" size="sm" /> Baixar
-      </a>
+      <Button type="button" variant="ghost" size="sm" onClick={onAskAi}>
+        <Icon name="Sparkles" size="sm" /> {uiText('components.ask.ai.5d7b75')}
+      </Button>
+      <LinkButton variant="ghost" size="sm" href={downloadUrl} download={name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
+      </LinkButton>
     </div>
   );
 }

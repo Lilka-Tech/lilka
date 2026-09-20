@@ -37,7 +37,7 @@ describe('appearance backgrounds client contract', () => {
         state([{ type: 'activity', activity: { id: 'c1', kind: 'context-compaction', status: 'error', scope: 'mid-generation', iteration: 1 } }]),
       ),
     ).toBe('compaction-error');
-    expect(resolveBackgroundActivity(state([{ type: 'text', text: 'Resposta' }], [], 'Resposta'))).toBe('responding');
+    expect(resolveBackgroundActivity(state([{ type: 'text', text: 'Response' }], [], 'Response'))).toBe('responding');
     expect(
       resolveBackgroundActivity({
         parts: [],
@@ -69,6 +69,15 @@ describe('appearance backgrounds client contract', () => {
       aurora: 'css',
       particles: 'canvas2d',
       orb: 'canvas2d',
+      'rb-aurora': 'react-bits',
+      'rb-soft-aurora': 'react-bits',
+      'rb-particles': 'react-bits',
+      'rb-plasma': 'react-bits',
+      'rb-grainient': 'react-bits',
+      'rb-light-rays': 'react-bits',
+      'rb-waves': 'react-bits',
+      'rb-threads': 'react-bits',
+      'rb-ripple-grid': 'react-bits',
     });
   });
 
@@ -135,7 +144,7 @@ describe('appearance backgrounds client contract', () => {
         },
         async () => {},
       ),
-    ).rejects.toThrow('Falha ao migrar');
+    ).rejects.toThrow('Could not migrate local backgrounds');
     expect(storage.getItem(BACKGROUNDS_STORAGE_KEY)).not.toBeNull();
     expect(storage.getItem(BACKGROUNDS_MIGRATION_KEY)).toBeNull();
   });

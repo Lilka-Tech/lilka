@@ -4,6 +4,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { AgencyConfigPanel } from '@/client/lilka/features/chat/components/AgencyConfigDrawer';
 import { projectAgenciesPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
 import { ResourceEditorShell } from '../../ResourceEditorShell';
@@ -32,7 +33,7 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
   if (agencyQuery.isLoading && !agency) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <InlineStatus icon="Refresh">Carregando agência...</InlineStatus>
+        <InlineStatus icon="Refresh">{uiText('workshop.loading.agency.e2ad03')}</InlineStatus>
       </div>
     );
   }
@@ -42,11 +43,11 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
         <EmptyState
           icon="X"
-          title="Erro ao carregar agência"
-          description={agencyQuery.error?.message ?? 'Tente novamente.'}
+          title={uiText('workshop.failed.to.load.agency.868fa7')}
+          description={agencyQuery.error?.message ?? uiText('components.try.again.7f7abc')}
           tone="error"
           density="fill"
-          actions={[{ label: 'Tentar novamente', onClick: () => void agencyQuery.refetch() }]}
+          actions={[{ label: uiText('components.try.again.04fc24'), onClick: () => void agencyQuery.refetch() }]}
         />
       </div>
     );
@@ -55,7 +56,12 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
   if (!agency || agency.projectId !== projectId) {
     return (
       <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lk-bg-2)' }}>
-        <EmptyState icon="Agency" title="Agência não encontrada" description="A agência não pertence a este projeto ou foi removida." density="fill" />
+        <EmptyState
+          icon="Agency"
+          title={uiText('console.agency.not.found.e924a6')}
+          description={uiText('workshop.the.agency.does.not.belong.to.this.project.or.f0e856')}
+          density="fill"
+        />
       </div>
     );
   }
@@ -73,10 +79,10 @@ export function AgencyEditorShell({ agencyId, section, onSectionChange, projectI
       headerActions={
         <Button
           size="sm"
-          title="Abrir a agência no Work para configurar e iniciar uma execução"
+          title={uiText('workshop.open.the.agency.in.work.to.configure.and.start.4ae6c6')}
           onClick={() => navigate(projectAgenciesPath(projectId, agencyId))}
         >
-          Abrir execução
+          {uiText('workshop.open.execution.577b5e')}
         </Button>
       }
     >

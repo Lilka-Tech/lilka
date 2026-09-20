@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpcClient } from '@/client/lilka/service';
 import { base64ToUint8 } from './binary';
 import type { DocumentViewerContext } from './types';
@@ -38,11 +39,11 @@ export function useOfficeDocumentEditor(ctx: DocumentViewerContext, options: Use
     } catch (error) {
       const message = error instanceof Error ? error.message : 'erro';
       if (options.starterMarkdown !== undefined) {
-        setImportWarning(`Não foi possível importar o conteúdo atual (${message}). Você pode editar a partir de um esboço; salvar regenera o arquivo.`);
+        setImportWarning(uiText('code.could.not.import.the.current.content.you.can.7920c7', { value0: message }));
         setMarkdown(options.starterMarkdown);
         draftRef.current = options.starterMarkdown;
       } else {
-        setMarkdownError(message === 'erro' ? 'Não foi possível preparar o documento para edição.' : message);
+        setMarkdownError(message === 'erro' ? uiText('code.could.not.prepare.the.document.for.editing.ebf75e') : message);
       }
     } finally {
       setLoadingMarkdown(false);
@@ -62,7 +63,7 @@ export function useOfficeDocumentEditor(ctx: DocumentViewerContext, options: Use
       const { base64 } = await trpcClient.officeRouter.markdownToDocument.mutate({ markdown: draftRef.current, format: options.format });
       await ctx.saveBinary(base64ToUint8(base64));
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Não foi possível salvar o arquivo.');
+      window.alert(error instanceof Error ? error.message : uiText('code.could.not.save.the.file.96021d'));
     }
   }, [ctx, options.format]);
 

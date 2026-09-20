@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { loadJsZip } from '@/server/shared/helpers/jszip-runtime.helper';
 import { canonicalToolArtifactValue } from '@/server/shared/schemas/custom-tool.schema';
@@ -9,85 +9,8 @@ export class MarketplaceGitPublicationService {
   private readonly repository = process.env.LILKA_MARKETPLACE_GITHUB_REPOSITORY ?? 'Lilka-Tech/lilka-marketplace';
   private readonly token = process.env.LILKA_MARKETPLACE_GITHUB_APP_TOKEN;
 
-  async createProposal(submission: MarketplacePackageSubmissionEntity, archive: Uint8Array): Promise<string> {
-    if (!this.token) throw new BadRequestException('Marketplace GitHub App token is not configured');
-    if (submission.artifactType !== 'tool' && submission.artifactType !== 'toolPack')
-      throw new BadRequestException('Git tool publication requires a tool artifact');
-    const slug = submission.artifactRef.replace(/[^a-zA-Z0-9._-]/g, '-').toLowerCase();
-    const directory = submission.artifactType === 'tool' ? `packages/free/tools/${slug}` : `packages/free/tool-packs/${slug}`;
-    const JSZip = await loadJsZip();
-    const zip = await JSZip.loadAsync(archive, { checkCRC32: true });
-    const files = Object.values(zip.files).filter((entry) => !entry.dir);
-    const packageEntry = files.find((entry) => entry.name === 'package.json' || entry.name === 'tool.json' || entry.name === 'tool-pack.json');
-    if (!packageEntry) throw new BadRequestException('Public Marketplace archives must include package.json, tool.json or tool-pack.json at their root');
-    const manifest = JSON.parse(await packageEntry.async('text')) as Record<string, unknown>;
-    const publicManifest = (manifest.artifact && typeof manifest.artifact === 'object' ? manifest.artifact : manifest) as Record<string, unknown>;
-    const packageJson = {
-      ...publicManifest,
-      type: submission.artifactType,
-      version: submission.version,
-    };
-    const packageBytes = Buffer.from(`${JSON.stringify(packageJson, null, 2)}\n`);
-    const packageDigest = createHash('sha256')
-      .update(JSON.stringify(canonicalToolArtifactValue(packageJson)))
-      .digest('hex');
-    const base = await this.github<{ object: { sha: string } }>('GET', `/git/ref/heads/main`);
-    const branch = `submission/${slug}-${submission.version.replace(/[^a-zA-Z0-9._-]/g, '-')}-${randomUUID().slice(0, 8)}`;
-    await this.github('POST', '/git/refs', {
-      ref: `refs/heads/${branch}`,
-      sha: base.object.sha,
-    });
-    for (const entry of files) {
-      const path = entry.name.replaceAll('\\', '/');
-      if (path.startsWith('/') || path.startsWith('../') || path.includes('/../')) throw new BadRequestException(`Unsafe archive path: ${entry.name}`);
-      if (entry === packageEntry) continue;
-      await this.putContent(
-        `${directory}/${path}`,
-        await entry.async('base64'),
-        branch,
-        `feat(marketplace): add ${submission.artifactRef} ${submission.version}`,
-      );
-    }
-    const artifactCommit = await this.putContent(
-      `${directory}/package.json`,
-      packageBytes.toString('base64'),
-      branch,
-      `feat(marketplace): add ${submission.artifactRef} ${submission.version}`,
-    );
-    const catalog = await this.getJson<{
-      schemaVersion: 1;
-      entries: Record<string, unknown>[];
-    }>('catalog/tools.json', 'main');
-    catalog.value.entries = catalog.value.entries.filter((entry) => `${entry.id}@${entry.version}` !== `${slug}@${submission.version}`);
-    catalog.value.entries.push({
-      id: slug,
-      name: String(publicManifest.name ?? submission.artifactRef),
-      description: String(publicManifest.description ?? ''),
-      type: submission.artifactType,
-      repository: this.repository,
-      path: directory,
-      commit: artifactCommit.commit.sha,
-      digest: `sha256:${packageDigest}`,
-      version: submission.version,
-      downloads: 0,
-      tags: Array.isArray(publicManifest.tags) ? publicManifest.tags : [],
-      publishedAt: new Date().toISOString(),
-    });
-    await this.putContent(
-      'catalog/tools.json',
-      Buffer.from(`${JSON.stringify(catalog.value, null, 2)}\n`).toString('base64'),
-      branch,
-      `feat(catalog): propose ${submission.artifactRef}`,
-      catalog.sha,
-    );
-    // biome-ignore lint/style/useNamingConvention: GitHub REST response field.
-    const pr = await this.github<{ html_url: string }>('POST', '/pulls', {
-      title: `feat(marketplace): publish ${submission.artifactRef}@${submission.version}`,
-      head: branch,
-      base: 'main',
-      body: `Automated free ${submission.artifactType} submission.\n\nDigest: ${submission.declaredDigest}\nSubmission: ${submission.id}`,
-    });
-    return pr.html_url;
+  async createProposal(_submission: MarketplacePackageSubmissionEntity, _archive: Uint8Array): Promise<string> {
+    throw new BadRequestException('Free packages must be published from the app with Publish to GitHub, using your own payload repository.');
   }
 
   async verifyMergedPublication(submission: MarketplacePackageSubmissionEntity, commitSha: string, archive: Uint8Array): Promise<void> {
@@ -150,17 +73,6 @@ export class MarketplaceGitPublicationService {
       value: JSON.parse(Buffer.from(response.content.replace(/\s/g, ''), 'base64').toString('utf8')) as T,
       sha: response.sha,
     };
-  }
-
-  private async putContent(path: string, content: string, branch: string, message: string, initialSha?: string) {
-    let sha: string | undefined = initialSha;
-
-    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
-    if (!sha) {
-      const existing = await this.github<{ sha: string } | undefined>('GET', `/contents/${encodedPath}?ref=${encodeURIComponent(branch)}`, undefined, true);
-      sha = existing?.sha;
-    }
-    return this.github<{ commit: { sha: string } }>('PUT', `/contents/${encodedPath}`, { message, content, branch, ...(sha ? { sha } : {}) });
   }
 
   private async github<T = unknown>(method: string, path: string, body?: unknown, allowNotFound = false): Promise<T> {

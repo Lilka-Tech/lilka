@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Dot } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -23,8 +24,10 @@ import { RunColumn, type StepExecutionCardData } from '@/client/lilka/features/c
 import { VersionsTab } from '@/client/lilka/features/console/views/AgenciesView/VersionsTab';
 import { AgencyTaskCreateForm } from '@/client/lilka/features/task-workflow/components/AgencyTaskCreateForm';
 import { TaskExecutionHistory } from '@/client/lilka/features/task-workflow/components/TaskExecutionHistory';
+import { isCloudExecutionTask } from '@/client/lilka/features/task-workflow/hooks/cloud-task-kanban.helpers';
 import { useLiveTaskProgress } from '@/client/lilka/features/task-workflow/hooks/useLiveTaskProgress';
 import { useAgencyKanban } from '@/client/lilka/hooks/useAgencyKanban';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 /* ------------------------------------------------------------------ */
@@ -186,8 +189,8 @@ export type AgencyPaneTab = 'kanban' | 'flow' | 'task' | 'config';
 
 const PANE_TABS: { id: Exclude<AgencyPaneTab, 'task'>; label: string; icon: 'Grid' | 'Split' | 'Settings' }[] = [
   { id: 'kanban', label: 'Kanban', icon: 'Grid' },
-  { id: 'flow', label: 'Fluxograma', icon: 'Split' },
-  { id: 'config', label: 'Configuração', icon: 'Settings' },
+  { id: 'flow', label: uiText('components.flowchart.48881b'), icon: 'Split' },
+  { id: 'config', label: uiText('chat.settings.cfe85a'), icon: 'Settings' },
 ];
 
 function paneTabStorageKey(agencyId: string): string {
@@ -261,7 +264,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       onAgencyDeleted?.();
     },
     onError: (err) => {
-      setDeleteError(err.message || 'Falha ao excluir agência.');
+      setDeleteError(err.message || uiText('chat.could.not.delete.the.agency.181705'));
     },
   });
 
@@ -333,7 +336,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {/* Header */}
       <div style={headerStyle}>
         {isSidebarCollapsed && (
-          <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label="Abrir lista">
+          <Button variant="ghost" size="sm" iconOnly onClick={onExpandSidebar} aria-label={uiText('chat.open.list.6a38b8')}>
             <Icon name="Menu" size="sm" />
           </Button>
         )}
@@ -349,7 +352,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
             maxWidth: '100%',
           }}
         >
-          {agencyName || 'Agência'}
+          {agencyName || uiText('components.agency.0a20ba')}
         </span>
         <span style={{ fontSize: 11, color: 'var(--lk-fg-3)', fontFamily: 'var(--lk-ff-mono)', flexShrink: 0 }}>{currentVersionLabel}</span>
         <span style={{ fontSize: 10.5, color: 'var(--lk-fg-3)', flexShrink: 0 }}>{getAgencyWorkflowMeta({ steps })}</span>
@@ -357,7 +360,7 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       </div>
 
       {/* Tab bar */}
-      <div style={paneTabsBarStyle} role="tablist" aria-label="Alternar visualização da agência">
+      <div style={paneTabsBarStyle} role="tablist" aria-label={uiText('chat.toggle.agency.view.e529d7')}>
         {PANE_TABS.map((t) => {
           const active = paneTab === t.id;
           return (
@@ -387,10 +390,10 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
           onClick={() => handlePaneTabChange('task')}
           aria-pressed={paneTab === 'task'}
         >
-          Nova task
+          {uiText('chat.new.task.fb0d90')}
         </Button>
         <Button variant="ghost" size="sm" leftIcon={<Icon name="Trash" size="sm" />} onClick={handleDeleteRequest}>
-          Excluir
+          {uiText('chat.delete.8e7c13')}
         </Button>
       </div>
 
@@ -399,18 +402,20 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
         <>
           {/* Metrics bar */}
           <div style={metricsBarStyle}>
-            <Metric label="Em execução" value={running} dot="run" />
-            <Metric label="Concluídas" value={done} dot="ok" />
-            <Metric label="Erros" value={errored} dot="err" />
-            <Metric label="Passos" value={steps.length} />
+            <Metric label={uiText('chat.running.5e1461')} value={running} dot="run" />
+            <Metric label={uiText('chat.completed.aca53c')} value={done} dot="ok" />
+            <Metric label={uiText('components.errors.009530')} value={errored} dot="err" />
+            <Metric label={uiText('components.steps.b63cd9')} value={steps.length} />
             <div style={{ flex: 1 }} />
           </div>
 
           {/* Kanban columns */}
           <div style={kanbanStyle}>
-            {isLoading && steps.length === 0 && <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Carregando…</div>}
+            {isLoading && steps.length === 0 && (
+              <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{uiText('components.loading.bca482')}</div>
+            )}
             {!isLoading && steps.length === 0 && (
-              <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>Nenhum passo definido para esta agência.</div>
+              <div style={{ margin: 'auto', color: 'var(--lk-fg-3)', fontSize: 12.5 }}>{uiText('chat.no.steps.defined.for.this.agency.351094')}</div>
             )}
             {columns.map((column) => (
               <RunColumn
@@ -471,10 +476,10 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
       {/* Delete confirmation dialog */}
       <ConfirmDialog
         isOpen={pendingDelete}
-        title="Excluir agência"
-        message={`Tem certeza que deseja excluir "${agencyName || 'esta agência'}"? Esta ação não pode ser desfeita.`}
-        confirmLabel="Excluir"
-        cancelLabel="Cancelar"
+        title={uiText('chat.delete.agency.c1e414')}
+        message={uiText('chat.are.you.sure.you.want.to.delete.this.afe166', { value0: agencyName || uiText('chat.this.agency.a0a984') })}
+        confirmLabel={uiText('chat.delete.8e7c13')}
+        cancelLabel={uiText('components.cancel.c111e0')}
         variant="danger"
         isPending={deleteAgencyMutation.isPending}
         errorMessage={deleteError}
@@ -495,8 +500,8 @@ export function AgencyKanbanPane({ agencyId, isSidebarCollapsed, onExpandSidebar
 type AgencySettingsTab = 'details' | 'versions' | 'json';
 
 const AGENCY_SETTINGS_TABS: Array<{ id: AgencySettingsTab; label: string; icon: 'Settings' | 'Clock' | 'Code' }> = [
-  { id: 'details', label: 'Detalhes', icon: 'Settings' },
-  { id: 'versions', label: 'Versões', icon: 'Clock' },
+  { id: 'details', label: uiText('chat.details.6dd94e'), icon: 'Settings' },
+  { id: 'versions', label: uiText('chat.versions.0529ad'), icon: 'Clock' },
   { id: 'json', label: 'JSON', icon: 'Code' },
 ];
 
@@ -505,7 +510,7 @@ function AgencySettingsPane({ agencyId, onClose }: { agencyId: string; onClose: 
 
   return (
     <div style={{ height: '100%', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={settingsTabBarStyle} role="tablist" aria-label="Configuração da agência">
+      <div style={settingsTabBarStyle} role="tablist" aria-label={uiText('chat.agency.settings.82fd69')}>
         {AGENCY_SETTINGS_TABS.map((item) => {
           const active = tab === item.id;
           return (
@@ -549,7 +554,7 @@ function Metric({ label, value, dot, mono }: MetricProps) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 54 }}>
       <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {dot && <span className={`lk-dot lk-${dot}`} />}
+        {dot && <Dot status={dot} aria-hidden />}
         <span
           style={{
             fontSize: 14,
@@ -596,16 +601,18 @@ interface StepExecutionDrawerProps {
 }
 
 function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSaveValidation, onClose }: StepExecutionDrawerProps) {
+  const isCloudTask = isCloudExecutionTask(context.task);
   const record =
     context.card.attempt != null
       ? context.task.stepExecutions?.find((item) => item.stepId === context.card.stepId && (item.attempt ?? 1) === context.card.attempt)
       : latestRecordForStep(context.task, context.card.stepId);
   const [validationStatus, setValidationStatus] = useState<ValidationStatus>(record?.validation?.status ?? context.card.validationStatus);
   const [feedback, setFeedback] = useState(record?.validation?.feedback ?? '');
-  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id });
+  const timelineQuery = trpc.taskRouter.queryTaskExecutionTimeline.useQuery({ taskId: context.task.id }, { enabled: !isCloudTask });
   const { lines: progressLines, timelineTask } = useLiveTaskProgress({
     taskId: context.task.id,
     subscribe: context.task.status === 'running',
+    executionVenue: context.task.executionVenue,
   });
   const liveTask = (timelineTask as TaskLike | null) ?? context.task;
   const history = useMemo(() => sortStepExecutions(liveTask.stepExecutions ?? []), [liveTask.stepExecutions]);
@@ -626,28 +633,29 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
 
   return (
     <div style={drawerBackdropStyle}>
-      <button type="button" aria-label="Fechar detalhes da execução" onClick={onClose} style={backdropButtonStyle} />
-      <div style={drawerStyle} role="dialog" aria-modal="true" aria-label="Detalhes da execução do passo">
+      <button type="button" aria-label={uiText('chat.close.execution.details.896c8e')} onClick={onClose} style={backdropButtonStyle} />
+      <div style={drawerStyle} role="dialog" aria-modal="true" aria-label={uiText('chat.step.execution.details.627296')}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-border)', minWidth: 0 }}>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ fontWeight: 600, fontSize: 13, overflowWrap: 'anywhere' }}>{context.card.taskLabel}</div>
             <div className="lk-mono" style={{ fontSize: 11, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>
-              {context.card.shortId} · passo atual {context.card.stepName} · agência {context.card.agencyVersionLabel ?? 'draft'}
+              {context.card.shortId} {uiText('components.current.step.3fea51')} {context.card.stepName} {uiText('chat.agency.cd4d92')}{' '}
+              {context.card.agencyVersionLabel ?? 'draft'}
             </div>
           </div>
-          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label="Fechar" />
+          <Button variant="ghost" size="sm" iconOnly leftIcon={<Icon name="X" size="sm" />} onClick={onClose} aria-label={uiText('components.close.7b2006')} />
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', padding: 'clamp(12px, 3vw, 16px)', display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
           <Section title="Input">
-            <div style={codeBlockStyle}>{context.card.input || 'Sem input registrado para este passo.'}</div>
+            <div style={codeBlockStyle}>{context.card.input || uiText('chat.no.input.recorded.for.this.step.d61a5e')}</div>
           </Section>
 
           <Section title="Output">
-            <div style={codeBlockStyle}>{context.card.output || 'Sem output registrado para este passo.'}</div>
+            <div style={codeBlockStyle}>{context.card.output || uiText('chat.no.output.recorded.for.this.step.7882f2')}</div>
           </Section>
 
-          <Section title="Histórico de passos">
+          <Section title={isCloudTask ? uiText('console.comments.6fe305') : uiText('chat.step.history.54e29f')}>
             <TaskExecutionHistory
               records={history}
               messages={timelineMessages}
@@ -656,25 +664,31 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
               relatedTasks={relatedTasks}
               agencyName={agencyName}
               originalTaskInput={liveTask.input}
-              liveExecution={<LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
+              liveExecution={isCloudTask ? undefined : <LiveProgress lines={progressLines} records={history} status={liveTask.status} />}
             />
           </Section>
 
-          <Section title="Validação">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
-              <select value={validationStatus} onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)} style={inputStyle}>
-                <option value="pending">Pendente</option>
-                <option value="approved">Aprovado</option>
-                <option value="changes_requested">Pedir ajustes</option>
-              </select>
-              <textarea
-                value={feedback}
-                onChange={(event) => setFeedback(event.target.value)}
-                placeholder="Feedback para melhorar este item numa próxima execução."
-                style={{ ...inputStyle, minHeight: 86, height: 'auto', padding: '8px 10px', resize: 'vertical', lineHeight: 1.45 }}
-              />
-            </div>
-          </Section>
+          {!isCloudTask && (
+            <Section title={uiText('chat.validation.a5089c')}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 8, minWidth: 0 }}>
+                <select
+                  className="lk-select lk-control-compact"
+                  value={validationStatus}
+                  onChange={(event) => setValidationStatus(event.target.value as ValidationStatus)}
+                >
+                  <option value="pending">{uiText('components.pending.87d9a8')}</option>
+                  <option value="approved">{uiText('components.approved.74eebf')}</option>
+                  <option value="changes_requested">{uiText('components.request.changes.113f94')}</option>
+                </select>
+                <textarea
+                  value={feedback}
+                  onChange={(event) => setFeedback(event.target.value)}
+                  placeholder={uiText('chat.feedback.to.improve.this.item.in.a.future.run.252591')}
+                  style={{ ...inputStyle, minHeight: 86, height: 'auto', padding: '8px 10px', resize: 'vertical', lineHeight: 1.45 }}
+                />
+              </div>
+            </Section>
+          )}
         </div>
 
         <div style={{ padding: 12, borderTop: '1px solid var(--lk-border)', display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
@@ -683,17 +697,19 @@ function StepExecutionDrawer({ context, relatedTasks, agencyName, isSaving, onSa
             leftIcon={<Icon name="Copy" size="sm" />}
             onClick={() => copyText([context.card.input, context.card.output].filter(Boolean).join('\n\n'))}
           >
-            Copiar
+            {uiText('components.copy.885410')}
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            leftIcon={<Icon name="Check" size="sm" />}
-            disabled={isSaving}
-            onClick={() => onSaveValidation(context.card, context.task, validationStatus, feedback)}
-          >
-            Salvar validação
-          </Button>
+          {!isCloudTask && (
+            <Button
+              variant="primary"
+              size="sm"
+              leftIcon={<Icon name="Check" size="sm" />}
+              disabled={isSaving}
+              onClick={() => onSaveValidation(context.card, context.task, validationStatus, feedback)}
+            >
+              {uiText('chat.save.validation.e243ae')}
+            </Button>
+          )}
         </div>
       </div>
     </div>

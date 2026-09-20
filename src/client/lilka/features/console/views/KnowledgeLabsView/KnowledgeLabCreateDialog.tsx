@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 
 interface KnowledgeLabCreateDialogProps {
   onClose: () => void;
@@ -111,7 +112,7 @@ export function KnowledgeLabCreateDialog({ onClose, onCreate, isPending, error }
             placeholder="e.g., Project Architecture Research"
           />
           <div id="knowledge-lab-create-name-help" style={{ marginTop: 6, fontSize: 12, color: 'var(--lk-fg-3)' }}>
-            Informe um nome único neste projeto. Não use apenas espaços.
+            {uiText('console.enter.a.unique.name.for.this.project.the.name.c279d3')}
           </div>
         </div>
 

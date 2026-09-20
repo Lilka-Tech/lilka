@@ -1,15 +1,17 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type SkillDirectoryChange, SkillFilesystemContract } from '../../domain/contracts/skill-filesystem.contract';
 import { SkillFilePathPolicy } from '../../domain/services/skill-file-path.policy';
+import { resolveSkillStorageRoot } from '../../domain/services/skill-storage-root';
 
 @Injectable()
 export class SkillFilesystemAdapter implements SkillFilesystemContract {
   private static readonly pendingChanges = new Map<string, Promise<unknown>>();
-  private readonly skillsDir = path.join(os.homedir(), '.agents', 'skills');
+  private static readonly changeOwner = new AsyncLocalStorage<{ root: string; active: boolean }>();
+  private readonly skillsDir = resolveSkillStorageRoot();
 
   constructor(
     @InjectPinoLogger(SkillFilesystemAdapter.name)
@@ -27,8 +29,24 @@ export class SkillFilesystemAdapter implements SkillFilesystemContract {
   /** Keep the old directory available until the caller's database commit succeeds. */
   async changeSkillDirectory<T>(change: SkillDirectoryChange, commit: () => Promise<T>): Promise<T> {
     const key = path.resolve(this.skillsDir);
+    const owner = SkillFilesystemAdapter.changeOwner.getStore();
+    // A snapshot stages multiple directories around one database commit. Nested
+    // changes belong to that same transaction; requeueing would wait on itself.
+    if (owner?.active && owner.root === key) return this.changeDirectoryUnlocked(change, commit);
     const queue = SkillFilesystemAdapter.pendingChanges;
-    const pending = (queue.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => this.changeDirectoryUnlocked(change, commit));
+    const pending = (queue.get(key) ?? Promise.resolve())
+      .catch(() => undefined)
+      .then(() => {
+        const token = { root: key, active: true };
+        return SkillFilesystemAdapter.changeOwner.run(token, async () => {
+          try {
+            return await this.changeDirectoryUnlocked(change, commit);
+          } finally {
+            // Detached async callbacks must reacquire the queue after the owner exits.
+            token.active = false;
+          }
+        });
+      });
     queue.set(key, pending);
     return pending.finally(() => {
       if (queue.get(key) === pending) queue.delete(key);

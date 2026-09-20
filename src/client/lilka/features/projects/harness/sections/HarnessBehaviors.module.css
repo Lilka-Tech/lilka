@@ -1,0 +1,327 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  background: var(--lk-bg-2);
+}
+
+.tabBar {
+  display: flex;
+  gap: 4px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  flex-shrink: 0;
+}
+
+.tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: var(--lk-r-md);
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg-3);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.tab:hover {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+}
+
+.tabActive {
+  color: var(--lk-fg);
+  background: var(--lk-bg-2);
+  border-color: var(--lk-border);
+  box-shadow: 0 1px 0 color-mix(in oklab, var(--lk-accent) 35%, transparent);
+}
+
+.split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.nav {
+  width: min(300px, 38vw);
+  min-width: 240px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  overflow: auto;
+}
+
+.navIntro {
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--lk-border);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--lk-fg-3);
+}
+
+.navGroup {
+  padding: 12px 10px 6px;
+}
+
+.navGroupLabel {
+  padding: 0 8px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lk-fg-3);
+}
+
+.navItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: var(--lk-r-md);
+  padding: 9px 10px;
+  margin: 2px 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--lk-fg-2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.navItem:hover {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+
+.navItemActive {
+  background: color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2));
+  color: var(--lk-fg);
+  box-shadow: inset 2px 0 0 var(--lk-accent);
+}
+
+.navItemDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--lk-border);
+  flex-shrink: 0;
+}
+
+.navItemActive .navItemDot {
+  background: var(--lk-accent);
+}
+
+.detail {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px clamp(16px, 3vw, 28px);
+}
+
+.detailInner {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.agentRowMeta {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  line-height: 1.45;
+}
+
+.agentRuntimeHero {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--lk-fg-3);
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg);
+  flex-shrink: 0;
+}
+
+.agentRuntimeTableHead {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  padding: 8px 14px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lk-fg-3);
+}
+
+.agentRuntimeRow {
+  display: grid;
+  grid-template-columns: 6px 1fr auto;
+  gap: 10px;
+  align-items: start;
+  text-align: left;
+  border: 0;
+  border-radius: var(--lk-r-md);
+  padding: 9px 10px;
+  margin: 2px 8px;
+  width: calc(100% - 16px);
+  font-size: 12.5px;
+  color: var(--lk-fg-2);
+  background: transparent;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.agentRuntimeRow:hover {
+  background: var(--lk-bg-2);
+}
+
+.agentRuntimeRow.navItemActive {
+  background: color-mix(in oklab, var(--lk-accent) 12%, var(--lk-bg-2));
+  box-shadow: inset 2px 0 0 var(--lk-accent);
+}
+
+.agentRuntimeRowMain {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.agentRuntimeRowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--lk-fg);
+}
+
+.runtimeChipMuted {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+  border: 1px solid var(--lk-border);
+  white-space: nowrap;
+  align-self: start;
+}
+
+.runtimeSummaryGrid {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--lk-r-md);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-bg-2);
+}
+
+.runtimeSummaryRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.runtimeSummaryLabel {
+  color: var(--lk-fg-3);
+}
+
+.runtimeSummaryValue {
+  font-weight: 600;
+  color: var(--lk-fg-2);
+}
+
+.inheritBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--lk-accent) 14%, var(--lk-bg-2));
+  color: var(--lk-accent);
+  border: 1px solid color-mix(in oklab, var(--lk-accent) 28%, var(--lk-border));
+}
+
+.hookShell {
+  border: 1px solid var(--lk-border);
+  border-radius: 12px;
+  background: var(--lk-panel);
+  overflow: hidden;
+}
+
+.hookShellHeader {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--lk-border);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--lk-bg-2) 88%, transparent), var(--lk-panel));
+}
+
+.hookShellBody {
+  padding: 16px;
+  display: grid;
+  gap: 16px;
+}
+
+.hookEventList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hookEventButton {
+  text-align: left;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  padding: 10px 12px;
+  background: var(--lk-bg-2);
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+}
+
+.hookEventButtonActive {
+  border-color: color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  background: color-mix(in oklab, var(--lk-accent) 8%, var(--lk-bg-2));
+}
+
+.hookEventTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg);
+}
+
+.hookEventDesc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--lk-fg-3);
+}
+
+@media (max-width: 860px) {
+  .split {
+    flex-direction: column;
+  }
+
+  .nav {
+    width: 100%;
+    min-width: 0;
+    max-height: 42vh;
+    border-right: 0;
+    border-bottom: 1px solid var(--lk-border);
+  }
+}

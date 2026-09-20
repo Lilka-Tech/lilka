@@ -21,5 +21,18 @@ export enum ProviderName {
   CEREBRAS = 'cerebras',
   SAMBANOVA = 'sambanova',
   NVIDIA_NIM = 'nvidia-nim',
+  AZURE = 'azure',
+  NEBIUS = 'nebius',
+  CRUSOE = 'crusoe',
+  BASETEN = 'baseten',
+  DEEPINFRA = 'deepinfra',
+  GOOGLE_VERTEX = 'google-vertex',
+  PARASAIL = 'parasail',
+  SCALEWAY = 'scaleway',
+  NOVITA = 'novita',
+  BEDROCK = 'bedrock',
+  COREWEAVE = 'coreweave',
   APPLE_INTELLIGENCE = 'apple-intelligence',
+  /** TypeSafe System One (Jev closed decisions). */
+  TYPESAFE = 'typesafe',
 }

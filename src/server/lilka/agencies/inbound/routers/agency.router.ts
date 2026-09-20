@@ -10,6 +10,7 @@ import { CopyAgencyToProjectUseCase } from '../../domain/use-cases/copy-agency-t
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { DeleteAgencyUseCase } from '../../domain/use-cases/delete-agency.use-case';
 import { ImportMarketplacePackageUseCase } from '../../domain/use-cases/import-marketplace-package.use-case';
+import { PublishAgencyCloudArtifactUseCase } from '../../domain/use-cases/publish-agency-cloud-artifact.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 import { QueryAgenciesByIdsUseCase } from '../../domain/use-cases/query-agencies-by-ids.use-case';
 import { QueryAgencyByIdUseCase } from '../../domain/use-cases/query-agency-by-id.use-case';
@@ -20,6 +21,8 @@ import type {
   DeleteAgencyInput,
   DeleteAgencyResponse,
   ImportMarketplacePackageInput,
+  PublishAgencyCloudArtifactInput,
+  PublishAgencyCloudArtifactResponse,
   QueryAgenciesByIdsInput,
   QueryAgenciesByProjectInput,
   QueryAgencyByIdInput,
@@ -33,6 +36,8 @@ import {
   DeleteAgencySchema,
   ImportMarketplacePackageInputSchema,
   ImportMarketplacePackageOutputSchema,
+  PublishAgencyCloudArtifactResponseSchema,
+  PublishAgencyCloudArtifactSchema,
   QueryAgenciesByIdsSchema,
   QueryAgenciesByProjectSchema,
   QueryAgencyByIdSchema,
@@ -52,6 +57,7 @@ export class AgencyRouter {
     private readonly deleteAgencyUseCase: DeleteAgencyUseCase,
     private readonly importMarketplacePackageUseCase: ImportMarketplacePackageUseCase,
     private readonly copyAgencyToProjectUseCase: CopyAgencyToProjectUseCase,
+    private readonly publishAgencyCloudArtifactUseCase: PublishAgencyCloudArtifactUseCase,
   ) {}
 
   @Query({
@@ -60,7 +66,10 @@ export class AgencyRouter {
   async queryAgencies(): Promise<AgencyEntity[]> {
     this.logger.info('Querying agencies');
 
-    return await this.queryAgenciesUseCase.execute();
+    const agencies = await this.queryAgenciesUseCase.execute();
+
+    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
+    return agencies.filter((agency) => !agency.behaviorKey);
   }
 
   @Query({
@@ -70,7 +79,10 @@ export class AgencyRouter {
   async queryAgenciesByProject(@Input() data: QueryAgenciesByProjectInput): Promise<AgencyEntity[]> {
     this.logger.info(`Querying agencies for project ${data.projectId}`);
 
-    return await this.queryAgenciesUseCase.execute(data.projectId);
+    const agencies = await this.queryAgenciesUseCase.execute(data.projectId);
+
+    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
+    return agencies.filter((agency) => !agency.behaviorKey);
   }
 
   @Query({
@@ -90,7 +102,10 @@ export class AgencyRouter {
   async queryAgenciesByIds(@Input() data: QueryAgenciesByIdsInput): Promise<AgencyEntity[]> {
     this.logger.info(`Querying ${data.ids.length} agencies by ids`);
 
-    return await this.queryAgenciesByIdsUseCase.execute(data.ids);
+    const agencies = await this.queryAgenciesByIdsUseCase.execute(data.ids);
+
+    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
+    return agencies.filter((agency) => !agency.behaviorKey);
   }
 
   @Mutation({
@@ -109,6 +124,11 @@ export class AgencyRouter {
   })
   async updateAgency(@Input() data: UpdateAgencyInput): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${data.id}`);
+
+    const existing = await this.queryAgencyByIdUseCase.execute(data.id).catch(() => null);
+    if (existing?.behaviorKey) {
+      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This agency is managed in the Behaviors hub' });
+    }
 
     return await this.updateAgencyUseCase.execute(data.id, data).catch(throwDomainError);
   }
@@ -146,6 +166,26 @@ export class AgencyRouter {
     this.logger.info('Importing marketplace package');
     try {
       return await this.importMarketplacePackageUseCase.execute(data);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
+      throw error;
+    }
+  }
+
+  @Mutation({
+    input: PublishAgencyCloudArtifactSchema,
+    output: PublishAgencyCloudArtifactResponseSchema,
+  })
+  async publishAgencyCloudArtifact(@Input() data: PublishAgencyCloudArtifactInput): Promise<PublishAgencyCloudArtifactResponse> {
+    this.logger.info(`Publishing agency ${data.agencyId} to Lilka Cloud`);
+    try {
+      return await this.publishAgencyCloudArtifactUseCase.execute({
+        agencyId: data.agencyId,
+        auth: { accessToken: data.accessToken, tenantId: data.tenantId },
+        sourceVersion: data.sourceVersion,
+        secrets: data.secrets,
+        allowHosts: data.allowHosts,
+      });
     } catch (error) {
       if (error instanceof BadRequestException) throw new TRPCError({ code: 'BAD_REQUEST', message: error.message, cause: error });
       throw error;

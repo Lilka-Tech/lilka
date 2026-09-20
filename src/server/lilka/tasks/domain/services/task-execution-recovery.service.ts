@@ -1,4 +1,4 @@
-import { Injectable, type OnApplicationBootstrap, type OnModuleDestroy, Optional } from '@nestjs/common';
+import { Injectable, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
@@ -15,7 +15,7 @@ import { TaskLiveEventService } from './task-live-event.service';
  * registry, so a server restart cannot leave a task permanently `running`.
  */
 @Injectable()
-export class TaskExecutionRecoveryService implements OnApplicationBootstrap, OnModuleDestroy {
+export class TaskExecutionRecoveryService implements OnModuleDestroy {
   static readonly HEARTBEAT_INTERVAL_MS = TASK_EXECUTION_HEARTBEAT_INTERVAL_MS;
   static readonly LEASE_TIMEOUT_MS = TASK_EXECUTION_LEASE_TIMEOUT_MS;
   static readonly RECOVERY_INTERVAL_MS = TASK_EXECUTION_RECOVERY_INTERVAL_MS;
@@ -31,7 +31,7 @@ export class TaskExecutionRecoveryService implements OnApplicationBootstrap, OnM
     @Optional() private readonly settings?: GetOrCreateDefaultUserSettingsUseCase,
   ) {}
 
-  async onApplicationBootstrap(): Promise<void> {
+  async runPostListenBootstrap(): Promise<void> {
     await this.recoverStaleExecutions();
     this.recoveryTimer = setInterval(() => {
       void this.recoverStaleExecutions().catch((error) => {

@@ -53,7 +53,8 @@ export class MarketplaceTrpcContext implements TRPCContext {
 
   async create(opts: ContextOptions): Promise<Record<string, unknown>> {
     const req = opts.req as FastifyRequest;
-    const authHeader = req.headers.authorization;
+    const authHeader = this.resolveAuthorization(req);
+    const tenantId = this.readTenantId(req);
 
     let externalIdentity: string | null = null;
     let displayName = 'Anonymous';
@@ -89,7 +90,7 @@ export class MarketplaceTrpcContext implements TRPCContext {
     }
 
     if (!externalIdentity) {
-      return { userId: null, externalIdentity: null, displayName, email, avatarUrl, tenantId: this.readTenantId(req) };
+      return { userId: null, externalIdentity: null, displayName, email, avatarUrl, tenantId };
     }
 
     return {
@@ -98,12 +99,25 @@ export class MarketplaceTrpcContext implements TRPCContext {
       displayName,
       email,
       avatarUrl,
-      tenantId: this.readTenantId(req),
+      tenantId,
     };
   }
 
+  private resolveAuthorization(req: FastifyRequest): string | undefined {
+    if (typeof req.headers.authorization === 'string' && req.headers.authorization.length > 0) {
+      return req.headers.authorization;
+    }
+    const query = req.query as Record<string, unknown> | undefined;
+    const raw = query?.authorization;
+    if (typeof raw !== 'string' || !raw.trim()) return undefined;
+    return raw.startsWith(BEARER_PREFIX) ? raw : `${BEARER_PREFIX}${raw}`;
+  }
+
   private readTenantId(req: FastifyRequest): string | null {
-    const value = req.headers['x-lilka-tenant-id'];
-    return typeof value === 'string' && value.length > 0 ? value : null;
+    const header = req.headers['x-lilka-tenant-id'];
+    if (typeof header === 'string' && header.length > 0) return header;
+    const query = req.query as Record<string, unknown> | undefined;
+    const fromQuery = query?.['x-lilka-tenant-id'] ?? query?.tenantId;
+    return typeof fromQuery === 'string' && fromQuery.length > 0 ? fromQuery : null;
   }
 }

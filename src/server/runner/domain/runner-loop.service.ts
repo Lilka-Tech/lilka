@@ -14,6 +14,7 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
   private readonly controller = new AbortController();
   private loopPromise?: Promise<void>;
   private processing = false;
+  private wakeResolve?: () => void;
 
   constructor(
     private readonly jobs: RunnerJobRepository,
@@ -22,6 +23,10 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
   ) {}
 
   onApplicationBootstrap(): void {
+    if (!this.isExecutionEnabled()) {
+      this.logger.warn('REDIS_URL is not set; runner execution loop is idle');
+      return;
+    }
     this.loopPromise = this.runLoop();
   }
 
@@ -30,8 +35,16 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
     await this.loopPromise;
   }
 
+  isActive(): boolean {
+    return this.isExecutionEnabled();
+  }
+
   isReady(): boolean {
-    return !this.controller.signal.aborted;
+    return this.isExecutionEnabled() && !this.controller.signal.aborted;
+  }
+
+  wake(): void {
+    this.wakeResolve?.();
   }
 
   isProcessing(): boolean {
@@ -108,17 +121,20 @@ export class RunnerLoopService implements OnApplicationBootstrap, OnApplicationS
     }
   }
 
+  private isExecutionEnabled(): boolean {
+    return Boolean(process.env.REDIS_URL?.trim());
+  }
+
   private wait(): Promise<void> {
     return new Promise((resolve) => {
-      const timeout = setTimeout(resolve, this.pollMs);
-      this.controller.signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(timeout);
-          resolve();
-        },
-        { once: true },
-      );
+      const finish = () => {
+        clearTimeout(timeout);
+        this.wakeResolve = undefined;
+        resolve();
+      };
+      const timeout = setTimeout(finish, this.pollMs);
+      this.wakeResolve = finish;
+      this.controller.signal.addEventListener('abort', finish, { once: true });
     });
   }
 

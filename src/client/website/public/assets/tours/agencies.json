@@ -1,0 +1,18 @@
+{
+  "scene": "agencies",
+  "source": "real UI screencast",
+  "generator": "scripts/website/tours/record.mjs",
+  "recordedAt": "2026-09-15T10:52:36.843Z",
+  "durationSeconds": 10.1,
+  "frames": 373,
+  "sha256": {
+    "mp4": "77d49626f22ba2c533300a2d7484b07e9168c53c1991e7dd72362fa2e3854d15",
+    "webm": "90374139a7b0745c59a28737c0ba7587172de622a0a4b1d338728b72519c8b7f",
+    "poster": "d99d9b351d278a3cc5ab201d92448f7a3b273b9d639cb1360e1abe5631a4ca08"
+  },
+  "bytes": {
+    "mp4": 1170053,
+    "webm": 840431,
+    "poster": 201085
+  }
+}

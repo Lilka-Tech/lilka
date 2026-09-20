@@ -9,8 +9,10 @@ import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { z } from 'zod';
 import { type HarnessDirectoryEntry, harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { parsePortableMarkdown } from '@/server/shared/portable/portable-markdown';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryBackendKind, MemoryRuntimeStatus, type MemoryStoreBinding, type MemoryStoreScope, MemoryStoreScopeType } from '../memory-runtime.types';
 import { checkpointNamespace } from './checkpoint-namespace';
@@ -28,6 +30,7 @@ import { normalizeMemPalaceName } from './mempalace-drawer-id';
 import { forgetMemPalaceWalEntries } from './mempalace-wal-forgetting';
 import { readOperationalSqliteSnapshot } from './operational-sqlite-snapshot';
 import { prepareOperationalForgetting } from './prepare-operational-forgetting';
+import { reconcileProjectMemoryText } from './project-memory-text-bridge';
 
 export type MemoryMcpToolDescriptor = {
   name: string;
@@ -45,8 +48,15 @@ type ActiveMemoryClient = {
 
 export class MemoryProviderArgumentsError extends Error {}
 
+export type ProjectMemoryBridgeResult = {
+  files: number;
+  mode: 'stopped-store-bridge';
+  portableRoot: string;
+};
+
 @Injectable()
 export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
+  private static readonly INITIAL_RESTORE_MARKER = '.portable-memory-initial-restore';
   private readonly clients = new Map<string, ActiveMemoryClient>();
   private readonly connecting = new Map<string, Promise<ActiveMemoryClient>>();
   private readonly connectionControllers = new Map<string, AbortController>();
@@ -100,28 +110,16 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     }
   }
 
-  /** Project memory is shared through the project's Git as a text export under
-   * `.lilka/memory/shared/` (see MemoryShareService). The live runtime stores
-   * (`ai-memory/`, `mempalace/`) are NOT tracked: `ai-memory/wiki` keeps its own
-   * embedded Git repo (which would break `git add` in the parent), and the
-   * SQLite/Chroma indexes are large, binary, and rebuildable. We ignore the
-   * runtime directories and version only the mergeable text export. */
+  /** Runtime stores are always local and rebuildable. Portable Markdown lives
+   * under the selected portable root and never shares this directory. */
   private async ignoreRuntimeProjectMemoryArtifacts(dataDir: string): Promise<void> {
     await harnessFilesystemIo(
       dirname(dataDir),
       '.gitignore',
       'write',
-      [
-        '# Live memory runtime stores are local and rebuildable; only shared/ is versioned.',
-        '/ai-memory/',
-        '/mempalace/',
-        '*-wal',
-        '*-shm',
-        '*.db-journal',
-        'logs/',
-        'tmp/',
-        '',
-      ].join('\n'),
+      ['# Live memory runtime stores are local and rebuildable.', '/ai-memory/', '/mempalace/', '*-wal', '*-shm', '*.db-journal', 'logs/', 'tmp/', ''].join(
+        '\n',
+      ),
       true,
     );
   }
@@ -138,9 +136,10 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       : [{ dir: '.mempalace/wal', file: '.jsonl' }]; // mempalace: append-only write log replays the store
   }
 
-  private sharedExportRoot(dataDir: string): string {
-    // `.lilka/memory/shared/<backend>` — sibling of the runtime store dir.
-    return join(dirname(dataDir), 'shared', basename(dataDir));
+  private sharedExportRoot(input: Parameters<MemoryStorePathService['resolveDataDir']>[0]): string {
+    const wiki = this.paths.resolvePortableWikiRoot(input);
+    if (!wiki) throw new Error('Only project memory has a portable root');
+    return input.backend === MemoryBackendKind.OPERATIONAL ? wiki : join(wiki, 'investigative');
   }
 
   /** Export a project store's source-of-truth text into the shared Git-tracked
@@ -149,43 +148,129 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
   async exportProjectMemory(
     input: Parameters<MemoryStorePathService['resolveDataDir']>[0],
     authorize: () => Promise<void> = async () => {},
-  ): Promise<{ files: number }> {
+  ): Promise<ProjectMemoryBridgeResult> {
     if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Only project memory is shared');
     return this.withStoppedStore(input, authorize, async (dataDir) => {
-      const exportRoot = this.sharedExportRoot(dataDir);
-      const memoryRoot = dirname(dataDir);
+      if (await this.initialRestorePending(dataDir))
+        throw new Error('Project memory restoration is incomplete; import the shared memory again before exporting');
+      const exportRoot = this.sharedExportRoot(input);
+      if (input.backend === MemoryBackendKind.OPERATIONAL) {
+        const files = await reconcileProjectMemoryText({
+          dataDir,
+          portableRoot: exportRoot,
+          owner: input.scope.id,
+          direction: 'export',
+          reindex: async () => {},
+        });
+        return { files, mode: 'stopped-store-bridge' as const, portableRoot: exportRoot };
+      }
       let files = 0;
       for (const source of this.sharedSourcePaths(input.backend)) {
-        files += await this.copyTextTree(dataDir, source.dir, exportRoot, source.file, memoryRoot);
+        files += await this.copyTextTree(dataDir, source.dir, exportRoot, source.file, dirname(exportRoot), source.dir);
       }
-      return { files };
+      const result = { files, mode: 'stopped-store-bridge' as const, portableRoot: exportRoot };
+      this.logger.info({ backend: input.backend, projectId: input.scope.id, ...result }, 'Exported project memory through the stopped-store bridge');
+      return result;
     });
   }
 
-  /** Restore a project store's source-of-truth text from the shared export when
-   * the runtime store is absent (e.g. a fresh clone). The provider rebuilds its
-   * derived index from these files on first serve. No-op when nothing to import. */
-  async importProjectMemory(input: Parameters<MemoryStorePathService['resolveDataDir']>[0]): Promise<{ files: number }> {
-    if (input.scope.type !== MemoryStoreScopeType.PROJECT) return { files: 0 };
-    if (await this.hasStore(input)) return { files: 0 };
+  /** Restore a fresh store with provider reindex, or apply changed pages through
+   * provider operations in an existing store to retain its DB-only history.
+   * The application stays running; the scoped provider is managed by this lease. */
+  async importProjectMemory(input: Parameters<MemoryStorePathService['resolveDataDir']>[0]): Promise<ProjectMemoryBridgeResult> {
+    if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Only project memory is shared');
+    const exportRoot = this.sharedExportRoot(input);
+    const result = (files: number): ProjectMemoryBridgeResult => ({ files, mode: 'stopped-store-bridge', portableRoot: exportRoot });
     const dataDir = this.paths.resolveDataDir(input);
-    const exportRoot = this.sharedExportRoot(dataDir);
     let exportExists: boolean;
     try {
       const stat = await this.safeStat(dirname(exportRoot), basename(exportRoot));
       exportExists = stat.directory && !stat.symbolic;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { files: 0 };
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return result(0);
       throw error;
     }
-    if (!exportExists) return { files: 0 };
+    if (!exportExists) return result(0);
+    if (input.backend === MemoryBackendKind.OPERATIONAL) {
+      const files = await harnessFilesystemIo<HarnessDirectoryEntry[]>(exportRoot, '', 'list');
+      if (!files.length) return result(0);
+      return this.withStoreExclusive(input, async () => {
+        const runtime = this.runtimes.resolveInstalled(input.backend);
+        if (!runtime) throw new Error('Operational memory runtime is not installed');
+        const existingStore = await this.hasStore(input);
+        await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
+        const restoringFreshStore = !existingStore || (await this.initialRestorePending(dataDir));
+        if (restoringFreshStore) await harnessFilesystemIo(dataDir, ScopedMemoryMcpGateway.INITIAL_RESTORE_MARKER, 'write', 'fresh-restore\n');
+        await this.ensureAiMemoryInitialized(runtime, dataDir, new AbortController().signal);
+        if (!restoringFreshStore) {
+          const count = await reconcileProjectMemoryText({
+            dataDir,
+            portableRoot: exportRoot,
+            owner: input.scope.id,
+            direction: 'import',
+            reindex: async () => {},
+            applyToRuntime: async (changes) => {
+              try {
+                for (const change of changes) {
+                  if (change.path.endsWith('/_meta.md')) continue;
+                  const parts = change.path.split('/');
+                  if (parts.length < 3) throw new Error('Unsupported project memory page namespace');
+                  const path = parts.slice(2).join('/');
+                  if (change.value === undefined) {
+                    await this.callTool({ ...input, access: ['forget'], name: 'memory_delete_page', args: { path } });
+                    continue;
+                  }
+                  const page = parsePortableMarkdown(change.value, z.record(z.string(), z.unknown()));
+                  await this.callTool({
+                    ...input,
+                    access: ['write'],
+                    name: 'memory_write_page',
+                    args: {
+                      path,
+                      body: page.body,
+                      ...Object.fromEntries(
+                        ['tier', 'tags', 'pinned', 'expires_at'].flatMap((key) => (page.attributes[key] === undefined ? [] : [[key, page.attributes[key]]])),
+                      ),
+                    },
+                  });
+                }
+              } finally {
+                await this.disconnect(this.paths.processKey(input));
+              }
+            },
+          });
+          return result(count);
+        }
+        return this.withStoppedStore(
+          input,
+          async () => {},
+          async () => {
+            // This marker was created before this store could serve any user operation.
+            // An interrupted initial rebuild has no pre-existing DB-only user state.
+            for (const file of ['memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-shm']) await harnessFilesystemIo(dataDir, `db/${file}`, 'remove');
+            await harnessFilesystemIo(dataDir, '.portable-memory-reindex-pending', 'write', '[]');
+            const count = await reconcileProjectMemoryText({
+              dataDir,
+              portableRoot: exportRoot,
+              owner: input.scope.id,
+              direction: 'import',
+              reindex: () => this.run(isolateMemoryProcess(runtime, dataDir, ['--data-dir', dataDir, 'reindex']), new AbortController().signal),
+            });
+            await harnessFilesystemIo(dataDir, ScopedMemoryMcpGateway.INITIAL_RESTORE_MARKER, 'remove');
+            return result(count);
+          },
+        );
+      });
+    }
+    if (await this.hasStore(input)) return result(0);
     await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
-    const memoryRoot = dirname(dataDir);
     let files = 0;
     for (const source of this.sharedSourcePaths(input.backend)) {
-      files += await this.copyTextTree(exportRoot, source.dir, dataDir, source.file, memoryRoot);
+      files += await this.copyTextTree(exportRoot, source.dir, dataDir, source.file, dirname(dataDir), source.dir, undefined);
     }
-    return { files };
+    const imported = result(files);
+    this.logger.info({ backend: input.backend, projectId: input.scope.id, ...imported }, 'Imported project memory through the stopped-store bridge');
+    return imported;
   }
 
   /** Recursively copy files with the given extension from `<srcRoot>/<subdir>`
@@ -193,7 +278,15 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
    * copy cannot escape either root via symlink or traversal. `memoryRoot` is a
    * known-existing ancestor (`.lilka/memory`) used to create `destRoot`. Bounded
    * by per-file size and total file count to stay safe under the store lease. */
-  private async copyTextTree(srcRoot: string, subdir: string, destRoot: string, extension: string, memoryRoot: string): Promise<number> {
+  private async copyTextTree(
+    srcRoot: string,
+    subdir: string,
+    destRoot: string,
+    extension: string,
+    memoryRoot: string,
+    destinationSubdir = subdir,
+    excludedSubtree?: string,
+  ): Promise<number> {
     const MaxFileBytes = 4 * 1024 * 1024;
     const MaxFiles = 10_000;
     let destReady = false;
@@ -215,6 +308,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       for (const entry of entries) {
         if (entry.symbolic) continue; // never follow symlinks out of the confined root
         const childRelative = rel ? `${rel}/${entry.name}` : entry.name;
+        if (excludedSubtree && (childRelative === excludedSubtree || childRelative.startsWith(`${excludedSubtree}/`))) continue;
         if (entry.directory) {
           copied += await walk(childRelative);
         } else if (entry.file && entry.name.endsWith(extension)) {
@@ -222,7 +316,9 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
           await ensureDest();
           const body = await harnessFilesystemIo<string>(srcRoot, childRelative, 'readBounded', String(MaxFileBytes));
           // immutable=false: re-export/re-import overwrites changed content.
-          await harnessFilesystemIo(destRoot, childRelative, 'write', body, false);
+          const suffix = subdir ? childRelative.slice(subdir.length).replace(/^\//, '') : childRelative;
+          const destination = destinationSubdir ? `${destinationSubdir}/${suffix}` : suffix;
+          await harnessFilesystemIo(destRoot, destination, 'write', body, false);
           copied += 1;
           total += 1;
         }
@@ -605,22 +701,29 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     project?: { id: UUID | string; localFolderPath?: string | null } | null;
   }): Promise<MemoryStoreBinding> {
     const dataDir = this.paths.resolveDataDir(input);
+    const wikiRoot = this.paths.resolvePortableWikiRoot(input);
     const processKey = this.paths.processKey(input);
     const installed = this.runtimes.resolveInstalled(input.backend);
     if (!installed) {
-      return { backend: input.backend, scope: input.scope, dataDir, runtimeVersion: '', status: MemoryRuntimeStatus.MISSING, processKey };
+      return {
+        backend: input.backend,
+        scope: input.scope,
+        dataDir,
+        wikiRoot,
+        portableWikiMode: input.scope.type === MemoryStoreScopeType.PROJECT ? 'stopped-store-bridge' : null,
+        runtimeVersion: '',
+        status: MemoryRuntimeStatus.MISSING,
+        processKey,
+      };
     }
     return {
       backend: input.backend,
       scope: input.scope,
       dataDir,
+      wikiRoot,
+      portableWikiMode: input.scope.type === MemoryStoreScopeType.PROJECT ? 'stopped-store-bridge' : null,
       runtimeVersion: installed.version,
-      status:
-        installed.embeddingAssetsPresent === false
-          ? MemoryRuntimeStatus.DEGRADED
-          : this.clients.get(processKey)?.binding.dataDir === dataDir
-            ? MemoryRuntimeStatus.READY
-            : MemoryRuntimeStatus.STOPPED,
+      status: this.bindingMatches(this.clients.get(processKey)?.binding, dataDir, wikiRoot) ? MemoryRuntimeStatus.READY : MemoryRuntimeStatus.STOPPED,
       processKey,
     };
   }
@@ -663,15 +766,17 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       this.clients.delete(processKey);
     }
     const dataDir = this.paths.resolveDataDir(input);
+    if (await this.initialRestorePending(dataDir)) throw new Error('Project memory restoration is incomplete; import the shared memory again before use');
+    const wikiRoot = this.paths.resolvePortableWikiRoot(input);
     await this.observeInvestigativeStore({ ...input, dataDir });
     const existing = this.clients.get(processKey);
-    if (existing?.binding.dataDir === dataDir) return existing;
+    if (existing && this.bindingMatches(existing.binding, dataDir, wikiRoot)) return existing;
     if (existing) await this.disconnect(processKey);
     const inFlight = this.connecting.get(processKey);
     if (inFlight) {
       const active = await inFlight;
       if (this.shuttingDown) throw new Error('Memory runtime gateway is shutting down');
-      return active.binding.dataDir === dataDir ? active : this.connect(input);
+      return this.bindingMatches(active.binding, dataDir, wikiRoot) ? active : this.connect(input);
     }
     if (this.shuttingDown) throw new Error('Memory runtime gateway is shutting down');
     const controller = new AbortController();
@@ -697,13 +802,12 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     signal.throwIfAborted();
     const installed = this.runtimes.resolveInstalled(input.backend);
     if (!installed) throw new Error(`${input.backend} memory runtime is not installed`);
-    if (installed.embeddingAssetsPresent === false) throw new Error('MemPalace embedding assets are missing. Prepare the local runtime before using memory.');
     await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
     signal.throwIfAborted();
-    // Project memory is shared through the project's own Git under `.lilka`. We
-    // Project memory is shared through the project's Git as a text export under
-    // `.lilka/memory/shared/`; the live runtime store dirs are ignored (they hold
-    // an embedded wiki Git repo and rebuildable binary indexes). Restoring a
+    // Project memory is shared through the project's Git as a text bridge under
+    // `<portable-root>/memories`; live runtime stores remain local because the
+    // pinned provider still owns `<data-dir>/wiki` and its nested Git metadata.
+    // Restoring a
     // shared export into an absent store (fresh clone) is handled explicitly via
     // importProjectMemory — NOT automatically here — because provider rebuild
     // semantics (ai-memory init over restored wiki, mempalace WAL replay) are
@@ -763,6 +867,8 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
           backend: input.backend,
           scope: input.scope,
           dataDir,
+          wikiRoot: this.paths.resolvePortableWikiRoot(input),
+          portableWikiMode: input.scope.type === MemoryStoreScopeType.PROJECT ? 'stopped-store-bridge' : null,
           runtimeVersion: installed.version,
           status: MemoryRuntimeStatus.READY,
           processKey,
@@ -776,6 +882,20 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     } finally {
       signal.removeEventListener('abort', onAbort);
     }
+  }
+
+  private bindingMatches(binding: MemoryStoreBinding | undefined, dataDir: string, wikiRoot: string | null): boolean {
+    return binding?.dataDir === dataDir && (binding.wikiRoot ?? null) === wikiRoot;
+  }
+
+  private async initialRestorePending(dataDir: string): Promise<boolean> {
+    return this.safeStat(dataDir, ScopedMemoryMcpGateway.INITIAL_RESTORE_MARKER).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      },
+    );
   }
 
   private async ensureAiMemoryInitialized(runtime: InstalledMemoryRuntime, dataDir: string, signal: AbortSignal): Promise<void> {

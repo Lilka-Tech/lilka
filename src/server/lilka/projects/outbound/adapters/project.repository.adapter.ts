@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ProjectEntity } from '../../domain/entities/project.entity';
 import { ProjectRepository } from '../../domain/repositories/project.repository';
 
@@ -43,7 +44,7 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
     this.logger.debug(`input=${JSON.stringify(data)}`);
     const entity = this.repo.create(data);
     try {
-      const result = await this.repo.save(entity);
+      const result = await runSerializedRepositoryWrite(this.repo, () => this.repo.save(entity));
       this.logger.debug('completed');
       return this.normalize(result);
     } catch (error) {
@@ -59,7 +60,7 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
     this.logger.debug(`input=${JSON.stringify({ id, data })}`);
     try {
       // biome-ignore lint/suspicious/noExplicitAny: TypeORM QueryDeepPartialEntity type mismatch with Partial<Entity>
-      await this.repo.update(id as string, data as any);
+      await runSerializedRepositoryWrite(this.repo, () => this.repo.update(id as string, data as any));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // Backstop the code-level 1:1 check against concurrent writers: the partial
@@ -82,7 +83,7 @@ export class ProjectRepositoryAdapter implements ProjectRepository {
 
   async delete(id: string): Promise<void> {
     this.logger.debug(`input=${id}`);
-    await this.repo.delete(id as string);
+    await runSerializedRepositoryWrite(this.repo, () => this.repo.delete(id as string));
     this.logger.debug('completed');
   }
 

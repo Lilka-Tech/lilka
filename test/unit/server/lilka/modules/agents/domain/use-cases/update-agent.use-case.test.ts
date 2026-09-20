@@ -24,10 +24,10 @@ describe('UpdateAgentUseCase', () => {
       await expect(useCase.execute('native' as any, patch as any)).rejects.toThrow('identidade');
     }
     expect(repository.updateAgent).not.toHaveBeenCalled();
-    const updated = await useCase.execute('native' as any, { executionSequence: [{ type: 'model', id: 'model-1' }] } as any);
+    const updated = await useCase.execute('native' as any, { executionSequence: [{ type: 'model', id: '10000000-0000-4000-8000-000000000011' }] } as any);
     expect(updated.type).toBe(AgentType.SYSTEM);
     expect(updated.name).toBe(current.name);
-    expect(updated.executionSequence).toEqual([{ type: 'model', id: 'model-1' }]);
+    expect(updated.executionSequence).toEqual([{ type: 'model', id: '10000000-0000-4000-8000-000000000011' }]);
     const migrated = await useCase.execute('native' as any, { name: 'Migrated native' }, { nativeIdentityMigration: true });
     expect(migrated.name).toBe('Migrated native');
   });
@@ -87,6 +87,40 @@ describe('UpdateAgentUseCase', () => {
     await expect(useCase.execute('agent-1' as any, { name: 'REVIEWER' } as any)).rejects.toThrow(/already exists/i);
   });
 
+  it('rejects an advisor permission whose target belongs to another project', async () => {
+    const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: [] };
+    const repository = createAgentRepositoryMock(current);
+    repository.findAgentById = async (id: string) =>
+      id === 'foreign-advisor' ? { id: 'foreign-advisor', name: 'Foreign', scopeProjectId: 'project-b' } : current;
+    repository.updateAgent = mock(async () => current);
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'foreign-advisor' }] } as any)).rejects.toThrow(
+      'project',
+    );
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+  });
+
+  it('rejects an agent granting itself as its own advisor', async () => {
+    const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: [] };
+    const repository = createAgentRepositoryMock(current);
+    repository.updateAgent = mock(async () => current);
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'agent-1' }] } as any)).rejects.toThrow('itself');
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+  });
+
+  it('rejects a global advisor for a project agent (same-project only)', async () => {
+    const current = { id: 'agent-1', scopeType: AgentScopeType.PROJECT, scopeProjectId: 'project-a', toolCallPermissions: [] };
+    const repository = createAgentRepositoryMock(current);
+    repository.findAgentById = async (id: string) => (id === 'global-advisor' ? { id: 'global-advisor', name: 'Global', scopeProjectId: null } : current);
+    repository.updateAgent = mock(async (_id: string, data: any) => ({ ...current, ...data }));
+    const useCase = new UpdateAgentUseCase(createPinoLoggerMock() as any, repository);
+    await expect(useCase.execute('agent-1' as any, { toolCallPermissions: [{ kind: 'advisor', advisorAgentId: 'global-advisor' }] } as any)).rejects.toThrow(
+      'project',
+    );
+    expect(repository.updateAgent).not.toHaveBeenCalled();
+  });
+
   it('keeps systemPrompt untouched for non-ACP agents', async () => {
     const useCase = new UpdateAgentUseCase(
       createPinoLoggerMock() as any,
@@ -110,14 +144,14 @@ describe('UpdateAgentUseCase', () => {
         type: AgentType.ACP,
         acpCommand: 'external-agent',
         systemPrompt: 'ACP preamble prompt',
-        modelId: 'model-1',
-        fallbackModelIds: ['model-2'],
+        modelId: '10000000-0000-4000-8000-000000000011',
+        fallbackModelIds: ['10000000-0000-4000-8000-000000000012'],
       } as any,
     );
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.systemPrompt).toBe('ACP preamble prompt');
-    expect(agent.model).toEqual({ id: 'model-1' });
+    expect(agent.model).toEqual({ id: '10000000-0000-4000-8000-000000000011' });
   });
 
   it('treats an already-ACP agent as ACP even when the update payload omits type/acpCommand', async () => {

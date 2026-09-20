@@ -1,82 +1,149 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { assignShards } from '../../scripts/ci/balance-shards.mjs';
+import { writeTestManifest } from './generate-test-manifest.mjs';
+import { collectTestFiles } from './lib/test-scan.mjs';
+import { filterBatchesByShard, readShardConfig, runBatchPool } from './lib/test-worker-pool.mjs';
 
+// Bun 1.4.2 does not apply this custom config's timeout to spawned tests.
+// Pass the existing budget explicitly; individual test budgets still take precedence.
+const testTimeout = Bun.TOML.parse(readFileSync('src/infrastructure/repo/bunfig.toml', 'utf8')).test.timeout;
+if (!Number.isSafeInteger(testTimeout) || testTimeout <= 0) throw new Error('Invalid configured test timeout');
+process.env.LILKA_TEST_CASE_TIMEOUT_MS = String(testTimeout);
+
+const MANIFEST_PATH = resolve('test/test-manifest.json');
+const TEST_RUNNER_BINARY = resolve('output/native/test-runner/release', process.platform === 'win32' ? 'lilka-test-runner.exe' : 'lilka-test-runner');
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    stdio: 'inherit',
+    cwd: process.cwd(),
+    env: process.env,
+    ...options,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+function shouldUseRustRunner() {
+  if (process.env.LILKA_TEST_RUNNER === 'node') return false;
+  if (process.env.LILKA_TEST_RUNNER === 'rust') return true;
+  return existsSync(TEST_RUNNER_BINARY);
+}
+
+function ensureRustRunner() {
+  if (!existsSync(TEST_RUNNER_BINARY)) {
+    run('bun', ['run', 'build:test-runner']);
+  }
+}
+
+function runRustBatches() {
+  ensureRustRunner();
+  mkdirSync('reports/test', { recursive: true });
+  const selectedPath = resolve('reports/test/selected-manifest.json');
+  writeFileSync(selectedPath, JSON.stringify(selectedManifest));
+  run(TEST_RUNNER_BINARY, ['--manifest', selectedPath, 'verify-coverage']);
+  run(TEST_RUNNER_BINARY, ['--manifest', selectedPath, 'run']);
+}
+
+// Reports are evidence from this invocation, never reusable test outcomes.
+for (const directory of ['reports/test/coverage', 'reports/test/cases']) rmSync(directory, { recursive: true, force: true });
 const nativeBuild = spawnSync(process.execPath, ['test/scripts/run-bounded-command.mjs', 'bun', 'run', 'build:harness-fs'], { stdio: 'inherit' });
 if (nativeBuild.error) throw nativeBuild.error;
 if (nativeBuild.status !== 0) process.exit(nativeBuild.status ?? 1);
-const nativeTests = spawnSync(
-  process.execPath,
-  [
-    'test/scripts/run-bounded-command.mjs',
-    'cargo',
-    'test',
-    '--locked',
-    '--manifest-path',
-    'src/infrastructure/native/harness-fs/Cargo.toml',
-    '--target-dir',
-    'output/native/harness-fs',
-  ],
-  { stdio: 'inherit' },
-);
-if (nativeTests.error) throw nativeTests.error;
-if (nativeTests.status !== 0) process.exit(nativeTests.status ?? 1);
 
-const roots = ['test/unit', 'test/integration', 'test/e2e/marketplace'];
-const explicit = [
-  'test/e2e/lilka/agencies.e2e.test.ts',
-  'test/e2e/lilka/agents.e2e.test.ts',
-  'test/e2e/lilka/models.e2e.test.ts',
-  'test/e2e/lilka/plugins.e2e.test.ts',
-  'test/e2e/lilka/providers.e2e.test.ts',
-  'test/e2e/lilka/skills.e2e.test.ts',
-  'test/e2e/lilka/tasks.e2e.test.ts',
-  'test/e2e/lilka/triggers.e2e.test.ts',
-  'test/e2e/lilka/user-settings.e2e.test.ts',
-  'test/e2e/lilka/server-workflows.e2e.test.ts',
-];
-
-function testFiles(path) {
-  return readdirSync(path, { withFileTypes: true }).flatMap((entry) => {
-    const child = join(path, entry.name);
-    if (entry.isDirectory()) return testFiles(child);
-    if (!entry.isFile()) return [];
-    const extension = extname(entry.name);
-    return /\.test\.(ts|tsx)$/.test(entry.name) && (extension === '.ts' || extension === '.tsx') ? [child] : [];
-  });
+if (process.env.LILKA_TEST_SKIP_NATIVE !== 'true') {
+  const nativeTests = spawnSync(
+    process.execPath,
+    [
+      'test/scripts/run-bounded-command.mjs',
+      'cargo',
+      'test',
+      '--locked',
+      '--manifest-path',
+      'src/infrastructure/native/harness-fs/Cargo.toml',
+      '--target-dir',
+      'output/native/harness-fs',
+    ],
+    { stdio: 'inherit' },
+  );
+  if (nativeTests.error) throw nativeTests.error;
+  if (nativeTests.status !== 0) process.exit(nativeTests.status ?? 1);
 }
 
-const files = [...new Set([...roots.flatMap(testFiles), ...explicit])].sort();
+function loadManifest() {
+  if (process.env.LILKA_REGENERATE_MANIFEST === 'true' || !existsSync(MANIFEST_PATH)) {
+    console.log('[full-suite] Generating test manifest…');
+    return writeTestManifest();
+  }
+
+  return JSON.parse(readFileSync(MANIFEST_PATH, 'utf8'));
+}
+
+const scannedFiles = collectTestFiles();
+const manifest = loadManifest();
+const manifestFiles = [...new Set(manifest.batches.flatMap((batch) => batch.files))].sort();
+
+if (manifestFiles.length !== scannedFiles.length || manifestFiles.some((file, index) => file !== scannedFiles[index])) {
+  console.error('[full-suite] Manifest is stale or incomplete; regenerate with `bun run test:manifest` or set LILKA_REGENERATE_MANIFEST=true.');
+  process.exit(1);
+}
+
+const { shardIndex, shardCount } = readShardConfig();
+const mediaTests = new Set(JSON.parse(readFileSync('scripts/ci/media-tests.json', 'utf8')));
+const selectedManifest = {
+  ...manifest,
+  batches: manifest.batches.filter(
+    (batch) =>
+      (process.env.LILKA_TEST_EXCLUDE_POSTGRES !== 'true' || batch.tier !== 'postgres') &&
+      (process.env.LILKA_TEST_EXCLUDE_MEDIA !== 'true' || !batch.files.some((file) => mediaTests.has(file))),
+  ),
+};
+selectedManifest.batches = assignShards(selectedManifest.batches, JSON.parse(readFileSync('test/fixtures/ci/batch-durations.json', 'utf8')), shardCount);
+selectedManifest.totalBatches = selectedManifest.batches.length;
+selectedManifest.totalFiles = selectedManifest.batches.flatMap((batch) => batch.files).length;
+const batches = filterBatchesByShard(selectedManifest.batches, shardIndex, shardCount);
 const startAt = Math.max(1, Number.parseInt(process.env.LILKA_FULL_SUITE_START ?? '1', 10));
-let passed = 0;
 
-for (const [index, file] of files.entries()) {
-  if (index + 1 < startAt) continue;
-  process.stdout.write(`\r[full-suite] ${index + 1}/${files.length} ${file}`.padEnd(140));
-  let result;
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    result = spawnSync(
-      process.execPath,
-      ['test/scripts/run-bounded-command.mjs', 'bun', '--config=src/infrastructure/repo/bunfig.toml', 'test', '--concurrency=1', file],
-      {
-        cwd: process.cwd(),
-        env: process.env,
-        encoding: 'utf8',
-      },
-    );
-    const output = `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
-    const bunRuntimeCrash = output.includes('Bun has crashed') || output.includes('panic(main thread)');
-    if (result.status === 0 || !bunRuntimeCrash || attempt === 2) break;
-    process.stdout.write(`\n[full-suite] Bun runtime crashed in ${file}; retrying once.\n`);
-  }
-  if (result.error) throw result.error;
-  if (result.status !== 0) {
-    process.stdout.write('\n');
-    process.stdout.write(result.stdout ?? '');
-    process.stderr.write(result.stderr ?? '');
-    process.exit(result.status ?? 1);
-  }
-  passed++;
+if (shardCount > 1) {
+  console.log(`[full-suite] Shard ${shardIndex}/${shardCount} (${batches.length}/${manifest.totalBatches} batches).`);
 }
 
-console.log(`\n[full-suite] ${passed} test files passed.`);
+if (shouldUseRustRunner()) {
+  runRustBatches();
+} else {
+  let progressBatchId = '';
+  const { passed, failed } = await runBatchPool(batches, {
+    startAt,
+    onProgress: (completed, total, batch) => {
+      progressBatchId = batch.id;
+      process.stdout.write(`\r[full-suite] ${completed}/${total} ${progressBatchId}`.padEnd(140));
+    },
+  });
+
+  if (failed) {
+    process.stdout.write('\n');
+    process.exit(1);
+  }
+
+  console.log(`\n[full-suite] ${passed}/${Math.max(0, batches.length - (startAt - 1))} batches passed.`);
+}
+
+if (process.env.LILKA_TEST_RUN_MUTATION === 'false' || process.env.LILKA_TEST_STAGE === 'sharded-only') {
+  console.log('[full-suite] Mutation testing skipped (sharded CI job).');
+} else {
+  console.log('[full-suite] Running mutation suite…');
+  const mutation = spawnSync(process.execPath, ['test/scripts/run-mutation-suite.mjs'], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      LILKA_TEST_MAX_RSS_MIB: process.env.LILKA_TEST_MAX_RSS_MIB ?? '4096',
+      LILKA_TEST_TIMEOUT_MS: process.env.LILKA_TEST_TIMEOUT_MS ?? '1800000',
+    },
+    stdio: 'inherit',
+  });
+  if (mutation.error) throw mutation.error;
+  if (mutation.status !== 0) process.exit(mutation.status ?? 1);
+  console.log('[full-suite] Mutation suite passed.');
+}

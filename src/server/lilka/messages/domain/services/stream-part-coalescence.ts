@@ -44,7 +44,11 @@ export function mergeToolCallStreamParts(parts: StoredStreamPart[]): StoredStrea
     if (part.type !== 'tool-call' || !part.toolCallId) continue;
     const toolCallId = String(part.toolCallId);
     const existing = bestById.get(toolCallId);
-    if (!existing || toolInputScore(part.input) > toolInputScore((existing as { input?: unknown }).input)) {
+    if (
+      !existing ||
+      part.inputReplaced === true ||
+      (existing.inputReplaced !== true && toolInputScore(part.input) > toolInputScore((existing as { input?: unknown }).input))
+    ) {
       bestById.set(toolCallId, part);
     }
   }
@@ -65,8 +69,56 @@ export function mergeToolCallStreamParts(parts: StoredStreamPart[]): StoredStrea
   return merged;
 }
 
+function isTextPartType(type: string): boolean {
+  return type === 'text-delta' || type === 'text';
+}
+
+export function mergeTextStreamParts(parts: StoredStreamPart[]): StoredStreamPart[] {
+  const merged: StoredStreamPart[] = [];
+  for (const part of parts) {
+    if (!isTextPartType(part.type)) {
+      merged.push(part);
+      continue;
+    }
+    const text = narrativePartText(part);
+    if (!text) continue;
+    const previous = merged.at(-1);
+    if (previous && isTextPartType(previous.type)) {
+      const combined = `${narrativePartText(previous)}${text}`;
+      merged[merged.length - 1] = { type: 'text-delta', text: combined };
+      continue;
+    }
+    merged.push({ type: 'text-delta', text });
+  }
+  return merged;
+}
+
+function finalizedToolCallIds(parts: StoredStreamPart[]): Set<string> {
+  const ids = new Set<string>();
+  for (const part of parts) {
+    if (part.type !== 'tool-call' || !part.toolCallId) continue;
+    if (toolInputScore(part.input) > 0) ids.add(String(part.toolCallId));
+  }
+  return ids;
+}
+
+export function filterRedundantToolInputDeltas(parts: StoredStreamPart[]): StoredStreamPart[] {
+  const finalizedIds = finalizedToolCallIds(parts);
+  if (finalizedIds.size === 0) return parts;
+  return parts.filter((part) => {
+    if (part.type !== 'tool-input-delta') return true;
+    const toolCallId = part.toolCallId ? String(part.toolCallId) : null;
+    return !toolCallId || !finalizedIds.has(toolCallId);
+  });
+}
+
+/** Compacts persisted stream parts for API responses without dropping durable history. */
+export function compactStreamPartsForRead(parts: StoredStreamPart[]): StoredStreamPart[] {
+  return mergeTextStreamParts(mergeReasoningStreamParts(mergeToolCallStreamParts(filterRedundantToolInputDeltas(parts))));
+}
+
 export function mergePersistableStreamParts(parts: StoredStreamPart[]): StoredStreamPart[] {
-  return mergeReasoningStreamParts(mergeToolCallStreamParts(filterPersistableStreamParts(parts)));
+  return mergeTextStreamParts(mergeReasoningStreamParts(mergeToolCallStreamParts(filterPersistableStreamParts(parts))));
 }
 
 export { appendNarrativeText };
@@ -88,7 +140,7 @@ export function mergeReasoningStreamParts(parts: StoredStreamPart[]): StoredStre
       merged.push(part);
       continue;
     }
-    const text = narrativePartText(part).trim();
+    const text = narrativePartText(part);
     if (!text) continue;
     const previous = merged.at(-1);
     if (previous && isReasoningPartType(previous.type)) {

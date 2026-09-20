@@ -96,6 +96,21 @@ async function waitForTarget(label: string, port: number, isReady: () => Promise
     if (await isReady()) {
       const elapsedMs = Date.now() - startedAt;
       process.stdout.write(`[wait-for-dev-server] ${label} ready at http://${host}:${port} (${elapsedMs}ms)\n`);
+      // #region agent log
+      fetch('http://127.0.0.1:7458/ingest/e4441d6a-1523-4df8-be51-b735a8259798', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '853203' },
+        body: JSON.stringify({
+          sessionId: '853203',
+          runId: process.env.LILKA_DEBUG_BOOT_RUN_ID ?? 'pre-fix',
+          hypothesisId: 'D',
+          location: 'test/scripts/wait-for-dev-server.ts',
+          message: 'dev-stack-target-ready',
+          data: { label, port, elapsedMs },
+          timestamp: Date.now(),
+        }),
+      }).catch(() => {});
+      // #endregion
       return;
     }
 
