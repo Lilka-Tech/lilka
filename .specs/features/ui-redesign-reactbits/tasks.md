@@ -162,9 +162,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Exporta durations/easings mapeados aos tokens (sem valores mágicos fora dos tokens).
-- [ ] Gate: `bun test test/unit/client/lilka/components/motion/motion-tokens.test.ts`
-- [ ] Test count: ≥1 (valores conferem com contrato de tokens).
+- [x] Exporta durations/easings mapeados aos tokens (sem valores mágicos fora dos tokens).
+- [x] Gate: `bun test test/unit/client/lilka/components/motion/motion-tokens.test.ts`
+- [x] Test count: ≥1 (valores conferem com contrato de tokens).
 
 **Tests**: unit
 **Gate**: quick
