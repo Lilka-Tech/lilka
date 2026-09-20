@@ -445,9 +445,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Harness renderiza componentes reskinnados com mesma aparência; rotas/estrutura idênticas.
-- [ ] Gate: `bun test test/unit/client/web-harness/harness-redesign.dom.test.tsx` + build
-- [ ] Test count: ≥2.
+- [x] Harness renderiza componentes reskinnados com mesma aparência; rotas/estrutura idênticas.
+- [x] Gate: `bun test test/unit/client/web-harness/harness-redesign.dom.test.tsx` + build
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: build
