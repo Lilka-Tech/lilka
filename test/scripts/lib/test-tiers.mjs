@@ -18,6 +18,25 @@ export const TIER_CONCURRENCY = {
   e2e: 1,
 };
 
+/** Shared in-memory DB + filesystem fixtures; must not run cases in parallel within the file. */
+const SQLITE_FILE_CONCURRENCY_OVERRIDES = new Map([
+  ['test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts', 1],
+]);
+
+/**
+ * @param {TestTier} tier
+ * @param {string} filePath
+ * @returns {number}
+ */
+export function fileBatchConcurrency(tier, filePath) {
+  const normalized = filePath.replaceAll('\\', '/');
+  if (tier === 'sqlite') {
+    const override = SQLITE_FILE_CONCURRENCY_OVERRIDES.get(normalized);
+    if (override !== undefined) return override;
+  }
+  return tierConcurrency(tier);
+}
+
 /**
  * @param {string} filePath
  * @returns {boolean}

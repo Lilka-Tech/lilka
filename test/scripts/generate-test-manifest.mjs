@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectTestFiles } from './lib/test-scan.mjs';
-import { classifyTestTier, requiresFileIsolation, tierConcurrency } from './lib/test-tiers.mjs';
+import { classifyTestTier, fileBatchConcurrency, requiresFileIsolation, tierConcurrency } from './lib/test-tiers.mjs';
 
 const MANIFEST_PATH = resolve('test/test-manifest.json');
 
@@ -16,7 +16,7 @@ function createFileBatch(file, tier) {
     tier,
     mode: 'file',
     paths: [file],
-    concurrency: tierConcurrency(tier),
+    concurrency: fileBatchConcurrency(tier, file),
     files: [file],
   };
 }

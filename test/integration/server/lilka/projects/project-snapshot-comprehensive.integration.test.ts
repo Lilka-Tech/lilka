@@ -357,7 +357,7 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
   };
 }
 
-describe('project snapshot comprehensive integration', () => {
+describe.serial('project snapshot comprehensive integration', () => {
   let moduleRef: Awaited<ReturnType<ReturnType<typeof Test.createTestingModule>['compile']>>;
   let dataSource: DataSource;
   let applySnapshot: ApplyProjectSnapshotUseCase;
@@ -567,6 +567,7 @@ describe('project snapshot comprehensive integration', () => {
     const security = new HarnessSecurityService();
     const filesystem = new HarnessFilesystemStore(new HarnessManifestParser(security), security);
     const migration = new HarnessMigrationService(filesystem, new HarnessEventJournal(filesystem, security));
+    let tearingDown = false;
     const refresh = new HarnessProjectionRefreshService(
       projects,
       buildSnapshot,
@@ -576,6 +577,7 @@ describe('project snapshot comprehensive integration', () => {
       dataSource,
       {
         warn: (message: string) => {
+          if (tearingDown) return;
           throw new Error(message);
         },
       } as never,
@@ -758,13 +760,15 @@ describe('project snapshot comprehensive integration', () => {
         }),
       ).toThrow();
     } finally {
-      refresh.onApplicationShutdown();
-      await delay(50);
+      tearingDown = true;
       await dataSource.getRepository(ProjectEntity).update(project.id, {
         localFolderPath: null,
         harnessSharingEnabled: false,
         harnessAdoptionStatus: 'absent',
       });
+      await delay(100);
+      refresh.onApplicationShutdown();
+      await delay(300);
       await rm(root, { recursive: true, force: true });
     }
   }, 45_000);
