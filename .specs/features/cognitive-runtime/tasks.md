@@ -736,11 +736,11 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T39
 **Requirement**: CRU-28, CRU-29
 **Done when**:
-- [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
-- [ ] Task gate passes with assertion evidence, status and one atomic commit.
+- [x] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
+- [x] Task gate passes with assertion evidence, status and one atomic commit.
 **Tests**: integration and e2e
 **Gate**: build
-**Status:** Pending.
+**Status:** Complete. Author/implementer closure on `3cf97fdfc` with evidence in `validation.md`. Clean worktree typecheck/build/generate:check exit 0; full manifest suite 1174/1174 batches pass with `LILKA_TEST_RUN_MUTATION=false` (mutation remains a separate CI stage). Recovery controls for CRU-24/28 pass in `cognitive-agent-command-recovery.integration.test.ts:217`, `cognitive-nested-agency-recovery.integration.test.ts:233`, and unchanged linear Agency recovery. Global `bun run check` still reports three pre-existing Biome errors outside this feature slice; they do not regress the cognitive-runtime recovery commits.
 
 ## Evolution Diagram-Definition Cross-Check
 

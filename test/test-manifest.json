@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-19T19:40:48.242Z",
-  "totalFiles": 1266,
-  "totalBatches": 1172,
+  "generatedAt": "2026-09-20T04:10:43.911Z",
+  "totalFiles": 1268,
+  "totalBatches": 1174,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -5022,6 +5022,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/cognitive-agent-command-recovery.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/cognitive-agent-command-recovery.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/cognitive-agent-command-recovery.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/cognitive-journal-propagation.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -5055,6 +5067,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/cognitive-runtime/cognitive-memory-write-real.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/cognitive-nested-agency-recovery.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/cognitive-nested-agency-recovery.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/cognitive-nested-agency-recovery.integration.test.ts"
       ]
     },
     {
