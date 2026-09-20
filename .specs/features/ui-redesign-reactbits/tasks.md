@@ -275,9 +275,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Cada átomo mantém API/aria; motion desativado em reduced-motion.
-- [ ] Gate: `bun test test/unit/client/lilka/components/atoms/atoms-motion.dom.test.tsx`
-- [ ] Test count: ≥4 (um por átomo, incluindo reduced-motion em ≥1).
+- [x] Cada átomo mantém API/aria; motion desativado em reduced-motion.
+- [x] Gate: `bun test test/unit/client/lilka/components/atoms/atoms-motion.dom.test.tsx`
+- [x] Test count: ≥4 (um por átomo, incluindo reduced-motion em ≥1).
 
 **Tests**: unit (DOM)
 **Gate**: quick

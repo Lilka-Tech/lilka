@@ -431,6 +431,36 @@ body {
   background: var(--lk-fg-4);
 }
 
+/* Atom micro-interactions (React Bits style), token-driven and reduced-motion
+   safe. The `-motion` classes are only present when motion is allowed; the
+   media guard is a second line of defence. The Dot pulse is stopped entirely in
+   reduced-motion so the running color stays legible without movement. */
+.lk-chip-motion {
+  transition: transform var(--lk-dur, 0.12s) var(--ease-out);
+}
+.lk-chip-motion:hover {
+  transform: translateY(-0.5px);
+}
+.lk-kbd-motion {
+  transition: transform var(--lk-dur, 0.12s) var(--ease-out);
+}
+.lk-kbd-motion:active {
+  transform: translateY(0.5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-chip-motion,
+  .lk-kbd-motion {
+    transition: none;
+  }
+  .lk-chip-motion:hover,
+  .lk-kbd-motion:active {
+    transform: none;
+  }
+  .lk-dot.lk-run {
+    animation: none;
+  }
+}
+
 @keyframes lk-pulse {
   0%,
   100% {
