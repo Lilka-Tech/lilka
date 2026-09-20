@@ -552,7 +552,7 @@ export class ExecuteTaskUseCase {
     const startedAt = new Date().toISOString();
     const stepId = `agent:${task.agentId}`;
     const stepExecutions: NonNullable<TaskEntity['stepExecutions']> = [
-      ...(task.stepExecutions ?? []),
+      ...stripStaleRunningStepExecutions(task.stepExecutions ?? []),
       {
         stepId,
         stepName: 'Agent task',

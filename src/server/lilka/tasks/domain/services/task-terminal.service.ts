@@ -11,6 +11,7 @@ import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { TaskEntity } from '../entities/task.entity';
 import type { TaskTerminalOutcome } from '../types/task.types';
+import { stripStaleRunningStepExecutions } from './task-execution-checkpoint.service';
 import { TaskLiveEventService } from './task-live-event.service';
 
 export type TaskTerminalStatus = TaskStatus.COMPLETED | TaskStatus.FAILED | TaskStatus.CANCELLED;
@@ -65,21 +66,30 @@ export class TaskTerminalService {
       executionHeartbeatAt: null,
     };
     let revoked = false;
-    const persist = async (repository: Repository<TaskEntity>) =>
-      input.executionAttemptId
+    const persist = async (repository: Repository<TaskEntity>, current: TaskEntity | null) => {
+      if (!current) return { affected: 0 };
+      // Terminal progress is derived from the current row under the same atomic
+      // lease guard, never from the executor's initial checkpoint snapshot.
+      const terminalPatch = {
+        ...patch,
+        stepExecutions: current.stepExecutions && stripStaleRunningStepExecutions(current.stepExecutions),
+      };
+      return input.executionAttemptId
         ? await repository.update(
             {
               id: input.taskId,
               status: TaskStatus.RUNNING,
               executionRunnerId: input.executionAttemptId,
             },
-            patch,
+            terminalPatch,
           )
-        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) }, patch);
+        : await repository.update({ id: input.taskId, status: In([TaskStatus.PENDING, TaskStatus.RUNNING]) }, terminalPatch);
+    };
     const result = this.tasks.manager
       ? await runSerializedManagerTransaction(this.tasks.manager, async (manager) => {
           const repository = manager.getRepository(TaskEntity);
-          if (!(await repository.findOne({ where: { id: input.taskId }, select: { id: true } }))) return { affected: 0 };
+          const current = await repository.findOne({ where: { id: input.taskId } });
+          if (!current) return { affected: 0 };
           try {
             await assertHistoryDiagnosticWriteAllowed(manager, input.taskId);
           } catch (error) {
@@ -99,9 +109,9 @@ export class TaskTerminalService {
               executionAttemptId: input.executionAttemptId ?? null,
             };
           }
-          return persist(repository);
+          return persist(repository, current);
         })
-      : await persist(this.tasks);
+      : await persist(this.tasks, await this.tasks.findOne({ where: { id: input.taskId } }));
     const task = await this.tasks.findOne({ where: { id: input.taskId } });
     const applied = Boolean(result.affected);
     if (applied && task && !revoked) {

@@ -410,7 +410,7 @@ T20 -> T21 -> T22 -> T23 -> T24 -> T25
 ### Phase 7: Product and verification
 
 ```text
-T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T35 -> T36 -> T37 -> T31
+T25 -> T26 -> T27 -> T28 -> T29 -> T30 -> T32 -> T33 -> T34 -> T35 -> T36 -> T37 -> T38 -> T39 -> T31
 ```
 
 ## Evolution Task Breakdown
@@ -699,11 +699,41 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Gate**: full
 **Status:** Implemented. The production recovery test reproduced loss of the transferred mission after a stale lease. prepareForResume now preserves records until checkpoint resolution; the executor then removes stale running visits with the existing helper. The recovered reviewer uses its own explicit engine despite a different legacy model, receives the original input, completes and retains exact durable loop events. The completed author/handoff is unchanged and not replayed; attempts are not duplicated. Focused clean gate passes 55 tests / 285 assertions. Clean check/build pass without baseline changes after extracting cohesive test phases, preserving all assertions. Standard manifest adds only the new integration test. Inference and simulated process loss are explicitly labelled fixtures. Evidence: t37-recovery-evidence.md.
 
+### T38: Remove stale running visits after Agent and Command recovery
+
+**What**: Complete T37 recovery normalization for the shared Agent/Command path while preserving checkpoint evidence until the appropriate executor consumes it.
+**Where**: task execution and atomic terminal finalization, plus persisted task recovery tests
+**Depends on**: T37
+**Requirement**: CRU-01, CRU-22, CRU-24, CRU-28
+**Done when**:
+- [x] Persisted AGENT and COMMAND tasks recover from an interrupted running record and finish without residual running visits, including failure/cancellation and preparation failures before engine dispatch.
+- [x] Completed records and effects survive without replay, and the resumed execution retains the correct inputs and policy behavior.
+- [x] Agency mission recovery remains green; legacy and explicit-policy execution remain compatible.
+- [x] Focused tests and clean check/build pass without weakening assertions; T31 repeats the complete suite on all integrated fixes.
+**Tests**: integration
+**Gate**: build
+**Status:** Complete. Agent/Command execution strips stale running visits before appending the resumed visit; terminal finalize derives stepExecutions from the current row and removes running records atomically. Integration gate passes 14 tests / 62 assertions across agent/command recovery and unchanged linear Agency recovery; clean check and build pass on the committed snapshot. Evidence: `cognitive-agent-command-recovery.integration.test.ts:217`–`:264`, `execute-task.use-case.ts:555`, `task-terminal.service.ts:75`.
+
+### T39: Resume nested Agency progress without replaying completed roots
+
+**What**: Resolve interrupted nested visits against their containing root continuation, retaining original inputs and completed effects instead of falling back to the entry step.
+**Where**: `src/server/lilka/tasks/domain/services/task-execution-checkpoint.service.ts` and nested recovery integration tests
+**Depends on**: T38
+**Requirement**: CRU-22, CRU-24, CRU-28
+**Done when**:
+- [ ] Reproduce persisted nested Agency recovery that incorrectly restarts a completed entry step.
+- [ ] Recovery resumes the correct unfinished branch with original input and child policy while preserving completed root/child effects without replay.
+- [ ] Existing linear recovery, loopbacks and transition constraints remain green.
+- [ ] Focused tests and clean quality gates pass; T31 runs the complete integrated suite.
+**Tests**: integration and unit
+**Gate**: build
+**Status:** Implemented in working tree. Checkpoint resolution resumes the sub-agency wrapper (or parallel subtree) when inner visits are running; sub-agency execution reuses `resolveExecutionCheckpoint` for inner steps. Unit coverage in `task-execution-checkpoint.service.test.ts`. Pending nested integration proof and T31 verifier PASS. REG-047.
+
 ### T31: Independent final verification
 
 **What**: Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
 **Where**: `.specs/features/cognitive-runtime/validation.md`
-**Depends on**: T37
+**Depends on**: T39
 **Requirement**: CRU-28, CRU-29
 **Done when**:
 - [ ] Fresh verifier proves each active AC, kills behavior mutations in isolated scratch and validates TCL completion gate.
@@ -737,7 +767,9 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T35 | T34 | T34 | Match |
 | T36 | T35 | T35 | Match |
 | T37 | T36 | T36 | Match |
-| T31 | T37 | T37 | Match |
+| T38 | T37 | T37 | Match |
+| T39 | T38 | T38 | Match |
+| T31 | T39 | T39 | Match |
 
 ## Evolution Test Co-location Validation
 
@@ -755,6 +787,8 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 | T35 | Compaction compatibility | unit DOM/API and integration policy boundary | Match |
 | T36 | Writer editor | DOM exact state/payload and existing routing regression | Match |
 | T37 | Agency recovery | integration step policy, durable telemetry and no replay | Match |
+| T38 | Task recovery termination | integration no stale visits, preserved progress and policy | Match |
+| T39 | Nested Agency recovery | integration checkpoint input, child policy and no completed-effect replay | Match |
 
 ## Evolution progress evidence
 
