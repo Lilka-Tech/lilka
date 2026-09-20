@@ -119,7 +119,7 @@ A UI da Lilka (desktop `lilka`, `web-harness`, `website`) é funcional mas visua
 | -------------- | ----- | ----- | ------ |
 | RBUI-01 | P1: Fundação | Design | Pending |
 | RBUI-02 | P1: Fundação | Design | Pending |
-| RBUI-03 | P1: Fundação | Design | Pending |
+| RBUI-03 | P1: Fundação | T5, T6 | Done |
 | RBUI-04 | P1: Fundação | T2, T3 | Done |
 | RBUI-05 | P1: Fundação | Design | Pending |
 | RBUI-06 | P1: Fundação | Design | Pending |

@@ -206,10 +206,10 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Stagger aplica atraso incremental off; sem atraso/animação on.
-- [ ] `index.ts` exporta `Reveal`, `Stagger`, tokens.
-- [ ] Gate: `bun test test/unit/client/lilka/components/motion/stagger.dom.test.tsx`
-- [ ] Test count: ≥2 (stagger off, desativado on).
+- [x] Stagger aplica atraso incremental off; sem atraso/animação on.
+- [x] `index.ts` exporta `Reveal`, `Stagger`, tokens.
+- [x] Gate: `bun test test/unit/client/lilka/components/motion/stagger.dom.test.tsx`
+- [x] Test count: ≥2 (stagger off, desativado on).
 
 **Tests**: unit (DOM)
 **Gate**: quick
