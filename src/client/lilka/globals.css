@@ -277,6 +277,21 @@ body {
 .lk-btn:active {
   transform: translateY(0.5px);
 }
+/* Press micro-interaction (React Bits style), token-driven and layered on the
+   base `.lk-btn`. A subtle lift on hover and press-in on active. Disabled under
+   `prefers-reduced-motion` so motion never fights accessibility. */
+.lk-btn-press:hover {
+  transform: translateY(-0.5px);
+}
+.lk-btn-press:active {
+  transform: scale(0.98);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-btn-press:hover,
+  .lk-btn-press:active {
+    transform: none;
+  }
+}
 .lk-btn.lk-primary {
   background: var(--lk-fg);
   color: var(--lk-bg);

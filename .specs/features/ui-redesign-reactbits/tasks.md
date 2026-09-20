@@ -253,10 +253,10 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Props/variants/callbacks/aria/disabled preservados; classes resolvem tokens.
-- [ ] reduced-motion desativa a micro-interação; foco visível e teclado mantidos.
-- [ ] Gate: `bun test test/unit/client/lilka/components/atoms/button.dom.test.tsx`
-- [ ] Test count: ≥3 (click dispara, disabled não dispara, reduced-motion).
+- [x] Props/variants/callbacks/aria/disabled preservados; classes resolvem tokens.
+- [x] reduced-motion desativa a micro-interação; foco visível e teclado mantidos.
+- [x] Gate: `bun test test/unit/client/lilka/components/atoms/button.dom.test.tsx`
+- [x] Test count: ≥3 (click dispara, disabled não dispara, reduced-motion).
 
 **Tests**: unit (DOM)
 **Gate**: quick
