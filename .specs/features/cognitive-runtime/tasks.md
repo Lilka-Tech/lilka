@@ -721,13 +721,13 @@ Adequacy: cognitive-policy-schema.test.ts:16 asserts complete defaults/missing r
 **Depends on**: T38
 **Requirement**: CRU-22, CRU-24, CRU-28
 **Done when**:
-- [ ] Reproduce persisted nested Agency recovery that incorrectly restarts a completed entry step.
-- [ ] Recovery resumes the correct unfinished branch with original input and child policy while preserving completed root/child effects without replay.
-- [ ] Existing linear recovery, loopbacks and transition constraints remain green.
-- [ ] Focused tests and clean quality gates pass; T31 runs the complete integrated suite.
+- [x] Reproduce persisted nested Agency recovery that incorrectly restarts a completed entry step.
+- [x] Recovery resumes the correct unfinished branch with original input and child policy while preserving completed root/child effects without replay.
+- [x] Existing linear recovery, loopbacks and transition constraints remain green.
+- [x] Focused tests and clean quality gates pass; T31 runs the complete integrated suite.
 **Tests**: integration and unit
 **Gate**: build
-**Status:** Implemented in working tree. Checkpoint resolution resumes the sub-agency wrapper (or parallel subtree) when inner visits are running; sub-agency execution reuses `resolveExecutionCheckpoint` for inner steps. Unit coverage in `task-execution-checkpoint.service.test.ts`. Pending nested integration proof and T31 verifier PASS. REG-047.
+**Status:** Complete. Root checkpoint resolution follows nested/parallel subtrees and sub-agency execution reuses the same checkpoint helper for inner steps. Unit gate passes five checkpoint cases; persisted nested recovery integration proves inner continuation with original input, child policy and no root replay. Evidence: `task-execution-checkpoint.service.ts:40`–`:66`, `task-step-traversal.service.ts:191`–`:208`, `cognitive-nested-agency-recovery.integration.test.ts:233`–`:268`.
 
 ### T31: Independent final verification
 

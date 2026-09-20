@@ -18,6 +18,7 @@ import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import type { TaskTerminalOutcome } from '../types/task.types';
 import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { StepPreparationService } from './step-preparation.service';
+import { resolveExecutionCheckpoint } from './task-execution-checkpoint.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
@@ -186,6 +187,11 @@ export class TaskStepTraversalService {
         .sort((left, right) => left.id.localeCompare(right.id));
       const subFinalStepId = this.agencyFinalStepService.resolveFinalStepId(subSteps);
       const subFailStepId = this.agencyFinalStepService.resolveFailStepId(subSteps);
+      const subEntryStepId = agency.entryStepId ?? subSteps[0]?.id ?? '';
+      const subCheckpoint = resolveExecutionCheckpoint(subSteps, runtime.stepExecutions, input, {
+        entryStepId: subEntryStepId,
+        resumeStepId: runtime.task.stepId,
+      });
       runtime.agencyStack.push(subAgencyId);
       runtime.invocationPath.push({
         agencyId: subAgencyId,
@@ -195,10 +201,11 @@ export class TaskStepTraversalService {
         wrapperVisitId,
         wrapperAttempt: attempt,
       });
-      const { output, bypasses, subagencyExit, taskOutcome } = await this.executeStepSequence(runtime, subSteps, input, {
+      const { output, bypasses, subagencyExit, taskOutcome } = await this.executeStepSequence(runtime, subSteps, subCheckpoint.input, {
         finalStepId: subFinalStepId,
         failStepId: subFailStepId,
-        initialStepId: agency.entryStepId ?? undefined,
+        initialStepId: subEntryStepId || undefined,
+        initialStepIndex: subCheckpoint.stepIndex,
       });
       runtime.invocationPath.pop();
       runtime.agencyStack.pop();
