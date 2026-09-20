@@ -1,12 +1,14 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource, DeepPartial } from 'typeorm';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { ProjectAgencyLinkContract } from '../contracts/project-agency-link.contract';
-import { AgencyEntity } from '../entities/agency.entity';
+import type { AgencyEntity } from '../entities/agency.entity';
 import { AgencyRepository } from '../repositories/agency.repository';
 
 @Injectable()
@@ -20,9 +22,14 @@ export class CreateAgencyUseCase {
     @Optional()
     @Inject(ProjectAgencyLinkContract)
     private readonly projectAgencyLinkContract?: ProjectAgencyLinkContract,
+    @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
+    return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data)) : this.executeCoordinated(data);
+  }
+
+  private async executeCoordinated(data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Creating agency with data ${JSON.stringify(data)}`);
     let agencyData = data;
 

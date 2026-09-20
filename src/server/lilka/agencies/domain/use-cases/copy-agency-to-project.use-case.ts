@@ -9,6 +9,8 @@ import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
+import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyVersionContract } from '../contracts/agency-version.contract';
 import { ProjectAgencyLinkContract } from '../contracts/project-agency-link.contract';
@@ -146,7 +148,14 @@ export class CopyAgencyToProjectUseCase {
     createdAgencyIds.add(copy.id);
 
     try {
-      for (const sourceAgentId of new Set(sourceSteps.flatMap((step) => (step.agentId ? [step.agentId] : [])))) {
+      const processAgents = source.conversationProcessing
+        ? [
+            source.conversationProcessing.decisionAgentId,
+            source.conversationProcessing.draftingAgentId,
+            ...source.conversationProcessing.routes.filter((route) => route.destination === 'instruction').map((route) => route.targetId),
+          ].filter((id): id is UUID => Boolean(id))
+        : [];
+      for (const sourceAgentId of new Set([...sourceSteps.flatMap((step) => (step.agentId ? [step.agentId] : [])), ...processAgents])) {
         const agent = await this.agentRepository.findAgentById(sourceAgentId);
         if (agent.scopeProjectId === targetProjectId) {
           await this.projectAgentLinkContract?.linkAgentToProject(targetProjectId, sourceAgentId);
@@ -243,7 +252,11 @@ export class CopyAgencyToProjectUseCase {
         }
       }
 
+      const processing = await mapConversationProcessingReferences(source.conversationProcessing, async (kind, id) =>
+        kind === 'agent' ? (agentIdMap.get(id as UUID) ?? null) : null,
+      );
       await this.agencyRepository.update(copy.id, {
+        ...(processing ? { conversationProcessing: ConversationProcessingPolicySchema.parse({ ...processing, enabled: false }) } : {}),
         entryStepId: source.entryStepId ? (stepIdMap.get(source.entryStepId) ?? null) : null,
       });
 

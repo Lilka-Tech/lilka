@@ -11,6 +11,7 @@ import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/m
 import { recordCurationSeedReview } from '@/server/lilka/memories/domain/services/curation-seed-review';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-cases/ensure-default-project.use-case';
+import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import type { CurationStage } from '@/server/lilka/steps/domain/curation-stage';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
@@ -242,12 +243,15 @@ export class SystemAgenciesSeed {
         await this.ensureAgencyStructure(existing, agent.id, definition);
         if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
           await this.removeSeededMemoryTriggers(projectId, existing.id);
-        } else {
+        } else if (definition.behaviorKey === 'self-improvement') {
           await this.ensureCronTrigger(projectId, existing.id, definition);
         }
         if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
           await this.reconcileLegacyImprovementCronTriggers(existing.id);
         }
+        // A restored missing schedule must gain ownership during this same seed,
+        // before any snapshot can see it as an ordinary user trigger.
+        await this.stampBehaviorMarker(projectId, existing.id, agent.id, definition.behaviorKey);
         continue;
       }
 
@@ -268,7 +272,21 @@ export class SystemAgenciesSeed {
     if (!this.db) return;
     await this.db.getRepository(AgencyEntity).update({ id: agencyId as never }, { behaviorKey } as never);
     await this.db.getRepository(AgentEntity).update({ id: agentId as never }, { behaviorKey } as never);
-    await this.db.query('UPDATE trigger_entity SET behaviorKey = ? WHERE agencyId = ? AND projectId = ?', [behaviorKey, agencyId, projectId]);
+    // Legacy portable snapshots represented behavior triggers twice and could
+    // clear the generic copy's agencyId. Recover only an explicitly marked,
+    // targetless trigger in this project; keep it paused for a safe restart.
+    await this.db.query(
+      `UPDATE trigger_entity SET agencyId = ?, isActive = 0
+       WHERE projectId = ? AND behaviorKey = ? AND type = 'cron'
+         AND agencyId IS NULL AND agentId IS NULL AND conversationId IS NULL`,
+      [agencyId, projectId, behaviorKey],
+    );
+    await this.db.query('UPDATE trigger_entity SET behaviorKey = ? WHERE projectId = ? AND (agencyId = ? OR (agencyId IS NULL AND agentId = ?))', [
+      behaviorKey,
+      projectId,
+      agencyId,
+      agentId,
+    ]);
   }
 
   /**
@@ -325,15 +343,9 @@ export class SystemAgenciesSeed {
     }
     await this.wireSeedSteps(agency.id, definition);
 
-    if (definition.name !== MEMORY_EXTRACTION_AGENCY_NAME && definition.name !== 'Chronicle Curation' && definition.name !== 'Conversation Titles')
-      await this.createTriggerUseCase.execute({
-        projectId,
-        type: TriggerType.CRON,
-        name: `${definition.name} (daily)`,
-        agencyId: agency.id,
-        isActive: false,
-        cronExpression: definition.cronExpression,
-      });
+    // These are the same defaults on initial installation and every restart.
+    // Title generation and curation use their own event/automation policies.
+    if (definition.behaviorKey === 'self-improvement') await this.ensureCronTrigger(projectId, agency.id, definition);
 
     this.logger.info(`Seeded system agency "${definition.name}"`);
     return agency;
@@ -430,7 +442,12 @@ export class SystemAgenciesSeed {
     await this.createTriggerUseCase.execute({
       projectId,
       type: TriggerType.CRON,
-      name: `${definition.name} (daily)`,
+      // An ordinary user trigger (or an ambiguous legacy orphan) may legitimately
+      // own this name. Keep it unchanged and choose a separate unique seed name.
+      name: resolveUniqueResourceName(
+        `${definition.name} (daily)`,
+        triggers.map((trigger) => ({ id: trigger.id, name: trigger.name ?? '' })),
+      ),
       agencyId,
       isActive: false,
       cronExpression: definition.cronExpression,

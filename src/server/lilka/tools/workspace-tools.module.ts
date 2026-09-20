@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyModule } from '../agencies/agencies.module';
+import { ConversationProcessingService } from '../agencies/application/services/conversation-processing.service';
+import { ConversationProcessingRouter } from '../agencies/inbound/routers/conversation-processing.router';
+import { ConversationProcessingSeedService } from '../agencies/outbound/seed/conversation-processing.seed';
+import { ConversationProcessingMigrationSeed } from '../agencies/outbound/seed/conversation-processing-migration.seed';
 import { AgentsModule } from '../agents/agents.module';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationEntity } from '../conversations/domain/entities/conversation.entity';
@@ -30,6 +34,7 @@ import { AgentTools } from './outbound/tools/lilka/agent.tools';
 import { AgentMigrationTools } from './outbound/tools/lilka/agent-migration.tools';
 import { CommandTools } from './outbound/tools/lilka/command.tools';
 import { ConversationTools } from './outbound/tools/lilka/conversation.tools';
+import { ConversationProcessingTools } from './outbound/tools/lilka/conversation-processing.tools';
 import { ImprovementTools } from './outbound/tools/lilka/improvement.tools';
 import { KnowledgeLabTools } from './outbound/tools/lilka/knowledge-lab.tools';
 import { McpTools } from './outbound/tools/lilka/mcp.tools';
@@ -68,6 +73,11 @@ import { ToolsModule } from './tools.module';
     UserSettingsModule,
   ],
   providers: [
+    ConversationProcessingService,
+    ConversationProcessingRouter,
+    ConversationProcessingMigrationSeed,
+    ConversationProcessingSeedService,
+    ConversationProcessingTools,
     LilkaToolsOrchestrator,
     AgencyTools,
     AgentMigrationTools,

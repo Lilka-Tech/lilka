@@ -5,6 +5,7 @@ import { FilesystemWatcherEntity } from '@/server/lilka/filesystem-watcher/domai
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { type ConversationProcessingPolicy, ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -21,6 +22,9 @@ export class AgencyEntity {
 
   @ZodColumn({ type: 'text' }, z.string().min(1))
   description!: string;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, ConversationProcessingPolicySchema.nullable().optional())
+  conversationProcessing?: ConversationProcessingPolicy | null;
 
   /**
    * Rename-proof marker binding this agency to a system behavior (e.g. `memory-extraction`,

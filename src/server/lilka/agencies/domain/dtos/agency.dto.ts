@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
+import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 
 export const AgencyBaseSchema = z
@@ -13,6 +14,7 @@ export const AgencyBaseSchema = z
     projectId: UuidSchema.nullable().optional(),
     entryStepId: UuidSchema.nullable().optional(),
     cloudEnabled: z.boolean().optional(),
+    conversationProcessing: ConversationProcessingPolicySchema.nullable().optional(),
   })
   .passthrough();
 

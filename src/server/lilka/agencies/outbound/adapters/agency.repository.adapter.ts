@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgencyEntity } from '../../domain/entities/agency.entity';
 import { AgencyRepository } from '../../domain/repositories/agency.repository';
@@ -75,14 +76,14 @@ export class AgencyRepositoryAdapter implements AgencyRepository {
 
   async create(data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Creating agency with data ${JSON.stringify(data)}`);
-    const result = await this.repository.save(data);
+    const result = await runSerializedRepositoryWrite(this.repository, () => this.repository.save(data));
     this.logger.info(`Agency with id ${result.id} created`);
     return result;
   }
 
   async update(id: UUID, data: DeepPartial<AgencyEntity>): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${id} and data ${JSON.stringify(data)}`);
-    await this.repository.update(id, data as QueryDeepPartialEntity<AgencyEntity>);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id, data as QueryDeepPartialEntity<AgencyEntity>));
     this.logger.info(`Agency with id ${id} updated`);
     return await this.findById(id);
   }
@@ -90,7 +91,7 @@ export class AgencyRepositoryAdapter implements AgencyRepository {
   async delete(id: UUID): Promise<AgencyEntity> {
     this.logger.info(`Deleting agency with id ${id}`);
     const agency = await this.findById(id);
-    await this.repository.delete(id);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id));
     this.logger.info(`Agency with id ${id} deleted`);
     return agency;
   }
