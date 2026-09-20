@@ -424,9 +424,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Estrutura/rotas idênticas; persistência de preferências preservada; reduced-motion off.
-- [ ] Gate: `bun test test/unit/client/lilka/features/settings/settings-motion.dom.test.tsx`
-- [ ] Test count: ≥2.
+- [x] Estrutura/rotas idênticas; persistência de preferências preservada; reduced-motion off.
+- [x] Gate: `bun test test/unit/client/lilka/features/settings/settings-motion.dom.test.tsx`
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: quick
