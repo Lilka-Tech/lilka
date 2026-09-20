@@ -167,7 +167,10 @@ html:has(.landing) {
 
 /* Micro-interactions (disabled under .is-reduced) ----------------- */
 .landing:not(.is-reduced) .landing-cta-interactive {
-  transition: background-color 160ms ease, transform 160ms ease, box-shadow 200ms ease;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease,
+    box-shadow 200ms ease;
 }
 .landing:not(.is-reduced) .landing-cta-interactive:hover {
   transform: translateY(-2px);

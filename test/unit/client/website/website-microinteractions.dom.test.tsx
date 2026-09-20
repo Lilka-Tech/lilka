@@ -48,8 +48,7 @@ async function render(component: 'landing' | 'legal' | 'contribute') {
   const mod = await import('@/client/website/LandingPage');
   const legal = await import('@/client/website/LegalPage');
   const contribute = await import('@/client/website/ContributePage');
-  const element =
-    component === 'landing' ? <mod.LandingPage /> : component === 'legal' ? <legal.LegalPage kind="privacy" /> : <contribute.ContributePage />;
+  const element = component === 'landing' ? <mod.LandingPage /> : component === 'legal' ? <legal.LegalPage kind="privacy" /> : <contribute.ContributePage />;
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);

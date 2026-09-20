@@ -129,10 +129,10 @@ A UI da Lilka (desktop `lilka`, `web-harness`, `website`) é funcional mas visua
 | RBUI-10 | P2: Substituição lilka/web-harness | T8-T13 | Done |
 | RBUI-11 | P2: Substituição lilka/web-harness | T13 | Done |
 | RBUI-12 | P2: Substituição lilka/web-harness | Design | Pending |
-| RBUI-13 | P3: Website | Design | Pending |
-| RBUI-14 | P3: Website | Design | Pending |
-| RBUI-15 | P3: Website | Design | Pending |
-| RBUI-16 | P3: Website | Design | Pending |
+| RBUI-13 | P3: Website | T19, T22 | Done |
+| RBUI-14 | P3: Website | T19, T20, T21 | Done |
+| RBUI-15 | P3: Website | T19, T20, T21 | Done |
+| RBUI-16 | P3: Website | T20, T21, T22 | Done |
 
 **Coverage:** 16 total, 0 mapped to tasks, 16 unmapped ⚠️ (será resolvido em Tasks)
 

@@ -13,7 +13,17 @@ const copy = landingCopy;
  * read it normally; only a decorative CSS class drives the reveal. When motion is reduced the
  * class is dropped and the text renders plain and legible.
  */
-function AnimatedText({ as: Tag = 'span', reduced, className, children }: { as?: 'h1' | 'h2' | 'span'; reduced: boolean; className?: string; children: ReactNode }) {
+function AnimatedText({
+  as: Tag = 'span',
+  reduced,
+  className,
+  children,
+}: {
+  as?: 'h1' | 'h2' | 'span';
+  reduced: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   const classes = ['anim-text', reduced ? '' : 'is-animated', className].filter(Boolean).join(' ');
   return <Tag className={classes}>{children}</Tag>;
 }
@@ -97,7 +107,21 @@ function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt:
 }
 
 /** A chapter of the argument: a running label in the margin, the statement and its evidence beside it. */
-function Chapter({ id, label, title, reduced, children, evidence }: { id: string; label: string; title: string; reduced: boolean; children: ReactNode; evidence?: ReactNode }) {
+function Chapter({
+  id,
+  label,
+  title,
+  reduced,
+  children,
+  evidence,
+}: {
+  id: string;
+  label: string;
+  title: string;
+  reduced: boolean;
+  children: ReactNode;
+  evidence?: ReactNode;
+}) {
   return (
     <section id={id} className="chapter">
       <div className="measure chapter-grid">

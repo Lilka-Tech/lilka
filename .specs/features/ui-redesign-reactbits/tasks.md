@@ -553,9 +553,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] SEO por rota inalterado; headings/alt presentes; `vite build` do website passa.
-- [ ] Gate: `bun test test/unit/client/website/website-seo-parity.dom.test.tsx` + `bun run typecheck && bun run lint && bun run build`
-- [ ] Test count: ≥2 (SEO parity, build).
+- [x] SEO por rota inalterado; headings/alt presentes; `vite build` do website passa.
+- [x] Gate: `bun test test/unit/client/website/website-seo-parity.dom.test.tsx` + `bun run typecheck && bun run lint && bun run build`
+- [x] Test count: ≥2 (SEO parity, build).
 
 **Tests**: unit (DOM)
 **Gate**: build
