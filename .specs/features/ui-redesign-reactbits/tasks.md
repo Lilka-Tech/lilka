@@ -466,9 +466,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Componentes-chave (Button, Card, EmptyState) sem cores hard-coded; render OK em dark e light.
-- [ ] Gate: `bun test test/unit/client/lilka/components/theme-parity.dom.test.tsx`
-- [ ] Test count: ≥2 (dark, light).
+- [x] Componentes-chave (Button, Card, EmptyState) sem cores hard-coded; render OK em dark e light.
+- [x] Gate: `bun test test/unit/client/lilka/components/theme-parity.dom.test.tsx`
+- [x] Test count: ≥2 (dark, light).
 
 **Tests**: unit (DOM)
 **Gate**: quick
