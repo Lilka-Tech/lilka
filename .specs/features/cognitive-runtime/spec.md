@@ -276,7 +276,7 @@ A single strategy and decision backend cannot express how each Agent selects mem
 | Existing Agents | Null policy resolves the unchanged legacy fields at execution, with an inspectable compatibility source | No destructive rewrite or silent semantic migration | Decided |
 | Existing provider inventory | Engine refs reuse decision/model/acp IDs, no copied credentials | Avoid duplicate provider configuration | Decided |
 | Progressive customization | Preset expands to explicit routes and tuning; editing any route marks Custom | Preset is a starting configuration, not an Agent type | Decided |
-| Missing explicit route | Disabled operation; mandatory operation returns COGNITIVE_OPERATION_UNSUPPORTED | No implicit model substitution | Decided |
+| Missing explicit route | A required dedicated operation returns COGNITIVE_OPERATION_UNSUPPORTED; optional context uses its declared selectionFallback, and absent memory_write retains the configured loop/tool argument flow | Explicit absence semantics are documented per operation; no implicit model substitution | Decided |
 | Fallback | Ordered engines plus named failure triggers; empty fallback stops or explicitly skips optional context | Make engine changes predictable and auditable | Decided |
 | Child policy | Named children use their own saved policy; dynamic children receive a documented snapshot of parent policy | No silent parent/child substitution | Decided |
 | Closed loop | Same SDK loop with synthetic closed calls; no generative provider resolution when generation disabled | Preserve runtime authority and closed execution | Decided |
@@ -285,7 +285,7 @@ A single strategy and decision backend cannot express how each Agent selects mem
 | Real provider availability | Discover and execute configured local/authenticated transports, record unavailable engine reasons | Saved model names alone are not proof of a running model | Decided |
 | Concurrent work | Preserve in-progress System 1 Only work; add policy foundations independently before integrating shared files | Avoid overwriting the active implementation | Decided |
 
-**Open questions:** no unresolved product-model decision. Independent review identified closure fixes and proof gaps T32–T37; final clean suite and independent verification remain pending. Engine/environment limits are recorded in the execution reports.
+**Open questions:** no unresolved product-model decision. Independent review identified closure fixes and proof gaps T32–T39; final clean suite and independent verification remain pending. Engine/environment limits are recorded in the execution reports.
 
 ### P8: Explicit policy and capability composition
 
@@ -354,6 +354,8 @@ A single strategy and decision backend cannot express how each Agent selects mem
 - WHEN a closed child completes without authored text THEN the parent SHALL receive the child’s correlated tool output values and retain them in the next decision state without a generative request; failure or cancellation SHALL not fabricate successful output.
 - WHEN a configured memory writer returns invalid JSON or schema THEN it SHALL fail the current attempt as invalid_decision before completion and follow only its configured fallback, without replaying any persistence effect.
 - IF an earlier tool already completed before engine failure THEN recovery SHALL preserve its result and not replay its effect.
+- WHEN a nested Agency visit is interrupted THEN recovery SHALL locate its containing root continuation and retain completed root/child effects instead of restarting the entry step.
+- WHEN AGENT, COMMAND or Agency tasks recover from interrupted running visits THEN the runtime SHALL preserve the checkpoint inputs and completed records, remove obsolete running visits before persisting resumed progress, and leave no running record after terminal completion.
 - WHEN a policy explicitly selects zero memory or Knowledge candidates THEN the runtime SHALL honor the empty selection.
 
 ### Implicit requirements

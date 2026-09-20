@@ -25,7 +25,7 @@ Additional root-owned generated outputs: src/client/lilka/trpc/server.ts and tes
 | --- | --- | --- |
 | UI optional focus | context-window-control-focus.dom.test.tsx:73–96 checks disclosure, typed focus mutation payload, and deterministic limitation text | PASS, original assertions retained |
 | DTO trim/bound/optional | compact-conversation-context.dto.test.ts:10 `expect(result.data?.focusInstruction).toBeUndefined()`, :16 exact trimmed string, :21 `expect(result.success).toBe(false)` at501chars | PASS |
-| Manual/automatic separation | prepare-conversation-context.use-case.test.ts:82–83 asserts supplied manual focus and undefined automatic focus | PASS |
+| Manual/automatic separation | prepare-conversation-context.use-case.test.ts:81–82 asserts supplied manual focus and undefined automatic focus | PASS |
 | Explicit policy preserves authority and checkpoint | manual-compaction-policy.integration.test.ts:98–101 `expect(modelResolutions).toBe(0)`, `expect(globalModelLookups).toBe(0)`, retained COPPER-417 and fallbackUsed true, same assertions parameterized with/without focus | PASS |
 
 Adequacy: unchanged existing failure repaired, assertions preserved/additive, source and test changes limited to the pre-existing focus contract and explicit-policy boundary.
