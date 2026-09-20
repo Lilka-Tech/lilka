@@ -7,6 +7,7 @@ import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/s
 import { CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { FakeDecisionModelAdapter } from '@/server/lilka/cognitive-runtime/outbound/adapters/fake-decision-model.adapter';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 
 const modelId = '00000000-0000-4000-8000-000000000001';
@@ -39,6 +40,7 @@ function catalog(
     acps?: AcpProviderEntity[];
     adapter?: DecisionModelContract | null;
     resolutionError?: boolean;
+    apiKey?: string;
   } = {},
 ) {
   const adapter = options.adapter === undefined ? new FakeDecisionModelAdapter() : options.adapter;
@@ -49,7 +51,7 @@ function catalog(
     {
       resolve: async () => {
         if (options.resolutionError) throw new Error('secret-provider-key');
-        return adapter ? { entity: decisionModel, adapter, apiKey: 'secret-provider-key' } : null;
+        return adapter ? { entity: decisionModel, adapter, apiKey: 'apiKey' in options ? options.apiKey : 'secret-provider-key' } : null;
       },
     } as never,
   );
@@ -91,6 +93,16 @@ describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', ()
     };
     const [unknown] = await catalog({ models: [], acps: [], adapter }).list();
     expect(unknown.capabilities).toEqual(['selection', 'structured_output']);
+  });
+
+  it('reports a missing Jev credential without claiming the engine is runnable or exposing configured secrets', async () => {
+    const options = { models: [], acps: [], decisions: [{ ...decisionModel, backendKind: DecisionBackendKind.JEV }] };
+    const [missing] = await catalog({ ...options, apiKey: '' }).list();
+    expect(missing.unavailableReason).toBe('Add your TypeSafe API key in Console → Providers (typesafe), or set TYPESAFE_API_KEY on the server.');
+    expect(missing.capabilities).toContain('selection');
+    const [ready] = await catalog({ ...options, apiKey: 'controlled-test-secret' }).list();
+    expect(ready.unavailableReason).toBeUndefined();
+    expect(JSON.stringify(ready)).not.toContain('controlled-test-secret');
   });
 
   it('discloses the ACP external-loop boundary without advertising closed decision control', async () => {

@@ -117,7 +117,7 @@ export class CognitiveEngineCatalogService {
         speculativeFanOut: model.supportsSpeculativeFanOut !== false && adapter.supportsSpeculativeFanOut(),
       });
       if (model.backendKind === DecisionBackendKind.JEV && !(resolved.apiKey ?? process.env.TYPESAFE_API_KEY)?.trim())
-        descriptor.unavailableReason = 'Configure a TypeSafe API key on the Jev provider or TYPESAFE_API_KEY in the server environment.';
+        descriptor.unavailableReason = 'Add your TypeSafe API key in Console → Providers (typesafe), or set TYPESAFE_API_KEY on the server.';
       return descriptor;
     } catch {
       return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };

@@ -82,6 +82,11 @@ export const APPLE_INTELLIGENCE_CONFIG = {
   baseUrl: 'http://localhost:8080/v1',
 } as const;
 
+export const TYPESAFE_CONFIG = {
+  name: ProviderName.TYPESAFE,
+  baseUrl: 'https://api.typesafe.ai',
+} as const;
+
 export const ALL_PROVIDER_CONFIGS = [
   OPENCODE_CONFIG,
   OPENROUTER_CONFIG,
@@ -97,4 +102,5 @@ export const ALL_PROVIDER_CONFIGS = [
   LMSTUDIO_CONFIG,
   OLLAMA_CONFIG,
   NVIDIA_NIM_CONFIG,
+  TYPESAFE_CONFIG,
 ] satisfies ProviderSeedConfig[];

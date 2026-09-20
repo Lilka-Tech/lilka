@@ -33,6 +33,11 @@ type ProviderDraft = {
 
 const SYSTEM_PROVIDER_NAMES = new Set<string>(Object.values(ProviderName));
 
+function providerDisplayName(name: string): string {
+  if (name === ProviderName.TYPESAFE) return 'TypeSafe (Jev System One)';
+  return name;
+}
+
 const emptyDraft = (): ProviderDraft => ({
   name: '',
   baseUrl: '',
@@ -184,8 +189,8 @@ export function ProvidersTab() {
 
     return {
       id: p.id,
-      name: p.name,
-      description: p.baseUrl,
+      name: providerDisplayName(p.name),
+      description: p.name === ProviderName.TYPESAFE ? 'https://api.typesafe.ai/v1/systemone · decision engine (Jev)' : p.baseUrl,
       icon: 'Tool',
       badges: (
         <>

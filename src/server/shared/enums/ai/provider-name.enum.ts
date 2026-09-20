@@ -22,4 +22,6 @@ export enum ProviderName {
   SAMBANOVA = 'sambanova',
   NVIDIA_NIM = 'nvidia-nim',
   APPLE_INTELLIGENCE = 'apple-intelligence',
+  /** TypeSafe System One (Jev closed decisions). */
+  TYPESAFE = 'typesafe',
 }

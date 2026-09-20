@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionModelEntity } from '../../domain/entities/decision-model.entity';
 
@@ -41,11 +42,11 @@ export class DecisionModelsSeed implements OnApplicationBootstrap {
     const existing = await this.decisionModels.findOne({ where: { name: JEV_DECISION_MODEL_NAME } });
     if (existing) return;
 
-    let provider = await this.providers.findOne({ where: { name: 'typesafe' } });
+    let provider = await this.providers.findOne({ where: { name: ProviderName.TYPESAFE } });
     if (!provider) {
       provider = await this.providers.save(
         this.providers.create({
-          name: 'typesafe',
+          name: ProviderName.TYPESAFE,
           baseUrl: 'https://api.typesafe.ai',
           configurationRequired: true,
         }),
