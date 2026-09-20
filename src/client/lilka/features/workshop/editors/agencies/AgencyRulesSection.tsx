@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
+import { ConversationProcessingPanel } from './ConversationProcessingPanel';
 
 const rootStyle: CSSProperties = {
   padding: 24,
@@ -22,7 +23,13 @@ interface AgencyRulesSectionProps {
 /**
  * Agency Rules section. Shows business rules and constraints for the agency workflow.
  */
-export function AgencyRulesSection({ agency: _agency, onNavigate }: AgencyRulesSectionProps) {
+export function AgencyRulesSection({ agency, onNavigate }: AgencyRulesSectionProps) {
+  if (agency.conversationProcessing && agency.projectId)
+    return (
+      <div style={rootStyle}>
+        <ConversationProcessingPanel agency={agency} policy={agency.conversationProcessing} />
+      </div>
+    );
   return (
     <div style={rootStyle}>
       <EmptyState

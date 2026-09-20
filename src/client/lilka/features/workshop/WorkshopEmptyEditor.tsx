@@ -7,6 +7,7 @@ import { NewAgentDialog } from '@/client/lilka/features/console/views/AgentsView
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
+import { CompositionSeedInstaller } from './CompositionSeedInstaller';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -162,7 +163,10 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
   }
 
   return (
-    <div style={rootStyle}>
+    <div style={{ ...rootStyle, flexDirection: 'column' }}>
+      {resourceType === 'agents' || resourceType === 'agencies' ? (
+        <CompositionSeedInstaller projectId={projectId} resourceType={resourceType} onCreated={onResourceCreated} />
+      ) : null}
       <EmptyState
         icon={config.icon as IconName}
         title={uiText(isEmpty ? 'workshop.emptyResource' : 'workshop.selectResource', { resource: config.labelSingular.toLowerCase() })}

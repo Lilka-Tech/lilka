@@ -63,6 +63,7 @@ const TARGET_LABELS: Record<ImprovementTargetType, string> = {
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
+  [ImprovementTargetType.MEMORY]: uiText('memories.project.memory.98a4a4'),
 };
 
 const STATUS_LABELS: Record<ImprovementProposalStatus, string> = {

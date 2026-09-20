@@ -15,6 +15,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { ContextNav, type ContextNavItem } from '@/client/lilka/components/shells/ContextNav';
 import { ResourceListItem } from '@/client/lilka/components/shells/ResourceExplorer';
@@ -27,6 +28,7 @@ import { useActiveProject } from '@/client/lilka/features/projects/contexts/Acti
 import { useProjectAgencySelection } from '@/client/lilka/features/projects/hooks/useProjectAgencySelection';
 import { projectHarnessPath } from '@/client/lilka/features/projects/projectWorkspaceStorage';
 import { t as uiText } from '@/client/lilka/i18n';
+import { SIDEBAR_RAIL_MIN_WIDTH, SIDEBAR_RAIL_WIDTH, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 
 // Task execution and history are intentionally deferred. This leaves the
 // project navigation responsive while the active agency is being resolved.
@@ -48,11 +50,14 @@ type AgencyContext = 'agencies' | 'archived';
 const AGENCY_CONTEXTS: ContextNavItem[] = [{ id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' }];
 
 const ARCHIVED_CONTEXTS: ContextNavItem[] = [{ id: 'archived', label: uiText('components.archived.5b73be'), icon: 'Archive' }];
-const AGENCIES_LIST_MIN_WIDTH = 280;
+const AGENCIES_LIST_MIN_WIDTH = SIDEBAR_RAIL_MIN_WIDTH;
 const TASK_FORM_MIN_WIDTH = 360;
 
 export function clampAgenciesListWidth(value: number, containerWidth: number): number {
-  const maxWidth = Math.max(AGENCIES_LIST_MIN_WIDTH, containerWidth - TASK_FORM_MIN_WIDTH);
+  const containerMax = Math.max(AGENCIES_LIST_MIN_WIDTH, containerWidth - TASK_FORM_MIN_WIDTH);
+  // Honour the shared sidebar ceiling so Conversations and Agencies agree on the
+  // upper bound and switching sections never rewrites the persisted width.
+  const maxWidth = Math.min(containerMax, WORK_SIDEBAR_MAX_WIDTH);
   return Math.min(maxWidth, Math.max(AGENCIES_LIST_MIN_WIDTH, Math.round(value)));
 }
 
@@ -91,6 +96,19 @@ const agencyListStyle: CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   gap: 2,
+};
+
+const agencyListRailStyle: CSSProperties = {
+  flex: 1,
+  minWidth: 0,
+  minHeight: 0,
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  padding: '8px 0 10px',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 4,
 };
 
 const managementStyle: CSSProperties = {
@@ -133,7 +151,10 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   // Share the left-sidebar width with the Conversations sidebar (WorkspaceSidebar
   // reads the same sidebarWidths[mode]) so switching sections never resizes it.
   // Use the same default (288) as WorkspaceSidebar so an unset state matches.
-  const sharedSidebarWidth = Math.max(AGENCIES_LIST_MIN_WIDTH, sidebarWidths[mode] ?? 288);
+  // Clamp to the shared ceiling so this value and the locally-clamped
+  // `agenciesListWidth` converge — otherwise the two width-sync effects below
+  // would ping-pong forever (Maximum update depth) when a wider width is stored.
+  const sharedSidebarWidth = Math.min(WORK_SIDEBAR_MAX_WIDTH, Math.max(AGENCIES_LIST_MIN_WIDTH, sidebarWidths[mode] ?? 288));
 
   const linkedAgencies = scope?.linkedAgencies ?? EMPTY_AGENCIES;
   const [activeContext, setActiveContext] = useState<AgencyContext>('agencies');
@@ -145,6 +166,9 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
   const [search, setSearch] = useState('');
   const [agenciesListWidth, setAgenciesListWidth] = useState(sharedSidebarWidth);
   const [resizingAgenciesList, setResizingAgenciesList] = useState(false);
+  // Rail mode for the agencies list: dragged down to (or near) its minimum, the
+  // list becomes a narrow column of dots to mirror the Conversations rail.
+  const agenciesRail = agenciesListWidth <= SIDEBAR_RAIL_WIDTH;
   const managementRef = useRef<HTMLElement | null>(null);
   const agenciesResizeStartRef = useRef<{ x: number; width: number } | null>(null);
   const isArchived = archived ?? activeContext === 'archived';
@@ -322,44 +346,60 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
       )}
 
       <main ref={managementRef} style={managementStyle} aria-label={uiText('projects.linked.agencies.and.operational.workflow.ef85e8')}>
-        {!leftSidebarHidden ? (
-          <>
-            <section
-              data-work-left-sidebar
-              style={{
-                width: agenciesListWidth,
-                minWidth: AGENCIES_LIST_MIN_WIDTH,
-                flexShrink: 0,
-                minHeight: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-              }}
-              aria-label={uiText('projects.linked.agencies.d20415')}
-            >
-              {sidebarHeader ? <div style={{ flexShrink: 0 }}>{sidebarHeader}</div> : null}
-              <div style={agencyListStyle} role="listbox" aria-label={uiText('projects.linked.agencies.d20415')}>
-                {isEntitiesLoading ? (
-                  <div
-                    style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }}
-                    role="status"
-                    aria-label={uiText('agencies.loading.agencies.e52f9b')}
-                  >
-                    {[1, 2, 3].map((i) => (
-                      <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-3)', animation: 'pulse 1.5s ease-in-out infinite' }} />
-                    ))}
-                  </div>
-                ) : filteredAgencies.length === 0 && !search.trim() ? (
-                  <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
-                    {uiText('projects.no.agencies.linked.to.this.project.1a80c9')}
-                  </div>
-                ) : filteredAgencies.length === 0 ? (
-                  <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
-                    {uiText('projects.no.agencies.found.for.4b5c73')}
-                    {search}".
-                  </div>
-                ) : (
-                  filteredAgencies.map((agency) => (
+        <SidebarSlide hidden={leftSidebarHidden} side="left">
+          <section
+            data-work-left-sidebar
+            data-rail={agenciesRail ? 'true' : undefined}
+            style={{
+              width: agenciesListWidth,
+              minWidth: AGENCIES_LIST_MIN_WIDTH,
+              flexShrink: 0,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+            }}
+            aria-label={uiText('projects.linked.agencies.d20415')}
+          >
+            {sidebarHeader ? <div style={{ flexShrink: 0 }}>{sidebarHeader}</div> : null}
+            <div style={agenciesRail ? agencyListRailStyle : agencyListStyle} role="listbox" aria-label={uiText('projects.linked.agencies.d20415')}>
+              {isEntitiesLoading ? (
+                <div
+                  style={{ padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: 8 }}
+                  role="status"
+                  aria-label={uiText('agencies.loading.agencies.e52f9b')}
+                >
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} style={{ height: 40, borderRadius: 6, background: 'var(--lk-bg-3)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                  ))}
+                </div>
+              ) : filteredAgencies.length === 0 && !search.trim() ? (
+                <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                  {uiText('projects.no.agencies.linked.to.this.project.1a80c9')}
+                </div>
+              ) : filteredAgencies.length === 0 ? (
+                <div style={{ padding: '18px 10px', color: 'var(--lk-fg-3)', fontSize: 12, lineHeight: 1.5, textAlign: 'center' }}>
+                  {uiText('projects.no.agencies.found.for.4b5c73')}
+                  {search}".
+                </div>
+              ) : (
+                filteredAgencies.map((agency) =>
+                  agenciesRail ? (
+                    <button
+                      key={agency.id}
+                      type="button"
+                      className="lk-conv-item lk-conv-item--rail"
+                      role="option"
+                      aria-selected={agency.id === activeAgencyId}
+                      aria-label={agency.name}
+                      title={agency.name}
+                      data-active={agency.id === activeAgencyId ? 'true' : undefined}
+                      data-kind="worktree"
+                      onClick={() => handleSelectAgency(agency.id)}
+                    >
+                      <span className="lk-conv-item__dot" aria-hidden="true" />
+                    </button>
+                  ) : (
                     <ResourceListItem
                       key={agency.id}
                       id={agency.id}
@@ -370,9 +410,11 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
                       icon="Agency"
                       badges={agency.steps?.length ? [uiText('projects.steps.cb235a', { value0: agency.steps.length })] : undefined}
                     />
-                  ))
-                )}
-              </div>
+                  ),
+                )
+              )}
+            </div>
+            {!agenciesRail && (
               <div
                 style={{
                   flexShrink: 0,
@@ -399,7 +441,11 @@ export function ProjectAgenciesPage({ hideContextNav = false, archived, sidebarH
                   />
                 </div>
               </div>
-            </section>
+            )}
+          </section>
+        </SidebarSlide>
+        {!leftSidebarHidden ? (
+          <>
             {/* biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role. */}
             <div
               role="separator"

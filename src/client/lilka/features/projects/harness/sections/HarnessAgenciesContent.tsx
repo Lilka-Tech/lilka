@@ -37,14 +37,6 @@ export function HarnessAgenciesContent({ toast }: HarnessAgenciesContentProps) {
 
   return (
     <>
-      {linkedAgencies.length > 0 ? (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 4 }}>
-          <Button variant="default" size="sm" onClick={() => navigate(projectAgenciesPath(projectId))}>
-            <Icon name="Grid" size="sm" /> {uiText('projects.open.in.broker.97fb69')}
-          </Button>
-        </div>
-      ) : null}
-
       <div style={harnessEntityGridStyle}>
         {linkedAgencies.map((agency) => (
           <div key={agency.id} className={styles.entityRow} style={harnessLinkedEntityStyle}>

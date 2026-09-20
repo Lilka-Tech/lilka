@@ -26,6 +26,7 @@ const TARGET_LABELS: Record<ImprovementTargetType, string> = {
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
+  [ImprovementTargetType.MEMORY]: uiText('processing.memory'),
 };
 
 const STATUS_LABELS: Record<ImprovementProposalStatus, string> = {
@@ -123,6 +124,7 @@ export function ImprovementProposalReviewDialog({
   const titleId = `${idBase}-title`;
   const isPending = isApplying || isRejecting;
   const canReview = proposal?.status === ImprovementProposalStatus.PENDING;
+  const requiresReconciliation = Boolean(proposal?.metadata?.reconciliationRequired);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -201,6 +203,7 @@ export function ImprovementProposalReviewDialog({
         </div>
 
         <div style={bodyStyle}>
+          {requiresReconciliation ? <InlineStatus tone="warning">{uiText('processing.reconciliationRequired')}</InlineStatus> : null}
           {actionError ? <InlineStatus tone="error">{actionError}</InlineStatus> : null}
           {actionSuccess ? <InlineStatus tone="success">{actionSuccess}</InlineStatus> : null}
 
@@ -217,6 +220,29 @@ export function ImprovementProposalReviewDialog({
           {proposal.validationPlan ? (
             <CollapsibleCard defaultExpanded={false} title={uiText('chat.validation.a5089c')} subtitle={uiText('improvements.how.to.verify.the.change.56a1a4')}>
               <p style={textStyle}>{proposal.validationPlan}</p>
+            </CollapsibleCard>
+          ) : null}
+
+          {typeof proposal.proposedChange?.body === 'string' || typeof proposal.proposedChange?.systemPromptDelta === 'string' ? (
+            <CollapsibleCard defaultExpanded title={uiText('improvements.proposed.change.ce7c43')}>
+              {typeof proposal.proposedChange.path === 'string' ? (
+                <p style={textStyle}>
+                  {uiText('processing.target')}: {proposal.proposedChange.path}
+                </p>
+              ) : null}
+              <pre style={codeStyle}>{String(proposal.proposedChange.body ?? proposal.proposedChange.systemPromptDelta)}</pre>
+              {typeof proposal.proposedChange.expectedVersion === 'string' ? (
+                <p style={textStyle}>
+                  {uiText('processing.expectedVersion')}: {proposal.proposedChange.expectedVersion}
+                </p>
+              ) : null}
+            </CollapsibleCard>
+          ) : null}
+          {proposal.metadata?.evidence ? (
+            <CollapsibleCard defaultExpanded title={uiText('processing.evidence')}>
+              <pre style={codeStyle}>
+                {typeof proposal.metadata.evidence === 'string' ? proposal.metadata.evidence : JSON.stringify(proposal.metadata.evidence, null, 2)}
+              </pre>
             </CollapsibleCard>
           ) : null}
 
@@ -248,7 +274,7 @@ export function ImprovementProposalReviewDialog({
               <Button variant="ghost" size="sm" onClick={onReject} disabled={isPending}>
                 {isRejecting ? uiText('components.rejecting.1e80c1') : uiText('components.reject.eedfd1')}
               </Button>
-              <Button variant="primary" size="sm" onClick={onApply} disabled={isPending}>
+              <Button variant="primary" size="sm" onClick={onApply} disabled={isPending || requiresReconciliation}>
                 {isApplying ? uiText('components.applying.b82f84') : uiText('components.apply.4ac3b3')}
               </Button>
             </>

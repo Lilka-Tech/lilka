@@ -48,7 +48,6 @@ async function withEditor(
   run: (context: BrowserContext) => Promise<void>,
   options: {
     effectivePolicy?: CognitivePolicy;
-    presetFactory?: (preset: ExecutionStrategy) => CognitivePolicy;
     engines?: readonly CognitivePolicyEngineOption[];
   } = {},
 ) {
@@ -72,7 +71,6 @@ async function withEditor(
         policy={saved}
         effectivePolicy={options.effectivePolicy ?? policy()}
         engines={options.engines ?? engines}
-        onPresetSelection={options.presetFactory ?? ((preset) => ({ ...policy(), preset }))}
         onChange={(next) => {
           changes.push(next);
           setSaved(next);
@@ -130,44 +128,28 @@ it('explains external subscription providers are available through legacy settin
   );
 });
 
-it('inspects legacy policy without a write and explicitly restores legacy interpretation (CRU-02/25)', async () => {
+it('inspects migrated settings without writes and edits one composition without a restore-mode path (ACP-UI)', async () => {
   await withEditor(null, async ({ container, changes, click }) => {
-    expect(container.textContent).toContain('Legacy settings');
-    expect(container.textContent).toContain('Local writer');
+    expect(container.textContent).toContain('Existing settings are shown as a composition');
     expect(changes).toEqual([]);
     await click('Customize current policy');
     expect(changes.at(-1)).toEqual({ ...policy(), preset: undefined });
-    expect(container.querySelector<HTMLSelectElement>('[aria-label="Cognitive preset"]')?.value).toBe('custom');
-    await click('Use legacy settings');
-    expect(changes.at(-1)).toBeNull();
+    expect(container.querySelector('[aria-label="Use legacy settings"]')).toBeNull();
+    expect(container.querySelector('[aria-label="Cognitive preset"]')).toBeNull();
   });
 });
 
-it('expands each of the four presets into one editable policy payload (CRU-02)', async () => {
-  const requested: ExecutionStrategy[] = [];
-  const presets = Object.values(ExecutionStrategy);
-  const expanded = Object.fromEntries(
-    presets.map((preset) => [preset, { ...policy(), preset, controller: preset.startsWith('system_1') ? 'closed' : 'generative' }]),
-  ) as Record<ExecutionStrategy, CognitivePolicy>;
-  await withEditor(
-    null,
-    async ({ container, changes, select }) => {
-      const labels = [...container.querySelectorAll('[aria-label="Cognitive preset"] option')].map((option) => option.textContent);
-      expect(labels).toEqual(['Legacy settings', 'Custom', 'System 2 Only', 'System 2 First', 'System 1 First', 'System 1 Only']);
-      for (const preset of presets) {
-        await select('Cognitive preset', preset);
-        expect(changes.at(-1)).toEqual(expanded[preset]);
-      }
-      expect(requested).toEqual(presets);
-      expect(changes).toHaveLength(4);
-    },
-    {
-      presetFactory: (preset) => {
-        requested.push(preset);
-        return expanded[preset];
-      },
-    },
-  );
+it('changes an only seed primary engine by editing configuration without a mode enum (ACP-UI)', async () => {
+  await withEditor(policy(), async ({ changes, select }) => {
+    await select('Primary engine', `decision:${decision.id}`);
+    expect(changes.at(-1)?.routes.loop?.engines).toEqual([decision]);
+    expect(changes.at(-1)?.controller).toBe('closed');
+    expect(changes.at(-1)?.routes.generation?.engines).toEqual([model]);
+    expect(changes.at(-1)?.preset).toBeUndefined();
+    await select('Primary engine', `acp:${remote.id}`);
+    expect(changes.at(-1)?.routes.loop?.engines).toEqual([remote]);
+    expect(changes.at(-1)?.controller).toBe('generative');
+  });
 });
 
 it('customizes primary and ordered fallback engines without copying unrelated routes (CRU-02/25)', async () => {
@@ -176,7 +158,7 @@ it('customizes primary and ordered fallback engines without copying unrelated ro
     expect(changes.at(-1)?.routes.generation?.engines).toEqual([fallback]);
     expect(changes.at(-1)?.preset).toBeUndefined();
     expect(changes.at(-1)?.routes.tool_selection?.engines).toEqual([decision]);
-    expect(container.querySelector<HTMLSelectElement>('[aria-label="Cognitive preset"]')?.value).toBe('custom');
+    expect(container.querySelector('[aria-label="Cognitive preset"]')).toBeNull();
     await select('Generation add fallback', `model:${model.id}`);
     expect(changes.at(-1)?.routes.generation?.engines).toEqual([fallback, model]);
     await click('Generation move Local writer earlier');
@@ -372,8 +354,8 @@ it('localizes the policy controls in Portuguese and Spanish (CRU-25)', async () 
     for (const locale of ['pt', 'es'] as const) {
       setUiLanguage(locale);
       await withEditor(policy(), async ({ container }) => {
-        expect(container.textContent).toContain('Política cognitiva');
-        expect(container.querySelector('[aria-label="Preset cognitivo"]')).not.toBeNull();
+        expect(container.textContent).toContain(locale === 'pt' ? 'Composição do agente' : 'Composición del agente');
+        expect(container.querySelector('[aria-label="Preset cognitivo"]')).toBeNull();
         expect(container.textContent).toContain(locale === 'pt' ? 'Inspecionar política efetiva' : 'Inspeccionar política efectiva');
         expect(container.textContent).not.toContain('Choose how this Agent thinks');
       });
@@ -431,5 +413,15 @@ it('offers candidate fallback for context selection and does not promise skippin
     }
     expect(container.textContent).toContain('Selection returns only runtime-provided candidates');
     expect(container.textContent).toContain('This operation requires a result');
+  });
+});
+
+it('persists aggregate auxiliary limits independently of engine selection', async () => {
+  await withEditor(policy(), async ({ number, changes }) => {
+    await number('Total auxiliary calls per execution', '6');
+    await number('Maximum parallel auxiliary calls', '2');
+    await number('Maximum aggregate delegation depth', '4');
+    expect(changes.at(-1)?.children).toEqual({ namedPolicy: 'own', dynamicPolicy: 'inherit_snapshot', maxCalls: 6, maxConcurrent: 2, maxDepth: 4 });
+    expect(changes.at(-1)?.routes.loop?.engines).toEqual([model]);
   });
 });

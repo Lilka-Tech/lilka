@@ -19,6 +19,8 @@ import type { CapabilityCatalogResponse } from '@/server/lilka/tools/inbound/dto
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
+import { AdvisorPolicyEditor } from './AdvisorPolicyEditor';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -52,7 +54,7 @@ export type ToolItem = {
 type AgentToolPermission = { kind: ToolCallPermissionKind.TOOL; toolId: string };
 type AgentMcpPermission = { kind: ToolCallPermissionKind.MCP; mcpId: string };
 type AgentSkillPermission = { kind: ToolCallPermissionKind.SKILL; skillId: string };
-type AgentAdvisorPermission = { kind: ToolCallPermissionKind.ADVISOR; advisorAgentId: string };
+type AgentAdvisorPermission = { kind: ToolCallPermissionKind.ADVISOR; advisorAgentId: string; advisorPolicy?: AdvisorPolicy | null };
 type AnyAgentPermission = AgentToolPermission | AgentMcpPermission | AgentSkillPermission | AgentAdvisorPermission;
 
 type McpItemData = {
@@ -90,12 +92,22 @@ function collectPermissionIds(permissions: AnyAgentPermission[], kind: ToolCallP
   );
 }
 
-function buildPermissions(toolIds: Set<string>, mcpIds: Set<string>, skillIds: Set<string>, advisorAgentIds: Set<string>) {
+export function buildPermissions(
+  toolIds: Set<string>,
+  mcpIds: Set<string>,
+  skillIds: Set<string>,
+  advisorAgentIds: Set<string>,
+  advisorPolicies: ReadonlyMap<string, AdvisorPolicy | null> = new Map(),
+) {
   return [
     ...[...toolIds].map((toolId) => ({ kind: ToolCallPermissionKind.TOOL, toolId })),
     ...[...mcpIds].map((mcpId) => ({ kind: ToolCallPermissionKind.MCP, mcpId })),
     ...[...skillIds].map((skillId) => ({ kind: ToolCallPermissionKind.SKILL, skillId })),
-    ...[...advisorAgentIds].map((advisorAgentId) => ({ kind: ToolCallPermissionKind.ADVISOR, advisorAgentId })),
+    ...[...advisorAgentIds].map((advisorAgentId) => ({
+      kind: ToolCallPermissionKind.ADVISOR,
+      advisorAgentId,
+      advisorPolicy: advisorPolicies.get(advisorAgentId) ?? null,
+    })),
   ];
 }
 
@@ -223,6 +235,15 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
   const [selectedMcpIdsDraft, setSelectedMcpIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.MCP));
   const [selectedAdvisorIdsDraft, setSelectedAdvisorIdsDraft] = useState<Set<string>>(() => collectPermissionIds(permissions, ToolCallPermissionKind.ADVISOR));
 
+  const [advisorPolicies, setAdvisorPolicies] = useState(
+    () =>
+      new Map(
+        permissions
+          .filter((permission): permission is AgentAdvisorPermission => permission.kind === ToolCallPermissionKind.ADVISOR)
+          .map((permission) => [permission.advisorAgentId, permission.advisorPolicy ?? null]),
+      ),
+  );
+
   const syncedAgentIdRef = useRef(agent.id);
 
   const skillsQuery = trpc.skillRouter.querySkills.useQuery({
@@ -325,6 +346,13 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     setSelectedToolIdsDraft(selectedToolIdsFromAgent);
     setSelectedMcpIdsDraft(selectedMcpIdsFromAgent);
     setSelectedAdvisorIdsDraft(selectedAdvisorIdsFromAgent);
+    setAdvisorPolicies(
+      new Map(
+        permissions
+          .filter((permission): permission is AgentAdvisorPermission => permission.kind === ToolCallPermissionKind.ADVISOR)
+          .map((permission) => [permission.advisorAgentId, permission.advisorPolicy ?? null]),
+      ),
+    );
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: refetches for the same agent must not overwrite local permission drafts.
@@ -353,7 +381,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       return;
     }
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds) },
+      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds, advisorPolicies) },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -365,7 +393,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     next.add(cloned.id);
     setSelectedSkillIdsDraft(next);
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds) },
+      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, next, selectedAdvisorIds, advisorPolicies) },
       {
         onSuccess: () => {
           void utils.skillRouter.querySkills.invalidate();
@@ -383,7 +411,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       else nextAdvisors.delete(toolId);
       setSelectedAdvisorIdsDraft(nextAdvisors);
       updateAgent.mutate(
-        { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextAdvisors) },
+        { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextAdvisors, advisorPolicies) },
         { onError: resetCapabilityDrafts },
       );
       return;
@@ -393,7 +421,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     else next.delete(toolId);
     setSelectedToolIdsDraft(next);
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds, selectedAdvisorIds) },
+      { id: agent.id, toolCallPermissions: buildPermissions(next, selectedMcpIds, selectedSkillIds, selectedAdvisorIds, advisorPolicies) },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -415,7 +443,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
     setSelectedToolIdsDraft(nextTools);
     setSelectedAdvisorIdsDraft(nextAdvisors);
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(nextTools, selectedMcpIds, selectedSkillIds, nextAdvisors) },
+      { id: agent.id, toolCallPermissions: buildPermissions(nextTools, selectedMcpIds, selectedSkillIds, nextAdvisors, advisorPolicies) },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -433,7 +461,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
       return;
     }
     updateAgent.mutate(
-      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds, selectedAdvisorIds) },
+      { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, next, selectedSkillIds, selectedAdvisorIds, advisorPolicies) },
       { onError: resetCapabilityDrafts },
     );
   };
@@ -467,6 +495,38 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {updateAgent.error?.message ?? uiText('console.check.the.local.service.and.try.again.d142f5')}
         </InlineStatus>
       ) : null}
+
+      <CollapsibleCard defaultExpanded title={uiText('agents.advisor.title')} subtitle={uiText('agents.advisor.help')}>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {selectedAdvisorIds.size === 0 ? <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('agents.advisor.empty')}</p> : null}
+          {[...selectedAdvisorIds].map((id) => (
+            <AdvisorPolicyEditor
+              key={id}
+              name={catalogTools.find((tool) => tool.permissionKind === 'advisor' && tool.id === id)?.name ?? id}
+              policy={advisorPolicies.get(id)}
+              disabled={isSavingCapability}
+              onRemove={() => {
+                const nextIds = new Set(selectedAdvisorIds);
+                nextIds.delete(id);
+                setSelectedAdvisorIdsDraft(nextIds);
+                updateAgent.mutate(
+                  { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextIds, advisorPolicies) },
+                  { onError: resetCapabilityDrafts },
+                );
+              }}
+              onSave={(policy) => {
+                const next = new Map(advisorPolicies);
+                next.set(id, policy);
+                setAdvisorPolicies(next);
+                updateAgent.mutate(
+                  { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, selectedAdvisorIds, next) },
+                  { onError: resetCapabilityDrafts },
+                );
+              }}
+            />
+          ))}
+        </div>
+      </CollapsibleCard>
 
       <CollapsibleCard
         defaultExpanded={false}
@@ -576,7 +636,7 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
             <Toggle
               on={showInvalid}
               onChange={setShowInvalid}
-              label={uiText('console.invalid.89a34a')}
+              label={uiText('console.show.invalid.skills.0b091f')}
               ariaLabel={uiText('console.show.invalid.skills.0b091f')}
             />
             {onOpenSkills ? (

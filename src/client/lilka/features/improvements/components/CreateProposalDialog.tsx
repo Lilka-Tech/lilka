@@ -52,6 +52,7 @@ const TARGET_LABELS: Record<ImprovementTargetType, string> = {
   [ImprovementTargetType.AGENT_PROMPT]: uiText('console.agent.prompt.e26643'),
   [ImprovementTargetType.SKILL]: 'Skill',
   [ImprovementTargetType.AGENCY]: uiText('components.agency.0a20ba'),
+  [ImprovementTargetType.MEMORY]: uiText('processing.memory'),
 };
 
 interface CreateProposalDialogProps {

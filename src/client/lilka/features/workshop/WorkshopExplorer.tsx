@@ -12,6 +12,7 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { describeAgentCopy } from '@/client/lilka/utils/agentPresentation';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
+import { CompositionSeedInstaller } from './CompositionSeedInstaller';
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
@@ -558,6 +559,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       />
 
       <div className={harnessStyles.workshopFooter}>
+        {resourceType === 'agents' || resourceType === 'agencies' ? (
+          <CompositionSeedInstaller projectId={projectId} resourceType={resourceType} onCreated={onSelectResource} />
+        ) : null}
         {resourceType === 'agents' || resourceType === 'agencies' ? (
           <Button
             variant="ghost"

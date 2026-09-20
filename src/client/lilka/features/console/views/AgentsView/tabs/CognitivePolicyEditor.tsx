@@ -20,7 +20,6 @@ import {
   type CognitiveRoute,
   CognitiveRouteSchema,
 } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
 
 export type CognitivePolicyEngineOption = Omit<CognitiveEngineDescriptor, 'capabilities'> & { capabilities: readonly CognitiveCapability[] };
@@ -29,8 +28,6 @@ export interface CognitivePolicyEditorProps {
   policy: CognitivePolicy | null;
   effectivePolicy: CognitivePolicy;
   engines: readonly CognitivePolicyEngineOption[];
-  /** Uses the same preset expansion as the runtime; the editor never invents engines. */
-  onPresetSelection: (preset: ExecutionStrategy) => CognitivePolicy;
   onChange: (policy: CognitivePolicy | null) => void;
   legacyExplanation?: string;
   diagnostics?: readonly { operation?: string; message: string }[];
@@ -57,25 +54,11 @@ const operationLabels: Record<CognitiveOperation, string> = {
   workflow_transition: 'operation.workflow_transition',
 };
 const groups: Array<{ title: string; operations: CognitiveOperation[] }> = [
-  { title: 'thinkingTools', operations: ['loop', 'reasoning', 'generation', 'coding', 'tool_selection', 'tool_arguments'] },
+  { title: 'thinkingTools', operations: ['reasoning', 'generation', 'coding', 'tool_selection', 'tool_arguments'] },
   { title: 'memoryContext', operations: ['memory_selection', 'memory_write', 'knowledge_selection', 'context_selection'] },
   { title: 'subagentsAgencies', operations: ['subagent_selection', 'workflow_transition'] },
 ];
 const escalationOperations = ['reasoning', 'generation', 'coding'] as const;
-const presets: Array<{ value: ExecutionStrategy; label: string; description: string }> = [
-  { value: ExecutionStrategy.SYSTEM_2_ONLY, label: 'System 2 Only', description: 'preset.system_2_only' },
-  {
-    value: ExecutionStrategy.SYSTEM_2_FIRST,
-    label: 'System 2 First',
-    description: 'preset.system_2_first',
-  },
-  { value: ExecutionStrategy.SYSTEM_1_FIRST, label: 'System 1 First', description: 'preset.system_1_first' },
-  {
-    value: ExecutionStrategy.SYSTEM_1_ONLY,
-    label: 'System 1 Only',
-    description: 'preset.system_1_only',
-  },
-];
 const triggerLabels: Record<CognitiveRoute['fallbackOn'][number], string> = {
   error: 'trigger.error',
   timeout: 'trigger.timeout',
@@ -487,17 +470,10 @@ function SelectionFallback({
   );
 }
 
-/** Controlled editor: every change is a complete policy; null keeps legacy interpretation. */
-export function CognitivePolicyEditor({
-  policy,
-  effectivePolicy,
-  engines,
-  onPresetSelection,
-  onChange,
-  legacyExplanation,
-  diagnostics = [],
-}: CognitivePolicyEditorProps) {
+/** Every edit saves one complete composition. Legacy fields are migration input only. */
+export function CognitivePolicyEditor({ policy, effectivePolicy, engines, onChange, legacyExplanation, diagnostics = [] }: CognitivePolicyEditorProps) {
   const current = policy ?? effectivePolicy;
+  const primary = current.routes.loop?.engines[0];
   const boundaryEngines = [
     ...engines,
     ...current.deniedEngines
@@ -519,31 +495,52 @@ export function CognitivePolicyEditor({
     }
   }
   return (
-    <CollapsibleCard defaultExpanded title={copy('title')} subtitle={copy('subtitle')}>
+    <CollapsibleCard defaultExpanded title={uiText('agents.composition.title')} subtitle={uiText('agents.composition.subtitle')}>
       <div style={stack}>
-        <Field label={copy('preset')}>
+        <p style={hint}>{uiText('agents.composition.help')}</p>
+        {current.preset ? <p style={hint}>{uiText('agents.composition.origin', { name: current.preset.replaceAll('_', ' ') })}</p> : null}
+        {!policy ? <p style={hint}>{legacyExplanation ?? uiText('agents.composition.migrated')}</p> : null}
+        <Field label={uiText('agents.composition.primary')}>
           <select
-            aria-label={copy('presetAria')}
-            value={policy ? (policy.preset ?? 'custom') : 'legacy'}
+            aria-label={uiText('agents.composition.primary')}
             style={inputStyle}
+            value={current.routes.loop?.engines[0] ? refKey(current.routes.loop.engines[0]) : ''}
             onChange={(event) => {
-              if (event.target.value === 'legacy') onChange(null);
-              else if (event.target.value === 'custom') custom(current);
-              else onChange(onPresetSelection(event.target.value as ExecutionStrategy));
+              const selected = engines.find((engine) => refKey(engine.ref) === event.target.value);
+              const loop = current.routes.loop ?? {
+                engines: [],
+                fallbackOn: [],
+                onUnsupported: 'error',
+                timeoutMs: 30000,
+                maxRetries: 0,
+                preferSpeculativeFanOut: false,
+              };
+              custom({
+                ...current,
+                controller: selected?.ref.kind === 'decision' ? 'closed' : 'generative',
+                routes: { ...current.routes, loop: { ...loop, engines: selected ? [selected.ref] : [] } },
+              });
             }}
           >
-            <option value="legacy">{copy('legacy')}</option>
-            <option value="custom">{copy('custom')}</option>
-            {presets.map((preset) => (
-              <option key={preset.value} value={preset.value}>
-                {preset.label}
+            <option value="">{copy('none')}</option>
+            {primary && !engines.some((engine) => refKey(engine.ref) === refKey(primary)) ? (
+              <option value={refKey(primary)}>{copy('missingSuffix', { engine: refKey(primary) })}</option>
+            ) : null}
+            {engines.map((engine) => (
+              <option
+                key={refKey(engine.ref)}
+                value={refKey(engine.ref)}
+                disabled={Boolean(engine.unavailableReason) || current.deniedEngines.some((ref) => refKey(ref) === refKey(engine.ref))}
+              >
+                {engine.name}
+                {engine.unavailableReason
+                  ? ` (${engine.unavailableReason === 'provider_requires_external_loop' ? copy('externalProviderUnavailable') : engine.unavailableReason})`
+                  : ''}
               </option>
             ))}
           </select>
         </Field>
-        <p style={hint}>
-          {policy ? ((policy.preset ? copy(`preset.${policy.preset}`) : undefined) ?? copy('customHelp')) : (legacyExplanation ?? copy('legacyHelp'))}
-        </p>
+        <p style={hint}>{uiText('agents.composition.auxiliaries')}</p>
         <p style={hint}>{copy('auxiliaryHelp')}</p>
         {issues.length ? (
           <InlineStatus tone="error" title={copy('attention')}>
@@ -554,11 +551,11 @@ export function CognitivePolicyEditor({
             </ul>
           </InlineStatus>
         ) : null}
-        <div>
-          <Button size="sm" aria-label={policy ? copy('restoreLegacy') : copy('customize')} onClick={() => (policy ? onChange(null) : custom(current))}>
-            {policy ? copy('restoreLegacy') : copy('customize')}
+        {!policy ? (
+          <Button size="sm" aria-label={copy('customize')} onClick={() => custom(current)}>
+            {copy('customize')}
           </Button>
-        </div>
+        ) : null}
         <details>
           <summary style={summaryStyle}>{copy('operations')}</summary>
           <div style={stack}>
@@ -573,6 +570,17 @@ export function CognitivePolicyEditor({
                 <option value="closed">{copy('closed')}</option>
               </select>
             </Field>
+            <RouteEditor
+              operation="loop"
+              policy={current}
+              engines={engines}
+              onChange={(route) => {
+                const routes = { ...current.routes };
+                if (route) routes.loop = route;
+                else delete routes.loop;
+                custom({ ...current, routes });
+              }}
+            />
             {groups.map((group) => (
               <section key={group.title} style={stack}>
                 <strong style={{ fontSize: 12 }}>{copy(group.title)}</strong>
@@ -682,6 +690,17 @@ export function CognitivePolicyEditor({
               />
             ))}
             <p style={hint}>{copy('childrenHelp')}</p>
+            {(['maxCalls', 'maxConcurrent', 'maxDepth'] as const).map((key) => (
+              <NumberField
+                key={key}
+                label={uiText(`agents.composition.${key}`)}
+                value={current.children[key] ?? 3}
+                min={key === 'maxCalls' ? 0 : 1}
+                max={key === 'maxCalls' ? 100 : 16}
+                integer
+                onChange={(value) => value !== undefined && custom({ ...current, children: { ...current.children, [key]: value } })}
+              />
+            ))}
           </div>
         </details>
         <details>
