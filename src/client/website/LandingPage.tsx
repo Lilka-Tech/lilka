@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { getWebsiteConfig } from './config';
 import { landingCopy } from './copy/landing.en';
 import './landing.css';
@@ -20,23 +21,11 @@ function useNearViewport<T extends Element>(ref: { current: T | null }, margin =
   return near;
 }
 
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setReduced(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
-  return reduced;
-}
-
 /** A screencast of the real app. Plays muted while visible; the poster stands in when motion is reduced. */
 function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const near = useNearViewport(video);
-  const reduced = usePrefersReducedMotion();
+  const reduced = useReducedMotion();
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {

@@ -140,10 +140,10 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] `LandingPage` usa o hook central; comportamento do `Tour` (poster em reduced-motion) inalterado.
-- [ ] Sem duplicação da função local.
-- [ ] Gate: `bun test test/unit/client/website/reduced-motion-consolidation.dom.test.tsx`
-- [ ] Test count: ≥1 (Tour mostra poster quando reduced-motion on).
+- [x] `LandingPage` usa o hook central; comportamento do `Tour` (poster em reduced-motion) inalterado.
+- [x] Sem duplicação da função local.
+- [x] Gate: `bun test test/unit/client/website/reduced-motion-consolidation.dom.test.tsx`
+- [x] Test count: ≥1 (Tour mostra poster quando reduced-motion on).
 
 **Tests**: unit (DOM)
 **Gate**: quick
