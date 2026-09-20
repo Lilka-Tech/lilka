@@ -455,6 +455,17 @@ h3 {
 	border-color: var(--lk-accent-soft);
 	box-shadow: 0 8px 24px rgba(24, 24, 27, 0.06);
 }
+.legal-shell:not(.is-reduced) .legal-related-card {
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.legal-shell:not(.is-reduced) .legal-related-card:hover {
+	transform: translateY(-2px);
+}
+.legal-shell.is-reduced .legal-related-card,
+.legal-shell.is-reduced .text-link,
+.legal-shell.is-reduced .button {
+	transition: none;
+}
 .legal-related-card strong {
 	font-size: 15px;
 	color: var(--lk-text);

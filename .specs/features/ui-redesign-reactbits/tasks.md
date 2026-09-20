@@ -532,9 +532,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Micro-interações em CTA/nav; rotas e conteúdo preservados; reduced-motion off.
-- [ ] Gate: `bun test test/unit/client/website/website-microinteractions.dom.test.tsx`
-- [ ] Test count: ≥2.
+- [x] Micro-interações em CTA/nav; rotas e conteúdo preservados; reduced-motion off.
+- [x] Gate: `bun test test/unit/client/website/website-microinteractions.dom.test.tsx`
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: quick

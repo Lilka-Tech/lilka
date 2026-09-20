@@ -1,5 +1,6 @@
 import officialWordmark from '@brand/logo-wordmark.jpeg';
 import { ArrowRight } from 'lucide-react';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { type LegalKind, legalDocuments, legalRelatedLinks, legalVersion } from './legal-content';
 
 export function LegalHeader() {
@@ -41,9 +42,10 @@ export function LegalFooter() {
 export function LegalPage({ kind }: { kind: LegalKind }) {
   const document = legalDocuments[kind];
   const related = legalRelatedLinks(kind);
+  const reduced = useReducedMotion();
 
   return (
-    <div className="legal-shell">
+    <div className={`legal-shell${reduced ? ' is-reduced' : ''}`}>
       <LegalHeader />
       <main className="legal-main">
         <div className="legal-hero">

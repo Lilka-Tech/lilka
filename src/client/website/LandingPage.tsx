@@ -185,13 +185,13 @@ export function LandingPage() {
   const reduced = useReducedMotion();
   const download = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? downloads.lilkaWindowsDownloadUrl : downloads.lilkaDownloadUrl;
   const cta = (
-    <a className="landing-button" href={download}>
+    <a className="landing-button landing-cta-interactive" href={download}>
       {copy.download.button}
     </a>
   );
 
   return (
-    <div className="site-shell landing">
+    <div className={`site-shell landing${reduced ? ' is-reduced' : ''}`}>
       <LandingBackground reduced={reduced} />
       <header className="landing-header">
         <nav className="measure landing-nav" aria-label="Main navigation">

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { agreement, agreementSha256 } from './contribution-agreement';
 import { LegalFooter, LegalHeader } from './LegalPage';
 import './contribution.css';
@@ -9,10 +10,11 @@ export function ContributePage() {
   const [reviewed, setReviewed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState(false);
+  const reduced = useReducedMotion();
   const valid = reviewed && name.trim().length >= 2 && name.trim().length <= 120 && !/[\r\n]/.test(name) && /^[1-9]\d{0,8}$/.test(number);
   const declaration = `I agree to the Lilka Contributor Agreement v${agreement.version} (SHA-256: ${agreementSha256}).\nName: ${name.trim()}`;
   return (
-    <div className="legal-shell">
+    <div className={`legal-shell${reduced ? ' is-reduced' : ''}`}>
       <LegalHeader />
       <main className="legal-main contribution-main">
         <div className="legal-hero">
