@@ -76,6 +76,7 @@
       "!src/client/lilka/trpc",
       "!src/client/website/contribution-agreement.ts",
       "!.agents",
+      "!.lilka",
       "!test-results",
       "!graphify-out",
       "!src/infrastructure/native/**/target",

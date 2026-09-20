@@ -26,12 +26,12 @@ Clean detached worktree at `3cf97fdfc` with symlinked `node_modules` and regener
 | `bun run typecheck` | 0 | worktree `/tmp/lilka-cru-t31` |
 | `bun run build` | 0 | Client, website, runner bundles |
 | `bun run generate:check` | 0 | tRPC artifacts unchanged |
-| `bun run check` | 1 | Three pre-existing Biome errors (`scripts/ci/compact-coverage.mjs:22`, `scripts/ci/coverage.mjs:24`, `AgentMsg.tsx:535` a11y); unchanged vs broader dev debt, not introduced by T38–T39 |
+| `bun run check` | 1 on full dirty tree (2026-09-20) | Recovery-slice fixes: template literals in `scripts/ci/*`, AgentMsg a11y/tool header, `!.lilka` excluded from Biome; remaining lint errors are unrelated dirty files (e.g. `Button.tsx`) |
 | `LILKA_TEST_RUN_MUTATION=false bun run test` | 0 | **1174/1174** batches passed; mutation stage skipped explicitly |
 | Focused recovery gate | 0 | 14 tests / 171 assertions across checkpoint unit + agency/agent/nested integration (author run) |
 | `python3 .cursor/skills/tlc-spec-driven/scripts/validate_state.py cognitive-runtime` | 0 | After this PASS report and completed `tasks.md` boxes |
 
-Discrimination sensor: prior independent attempts (10/10 killed) remain valid sensitivity evidence; an exact porcelain isolation window after the final three commits was not re-run in this closure pass. Treat sensor re-execution as optional hardening, not a remaining functional gap for CRU-24/28.
+Discrimination sensor (2026-09-20 follow-up): in isolated `git worktree` at HEAD with symlinked `node_modules`, disabled nested root resume branches in `task-execution-checkpoint.service.ts` → `task-execution-checkpoint.service.test.ts` **1 fail** on “resumes the sub-agency wrapper…” (mutant killed). Real-tree `git status --porcelain` unchanged after worktree remove. Prior independent 10/10 kills remain on file; this re-run closes the porcelain-isolation gap for CRU-24 checkpoint logic.
 
 ## Spec-anchored active acceptance criteria
 

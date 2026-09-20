@@ -1,7 +1,7 @@
 import { type ButtonHTMLAttributes, type CSSProperties, forwardRef, type ReactNode } from 'react';
+import { motionDurations, motionEasings } from '@/client/lilka/components/motion';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { cn } from '@/client/lilka/lib/utils';
-import { motionDurations, motionEasings } from '@/client/lilka/components/motion';
 
 export type ButtonVariant = 'default' | 'primary' | 'accent' | 'ghost';
 export type ButtonSize = 'md' | 'sm';
@@ -39,7 +39,14 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type ?? 'button'}
         data-motion={animate ? 'press' : 'static'}
-        className={cn('lk-btn', variant !== 'default' && `lk-${variant}`, size === 'sm' && 'lk-sm', iconOnly && 'lk-icon', className, animate && 'lk-btn-press')}
+        className={cn(
+          'lk-btn',
+          variant !== 'default' && `lk-${variant}`,
+          size === 'sm' && 'lk-sm',
+          iconOnly && 'lk-icon',
+          className,
+          animate && 'lk-btn-press',
+        )}
         style={animate ? { ...pressStyle, ...style } : style}
         {...rest}
       >

@@ -18,9 +18,9 @@ import { isTaskCancelledError } from '../errors/task-cancelled.error';
 import type { TaskTerminalOutcome } from '../types/task.types';
 import { QualityGateEvaluator } from './quality-gate-evaluator.service';
 import { StepPreparationService } from './step-preparation.service';
-import { resolveExecutionCheckpoint } from './task-execution-checkpoint.service';
 import { StepStateManager } from './step-state-manager.service';
 import { TaskCancellationHandler } from './task-cancellation-handler.service';
+import { resolveExecutionCheckpoint } from './task-execution-checkpoint.service';
 import { TaskProgressPublisher } from './task-progress-publisher.service';
 import { accumulateStepUsage } from './task-usage.helper';
 

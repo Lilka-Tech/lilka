@@ -19,7 +19,7 @@ const output = [...combined]
 // Replace only after all source reports have been read and the merged report written.
 const temporary = `${directory}.merged-${process.pid}`;
 mkdirSync(temporary, { recursive: true });
-writeFileSync(`${temporary}/lcov.info`, output + '\n');
+writeFileSync(`${temporary}/lcov.info`, `${output}\n`);
 rmSync(directory, { recursive: true });
 renameSync(temporary, directory);
 console.log(`Coverage compacted: ${combined.size} sources, ${Buffer.byteLength(output)} bytes; line union and conservative function totals preserved.`);

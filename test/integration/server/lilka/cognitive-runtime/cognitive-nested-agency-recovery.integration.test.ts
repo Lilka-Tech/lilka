@@ -130,7 +130,9 @@ async function createNestedAgencyTask() {
 
   const subAgency = await harness.app.get(CreateAgencyUseCase).execute({ name: 'Nested recovery sub-agency', description: 'Inner continuation' });
   const innerWorkerStep = await harness.app.get(CreateStepUseCase).execute({ agencyId: subAgency.id, name: 'Inner worker', order: 0, agentId: innerWorker.id });
-  const innerReviewStep = await harness.app.get(CreateStepUseCase).execute({ agencyId: subAgency.id, name: 'Inner review', order: 1, agentId: innerReviewer.id });
+  const innerReviewStep = await harness.app
+    .get(CreateStepUseCase)
+    .execute({ agencyId: subAgency.id, name: 'Inner review', order: 1, agentId: innerReviewer.id });
   const subTerminal = await harness.db.getRepository(StepEntity).findOneByOrFail({ agencyId: subAgency.id, stepKind: 'final' as never });
   await harness.app.get(UpdateStepUseCase).execute({ id: innerWorkerStep.id, allowedNextStepIds: [innerReviewStep.id] });
   await harness.app.get(UpdateStepUseCase).execute({ id: innerReviewStep.id, allowedNextStepIds: [subTerminal.id] });

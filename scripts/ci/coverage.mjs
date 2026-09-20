@@ -18,10 +18,13 @@ for (const [module, root] of Object.entries(roots)) {
   const functionsFound = entries.reduce((n, e) => n + e.functionsFound, 0);
   const functionsHit = entries.reduce((n, e) => n + e.functionsHit, 0);
   if (!lines.length || !functionsFound) throw new Error(`No measured coverage for ${module}`);
-  metrics[module] = { lines: lines.filter(Boolean).length / lines.length, functions: functionsHit / functionsFound };
+  metrics[module] = {
+    lines: lines.filter(Boolean).length / lines.length,
+    functions: functionsHit / functionsFound,
+  };
 }
 mkdirSync('reports/coverage', { recursive: true });
-writeFileSync('reports/coverage/current.json', JSON.stringify(metrics, null, 2) + '\n');
+writeFileSync('reports/coverage/current.json', `${JSON.stringify(metrics, null, 2)}\n`);
 console.log(JSON.stringify(metrics, null, 2));
 const platform = process.argv.find((arg) => arg.startsWith('--baseline-platform='))?.split('=')[1] ?? process.platform;
 if (!['linux', 'darwin', 'win32'].includes(platform)) throw new Error('Invalid coverage platform');

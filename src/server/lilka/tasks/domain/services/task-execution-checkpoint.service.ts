@@ -37,8 +37,7 @@ export function resolveExecutionCheckpoint(
     const directIndex = steps.findIndex((step) => step.id === lastRunning.stepId);
     const runningRoot = [...running].reverse().find((record) => steps.some((step) => step.id === record.stepId));
     const runningRootIndex = runningRoot ? steps.findIndex((step) => step.id === runningRoot.stepId) : -1;
-    const nestedRootIndex =
-      directIndex < 0 ? findRootStepIndexContainingStepId(steps, lastRunning.stepId) : -1;
+    const nestedRootIndex = directIndex < 0 ? findRootStepIndexContainingStepId(steps, lastRunning.stepId) : -1;
     const rootIds = new Set(steps.map((step) => step.id));
     const hasInnerVisits = records.some((record) => !rootIds.has(record.stepId));
     const subAgencyWrapperIndex =
