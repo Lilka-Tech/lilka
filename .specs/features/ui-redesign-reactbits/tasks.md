@@ -382,9 +382,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Estrutura/rotas idênticas; envio e estados preservados; reduced-motion off.
-- [ ] Gate: `bun test test/unit/client/lilka/features/chat/chat-motion.dom.test.tsx`
-- [ ] Test count: ≥2 (envio dispara, reduced-motion).
+- [x] Estrutura/rotas idênticas; envio e estados preservados; reduced-motion off.
+- [x] Gate: `bun test test/unit/client/lilka/features/chat/chat-motion.dom.test.tsx`
+- [x] Test count: ≥2 (envio dispara, reduced-motion).
 
 **Tests**: unit (DOM)
 **Gate**: quick

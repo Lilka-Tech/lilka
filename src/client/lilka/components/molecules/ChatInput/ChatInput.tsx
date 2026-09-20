@@ -2,6 +2,7 @@ import type { Attachment } from '@client/lilka/hooks/useAttachments';
 import type React from 'react';
 import { useCallback, useEffect, useId, useRef } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 import { cn } from '@/client/lilka/lib/utils';
 
@@ -38,6 +39,8 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputId = useId();
   const textOnlyNoticeId = `${inputId}-text-only`;
+  const reduced = useReducedMotion();
+  const animate = !reduced;
 
   const resizeTextarea = useCallback((textarea: HTMLTextAreaElement) => {
     textarea.style.height = '0';
@@ -152,11 +155,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         <div className="flex flex-shrink-0 items-center">
           <button
             type="button"
+            data-motion={animate ? 'press' : 'static'}
             className={cn(
               'flex h-11 w-11 items-center justify-center rounded-md border border-border bg-transparent text-accent transition duration-fast ease-out',
               'hover:enabled:border-accent hover:enabled:accent-glow hover:enabled:bg-surface',
               'disabled:cursor-not-allowed disabled:opacity-30 disabled:text-fg-subtle',
               'cursor-pointer',
+              animate && 'lk-btn-press',
             )}
             onClick={onSend}
             disabled={!canSend}
