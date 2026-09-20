@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface EntityListItemProps {
@@ -83,6 +84,7 @@ function normalizeEntityText(value: string | undefined, fallback: string): strin
  * for conversation history (which renders via `ConvItem`).
  */
 export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabel, meta, active = false, onClick }: EntityListItemProps) {
+  const reduced = useReducedMotion();
   const safeName = normalizeEntityText(name, uiText('components.unnamed.item.74e927'));
   const safeTypeLabel = typeLabel ? normalizeEntityText(typeLabel, '') : '';
   const safeMeta = meta ? normalizeEntityText(meta, '') : '';
@@ -97,6 +99,7 @@ export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabe
       title={`${safeName}${safeMeta ? ` · ${safeMeta}` : ''}`}
       style={{
         ...rowStyle,
+        transition: reduced ? 'none' : rowStyle.transition,
         background: active ? 'var(--lk-accent-soft)' : 'transparent',
         border: `1px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
         color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',

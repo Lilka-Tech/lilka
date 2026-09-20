@@ -338,9 +338,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Props/aria preservados; motion desativado em reduced-motion.
-- [ ] Gate: `bun test test/unit/client/lilka/components/molecules/entity-status.dom.test.tsx`
-- [ ] Test count: ≥2.
+- [x] Props/aria preservados; motion desativado em reduced-motion.
+- [x] Gate: `bun test test/unit/client/lilka/components/molecules/entity-status.dom.test.tsx`
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: quick
