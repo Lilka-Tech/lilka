@@ -489,10 +489,10 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Background animado presente; reduced-motion mostra estático.
-- [ ] Copy/rotas/SEO (`applyPageSeo`) inalterados; headings/landmarks/alt preservados.
-- [ ] Gate: `bun test test/unit/client/website/landing-motion.dom.test.tsx`
-- [ ] Test count: ≥2 (motion presente, reduced-motion estático).
+- [x] Background animado presente; reduced-motion mostra estático.
+- [x] Copy/rotas/SEO (`applyPageSeo`) inalterados; headings/landmarks/alt preservados.
+- [x] Gate: `bun test test/unit/client/website/landing-motion.dom.test.tsx`
+- [x] Test count: ≥2 (motion presente, reduced-motion estático).
 
 **Tests**: unit (DOM)
 **Gate**: quick

@@ -23,6 +23,69 @@
   font-size: 17px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  position: relative;
+  isolation: isolate;
+}
+
+/* Animated backdrop ----------------------------------------------- */
+.landing-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.landing-backdrop-orb {
+  position: absolute;
+  width: 46vw;
+  height: 46vw;
+  max-width: 720px;
+  max-height: 720px;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.5;
+}
+.landing-backdrop-orb-a {
+  top: -12vw;
+  left: -8vw;
+  background: radial-gradient(circle at 30% 30%, var(--accent-ink), transparent 70%);
+}
+.landing-backdrop-orb-b {
+  bottom: -14vw;
+  right: -10vw;
+  background: radial-gradient(circle at 70% 70%, var(--accent), transparent 70%);
+  opacity: 0.35;
+}
+.landing-backdrop-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px);
+  background-size: 64px 64px;
+  opacity: 0.12;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+.landing-backdrop.is-animated .landing-backdrop-orb-a {
+  animation: landing-orb-drift-a 22s ease-in-out infinite alternate;
+}
+.landing-backdrop.is-animated .landing-backdrop-orb-b {
+  animation: landing-orb-drift-b 26s ease-in-out infinite alternate;
+}
+@keyframes landing-orb-drift-a {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(6vw, 4vw, 0) scale(1.12);
+  }
+}
+@keyframes landing-orb-drift-b {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-5vw, -3vw, 0) scale(1.08);
+  }
 }
 html:has(.landing) {
   background: var(--lk-bg);

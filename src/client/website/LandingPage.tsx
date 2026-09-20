@@ -8,6 +8,21 @@ import { type TourScene, tourAsset, tourFrame } from './landing-media';
 const docs = 'https://github.com/Lilka-Tech/lilka#readme';
 const copy = landingCopy;
 
+/**
+ * Decorative animated backdrop for the landing. Pure CSS gradients drift behind the content
+ * (no 3D/canvas dependency, safe for every browser). Marked aria-hidden so it never enters the
+ * accessibility tree. When motion is reduced the drift is dropped and a single static wash remains.
+ */
+function LandingBackground({ reduced }: { reduced: boolean }) {
+  return (
+    <div className={`landing-backdrop${reduced ? '' : ' is-animated'}`} aria-hidden="true">
+      <span className="landing-backdrop-orb landing-backdrop-orb-a" />
+      <span className="landing-backdrop-orb landing-backdrop-orb-b" />
+      <span className="landing-backdrop-grid" />
+    </div>
+  );
+}
+
 /** True while the element is near the viewport; used to play tours only when they can be seen. */
 function useNearViewport<T extends Element>(ref: { current: T | null }, margin = '160px') {
   const [near, setNear] = useState(false);
@@ -152,6 +167,7 @@ function CloudDiagram() {
 
 export function LandingPage() {
   const downloads = getWebsiteConfig();
+  const reduced = useReducedMotion();
   const download = typeof navigator !== 'undefined' && /Win/i.test(navigator.platform) ? downloads.lilkaWindowsDownloadUrl : downloads.lilkaDownloadUrl;
   const cta = (
     <a className="landing-button" href={download}>
@@ -161,6 +177,7 @@ export function LandingPage() {
 
   return (
     <div className="site-shell landing">
+      <LandingBackground reduced={reduced} />
       <header className="landing-header">
         <nav className="measure landing-nav" aria-label="Main navigation">
           <a className="landing-brand" href="#top" aria-label="Lilka home">
