@@ -183,11 +183,11 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Com reduced-motion off, aplica animação (via CSS; `motion` só se necessário, versão fixada — RBUI-06).
-- [ ] Com reduced-motion on, renderiza estático sem animação, conteúdo intacto.
-- [ ] Preserva children/props e não rouba foco nem causa layout shift.
-- [ ] Gate: `bun test test/unit/client/lilka/components/motion/reveal.dom.test.tsx`
-- [ ] Test count: ≥3 (anima off, estático on, children preservados).
+- [x] Com reduced-motion off, aplica animação (via CSS; `motion` só se necessário, versão fixada — RBUI-06).
+- [x] Com reduced-motion on, renderiza estático sem animação, conteúdo intacto.
+- [x] Preserva children/props e não rouba foco nem causa layout shift.
+- [x] Gate: `bun test test/unit/client/lilka/components/motion/reveal.dom.test.tsx`
+- [x] Test count: ≥3 (anima off, estático on, children preservados).
 
 **Tests**: unit (DOM)
 **Gate**: quick
