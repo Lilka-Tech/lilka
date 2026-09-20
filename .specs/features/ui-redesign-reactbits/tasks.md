@@ -403,9 +403,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Estrutura/rotas idênticas; interação principal preservada; reduced-motion off.
-- [ ] Gate: `bun test test/unit/client/lilka/features/workshop/workshop-motion.dom.test.tsx`
-- [ ] Test count: ≥2.
+- [x] Estrutura/rotas idênticas; interação principal preservada; reduced-motion off.
+- [x] Gate: `bun test test/unit/client/lilka/features/workshop/workshop-motion.dom.test.tsx`
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: quick

@@ -3,6 +3,7 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Stagger } from '@/client/lilka/components/motion';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   type AgentSidebarGroupId,
@@ -174,19 +175,22 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
                   <Chip style={{ height: 16, fontSize: 9.5, padding: '0 5px' }}>{group.agents.length}</Chip>
                 </button>
               ) : null}
-              {!isCollapsed &&
-                group.agents.map((agent) => (
-                  <EntityListItem
-                    key={agent.id}
-                    fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
-                    showAvatar
-                    name={getAgentListLabel(agent)}
-                    typeLabel={getAgentSidebarTypeLabel(agent)}
-                    meta={getAgentSidebarMeta(agent, group.duplicateNames)}
-                    active={agent.id === activeAgentId}
-                    onClick={() => onSelectAgent(agent.id)}
-                  />
-                ))}
+              {!isCollapsed && (
+                <Stagger>
+                  {group.agents.map((agent) => (
+                    <EntityListItem
+                      key={agent.id}
+                      fallbackIcon={group.id === 'acp' ? 'Terminal' : group.id === 'system' ? 'Settings' : 'Agents'}
+                      showAvatar
+                      name={getAgentListLabel(agent)}
+                      typeLabel={getAgentSidebarTypeLabel(agent)}
+                      meta={getAgentSidebarMeta(agent, group.duplicateNames)}
+                      active={agent.id === activeAgentId}
+                      onClick={() => onSelectAgent(agent.id)}
+                    />
+                  ))}
+                </Stagger>
+              )}
             </div>
           );
         })}
