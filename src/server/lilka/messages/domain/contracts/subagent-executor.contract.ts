@@ -15,6 +15,8 @@ export type SubagentExecutionContext = {
   /** Runtime identity and boundaries propagated through nested delegation. */
   childId?: string;
   currentDepth?: number;
+  /** Absolute recursion boundary inherited from every ancestor; children may only narrow it. */
+  maxDepth?: number;
   parentAgentId?: string;
   policySource?: 'own' | 'inherit_snapshot';
   ancestorDeniedEngines?: CognitiveEngineRef[];

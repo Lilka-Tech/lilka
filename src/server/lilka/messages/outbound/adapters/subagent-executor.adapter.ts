@@ -20,6 +20,7 @@ import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-se
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
+import { resolveChildExecutionLimits } from '@/server/shared/types/cognitive-policy';
 import type {
   AttachedSkillMetadata,
   DomainLanguageModelUsage,
@@ -162,7 +163,13 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       params = {
         ...params,
         parentAgent: snapshotChildAgent(parent, denied),
-        executionContext: { ...params.executionContext, parentAgentId: parent.id, policySource: 'inherit_snapshot', ancestorDeniedEngines: denied },
+        executionContext: {
+          ...params.executionContext,
+          parentAgentId: parent.id,
+          policySource: 'inherit_snapshot',
+          ancestorDeniedEngines: denied,
+          maxDepth: Math.min(resolveChildExecutionLimits(parent.cognitivePolicy).maxDepth, params.executionContext?.maxDepth ?? Number.POSITIVE_INFINITY),
+        },
       };
       assertChildGenerationBoundary(parent, params.parentAgent);
     } else {
@@ -173,7 +180,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     const subagentId = randomUUID();
     if (parentAgent.cognitivePolicy) params.executionContext = { ...params.executionContext, childId: subagentId };
 
-    if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
+    if (depth >= (params.executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH)) {
       this.logger.warn(`Max depth reached: ${depth} for subagent ${subagentId}`);
       yield { type: 'subagent-error', subagentId, depth, error: 'Maximum subagent depth reached' };
       return { text: 'Error: Maximum subagent depth reached' };
@@ -328,7 +335,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
         executionContext,
       ),
       currentDepth: depth,
-      maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
+      maxDepth: executionContext?.maxDepth ?? resolveChildExecutionLimits(parentAgent.cognitivePolicy).maxDepth,
       // Copilot streams reject declaration-only (intercepted) tools; do not expose them there.
       subagentToolNames: model.provider?.name === 'github-copilot-account' ? [] : [...SUBAGENT_TOOL_NAMES],
       subagentRole: role,
@@ -473,7 +480,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
             abortSignal: this.buildAbortSignal(userSettings.defaultTimeout, abortSignal),
             childExecution: {
               depth,
-              maxDepth: SubagentExecutorAdapter.MAX_DEPTH,
+              maxDepth: executionContext?.maxDepth ?? resolveChildExecutionLimits(parentAgent.cognitivePolicy).maxDepth,
               maxToolSteps: SubagentExecutorAdapter.MAX_TOOL_STEPS,
               role,
               parentAgentId: executionContext?.parentAgentId ?? parentAgent.id,
@@ -879,7 +886,7 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       executionContext?: SubagentExecutionContext;
     },
   ): Promise<void> {
-    if (depth >= SubagentExecutorAdapter.MAX_DEPTH) {
+    if (depth >= (params.executionContext?.maxDepth ?? SubagentExecutorAdapter.MAX_DEPTH)) {
       channel.push({ type: 'subagent-error', subagentId: params.subagentId, depth, error: 'Maximum subagent depth reached' });
       return;
     }

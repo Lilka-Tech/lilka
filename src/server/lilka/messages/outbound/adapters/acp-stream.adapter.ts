@@ -18,7 +18,7 @@ import {
 import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
 import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
 import { externalLoopIncompatibleOperations } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-engine-capabilities';
-import { resolveExecutionStrategy, shouldUseSystem1 } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { hasDecisionCapabilities, isDecisionLed, isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
 import { type CognitiveEngineRef, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
@@ -39,7 +39,6 @@ import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/servic
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import type { CustomToolResolution, ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -165,6 +164,7 @@ function resolveGitMetadataPaths(workspaceRoot: string): string[] {
 }
 
 export type OpenAcpConnectionParams = {
+  nativePermissionPolicy?: 'deny';
   taskId?: string;
   agent: AgentEntity;
   workspaceCwd?: string;
@@ -182,6 +182,7 @@ export type OpenAcpConnectionParams = {
 };
 
 type AcpStreamParams = {
+  nativePermissionPolicy?: 'deny';
   agent: AgentEntity;
   history: MessageEntity[];
   userPrompt: string;
@@ -335,8 +336,7 @@ export class AcpStreamAdapter {
   }
 
   private async *generateAttempt(params: AcpStreamParams, onPromptSent?: () => void): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    if (!params.agent.cognitivePolicy && params.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY)
-      throw new System1OnlyUnsupportedError('acp_transport');
+    if (isDecisionOnly(params.agent)) throw new System1OnlyUnsupportedError('acp_transport');
     assertSystem2Allowed('acp_transport');
     const {
       agent,
@@ -413,8 +413,10 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
+        nativePermissionPolicy: params.nativePermissionPolicy,
       }));
     connection.requestContext.useRtk = useRtk;
+    if (params.nativePermissionPolicy === 'deny') connection.requestContext.nativePermissionPolicy = 'deny';
     const bindExecutionContext = () => connection.workspaceBridge?.setExecutionContext({ taskId: params.taskId, conversationId: params.conversationId });
     bindExecutionContext();
 
@@ -485,6 +487,7 @@ export class AcpStreamAdapter {
         acpArgs: params.acpArgs,
         acpEnv: params.acpEnv,
         generationRunId: params.generationRunId,
+        nativePermissionPolicy: params.nativePermissionPolicy,
       });
       if (existingConnection) {
         Object.assign(existingConnection, replacement);
@@ -607,13 +610,11 @@ export class AcpStreamAdapter {
             messages: contextMessages.map(({ role, content, reasoning }) => ({ role, content, ...(reasoning ? { reasoning } : {}) })),
           },
           requestMetadata: {
-            executionStrategy: {
-              requested: resolveExecutionStrategy(params.agent),
-              effective:
-                resolveExecutionStrategy(params.agent) === ExecutionStrategy.SYSTEM_1_FIRST
-                  ? ExecutionStrategy.SYSTEM_2_FIRST
-                  : resolveExecutionStrategy(params.agent),
-              ...(resolveExecutionStrategy(params.agent) === ExecutionStrategy.SYSTEM_1_FIRST ? { fallbackReason: 'transport_owns_loop' } : {}),
+            composition: {
+              requestedController: isDecisionLed(params.agent) ? 'closed' : 'generative',
+              effectiveController: 'generative',
+              primaryEngines: params.agent.cognitivePolicy?.routes.loop?.engines ?? [],
+              ...(isDecisionLed(params.agent) ? { fallbackReason: 'transport_owns_loop' } : {}),
             },
             model: {
               provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
@@ -985,8 +986,8 @@ export class AcpStreamAdapter {
     const terminals = new Map<string, AcpTerminalHandle>();
     const toolStrategy = curationAllowed ? 'mcp' : resolveAcpToolStrategy(agent);
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], {
-      disableNativeTerminal: useRtk || toolStrategy === 'mcp',
-      disableNativeFs: toolStrategy === 'mcp',
+      disableNativeTerminal: params.nativePermissionPolicy === 'deny' || useRtk || toolStrategy === 'mcp',
+      disableNativeFs: params.nativePermissionPolicy === 'deny' || toolStrategy === 'mcp',
     });
     const toolInputTracker = new AcpToolInputTracker();
     const pendingToolInputChunks: MessageStreamChunk[] = [];
@@ -995,6 +996,7 @@ export class AcpStreamAdapter {
     };
     const requestContext: AcpIncomingRequestContext = {
       clientCapabilities,
+      nativePermissionPolicy: params.nativePermissionPolicy,
       workspaceCwd,
       projectId: params.projectId,
       conversationId: params.conversationId,
@@ -1716,7 +1718,7 @@ export class AcpStreamAdapter {
     toolPermissionCount: number;
     abortSignal?: AbortSignal;
   }): Promise<TurnPrepareResult | null> | null {
-    if (input.agent.cognitivePolicy || !shouldUseSystem1(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
+    if (input.agent.cognitivePolicy || !hasDecisionCapabilities(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
       return null;
     }
 
@@ -1810,6 +1812,10 @@ export class AcpStreamAdapter {
   ): {
     outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string };
   } {
+    if (context?.nativePermissionPolicy === 'deny') {
+      this.logger.info('ACP native tool permission denied by the configured auxiliary boundary');
+      return { outcome: { outcome: 'cancelled' } };
+    }
     if (context) this.emitAcpLifecycleHook(context, 'PermissionRequest', 'session/request_permission', params);
     const options = Array.isArray(params?.options) ? (params.options as Array<{ optionId: string; name: string; kind: string }>) : [];
     const chosen = options.find((option) => option.kind === 'allow_once') ?? options.find((option) => option.kind === 'allow_always');

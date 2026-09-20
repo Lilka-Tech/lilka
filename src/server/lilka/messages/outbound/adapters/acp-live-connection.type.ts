@@ -36,6 +36,7 @@ export type AcpTerminalHandle = {
 };
 
 export type AcpIncomingRequestContext = {
+  nativePermissionPolicy?: 'deny';
   clientCapabilities: AcpClientCapabilities;
   workspaceCwd?: string;
   sessionId?: string;

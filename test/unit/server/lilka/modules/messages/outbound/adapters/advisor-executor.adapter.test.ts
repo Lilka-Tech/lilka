@@ -204,8 +204,9 @@ describe('AdvisorExecutorAdapter happy path', () => {
     });
     expect(seenOptions.projectId).toBe('active-project');
     expect(seenOptions.conversationId).toBe('active-conversation');
-    // Advisor is a leaf: it cannot spawn subagents or consult further advisors.
+    // Empty grants remain a leaf; explicit narrowed links may opt into bounded nesting.
     expect(seenOptions.subagentToolNames).toEqual([]);
-    expect(seenOptions.maxDepth).toBeUndefined();
+    expect(seenOptions.advisorBindings).toEqual({});
+    expect(seenOptions.maxDepth).toBe(3);
   });
 });

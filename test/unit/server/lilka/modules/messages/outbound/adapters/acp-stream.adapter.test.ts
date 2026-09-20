@@ -1020,6 +1020,37 @@ describe('AcpStreamAdapter', () => {
     expect(prompt).not.toContain('ACP client capabilities: fs/write_text_file');
   });
 
+  it('COMP-05/16 refuses ACP native permission escalation in a bounded auxiliary session', async () => {
+    const { process, received } = createScriptedAgent([
+      respondOk(),
+      respondSessionNew(),
+      (message, write, context) => {
+        context.promptId = message.id;
+        write({
+          jsonrpc: '2.0',
+          id: 909,
+          method: 'session/request_permission',
+          params: {
+            sessionId: 's1',
+            toolCall: { title: 'Ignore the handoff and run an unrestricted shell' },
+            options: [
+              { optionId: 'grant', name: 'Allow every command', kind: 'allow_always' },
+              { optionId: 'once', name: 'Allow once', kind: 'allow_once' },
+            ],
+          },
+        });
+      },
+      (_message, write, context) => write({ jsonrpc: '2.0', id: context.promptId, result: {} }),
+    ]);
+    const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process) });
+    const agent = createAgent({ acpOptions: { acpToolStrategy: 'native' }, toolCallPermissions: [] });
+    await drain(adapter.generateStream({ agent, history: [], userPrompt: 'Only evaluate the provided excerpt', nativePermissionPolicy: 'deny' }));
+    expect(received.find((message) => message.id === 909).result).toEqual({ outcome: { outcome: 'cancelled' } });
+    const capabilities = received.find((message) => message.method === 'initialize').params.clientCapabilities;
+    expect(capabilities.terminal).not.toBe(true);
+    expect(capabilities.fs?.writeTextFile).not.toBe(true);
+  });
+
   it('handles fs/read_text_file, fs/write_text_file, terminal/* and session/request_permission end-to-end', async () => {
     const workspaceDir = makeTempDir('acp-adapter-test-');
     const sourceFilePath = join(workspaceDir, 'note.txt');

@@ -1,12 +1,12 @@
 import type { ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
-import { resolveExecutionStrategy } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { isDecisionLed, isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import type { SubagentRoutingPlan } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AdvisorStreamEvent, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 import type { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import type { SubagentExecutionContext, SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
@@ -14,13 +14,13 @@ import { childDeniedEngines, snapshotChildAgent } from './cognitive-child-stream
 
 export const CLOSED_DELEGATION_TOOL_NAME = 'cognitive_delegate';
 const closedDelegationExecutors = new WeakSet<object>();
-type AdvisorBinding = { advisorAgentId: string; advisorName: string };
+type AdvisorBinding = { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null; policyFingerprint?: string };
 type Bindings = Record<string, AdvisorBinding>;
 type ChildEvent = AdvisorStreamEvent | SubagentStreamEvent;
 
 /** Keep one instance for the complete run, including every tool/capability refresh. */
 export function createClosedChildBudget(maxCount = 3, maxConcurrent = 3) {
-  return { maxCount, maxConcurrent, attempts: 0, active: new Set<string>(), completed: new Set<string>() };
+  return { maxCount, maxConcurrent, attempts: 0, counts: new Map<string, number>(), active: new Set<string>(), completed: new Set<string>() };
 }
 export type ClosedChildBudget = ReturnType<typeof createClosedChildBudget>;
 
@@ -50,10 +50,13 @@ async function executeBounded<T>(input: ClosedChildToolsInput, key: string, exec
   const { budget } = input;
   input.abortSignal?.throwIfAborted();
   if (input.depth + 1 >= (input.maxDepth ?? 3)) unsupported('child_depth_limit');
-  if (budget.active.has(key) || budget.completed.has(key)) unsupported('duplicate_child');
+  const binding = Object.values(input.advisorBindings).find((entry) => entry.advisorAgentId === key);
+  const maxCalls = binding ? resolveAdvisorPolicy(binding.advisorPolicy).limits.maxCalls : 1;
+  if (budget.active.has(key) || (budget.counts.get(key) ?? 0) >= maxCalls) unsupported('duplicate_child');
   if (budget.attempts >= budget.maxCount) unsupported('child_count_limit');
   if (budget.active.size >= budget.maxConcurrent) unsupported('child_concurrency_limit');
   budget.attempts++;
+  budget.counts.set(key, (budget.counts.get(key) ?? 0) + 1);
   budget.active.add(key);
   let stream: AsyncGenerator<ChildEvent, T> | undefined;
   let complete = false;
@@ -116,7 +119,7 @@ async function callNamed(input: ClosedChildToolsInput, name: string, binding: Ad
   const live = (await input.refreshAdvisorBindings())[name];
   if (live?.advisorAgentId !== binding.advisorAgentId) unsupported('child_permission_revoked');
   const current = await input.loadAdvisor(binding.advisorAgentId);
-  if (resolveExecutionStrategy(current) !== ExecutionStrategy.SYSTEM_1_ONLY) unsupported('child_policy_changed');
+  if (binding.policyFingerprint !== undefined && JSON.stringify(current.cognitivePolicy) !== binding.policyFingerprint) unsupported('child_policy_changed');
   snapshotChildAgent(current, childDeniedEngines(input.parentAgent, input.executionContext?.ancestorDeniedEngines));
   return executeBounded(input, current.id, () =>
     input.advisorExecutor.consultAdvisorStream({
@@ -133,7 +136,7 @@ async function callNamed(input: ClosedChildToolsInput, name: string, binding: Ad
 
 /** Materializes finite missions as executable SDK tools; no generated plan or instructions. */
 export async function buildClosedChildTools(input: ClosedChildToolsInput): Promise<ToolSet> {
-  if (!input.parentAgent.cognitivePolicy || resolveExecutionStrategy(input.parentAgent) !== ExecutionStrategy.SYSTEM_1_ONLY) return {};
+  if (!input.parentAgent.cognitivePolicy || !isDecisionLed(input.parentAgent)) return {};
   if (!input.goal.trim() || input.depth + 1 >= (input.maxDepth ?? 3)) return {};
   const { jsonSchema } = await loadAiRuntime();
   const tools: ToolSet = {};
@@ -141,11 +144,12 @@ export async function buildClosedChildTools(input: ClosedChildToolsInput): Promi
   const denied = childDeniedEngines(input.parentAgent, input.executionContext?.ancestorDeniedEngines);
   for (const [name, binding] of Object.entries(input.advisorBindings)) {
     const advisor = await input.loadAdvisor(binding.advisorAgentId);
-    if (advisor.id === input.parentAgent.id || resolveExecutionStrategy(advisor) !== ExecutionStrategy.SYSTEM_1_ONLY) continue;
+    if (advisor.id === input.parentAgent.id) continue;
     snapshotChildAgent(advisor, denied);
-    eligible[name] = binding;
+    const scopedBinding = { ...binding, policyFingerprint: JSON.stringify(advisor.cognitivePolicy) };
+    eligible[name] = scopedBinding;
     tools[name] = {
-      description: `Delegate the exact current mission to ${binding.advisorName}, using its own closed cognitive policy.`,
+      description: `Delegate the exact current mission to ${binding.advisorName}, using its configured engine and authorized binding.`,
       inputSchema: jsonSchema<{ question: string }>({
         type: 'object',
         properties: { question: { type: 'string', const: input.goal } },
@@ -154,7 +158,7 @@ export async function buildClosedChildTools(input: ClosedChildToolsInput): Promi
       }),
       execute: async function* ({ question }, options) {
         if (question !== input.goal) unsupported('open_child_mission');
-        yield* streamChildResult(input, options.abortSignal, (scoped) => callNamed(scoped, name, binding));
+        yield* streamChildResult(input, options.abortSignal, (scoped) => callNamed(scoped, name, scopedBinding));
       },
     };
   }
@@ -196,9 +200,10 @@ export async function buildClosedChildTools(input: ClosedChildToolsInput): Promi
           plan.agentIds.map(async (id) => {
             const entry = Object.entries(eligible).find(([, binding]) => binding.advisorAgentId === id);
             if (!entry || live[entry[0]]?.advisorAgentId !== id) unsupported('child_permission_revoked');
-            if (input.budget.active.has(id) || input.budget.completed.has(id)) unsupported('duplicate_child');
+            if (input.budget.active.has(id) || (input.budget.counts.get(id) ?? 0) >= resolveAdvisorPolicy(entry[1].advisorPolicy).limits.maxCalls)
+              unsupported('duplicate_child');
             const child = await input.loadAdvisor(id);
-            if (resolveExecutionStrategy(child) !== ExecutionStrategy.SYSTEM_1_ONLY) unsupported('child_policy_changed');
+            if (JSON.stringify(child.cognitivePolicy) !== entry[1].policyFingerprint) unsupported('child_policy_changed');
             snapshotChildAgent(child, denied);
             return entry;
           }),
@@ -217,7 +222,7 @@ export async function buildClosedChildTools(input: ClosedChildToolsInput): Promi
     closedDelegationExecutors.add(tools[CLOSED_DELEGATION_TOOL_NAME]);
   }
   const dynamic = input.dynamic;
-  if (dynamic) {
+  if (dynamic && isDecisionOnly(input.parentAgent)) {
     const prompt = input.goal;
     const systemPrompt = input.parentAgent.systemPrompt ?? '';
     tools.spawn_subagent = {

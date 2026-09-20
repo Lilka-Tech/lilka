@@ -1,7 +1,7 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -46,7 +46,7 @@ export function resolveAgentExecutionEntries(agent: AgentEntity): ResolvedExecut
       return entry;
     });
   }
-  if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) {
+  if (isDecisionOnly(agent)) {
     const runtime = createSystem1RuntimeModel(agent);
     return [{ type: 'model', id: runtime.id, entity: runtime }];
   }
@@ -84,7 +84,7 @@ export function resolveAgentExecutionEntries(agent: AgentEntity): ResolvedExecut
 export function createSystem1RuntimeModel(agent: Pick<AgentEntity, 'id' | 'decisionModelId'>): ModelEntity {
   return Object.assign(new ModelEntity(), {
     id: agent.decisionModelId ?? agent.id,
-    name: 'System 1 Only',
+    name: 'Decision runtime',
     supportsTools: true,
     supportsStreaming: true,
   });
