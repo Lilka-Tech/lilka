@@ -1,8 +1,8 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { discardAbandonedLegacyMigrationArtifacts } from './portable-v0.helpers';
 import {
-  LEGACY_HARNESS_DIRECTORY,
   PORTABLE_ROOT_FORMAT_VERSION,
   PORTABLE_WORKSPACE_DIRECTORY,
   type PortableProjectLocation,
@@ -44,6 +44,8 @@ export class PortableRootResolver {
     const projectRoot = await existingCanonicalPath(workspaceInput);
     if (isFilesystemRoot(projectRoot)) throw new Error('The filesystem root cannot be a project workspace');
 
+    await discardAbandonedLegacyMigrationArtifacts(projectRoot);
+
     const dedicatedInput = project.harnessRepositoryPath?.trim();
     const mode = dedicatedInput ? 'dedicated' : 'workspace';
     const requestedRoot = dedicatedInput ? resolve(dedicatedInput) : join(projectRoot, PORTABLE_WORKSPACE_DIRECTORY);
@@ -57,16 +59,6 @@ export class PortableRootResolver {
     if (mode === 'dedicated' && (root === projectRoot || isInside(projectRoot, root)))
       throw new Error('A dedicated Harness repository must be outside the project workspace');
 
-    const legacyRoot = mode === 'workspace' ? join(projectRoot, LEGACY_HARNESS_DIRECTORY) : root;
-    // A dedicated repository root exists even before it contains a Harness.
-    // Only the legacy manifest identifies a legacy writable authority.
-    const legacyProbe = mode === 'workspace' ? legacyRoot : join(legacyRoot, 'manifest.yaml');
-    const legacyExists = await lstat(legacyProbe)
-      .then(() => true)
-      .catch((error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return false;
-        throw error;
-      });
     const manifestExists = await lstat(join(root, 'lilka.json'))
       .then(() => true)
       .catch((error: NodeJS.ErrnoException) => {
@@ -84,9 +76,9 @@ export class PortableRootResolver {
       projectRoot,
       repositoryRoot: mode === 'dedicated' ? root : projectRoot,
       ownershipBoundary: root,
-      legacyRoot: legacyExists ? legacyRoot : null,
+      legacyRoot: null,
       formatVersion: PORTABLE_ROOT_FORMAT_VERSION,
-      migrationState: migrationIncomplete ? 'incomplete' : manifestExists ? 'migrated' : legacyExists ? 'required' : 'not-required',
+      migrationState: migrationIncomplete ? 'incomplete' : manifestExists ? 'migrated' : 'not-required',
     };
   }
 }

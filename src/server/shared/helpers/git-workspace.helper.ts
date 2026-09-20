@@ -116,7 +116,7 @@ export async function inspectGitWorkspace(workspaceRoot: string, options?: { fre
     return { root, kind: GitWorkspaceKind.SingleRepository, repositories: [repositoryRoot] };
   } catch {
     const discovered = await discoverGitRepositories(root, options);
-    const expectedControlRoot = path.join(root, '.lilka');
+    const expectedControlRoot = path.join(root, '.agents');
     const workspaceControlRepository = discovered.find((repository) => repository === expectedControlRoot) ?? null;
     const repositories = discovered.filter((repository) => repository !== workspaceControlRepository);
     return { root, kind: GitWorkspaceKind.RepositoryContainer, repositories, workspaceControlRepository };

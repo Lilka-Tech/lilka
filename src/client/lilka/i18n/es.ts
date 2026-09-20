@@ -4241,7 +4241,7 @@ export const es: Record<string, Message> = {
   'components.git.conflict.in.harness.bde1eb': 'Git conflicto en Harness',
   'components.e.g.q3.planning.95a7a6': 'Por ejemplo, planificación del tercer trimestre',
   'components.e.g.30.a3fe5e': 'Por ejemplo, 30',
-  'components.empty.harness.embedded.in.lilka.8bc03f': 'Vacía = Harness incrustado en .lilka/',
+  'components.empty.harness.embedded.in.lilka.8bc03f': 'Vacía = Harness incrustado en `.agents/`',
   'components.use.embedded.lilka.2e7a1c': 'Usar embedded .lilka',
   'components.dedicated.harness.root.920f7f': 'Raíz dedicada Harness',
   'components.validating.a82d53': 'Validando...',

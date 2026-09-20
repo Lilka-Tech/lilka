@@ -4219,7 +4219,7 @@ export const pt: Record<string, Message> = {
   'components.git.conflict.in.harness.bde1eb': 'Git conflito em Harness',
   'components.e.g.q3.planning.95a7a6': 'Por exemplo, planeamento do Q3',
   'components.e.g.30.a3fe5e': 'Por exemplo, 30',
-  'components.empty.harness.embedded.in.lilka.8bc03f': 'Vazio = Harness incorporado em .lilka/',
+  'components.empty.harness.embedded.in.lilka.8bc03f': 'Vazio = Harness incorporado em `.agents/`',
   'components.use.embedded.lilka.2e7a1c': 'Usar embutido.lilka',
   'components.dedicated.harness.root.920f7f': 'Raiz dedicada Harness',
   'components.validating.a82d53': 'A validar...',

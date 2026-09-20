@@ -18,7 +18,7 @@ function fixture(execute: (id: string) => Promise<unknown> = async (id) => ({ id
     { findAll: async () => projects, findById: async (id: string) => projects.find((project) => project.id === id) } as never,
     { execute } as never,
     { isConfigured: async () => true, readManifest: async () => ({ project: { originId: 'shared-origin' } }) } as never,
-    { resolveForProject: (project: { id: string }) => ({ harnessRoot: `/qa/${project.id}/.lilka` }) } as never,
+    { resolveForProject: (project: { id: string }) => ({ harnessRoot: `/qa/${project.id}/.agents` }) } as never,
     {
       migrateV4: async (_: string, snapshot: unknown) => {
         written.push(snapshot);

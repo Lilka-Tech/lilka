@@ -155,7 +155,7 @@ export class GuideTypeService {
     const project = await this.projects.findOne({ where: { id: projectId } });
     if (!project?.localFolderPath || !project.harnessSharingEnabled || project.harnessAdoptionStatus !== 'adopted') return null;
     const portable = await this.portableRoots.resolveForProject(project);
-    return portable.migrationState === 'migrated' ? portable : null;
+    return portable.migrationState === 'migrated' || portable.migrationState === 'incomplete' ? portable : null;
   }
 
   private async importPortableTypes(projectId: string): Promise<void> {

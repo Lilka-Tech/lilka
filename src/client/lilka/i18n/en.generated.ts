@@ -3782,7 +3782,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.git.conflict.in.harness.bde1eb': 'Git conflict in Harness',
   'components.e.g.q3.planning.95a7a6': 'e.g. Q3 planning',
   'components.e.g.30.a3fe5e': 'e.g. 30',
-  'components.empty.harness.embedded.in.lilka.8bc03f': 'Empty = Harness embedded in .lilka/',
+  'components.empty.harness.embedded.in.lilka.8bc03f': 'Empty = Harness embedded in `.agents/`',
   'components.use.embedded.lilka.2e7a1c': 'Use embedded .lilka',
   'components.dedicated.harness.root.920f7f': 'Dedicated Harness root',
   'components.validating.a82d53': 'Validating…',

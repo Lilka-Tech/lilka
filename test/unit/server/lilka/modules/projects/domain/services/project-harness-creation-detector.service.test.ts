@@ -14,7 +14,7 @@ async function root(): Promise<string> {
 }
 
 async function validHarness(projectRoot: string, version = 2): Promise<string> {
-  const harness = join(projectRoot, '.lilka');
+  const harness = join(projectRoot, '.agents');
   await mkdir(join(harness, 'resources', 'skills'), { recursive: true });
   await mkdir(join(harness, 'events'), { recursive: true });
   await writeFile(
@@ -40,7 +40,7 @@ describe('ProjectHarnessCreationDetectorService', () => {
 
   it('reports absence without writing a Harness', async () => {
     const projectRoot = await root();
-    expect(await detector.inspect(projectRoot)).toMatchObject({ status: 'absent', harnessPath: join(projectRoot, '.lilka') });
+    expect(await detector.inspect(projectRoot)).toMatchObject({ status: 'absent', harnessPath: join(projectRoot, '.agents') });
   });
 
   it('detects a complete compatible Harness with a review summary', async () => {
@@ -73,11 +73,11 @@ describe('ProjectHarnessCreationDetectorService', () => {
     expect(await detector.inspect(brokenRoot)).toMatchObject({ status: 'invalid' });
   });
 
-  it('rejects a symlinked .lilka root without following it', async () => {
+  it('rejects a symlinked .agents root without following it', async () => {
     const projectRoot = await root();
     const external = await root();
     await validHarness(external);
-    await symlink(join(external, '.lilka'), join(projectRoot, '.lilka'));
+    await symlink(join(external, '.agents'), join(projectRoot, '.agents'));
     expect(await detector.inspect(projectRoot)).toMatchObject({ status: 'invalid' });
   });
 

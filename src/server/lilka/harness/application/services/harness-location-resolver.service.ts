@@ -12,7 +12,7 @@ export interface ResolvedHarnessLocation {
   /** Absolute filesystem root that holds manifest.yaml, resources/, events/. */
   harnessRoot: string;
   /**
-   * `project`: harness lives at `<localFolderPath>/.lilka`.
+   * `project`: harness lives at `<localFolderPath>/.agents`.
    * `dedicated`: harness lives at the configured external repository path,
    * which is itself the harness root.
    */
@@ -22,7 +22,7 @@ export interface ResolvedHarnessLocation {
 /**
  * Single source of truth for locating a project's shared harness.
  *
- * Enforces the 1:1 model: a project points either at the embedded `.lilka`
+ * Enforces the 1:1 model: a project points either at the embedded `.agents`
  * folder inside its workspace or at exactly one dedicated external repository.
  */
 @Injectable()

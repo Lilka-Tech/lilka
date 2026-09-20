@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PortableHistoryBundleService } from '@/server/lilka/harness/history/portable-history-bundle.service';
 import { packHarnessDirectory, packPortableRuntimeDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
+import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-v0.helpers';
 import { HarnessLocationResolver } from './harness-location-resolver.service';
 
 @Injectable()
@@ -12,7 +13,7 @@ export class HarnessCloudBundleService {
 
   async packProjectHarness(projectId: string): Promise<Buffer> {
     const portable = await this.locations.resolvePortable(projectId).catch(() => null);
-    if (portable?.migrationState === 'migrated') return packPortableRuntimeDirectory(portable.root);
+    if (portable && portableRootIsReady(portable.migrationState)) return packPortableRuntimeDirectory(portable.root);
     const { harnessRoot } = await this.locations.resolve(projectId);
     return packHarnessDirectory(harnessRoot);
   }
@@ -20,13 +21,13 @@ export class HarnessCloudBundleService {
   /** Integrity metadata for journal objects uploaded outside the bounded runtime archive. */
   async projectHistoryInventory(projectId: string) {
     const portable = await this.locations.resolvePortable(projectId);
-    if (portable.migrationState !== 'migrated') return [];
+    if (!portableRootIsReady(portable.migrationState)) return [];
     return this.history.inventory(portable.root);
   }
 
   async streamProjectHistoryFile(projectId: string, relativePath: string) {
     const portable = await this.locations.resolvePortable(projectId);
-    if (portable.migrationState !== 'migrated') throw new Error('Project has not migrated to portable history');
+    if (!portableRootIsReady(portable.migrationState)) throw new Error('Project has not initialized portable history in `.agents`');
     const entry = (await this.history.inventory(portable.root)).find((candidate) => candidate.path === relativePath);
     if (!entry) throw new Error(`Portable history file is not present in the integrity inventory: ${relativePath}`);
     return { entry, stream: this.history.stream(portable.root, relativePath) };

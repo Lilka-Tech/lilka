@@ -14,7 +14,7 @@ async function temporaryRoot(): Promise<string> {
 }
 
 describe('PortableRootResolver', () => {
-  it('resolves workspace .agents and reports a legacy migration', async () => {
+  it('resolves workspace .agents and ignores project .lilka in v0', async () => {
     const workspace = await temporaryRoot();
     await mkdir(join(workspace, '.lilka'));
     const result = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace });
@@ -22,8 +22,8 @@ describe('PortableRootResolver', () => {
     const canonicalWorkspace = await realpath(workspace);
     expect(result.root).toBe(join(canonicalWorkspace, '.agents'));
     expect(result.ownershipBoundary).toBe(result.root);
-    expect(result.legacyRoot).toBe(join(canonicalWorkspace, '.lilka'));
-    expect(result.migrationState).toBe('required');
+    expect(result.legacyRoot).toBeNull();
+    expect(result.migrationState).toBe('not-required');
   });
 
   it('uses a dedicated repository root and never nests it in the workspace', async () => {
@@ -53,7 +53,6 @@ describe('PortableRootResolver', () => {
 
   it('surfaces an interrupted manifest as resumable migration state', async () => {
     const workspace = await temporaryRoot();
-    await mkdir(join(workspace, '.lilka'));
     await mkdir(join(workspace, '.agents'));
     await writeFile(join(workspace, '.agents', 'lilka.json'), JSON.stringify({ migration: { incomplete: true } }));
     const result = await new PortableRootResolver().resolveForProject({ localFolderPath: workspace });

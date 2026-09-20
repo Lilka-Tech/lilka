@@ -1,5 +1,6 @@
 import { lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { stringify } from 'yaml';
@@ -80,7 +81,9 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
         : [];
       return projects.map((project) => ({
         ...project,
-        harnessRoot: project.harnessRepositoryPath?.trim() ? project.harnessRepositoryPath.trim() : join(project.localFolderPath as string, '.lilka'),
+        harnessRoot: project.harnessRepositoryPath?.trim()
+          ? project.harnessRepositoryPath.trim()
+          : join(project.localFolderPath as string, HARNESS_DIRECTORY_NAME),
       }));
     });
     for (const project of projectFolders) {
@@ -89,10 +92,12 @@ export class HarnessSchemaMigrationSeed implements OnModuleInit {
       const legacy = project.harnessAdoptionStatus === 'not_checked' || interrupted;
       if (!legacy && !(project.harnessAdoptionStatus === 'adopted' && project.harnessSharingEnabled)) continue;
       try {
+        const discovery = project.localFolderPath?.trim()
+          ? await this.detector.inspect(project.localFolderPath.trim())
+          : await this.detector.inspectRoot(project.harnessRoot);
         if (interrupted) await this.filesystem.recoverInterruptedWrites(project.harnessRoot);
-        await this.removeLegacyBrowserResources(project.harnessRoot, project.id);
+        await this.removeLegacyBrowserResources(discovery.harnessPath, project.id);
         if (!legacy) continue;
-        const discovery = await this.detector.inspectRoot(project.harnessRoot);
         const adopted = discovery.status === 'pending_review' && (!discovery.originId || discovery.originId === project.id);
         await this.dataSource.query(`UPDATE "project_entity" SET "harnessAdoptionStatus" = ?, "harnessSharingEnabled" = ? WHERE "id" = ?`, [
           adopted ? 'adopted' : discovery.status,

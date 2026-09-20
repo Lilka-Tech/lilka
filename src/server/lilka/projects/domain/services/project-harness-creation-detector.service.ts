@@ -3,6 +3,7 @@ import { lstat, open, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parseDocument } from 'yaml';
+import { PortableManifestSchema } from '@/server/lilka/harness/portable/portable-manifest.schema';
 import {
   HARNESS_DIRECTORY_NAME,
   HarnessEventV1Schema,
@@ -25,7 +26,23 @@ export type ProjectHarnessDiscovery = {
 @Injectable()
 export class ProjectHarnessCreationDetectorService {
   async inspect(canonicalProjectRoot: string): Promise<ProjectHarnessDiscovery> {
-    return this.inspectRoot(join(canonicalProjectRoot, HARNESS_DIRECTORY_NAME));
+    const portablePath = join(canonicalProjectRoot, HARNESS_DIRECTORY_NAME);
+    const portableManifest = await this.readDocument(join(portablePath, 'lilka.json')).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (portableManifest) {
+      const base = { harnessPath: portablePath, manifestVersion: 1, originId: null, resourceCounts: {}, eventCount: 0, diagnostics: [] };
+      try {
+        if ((await lstat(portablePath)).isSymbolicLink()) throw new Error('The portable root cannot be a symbolic link');
+        const manifest = PortableManifestSchema.parse(JSON.parse(portableManifest));
+        if (manifest.migration.incomplete) throw new Error('Portable initialization is incomplete');
+        return { ...base, status: 'pending_review', originId: manifest.project.id };
+      } catch (error) {
+        return { ...base, status: 'invalid', diagnostics: [error instanceof Error ? error.message : String(error)] };
+      }
+    }
+    return this.inspectRoot(portablePath);
   }
 
   async inspectRoot(harnessPath: string): Promise<ProjectHarnessDiscovery> {

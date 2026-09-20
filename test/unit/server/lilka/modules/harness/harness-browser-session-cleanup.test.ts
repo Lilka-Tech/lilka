@@ -18,11 +18,11 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
   it('removes persisted browser sessions, browser connectors and legacy Harness resources idempotently', async () => {
     const projectFolder = await mkdtemp(join(tmpdir(), 'lilka-browser-cleanup-'));
     roots.push(projectFolder);
-    const resources = join(projectFolder, '.lilka', 'resources', 'browser-sessions');
+    const resources = join(projectFolder, '.agents', 'resources', 'browser-sessions');
     await mkdir(resources, { recursive: true });
     await writeFile(join(resources, 'main.yaml'), 'name: Legacy browser\n', 'utf8');
     await writeFile(
-      join(projectFolder, '.lilka', 'manifest.yaml'),
+      join(projectFolder, '.agents', 'manifest.yaml'),
       [
         'schemaVersion: 2',
         'project:',
@@ -59,7 +59,7 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
     expect(await dataSource.query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'browse_session_entity'`)).toHaveLength(0);
     expect(await dataSource.query(`SELECT id FROM connector_entity ORDER BY id`)).toEqual([{ id: 'mcp' }]);
     expect(await Bun.file(resources).exists()).toBe(false);
-    const manifest = await readFile(join(projectFolder, '.lilka', 'manifest.yaml'), 'utf8');
+    const manifest = await readFile(join(projectFolder, '.agents', 'manifest.yaml'), 'utf8');
     expect(manifest).not.toContain('browser-session');
     expect(manifest).toContain('mcp: []');
   });
@@ -79,9 +79,9 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
   it('does not revisit or mutate a Harness added to an already checked project', async () => {
     const projectFolder = await mkdtemp(join(tmpdir(), 'lilka-late-cleanup-'));
     roots.push(projectFolder);
-    await mkdir(join(projectFolder, '.lilka'), { recursive: true });
+    await mkdir(join(projectFolder, '.agents'), { recursive: true });
     const manifest = 'schemaVersion: [invalid YAML';
-    await writeFile(join(projectFolder, '.lilka', 'manifest.yaml'), manifest);
+    await writeFile(join(projectFolder, '.agents', 'manifest.yaml'), manifest);
     dataSource = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
     await dataSource.query(`CREATE TABLE connector_entity (id varchar PRIMARY KEY, providerSlug varchar, authMethod varchar)`);
     await dataSource.query(
@@ -89,7 +89,7 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
     );
     await dataSource.query(`INSERT INTO project_entity VALUES ('late', ?, 'absent', 0)`, [projectFolder]);
     await expect(new HarnessSchemaMigrationSeed(dataSource).onModuleInit()).resolves.toBeUndefined();
-    expect(await readFile(join(projectFolder, '.lilka', 'manifest.yaml'), 'utf8')).toBe(manifest);
+    expect(await readFile(join(projectFolder, '.agents', 'manifest.yaml'), 'utf8')).toBe(manifest);
   });
 
   it('never inspects the default Home Harness during bootstrap', async () => {
@@ -123,10 +123,10 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
       roots.push(root);
       await dataSource.query(`INSERT INTO project_entity VALUES (?, ?)`, [kind, root]);
       if (kind === 'absent') continue;
-      await mkdir(join(root, '.lilka'));
-      await writeFile(join(root, '.lilka', 'workspace.yaml'), 'schemaVersion: 1\nrepositories: []\n');
+      await mkdir(join(root, '.agents'));
+      await writeFile(join(root, '.agents', 'workspace.yaml'), 'schemaVersion: 1\nrepositories: []\n');
       await writeFile(
-        join(root, '.lilka', 'manifest.yaml'),
+        join(root, '.agents', 'manifest.yaml'),
         kind === 'malformed'
           ? 'schemaVersion: [broken'
           : JSON.stringify({
@@ -145,8 +145,8 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
       expect(row.enabled).toBe(row.id === 'own' ? 1 : 0);
     }
     const absentRoot = (await dataSource.query(`SELECT localFolderPath FROM project_entity WHERE id='absent'`))[0].localFolderPath;
-    await mkdir(join(absentRoot, '.lilka'));
-    await writeFile(join(absentRoot, '.lilka', 'manifest.yaml'), 'schemaVersion: [late-invalid');
+    await mkdir(join(absentRoot, '.agents'));
+    await writeFile(join(absentRoot, '.agents', 'manifest.yaml'), 'schemaVersion: [late-invalid');
     await migration.onModuleInit();
     expect(await dataSource.query(`SELECT id, harnessAdoptionStatus AS status, harnessSharingEnabled AS enabled FROM project_entity`)).toEqual(rows);
   });
@@ -154,7 +154,7 @@ describe('HarnessSchemaMigrationSeed browser session cleanup', () => {
   it('recovers only dead-writer temporaries for an explicitly interrupted initialization', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-interrupted-init-'));
     roots.push(root);
-    const harness = join(root, '.lilka');
+    const harness = join(root, '.agents');
     await mkdir(join(harness, 'resources', 'commands'), { recursive: true });
     const suffix = '12345678-1234-4234-8234-123456789012.tmp';
     const dead = join(harness, 'resources', 'commands', 'probe.yaml.2147483647-' + suffix);

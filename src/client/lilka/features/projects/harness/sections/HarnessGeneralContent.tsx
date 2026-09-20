@@ -205,18 +205,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     { id: projectId },
     { enabled: Boolean(projectId && (project?.localFolderPath || project?.harnessRepositoryPath)) },
   );
-  const requiresPortableMigration =
-    harnessStatus.data?.portable?.migrationState === 'required' || harnessStatus.data?.portable?.migrationState === 'incomplete';
-  const portableMigrationPreview = trpc.harnessRouter.previewPortableMigration.useQuery(
-    { projectId },
-    { enabled: Boolean(projectId && requiresPortableMigration) },
-  );
-  const executePortableMigration = trpc.harnessRouter.executePortableMigration.useMutation({
-    onSuccess: async () => {
-      await harnessStatus.refetch();
-      refetch();
-    },
-  });
   const requiredAcps = harnessStatus.data?.reconciliation?.acpBindings ?? [];
   const hasUnboundAcp = requiredAcps.some((item) => !item.localId);
   const setSharing = trpc.harnessRouter.setSharing.useMutation({
@@ -489,35 +477,9 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
 
       {!isHomeProject && (
         <div style={harnessGitCardStyle}>
-          {requiresPortableMigration ? (
-            <InlineStatus tone={portableMigrationPreview.data?.canMigrate === false ? 'error' : 'warning'} compact>
-              <div style={{ display: 'grid', gap: 8 }}>
-                <span>{uiText('projects.portable.migration.required.83a0c2')}</span>
-                {portableMigrationPreview.data ? (
-                  <span>
-                    <code>{portableMigrationPreview.data.sourceRoot}</code> → <code>{portableMigrationPreview.data.destinationRoot}</code>
-                    {' · '}
-                    {portableMigrationPreview.data.files} {uiText('projects.portable.migration.files.83a0c3')}
-                  </span>
-                ) : null}
-                <Button
-                  size="sm"
-                  variant="accent"
-                  style={compactButtonStyle}
-                  disabled={!portableMigrationPreview.data?.canMigrate || executePortableMigration.isPending}
-                  onClick={() => executePortableMigration.mutate({ projectId })}
-                >
-                  {executePortableMigration.isPending
-                    ? uiText('projects.portable.migration.running.83a0c4')
-                    : uiText('projects.portable.migration.action.83a0c5')}
-                </Button>
-                {executePortableMigration.error ? <span role="alert">{executePortableMigration.error.message}</span> : null}
-              </div>
-            </InlineStatus>
-          ) : null}
           <Toggle
             on={project.harnessSharingEnabled}
-            disabled={requiresPortableMigration || setSharing.isPending || ensureSharingFromDisk.isPending}
+            disabled={setSharing.isPending || ensureSharingFromDisk.isPending}
             onChange={(enabled) => setSharing.mutate({ projectId, enabled })}
             label={
               harnessStatus.data?.harnessMode === 'dedicated'
@@ -612,7 +574,7 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
                 </Button>
               </div>
               <p style={helperStyle}>
-                {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.lilka/</code>.
+                {uiText('projects.point.to.a.separate.git.repository.to.share.the.f60048')} <code>.agents/</code>.
               </p>
               {harnessRepoPath.trim() || project?.harnessRepositoryPath ? (
                 <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
