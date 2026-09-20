@@ -25,6 +25,7 @@ import { ConversationRepositoryAdapter } from './outbound/adapters/conversation.
 import { ConversationAcpOptionsMigrationSeed } from './outbound/seed/conversation-acp-options-migration.seed';
 import { ConversationMemoryExtractionMigrationSeed } from './outbound/seed/conversation-memory-extraction-migration.seed';
 import { ConversationParentMigrationSeed } from './outbound/seed/conversation-parent-migration.seed';
+import { ConversationPortableMetadataMigrationSeed } from './outbound/seed/conversation-portable-metadata-migration.seed';
 import { ConversationTransitionLogMigrationSeed } from './outbound/seed/conversation-transition-log-migration.seed';
 
 @Module({
@@ -52,6 +53,7 @@ import { ConversationTransitionLogMigrationSeed } from './outbound/seed/conversa
     ConversationAcpOptionsMigrationSeed,
     ConversationParentMigrationSeed,
     ConversationTransitionLogMigrationSeed,
+    ConversationPortableMetadataMigrationSeed,
   ],
   exports: [
     ConversationTargetScopeService,

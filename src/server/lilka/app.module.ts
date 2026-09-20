@@ -21,12 +21,14 @@ import { AppearanceIconsModule } from './appearance-icons/appearance-icons.modul
 import { AppearanceThemesModule } from './appearance-themes/appearance-themes.module';
 import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence.module';
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
+import { CognitiveRuntimeModule } from './cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
 import { ConversationsModule } from './conversations/conversations.module';
 import { DapModule } from './dap/dap.module';
 import { DatabaseModule } from './database/database.module';
+import { SqliteQueryIsolationMiddleware } from './database/middlewares/sqlite-query-isolation.middleware';
 import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
@@ -111,6 +113,7 @@ const DomainModules = [
   AppearanceIconsModule,
   AppearanceThemesModule,
   CommandsModule,
+  CognitiveRuntimeModule,
   ConversationsModule,
   ConversationTemplatesModule,
   FilesystemModule,
@@ -166,6 +169,7 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
   imports: [
     TRPCModule.forRoot({
       logger: trpcLogger,
+      globalMiddlewares: [SqliteQueryIsolationMiddleware],
       errorFormatter({ shape, error }) {
         const promptDirective = toPromptDirectiveError(error.cause);
         const localized = localizeServerError(shape.message);
@@ -188,6 +192,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [LilkaBootstrapOrchestrator, DatabaseReadinessService],
+  providers: [LilkaBootstrapOrchestrator, DatabaseReadinessService, SqliteQueryIsolationMiddleware],
 })
 export class AppModule {}

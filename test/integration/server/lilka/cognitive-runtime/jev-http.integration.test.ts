@@ -45,9 +45,8 @@ describe('CRP-24 real Jev adapter over loopback HTTP', () => {
     expect(stub.requests[0].model).toBe('jev-offline');
     expect(stub.requests[0].state).toEqual(state);
     expect(stub.requests[0].questions.tool_choice).toMatchObject({
-      speculative: true,
-      parentQuestionId: 'routing_action',
-      parentOptionId: 'INVOKE_TOOL',
+      type: 'choice',
+      criteria: { 'tool:record_status': expect.any(String) },
     });
     expect(stub.authorizationHeaders).toEqual(['Bearer local-fixture-key']);
     expect(result.routingAction).toBe('SYSTEM_2');

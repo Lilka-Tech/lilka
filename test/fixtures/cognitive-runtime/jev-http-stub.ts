@@ -3,11 +3,8 @@ import type { RuntimeStateSnapshot } from '@/server/lilka/cognitive-runtime/doma
 
 type JevHttpQuestion = {
   type: 'choice';
-  instruction: string;
-  options: Array<{ id: string; description: string }>;
-  speculative: boolean;
-  parentQuestionId?: string;
-  parentOptionId?: string;
+  instructions: string;
+  criteria: Record<string, string>;
 };
 
 type JevHttpRequest = {
@@ -19,6 +16,8 @@ type JevHttpRequest = {
 export type JevStubOptions = {
   choose?: (id: string, question: JevHttpQuestion, request: JevHttpRequest) => string | undefined;
   confidence?: number;
+  modelAdvisorCall?: boolean;
+  modelAdvisorPreferredTool?: string;
   delayMs?: number;
   status?: number;
   malformed?: boolean;
@@ -29,7 +28,7 @@ export type JevStubOptions = {
 function answerJevQuestions(request: JevHttpRequest, options: JevStubOptions = {}) {
   return Object.fromEntries(
     Object.entries(request.questions).flatMap(([id, question]) => {
-      const choice = options.choose?.(id, question, request) ?? question.options[0]?.id;
+      const choice = options.choose?.(id, question, request) ?? Object.keys(question.criteria)[0];
       if (!choice) return [];
       const confidence = options.confidence ?? 0.99;
       return [[id, { choice, confidence, probabilities: { [choice]: confidence } }]];
@@ -64,24 +63,32 @@ async function jevResponse(body: JevHttpRequest, options: JevStubOptions): Promi
   return Response.json({ model: body.model, answers: answerJevQuestions(body, options) });
 }
 
-function selectedModelTool(body: LocalModelRequest): string | undefined {
+function selectedModelTool(body: LocalModelRequest, options: JevStubOptions): string | undefined {
   if (typeof body.tool_choice === 'object') return body.tool_choice.function.name;
   if (body.tool_choice === 'none' || body.messages.some((message) => message.role === 'tool')) return undefined;
-  return body.tools?.find((tool) => tool.function.name === 'record_status')?.function.name;
+  if (options.modelAdvisorCall && options.modelAdvisorPreferredTool && body.tools?.some((tool) => tool.function.name === options.modelAdvisorPreferredTool))
+    return options.modelAdvisorPreferredTool;
+  return body.tools?.find((tool) => tool.function.name === 'record_status' || (options.modelAdvisorCall && tool.function.name.startsWith('ask_')))?.function
+    .name;
 }
 
 function generatedArguments(body: LocalModelRequest, toolName: string): Record<string, unknown> {
   const properties = body.tools?.find((tool) => tool.function.name === toolName)?.function.parameters.properties as
     | Record<string, { const?: unknown; enum?: unknown[] }>
     | undefined;
-  const supplied: Record<string, unknown> = { enabled: true, count: 2, note: 'Local model wrote this report.' };
+  const supplied: Record<string, unknown> = {
+    enabled: true,
+    count: 2,
+    note: 'Local model wrote this report.',
+    question: 'Evaluate the supplied task and conclude if no action is needed.',
+  };
   return Object.fromEntries(
     Object.entries(properties ?? {}).map(([name, schema]) => [name, 'const' in schema ? schema.const : (schema.enum?.[0] ?? supplied[name])]),
   );
 }
 
-function modelResponse(body: LocalModelRequest, sequence: number): Response {
-  const toolName = selectedModelTool(body);
+function modelResponse(body: LocalModelRequest, sequence: number, options: JevStubOptions): Response {
+  const toolName = selectedModelTool(body, options);
   const delta = toolName
     ? {
         tool_calls: [
@@ -123,7 +130,7 @@ export function startJevHttpStub(options: JevStubOptions = {}): CognitiveHttpStu
       if (pathname === '/v1/chat/completions') {
         const body = (await request.json()) as LocalModelRequest;
         modelRequests.push(body);
-        return modelResponse(body, modelRequests.length);
+        return modelResponse(body, modelRequests.length, options);
       }
       return new Response('fixture route not found', { status: 404 });
     },
