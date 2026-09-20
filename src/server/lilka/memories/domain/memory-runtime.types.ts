@@ -13,11 +13,11 @@ export enum MemoryStoreScopeType {
 
 export enum MemoryRuntimeStatus {
   MISSING = 'missing',
+  DEGRADED = 'degraded',
   INSTALLING = 'installing',
   STOPPED = 'stopped',
   STARTING = 'starting',
   READY = 'ready',
-  DEGRADED = 'degraded',
   FAILED = 'failed',
   UPGRADING = 'upgrading',
 }

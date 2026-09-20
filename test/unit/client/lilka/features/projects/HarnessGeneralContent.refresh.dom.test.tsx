@@ -68,6 +68,8 @@ mock.module('@/client/lilka/service', () => ({
           return { data, refetch: () => refreshStatus() };
         },
       },
+      previewPortableMigration: { useQuery: () => ({ data: null }) },
+      executePortableMigration: { useMutation: mutation },
       setSharing: { useMutation: mutation },
       ensureSharingFromDisk: { useMutation: mutation },
       reconcile: { useMutation: mutation },
@@ -140,7 +142,10 @@ it('refreshes the effective Harness location and manifest after saving a changed
       ),
     );
     expect(container.textContent).toContain('Workspace portable root');
+<<<<<<< HEAD
     expect(container.textContent).toContain('/owned/a/.lilka');
+=======
+>>>>>>> origin/dev
     await act(async () => {
       await updateSucceeded(movedProject);
     });

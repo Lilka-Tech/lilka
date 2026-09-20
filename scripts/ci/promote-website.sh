@@ -16,7 +16,7 @@ rollback() {
   trap - ERR
   if test -n "$previous"; then
     ln -s "$previous" "$root/rollback.next"
-    mv -Tf "$root/rollback.next" "$root/current"
+    node -e "require('node:fs').renameSync(process.argv[1], process.argv[2])" "$root/rollback.next" "$root/current"
     test "$(readlink "$root/current")" = "$previous"
     curl --fail --silent --show-error "$base_url/" > /dev/null
   else
@@ -32,6 +32,6 @@ install -d "$release"
 cp -a "$source_dir/." "$release/"
 trap rollback ERR
 ln -s "$release" "$root/current.next"
-mv -Tf "$root/current.next" "$root/current"
+node -e "require('node:fs').renameSync(process.argv[1], process.argv[2])" "$root/current.next" "$root/current"
 verify
 trap - ERR
