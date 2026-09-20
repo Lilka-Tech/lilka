@@ -17,6 +17,7 @@ export type ImprovementProposalCreateData = {
   riskAssessment?: string | null;
   metadata?: Record<string, unknown> | null;
   source?: string | null;
+  idempotencyKey?: string | null;
   status?: ImprovementProposalStatus;
 };
 
@@ -56,12 +57,24 @@ export class ImprovementProposalRepository {
     private readonly repository: Repository<ImprovementProposalEntity>,
   ) {}
 
-  create(data: ImprovementProposalCreateData): Promise<ImprovementProposalEntity> {
+  async create(data: ImprovementProposalCreateData): Promise<ImprovementProposalEntity> {
+    if (data.idempotencyKey) {
+      const existing = await this.repository.findOne({ where: { idempotencyKey: data.idempotencyKey } });
+      if (existing) return existing;
+    }
     const entity = this.repository.create({
       ...data,
       status: data.status ?? ImprovementProposalStatus.PENDING,
     });
-    return this.repository.save(entity);
+    try {
+      return await this.repository.save(entity);
+    } catch (error) {
+      if (data.idempotencyKey) {
+        const existing = await this.repository.findOne({ where: { idempotencyKey: data.idempotencyKey } });
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   async findById(id: string): Promise<ImprovementProposalEntity | null> {

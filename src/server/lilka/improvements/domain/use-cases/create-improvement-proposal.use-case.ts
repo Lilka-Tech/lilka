@@ -47,7 +47,7 @@ export class CreateImprovementProposalUseCase {
     const prefs = this.getNotificationPreferencesUseCase ? await this.getNotificationPreferencesUseCase.execute() : null;
     const canAutoApply = this.approvalPolicy ? await this.approvalPolicy.canAutoApply(data.projectId ?? null) : true;
 
-    if (prefs?.autoApplyImprovementProposals && canAutoApply && this.applyImprovementProposalUseCase) {
+    if (data.metadata?.requiresReview !== true && prefs?.autoApplyImprovementProposals && canAutoApply && this.applyImprovementProposalUseCase) {
       try {
         const { proposal: applied } = await this.applyImprovementProposalUseCase.execute(proposal.id);
         return applied;

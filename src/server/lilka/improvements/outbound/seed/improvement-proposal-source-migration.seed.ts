@@ -24,7 +24,6 @@ export class ImprovementProposalSourceMigrationSeed implements OnApplicationBoot
       const applied = (await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [IMPROVEMENT_PROPOSAL_SOURCE_MIGRATION_ID])) as Array<{
         id: string;
       }>;
-      if (applied.length) return;
 
       const columns = new Set(
         ((await manager.query('PRAGMA table_info("improvement_proposal_entity")')) as Array<{ name: string }>).map((column) => column.name),
@@ -32,6 +31,11 @@ export class ImprovementProposalSourceMigrationSeed implements OnApplicationBoot
       if (!columns.has('source')) {
         await manager.query('ALTER TABLE "improvement_proposal_entity" ADD COLUMN "source" varchar');
       }
+      if (!columns.has('idempotencyKey')) await manager.query('ALTER TABLE improvement_proposal_entity ADD COLUMN idempotencyKey varchar');
+      await manager.query(
+        'CREATE UNIQUE INDEX IF NOT EXISTS improvement_proposal_idempotency ON improvement_proposal_entity(idempotencyKey) WHERE idempotencyKey IS NOT NULL',
+      );
+      if (applied.length) return;
       await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
         IMPROVEMENT_PROPOSAL_SOURCE_MIGRATION_ID,
         JSON.stringify({ kind: 'expand-only', table: 'improvement_proposal_entity', column: 'source' }),

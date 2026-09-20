@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
 import { UpdateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/update-agency.use-case';
 import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/query-agent-by-id.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
@@ -14,6 +14,8 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ImprovementProposalEntity } from '../entities/improvement-proposal.entity';
 import { ImprovementProjectScopeService } from './improvement-project-scope.service';
+import { improvementTargetVersion } from './improvement-target-version';
+import { MemoryProposalTargetService } from './memory-proposal-target.service';
 
 export type ImprovementApplyResult = {
   targetType: ImprovementTargetType;
@@ -35,13 +37,21 @@ export class ImprovementProposalApplierService {
     private readonly updateStepUseCase: UpdateStepUseCase,
     private readonly giveToolCallPermissionUseCase: GiveToolCallPermissionUseCase,
     @Optional() private readonly projectScope?: ImprovementProjectScopeService,
+    @Optional() private readonly memoryTargets?: MemoryProposalTargetService,
   ) {}
 
   async apply(proposal: ImprovementProposalEntity): Promise<ImprovementApplyResult> {
+    if (proposal.metadata?.reconciliationRequired)
+      throw new ConflictException('Original evidence or process policy changed; reconcile the proposal before applying');
     if (proposal.projectId && !this.projectScope) throw new BadRequestException('Validação de escopo indisponível.');
     await this.projectScope?.assertAllowed(proposal);
     const change = proposal.proposedChange ?? {};
     switch (proposal.targetType) {
+      case ImprovementTargetType.MEMORY: {
+        if (!proposal.projectId || !this.memoryTargets) throw new BadRequestException('Project memory target unavailable');
+        const result = await this.memoryTargets.apply(proposal.projectId, change);
+        return { targetType: ImprovementTargetType.MEMORY, targetId: proposal.targetId, summary: 'Updated project memory', details: result };
+      }
       case ImprovementTargetType.AGENT_PROMPT:
         return this.applyAgentPrompt(proposal, change);
       case ImprovementTargetType.SKILL:
@@ -55,6 +65,11 @@ export class ImprovementProposalApplierService {
 
   private async applyAgentPrompt(proposal: ImprovementProposalEntity, change: Record<string, unknown>): Promise<ImprovementApplyResult> {
     const agentId = this.requireString(proposal.targetId ?? change.agentId, 'Agent target id is required for agent prompt proposals');
+    if (typeof change.expectedVersion === 'string') {
+      const current = await this.queryAgentByIdUseCase.execute(agentId as UUID);
+      if (improvementTargetVersion(current.systemPrompt ?? '') !== change.expectedVersion)
+        throw new ConflictException('Agent instructions changed since review; reconcile the proposal before applying');
+    }
     const agent = await this.updateAgentUseCase.execute(agentId as UUID, {
       systemPrompt: await this.resolveAgentPrompt(agentId, change),
     });
