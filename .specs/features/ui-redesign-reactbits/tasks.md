@@ -117,11 +117,11 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Retorna boolean reativo a `matchMedia('(prefers-reduced-motion: reduce)')`.
-- [ ] SSR/ambiente sem `matchMedia` não quebra (default false).
-- [ ] Exportado em `hooks/index.ts`.
-- [ ] Gate: `bun test test/unit/client/lilka/hooks/use-reduced-motion.dom.test.tsx`
-- [ ] Test count: ≥3 (on, off, mudança de media query).
+- [x] Retorna boolean reativo a `matchMedia('(prefers-reduced-motion: reduce)')`.
+- [x] SSR/ambiente sem `matchMedia` não quebra (default false).
+- [x] Exportado em `hooks/index.ts`.
+- [x] Gate: `bun test test/unit/client/lilka/hooks/use-reduced-motion.dom.test.tsx`
+- [x] Test count: ≥3 (on, off, mudança de media query).
 
 **Tests**: unit (DOM)
 **Gate**: quick

@@ -17,4 +17,5 @@ export type { UseProjectConversationsReturn } from './useProjectConversations';
 export { useProjectConversations } from './useProjectConversations';
 export type { UseProjectsReturn } from './useProjects';
 export { useProjects } from './useProjects';
+export { useReducedMotion } from './useReducedMotion';
 export { useStreamEventHandler } from './useStreamEventHandler';
