@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { ChatPage } from '@/client/lilka/features/chat/ChatPage';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -196,23 +197,26 @@ export function ProjectWorkPage() {
           />
         )}
       </div>
-      {changesVisible ? <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={!isHomeProject} /> : null}
-      {filesVisible ? (
-        <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
-          {scope.project.localFolderPath ? (
-            <WorkspaceFilesPanel
-              key={scope.projectId}
-              projectId={scope.projectId}
-              localFolderPath={scope.project.localFolderPath}
-              showChangesOption={!isHomeProject}
-            />
-          ) : (
-            <p role="status" style={{ padding: 16 }}>
-              {uiText('projects.configure.the.local.folder.in.the.project.s.harness.ab989a')}
-            </p>
-          )}
-        </ResizableWorkSidePanel>
-      ) : null}
+      <SidebarSlide hidden={!rightPanelVisible} side="right">
+        {changesVisible ? (
+          <ResizableChangesPanel key={scope.projectId} projectId={scope.projectId} showChangesOption={!isHomeProject} />
+        ) : filesVisible ? (
+          <ResizableWorkSidePanel resizeAriaLabel={uiText('projects.resize.files.panel.9bae71')} storageKey={FILES_PANEL_WIDTH_KEY}>
+            {scope.project.localFolderPath ? (
+              <WorkspaceFilesPanel
+                key={scope.projectId}
+                projectId={scope.projectId}
+                localFolderPath={scope.project.localFolderPath}
+                showChangesOption={!isHomeProject}
+              />
+            ) : (
+              <p role="status" style={{ padding: 16 }}>
+                {uiText('projects.configure.the.local.folder.in.the.project.s.harness.ab989a')}
+              </p>
+            )}
+          </ResizableWorkSidePanel>
+        ) : null}
+      </SidebarSlide>
     </div>
   );
 }

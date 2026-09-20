@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { SystemAgenciesSeed } from '../agencies/outbound/seed/system-agencies.seed';
+import { LocalBootstrapState } from '../database/local-bootstrap-state.service';
 import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
 import { HistoryTriggerSchemaMigrationSeed } from '../memories/outbound/seed/history-trigger-schema-migration.seed';
 import { AssignOrphansToDefaultProjectSeed } from '../projects/outbound/seed/assign-orphans-to-default-project.seed';
@@ -14,6 +15,7 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
     private readonly runtimeRegistration: TriggerRuntimeRegistrationAdapter,
     @Optional() private readonly historyMigration?: HistoryTriggerSchemaMigrationSeed,
     @Optional() private readonly historyTriggers?: HistoryTriggerService,
+    @Optional() private readonly bootstrapState?: LocalBootstrapState,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -22,5 +24,6 @@ export class LilkaBootstrapOrchestrator implements OnApplicationBootstrap {
     await this.systemAgenciesSeed.runBootstrap();
     await this.historyTriggers?.sync();
     await this.runtimeRegistration.syncRuntime();
+    this.bootstrapState?.markComplete();
   }
 }

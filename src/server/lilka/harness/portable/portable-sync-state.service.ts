@@ -19,18 +19,30 @@ export interface PortableSyncState {
 
 @Injectable()
 export class PortableSyncStateService {
+  private readonly projectionFailures = new Map<string, { root: string; message: string }>();
+
   constructor(
     private readonly roots: PortableRootResolver,
     private readonly manifests: PortableManifestStore,
     private readonly configuration: PortableConfigurationImportService,
   ) {}
 
+  recordProjectionFailure(projectId: string, root: string, error: unknown): void {
+    this.projectionFailures.set(projectId, { root, message: error instanceof Error ? error.message : String(error) });
+  }
+
+  clearProjectionFailure(projectId: string): void {
+    this.projectionFailures.delete(projectId);
+  }
+
   async inspect(
-    project: PortableProjectLocation,
+    project: PortableProjectLocation & { id?: string },
     enabled: boolean,
     localResources: Array<{ kind: string; id: string; digest: string }> = [],
   ): Promise<PortableSyncState> {
     const location = await this.roots.resolveForProject(project);
+    const failure = project.id ? this.projectionFailures.get(project.id) : undefined;
+    const projectionError = enabled && failure?.root === location.root ? failure.message : null;
     const exists = await lstat(`${location.root}/lilka.json`)
       .then(() => true)
       .catch(() => false);
@@ -43,8 +55,8 @@ export class PortableSyncStateService {
         lastReconciledAt: null,
         pendingLocalChanges: 0,
         pendingFilesystemChanges: 0,
-        conflicts: 0,
-        error: null,
+        conflicts: projectionError ? 1 : 0,
+        error: projectionError,
       };
     try {
       const manifest = await this.manifests.read(location.root);
@@ -72,8 +84,8 @@ export class PortableSyncStateService {
         lastReconciledAt: manifest.checkpoint.reconciledAt,
         pendingLocalChanges,
         pendingFilesystemChanges,
-        conflicts,
-        error: null,
+        conflicts: Math.max(conflicts, projectionError ? 1 : 0),
+        error: projectionError,
       };
     } catch (error) {
       return {

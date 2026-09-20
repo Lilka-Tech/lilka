@@ -6,9 +6,9 @@ import {
 } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
 import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { type KnowledgeRetrievalResult, KnowledgeRetrievalService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-retrieval.service';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { isSystem2Forbidden, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import { type ContextInput, KnowledgeContextContract, type PreparedKnowledgeContext } from '../../domain/contracts/knowledge-context.contract';
 
@@ -116,7 +116,7 @@ export class KnowledgeContextAdapter extends KnowledgeContextContract {
     query: string,
     abortSignal: AbortSignal,
   ): Promise<KnowledgeRetrievalResult | null> {
-    const closed = isSystem2Forbidden() || agent?.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY;
+    const closed = isSystem2Forbidden() || (agent ? isDecisionOnly(agent) : false);
     if (!this.isKnowledgeGateEnabled(agent)) return null;
     const gateAgent = this.resolveGateAgent(agent, closed);
     if (!gateAgent || !this.cognitiveCoordinator) return null;

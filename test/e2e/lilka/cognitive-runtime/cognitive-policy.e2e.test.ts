@@ -4,7 +4,7 @@ import { createPersistedRuntimeHarness } from '../../../fixtures/cognitive-runti
 
 let harness: Awaited<ReturnType<typeof createPersistedRuntimeHarness>>;
 beforeAll(async () => {
-  harness = await createPersistedRuntimeHarness();
+  harness = await createPersistedRuntimeHarness({ withProject: true });
 }, 30_000);
 afterAll(async () => {
   await harness?.close();
@@ -25,7 +25,9 @@ describe('CRU persisted policies through Agent use cases, SDK executor, HTTP ada
   for (const strategy of Object.values(ExecutionStrategy)) {
     test(`${strategy} policy executes a typed effect and persists a completed conversation`, async () => {
       const result = await harness.run({ strategy, cognitivePreset: true });
-      expect(result.storedAgent.cognitivePolicy?.preset).toBe(strategy);
+      expect(result.effectivePolicy?.controller).toBe(
+        strategy === ExecutionStrategy.SYSTEM_1_ONLY || strategy === ExecutionStrategy.SYSTEM_1_FIRST ? 'closed' : 'generative',
+      );
       expect(result.effect).toEqual({ enabled: true, count: 2 });
       expect(result.toolEffects).toBe(1);
       expect(result.assistant?.lifecycleStatus).toBe('completed');
@@ -44,7 +46,7 @@ describe('CRU persisted policies through Agent use cases, SDK executor, HTTP ada
         knowledge: { ...policy.knowledge, retrieval: false },
       }),
     });
-    expect(result.storedAgent.cognitivePolicy?.preset).toBeUndefined();
+    expect(result.effectivePolicy?.preset).toBeUndefined();
     expect(result.storedAgent.model).toBeNull();
     expect(result.effect).toEqual({ enabled: true, count: 2 });
     expect(result.assistant?.lifecycleStatus).toBe('completed');

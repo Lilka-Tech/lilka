@@ -191,15 +191,18 @@ describe(`COMP-01/03/04/07/08 installed compositions (${real ? 'actual LM Studio
     harness.stub.options.modelAdvisorPreferredTool = undefined;
   });
 
-  test('edited only preset executes the saved generative primary without changing its name or provenance', async () => {
+  test('edited project runtime keeps seeded agent identity while changing effective loop engine', async () => {
     const original = agents.system1Only;
-    const edited = await harness.app.get(UpdateAgentUseCase).execute(original.id, {
-      cognitivePolicy: {
-        ...agents.system2Only.cognitivePolicy!,
-        preset: original.cognitivePolicy!.preset,
-      },
+    const { applyCognitivePolicyToProjectBehaviors } = await import('../../../fixtures/cognitive-runtime/project-runtime-behaviors');
+    const { createCognitivePreset } = await import('@/server/lilka/cognitive-runtime/domain/services/cognitive-policy');
+    const { SystemBehaviorService } = await import('@/server/lilka/system-behaviors/application/services/system-behavior.service');
+    const generativePolicy = createCognitivePreset(agents.system2Only.executionStrategy!, {
+      generationEngines: [{ kind: 'model', id: harness.model.id }],
+      decisionEngine: { kind: 'decision', id: harness.decision.id },
     });
-    expect(edited.cognitivePolicy?.preset).toBe('system_1_only');
+    await applyCognitivePolicyToProjectBehaviors(harness.app.get(SystemBehaviorService), harness.projectId!, generativePolicy);
+    const edited = await harness.app.get(UpdateAgentUseCase).execute(original.id, { name: original.name });
+    expect(edited.cognitivePolicy).toBeNull();
     expect(edited.name).toBe(original.name);
     const result = await run(edited, 'Return exactly EDITED_COMPOSITION_COMPLETE. Do not use tools.');
     expect(harness.stub.requests).toHaveLength(0);

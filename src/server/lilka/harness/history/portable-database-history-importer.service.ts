@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { PortableDocumentCodec } from '@/server/lilka/harness/portable/portable-document.codec';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { conversationMetadataDigest, PortableConversationMetadataConflict } from './portable-conversation-metadata';
 import type { PortableJournalRecord } from './portable-journal.schema';
 import { PortableJournalService } from './portable-journal.service';
 
@@ -18,33 +19,97 @@ export class PortableDatabaseHistoryImporter {
   ) {}
 
   async importProject(portableRoot: string, localStateRoot: string, projectId: string): Promise<{ conversations: number; tasks: number; records: number }> {
-    const manifest = JSON.parse(await readFile(join(portableRoot, 'lilka.json'), 'utf8')) as { project?: { id?: unknown } };
-    if (manifest.project?.id !== projectId) throw new Error(`Portable history project mismatch: expected ${projectId}`);
+    const manifest = JSON.parse(await this.readDocument(portableRoot, 'lilka.json')) as { project?: { id?: unknown } };
+    if (typeof manifest.project?.id !== 'string' || !manifest.project.id) throw new Error('Portable history project identity is missing');
+    // The portable project identity is shared; projectId belongs to this installation.
+    // The resolved project root and entity ownership checks establish local scope.
+    const mappings = (await this.dataSource.query('SELECT entityType, localId, harnessRef FROM project_sync_mapping_entity WHERE projectId = ?', [
+      projectId,
+    ])) as Array<{ entityType: string; localId: string; harnessRef: string }>;
+    const localReference = (type: string, ref: string | null): string | null => {
+      if (!ref) return null;
+      return (
+        mappings.find((mapping) => mapping.entityType === type && (mapping.harnessRef === ref || mapping.harnessRef === `${type}:${ref}`))?.localId ??
+        ref.replace(new RegExp(`^${type}:`), '')
+      );
+    };
     let conversations = 0;
     let tasks = 0;
     let records = 0;
     for (const conversationId of await this.directories(join(portableRoot, 'conversations'))) {
       const relativeBase = `conversations/${conversationId}`;
-      const metadata = this.documents.parse(await readFile(join(portableRoot, relativeBase, 'conversation.md'), 'utf8')).frontmatter;
+      const metadata = this.documents.parse(await this.readDocument(portableRoot, `${relativeBase}/conversation.md`)).frontmatter;
       if (this.field(metadata, 'id') !== conversationId) throw new Error(`Portable conversation identity mismatch: ${conversationId}`);
-      await runSerializedTransaction(this.dataSource, async (manager) => {
+      const conflict = await runSerializedTransaction(this.dataSource, async (manager) => {
         await this.assertOwnedEntity(manager, 'conversation_entity', conversationId, 'projectId', projectId);
+        const revision = this.databaseDate(this.field(metadata, 'updatedAt'));
+        const incoming = {
+          title: this.field(metadata, 'title'),
+          kind: this.optionalField(metadata, 'kind') ?? 'agent',
+          surface: this.field(metadata, 'surface'),
+          targetId: localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
+          parentConversationId: this.optionalField(metadata, 'parentConversationRef'),
+          archived: metadata.archived ? 1 : 0,
+        };
+        const digest = conversationMetadataDigest(metadata);
+        const rows = await manager.query(
+          'SELECT title, kind, surface, targetId, parentConversationId, archived, portableMetadataDirty, portableMetadataBaselineDigest, portableMetadataConflictDigest, julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) AS revision FROM conversation_entity WHERE id = ?',
+          [conversationId],
+        );
+        const existing = rows[0];
+        const sameContent = existing && Object.entries(incoming).every(([key, value]) => (existing[key] ?? null) === value);
+        if (
+          existing &&
+          !existing.portableMetadataDirty &&
+          existing.portableMetadataBaselineDigest === digest &&
+          !existing.portableMetadataConflictDigest &&
+          sameContent
+        )
+          return null;
+        if (existing && !existing.portableMetadataBaselineDigest && !sameContent) {
+          await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, conversationId]);
+          return new PortableConversationMetadataConflict(digest, `${conversationId} has no acknowledged shared baseline; both versions were retained`);
+        }
+        if (existing?.portableMetadataDirty) {
+          // Import runs before projection: retain our pending local edit until it is published.
+          if (digest === existing.portableMetadataBaselineDigest) return null;
+          if (!sameContent) {
+            await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, conversationId]);
+            return new PortableConversationMetadataConflict(digest, `${conversationId} changed since this installation last observed it`);
+          }
+        }
+        const incomingRevision = existing ? (await manager.query('SELECT julianday(?) AS incomingRevision', [revision]))[0].incomingRevision : undefined;
+        if (existing && existing.revision === incomingRevision && !sameContent) {
+          await manager.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ?', [digest, conversationId]);
+          return new PortableConversationMetadataConflict(digest, `${conversationId} has different content at revision ${revision}`);
+        }
+        if (existing?.portableMetadataDirty && existing.revision > incomingRevision) {
+          // Identical public content can rebase without discarding the newer local revision.
+          await manager.query('UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL WHERE id = ?', [
+            digest,
+            conversationId,
+          ]);
+          return null;
+        }
         await manager.query(
-          'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET title = excluded.title, archived = excluded.archived, updatedAt = excluded.updatedAt WHERE conversation_entity.projectId = excluded.projectId',
+          'INSERT INTO conversation_entity (id, title, kind, surface, targetId, parentConversationId, archived, projectId, createdAt, updatedAt, portableMetadataUpdatedAt, portableMetadataBaselineDigest, portableMetadataDirty) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0) ON CONFLICT(id) DO UPDATE SET title = excluded.title, kind = excluded.kind, surface = excluded.surface, targetId = excluded.targetId, parentConversationId = excluded.parentConversationId, archived = excluded.archived, updatedAt = CASE WHEN julianday(excluded.updatedAt) > julianday(conversation_entity.updatedAt) THEN excluded.updatedAt ELSE conversation_entity.updatedAt END, portableMetadataUpdatedAt = excluded.portableMetadataUpdatedAt, portableMetadataBaselineDigest = excluded.portableMetadataBaselineDigest, portableMetadataDirty = 0, portableMetadataConflictDigest = NULL WHERE conversation_entity.projectId = excluded.projectId AND (conversation_entity.portableMetadataBaselineDigest IS NULL OR julianday(excluded.portableMetadataUpdatedAt) >= julianday(COALESCE(conversation_entity.portableMetadataUpdatedAt, conversation_entity.updatedAt)))',
           [
             conversationId,
             this.field(metadata, 'title'),
             this.optionalField(metadata, 'kind') ?? 'agent',
             this.field(metadata, 'surface'),
-            this.optionalField(metadata, 'targetRef'),
+            localReference(this.optionalField(metadata, 'kind') ?? 'agent', this.optionalField(metadata, 'targetRef')),
             this.optionalField(metadata, 'parentConversationRef'),
             metadata.archived ? 1 : 0,
             projectId,
-            this.field(metadata, 'createdAt'),
-            this.field(metadata, 'updatedAt'),
+            this.databaseDate(this.field(metadata, 'createdAt')),
+            this.databaseDate(this.field(metadata, 'updatedAt')),
+            this.databaseDate(this.field(metadata, 'updatedAt')),
+            digest,
           ],
         );
       });
+      if (conflict) throw conflict;
       records += await this.importJournal(
         portableRoot,
         `${relativeBase}/messages.ndjson`,
@@ -70,12 +135,21 @@ export class PortableDatabaseHistoryImporter {
       for (const entry of documents) {
         const taskId = entry.name.slice(0, -3);
         const relativeDocument = `agency-tasks/${agencyId}/${entry.name}`;
-        const parsed = this.documents.parse(await readFile(join(portableRoot, relativeDocument), 'utf8'));
+        const parsed = this.documents.parse(await this.readDocument(portableRoot, relativeDocument));
         const metadata = parsed.frontmatter;
         if (this.field(metadata, 'id') !== taskId) throw new Error(`Portable task identity mismatch: ${taskId}`);
         if (this.field(metadata, 'agencyRef') !== agencyId) throw new Error(`Portable task agency mismatch: ${taskId}`);
         const request = this.section(parsed.body, 'Request');
         const result = this.section(parsed.body, 'Result');
+        const localAgencyId = localReference('agency', agencyId);
+        const versions =
+          typeof metadata.agencyVersionNumber === 'number'
+            ? ((await this.dataSource.query('SELECT id FROM agency_version_entity WHERE agencyId = ? AND version = ?', [
+                localAgencyId,
+                metadata.agencyVersionNumber,
+              ])) as Array<{ id: string }>)
+            : [];
+        const localVersionId = versions[0]?.id ?? this.optionalField(metadata, 'agencyVersionRef');
         await runSerializedTransaction(this.dataSource, async (manager) => {
           await this.assertOwnedEntity(manager, 'task_entity', taskId, 'projectId', projectId);
           await manager.query(
@@ -86,12 +160,12 @@ export class PortableDatabaseHistoryImporter {
               this.field(metadata, 'status'),
               request,
               result,
-              agencyId,
+              localAgencyId,
               projectId,
-              this.optionalField(metadata, 'agencyVersionRef'),
+              localVersionId,
               this.optionalField(metadata, 'parentTaskRef'),
-              this.field(metadata, 'startedAt'),
-              this.field(metadata, 'finishedAt'),
+              this.databaseDate(this.field(metadata, 'startedAt')),
+              this.databaseDate(this.field(metadata, 'finishedAt')),
             ],
           );
         });
@@ -103,7 +177,7 @@ export class PortableDatabaseHistoryImporter {
           taskId,
           new Set(['task-comment', 'task-event', 'trace']),
           async (record) => {
-            if (record.kind === 'task-comment') await this.importTaskComment(taskId, record);
+            if (record.kind === 'task-comment') await this.importTaskComment(taskId, record, localReference);
             else if (record.kind === 'trace') await this.importTrace(projectId, null, taskId, record);
           },
         );
@@ -116,6 +190,24 @@ export class PortableDatabaseHistoryImporter {
   private async importMessage(conversationId: string, record: PortableJournalRecord): Promise<void> {
     const payload = record.payload;
     await this.assertOwnedEntity(this.dataSource, 'message_entity', record.id, 'conversationId', conversationId);
+    const existing = (await this.dataSource.query('SELECT role, content, streamParts FROM message_entity WHERE id = ?', [record.id])) as Array<{
+      role: string;
+      content: string;
+      streamParts: string | null;
+    }>;
+    if (existing[0]) {
+      const { contentDigest: _digest, schemaVersion: _schema, ...unsigned } = record;
+      const comparable = this.journals.createRecord({
+        ...unsigned,
+        payload: {
+          ...record.payload,
+          ...('role' in record.payload ? { role: existing[0].role } : {}),
+          ...('content' in record.payload ? { content: this.visibleContent(existing[0].content) } : {}),
+          ...('streamParts' in record.payload ? { streamParts: this.visibleContent(existing[0].streamParts) } : {}),
+        },
+      });
+      if (comparable.contentDigest !== record.contentDigest) throw new Error(`Portable message ${record.id} conflicts with existing content`);
+    }
     await this.dataSource.query(
       'INSERT INTO message_entity (id, actorUserId, authorName, role, content, streamParts, input, output, conversationId, revisionOfMessageId, lifecycleStatus, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
       [
@@ -130,26 +222,30 @@ export class PortableDatabaseHistoryImporter {
         conversationId,
         record.supersedes ?? null,
         typeof payload.completionState === 'string' ? payload.completionState : 'completed',
-        record.occurredAt,
+        this.databaseDate(record.occurredAt),
       ],
     );
   }
 
-  private async importTaskComment(taskId: string, record: PortableJournalRecord): Promise<void> {
+  private async importTaskComment(
+    taskId: string,
+    record: PortableJournalRecord,
+    localReference: (type: string, ref: string | null) => string | null,
+  ): Promise<void> {
     await this.assertOwnedEntity(this.dataSource, 'task_comment_entity', record.id, 'taskId', taskId);
     await this.dataSource.query(
       'INSERT INTO task_comment_entity (id, taskId, stepId, attempt, authorType, authorId, authorName, body, evidence, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
       [
         record.id,
         taskId,
-        record.payload.stepRef ?? null,
+        localReference('step', typeof record.payload.stepRef === 'string' ? record.payload.stepRef : null),
         record.payload.attempt ?? null,
         record.author.kind === 'agent' ? 'agent' : record.author.kind === 'system' ? 'system' : 'user',
-        record.author.ref ?? null,
+        record.author.kind === 'agent' ? localReference('agent', record.author.ref ?? null) : (record.author.ref ?? null),
         record.author.name ?? null,
         record.payload.body,
         JSON.stringify(record.payload.evidence ?? []),
-        record.occurredAt,
+        this.databaseDate(record.occurredAt),
       ],
     );
   }
@@ -168,12 +264,12 @@ export class PortableDatabaseHistoryImporter {
         record.sequence,
         'completed',
         1,
-        record.occurredAt,
-        record.occurredAt,
+        this.databaseDate(record.occurredAt),
+        this.databaseDate(record.occurredAt),
       ],
     );
     await this.dataSource.query(
-      'INSERT INTO trace_event_entity (id, traceId, sequence, type, actorType, actorId, toolCallId, status, payloadVersion, payload, occurredAt, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+      'INSERT INTO trace_event_entity (id, traceId, sequence, type, actorType, actorId, toolCallId, status, payloadVersion, payload, occurredAt, createdAt, spanId, parentSpanId) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
       [
         record.id,
         traceId,
@@ -185,8 +281,10 @@ export class PortableDatabaseHistoryImporter {
         record.payload.status ?? null,
         1,
         JSON.stringify(record.payload.summary ?? {}),
-        record.occurredAt,
-        record.occurredAt,
+        this.databaseDate(record.occurredAt),
+        this.databaseDate(record.occurredAt),
+        record.payload.spanId ?? null,
+        record.payload.parentSpanId ?? null,
       ],
     );
   }
@@ -233,6 +331,23 @@ export class PortableDatabaseHistoryImporter {
 
   private cursor(localRoot: string, relativePath: string): string {
     return join(localRoot, 'journal-cursors', `${createHash('sha256').update(relativePath).digest('hex')}.json`);
+  }
+
+  private async readDocument(root: string, relativePath: string): Promise<string> {
+    const path = join(root, relativePath);
+    await this.journals.assertNoSymlinkComponents(root, path);
+    return readFile(path, 'utf8');
+  }
+
+  private visibleContent(raw: string | null): unknown {
+    if (raw == null) return null;
+    const value: unknown = JSON.parse(raw);
+    if (!Array.isArray(value)) return value;
+    return value.filter((part) => part && typeof part === 'object' && !/(?:reasoning|thinking|provider|raw|authorization)/i.test(String(part.type ?? '')));
+  }
+
+  private databaseDate(value: string): string {
+    return new Date(value).toISOString().replace('T', ' ').replace('Z', '');
   }
 
   private field(metadata: Record<string, string | number | boolean | null>, key: string): string {

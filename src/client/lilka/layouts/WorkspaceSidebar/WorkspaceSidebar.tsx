@@ -1,11 +1,24 @@
 import type { CSSProperties, KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { useAppMode } from '@/client/lilka/contexts/AppModeContext';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { t as uiText } from '@/client/lilka/i18n';
+
+/**
+ * Whether the left work sidebar is currently rendered as a narrow "rail". Child
+ * surfaces (segment, conversation list, footer) read this to switch to their
+ * minified forms. Defaults to false so components used outside a sidebar behave
+ * normally.
+ */
+const SidebarRailContext = createContext<boolean>(false);
+
+/** Read whether the enclosing WorkspaceSidebar is collapsed into a rail. */
+export function useSidebarRail(): boolean {
+  return useContext(SidebarRailContext);
+}
 
 const sidebarStyle: CSSProperties = {
   flexShrink: 0,
@@ -101,12 +114,34 @@ function clampWidth(width: number, minWidth: number, maxWidth: number): number {
   return Math.min(maxWidth, Math.max(minWidth, Math.round(width)));
 }
 
+/**
+ * Upper bound the left work sidebar (Conversations / Agencies) can grow to.
+ * Shared so every surface that reads the same persisted `sidebarWidths[mode]`
+ * clamps to the same ceiling and the width cannot drift between sections.
+ * Slightly reduced from the previous 360 so the expanded panel stays compact.
+ */
+export const WORK_SIDEBAR_MAX_WIDTH = 340;
+
+/**
+ * At or below this width the sidebar collapses into a "rail": a narrow column
+ * where the section segment becomes a vertical toggle, conversation rows become
+ * dots, and the footer keeps only the round new-conversation button. Consumers
+ * read this through {@link useSidebarRail}.
+ */
+export const SIDEBAR_RAIL_WIDTH = 72;
+
+/**
+ * The narrowest the rail is allowed to get while still fitting a centered
+ * icon/dot with comfortable padding. The resize handle clamps to this.
+ */
+export const SIDEBAR_RAIL_MIN_WIDTH = 60;
+
 export function WorkspaceSidebar({
   title,
   icon,
   children,
   width: expandedWidth = 288,
-  minWidth = 224,
+  minWidth = SIDEBAR_RAIL_MIN_WIDTH,
   maxWidth = 520,
   headerAccessory,
   ariaLabel = uiText('components.main.menu.e86ef4'),
@@ -123,6 +158,10 @@ export function WorkspaceSidebar({
 
   const expandedSidebarWidth = clampWidth(sidebarWidths[mode] ?? expandedWidth, minWidth, maxWidth);
   const width = sidebarCollapsed ? 56 : expandedSidebarWidth;
+
+  // Rail mode kicks in when the user drags the panel down to (or near) the
+  // minimum. The legacy `sidebarCollapsed` toggle also lands here (width 56).
+  const rail = width <= SIDEBAR_RAIL_WIDTH;
 
   useEffect(() => {
     if (!resizing) return;
@@ -181,52 +220,54 @@ export function WorkspaceSidebar({
   );
 
   return (
-    <aside className="lk-workspace-sidebar" style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
-      {!hideHeader && (
-        <div style={sidebarCollapsed ? collapsedHeaderStyle : headerStyle}>
-          {!hideCollapseToggle ? (
-            <Tooltip label={sidebarCollapsed ? uiText('components.expand.menu.69d363') : uiText('components.collapse.menu.a6ade9')}>
-              <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                aria-label={sidebarCollapsed ? uiText('components.expand.sidebar.9d8b65') : uiText('components.collapse.sidebar.bad673')}
-                aria-expanded={!sidebarCollapsed}
-                onClick={toggleSidebarCollapsed}
-              >
-                <Icon name="Menu" size="sm" />
-              </Button>
-            </Tooltip>
-          ) : null}
-          {!sidebarCollapsed && (
-            <div style={titleStyle}>
-              {icon && <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />}
-              <span style={titleTextStyle}>{title}</span>
-            </div>
-          )}
-          {!sidebarCollapsed && headerAccessory && <div style={headerAccessoryStyle}>{headerAccessory}</div>}
-        </div>
-      )}
+    <SidebarRailContext.Provider value={rail}>
+      <aside className="lk-workspace-sidebar" data-rail={rail ? 'true' : undefined} style={{ ...sidebarStyle, width }} aria-label={ariaLabel}>
+        {!hideHeader && (
+          <div style={sidebarCollapsed || rail ? collapsedHeaderStyle : headerStyle}>
+            {!hideCollapseToggle ? (
+              <Tooltip label={sidebarCollapsed ? uiText('components.expand.menu.69d363') : uiText('components.collapse.menu.a6ade9')}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  iconOnly
+                  aria-label={sidebarCollapsed ? uiText('components.expand.sidebar.9d8b65') : uiText('components.collapse.sidebar.bad673')}
+                  aria-expanded={!sidebarCollapsed}
+                  onClick={toggleSidebarCollapsed}
+                >
+                  <Icon name="Menu" size="sm" />
+                </Button>
+              </Tooltip>
+            ) : null}
+            {!sidebarCollapsed && !rail && (
+              <div style={titleStyle}>
+                {icon && <Icon name={icon} size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} />}
+                <span style={titleTextStyle}>{title}</span>
+              </div>
+            )}
+            {!sidebarCollapsed && !rail && headerAccessory && <div style={headerAccessoryStyle}>{headerAccessory}</div>}
+          </div>
+        )}
 
-      {!sidebarCollapsed && children && <div style={contentStyle}>{children}</div>}
+        {!sidebarCollapsed && children && <div style={contentStyle}>{children}</div>}
 
-      {!sidebarCollapsed && (
-        // biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role.
-        <div
-          role="separator"
-          tabIndex={0}
-          className="lk-sidebar-resize-handle"
-          aria-label={uiText('components.resize.sidebar.5f3ee5')}
-          aria-orientation="vertical"
-          aria-valuemin={minWidth}
-          aria-valuemax={maxWidth}
-          aria-valuenow={expandedSidebarWidth}
-          aria-valuetext={uiText('layouts.pixels.wide.cf25c7', { value0: expandedSidebarWidth })}
-          onPointerDown={startResize}
-          onKeyDown={handleResizeKeyDown}
-          style={resizeHandleStyle}
-        />
-      )}
-    </aside>
+        {!sidebarCollapsed && (
+          // biome-ignore lint/a11y/useSemanticElements: Adjustable resize separators need an explicit ARIA role.
+          <div
+            role="separator"
+            tabIndex={0}
+            className="lk-sidebar-resize-handle"
+            aria-label={uiText('components.resize.sidebar.5f3ee5')}
+            aria-orientation="vertical"
+            aria-valuemin={minWidth}
+            aria-valuemax={maxWidth}
+            aria-valuenow={expandedSidebarWidth}
+            aria-valuetext={uiText('layouts.pixels.wide.cf25c7', { value0: expandedSidebarWidth })}
+            onPointerDown={startResize}
+            onKeyDown={handleResizeKeyDown}
+            style={resizeHandleStyle}
+          />
+        )}
+      </aside>
+    </SidebarRailContext.Provider>
   );
 }

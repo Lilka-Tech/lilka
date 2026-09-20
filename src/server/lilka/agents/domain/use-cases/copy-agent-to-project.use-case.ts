@@ -12,6 +12,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { redactProjectSnapshotText, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import { AgentEntity } from '../entities/agent.entity';
@@ -87,6 +88,7 @@ export class CopyAgentToProjectUseCase {
       mcpId?: UUID | null;
       skillId?: UUID | null;
       advisorAgentId?: UUID | null;
+      advisorPolicy?: AdvisorPolicy | null;
     }> = (source.toolCallPermissions ?? [])
       .filter((permission) => {
         if (permission.kind === 'tool') return Boolean(permission.tool) && !permission.tool?.projectId && permission.tool?.kind !== 'custom';
@@ -137,7 +139,15 @@ export class CopyAgentToProjectUseCase {
           remappedPermissions.push({ kind: 'advisor', sourceId: permission.advisorAgentId as UUID, targetId: candidates[0] });
         }
       }
-      for (const advisorAgentId of mapped) portablePermissions.push({ kind: ToolCallPermissionKind.ADVISOR, advisorAgentId });
+      for (const advisorAgentId of mapped) {
+        const remapped = remappedPermissions.find((entry) => entry.kind === 'advisor' && entry.targetId === advisorAgentId);
+        const original = sourceAdvisorPermissions.find((permission) => permission.advisorAgentId === remapped?.sourceId);
+        portablePermissions.push({
+          kind: ToolCallPermissionKind.ADVISOR,
+          advisorAgentId,
+          ...(original?.advisorPolicy ? { advisorPolicy: structuredClone(original.advisorPolicy) } : {}),
+        });
+      }
       if (mapped.size !== sourceAdvisorPermissions.length) resetFields.push('advisorPermissions');
     }
     const portableText = (field: 'name' | 'description' | 'systemPrompt') => {
@@ -248,7 +258,7 @@ export class CopyAgentToProjectUseCase {
         contextStrategy: source.contextStrategy,
         // The fast decision model (System 1) is a global catalog row, like model/acpProvider —
         // its ID is portable across projects as-is. Mode and policy are per-agent scalars/JSON.
-        cognitivePolicy: source.cognitivePolicy ? structuredClone(source.cognitivePolicy) : null,
+        cognitivePolicy: null,
         executionStrategy: source.executionStrategy ?? null,
         decisionModelId: source.decisionModelId ?? null,
         decisionMode: source.decisionMode,

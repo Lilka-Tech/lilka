@@ -69,10 +69,15 @@ export function runSerializedTransaction<T>(dataSource: DataSource, operation: (
   const owner = ownership.getStore();
   if (owner?.active && owner.dataSource === dataSource && owner.manager) return operation(owner.manager);
   return serializeDataSourceWrite(dataSource, () =>
-    dataSource.transaction((manager) => {
+    dataSource.transaction(async (manager) => {
       const store = ownership.getStore();
+      const previous = store?.manager;
       if (store) store.manager = manager;
-      return operation(manager);
+      try {
+        return await operation(manager);
+      } finally {
+        if (store) store.manager = previous;
+      }
     }),
   );
 }
@@ -80,6 +85,13 @@ export function runSerializedTransaction<T>(dataSource: DataSource, operation: (
 /** Reuse an explicit transaction manager, otherwise queue the new transaction. */
 export function runSerializedManagerTransaction<T>(manager: EntityManager, operation: (transactional: EntityManager) => Promise<T>): Promise<T> {
   if (manager.queryRunner?.isTransactionActive) return operation(manager);
+  // If a serialized transaction is already open on this connection, reuse its
+  // manager instead of opening a second `manager.transaction()` — SQLite allows
+  // one transaction per connection, and nesting throws "cannot start a
+  // transaction within a transaction" / leaves a runner whose commit fails with
+  // "transaction is not started yet".
+  const owner = ownership.getStore();
+  if (owner?.active && owner.dataSource === manager.connection && owner.manager) return operation(owner.manager);
   return serializeDataSourceWrite(manager.connection, () => manager.transaction(operation));
 }
 

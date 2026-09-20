@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react';
+import { type CSSProperties, useEffect, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
@@ -11,12 +11,8 @@ import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
-import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
-import { type CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identity';
-import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { CognitivePolicyEditor } from './CognitivePolicyEditor';
 import { KnowledgeLabBindings } from './KnowledgeLabBindings';
 import { SaveStatusLabel } from './SaveStatusLabel';
 
@@ -70,7 +66,6 @@ const contextStrategyOptions = [
  * `useDebouncedAgentUpdate`.
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
-  const cognitiveEnginesQuery = trpc.agentRouter.cognitiveEngines.useQuery();
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
@@ -89,17 +84,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const [knowledgeLabIds, setKnowledgeLabIds] = useState<string[]>(agent.knowledgeLabIds ?? []);
   const persistedKnowledgeLabIds = [...(agent.knowledgeLabIds ?? [])].sort().join('\0');
   const [injectSkillMarkdown, setInjectSkillMarkdown] = useState<boolean>(agent.injectSkillMarkdown ?? false);
-  const [cognitivePolicy, setCognitivePolicy] = useState<CognitivePolicy | null>(agent.cognitivePolicy ?? null);
-
-  const legacyPolicy = useMemo(() => {
-    try {
-      const model = agent.model == null ? agent.model : { id: UuidSchema.parse(agent.model.id) };
-      return { resolved: resolveCognitivePolicy({ ...agent, model, cognitivePolicy: null }), error: null };
-    } catch (error) {
-      return { resolved: null, error: error instanceof Error ? error.message : uiText('agents.cognitive.invalidLegacy') };
-    }
-  }, [agent]);
-
   // Resync local state when switching agents (not on every tRPC refetch).
   // Using agent.id as the sole dependency avoids unnecessary resets caused by
   // new array/object references from tRPC cache invalidations.
@@ -112,7 +96,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
     setFrequencyPenalty(agent.frequencyPenalty ?? 0);
     setContextStrategy(agent.contextStrategy ?? AgentContextStrategy.SLIDING_WINDOW);
     setInjectSkillMarkdown(agent.injectSkillMarkdown ?? false);
-    setCognitivePolicy(agent.cognitivePolicy ?? null);
   }, [agent.id]);
 
   // The selection is optimistic while saving, then converges to the binding
@@ -158,22 +141,13 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
         </Row>
       </CollapsibleCard>
 
-      {legacyPolicy.resolved ? (
-        <CognitivePolicyEditor
-          policy={cognitivePolicy}
-          effectivePolicy={legacyPolicy.resolved.policy}
-          engines={cognitiveEnginesQuery.data ?? []}
-          diagnostics={cognitivePolicy ? [] : legacyPolicy.resolved.diagnostics.map((message) => ({ message }))}
-          onChange={(next) => {
-            setCognitivePolicy(next);
-            updateField('cognitivePolicy', next);
-          }}
-        />
-      ) : (
-        <InlineStatus tone="error">{legacyPolicy.error}</InlineStatus>
-      )}
-      {cognitiveEnginesQuery.isLoading ? <InlineStatus compact>{uiText('agents.cognitive.loadingEngines')}</InlineStatus> : null}
-      {cognitiveEnginesQuery.isError ? <InlineStatus tone="error">{uiText('agents.cognitive.failedEngines')}</InlineStatus> : null}
+      <CollapsibleCard
+        defaultExpanded
+        title={uiText('agents.runtimeContext.movedTitle')}
+        subtitle={uiText('agents.runtimeContext.movedSubtitle')}
+      >
+        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.55, color: 'var(--lk-fg-3)' }}>{uiText('agents.runtimeContext.movedHelp')}</p>
+      </CollapsibleCard>
 
       <CollapsibleCard
         defaultExpanded

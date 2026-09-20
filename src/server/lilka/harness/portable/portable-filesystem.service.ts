@@ -77,7 +77,7 @@ export class PortableFilesystem {
     return text;
   }
 
-  async writeTextAtomic(root: string, relativePath: string, content: string): Promise<void> {
+  async writeTextAtomic(root: string, relativePath: string, content: string, options: { expectedText?: string | null } = {}): Promise<void> {
     if (content.includes('\0')) throw new Error(`Portable document contains NUL bytes: ${relativePath}`);
     await this.ensureRoot(root);
     const target = await this.assertConfined(root, relativePath, { allowMissingLeaf: true });
@@ -86,12 +86,22 @@ export class PortableFilesystem {
     const temporary = `${target}.${process.pid}-${randomUUID()}.tmp`;
     const handle = await open(temporary, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
     try {
-      await handle.writeFile(content, 'utf8');
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    try {
+      try {
+        await handle.writeFile(content, 'utf8');
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      if (options.expectedText !== undefined) {
+        // Recheck after staging, immediately before publication. Cooperating
+        // Lilka writers also hold the root lock; this catches external edits
+        // made during reconciliation without overwriting their new document.
+        const current = await this.readText(root, relativePath).catch((error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') return null;
+          throw error;
+        });
+        if (current !== options.expectedText) throw new Error(`Portable document changed during publication: ${relativePath}`);
+      }
       await rename(temporary, target);
     } catch (error) {
       await rm(temporary, { force: true });

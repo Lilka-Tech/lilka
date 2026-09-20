@@ -858,3 +858,41 @@ describe('CRU-10/11 explicit mixed argument freshness', () => {
     expect(providerRequests).toBe(0);
   });
 });
+
+it('COMP-03/04 publishes an accepted decision conclusion without tools or a generative call', async () => {
+  const operational = {
+    version: 1 as const,
+    engine: { kind: 'decision' as const, provider: 'fixture', model: 'finite-choice' },
+    durationMs: 4,
+    outcomes: [
+      {
+        kind: 'decision' as const,
+        id: 'complete',
+        evaluation: 'tool_routing',
+        selectedCandidateId: 'DONE',
+        candidates: [{ id: 'DONE', description: 'No action necessary' }],
+        criteria: 'Does the evidence require an action?',
+        measures: { probability: { value: 0.98, meaning: 'exclusive_candidate_probability' as const } },
+        evidence: [],
+      },
+      { kind: 'conclusion' as const, id: 'result', status: 'completed' as const, result: { action: 'none' } },
+    ],
+  };
+  let calls = 0;
+  const model = await createCognitiveExecutionModel({
+    allowSystem2: false,
+    strictDecisions: true,
+    tools: {},
+    model: fakeModel(() => {
+      calls++;
+      throw new Error('Generative model must remain unused');
+    }),
+    decide: async () => ({ kind: 'done', result: operational }),
+  });
+  const result = streamText({ model, prompt: 'No action is needed.' });
+  const chunks = await drain(result);
+  expect(JSON.parse(await result.text)).toEqual(operational);
+  expect(calls).toBe(0);
+  expect(chunks.filter((chunk) => chunk.type === 'tool-call')).toEqual([]);
+  expect(await result.totalUsage).toMatchObject({ inputTokens: 0, outputTokens: 0 });
+});

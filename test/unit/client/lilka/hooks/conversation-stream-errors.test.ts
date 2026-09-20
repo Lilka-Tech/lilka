@@ -31,6 +31,15 @@ describe('Structured generation errors', () => {
     expect(text).not.toContain('No configured provider');
     expect(text).toContain('internal error');
   });
+  it('reclassifies the TypeORM transaction-not-started failure surfaced while journaling a completed generation', () => {
+    const text = formatStructuredInterruptionMessage(
+      'fallback_exhausted',
+      'Transaction is not started yet, start transaction before committing or rolling it back.',
+    );
+    expect(text).not.toContain('No configured provider');
+    expect(text).toContain('internal error');
+    expect(text).toContain('Transaction is not started yet');
+  });
   it('keeps a generic internal-error explanation when no reason is provided', () => {
     const text = formatStructuredInterruptionMessage('internal_error');
     expect(text).toContain('internal error');

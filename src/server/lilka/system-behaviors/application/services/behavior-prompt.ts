@@ -18,7 +18,7 @@ export function behaviorAgentId(projectId: string, key: string): string {
  * project-owned overrides stored in the settings row. Only meaningful for behaviors whose
  * `kind` is `agent-less` (context-compression, streaming-status).
  */
-export type AgentlessBehaviorExecutorKind = 'model' | 'acp';
+export type AgentlessBehaviorExecutorKind = 'model' | 'acp' | 'decision';
 
 export type AgentlessBehaviorConfig = {
   systemPrompt: string;
@@ -26,14 +26,20 @@ export type AgentlessBehaviorConfig = {
   executorKind: AgentlessBehaviorExecutorKind;
   modelId: string | null;
   agentId: string | null;
+  decisionModelId: string | null;
 };
 
 export function pickExecutorPromptFields(prompts: Record<string, string>): Record<string, string> {
   const executorKind: AgentlessBehaviorExecutorKind =
-    prompts.executorKind === 'acp' || (!prompts.executorKind && prompts.agentId?.trim() && !prompts.modelId?.trim()) ? 'acp' : 'model';
+    prompts.executorKind === 'decision'
+      ? 'decision'
+      : prompts.executorKind === 'acp' || (!prompts.executorKind && prompts.agentId?.trim() && !prompts.modelId?.trim())
+        ? 'acp'
+        : 'model';
   const fields: Record<string, string> = { executorKind };
   if (executorKind === 'acp' && prompts.agentId?.trim()) fields.agentId = prompts.agentId.trim();
   if (executorKind === 'model' && prompts.modelId?.trim()) fields.modelId = prompts.modelId.trim();
+  if (executorKind === 'decision' && prompts.decisionModelId?.trim()) fields.decisionModelId = prompts.decisionModelId.trim();
   return fields;
 }
 
@@ -45,10 +51,15 @@ export function resolveAgentlessConfig(key: SystemBehaviorKey, prompts: Record<s
   const systemPrompt = prompts.systemPrompt?.trim() || prompts.prompt?.trim() || legacy?.trim() || (defaults.systemPrompt ?? '');
   const taskPrompt = prompts.taskPrompt ?? defaults.taskPrompt ?? '';
   const executorKind: AgentlessBehaviorExecutorKind =
-    prompts.executorKind === 'acp' || (!prompts.executorKind && prompts.agentId?.trim() && !prompts.modelId?.trim()) ? 'acp' : 'model';
+    prompts.executorKind === 'decision'
+      ? 'decision'
+      : prompts.executorKind === 'acp' || (!prompts.executorKind && prompts.agentId?.trim() && !prompts.modelId?.trim())
+        ? 'acp'
+        : 'model';
   const modelId = executorKind === 'model' && prompts.modelId?.trim() ? prompts.modelId.trim() : null;
   const agentId = executorKind === 'acp' && prompts.agentId?.trim() ? prompts.agentId.trim() : null;
-  return { systemPrompt, taskPrompt, executorKind, modelId, agentId };
+  const decisionModelId = executorKind === 'decision' && prompts.decisionModelId?.trim() ? prompts.decisionModelId.trim() : null;
+  return { systemPrompt, taskPrompt, executorKind, modelId, agentId, decisionModelId };
 }
 
 /** Deterministic revision for optimistic concurrency on the settings row (no agent needed). */

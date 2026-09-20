@@ -54,6 +54,7 @@ describe('execution presentation', () => {
               agentAvatar="Q"
               body="FINAL_RESPONSE"
               parts={parts}
+              activitySummary="Reviewed the repository and validated the result"
               duration="8.0s"
               executionKey="A:chat:run"
               executionStatus={streaming ? 'running' : 'completed'}
@@ -74,10 +75,17 @@ describe('execution presentation', () => {
 
       const activityToggle = activityToggles(container)[0];
       expect(activityToggle).not.toBeUndefined();
-      await act(async () => activityToggle!.click());
+      expect(activityToggle?.textContent).toContain('Reviewed the repository and validated the result');
+      expect(activityToggle?.textContent).not.toContain('reasoning step');
+      expect(activityToggle?.textContent).not.toContain('tools');
+      await act(async () => activityToggle?.click());
       expect(container.textContent).toContain('BACKEND_REASONING');
+      const reasoningPart = container.querySelector('[data-reasoning-part]') as HTMLElement | null;
+      expect(reasoningPart?.textContent).toBe('BACKEND_REASONING');
+      expect((reasoningPart?.firstElementChild as HTMLElement | null)?.style.fontStyle).toBe('normal');
       expect(container.textContent).toContain('Read File');
       expect(container.textContent).toContain('Failed Read');
+      expect(container.textContent).not.toContain('Tool Call');
       expect(container.textContent!.indexOf('BACKEND_REASONING')).toBeLessThan(container.textContent!.indexOf('Read File'));
       expect(container.textContent!.indexOf('read_file')).toBeLessThan(container.textContent!.indexOf('FINAL_RESPONSE'));
 
@@ -190,6 +198,7 @@ describe('execution presentation', () => {
               agentColor="red"
               agentAvatar="Q"
               body="END"
+              activitySummary="GLOBAL_ACTIVITY_SUMMARY"
               parts={[
                 { type: 'reasoning', text: 'FIRST_BLOCK' },
                 { type: 'tool-call', toolCall: { id: 't1', name: 'alpha', input: '{}', out: 'A', status: 'done' } },
@@ -205,6 +214,8 @@ describe('execution presentation', () => {
       );
       const toggles = activityToggles(container);
       expect(toggles).toHaveLength(2);
+      expect(toggles[0]!.textContent).not.toBe(toggles[1]!.textContent);
+      expect(container.textContent).not.toContain('GLOBAL_ACTIVITY_SUMMARY');
       expect(container.textContent).not.toContain('FIRST_BLOCK');
       expect(container.textContent).not.toContain('SECOND_BLOCK');
       await act(async () => toggles[0]!.click());
@@ -216,6 +227,38 @@ describe('execution presentation', () => {
       await act(async () => toggles[0]!.click());
       expect(container.textContent).not.toContain('FIRST_BLOCK');
       expect(container.textContent).toContain('SECOND_BLOCK');
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+      window.happyDOM.abort();
+    }
+  });
+
+  it('renders flow diagrams as a compact part of the response instead of a full-width panel', async () => {
+    const window = setupDom();
+    const { createRoot } = await import('react-dom/client');
+    const { AgentMsg } = await import('@/client/lilka/components/molecules/AgentMsg');
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(
+          <AgentMsg
+            agentName="QA"
+            agentColor="red"
+            agentAvatar="Q"
+            body={'# Overview\n```mermaid\nflowchart TD\nA[ContextFocus] --> B[Compaction]\nB --> C[ChangesPanel]\n```'}
+          />,
+        ),
+      );
+      const diagram = container.querySelector('[data-flow-diagram]') as HTMLElement | null;
+      const node = container.querySelector('[data-flow-node]') as HTMLElement | null;
+      const diagramCode = diagram?.closest('code') as HTMLElement | null;
+      expect(diagramCode?.style.border).toBe('0px');
+      expect(diagramCode?.style.background).toBe('transparent');
+      expect(node?.style.maxWidth).toBe('440px');
+      expect(node?.style.boxShadow).toBe('');
     } finally {
       await act(async () => root.unmount());
       container.remove();

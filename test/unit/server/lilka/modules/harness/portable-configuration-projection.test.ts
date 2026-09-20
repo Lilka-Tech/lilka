@@ -1,5 +1,5 @@
 import { expect, it } from 'bun:test';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
@@ -56,11 +56,18 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
             name: 'Deploy',
             description: '',
             files: [{ path: 'SKILL.md', content: '# Skill' }],
+            clonedFrom: {
+              sourceSkillId: '00000000-0000-4000-8000-000000000099',
+              version: '2.1.0',
+              clonedAt: '2026-09-19T12:00:00.000Z',
+            },
           },
         ],
         agents: [
           {
             ref: 'agent:release',
+            knowledgeLabRefs: ['00000000-0000-4000-8000-000000000081'],
+            injectKnowledgeContext: true,
             name: 'Release',
             description: '',
             type: 'internal',
@@ -88,12 +95,19 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
                 ref: 'step:one',
                 name: 'One',
                 stepKind: 'normal',
+                curationStage: 'summary',
                 agentRef: 'agent:release',
                 allowedNextStepRefs: [],
                 maxRetries: 3,
               },
             ],
-            versions: [],
+            versions: [
+              {
+                version: 2,
+                snapshotJson: { name: 'Release v2', entryStepRef: 'step:one' },
+                isCurrent: true,
+              },
+            ],
           },
         ],
       },
@@ -104,9 +118,46 @@ it('projects instructions, Skills, Guides, Lilka agents and agencies into their 
     expect((await store.readSkill(root, 'deploy')).files[0].path).toBe('skill.md');
     expect((await store.readGuide(root, 'runbooks', 'deploy')).metadata.audience).toBe('selected-agents');
     expect((await store.readAgent(root, 'release')).systemPrompt).toBe('Ship safely');
+    expect((await store.readAgent(root, 'release')).config.knowledgeLabRefs).toEqual(['00000000-0000-4000-8000-000000000081']);
     expect((await store.readAgency(root, 'release')).config.entryStepId).toBe('step:one');
+    expect((await store.readAgency(root, 'release')).config.versions).toEqual(snapshot.harness.agencies[0]?.versions);
+    expect((await store.readAgency(root, 'release')).config.steps[0]?.curationStage).toBe('summary');
     const imports = await new PortableConfigurationImportService(new PortableFilesystem()).inspect(root, new Set(['skill:deploy']));
     expect(imports.map((item) => item.kind).sort()).toEqual(['agency', 'agent', 'guide', 'instructions', 'skill']);
+    const fresh = new PortableConfigurationReconciliationService(
+      new PortableConfigurationImportService(new PortableFilesystem()),
+      new PortableConfigurationProjectionService(store),
+      new PortableManifestStore(new PortableFilesystem()),
+      new PortableFilesystem(),
+    );
+    const adopted = await fresh.reconcile(
+      root,
+      ProjectSnapshotSchema.parse(EMPTY_PROJECT_SNAPSHOT),
+      {
+        schemaVersion: 1,
+        project: { id: 'origin' },
+        resources: [],
+        aliases: {},
+        tombstones: [],
+        extensions: {},
+        checkpoint: { reconciledAt: null, revision: 0 },
+        migration: {
+          source: null,
+          sourceVersion: null,
+          migratedAt: null,
+          backupPath: null,
+          incomplete: false,
+        },
+      },
+      [],
+    );
+    expect(adopted.snapshot.harness.skills[0]).toMatchObject({
+      name: 'Deploy',
+      files: [{ path: 'SKILL.md', content: '# Skill' }],
+      clonedFrom: { version: '2.1.0' },
+    });
+    expect(adopted.snapshot.harness.agencies[0]?.versions).toEqual(snapshot.harness.agencies[0]?.versions);
+    expect(adopted.snapshot.meta.linkedAgencyRefs).toContain('agency:release');
     const importedAgent = imports.find((item) => item.kind === 'agent');
     expect(importedAgent).toMatchObject({
       trustReviewRequired: true,
@@ -186,6 +237,42 @@ it('imports one-sided filesystem edits, preserves concurrent edits, and indexes 
     const conflict = await service.reconcile(root, changedLocally, indexed.manifest);
     expect(conflict.conflicts).toHaveLength(1);
     expect(await readFile(join(root, 'agents.md'), 'utf8')).toBe('second filesystem edit\n');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('rejects unsupported agent dependencies before publishing any project files', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-unsupported-dependency-'));
+  try {
+    const projection = new PortableConfigurationProjectionService(new PortableConfigurationStore(new PortableFilesystem()));
+    for (const dependency of [{ mcpRefs: ['mcp:local-private'] }, { toolPermissionRefs: ['tool:project/custom'] }]) {
+      const snapshot = ProjectSnapshotSchema.parse({
+        ...EMPTY_PROJECT_SNAPSHOT,
+        harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, agents: [{ ref: 'agent:bound', name: 'Bound', ...dependency }] },
+      });
+      await expect(projection.project(root, snapshot)).rejects.toThrow('cannot preserve dependencies');
+      expect(await readdir(root)).toEqual([]);
+    }
+    const withPlugin = ProjectSnapshotSchema.parse({
+      ...EMPTY_PROJECT_SNAPSHOT,
+      harness: {
+        ...EMPTY_PROJECT_SNAPSHOT.harness,
+        agents: [{ ref: 'agent:bound', name: 'Bound' }],
+        plugins: [
+          {
+            ref: 'plugin:private',
+            format: 'codex',
+            version: '1.0.0',
+            digest: 'a'.repeat(64),
+            source: { type: 'local-import' },
+            bindings: [{ agentRef: 'agent:bound', componentRef: 'component:local' }],
+          },
+        ],
+      },
+    });
+    await expect(projection.project(root, withPlugin)).rejects.toThrow('cannot preserve native plugin bindings');
+    expect(await readdir(root)).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

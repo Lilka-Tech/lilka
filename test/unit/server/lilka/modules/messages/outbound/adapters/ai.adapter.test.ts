@@ -124,6 +124,7 @@ describe('AiAdapter', () => {
         traceId: 'active-trace',
         generationRunId: 'active-run',
         currentDepth: 0,
+        maxDepth: 3,
         ancestorDeniedEngines: undefined,
       });
   });
@@ -188,6 +189,7 @@ describe('AiAdapter', () => {
       traceId: 'active-trace',
       generationRunId: 'active-run',
       currentDepth: 0,
+      maxDepth: 3,
       ancestorDeniedEngines: undefined,
     });
   });

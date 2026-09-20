@@ -12,7 +12,7 @@ import {
   hasPublishedCognitiveOutput,
 } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-fallback';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
-import { resolveExecutionStrategy } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { WORKFLOW_TRANSITION_CONTINUE, type WorkflowTransitionCandidate } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -28,7 +28,6 @@ import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { AGENCY_FAIL_STEP_NAME, AGENCY_FINAL_STEP_NAME, isAgencyOutcomeLabel } from '@/server/shared/constants/agency-final-step.constants';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { withCognitivePolicy } from '@/server/shared/modules/ai/cognitive-execution-policy';
@@ -248,7 +247,7 @@ export class GenerateTaskStepMessageUseCase {
         },
         () => withCognitivePolicy(agent.cognitivePolicy ?? null, () => this.executeForAgent(input, step, agent, cognitiveParts, observedStreamParts)),
       );
-    return isSystem2Forbidden() || resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_1_ONLY ? withoutSystem2(run) : run();
+    return isSystem2Forbidden() || isDecisionOnly(agent) ? withoutSystem2(run) : run();
   }
 
   private async executeForAgent(

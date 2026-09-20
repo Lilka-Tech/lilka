@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
 import type { LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import { AgentsMdReaderService } from './agents-md-reader.service';
 import { BehaviorHookService } from './behavior-hook.service';
@@ -58,7 +59,7 @@ export class SessionContextService {
       this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Failed to read portable agents.md for session context');
     }
     const cwd = input.payload.cwd?.trim() ?? null;
-    await this.conversations.update(input.conversationId, { sessionContext: merged || null, sessionContextCwd: cwd });
+    await updateConversationState(this.conversations, input.conversationId, { sessionContext: merged || null, sessionContextCwd: cwd });
     return merged || null;
   }
 
@@ -67,6 +68,6 @@ export class SessionContextService {
   }
 
   async clearForConversation(conversationId: string): Promise<void> {
-    await this.conversations.update(conversationId, { sessionContext: null, sessionContextCwd: null });
+    await updateConversationState(this.conversations, conversationId, { sessionContext: null, sessionContextCwd: null });
   }
 }

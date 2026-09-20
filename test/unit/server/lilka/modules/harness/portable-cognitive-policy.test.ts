@@ -10,6 +10,7 @@ import { PortableConfigurationImportService } from '@/server/lilka/harness/porta
 import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
 import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
 import { PortableConfigurationStore } from '@/server/lilka/harness/portable-resources/portable-configuration-store.service';
+import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import {
   COGNITIVE_REF_TYPES,
   PortableCognitivePolicySchema,
@@ -44,9 +45,24 @@ const policy = serializeCognitivePolicy(
 function fixture() {
   const snapshot = ProjectSnapshotSchema.parse({
     ...EMPTY_PROJECT_SNAPSHOT,
+    meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, linkedAgentRefs: ['agent:router'] },
     harness: {
       ...EMPTY_PROJECT_SNAPSHOT.harness,
-      agents: [{ ref: 'agent:router', name: 'Router', cognitivePolicy: policy }],
+      agents: [
+        {
+          ref: 'agent:router',
+          name: 'Router',
+          description: 'Router',
+          type: 'internal',
+          toolUseMode: AgentCapabilityMode.DIRECT,
+          skillUseMode: AgentCapabilityMode.DIRECT,
+          mcpUseMode: AgentCapabilityMode.DIRECT,
+          mcpRefs: [],
+          skillRefs: [],
+          toolPermissionRefs: [],
+          cognitivePolicy: policy,
+        },
+      ],
     },
   });
   const filesystem = new PortableFilesystem();
@@ -77,6 +93,44 @@ function fixture() {
   };
 }
 
+async function writeLegacyPortableAgent(store: PortableConfigurationStore, root: string, cognitivePolicy: typeof policy) {
+  await store.writeAgent(root, {
+    metadata: { id: 'router', name: 'Router', description: 'Router', 'lilka-schema': 2, enabled: true },
+    systemPrompt: '',
+    config: {
+      backendRequirements: [],
+      modelRequirements: [],
+      skillRefs: [],
+      mcpRefs: [],
+      toolRefs: [],
+      skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
+      toolUseMode: AgentCapabilityMode.DIRECT,
+      toolExecutionMode: 'parallel',
+      generation: {},
+      executionSequence: [],
+      decisionModelRef: null,
+      decisionMode: 'none',
+      decisionPolicy: null,
+      cognitivePolicy,
+    },
+  });
+}
+
+test('v0 projection does not embed legacy cognitivePolicy on portable agents', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-policy-projection-v0-'));
+  try {
+    const f = fixture();
+    const snapshot = structuredClone(f.snapshot);
+    delete snapshot.harness.agents[0].cognitivePolicy;
+    await f.projection.project(root, snapshot);
+    const document = await f.store.readAgent(root, 'router');
+    expect(document.config.cognitivePolicy).toBeUndefined();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test('CRU-08 filesystem round-trip preserves distinct cognitive engines, rejects unresolved refs, and reconciles edits', async () => {
   const root = await mkdtemp(join(tmpdir(), 'lilka-policy-roundtrip-'));
   try {
@@ -96,6 +150,7 @@ test('CRU-08 filesystem round-trip preserves distinct cognitive engines, rejects
     const resolved = (await f.imports.inspect(root, installed)).find((item) => item.kind === 'agent');
     expect(resolved?.kind === 'agent' ? resolved.unresolvedReferences : undefined).toEqual([]);
     const indexed = await f.service.reconcile(root, f.snapshot, f.manifest);
+    expect(indexed.conflicts).toEqual([]);
     const edited = structuredClone(policy);
     edited.routes.tool_selection!.engines.reverse();
     edited.routes.tool_selection!.minConfidence = 0.95;
@@ -104,7 +159,7 @@ test('CRU-08 filesystem round-trip preserves distinct cognitive engines, rejects
       ...document,
       config: { ...document.config, cognitivePolicy: edited },
     });
-    const result = await f.service.reconcile(root, f.snapshot, indexed.manifest);
+    const result = await f.service.reconcile(root, indexed.snapshot, indexed.manifest);
     expect(result.conflicts).toEqual([]);
     expect(result.snapshot.harness.agents[0].cognitivePolicy).toEqual(edited);
     expect(result.snapshot.harness.agents[0].ref).toBe('agent:router');
@@ -121,13 +176,14 @@ for (const value of [null, undefined]) {
       await f.projection.project(root, f.snapshot);
       const document = await f.store.readAgent(root, 'router');
       const indexed = await f.service.reconcile(root, f.snapshot, f.manifest);
+      expect(indexed.conflicts).toEqual([]);
       await f.store.writeAgent(root, {
         ...document,
         config: { ...document.config, cognitivePolicy: value },
       });
-      const result = await f.service.reconcile(root, f.snapshot, indexed.manifest);
+      const result = await f.service.reconcile(root, indexed.snapshot, indexed.manifest);
       expect(result.conflicts).toEqual([]);
-      expect(result.snapshot.harness.agents[0].cognitivePolicy).toBe(value);
+      expect(result.snapshot.harness.agents[0].cognitivePolicy ?? null).toBe(value ?? null);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -138,7 +194,7 @@ test('CRU-05/08 malformed engine references in an actual portable file are rejec
   const root = await mkdtemp(join(tmpdir(), 'lilka-policy-invalid-'));
   try {
     const f = fixture();
-    await f.projection.project(root, f.snapshot);
+    await writeLegacyPortableAgent(f.store, root, policy);
     const path = 'lilka-agents/router/agent.md';
     const content = await f.filesystem.readText(root, path);
     await f.filesystem.writeTextAtomic(root, path, content.replaceAll(`decision-model:${primary}`, `model:${primary}`));
@@ -219,7 +275,6 @@ test('matching edits resolve a real file conflict when local policy and fallback
       const snapshot = structuredClone(f.snapshot);
       const agent = snapshot.harness.agents[0];
       agent.cognitivePolicy = structuredClone(policy);
-      // Legacy snapshots already contain local IDs alongside correct portable refs.
       agent.cognitivePolicy.routes.tool_selection!.engines[0].id = localId;
       agent.executionSequence = [
         { type: 'model', id: localId, ref: `model:${primary}` },

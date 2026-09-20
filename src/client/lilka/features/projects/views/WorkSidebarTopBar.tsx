@@ -1,6 +1,7 @@
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { Tooltip } from '@/client/lilka/components/atoms/Tooltip';
 import { t as uiText } from '@/client/lilka/i18n';
+import { useSidebarRail } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import type { WorkSection } from './work-section';
 
 interface WorkSegment {
@@ -22,15 +23,16 @@ interface WorkSidebarTopBarProps {
  * the sidebar divider still runs all the way to y=0.
  */
 export function WorkSidebarTopBar({ activeSection, onSelectSection }: WorkSidebarTopBarProps) {
+  const rail = useSidebarRail();
   const segments: WorkSegment[] = [
     { id: 'conversations', label: uiText('components.conversations.86d0e6'), icon: 'Chat' },
     { id: 'agencies', label: uiText('components.agencies.24a882'), icon: 'Agency' },
   ];
 
   return (
-    <div className="lk-work-sidebar-topbar">
+    <div className="lk-work-sidebar-topbar" data-rail={rail ? 'true' : undefined}>
       <div className="lk-work-sidebar-topbar__band" aria-hidden="true" />
-      <nav className="lk-work-sidebar-topbar__segmented" aria-label={uiText('projects.work.areas.e91863')}>
+      <nav className="lk-work-sidebar-topbar__segmented" aria-label={uiText('projects.work.areas.e91863')} data-rail={rail ? 'true' : undefined}>
         {segments.map((segment) => {
           // Archived reuses the Conversations/Agencies surfaces; keep the matching
           // segment highlighted while archived is active is not needed (archived is

@@ -3,6 +3,7 @@ import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ProjectVisibility } from '@/server/shared/enums/project/project-visibility.enum';
+import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 
 const logger = { info: () => undefined, debug: () => undefined } as any;
 const projectId = '00000000-0000-4000-8000-000000000001';
@@ -23,8 +24,19 @@ function createUseCase() {
     mcpUseMode: AgentCapabilityMode.DIRECT,
     toolCallPermissions: [{ mcpId: permittedMcpId }, { skillId: permittedSkillId }, { toolId: '00000000-0000-4000-8000-000000000099' }],
   };
-  const mcp = (id: string, originProjectId: string | null = null) => ({ id, name: `MCP ${id}`, originProjectId, tools: [] });
-  const skill = (id: string, originProjectId: string | null = null) => ({ id, name: `Skill ${id}`, description: 'safe', originProjectId, files: [] });
+  const mcp = (id: string, originProjectId: string | null = null) => ({
+    id,
+    name: `MCP ${id}`,
+    originProjectId,
+    tools: [],
+  });
+  const skill = (id: string, originProjectId: string | null = null) => ({
+    id,
+    name: `Skill ${id}`,
+    description: 'safe',
+    originProjectId,
+    files: [],
+  });
   return new BuildProjectSnapshotUseCase(
     logger,
     {
@@ -56,11 +68,30 @@ function createUseCase() {
         throw new Error('global skill lookup must not be called');
       },
     },
-    { legacyEventAliases: async () => ({}), getOrCreateHarnessRef: async (_projectId: string, type: string, id: string) => `${type}:${id}` },
+    {
+      legacyEventAliases: async () => ({}),
+      getOrCreateHarnessRef: async (_projectId: string, type: string, id: string) => `${type}:${id}`,
+    },
     { find: async () => [] },
-    { find: async () => [], createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
-    { find: async () => [], createQueryBuilder: () => ({ where: () => ({ getMany: async () => [] }) }) },
-    { createQueryBuilder: () => ({ where: () => ({ orderBy: () => ({ addOrderBy: () => ({ getMany: async () => [] }) }) }) }) },
+    {
+      find: async () => [],
+      createQueryBuilder: () => ({
+        where: () => ({ getMany: async () => [] }),
+      }),
+    },
+    {
+      find: async () => [],
+      createQueryBuilder: () => ({
+        where: () => ({ getMany: async () => [] }),
+      }),
+    },
+    {
+      createQueryBuilder: () => ({
+        where: () => ({
+          orderBy: () => ({ addOrderBy: () => ({ getMany: async () => [] }) }),
+        }),
+      }),
+    },
     { find: async () => [] },
     { find: async () => [] },
     { find: async () => [] },
@@ -70,9 +101,146 @@ function createUseCase() {
 }
 
 describe('BuildProjectSnapshotUseCase capability closure', () => {
+  it('fails automatic sharing before silently dropping a local custom-tool permission', async () => {
+    for (const permission of [
+      { kind: 'tool', toolId: 'local-tool', tool: { kind: 'custom' } },
+      { kind: 'tool', toolId: 'missing-tool' },
+      { kind: 'mcp', mcpId: 'local-mcp' },
+    ]) {
+      const useCase = createUseCase();
+      const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+      agent.toolCallPermissions = [permission];
+      await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('cannot preserve');
+    }
+  });
+
+  it('preserves scoped advisor closure and policy while bounding cycles and rejecting foreign helpers', async () => {
+    const useCase = createUseCase();
+    const primary = (await useCase.agentRepository.findAgentsByIds())[0];
+    primary.scopeProjectId = projectId;
+    const policy = { version: 1, purpose: 'Inspect selected evidence', limits: { maxCalls: 2 } };
+    primary.toolCallPermissions = [{ kind: 'advisor', advisorAgentId: 'helper', advisorPolicy: policy }];
+    const helper = {
+      ...primary,
+      id: 'helper',
+      name: 'Helper',
+      scopeProjectId: projectId,
+      toolCallPermissions: [{ kind: 'advisor', advisorAgentId: primary.id }],
+    };
+    useCase.agentRepository.findAgentById = async () => helper;
+    const snapshot = await useCase.execute(projectId, { automaticSharing: true });
+    expect(snapshot.harness.agents).toHaveLength(2);
+    expect(snapshot.harness.agents[0].advisorBindings).toEqual([{ agentRef: 'agent:helper', policy: AdvisorPolicySchema.parse(policy) }]);
+    expect(snapshot.harness.agents[1].advisorBindings).toEqual([{ agentRef: `agent:${agentId}`, policy: null }]);
+    helper.scopeProjectId = 'foreign-project';
+    await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('outside the exported project scope');
+  });
+
+  it('rejects a private advisor even when stale project links already include it', async () => {
+    for (const scopeProjectId of [null, 'foreign-project']) {
+      const useCase = createUseCase();
+      const primary = (await useCase.agentRepository.findAgentsByIds())[0];
+      primary.scopeProjectId = projectId;
+      primary.toolCallPermissions = [{ kind: 'advisor', advisorAgentId: 'private-helper' }];
+      const helper = { ...primary, id: 'private-helper', name: 'Private helper', scopeProjectId, toolCallPermissions: [] };
+      useCase.agentRepository.findAgentsByIds = async () => [primary, helper];
+      await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('outside the exported project scope');
+    }
+  });
+
+  it('preserves built-in bindings and rejects missing Skills in automatic sharing', async () => {
+    const useCase = createUseCase();
+    const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+    agent.toolCallPermissions = [{ kind: 'tool', toolId: 'local-tool', tool: { id: 'local-tool', kind: 'builtin', name: 'calculate' } }];
+    const snapshot = await useCase.execute(projectId, { automaticSharing: true });
+    expect(snapshot.harness.agents[0].toolPermissionRefs).toEqual(['tool:builtin/calculate']);
+    expect(snapshot.harness.builtinToolRequirements).toEqual([{ ref: 'tool:builtin/calculate', name: 'calculate' }]);
+    agent.toolCallPermissions = [{ kind: 'skill', skillId: 'missing-skill' }];
+    await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('cannot resolve Skill dependency');
+  });
+
+  it('requires an explicit project clone before publishing a private or foreign Skill dependency', async () => {
+    for (const originProjectId of [null, '00000000-0000-4000-8000-000000000099']) {
+      const useCase = createUseCase();
+      const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+      agent.toolCallPermissions = [{ kind: 'skill', skillId: permittedSkillId }];
+      const privateSkill = {
+        id: permittedSkillId,
+        name: 'Private instructions',
+        description: '',
+        originProjectId,
+        files: [{ path: 'SKILL.md', content: 'PRIVATE_SKILL_SENTINEL' }],
+      };
+      useCase.skillRepository.findByIds = async () => [privateSkill];
+      await expect(useCase.execute(projectId, { automaticSharing: true })).rejects.toThrow('requires a project-owned Skill');
+      privateSkill.originProjectId = projectId;
+      const shared = await useCase.execute(projectId, { automaticSharing: true });
+      expect(shared.harness.skills.find((skill: { ref: string }) => skill.ref === `skill:${permittedSkillId}`).files[0].content).toBe('PRIVATE_SKILL_SENTINEL');
+    }
+  });
+
+  it('keeps behavior-owned cron schedules out of the generic trigger projection', async () => {
+    const useCase = createUseCase();
+    useCase.triggers = {
+      find: async () => [
+        { id: '00000000-0000-4000-8000-000000000090', type: 'cron', name: 'Self Improvement (daily)', behaviorKey: 'self-improvement', isActive: false },
+        { id: '00000000-0000-4000-8000-000000000091', type: 'cron', name: 'User schedule', behaviorKey: null, isActive: false },
+      ],
+    };
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['User schedule']);
+  });
+
+  it('identifies unmarked legacy trigger ownership from agency and agent targets rather than names', async () => {
+    const useCase = createUseCase();
+    const ownedAgent = '00000000-0000-4000-8000-000000000092';
+    const ownedAgency = '00000000-0000-4000-8000-000000000093';
+    const findAgents = useCase.agentRepository.findAgentsByIds;
+    useCase.agentRepository.findAgentsByIds = (ids: string[]) =>
+      ids.includes(ownedAgent) ? [{ id: ownedAgent, behaviorKey: 'conversation-title' }] : findAgents(ids);
+    useCase.agencyRepository.findAgenciesByIds = async (ids: string[]) => (ids.includes(ownedAgency) ? [{ id: ownedAgency, behaviorKey: 'chronicle' }] : []);
+    useCase.triggers = {
+      find: async () => [
+        { id: '00000000-0000-4000-8000-000000000090', type: 'cron', name: 'Renamed agency schedule', agencyId: ownedAgency, isActive: false },
+        { id: '00000000-0000-4000-8000-000000000091', type: 'cron', name: 'Renamed agent schedule', agentId: ownedAgent, isActive: false },
+        { id: '00000000-0000-4000-8000-000000000094', type: 'cron', name: 'Conversation Titles (daily)', isActive: false },
+      ],
+    };
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['Conversation Titles (daily)']);
+  });
+
+  it('uses stable Knowledge lab refs only for the portable sharing build', async () => {
+    const useCase = createUseCase();
+    const sourceAgent = (await useCase.agentRepository.findAgentsByIds())[0];
+    sourceAgent.knowledgeLabIds = ['local-lab'];
+    let calls = 0;
+    useCase.knowledgePortable = {
+      getPortableLabRefs: async (id: string, labIds: string[]) => {
+        calls++;
+        expect(id).toBe(projectId);
+        expect(labIds).toEqual(['local-lab']);
+        return ['00000000-0000-4000-8000-000000000081'];
+      },
+    };
+    expect((await useCase.execute(projectId)).harness.agents[0].knowledgeLabRefs).toBeUndefined();
+    expect(calls).toBe(0);
+    expect((await useCase.execute(projectId, { includePortableKnowledge: true })).harness.agents[0].knowledgeLabRefs).toEqual([
+      '00000000-0000-4000-8000-000000000081',
+    ]);
+    expect(calls).toBe(1);
+  });
   it('omits private and unresolved task traces rather than exporting them without their owner', async () => {
     const useCase = createUseCase();
-    useCase.tasks = { find: async () => [{ id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } }] };
+    useCase.tasks = {
+      find: async () => [
+        {
+          id: 'private',
+          status: 'completed',
+          triggerExecution: { curation: { principalId: 'owner' } },
+        },
+      ],
+    };
     useCase.traces = {
       find: async () => [
         { id: 'private-trace', taskId: 'private' },
@@ -89,7 +257,11 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const useCase = createUseCase();
     useCase.tasks = {
       find: async () => [
-        { id: 'private', status: 'completed', triggerExecution: { curation: { principalId: 'owner' } } },
+        {
+          id: 'private',
+          status: 'completed',
+          triggerExecution: { curation: { principalId: 'owner' } },
+        },
         { id: 'ordinary-task', status: 'running' },
       ],
     };
@@ -101,13 +273,39 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       surface: 'chat',
       updatedAt: now,
       messages: [
-        { id: 'ordinary', role: 'user', content: 'ordinary text', createdAt: now },
-        { id: 'ordinary-task-message', taskId: 'ordinary-task', role: 'assistant', content: 'ordinary task text', createdAt: now },
-        { id: 'private-message', taskId: 'private', role: 'assistant', content: 'PRIVATE_EVIDENCE', createdAt: now },
-        { id: 'unknown-message', taskId: 'unknown', role: 'assistant', content: 'UNKNOWN_EVIDENCE', createdAt: now },
+        {
+          id: 'ordinary',
+          role: 'user',
+          content: 'ordinary text',
+          createdAt: now,
+        },
+        {
+          id: 'ordinary-task-message',
+          taskId: 'ordinary-task',
+          role: 'assistant',
+          content: 'ordinary task text',
+          createdAt: now,
+        },
+        {
+          id: 'private-message',
+          taskId: 'private',
+          role: 'assistant',
+          content: 'PRIVATE_EVIDENCE',
+          createdAt: now,
+        },
+        {
+          id: 'unknown-message',
+          taskId: 'unknown',
+          role: 'assistant',
+          content: 'UNKNOWN_EVIDENCE',
+          createdAt: now,
+        },
       ],
     };
-    useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
+    useCase.conversationRepository = {
+      findAllByProjectId: async () => [conversation],
+      findConversationById: async () => conversation,
+    };
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.conversations.items[0].messages).toHaveLength(2);
     expect(snapshot.conversations.items[0].messages[0].content).toBe('ordinary text');
@@ -120,7 +318,16 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const now = new Date();
     const authorId = '11111111-1111-4111-8111-111111111111';
     useCase.tasks = {
-      find: async () => [{ id: 'ordinary-task', type: 'agency', status: 'completed', userProfileId: 'profile-1', createdAt: now, updatedAt: now }],
+      find: async () => [
+        {
+          id: 'ordinary-task',
+          type: 'agency',
+          status: 'completed',
+          userProfileId: 'profile-1',
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
     };
     const conversation = {
       id: 'conversation',
@@ -128,16 +335,36 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       kind: 'agent',
       surface: 'chat',
       updatedAt: now,
-      messages: [{ id: 'authored', role: 'user', content: 'hi', actorUserId: authorId, authorName: 'Ada Lovelace', createdAt: now }],
+      messages: [
+        {
+          id: 'authored',
+          role: 'user',
+          content: 'hi',
+          actorUserId: authorId,
+          authorName: 'Ada Lovelace',
+          createdAt: now,
+        },
+      ],
     };
-    useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
+    useCase.conversationRepository = {
+      findAllByProjectId: async () => [conversation],
+      findConversationById: async () => conversation,
+    };
     useCase.messages = {
       createQueryBuilder: () => ({
         where: () => ({
           andWhere: () => ({
             orderBy: () => ({
               addOrderBy: () => ({
-                getMany: async () => [{ taskId: 'ordinary-task', role: 'user', actorUserId: authorId, authorName: 'Ada Lovelace', createdAt: now }],
+                getMany: async () => [
+                  {
+                    taskId: 'ordinary-task',
+                    role: 'user',
+                    actorUserId: authorId,
+                    authorName: 'Ada Lovelace',
+                    createdAt: now,
+                  },
+                ],
               }),
             }),
           }),
@@ -145,8 +372,14 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       }),
     };
     const snapshot = await useCase.execute(projectId);
-    expect(snapshot.conversations.items[0].messages[0]).toMatchObject({ authorId, authorName: 'Ada Lovelace' });
-    expect(snapshot.tasks.items[0]).toMatchObject({ authorId, authorName: 'Ada Lovelace' });
+    expect(snapshot.conversations.items[0].messages[0]).toMatchObject({
+      authorId,
+      authorName: 'Ada Lovelace',
+    });
+    expect(snapshot.tasks.items[0]).toMatchObject({
+      authorId,
+      authorName: 'Ada Lovelace',
+    });
   });
 
   it('drops an author name that looks like a secret while keeping the author id', async () => {
@@ -160,9 +393,21 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       kind: 'agent',
       surface: 'chat',
       updatedAt: now,
-      messages: [{ id: 'authored', role: 'user', content: 'hi', actorUserId: authorId, authorName: 'api_key=leak', createdAt: now }],
+      messages: [
+        {
+          id: 'authored',
+          role: 'user',
+          content: 'hi',
+          actorUserId: authorId,
+          authorName: 'api_key=leak',
+          createdAt: now,
+        },
+      ],
     };
-    useCase.conversationRepository = { findAllByProjectId: async () => [conversation], findConversationById: async () => conversation };
+    useCase.conversationRepository = {
+      findAllByProjectId: async () => [conversation],
+      findConversationById: async () => conversation,
+    };
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.conversations.items[0].messages[0].authorId).toBe(authorId);
     expect(snapshot.conversations.items[0].messages[0].authorName).toBeNull();
@@ -180,7 +425,13 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       {
         type: 'acp',
         id: local,
-        entity: { id: local, name: 'Local ACP', command: '/private/launch', args: ['secret-value'], envData: { SECRET: 'private-value' } },
+        entity: {
+          id: local,
+          name: 'Local ACP',
+          command: '/private/launch',
+          args: ['secret-value'],
+          envData: { SECRET: 'private-value' },
+        },
       },
     ];
     useCase.harnessRefs.getOrCreateHarnessRef = async (_project: string, type: string, id: string) => `${type}:${type === 'acp-provider' ? portable : id}`;
@@ -202,12 +453,22 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       { type: 'model', id: primary },
       { type: 'model', id: fallback },
     ];
-    const provider = { id: 'provider-local', name: 'Local fixture', baseUrl: 'https://example.com' };
+    const provider = {
+      id: 'provider-local',
+      name: 'Local fixture',
+      baseUrl: 'https://example.com',
+    };
     let requested: string[] = [];
     useCase.modelsRepository = {
       findByIds: async (ids: string[]) => {
         requested = ids;
-        return ids.map((id) => ({ id, name: id, provider, supportsTools: true, supportsStreaming: true }));
+        return ids.map((id) => ({
+          id,
+          name: id,
+          provider,
+          supportsTools: true,
+          supportsStreaming: true,
+        }));
       },
     };
     useCase.providersRepository = { findById: async () => provider };
@@ -222,8 +483,15 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const fallback = '00000000-0000-4000-8000-000000000084';
     const agent = (await useCase.agentRepository.findAgentsByIds([agentId]))[0];
     agent.type = AgentType.ACP;
-    agent.executionSequence = [primary, fallback].map((id) => ({ type: 'acp', id }));
-    agent.resolvedExecutionSequence = [primary, fallback].map((id) => ({ type: 'acp', id, entity: { id, name: id } }));
+    agent.executionSequence = [primary, fallback].map((id) => ({
+      type: 'acp',
+      id,
+    }));
+    agent.resolvedExecutionSequence = [primary, fallback].map((id) => ({
+      type: 'acp',
+      id,
+      entity: { id, name: id },
+    }));
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.harness.acpProviders.map((item: any) => item.ref)).toEqual([`acp-provider:${primary}`, `acp-provider:${fallback}`]);
     expect(snapshot.harness.agents[0].executionSequence.map((item: any) => item.ref)).toEqual([`acp-provider:${primary}`, `acp-provider:${fallback}`]);
@@ -234,11 +502,17 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
   it('preserves model and provider mappings when reexporting an imported backend', async () => {
     const useCase = createUseCase();
     const local = '00000000-0000-4000-8000-000000000091';
-    const provider = { id: '00000000-0000-4000-8000-000000000092', name: 'Configured locally', baseUrl: 'https://example.com' };
+    const provider = {
+      id: '00000000-0000-4000-8000-000000000092',
+      name: 'Configured locally',
+      baseUrl: 'https://example.com',
+    };
     const agent = (await useCase.agentRepository.findAgentsByIds([agentId]))[0];
     agent.model = { id: local };
     agent.executionSequence = [{ type: 'model', id: local }];
-    useCase.modelsRepository = { findByIds: async () => [{ id: local, name: 'Model', provider }] };
+    useCase.modelsRepository = {
+      findByIds: async () => [{ id: local, name: 'Model', provider }],
+    };
     useCase.providersRepository = { findById: async () => provider };
     useCase.harnessRefs.getOrCreateHarnessRef = async (_project: string, type: string, id: string) =>
       type === 'model' ? 'model:portable-alias' : type === 'provider' ? 'provider:portable-alias' : `${type}:${id}`;

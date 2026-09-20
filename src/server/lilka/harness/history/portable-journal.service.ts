@@ -1,9 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { lstat, mkdir, open, readFile, realpath, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 import { Injectable } from '@nestjs/common';
+import { withPortableRootLock } from '../portable/portable-root-lock';
 import { PortableHistorySanitizer } from './portable-history-sanitizer.service';
 import {
   PORTABLE_JOURNAL_MAX_RECORD_BYTES,
@@ -13,8 +15,14 @@ import {
   type PortableJournalRecord,
   PortableJournalRecordSchema,
 } from './portable-journal.schema';
+import { PortableJournalIndex } from './portable-journal-index';
 
 const EMPTY_DIGEST = `sha256:${createHash('sha256').digest('hex')}`;
+
+export interface PortableJournalAppendOptions {
+  assignSequence?: boolean;
+  index?: PortableJournalIndex;
+}
 
 export interface PortableJournalReadOptions {
   signal?: AbortSignal;
@@ -38,17 +46,34 @@ export class PortableJournalService {
     return PortableJournalRecordSchema.parse({ ...base, contentDigest });
   }
 
-  async append(portableRoot: string, relativePath: string, input: PortableJournalRecord): Promise<PortableJournalCursor> {
+  async append(
+    portableRoot: string,
+    relativePath: string,
+    input: PortableJournalRecord,
+    options: PortableJournalAppendOptions = {},
+  ): Promise<PortableJournalCursor> {
     const path = this.safePath(portableRoot, relativePath, '.ndjson');
-    const record = this.validateRecord(input);
-    const encoded = `${JSON.stringify(record)}\n`;
-    if (Buffer.byteLength(encoded) > PORTABLE_JOURNAL_MAX_RECORD_BYTES)
-      throw new Error(`Portable journal record exceeds ${PORTABLE_JOURNAL_MAX_RECORD_BYTES} bytes`);
+    let record = this.validateRecord(input);
     await this.assertNoSymlinkComponents(portableRoot, path);
     await mkdir(dirname(path), { recursive: true });
     await this.assertNoSymlinkComponents(portableRoot, path);
     return this.withLock(path, async () => {
-      const previous = await this.lastRecord(path);
+      await this.recoverAppend(path);
+      const index = options.index;
+      if (index) await this.refreshIndex(path, index);
+      const previous = index ? index.lastRecord : await this.lastRecord(path);
+      if (options.assignSequence) {
+        const existing = index ? index.find(record.id) : previous ? await this.findRecord(path, record.id) : null;
+        if (existing) {
+          const comparable = this.resequence(record, existing.sequence);
+          if (existing.contentDigest !== comparable.contentDigest) throw new Error(`Duplicate journal identity with different content: ${record.id}`);
+          return index?.cursor ?? this.cursorFor(path, previous?.sequence ?? existing.sequence);
+        }
+        record = this.resequence(record, (previous?.sequence ?? 0) + 1);
+      }
+      const encoded = `${JSON.stringify(record)}\n`;
+      if (Buffer.byteLength(encoded) > PORTABLE_JOURNAL_MAX_RECORD_BYTES)
+        throw new Error(`Portable journal record exceeds ${PORTABLE_JOURNAL_MAX_RECORD_BYTES} bytes`);
       if (previous) {
         if (previous.aggregateId !== record.aggregateId || previous.aggregateGeneration !== record.aggregateGeneration)
           throw new Error('Journal aggregate identity/generation mismatch');
@@ -61,15 +86,60 @@ export class PortableJournalService {
         if (record.supersedes && record.supersedes !== previous.id && !(await this.containsId(path, record.supersedes)))
           throw new Error(`Superseded record does not exist: ${record.supersedes}`);
       } else if (record.sequence !== 1) throw new Error('The first journal sequence must be 1');
+      // The marker is durable before append; removal commits the new tail.
+      // Readers take the same kernel lock and roll back only an uncommitted
+      // append after a killed writer. Previously committed bytes never change.
       const handle = await this.openNoFollow(path, constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT, 0o600);
       try {
-        await handle.write(encoded);
+        const details = await handle.stat();
+        await this.writeAppendMarker(path, { byteOffset: details.size, fileIdentity: `${details.dev}:${details.ino}` });
+        await handle.writeFile(encoded);
         await handle.sync();
+        await unlink(`${path}.pending`);
+        await this.syncDirectory(dirname(path));
       } finally {
         await handle.close();
       }
-      return this.cursorFor(path, record.sequence);
+      const cursor = await this.cursorFor(path, record.sequence);
+      if (index) {
+        index.put(record);
+        index.cursor = cursor;
+        index.signature = await this.fileSignature(path);
+      }
+      return cursor;
     });
+  }
+
+  async withIndex<T>(root: string, relativePath: string, operation: (options: PortableJournalAppendOptions) => Promise<T>): Promise<T> {
+    const index = await PortableJournalIndex.create(this.safePath(root, relativePath, '.ndjson'));
+    try {
+      return await operation({ assignSequence: true, index });
+    } finally {
+      await index.close();
+    }
+  }
+
+  private async fileSignature(path: string): Promise<string> {
+    const details = await stat(path, { bigint: true });
+    return `${details.dev}:${details.ino}:${details.size}:${details.mtimeNs}:${details.ctimeNs}`;
+  }
+
+  private async refreshIndex(path: string, index: PortableJournalIndex): Promise<void> {
+    if (index.journalPath !== path) throw new Error('Portable journal index belongs to another journal');
+    const signature = await this.fileSignature(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (signature === index.signature) return;
+    index.clear();
+    await unlink(index.cursorPath).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
+    if (signature) {
+      const result = await this.readIncrementalUnlocked(dirname(path), basename(path), index.cursorPath, (record) => index.put(record));
+      index.cursor = result.cursor;
+    }
+    index.signature = signature;
   }
 
   async readIncremental(
@@ -81,6 +151,20 @@ export class PortableJournalService {
   ): Promise<PortableJournalReadResult> {
     const path = this.safePath(portableRoot, relativePath, '.ndjson');
     await this.assertNoSymlinkComponents(portableRoot, path);
+    return this.withLock(path, async () => {
+      await this.recoverAppend(path);
+      return this.readIncrementalUnlocked(portableRoot, relativePath, cursorPath, consume, options);
+    });
+  }
+
+  private async readIncrementalUnlocked(
+    portableRoot: string,
+    relativePath: string,
+    cursorPath: string,
+    consume: (record: PortableJournalRecord) => Promise<void> | void,
+    options: PortableJournalReadOptions = {},
+  ): Promise<PortableJournalReadResult> {
+    const path = this.safePath(portableRoot, relativePath, '.ndjson');
     const cursor = await this.readCursor(cursorPath);
     const handle = await this.openNoFollow(path, constants.O_RDONLY);
     const details = await handle.stat();
@@ -88,12 +172,7 @@ export class PortableJournalService {
     let mode: 'tail' | 'rebuild' = 'tail';
     let start = cursor?.byteOffset ?? 0;
     let lastSequence = cursor?.lastSequence ?? 0;
-    if (
-      !cursor ||
-      cursor.byteOffset > details.size ||
-      cursor.fileIdentity !== fileIdentity ||
-      (await this.digestHandle(handle, start)) !== cursor.prefixDigest
-    ) {
+    if (!cursor || cursor.byteOffset > details.size || (await this.digestHandle(handle, start)) !== cursor.prefixDigest) {
       mode = 'rebuild';
       start = 0;
       lastSequence = 0;
@@ -155,6 +234,11 @@ export class PortableJournalService {
     return candidate.size === base.size ? 'identical' : 'append';
   }
 
+  private resequence(record: PortableJournalRecord, sequence: number): PortableJournalRecord {
+    const { contentDigest: _digest, schemaVersion: _schema, ...input } = record;
+    return this.createRecord({ ...input, sequence });
+  }
+
   private validateRecord(input: unknown): PortableJournalRecord {
     const record = PortableJournalRecordSchema.parse(input);
     this.sanitizer.assertSafe(record.payload);
@@ -178,6 +262,7 @@ export class PortableJournalService {
       } finally {
         await handle.close();
       }
+      if (buffer[length - 1] !== 10) throw new Error('Portable journal ends with a partial record');
       const lines = buffer.toString('utf8').trimEnd().split('\n');
       return this.validateRecord(JSON.parse(lines.at(-1) ?? ''));
     } catch (error) {
@@ -193,9 +278,9 @@ export class PortableJournalService {
   private async findRecord(path: string, id: string): Promise<PortableJournalRecord | null> {
     let found = false;
     let match: PortableJournalRecord | null = null;
-    const temporaryCursor = resolve(dirname(path), `.${basename(path)}.${randomUUID()}.cursor`);
+    const temporaryCursor = resolve(tmpdir(), `lilka-portable-journal-${randomUUID()}.cursor`);
     try {
-      await this.readIncremental(dirname(path), basename(path), temporaryCursor, (record) => {
+      await this.readIncrementalUnlocked(dirname(path), basename(path), temporaryCursor, (record) => {
         if (record.id === id) {
           found = true;
           match = record;
@@ -256,7 +341,7 @@ export class PortableJournalService {
     return handle;
   }
 
-  private async assertNoSymlinkComponents(root: string, candidate: string): Promise<void> {
+  async assertNoSymlinkComponents(root: string, candidate: string): Promise<void> {
     if ((await lstat(root)).isSymbolicLink()) throw new Error(`Portable journal path cannot contain a symlink: ${root}`);
     const canonicalRoot = await realpath(root);
     const absolute = resolve(candidate);
@@ -298,25 +383,74 @@ export class PortableJournalService {
     await rename(temporary, path);
   }
 
-  private async withLock<T>(path: string, operation: () => Promise<T>): Promise<T> {
-    const lock = `${path}.lock`;
-    let handle: Awaited<ReturnType<typeof open>> | null = null;
-    for (let attempt = 0; attempt < 100; attempt += 1) {
-      try {
-        handle = await open(lock, 'wx', 0o600);
-        break;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-        await new Promise((resolvePromise) => setTimeout(resolvePromise, 10));
-      }
-    }
-    if (!handle) throw new Error(`Timed out acquiring journal lock: ${lock}`);
+  private async syncDirectory(path: string): Promise<void> {
+    const handle = await open(path, constants.O_RDONLY);
     try {
-      return await operation();
+      await handle.sync();
     } finally {
       await handle.close();
-      await unlink(lock).catch(() => undefined);
     }
+  }
+
+  private async writeAppendMarker(path: string, marker: { byteOffset: number; fileIdentity: string }): Promise<void> {
+    const temporary = `${path}.${randomUUID()}.pending.tmp`;
+    try {
+      const handle = await this.openNoFollow(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
+      try {
+        await handle.writeFile(JSON.stringify(marker));
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await rename(temporary, `${path}.pending`);
+      await this.syncDirectory(dirname(path));
+    } finally {
+      await unlink(temporary).catch(() => undefined);
+    }
+  }
+
+  private async recoverAppend(path: string): Promise<void> {
+    let marker: { byteOffset: number; fileIdentity: string };
+    try {
+      const pending = await this.openNoFollow(`${path}.pending`, constants.O_RDONLY);
+      try {
+        marker = JSON.parse(await pending.readFile('utf8'));
+      } finally {
+        await pending.close();
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw error;
+    }
+    const handle = await this.openNoFollow(path, constants.O_RDWR);
+    try {
+      const details = await handle.stat();
+      if (
+        !Number.isSafeInteger(marker.byteOffset) ||
+        marker.byteOffset < 0 ||
+        marker.byteOffset > details.size ||
+        marker.fileIdentity !== `${details.dev}:${details.ino}`
+      )
+        throw new Error(`Invalid interrupted journal append marker: ${path}`);
+      await handle.truncate(marker.byteOffset);
+      await handle.sync();
+      await unlink(`${path}.pending`);
+      await this.syncDirectory(dirname(path));
+      console.warn(
+        JSON.stringify({
+          event: 'portable-journal-append-recovered',
+          path,
+          committedBytes: marker.byteOffset,
+          discardedUncommittedBytes: details.size - marker.byteOffset,
+        }),
+      );
+    } finally {
+      await handle.close();
+    }
+  }
+
+  private async withLock<T>(path: string, operation: () => Promise<T>): Promise<T> {
+    return withPortableRootLock(dirname(path), operation, `.${basename(path)}.lock`);
   }
 
   private safePath(root: string, relativePath: string, suffix: string): string {

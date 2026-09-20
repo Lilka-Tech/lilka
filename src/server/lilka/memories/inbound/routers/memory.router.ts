@@ -14,6 +14,8 @@ import {
   type BuildMemoryContextInput,
   BuildMemoryContextResponseSchema,
   BuildMemoryContextSchema,
+  type ExecuteMemoryRuntimeOperationInput,
+  ExecuteMemoryRuntimeOperationSchema,
   type ExportProjectMemoryInput,
   ExportProjectMemoryResponseSchema,
   ExportProjectMemorySchema,
@@ -21,6 +23,7 @@ import {
   type MemoryRuntimeInstallInput,
   MemoryRuntimeInstallResponseSchema,
   MemoryRuntimeInstallSchema,
+  MemoryRuntimeOperationResponseSchema,
   MemoryRuntimeOverviewSchema,
   type MemoryRuntimeTargetInput,
   MemoryRuntimeTargetSchema,
@@ -65,6 +68,27 @@ export class MemoryRouter {
     return { backend: input.backend, operation, content: renderToolContent(content) };
   }
 
+  /** User-facing local management API; scope is fixed server-side, as in the agent tool path. */
+  @Mutation({ input: ExecuteMemoryRuntimeOperationSchema, output: MemoryRuntimeOperationResponseSchema })
+  async executeRuntimeOperation(@Input() input: ExecuteMemoryRuntimeOperationInput) {
+    const target = await this.runtimeTarget(input);
+    const content = await this.memoryGateway.callTool({
+      backend: input.backend,
+      ...target,
+      access: ['read', 'write', 'forget'],
+      name: input.operation,
+      args: input.arguments,
+    });
+    return { content };
+  }
+
+  @Mutation({ input: ExportProjectMemorySchema, output: ExportProjectMemoryResponseSchema })
+  async importProjectMemory(@Input() input: ExportProjectMemoryInput) {
+    const target = await this.runtimeTarget({ backend: MemoryBackendKind.OPERATIONAL, scopeType: MemoryStoreScopeType.PROJECT, projectId: input.projectId });
+    const result = await this.memoryGateway.importProjectMemory({ backend: MemoryBackendKind.OPERATIONAL, ...target });
+    return { projectId: input.projectId, backends: [{ backend: MemoryBackendKind.OPERATIONAL, files: result.files, skipped: result.files === 0 }] };
+  }
+
   @Query({ input: BuildMemoryContextSchema, output: BuildMemoryContextResponseSchema })
   async buildMemoryContext(@Input() input: BuildMemoryContextInput) {
     const settings = await this.getUserSettings.execute();
@@ -73,7 +97,7 @@ export class MemoryRouter {
   }
 
   /** Share project memory into the project's Git by exporting each backend's
-   * source-of-truth text into `.lilka/memory/shared/`. Runs under the exclusive
+   * source-of-truth text into `<portable-root>/memories/`. Runs under the exclusive
    * stopped-store lease so the export is a consistent point-in-time copy. */
   @Mutation({ input: ExportProjectMemorySchema, output: ExportProjectMemoryResponseSchema })
   async exportProjectMemory(@Input() input: ExportProjectMemoryInput) {

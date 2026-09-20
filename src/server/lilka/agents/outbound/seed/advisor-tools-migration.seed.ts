@@ -33,6 +33,10 @@ export class AdvisorToolsMigrationSeed implements OnModuleInit {
         await manager.query('ALTER TABLE "tool_call_permission" ADD COLUMN "advisorAgentId" uuid');
       }
 
+      if (permissionColumns.length > 0 && !permissionColumns.some(({ name }) => name === 'advisorPolicy')) {
+        await manager.query('ALTER TABLE "tool_call_permission" ADD COLUMN "advisorPolicy" text');
+      }
+
       const agentColumns = (await manager.query('PRAGMA table_info("agent_entity")')) as Array<{ name: string }>;
       if (agentColumns.some(({ name }) => name === 'advisorAgentIds')) {
         // SQLite supports DROP COLUMN since 3.35; the bundled runtime is well past that.

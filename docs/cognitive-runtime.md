@@ -1,10 +1,25 @@
 # Configuring an Agent's Cognitive Runtime
 
-An Agent keeps its identity, tools, permissions and history. Its optional versioned **Cognitive Policy** says which existing engines may perform each operation. The runtime still owns candidates, schemas, state, permissions, transitions, concurrency and execution. Engine output is a proposal that must pass current runtime validation.
+An Agent keeps its identity, tools, permissions and history. **Project behaviors** in Harness define the effective cognitive policy at runtime: controller, context tools, cognitive runtime tools, engine denylist and route limits. Nothing is stored on the agent row (`cognitivePolicy` is always null in v0). The runtime still owns candidates, schemas, state, permissions, transitions, concurrency and execution. Engine output is a proposal that must pass current runtime validation.
 
-## Start with a preset
+Workshop **cognitive-runtime** custom tools document the same operations for cataloging; they execute only through behaviors during agent turns, not via direct tool invocation.
 
-Open the Agent configuration and choose a **Cognitive preset**. Expand **Customize operations** to change the engines, their order, failure triggers, deadline, retry bound or escalation. The editor also exposes memory scopes, retrieval, selection fallback, write availability, Knowledge retrieval and denied engines. Saving uses the existing Agent API; reopening loads the same policy.
+## Harness behaviors (v0)
+
+Configure **Harness → Behaviors** for the project:
+
+| Behavior | Operation |
+| --- | --- |
+| Agent controller | `loop` (generative model/ACP or closed decision engine) |
+| Memory / Knowledge context | retrieval + `memory_selection` / `knowledge_selection` |
+| Tool routing | `tool_selection` + `tool_arguments` |
+| Reasoning / Generation / Coding tools | explicit auxiliary routes |
+| Engine denylist | `deniedEngines` |
+| Closed controller → **Open-work escalation: Generation** + enabled **Generation tool** | System 1 First (`escalateTo: generation` on loop and tool routes) |
+
+Agent rows no longer store `cognitivePolicy`. `executionStrategy` on seeded demo agents is documentary; effective policy comes from project behaviors via `ProjectRuntimeContextPolicyService`.
+
+Workshop **Cognitive runtime catalog** tools document operations; they are listed separately from Workbench HTTP/MCP/script tools and cannot be executed directly.
 
 | Preset | Loop and behavior |
 | --- | --- |
@@ -104,7 +119,7 @@ For explicit policies, automatic generated status/summary and model-based conver
 
 ## Persistence and compatibility
 
-The idempotent local migration `202609191800-cognitive-policy-v1` adds nullable `agent_entity.cognitivePolicy` and records its application. Existing rows are not backfilled or rewritten. Null/absent policies execute the previous path; explicit policies use version 1 validation. Clone, snapshot, portable resources and harness Git preserve the policy.
+Project **system behaviors** are the source of truth for effective policy in v0 (`202609201200-cognitive-policy-v0-project-behaviors` clears per-agent `cognitivePolicy`). Snapshots and portable exports carry behavior prompts, not agent cognitive JSON. When project behaviors are disabled, the runtime still resolves legacy fields (`executionStrategy`, model/ACP, decision model/mode) through `resolveCognitivePolicy`.
 
 Portable exports carry typed references and requirements, never credentials. Import/reconciliation requires explicit bindings for unavailable decision engines. Two engines using the same backend remain distinct; a backend label is not an identity match. The Harness UI exposes missing requirements and explicit local mappings. Deletion of referenced models is blocked until their policy references are removed or changed.
 

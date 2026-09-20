@@ -9,6 +9,7 @@ import type { ChatAction } from '@/client/lilka/features/chat/components/ChatAct
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
 import { t, UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { WorkspaceSidebar } from '@/client/lilka/layouts/WorkspaceSidebar';
+import { SIDEBAR_RAIL_MIN_WIDTH, useSidebarRail, WORK_SIDEBAR_MAX_WIDTH } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import type { ConversationListItemResponse } from '@/server/lilka/conversations/inbound/dtos/conversation.dto';
 
 export type ConversationRowAction =
@@ -84,6 +85,30 @@ const footerStyle: CSSProperties = {
   padding: 10,
   display: 'flex',
   flexDirection: 'column',
+  gap: 8,
+  background: 'var(--lk-bg-2)',
+};
+
+// Rail mode: the list becomes a centered stack of dots and the footer keeps only
+// the round new-conversation button.
+const railListStyle: CSSProperties = {
+  padding: '8px 0 10px',
+  overflowY: 'auto',
+  overflowX: 'hidden',
+  flex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  gap: 4,
+};
+
+const railFooterStyle: CSSProperties = {
+  flexShrink: 0,
+  borderTop: '1px solid var(--lk-border)',
+  padding: '10px 0',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
   gap: 8,
   background: 'var(--lk-bg-2)',
 };
@@ -297,6 +322,7 @@ function ConversationRow({
   onConversationAction,
   generating,
   unread,
+  rail = false,
 }: {
   conversation: ConversationListItemResponse;
   activeId: string | null;
@@ -305,13 +331,20 @@ function ConversationRow({
   onConversationAction?: (conversationId: string, action: ConversationRowAction) => void;
   generating?: boolean;
   unread?: boolean;
+  rail?: boolean;
 }) {
   const muted = isPlaceholderConversation(conversation);
   const isActive = conversation.id === activeId;
   const worktreeBranch = conversationWorktreeBranch(conversation);
 
   return (
-    <li className="lk-conversation-row" data-selected={isActive} data-running={Boolean(generating)} style={{ minWidth: 0 }}>
+    <li
+      className="lk-conversation-row"
+      data-selected={isActive}
+      data-running={Boolean(generating)}
+      data-rail={rail ? 'true' : undefined}
+      style={{ minWidth: 0 }}
+    >
       <ConvItem
         id={conversation.id}
         title={conversation.title.trim() || uiText('chat.untitled.224273')}
@@ -321,6 +354,7 @@ function ConversationRow({
         worktreeBranch={worktreeBranch}
         generating={generating}
         unread={unread}
+        rail={rail}
         onClick={() => onSelect(conversation.id)}
       />
       {generating && (
@@ -328,7 +362,7 @@ function ConversationRow({
           {uiText('chat.execution.in.progress.8b4289')}
         </span>
       )}
-      {onConversationAction && (
+      {onConversationAction && !rail && (
         <div className="lk-conversation-row__menu-anchor">
           <ConversationRowMenu
             conversation={conversation}
@@ -361,6 +395,7 @@ export function ChatSidebar({
   archived = false,
 }: ChatSidebarProps) {
   const [query, setQuery] = useState('');
+  const rail = useSidebarRail();
 
   const filtered = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -373,24 +408,32 @@ export function ChatSidebar({
   );
 
   return (
-    <WorkspaceSidebar title="Chat" ariaLabel={uiText('components.conversation.list.69f77b')} minWidth={280} hideHeader>
+    <WorkspaceSidebar
+      title="Chat"
+      ariaLabel={uiText('components.conversation.list.69f77b')}
+      minWidth={SIDEBAR_RAIL_MIN_WIDTH}
+      maxWidth={WORK_SIDEBAR_MAX_WIDTH}
+      hideHeader
+    >
       {header ? <div style={{ flexShrink: 0 }}>{header}</div> : null}
-      <div style={listStyle} aria-live="polite">
+      <div style={rail ? railListStyle : listStyle} aria-live="polite">
         {sections.map((section, sectionIndex) => (
           <section key={section.key} aria-label={section.label}>
-            <div
-              style={{
-                ...sectionHeaderStyle,
-                paddingTop: sectionIndex > 0 ? 14 : 8,
-              }}
-            >
-              {section.label}
-            </div>
+            {!rail && (
+              <div
+                style={{
+                  ...sectionHeaderStyle,
+                  paddingTop: sectionIndex > 0 ? 14 : 8,
+                }}
+              >
+                {section.label}
+              </div>
+            )}
             <ul
               style={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
+                gap: rail ? 4 : 2,
                 margin: 0,
                 padding: 0,
                 listStyle: 'none',
@@ -406,12 +449,13 @@ export function ChatSidebar({
                   activeConversationMenu={activeConversationMenu}
                   onSelect={onSelect}
                   onConversationAction={onConversationAction}
+                  rail={rail}
                 />
               ))}
             </ul>
           </section>
         ))}
-        {sections.length === 0 && (
+        {sections.length === 0 && !rail && (
           <div style={emptyStateStyle} role="status">
             {query
               ? uiText('chat.no.conversations.match.your.search.ca4fd5')
@@ -422,32 +466,34 @@ export function ChatSidebar({
         )}
       </div>
 
-      <div style={footerStyle}>
-        <div style={{ position: 'relative' }}>
-          <Icon
-            name="Search"
-            size="sm"
-            style={{
-              position: 'absolute',
-              left: 10,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--lk-fg-3)',
-            }}
-          />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={uiText('chat.search.by.title.or.target.315307')}
-            style={{
-              ...sidebarControlStyle,
-              paddingLeft: 32,
-              width: '100%',
-              boxSizing: 'border-box',
-            }}
-            aria-label={uiText('chat.search.conversations.by.title.or.agent.99e190')}
-          />
-        </div>
+      <div style={rail ? railFooterStyle : footerStyle}>
+        {!rail && (
+          <div style={{ position: 'relative' }}>
+            <Icon
+              name="Search"
+              size="sm"
+              style={{
+                position: 'absolute',
+                left: 10,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                color: 'var(--lk-fg-3)',
+              }}
+            />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={uiText('chat.search.by.title.or.target.315307')}
+              style={{
+                ...sidebarControlStyle,
+                paddingLeft: 32,
+                width: '100%',
+                boxSizing: 'border-box',
+              }}
+              aria-label={uiText('chat.search.conversations.by.title.or.agent.99e190')}
+            />
+          </div>
+        )}
 
         {onNewConversation && !archived && (
           <NewConversationButton
@@ -456,6 +502,7 @@ export function ChatSidebar({
             worktreeBasePicker={worktreeBasePicker}
             worktreeCreationDisabled={worktreeCreationDisabled}
             worktreeCreationDisabledReason={worktreeCreationDisabledReason}
+            rail={rail}
           />
         )}
       </div>
@@ -469,12 +516,14 @@ export function NewConversationButton({
   worktreeBasePicker,
   worktreeCreationDisabled = false,
   worktreeCreationDisabledReason,
+  rail = false,
 }: {
   onCurrent: () => void;
   onWorktree?: () => void;
   worktreeBasePicker?: ReactNode;
   worktreeCreationDisabled?: boolean;
   worktreeCreationDisabledReason?: string;
+  rail?: boolean;
 }) {
   const [worktreeMenuOpen, setWorktreeMenuOpen] = useState(false);
   const [worktreeMenuPosition, setWorktreeMenuPosition] = useState({
@@ -488,6 +537,9 @@ export function NewConversationButton({
 
   const worktreeTriggerRef = useRef<HTMLButtonElement | null>(null);
   const openNativeSelect = useRef<HTMLSelectElement | null>(null);
+  // In rail mode we only expose the single round "new conversation" button; the
+  // worktree/git split control is hidden to keep the rail one-icon wide.
+  const showWorktreeControl = canChooseWorkspace && !rail;
   const closeWorktreeMenu = useCallback(() => {
     setWorktreeMenuOpen(false);
     requestAnimationFrame(() => worktreeTriggerRef.current?.focus());
@@ -538,8 +590,8 @@ export function NewConversationButton({
         if (nextTarget && !event.currentTarget.contains(nextTarget) && !worktreeMenuRef.current?.contains(nextTarget)) setWorktreeMenuOpen(false);
       }}
     >
-      <div className="lk-new-chat-control" data-picker-open={worktreeMenuOpen}>
-        {canChooseWorkspace && (
+      <div className="lk-new-chat-control" data-picker-open={worktreeMenuOpen} data-rail={rail ? 'true' : undefined}>
+        {showWorktreeControl && (
           <div className="lk-new-chat-control__worktree">
             <button
               ref={worktreeTriggerRef}

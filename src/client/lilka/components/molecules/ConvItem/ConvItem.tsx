@@ -18,6 +18,8 @@ export interface ConvItemProps {
   muted?: boolean;
   /** Branch name when the conversation runs in a managed worktree; shows a Git icon. */
   worktreeBranch?: string | null;
+  /** Rail mode: render as a centered dot with the title in the tooltip only. */
+  rail?: boolean;
   onClick?: () => void;
 }
 
@@ -25,14 +27,56 @@ export interface ConvItemProps {
  * ConvItem — minimal sidebar row for a single conversation.
  * Renders the conversation title and, when the conversation runs in a managed
  * worktree, a leading Git-branch icon with the branch name in the tooltip.
+ * In {@link ConvItemProps.rail} mode it collapses to a centered dot that keeps
+ * the full label in its tooltip/aria-label so the narrow rail stays scannable.
  */
-export function ConvItem({ id, title, active = false, generating = false, unread = false, muted = false, worktreeBranch = null, onClick }: ConvItemProps) {
+export function ConvItem({
+  id,
+  title,
+  active = false,
+  generating = false,
+  unread = false,
+  muted = false,
+  worktreeBranch = null,
+  rail = false,
+  onClick,
+}: ConvItemProps) {
   const safeTitle = title.trim() || uiText('components.untitled.conversation.2c1f01');
   const inWorktree = Boolean(worktreeBranch);
   const worktreeLabel = inWorktree ? `worktree: ${worktreeBranch}` : '';
   const stateLabel = active ? uiText('components.current.conversation.7eaae3') : '';
   const activityLabel = generating ? uiText('chat.generatingReply') : unread ? uiText('chat.unreadReply') : '';
   const ariaLabel = `${safeTitle}${inWorktree ? `, ${worktreeLabel}` : ''}${stateLabel}${activityLabel ? `, ${activityLabel}` : ''}`;
+
+  if (rail) {
+    return (
+      <button
+        type="button"
+        data-conv-id={id}
+        className="lk-conv-item lk-conv-item--rail"
+        onClick={onClick}
+        aria-current={active ? 'true' : undefined}
+        aria-label={ariaLabel}
+        title={inWorktree ? `${safeTitle} · ${worktreeLabel}` : safeTitle}
+        data-active={active ? 'true' : undefined}
+        data-muted={muted && !active ? 'true' : undefined}
+        data-kind={inWorktree ? 'worktree' : undefined}
+      >
+        <span className="lk-conv-item__dot" aria-hidden="true" />
+        {activityLabel && (
+          <span
+            className="lk-conversation-status lk-conv-item__rail-status"
+            data-generating={generating}
+            data-unread={!generating && unread}
+            title={activityLabel}
+            aria-hidden="true"
+          >
+            <span className="lk-conversation-status__dot" aria-hidden />
+          </span>
+        )}
+      </button>
+    );
+  }
 
   return (
     <button

@@ -11,7 +11,13 @@ function isPersistenceErrorMessage(message?: string): boolean {
     lower.includes('unique constraint failed') ||
     lower.includes('database is locked') ||
     lower.includes('trace_event_entity') ||
-    lower.includes('queryfailederror')
+    lower.includes('queryfailederror') ||
+    // TypeORM transaction state-machine errors raised while persisting a
+    // completed generation are internal, never a provider exhaustion.
+    lower.includes('transaction is not started') ||
+    lower.includes('transactionnotstartederror') ||
+    lower.includes('transaction already started') ||
+    lower.includes('cannot start a transaction within a transaction')
   );
 }
 

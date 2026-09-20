@@ -125,6 +125,16 @@ describe('portable append-only history', () => {
       await mkdir(join(root, 'conversations'), { recursive: true });
       await symlink(external, join(root, 'conversations', conversationId));
       await expect(projections.appendMessage(root, conversationId, message(1, { text: 'blocked' }))).rejects.toThrow('cannot contain a symlink');
+      await expect(
+        projections.writeConversation(root, {
+          id: conversationId,
+          title: 'Must remain confined',
+          surface: 'chat',
+          archived: false,
+          createdAt: '2026-09-17T12:00:00.000Z',
+          updatedAt: '2026-09-17T12:00:00.000Z',
+        }),
+      ).rejects.toThrow('cannot contain a symlink');
       expect(await readdir(external)).toEqual([]);
 
       await rm(join(root, 'conversations', conversationId), { force: true });
@@ -161,7 +171,7 @@ describe('portable append-only history', () => {
     expect(text).not.toContain('�');
   });
 
-  it('rebuilds its local cursor after an atomic file replacement', async () => {
+  it('retains its cursor after an identical atomic file replacement', async () => {
     const conversationId = randomUUID();
     await projections.appendMessage(root, conversationId, message(1, { role: 'user', text: 'one' }));
     const relativePath = `conversations/${conversationId}/messages.ndjson`;
@@ -172,8 +182,8 @@ describe('portable append-only history', () => {
     await writeFile(replacement, await readFile(path));
     await rename(replacement, path);
     const result = await journals.readIncremental(root, relativePath, cursor, () => undefined);
-    expect(result.mode).toBe('rebuild');
-    expect(result.recordsRead).toBe(1);
+    expect(result.mode).toBe('tail');
+    expect(result.recordsRead).toBe(0);
   });
 
   it('classifies prefix appends, mutations, conflict markers, and tombstoned generations', async () => {
@@ -398,6 +408,29 @@ describe('portable append-only history', () => {
     expect(messages).toContain('visible result');
   });
 
+  it('rejects a newer timestamp when its writer did not observe the current shared metadata', async () => {
+    const id = randomUUID();
+    const metadata = {
+      id,
+      title: 'Original',
+      kind: 'agent',
+      surface: 'chat',
+      archived: false,
+      createdAt: '2026-09-19T12:00:00.100Z',
+      updatedAt: '2026-09-19T12:00:00.100Z',
+    };
+    const baselineDigest = await projections.writeConversationRevision(root, metadata, { dirty: true, baselineDigest: null });
+    await projections.writeConversationRevision(
+      root,
+      { ...metadata, title: 'A title', updatedAt: '2026-09-19T12:00:00.400Z' },
+      { dirty: true, baselineDigest },
+    );
+    await expect(
+      projections.writeConversationRevision(root, { ...metadata, title: 'B title', updatedAt: '2026-09-19T12:00:00.401Z' }, { dirty: true, baselineDigest }),
+    ).rejects.toThrow(/metadata conflict/);
+    expect(await readFile(join(root, 'conversations', id, 'conversation.md'), 'utf8')).toContain('A title');
+  });
+
   it('imports portable conversations, messages, terminal tasks, and comments idempotently through database upserts', async () => {
     const conversationId = randomUUID();
     const taskId = randomUUID();
@@ -439,13 +472,13 @@ describe('portable append-only history', () => {
     const database = {
       query: async (sql: string) => {
         statements.push(sql);
-        return [];
+        return sql.startsWith('SELECT julianday(?)') ? [{ incomingRevision: 0 }] : [];
       },
       transaction: async (operation: (manager: { query: (sql: string) => Promise<unknown[]> }) => Promise<void>) =>
         operation({
           query: async (sql: string) => {
             statements.push(sql);
-            return [];
+            return sql.startsWith('SELECT julianday(?)') ? [{ incomingRevision: 0 }] : [];
           },
         }),
     };
@@ -457,10 +490,12 @@ describe('portable append-only history', () => {
     expect(statements.some((sql) => sql.includes('INSERT INTO task_comment_entity'))).toBe(true);
     const statementCount = statements.length;
     expect(await importer.importProject(root, join(local, 'import-state'), 'project-id')).toEqual({ conversations: 1, tasks: 1, records: 0 });
-    expect(statements.length).toBe(statementCount + 4);
+    const repeated = statements.slice(statementCount);
+    expect(repeated.filter((sql) => /INSERT INTO (message_entity|task_comment_entity|trace_event_entity)/.test(sql))).toEqual([]);
+    expect(repeated.some((sql) => sql.includes('INSERT INTO conversation_entity'))).toBe(true);
   });
 
-  it('rejects project, aggregate, kind, and cross-project identity confusion during import', async () => {
+  it('rejects missing project identity, aggregate, kind, and cross-project identity confusion during import', async () => {
     const conversationId = randomUUID();
     await projections.writeConversation(root, {
       id: conversationId,
@@ -470,9 +505,9 @@ describe('portable append-only history', () => {
       createdAt: '2026-09-17T12:00:00.000Z',
       updatedAt: '2026-09-17T12:01:00.000Z',
     });
-    await writeFile(join(root, 'lilka.json'), JSON.stringify({ project: { id: 'another-project' } }));
+    await writeFile(join(root, 'lilka.json'), JSON.stringify({ project: {} }));
     const importer = new PortableDatabaseHistoryImporter({ query: async () => [], transaction: async () => undefined } as never, journals);
-    await expect(importer.importProject(root, join(local, 'wrong-project'), 'project-id')).rejects.toThrow('project mismatch');
+    await expect(importer.importProject(root, join(local, 'wrong-project'), 'project-id')).rejects.toThrow('project identity is missing');
 
     await writeFile(join(root, 'lilka.json'), JSON.stringify({ project: { id: 'project-id' } }));
     const wrongAggregate = journals.createRecord({ kind: 'message', aggregateId: randomUUID(), ...message(1, { role: 'user', content: 'wrong' }) });

@@ -88,10 +88,7 @@ it('Slider preserves aria-label/aria-valuetext and fires onChange', async () => 
   const input = view.container.querySelector('input[type="range"]') as HTMLInputElement;
   expect(input.getAttribute('aria-label')).toBe('Temp');
   expect(input.getAttribute('aria-valuetext')).toBe('0.5');
-  const setter = Object.getOwnPropertyDescriptor(
-    (window as unknown as { HTMLInputElement: { prototype: object } }).HTMLInputElement.prototype,
-    'value',
-  )?.set;
+  const setter = Object.getOwnPropertyDescriptor((window as unknown as { HTMLInputElement: { prototype: object } }).HTMLInputElement.prototype, 'value')?.set;
   setter?.call(input, '0.7');
   await act(async () => input.dispatchEvent(new (window as unknown as { Event: typeof Event }).Event('input', { bubbles: true })));
   expect(value).toBeCloseTo(0.7, 5);

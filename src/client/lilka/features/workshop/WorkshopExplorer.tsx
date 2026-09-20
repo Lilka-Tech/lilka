@@ -723,11 +723,15 @@ function ToolExplorerList({
   onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
 }) {
   const query = trpc.customToolRouter.list.useQuery({ projectId });
-  const tools = useMemo(
-    () =>
-      (query.data?.tools ?? []).filter((tool) => Boolean(tool.ref) && `${tool.name} ${tool.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
-    [query.data, search],
-  );
+  const tools = useMemo(() => {
+    const all = (query.data?.tools ?? []).filter(
+      (tool) => Boolean(tool.ref) && `${tool.name} ${tool.description ?? ''}`.toLowerCase().includes(search.toLowerCase()),
+    );
+    return {
+      workbench: all.filter((tool) => (tool.executor as { type?: string } | null)?.type !== 'cognitive-runtime'),
+      cognitiveRuntime: all.filter((tool) => (tool.executor as { type?: string } | null)?.type === 'cognitive-runtime'),
+    };
+  }, [query.data, search]);
   const packs = useMemo(
     () => (query.data?.packs ?? []).filter((pack) => `${pack.name} ${pack.description ?? ''}`.toLowerCase().includes(search.toLowerCase())),
     [query.data, search],
@@ -738,7 +742,7 @@ function ToolExplorerList({
         {uiText('components.loading.9e0a40')}
       </InlineStatus>
     );
-  if (!tools.length && !packs.length)
+  if (!tools.workbench.length && !tools.cognitiveRuntime.length && !packs.length)
     return (
       <EmptyState
         icon="Tool"
@@ -761,7 +765,12 @@ function ToolExplorerList({
           onContextMenu={(event) => onContextMenu(event, `pack:${pack.ref}`, pack.name, false)}
         />
       ))}
-      {tools.map((tool) => {
+      {tools.workbench.length ? (
+        <div style={{ padding: '6px 10px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--lk-fg-3)' }}>
+          {uiText('workshop.toolCategory.workbench.a1c060')}
+        </div>
+      ) : null}
+      {tools.workbench.map((tool) => {
         const ref = tool.ref ?? '';
         return (
           <ResourceListItem
@@ -772,6 +781,26 @@ function ToolExplorerList({
             isActive={activeResourceId === tool.ref}
             onSelect={onSelectResource}
             badges={[String((tool.executor as { type?: string } | null)?.type ?? 'unresolved'), tool.version ?? 'draft', tool.status]}
+            onContextMenu={(event) => onContextMenu(event, ref, tool.displayName ?? tool.name, false)}
+          />
+        );
+      })}
+      {tools.cognitiveRuntime.length ? (
+        <div style={{ padding: '10px 10px 2px', fontSize: 10, fontWeight: 700, letterSpacing: '0.04em', color: 'var(--lk-fg-3)' }}>
+          {uiText('workshop.toolCategory.cognitiveRuntime.a1c061')}
+        </div>
+      ) : null}
+      {tools.cognitiveRuntime.map((tool) => {
+        const ref = tool.ref ?? '';
+        return (
+          <ResourceListItem
+            key={ref}
+            id={ref}
+            name={tool.displayName ?? tool.name}
+            description={tool.description}
+            isActive={activeResourceId === tool.ref}
+            onSelect={onSelectResource}
+            badges={['cognitive-runtime', tool.version ?? 'draft', tool.status]}
             onContextMenu={(event) => onContextMenu(event, ref, tool.displayName ?? tool.name, false)}
           />
         );

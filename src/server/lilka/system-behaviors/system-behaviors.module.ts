@@ -26,6 +26,7 @@ import { LifecycleHookCoalescer } from './application/services/lifecycle-hook-co
 import { LifecycleHookDispatcher } from './application/services/lifecycle-hook-dispatcher.service';
 import { LifecycleHookEmitter } from './application/services/lifecycle-hook-emitter.service';
 import { LifecycleHookExecutorService } from './application/services/lifecycle-hook-executor.service';
+import { ProjectRuntimeContextPolicyService } from './application/services/project-runtime-context-policy.service';
 import { SessionContextService } from './application/services/session-context.service';
 import { BehaviorHookBindingEntity } from './domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from './domain/entities/system-behavior-setting.entity';
@@ -56,6 +57,7 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
     ActivityMessageService,
     SystemBehaviorMigrationSeed,
     SystemBehaviorService,
+    ProjectRuntimeContextPolicyService,
     BehaviorBindingService,
     BehaviorHookService,
     BehaviorHookCronService,
@@ -73,6 +75,7 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
   ],
   exports: [
     SystemBehaviorService,
+    ProjectRuntimeContextPolicyService,
     SystemBehaviorMigrationSeed,
     BehaviorBindingService,
     LifecycleHookDispatcher,

@@ -193,6 +193,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     ProjectSnapshotUnitOfWorkContract,
     EnsureDefaultProjectUseCase,
     QueryProjectsUseCase,
+    QueryProjectByIdUseCase,
     CreateProjectUseCase,
     UpdateProjectUseCase,
     DeleteProjectUseCase,

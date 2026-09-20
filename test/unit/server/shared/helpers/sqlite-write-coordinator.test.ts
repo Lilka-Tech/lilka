@@ -56,6 +56,20 @@ it('allows nested repository writes without deadlocking the owning operation', a
   expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 7 }]);
 });
 
+it('does not reuse a committed transaction manager for the next transaction in one synchronization slot', async () => {
+  const db = await database();
+  await serializeDataSourceWrite(db, async () => {
+    await runSerializedTransaction(db, (manager) => manager.query('UPDATE counter SET value=1 WHERE id=1'));
+    await expect(
+      runSerializedTransaction(db, async (manager) => {
+        await manager.query('UPDATE counter SET value=2 WHERE id=1');
+        throw new Error('second transaction rolls back');
+      }),
+    ).rejects.toThrow('second transaction rolls back');
+  });
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 1 }]);
+});
+
 it('does not let a delayed descendant reuse an expired queue owner', async () => {
   const db = await database();
   let releaseChild!: () => void;
@@ -156,4 +170,33 @@ it('retries the transient nested-transaction error and eventually succeeds', asy
   });
   expect(result).toBe('ok');
   expect(attempts).toBe(2);
+});
+
+it('runSerializedManagerTransaction reuses the active owner transaction instead of opening a second one', async () => {
+  const db = await database();
+  // Mirrors the journal path: an outer serialized transaction registers its
+  // manager, then an inner runSerializedManagerTransaction (invoked with a
+  // fresh default manager) must join the active transaction rather than open a
+  // second one — otherwise SQLite throws and the eventual commit fails with
+  // "Transaction is not started yet".
+  await runSerializedTransaction(db, async (outer) => {
+    await outer.query('UPDATE counter SET value=3 WHERE id=1');
+    await runSerializedManagerTransaction(db.manager, async (nested) => {
+      expect(nested).toBe(outer);
+      await nested.query('UPDATE counter SET value=4 WHERE id=1');
+    });
+  });
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 4 }]);
+});
+
+it('rolls back a nested runSerializedManagerTransaction with the outer serialized transaction', async () => {
+  const db = await database();
+  await expect(
+    runSerializedTransaction(db, async (outer) => {
+      await outer.query('UPDATE counter SET value=30 WHERE id=1');
+      await runSerializedManagerTransaction(db.manager, (nested) => nested.query('UPDATE counter SET value=31 WHERE id=1'));
+      throw new Error('rollback outer');
+    }),
+  ).rejects.toThrow('rollback outer');
+  expect(await db.query('SELECT value FROM counter WHERE id=1')).toEqual([{ value: 0 }]);
 });

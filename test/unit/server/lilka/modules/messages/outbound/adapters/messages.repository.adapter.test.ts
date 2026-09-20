@@ -1,10 +1,38 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, setSystemTime } from 'bun:test';
 import { MessagesRepositoryAdapter } from '@/server/lilka/messages/outbound/adapters/messages.repository.adapter';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('MessagesRepositoryAdapter conversation context persistence', () => {
+  it('persists millisecond creation timestamps instead of relying on SQLite second precision', async () => {
+    const rows: any[] = [];
+    const repository = {
+      save: async (data: any) => {
+        const row = { id: String(rows.length), ...data };
+        rows.push(row);
+        return row;
+      },
+      update: async () => ({ affected: 1 }),
+    };
+    const adapter = new MessagesRepositoryAdapter(repository as any, createPinoLoggerMock() as any);
+    const id = '00000000-0000-0000-0000-000000000001' as any;
+    const generation = { text: 'answer', streamParts: [], finishReason: 'stop' } as any;
+    try {
+      setSystemTime(new Date('2026-09-19T12:00:00.123Z'));
+      await adapter.createUserConversationMessage(id, [{ type: 'text', text: 'question' }]);
+      setSystemTime(new Date('2026-09-19T12:00:00.124Z'));
+      await adapter.createAssistantConversationMessage(id, generation);
+      setSystemTime(new Date('2026-09-19T12:00:00.125Z'));
+      await adapter.createUserTaskMessage(id, null, [{ type: 'text', text: 'task' }]);
+      setSystemTime(new Date('2026-09-19T12:00:00.126Z'));
+      await adapter.createAssistantTaskMessage(id, null, generation);
+      expect(rows.map((row) => row.createdAt?.getUTCMilliseconds())).toEqual([123, 124, 125, 126]);
+    } finally {
+      setSystemTime();
+    }
+  });
+
   it('keeps excluded messages in the full chat history while removing them from future model context', async () => {
     const rows: any[] = [];
     const repository = {
@@ -24,7 +52,7 @@ describe('MessagesRepositoryAdapter conversation context persistence', () => {
         const { conversationId, contextExcluded } = options.where;
         return rows
           .filter((row) => row.conversationId === conversationId && (contextExcluded === undefined || row.contextExcluded === contextExcluded))
-          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id));
       },
     };
     const adapter = new MessagesRepositoryAdapter(repository as any, createPinoLoggerMock() as any);

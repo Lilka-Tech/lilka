@@ -4,18 +4,28 @@ import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { AgentCompositionSeedService } from '@/server/lilka/agents/outbound/seed/agent-composition-seed.service';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
+import { configureProjectRuntimeStrategy } from '../../../../fixtures/cognitive-runtime/project-runtime-behaviors';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { createTestApp, modules } from '../setup';
 
 describe('COMP-08 editable project composition seeds', () => {
   let app: Awaited<ReturnType<typeof createTestApp>>['app'];
   let projectId: UUID;
+  let modelId: UUID;
   beforeAll(async () => {
-    ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools]));
+    ({ app } = await createTestApp([modules.agents, modules.providers, modules.models, modules.tools, modules.messages]));
     const project = await app.get(DataSource).getRepository(ProjectEntity).save({ name: 'Controlled composition seed test' });
     projectId = project.id as UUID;
+    const provider = await app.get(CreateProviderUseCase).execute({ name: ProviderName.LMSTUDIO, baseUrl: 'http://127.0.0.1:1234/v1', apiKey: 'test' });
+    modelId = (await app.get(CreateModelUseCase).execute({ providerId: provider.id, name: 'composition-fixture-model', supportsTools: true })).id as UUID;
   });
   afterAll(async () => {
     await app?.close();
@@ -36,10 +46,16 @@ describe('COMP-08 editable project composition seeds', () => {
     const reverse = await app.get(AgentRepository).findAgentById(installed.agents.system2First.id);
     expect(reverse.toolCallPermissions[0].advisorAgentId).toBe(installed.agents.system1Only.id);
     expect(installed.agents.system1Only.toolCallPermissions ?? []).toEqual([]);
-    expect(installed.agents.system2Only.cognitivePolicy?.routes.loop?.engines).toEqual([]);
-    expect(installed.missingConfiguration.some((reason) => reason.includes('generative engine'))).toBe(true);
-    expect(Object.keys(installed.agents.system1First.cognitivePolicy!.routes)).toEqual(['loop', 'tool_selection', 'tool_arguments', 'subagent_selection']);
-    expect(installed.agents.system1First.cognitivePolicy?.routes.generation).toBeUndefined();
+    expect(installed.agents.system2Only.cognitivePolicy).toBeNull();
+    expect(installed.missingConfiguration.some((reason) => /generative|controller/i.test(reason))).toBe(true);
+    await configureProjectRuntimeStrategy(app.get(SystemBehaviorService), projectId, ExecutionStrategy.SYSTEM_1_FIRST, {
+      modelId,
+      decisionId: decision.id,
+    });
+    const effective = await app.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(installed.agents.system1First, projectId);
+    expect(effective.routes.loop?.engines).toEqual([{ kind: 'decision', id: decision.id }]);
+    expect(effective.routes.generation?.engines).toEqual([{ kind: 'model', id: modelId }]);
+    expect(effective.routes.loop?.escalateTo).toBe('generation');
     await app
       .get(UpdateAgentUseCase)
       .execute(installed.agents.system1Only.id, { name: 'My edited decision agent', systemPrompt: 'Keep this user instruction' });
@@ -47,7 +63,13 @@ describe('COMP-08 editable project composition seeds', () => {
     expect(again.agents.system1Only.id).toBe(installed.agents.system1Only.id);
     expect(again.agents.system1Only.name).toBe('My edited decision agent');
     expect(again.agents.system1Only.systemPrompt).toBe('Keep this user instruction');
-    expect(again.agents.system1Only.cognitivePolicy?.routes.loop?.engines).toEqual([{ kind: 'decision', id: decision.id }]);
+    expect(again.agents.system1Only.cognitivePolicy).toBeNull();
+    await configureProjectRuntimeStrategy(app.get(SystemBehaviorService), projectId, ExecutionStrategy.SYSTEM_1_ONLY, {
+      modelId,
+      decisionId: decision.id,
+    });
+    const onlyEffective = await app.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(again.agents.system1Only, projectId);
+    expect(onlyEffective.routes.loop?.engines).toEqual([{ kind: 'decision', id: decision.id }]);
     expect(await app.get(DataSource).query('SELECT COUNT(*) AS total FROM lilka_agent_seed_installation WHERE projectId = ?', [projectId])).toEqual([
       { total: 4 },
     ]);

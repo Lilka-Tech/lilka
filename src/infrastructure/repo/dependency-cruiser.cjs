@@ -56,6 +56,8 @@ module.exports = {
           '^src/server/lilka/appearance-icons/domain/',
           '^src/server/lilka/appearance-themes/domain/',
           '^src/server/lilka/skills/domain/',
+          // Knowledge portable export/import shares harness filesystem + snapshot sanitization.
+          '^src/server/lilka/knowledge-labs/domain/',
         ],
       },
       to: {

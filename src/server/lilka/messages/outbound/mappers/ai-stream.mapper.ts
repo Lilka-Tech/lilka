@@ -23,7 +23,7 @@ import type {
 import type { GenerationMetrics } from '../../domain/services/generation-metrics';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 import type { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
-import { hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
+import { hasSuccessfulAdvisorTransfer, hasSuccessfulCorrelatedToolResult, hasSuccessfulTaskHandoff } from '../../domain/services/task-control-tool-result';
 
 export type AiStreamState = {
   generationMetrics?: GenerationMetrics;
@@ -136,6 +136,7 @@ export class AiStreamMapper {
       messages: providerPrompt.messages,
       tools: preparedInput.tools,
       stopWhen: [
+        hasSuccessfulAdvisorTransfer,
         stepCountIs(Math.min(MAX_AGENT_STREAM_STEPS, Math.max(1, preparedInput.maxToolSteps ?? MAX_AGENT_STREAM_STEPS))),
         ...(preparedInput.tools.send_task ? [hasSuccessfulTaskHandoff] : []),
         ...(contextStop ? [contextStop] : []),

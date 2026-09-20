@@ -101,7 +101,7 @@ interface InlinePopoverProps {
  */
 export function InlinePopover({ ariaLabel, trigger, children }: InlinePopoverProps) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | { left: number; bottom: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -109,8 +109,17 @@ export function InlinePopover({ ariaLabel, trigger, children }: InlinePopoverPro
     const trigger = triggerRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    // Anchor above the trigger (the bar lives at the bottom of the panel).
-    setPos({ left: Math.max(8, rect.left), bottom: Math.max(8, window.innerHeight - rect.top + 6) });
+    const left = Math.max(8, rect.left);
+    // Choose the side with more room so the menu stays on-screen regardless of
+    // whether the trigger sits at the bottom bar or the top titlebar. When the
+    // space below the trigger is enough (or larger than above), open downward.
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    if (spaceBelow >= spaceAbove) {
+      setPos({ left, top: Math.max(8, rect.bottom + 6) });
+    } else {
+      setPos({ left, bottom: Math.max(8, window.innerHeight - rect.top + 6) });
+    }
   }, []);
 
   const toggle = useCallback(() => {
@@ -207,7 +216,7 @@ export function InlinePopover({ ariaLabel, trigger, children }: InlinePopoverPro
               ref={menuRef}
               role="menu"
               aria-label={ariaLabel}
-              style={{ ...menuStyle, left: pos.left, bottom: pos.bottom }}
+              style={{ ...menuStyle, ...pos }}
               onKeyDown={onMenuKeyDown}
               onClick={(event) => {
                 // Close after an actionable menu item click bubbles up.

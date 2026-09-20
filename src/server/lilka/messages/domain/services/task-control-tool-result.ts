@@ -1,4 +1,25 @@
+import { isAdvisorToolName } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
+
+/** Control changes only after a correlated, successful result from a configured agent tool. */
+export function hasSuccessfulAdvisorTransfer({
+  steps,
+}: {
+  steps: Array<{ toolCalls?: Array<{ toolName: string; toolCallId: string }>; toolResults?: Array<{ toolName: string; toolCallId: string; output: unknown }> }>;
+}): boolean {
+  const last = steps.at(-1);
+  return Boolean(
+    last?.toolCalls?.some(
+      (call) =>
+        isAdvisorToolName(call.toolName) &&
+        last.toolResults?.some((result) => {
+          if (result.toolCallId !== call.toolCallId || result.toolName !== call.toolName || !result.output || typeof result.output !== 'object') return false;
+          const output = result.output as { control?: string; controlOwnerId?: string; advisorId?: string; error?: string };
+          return output.control === 'transfer' && Boolean(output.advisorId) && output.controlOwnerId === output.advisorId && !output.error;
+        }),
+    ),
+  );
+}
 
 /** Stop only after the runtime acknowledges routing, never on a model request alone. */
 export function hasSuccessfulTaskHandoff({

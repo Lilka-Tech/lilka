@@ -18,6 +18,13 @@ const INTERNAL_PERSISTENCE_ERROR_MARKERS = [
   'trace_event_entity',
   'execution_trace_entity',
   'execution_model_call_entity',
+  // TypeORM transaction state-machine errors raised while journaling a
+  // completed generation (single-connection SQLite nesting). These are internal
+  // persistence failures, never a provider exhaustion.
+  'transaction is not started',
+  'transactionnotstartederror',
+  'transaction already started',
+  'cannot start a transaction within a transaction',
 ];
 
 export function isInternalPersistenceError(lowerCasedMessage: string): boolean {

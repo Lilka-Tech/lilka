@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { LocalBootstrapState } from './local-bootstrap-state.service';
 import { SqliteIntegrityService } from './sqlite-integrity.service';
 import { SqliteVecExtensionService } from './sqlite-vec.service';
 
@@ -9,7 +10,7 @@ import { SqliteVecExtensionService } from './sqlite-vec.service';
  */
 @Global()
 @Module({
-  providers: [SqliteIntegrityService, SqliteVecExtensionService],
-  exports: [SqliteIntegrityService, SqliteVecExtensionService],
+  providers: [SqliteIntegrityService, SqliteVecExtensionService, LocalBootstrapState],
+  exports: [SqliteIntegrityService, SqliteVecExtensionService, LocalBootstrapState],
 })
 export class DatabaseModule {}

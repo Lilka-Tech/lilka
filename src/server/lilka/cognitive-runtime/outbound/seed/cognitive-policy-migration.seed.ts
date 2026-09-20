@@ -7,6 +7,7 @@ import { migrateLegacyComposition } from '../../domain/services/legacy-compositi
 
 const MIGRATION_ID = '202609191800-cognitive-policy-v1';
 const COMPOSITION_MIGRATION_ID = '202609192100-agent-composition-v1';
+const V0_PROJECT_BEHAVIOR_MIGRATION_ID = '202609201200-cognitive-policy-v0-project-behaviors';
 
 @Injectable()
 export class CognitivePolicyMigrationSeed implements OnModuleInit {
@@ -89,6 +90,15 @@ export class CognitivePolicyMigrationSeed implements OnModuleInit {
           preservedLegacyFields: true,
           notes: ['Configured engine references and shadow authority are preserved.', 'Explicit policy execution uses deterministic context compaction.'],
         }),
+      ]);
+    });
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      await manager.query('CREATE TABLE IF NOT EXISTS lilka_schema_migration (id varchar PRIMARY KEY NOT NULL, appliedAt datetime NOT NULL, metadata text)');
+      if ((await manager.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [V0_PROJECT_BEHAVIOR_MIGRATION_ID])).length) return;
+      await manager.query('UPDATE "agent_entity" SET "cognitivePolicy" = NULL WHERE "cognitivePolicy" IS NOT NULL');
+      await manager.query('INSERT INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+        V0_PROJECT_BEHAVIOR_MIGRATION_ID,
+        JSON.stringify({ kind: 'data-fix', owner: 'project-runtime-behaviors-v0', action: 'clear_agent_cognitive_policy' }),
       ]);
     });
   }

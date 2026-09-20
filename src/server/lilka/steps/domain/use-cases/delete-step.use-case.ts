@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { DeleteResult } from 'typeorm';
+import { Injectable, Optional } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource, DeleteResult } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 import { StepRepository } from '../repositories/step.repository';
 
@@ -12,9 +14,14 @@ export class DeleteStepUseCase {
     private readonly logger: PinoLogger,
     private readonly stepRepository: StepRepository,
     private readonly agencyRepository: AgencyRepository,
+    @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(id: string): Promise<DeleteResult> {
+    return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(id)) : this.executeCoordinated(id);
+  }
+
+  private async executeCoordinated(id: string): Promise<DeleteResult> {
     this.logger.debug(`input=${JSON.stringify({ id })}`);
     try {
       const step = await this.stepRepository.findById(id);
@@ -30,10 +37,16 @@ export class DeleteStepUseCase {
 
       if (step) {
         const agency = await this.agencyRepository.findById(step.agencyId);
-        if (agency.entryStepId === step.id) await this.agencyRepository.update(step.agencyId, { entryStepId: null });
+        if (agency.entryStepId === step.id)
+          await this.agencyRepository.update(step.agencyId, {
+            entryStepId: null,
+          });
         for (const source of agency.steps ?? []) {
           if (!(source.allowedNextStepIds ?? []).includes(step.id)) continue;
-          await this.stepRepository.update({ id: source.id, allowedNextStepIds: source.allowedNextStepIds.filter((targetId) => targetId !== step.id) });
+          await this.stepRepository.update({
+            id: source.id,
+            allowedNextStepIds: source.allowedNextStepIds.filter((targetId) => targetId !== step.id),
+          });
         }
       }
 

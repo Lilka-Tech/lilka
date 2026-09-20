@@ -13,7 +13,7 @@ import {
   hasPublishedCognitiveOutput,
 } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-fallback';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
-import { resolveExecutionStrategy } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
+import { isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -35,7 +35,6 @@ import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contra
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -163,9 +162,7 @@ export class GenerateConversationStreamUseCase {
         },
       },
     );
-    return yield* isSystem2Forbidden() || resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_1_ONLY
-      ? bindWithoutSystem2(stream, scopedInput.generationRunId)
-      : stream;
+    return yield* isSystem2Forbidden() || isDecisionOnly(agent) ? bindWithoutSystem2(stream, scopedInput.generationRunId) : stream;
   }
 
   private async *executeForAgent(

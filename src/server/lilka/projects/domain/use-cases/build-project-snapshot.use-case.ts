@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { In, type Repository } from 'typeorm';
@@ -13,6 +13,7 @@ import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/ent
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
+import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
@@ -37,7 +38,7 @@ import {
   redactProjectSnapshotText,
   sanitizeHarnessPortableValue,
 } from '@/server/shared/helpers/project-snapshot-security.helper';
-import { cognitivePolicyEngines, serializeCognitivePolicy } from '@/server/shared/portable/cognitive-policy.schema';
+import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { PROJECT_SNAPSHOT_VERSION, type ProjectSnapshot, ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
@@ -91,9 +92,10 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly guides?: GuideService,
     @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
+    @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
   ) {}
 
-  async execute(projectId: string): Promise<ProjectSnapshot> {
+  async execute(projectId: string, options: { includePortableKnowledge?: boolean; automaticSharing?: boolean } = {}): Promise<ProjectSnapshot> {
     const project = await this.projectRepository.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
     if (this.syncProjectGitOriginsUseCase) {
@@ -103,15 +105,40 @@ export class BuildProjectSnapshotUseCase {
     const linkedAgents = await this.agentRepository.findAgentsByIds((project.linkedAgentIds ?? []) as UUID[]);
     // Behavior-owned agents (marker set) travel inside harness.behaviors, never as generic agents.
     const agents = linkedAgents.filter((agent) => !agent.behaviorKey);
-    const policyEngines = agents.flatMap((agent) => cognitivePolicyEngines(agent.cognitivePolicy));
+    // Include the full authorized advisor closure so a portable primary never loses its helpers.
+    const includedAgents = new Map(agents.map((agent) => [agent.id, agent]));
+    for (let index = 0; index < agents.length; index++) {
+      if (agents.length > 1000) throw new BadRequestException('Advisor dependency closure exceeds the snapshot limit');
+      for (const permission of agents[index].toolCallPermissions ?? []) {
+        if (!permission.advisorAgentId) continue;
+        const advisor = includedAgents.get(permission.advisorAgentId) ?? (await this.agentRepository.findAgentById(permission.advisorAgentId as UUID));
+        if (!advisor || advisor.behaviorKey || advisor.scopeProjectId !== projectId)
+          throw new BadRequestException('Advisor dependency is missing or outside the exported project scope');
+        if (includedAgents.has(advisor.id)) continue;
+        includedAgents.set(advisor.id, advisor);
+        agents.push(advisor);
+      }
+    }
+    if (options.automaticSharing) {
+      for (const agent of agents) {
+        for (const permission of agent.toolCallPermissions ?? []) {
+          const unsupported = permission.mcpId || (permission.toolId && permission.tool?.kind !== 'builtin');
+          if (unsupported)
+            throw new BadRequestException(
+              `Automatic .agents sharing cannot preserve ${permission.kind} dependency on agent "${agent.name}"; remove the binding or keep this agent local`,
+            );
+        }
+      }
+    }
     const acpRefs = new Map<string, string>();
-    const acpProviders: Array<{ ref: string; name: string; registryId?: string }> = [];
+    const acpProviders: Array<{
+      ref: string;
+      name: string;
+      registryId?: string;
+    }> = [];
     for (const agent of agents)
       for (const entry of [
         ...(agent.executionSequence ?? []),
-        ...cognitivePolicyEngines(agent.cognitivePolicy)
-          .filter((engine) => engine.kind === 'acp')
-          .map((engine) => ({ type: 'acp' as const, id: engine.id })),
       ]) {
         if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
         const provider =
@@ -121,15 +148,36 @@ export class BuildProjectSnapshotUseCase {
         if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${entry.id}`);
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', entry.id);
         acpRefs.set(entry.id, ref);
-        acpProviders.push({ ref, name: provider.name, ...(provider.registryId ? { registryId: provider.registryId } : {}) });
+        acpProviders.push({
+          ref,
+          name: provider.name,
+          ...(provider.registryId ? { registryId: provider.registryId } : {}),
+        });
       }
+    const projectBehaviorSettings = (await this.behaviorSettings?.find({ where: { projectId } })) ?? [];
+    const parsePortableEngineRef = (entry: string) => {
+      const [kind, id] = entry.split(':');
+      if ((kind === 'model' || kind === 'decision' || kind === 'acp') && id?.trim()) return { kind, id: id.trim() } as const;
+      return null;
+    };
+    const policyEngineMap = new Map<string, { kind: 'model' | 'decision' | 'acp'; id: string }>();
+    for (const setting of projectBehaviorSettings) {
+      const prompts = setting.prompts ?? {};
+      const add = (engine: { kind: 'model' | 'decision' | 'acp'; id: string }) => policyEngineMap.set(`${engine.kind}:${engine.id}`, engine);
+      if (prompts.modelId?.trim()) add({ kind: 'model', id: prompts.modelId.trim() });
+      if (prompts.decisionModelId?.trim()) add({ kind: 'decision', id: prompts.decisionModelId.trim() });
+      if (prompts.executorKind === 'acp' && prompts.agentId?.trim()) add({ kind: 'acp', id: prompts.agentId.trim() });
+      for (const raw of `${prompts.engineRefs ?? ''},${prompts.deniedRefs ?? ''}`.split(',')) {
+        const parsed = parsePortableEngineRef(raw.trim());
+        if (parsed) add(parsed);
+      }
+    }
+    const policyEngines = [...policyEngineMap.values()];
     const modelIds = unique(
       agents.flatMap((agent) => [
         ...(agent.model?.id ? [agent.model.id] : []),
         ...(agent.executionSequence ?? []).flatMap((entry) => (entry.type === 'model' ? [entry.id] : [])),
-        ...cognitivePolicyEngines(agent.cognitivePolicy)
-          .filter((engine) => engine.kind === 'model')
-          .map((engine) => engine.id),
+        ...policyEngines.filter((engine) => engine.kind === 'model').map((engine) => engine.id),
       ]),
     );
     const models = this.modelsRepository ? await this.modelsRepository.findByIds(modelIds) : [];
@@ -154,6 +202,19 @@ export class BuildProjectSnapshotUseCase {
     const projectTools = this.customTools ? await this.customTools.find({ where: { projectId, kind: 'custom' } }) : [];
     const projectToolPacks = this.customToolPacks ? await this.customToolPacks.find({ where: { projectId } }) : [];
     const toolRefs = new Map(projectTools.flatMap((tool) => (tool.ref ? [[tool.id, tool.ref] as const] : [])));
+    const builtinToolRequirements = [
+      ...new Map(
+        agents.flatMap((agent) =>
+          (agent.toolCallPermissions ?? []).flatMap((permission) => {
+            const tool = permission.tool;
+            if (tool?.kind !== 'builtin') return [];
+            const ref = `tool:builtin/${tool.name}`;
+            toolRefs.set(tool.id, ref);
+            return [[ref, { ref, name: tool.name }] as const];
+          }),
+        ),
+      ).values(),
+    ];
     const permittedMcpIds = unique(
       agents.flatMap((agent) => (agent.toolCallPermissions ?? []).flatMap((permission) => (permission.mcpId ? [permission.mcpId] : []))),
     );
@@ -168,6 +229,18 @@ export class BuildProjectSnapshotUseCase {
     ]);
     const mcpsById = new Map([...permittedMcps, ...projectMcps].map((mcp) => [mcp.id, mcp]));
     const skillsById = new Map([...permittedSkills, ...projectSkills].map((skill) => [skill.id, skill]));
+    if (options.automaticSharing) {
+      for (const agent of agents)
+        for (const permission of agent.toolCallPermissions ?? []) {
+          if (!permission.skillId) continue;
+          const skill = skillsById.get(permission.skillId);
+          if (!skill) throw new BadRequestException(`Automatic .agents sharing cannot resolve Skill dependency on agent "${agent.name}"`);
+          if (skill.originProjectId !== projectId || skill.originCapabilityId)
+            throw new BadRequestException(
+              `Automatic .agents sharing requires a project-owned Skill for agent "${agent.name}"; clone the Skill into this project before sharing`,
+            );
+        }
+    }
     const mcpRefs = await this.portableRefs(projectId, 'mcp', [...mcpsById.values()]);
     const skillRefs = await this.portableRefs(projectId, 'skill', [...skillsById.values()]);
     // Preserve the historical backend-kind reference only for legacy decisionModelId.
@@ -176,24 +249,49 @@ export class BuildProjectSnapshotUseCase {
       ...agents.flatMap((agent) => (agent.decisionModelId ? [agent.decisionModelId] : [])),
       ...policyEngines.filter((engine) => engine.kind === 'decision').map((engine) => engine.id),
     ]);
-    const decisionModelsById = this.decisionModels && decisionModelIds.length ? await this.decisionModels.find({ where: { id: In(decisionModelIds) } }) : [];
+    const decisionModelsById =
+      this.decisionModels && decisionModelIds.length
+        ? await this.decisionModels.find({
+            where: { id: In(decisionModelIds) },
+          })
+        : [];
     const decisionModelRefById = new Map(decisionModelsById.map((model) => [model.id, `decision-model:${model.backendKind}`]));
     const cognitiveDecisionRefs = new Map<string, string>();
-    const decisionRequirements: Array<{ ref: string; name: string; backendKind: string; externalModelId: string }> = [];
+    const decisionRequirements: Array<{
+      ref: string;
+      name: string;
+      backendKind: string;
+      externalModelId: string;
+    }> = [];
     for (const engine of policyEngines) {
       if (engine.kind !== 'decision' || cognitiveDecisionRefs.has(engine.id)) continue;
       const model = decisionModelsById.find((candidate) => candidate.id === engine.id);
       if (!model) throw new NotFoundException(`Cognitive decision engine is unavailable for export: ${engine.id}`);
       const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'decision-model', model.id);
       cognitiveDecisionRefs.set(model.id, ref);
-      decisionRequirements.push({ ref, name: model.name, backendKind: model.backendKind, externalModelId: model.externalModelId });
+      decisionRequirements.push({
+        ref,
+        name: model.name,
+        backendKind: model.backendKind,
+        externalModelId: model.externalModelId,
+      });
     }
-    const cognitiveRef = (engine: (typeof policyEngines)[number]): string => {
-      const ref = engine.kind === 'decision' ? cognitiveDecisionRefs.get(engine.id) : engine.kind === 'acp' ? acpRefs.get(engine.id) : modelRefs.get(engine.id);
-      if (!ref) throw new NotFoundException(`Cognitive ${engine.kind} engine is unavailable for export: ${engine.id}`);
-      return ref;
-    };
+    for (const engine of policyEngines) {
+      if (engine.kind !== 'acp' || acpRefs.has(engine.id)) continue;
+      const provider =
+        (await this.cognitiveAcpProviders?.findOneBy({ id: engine.id as UUID })) ??
+        agents.flatMap((agent) => agent.resolvedExecutionSequence ?? []).find((item) => item.type === 'acp' && item.id === engine.id)?.entity;
+      if (!provider?.name) throw new NotFoundException(`ACP backend is unavailable for export: ${engine.id}`);
+      const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'acp-provider', engine.id);
+      acpRefs.set(engine.id, ref);
+      acpProviders.push({
+        ref,
+        name: provider.name,
+        ...(provider.registryId ? { registryId: provider.registryId } : {}),
+      });
+    }
     const agentRefs = new Map<string, string>();
+    for (const agent of agents) agentRefs.set(agent.id, await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agent', agent.id));
     const serializedAgents = await Promise.all(
       agents.map(async (agent) => {
         const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'agent', agent.id);
@@ -208,6 +306,17 @@ export class BuildProjectSnapshotUseCase {
           skillUseMode: agent.skillUseMode,
           mcpUseMode: agent.mcpUseMode,
           toolExecutionMode: agent.toolExecutionMode,
+          injectSkillMarkdown: agent.injectSkillMarkdown,
+          injectKnowledgeContext: agent.injectKnowledgeContext,
+          ...(options.includePortableKnowledge && this.knowledgePortable
+            ? {
+                knowledgeLabRefs: await this.knowledgePortable.getPortableLabRefs(
+                  projectId,
+                  agent.knowledgeLabBindings?.map((binding) => binding.labId) ?? agent.knowledgeLabIds ?? [],
+                ),
+              }
+            : {}),
+          contextStrategy: agent.contextStrategy,
           modelRef: agent.model?.id ? (modelRefs.get(agent.model.id) ?? null) : null,
           temperature: agent.temperature ?? null,
           topP: agent.topP ?? null,
@@ -218,10 +327,13 @@ export class BuildProjectSnapshotUseCase {
             ? agent.executionSequence.map((entry) =>
                 entry.type === 'acp'
                   ? { ...entry, ref: acpRefs.get(entry.id)! }
-                  : { ...entry, ref: modelRefs.get(entry.id) ?? buildHarnessRef('model', entry.id) },
+                  : {
+                      ...entry,
+                      ref: modelRefs.get(entry.id) ?? buildHarnessRef('model', entry.id),
+                    },
               )
             : undefined,
-          // Built-ins remain process-local; project-owned custom tools are portable by stable ref.
+          // Definitions stay local; built-ins are rebound by their stable product name.
           toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],
           ),
@@ -231,13 +343,16 @@ export class BuildProjectSnapshotUseCase {
           skillRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.skillId && skillsById.has(permission.skillId) ? [skillRefs.get(permission.skillId)!] : [],
           ),
+          advisorBindings: (agent.toolCallPermissions ?? []).flatMap((permission) => {
+            if (!permission.advisorAgentId) return [];
+            const agentRef = agentRefs.get(permission.advisorAgentId);
+            if (!agentRef) throw new BadRequestException('Advisor dependency was not included in the snapshot');
+            return [{ agentRef, policy: permission.advisorPolicy ?? null }];
+          }),
           executionStrategy: agent.executionStrategy ?? null,
           decisionModelRef: agent.decisionModelId ? (decisionModelRefById.get(agent.decisionModelId) ?? null) : null,
           decisionMode: agent.decisionMode,
           decisionPolicy: agent.decisionPolicy ?? null,
-          ...(agent.cognitivePolicy !== undefined
-            ? { cognitivePolicy: agent.cognitivePolicy ? serializeCognitivePolicy(agent.cognitivePolicy, cognitiveRef) : null }
-            : {}),
         };
       }),
     );
@@ -252,7 +367,7 @@ export class BuildProjectSnapshotUseCase {
     const serializedGuides: ProjectSnapshot['harness']['guides'] = this.guides
       ? await Promise.all(
           (await this.guides.list(projectId)).map(async (guide) => ({
-            ref: `guide:${guide.id}`,
+            ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'guide', guide.id),
             name: guide.name,
             description: guide.description,
             kind: guide.kind,
@@ -267,7 +382,15 @@ export class BuildProjectSnapshotUseCase {
             version: guide.version,
             bindings: (guide.bindings ?? []).flatMap((binding) => {
               const agentRef = agentRefs.get(binding.agentId);
-              return agentRef ? [{ agentRef, mode: binding.mode, alwaysLoadForAgent: binding.alwaysLoadForAgent }] : [];
+              return agentRef
+                ? [
+                    {
+                      agentRef,
+                      mode: binding.mode,
+                      alwaysLoadForAgent: binding.alwaysLoadForAgent,
+                    },
+                  ]
+                : [];
             }),
           })),
         )
@@ -280,6 +403,14 @@ export class BuildProjectSnapshotUseCase {
         agencyRefs.set(agency.id, ref);
         const detailed = await this.agencyRepository.findById(agency.id);
         const versions = (await this.agencyVersionRepository?.findVersionsByAgency(agency.id)) ?? [];
+        const processingPolicy = (value: unknown) =>
+          mapConversationProcessingReferences(value, async (kind, id) =>
+            kind === 'agent'
+              ? (agentRefs.get(id) ?? null)
+              : this.knowledgePortable
+                ? ((await this.knowledgePortable.getPortableLabRefs(projectId, [id]))[0] ?? null)
+                : null,
+          );
         const stepRefs = await this.portableRefs(projectId, 'step', detailed.steps ?? []);
         for (const [stepId, stepRef] of stepRefs) stepRefsById.set(stepId, stepRef);
         return {
@@ -287,30 +418,42 @@ export class BuildProjectSnapshotUseCase {
           name: detailed.name,
           description: detailed.description,
           outputFormat: detailed.outputFormat,
+          ...(detailed.conversationProcessing !== undefined ? { conversationProcessing: await processingPolicy(detailed.conversationProcessing) } : {}),
           entryStepRef: detailed.entryStepId ? (stepRefs.get(detailed.entryStepId) ?? null) : null,
-          versions: versions.map((version) => ({
-            version: version.version,
-            snapshotJson: (() => {
-              const {
-                id: _id,
-                emoji: _legacyEmoji,
-                projectId: _project,
-                entryStepId,
-                parentAgencyId,
-                steps: _steps,
-                parentAgency: _parent,
-                ...configuration
-              } = sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {};
-              return {
-                ...configuration,
-                ...(entryStepId !== undefined ? { entryStepRef: typeof entryStepId === 'string' ? (stepRefs.get(entryStepId) ?? null) : null } : {}),
-                ...(parentAgencyId !== undefined
-                  ? { parentAgencyRef: typeof parentAgencyId === 'string' ? (agencyRefs.get(parentAgencyId) ?? null) : null }
-                  : {}),
-              };
-            })(),
-            isCurrent: version.isCurrent,
-          })),
+          versions: await Promise.all(
+            versions.map(async (version) => ({
+              version: version.version,
+              snapshotJson: await (async () => {
+                const {
+                  id: _id,
+                  emoji: _legacyEmoji,
+                  projectId: _project,
+                  entryStepId,
+                  parentAgencyId,
+                  steps: _steps,
+                  parentAgency: _parent,
+                  ...configuration
+                } = sanitizeObject(version.snapshotJson as Record<string, unknown>) ?? {};
+                return {
+                  ...configuration,
+                  ...(configuration.conversationProcessing !== undefined
+                    ? { conversationProcessing: await processingPolicy(configuration.conversationProcessing) }
+                    : {}),
+                  ...(entryStepId !== undefined
+                    ? {
+                        entryStepRef: typeof entryStepId === 'string' ? (stepRefs.get(entryStepId) ?? null) : null,
+                      }
+                    : {}),
+                  ...(parentAgencyId !== undefined
+                    ? {
+                        parentAgencyRef: typeof parentAgencyId === 'string' ? (agencyRefs.get(parentAgencyId) ?? null) : null,
+                      }
+                    : {}),
+                };
+              })(),
+              isCurrent: version.isCurrent,
+            })),
+          ),
           steps: (detailed.steps ?? []).map((s) => ({
             ref: stepRefs.get(s.id) ?? buildHarnessRef('step', s.id),
             name: s.name,
@@ -363,7 +506,7 @@ export class BuildProjectSnapshotUseCase {
           targetRef: full.targetId ? ((full.kind === ConversationKind.AGENCY ? agencyRefs.get(full.targetId) : agentRefs.get(full.targetId)) ?? null) : null,
           targetName: full.targetName ?? null,
           pinned: full.pinned ?? false,
-          updatedAt: full.updatedAt.toISOString(),
+          updatedAt: (full.portableMetadataUpdatedAt ?? full.updatedAt).toISOString(),
           messages: await Promise.all(
             (full.messages ?? [])
               .filter((m) => !m.taskId || nonPrivateTaskIds.has(m.taskId))
@@ -397,7 +540,25 @@ export class BuildProjectSnapshotUseCase {
     const commentRefs = await this.portableRefs(projectId, 'task-comment', comments);
     const recordings = await this.recordings.find({ where: { projectId } });
     const recordingRefs = await this.portableRefs(projectId, 'recording', recordings);
-    const triggers = await this.triggers.find({ where: { projectId } });
+    // Behavior-owned schedules travel with their behavior structure. Exporting
+    // them again as generic triggers loses the intentionally omitted agency ref.
+    const projectTriggers = await this.triggers.find({ where: { projectId } });
+    const triggerAgentIds = unique(projectTriggers.flatMap((trigger) => (trigger.agentId ? [trigger.agentId as UUID] : [])));
+    const triggerAgencyIds = unique(projectTriggers.flatMap((trigger) => (trigger.agencyId ? [trigger.agencyId as UUID] : [])));
+    const [triggerAgents, triggerAgencies] = await Promise.all([
+      triggerAgentIds.length ? this.agentRepository.findAgentsByIds(triggerAgentIds) : [],
+      triggerAgencyIds.length ? this.agencyRepository.findAgenciesByIds(triggerAgencyIds) : [],
+    ]);
+    const behaviorAgentIds = new Set(triggerAgents.filter((agent) => agent.behaviorKey).map((agent) => agent.id));
+    const behaviorAgencyIds = new Set(triggerAgencies.filter((agency) => agency.behaviorKey).map((agency) => agency.id));
+    // Older installs can still have an unmarked trigger whose actual target is
+    // behavior-owned. Target identity, never its editable name, proves ownership.
+    const triggers = projectTriggers.filter(
+      (trigger) =>
+        !trigger.behaviorKey &&
+        !(trigger.agentId && behaviorAgentIds.has(trigger.agentId as UUID)) &&
+        !(trigger.agencyId && behaviorAgencyIds.has(trigger.agencyId as UUID)),
+    );
     const triggerRefs = await this.portableRefs(projectId, 'trigger', triggers);
     const improvements = (await this.improvements.find()).filter(
       (item) => item.projectId === projectId || (item.targetId && (agentRefs.has(item.targetId) || agencyRefs.has(item.targetId))),
@@ -420,11 +581,14 @@ export class BuildProjectSnapshotUseCase {
       harness: {
         guides: serializedGuides,
         behaviors: await Promise.all(
-          ((await this.behaviorSettings?.find({ where: { projectId } })) ?? []).map(async (value) => {
+          projectBehaviorSettings.map(async (value) => {
             const key = value.behaviorKey as ProjectSnapshot['harness']['behaviors'][number]['key'];
             const hookRows =
               key === 'memory-extraction' || key === 'self-improvement' || key === 'chronicle'
-                ? ((await this.behaviorHooks?.find({ where: { projectId, behaviorKey: key as BehaviorHookKey }, order: { sortOrder: 'ASC' } })) ?? [])
+                ? ((await this.behaviorHooks?.find({
+                    where: { projectId, behaviorKey: key as BehaviorHookKey },
+                    order: { sortOrder: 'ASC' },
+                  })) ?? [])
                 : [];
             const modelId = value.prompts.modelId;
             // The behavior model is only portable when it is already carried by the snapshot (an agent
@@ -478,7 +642,10 @@ export class BuildProjectSnapshotUseCase {
           }),
         ),
         sessionContextHooks: (
-          (await this.behaviorHooks?.find({ where: { projectId, behaviorKey: 'session-context' }, order: { sortOrder: 'ASC' } })) ?? []
+          (await this.behaviorHooks?.find({
+            where: { projectId, behaviorKey: 'session-context' },
+            order: { sortOrder: 'ASC' },
+          })) ?? []
         ).map((hook) => ({
           event: hook.event,
           kind: hook.kind,
@@ -521,6 +688,7 @@ export class BuildProjectSnapshotUseCase {
           pricePerMTokensCachedIn: model.pricePerMTokensCachedIn ?? null,
         })),
         agents: serializedAgents,
+        ...(builtinToolRequirements.length ? { builtinToolRequirements } : {}),
         agencies: serializedAgencies,
         commands: serializedCommands,
         mcps,
@@ -702,7 +870,12 @@ export class BuildProjectSnapshotUseCase {
         createdAt: i.createdAt.toISOString(),
         updatedAt: i.updatedAt.toISOString(),
       })),
-      workspaces: (await this.workspaceSnapshots?.snapshot(projectId)) ?? { bundles: [], lineages: [], revisionSets: [], promotions: [] },
+      workspaces: (await this.workspaceSnapshots?.snapshot(projectId)) ?? {
+        bundles: [],
+        lineages: [],
+        revisionSets: [],
+        promotions: [],
+      },
     };
     snapshot.meta.referenceAliases = await this.harnessRefs.legacyEventAliases(projectId);
     this.logger.info(`Built safe V${PROJECT_SNAPSHOT_VERSION} project snapshot for ${projectId}`);
@@ -769,7 +942,10 @@ export class BuildProjectSnapshotUseCase {
       .getMany();
     for (const row of rows) {
       if (!row.taskId || result.has(row.taskId)) continue;
-      result.set(row.taskId, { authorId: row.actorUserId ?? null, authorName: row.authorName ?? null });
+      result.set(row.taskId, {
+        authorId: row.actorUserId ?? null,
+        authorName: row.authorName ?? null,
+      });
     }
     return result;
   }

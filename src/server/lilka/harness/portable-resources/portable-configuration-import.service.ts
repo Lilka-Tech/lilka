@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
+import { type z } from 'zod';
+import { canonicalizePortableCognitivePolicy, portableBackendId, portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
+import { SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import {
   PortableAgencyCodec,
@@ -10,10 +12,19 @@ import {
   PortableGuideCodec,
   type PortableGuideDocument,
 } from './portable-resource.codecs';
+import { withStablePortableSkills } from './portable-skill-publication';
 
 export type PortableConfigurationImport =
   | { kind: 'instructions'; id: 'project-instructions'; path: 'agents.md'; digest: string; content: string; trustReviewRequired: false }
-  | { kind: 'skill'; id: string; path: string; digest: string; files: Array<{ path: string; content: string }>; trustReviewRequired: true }
+  | {
+      kind: 'skill';
+      id: string;
+      path: string;
+      digest: string;
+      files: Array<{ path: string; content: string }>;
+      metadata?: { name: string; description: string; clonedFrom?: z.infer<typeof SkillSnapshotSchema>['clonedFrom'] };
+      trustReviewRequired: true;
+    }
   | { kind: 'guide'; id: string; typeSlug: string; path: string; digest: string; document: PortableGuideDocument; trustReviewRequired: false }
   | { kind: 'agent'; id: string; path: string; digest: string; document: PortableAgentDocument; unresolvedReferences: string[]; trustReviewRequired: true }
   | { kind: 'agency'; id: string; path: string; digest: string; document: PortableAgencyDocument; unresolvedReferences: string[]; trustReviewRequired: true };
@@ -23,6 +34,10 @@ export class PortableConfigurationImportService {
   constructor(private readonly filesystem: PortableFilesystem) {}
 
   async inspect(root: string, installedReferences: ReadonlySet<string> = new Set()): Promise<PortableConfigurationImport[]> {
+    return withStablePortableSkills(root, this.filesystem, () => this.inspectStable(root, installedReferences));
+  }
+
+  private async inspectStable(root: string, installedReferences: ReadonlySet<string>): Promise<PortableConfigurationImport[]> {
     const trees = await Promise.all(
       ['skills', 'guides', 'lilka-agents', 'agencies'].map((directory) =>
         this.filesystem.list(root, directory).catch((error: NodeJS.ErrnoException) => {
@@ -60,12 +75,16 @@ export class PortableConfigurationImportService {
       const contents = await Promise.all(
         packageFiles.map(async (path) => ({ path: path.slice(`skills/${id}/`.length), content: await this.filesystem.readText(root, path) })),
       );
+      const metadataFile = contents.find((file) => file.path === '.lilka-skill.json');
       add({
         kind: 'skill',
         id,
         path: `skills/${id}`,
         digest: this.digest(contents.map((file) => `${file.path}\0${file.content}`).join('\0')),
         files: contents,
+        ...(metadataFile
+          ? { metadata: SkillSnapshotSchema.pick({ name: true, description: true, clonedFrom: true }).parse(JSON.parse(metadataFile.content)) }
+          : {}),
         trustReviewRequired: true,
       });
     }
@@ -86,14 +105,18 @@ export class PortableConfigurationImportService {
         ...document.config.skillRefs,
         ...document.config.mcpRefs,
         ...document.config.toolRefs,
+        ...(document.config.advisorBindings ?? []).map((binding) => binding.agentRef),
         ...(document.config.decisionModelRef ? [document.config.decisionModelRef] : []),
         ...portableCognitiveEngines(document.config.cognitivePolicy).map((engine) => engine.ref),
+        ...(document.config.decisionRequirements ?? []).map((requirement) => requirement.ref),
       ];
       add({
         kind: 'agent',
         id: document.metadata.id,
         path,
-        digest: this.digest(source),
+        // Earlier documents carried installation-local IDs next to stable refs.
+        // Compare their portable meaning so those aliases cannot create conflicts.
+        digest: this.digest(this.canonicalAgentSource(document)),
         document,
         unresolvedReferences: this.unresolved(refs, installedReferences),
         trustReviewRequired: true,
@@ -105,6 +128,13 @@ export class PortableConfigurationImportService {
       const document = PortableAgencyCodec.parse(source);
       this.assertAgencyReferences(document);
       const refs = document.config.steps.flatMap((step) => [step.agentRef, step.subAgencyRef].filter((value): value is string => Boolean(value)));
+      const processing = document.config.conversationProcessing;
+      if (processing)
+        refs.push(
+          ...[processing.decisionAgentId, processing.draftingAgentId, ...processing.routes.map((route) => route.targetId)].filter((value): value is string =>
+            Boolean(value),
+          ),
+        );
       add({
         kind: 'agency',
         id: document.metadata.id,
@@ -126,6 +156,28 @@ export class PortableConfigurationImportService {
       for (const next of step.allowedNextStepIds) if (!ids.has(next)) throw new Error(`Agency step references missing next step: ${next}`);
       if (step.parentId && !ids.has(step.parentId)) throw new Error(`Agency step references missing parallel parent: ${step.parentId}`);
     }
+  }
+
+  private canonicalAgentSource(document: PortableAgentDocument): string {
+    const config = document.config;
+    return PortableAgentCodec.serialize({
+      ...document,
+      config: {
+        ...config,
+        executionSequence: config.executionSequence.map((entry) =>
+          entry &&
+          typeof entry === 'object' &&
+          !Array.isArray(entry) &&
+          'ref' in entry &&
+          'id' in entry &&
+          typeof entry.ref === 'string' &&
+          typeof entry.id === 'string'
+            ? { ...entry, id: portableBackendId(entry.ref) }
+            : entry,
+        ),
+        ...(config.cognitivePolicy ? { cognitivePolicy: canonicalizePortableCognitivePolicy(config.cognitivePolicy) } : {}),
+      },
+    });
   }
 
   private unresolved(references: string[], installed: ReadonlySet<string>): string[] {

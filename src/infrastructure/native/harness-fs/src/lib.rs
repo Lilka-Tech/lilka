@@ -2,6 +2,7 @@
 //! resource through its ambient absolute path: ancestors may have been replaced.
 use cap_fs_ext::{DirExt, FollowSymlinks, OpenOptionsFollowExt};
 mod history_lock;
+mod portable_lock;
 use cap_std::{
     ambient_authority,
     fs::{Dir, OpenOptions},

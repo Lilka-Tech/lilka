@@ -1,13 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { type DeepPartial, type FindOptionsWhere, IsNull, type QueryDeepPartialEntity, Repository } from 'typeorm';
+import { type DeepPartial, type FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationEntity } from '../../domain/entities/conversation.entity';
 import { ConversationRepository } from '../../domain/repositories/conversation.repository';
+import { updateConversationState } from '../../domain/services/update-conversation-state';
 
 const VALID_KINDS = new Set<string>(Object.values(ConversationKind));
 const VALID_SURFACES = new Set<string>(Object.values(ConversationSurface));
@@ -29,7 +30,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     if (!options?.includeChildren) where.parentConversationId = IsNull();
     const conversations = await this.repository.find({
       where,
-      order: { updatedAt: 'DESC' },
+      order: { updatedAt: 'DESC', id: 'DESC' },
       take: options?.limit ?? 100,
       skip: options?.offset ?? 0,
     });
@@ -48,7 +49,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
 
     const conversations = await this.repository.find({
       where,
-      order: { updatedAt: 'DESC' },
+      order: { updatedAt: 'DESC', id: 'DESC' },
       take: options?.limit ?? 100,
       skip: options?.offset ?? 0,
     });
@@ -63,7 +64,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
 
     const conversations = await this.repository.find({
       where: { parentConversationId },
-      order: { createdAt: 'ASC' },
+      order: { createdAt: 'ASC', id: 'ASC' },
     });
 
     this.logger.info(`Found ${conversations.length} side chats for parent ${parentConversationId}`);
@@ -92,7 +93,19 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
   async createConversation(data: DeepPartial<ConversationEntity>): Promise<ConversationEntity> {
     this.logger.info(`Creating conversation with title ${data.title}`);
 
-    const conversation = await runSerializedRepositoryWrite(this.repository, () => this.repository.save(this.repository.create(data)));
+    const createdAt = data.createdAt ?? new Date();
+    const updatedAt = data.updatedAt ?? createdAt;
+    const conversation = await runSerializedRepositoryWrite(this.repository, () =>
+      this.repository.save(
+        this.repository.create({
+          ...data,
+          createdAt,
+          updatedAt,
+          portableMetadataUpdatedAt: data.portableMetadataUpdatedAt ?? updatedAt,
+          portableMetadataDirty: true,
+        }),
+      ),
+    );
 
     this.logger.info(`Conversation with id ${conversation.id} created`);
 
@@ -103,7 +116,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
     this.logger.info(`Updating conversation with id ${id}`);
 
     await this.findConversationById(id);
-    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id, data as QueryDeepPartialEntity<ConversationEntity>));
+    await updateConversationState(this.repository, id, data);
 
     this.logger.info(`Conversation with id ${id} updated`);
 
@@ -124,7 +137,7 @@ export class ConversationRepositoryAdapter implements ConversationRepository {
   private orderByCreationDate(entity: ConversationEntity): ConversationEntity {
     entity.messages = entity.messages ?? [];
 
-    entity.messages.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime());
+    entity.messages.sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime() || left.id.localeCompare(right.id));
 
     return this.normalizeEnums(entity);
   }

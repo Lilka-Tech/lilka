@@ -5,6 +5,7 @@ import type { AgentAgencyPickerValue } from '@/client/lilka/components/molecules
 import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/components/molecules/AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
+import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -41,6 +42,7 @@ import type { ChatAction } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { type ActiveConversationMenuOptions, ChatSidebar } from './components/ChatSidebar';
+import { ConversationWorkspacePicker } from './components/ConversationWorkspacePicker/ConversationWorkspacePicker';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
@@ -826,7 +828,6 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // Determine which sidebar to render
   const renderSidebar = () => {
-    if (leftSidebarHidden) return null;
     const worktreeRepositories = projectScope ? (chatWorktrees.data?.repositories ?? []) : [];
     const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
     const worktreeDisabledReason =
@@ -926,7 +927,9 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     <WorkspaceShell>
       {!hideContextNav && <ChatContextNav activeCategory={chatCategory} onCategoryChange={setInternalChatCategory} counts={categoryCounts} />}
       <div data-work-surface="chat" style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex' }}>
-        {renderSidebar()}
+        <SidebarSlide hidden={leftSidebarHidden} side="left">
+          {renderSidebar()}
+        </SidebarSlide>
         <div className={mainColumnClassName} data-work-main>
           {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
           <main
@@ -1404,14 +1407,13 @@ function ActiveChatPane({
           targetName: nextAgent.name,
         });
         onSelectedAgentChange(agentId);
-        onToastSuccess(uiText('chat.agent.selected.for.subsequent.messages.93c735'));
       } catch (error) {
         onToastError(error instanceof Error ? error.message : uiText('chat.could.not.change.the.agent.7ade35'));
       } finally {
         agentSwitchPending.current = false;
       }
     },
-    [activeAgentId, agents, conversation.id, conversation.kind, onSelectedAgentChange, onToastError, onToastSuccess, updateConversation],
+    [activeAgentId, agents, conversation.id, conversation.kind, onSelectedAgentChange, onToastError, updateConversation],
   );
 
   useEffect(() => {
@@ -1671,6 +1673,11 @@ function ActiveChatPaneWithChanges({
   };
 }) {
   const projectId = projectScope?.projectId ?? null;
+  const workspaceProjectId = projectId ?? conversation.projectId ?? null;
+  const requiresLocalWorkspace = Boolean(workspaceProjectId && !conversation.workspaceSelection);
+  const [localWorkspaceReadyFor, setLocalWorkspaceReadyFor] = useState<string | null>(null);
+  const setLocalWorkspaceReady = useCallback((ready: boolean) => setLocalWorkspaceReadyFor(ready ? conversation.id : null), [conversation.id]);
+  const workspaceBlocked = requiresLocalWorkspace && localWorkspaceReadyFor !== conversation.id;
   const chatContent = (
     <div style={chatColumnStyle}>
       <div
@@ -1721,13 +1728,21 @@ function ActiveChatPaneWithChanges({
               : uiText('chat.the.conversation.s.agent.is.unavailable.select.an.available.60177e')}
           </p>
         )}
+        {requiresLocalWorkspace && workspaceProjectId && (
+          <ConversationWorkspacePicker
+            key={conversation.id}
+            conversationId={conversation.id}
+            projectId={workspaceProjectId}
+            onReadyChange={setLocalWorkspaceReady}
+          />
+        )}
         <ChatComposer
           value={draftValue}
           onValueChange={onDraftValueChange}
           attachments={draftAttachments}
           onAttachmentsChange={onDraftAttachmentsChange}
           onSend={async (text, attachments, command) => {
-            if (agentStatus !== 'ready' || updateConversation.isPending) return;
+            if (workspaceBlocked || agentStatus !== 'ready' || updateConversation.isPending) return;
             const uploaded = await uploadAttachments(attachments, onToastError);
             if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
               return;
@@ -1739,7 +1754,7 @@ function ActiveChatPaneWithChanges({
             onClearDraft();
           }}
           onQueue={async (text, attachments, command) => {
-            if (agentStatus !== 'ready' || updateConversation.isPending) return;
+            if (workspaceBlocked || agentStatus !== 'ready' || updateConversation.isPending) return;
             const uploaded = await uploadAttachments(attachments, onToastError);
             if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) return;
             await queue(text, uploaded.length > 0 ? uploaded : undefined, command);
@@ -1751,7 +1766,7 @@ function ActiveChatPaneWithChanges({
           onSteerQueuedMessage={steer}
           onStop={cancel}
           generating={isGenerating}
-          disabled={isLoading || agentStatus !== 'ready' || updateConversation.isPending}
+          disabled={workspaceBlocked || isLoading || agentStatus !== 'ready' || updateConversation.isPending}
           projectId={projectScope?.projectId ?? null}
           fileCandidates={promptFileCandidates}
           agents={agents}

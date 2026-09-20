@@ -14,6 +14,9 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { applyCognitivePolicyToProjectBehaviors } from './project-runtime-behaviors';
+import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
 import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import type { RuntimeStateSnapshot } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { DatabaseModule } from '@/server/lilka/database/database.module';
@@ -28,6 +31,7 @@ import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domai
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
@@ -71,6 +75,8 @@ export type PersistedRuntimeHarnessOptions = {
   /** Opt-in real local inference; Jev protocol fixtures remain independently isolated. */
   model?: { name: string; baseUrl: string };
   withProject?: boolean;
+  /** Use real configured permissions and agent-tool declarations in composition integration tests. */
+  nativeTools?: boolean;
   extraModules?: ModuleMetadata['imports'];
 };
 
@@ -82,6 +88,7 @@ function nextFixtureAction(state: RuntimeStateSnapshot): string {
 
 /** Full conversation use-case, real SDK/Jev adapters, repository config/readback and local tool effect. */
 export async function createPersistedRuntimeHarness(options: PersistedRuntimeHarnessOptions = {}) {
+  const withProject = options.withProject ?? true;
   if (options.model && !['127.0.0.1', 'localhost', '[::1]'].includes(new URL(options.model.baseUrl).hostname)) {
     throw new Error('Persisted runtime fixtures permit real inference only on loopback');
   }
@@ -118,31 +125,32 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
   });
   // Only the available fixture tool is replaced. All orchestration, schema validation,
   // permission refresh, model resolution, generation and message persistence are real.
-  builder.overrideProvider(ToolSetBuilderContract).useValue({
-    buildToolSet: async () =>
-      permitted
-        ? {
-            record_status: {
-              description: 'Persist a status record in the isolated test workspace',
-              inputSchema: jsonSchema<Record<string, unknown>>({
-                type: 'object',
-                properties: {
-                  enabled: { type: 'boolean' },
-                  count: { type: 'integer', enum: [2, 3] },
-                  ...(openContent ? { note: { type: 'string' } } : {}),
+  if (!options.nativeTools)
+    builder.overrideProvider(ToolSetBuilderContract).useValue({
+      buildToolSet: async () =>
+        permitted
+          ? {
+              record_status: {
+                description: 'Persist a status record in the isolated test workspace',
+                inputSchema: jsonSchema<Record<string, unknown>>({
+                  type: 'object',
+                  properties: {
+                    enabled: { type: 'boolean' },
+                    count: { type: 'integer', enum: [2, 3] },
+                    ...(openContent ? { note: { type: 'string' } } : {}),
+                  },
+                  required: ['enabled', 'count', ...(openContent ? ['note'] : [])],
+                  additionalProperties: false,
+                }),
+                execute: async (input: Record<string, unknown>) => {
+                  toolEffects++;
+                  await writeFile(effectPath, JSON.stringify(input));
+                  return { status: 'fixture-effect-recorded', ...input };
                 },
-                required: ['enabled', 'count', ...(openContent ? ['note'] : [])],
-                additionalProperties: false,
-              }),
-              execute: async (input: Record<string, unknown>) => {
-                toolEffects++;
-                await writeFile(effectPath, JSON.stringify(input));
-                return { status: 'fixture-effect-recorded', ...input };
               },
-            },
-          }
-        : {},
-  });
+            }
+          : {},
+    });
   let app: INestApplication | undefined;
   try {
     const moduleRef = await builder.compile();
@@ -164,7 +172,7 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
       return prepareKnowledge(input);
     };
     const db = app.get(DataSource);
-    const project = options.withProject
+    const project = withProject
       ? await db.getRepository(ProjectEntity).save({
           name: `Cognitive runtime ${crypto.randomUUID()}`,
           localFolderPath: directory,
@@ -185,25 +193,31 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
       supportsStreaming: true,
       supportsTools: true,
     });
+    const decisionProvider = options.model
+      ? await db.getRepository(ProviderEntity).save({ name: 'typesafe-fixture', baseUrl: stub.url, apiKey: 'local-fixture-key' })
+      : provider;
     const decision = await db.getRepository(DecisionModelEntity).save({
       name: 'Local Jev protocol fixture',
       backendKind: DecisionBackendKind.JEV,
       externalModelId: 'jev-offline',
-      providerId: provider.id,
+      providerId: decisionProvider.id,
       supportsSpeculativeFanOut: true,
     });
     const closedChoices: Record<string, string> = { tool_choice: 'tool:record_status', 'arg:enabled': 'value:true', 'arg:count': 'value:2' };
     stub.options.choose = (id, question, request) => {
-      if (id !== 'routing_action') return closedChoices[id] ?? question.options[0]?.id;
+      if (id !== 'routing_action') return closedChoices[id] ?? Object.keys(question.criteria)[0];
       const action = nextFixtureAction(request.state);
-      return question.options.some((option) => option.id === action) ? action : question.options.find((option) => option.id === 'UNSUPPORTED')?.id;
+      return Object.hasOwn(question.criteria, action) ? action : Object.keys(question.criteria).find((id) => id === 'UNSUPPORTED');
     };
     return {
       app,
       db,
       stub,
       model,
+      projectId,
+      decision,
       async run(scenario: PersistedScenario, abortSignal?: AbortSignal) {
+        if (!projectId) throw new Error('Persisted runtime scenarios require withProject: true in v0 (project runtime behaviors).');
         current = scenario;
         permitted = true;
         openContent = Boolean(scenario.openContent);
@@ -223,19 +237,17 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
           await current?.decision?.onRequest?.(request);
         };
         await rm(effectPath, { force: true });
-        const preset =
-          scenario.cognitivePreset || scenario.customizePolicy
-            ? createCognitivePreset(scenario.strategy, {
-                generationEngines: scenario.noGenerativeModel ? [] : [{ kind: 'model', id: model.id }],
-                decisionEngine: { kind: 'decision', id: decision.id },
-                decisionPolicy: { enabledDomains: ['tool_routing', 'tool_args_closed'], maxStaleRetries: 0, inlineTimeoutMs: 100 },
-              })
-            : undefined;
-        const cognitivePolicy = preset && (scenario.customizePolicy?.(preset) ?? preset);
+        const preset = createCognitivePreset(scenario.strategy, {
+          generationEngines: scenario.noGenerativeModel ? [] : [{ kind: 'model', id: model.id }],
+          decisionEngine: { kind: 'decision', id: decision.id },
+          decisionPolicy: { enabledDomains: ['tool_routing', 'tool_args_closed'], maxStaleRetries: 0, inlineTimeoutMs: 100 },
+        });
+        const cognitivePolicy = scenario.customizePolicy?.(preset) ?? preset;
+        if (projectId) {
+          await applyCognitivePolicyToProjectBehaviors(runningApp.get(SystemBehaviorService), projectId, cognitivePolicy);
+        }
         const agent = scenario.agentId
-          ? await runningApp
-              .get(UpdateAgentUseCase)
-              .execute(scenario.agentId, { executionStrategy: scenario.strategy, ...(cognitivePolicy ? { cognitivePolicy } : {}) })
+          ? await runningApp.get(UpdateAgentUseCase).execute(scenario.agentId, { executionStrategy: scenario.strategy })
           : await runningApp.get(CreateAgentUseCase).execute({
               name: `Offline ${scenario.strategy} ${crypto.randomUUID()}`,
               description: 'Local protocol fixture',
@@ -243,7 +255,6 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
               ...(projectId ? { scopeType: AgentScopeType.PROJECT, scopeProjectId: projectId } : {}),
               ...(scenario.noGenerativeModel ? {} : { modelId: model.id }),
               executionStrategy: scenario.strategy,
-              ...(cognitivePolicy ? { cognitivePolicy } : {}),
               decisionModelId: decision.id,
               decisionMode: DecisionMode.AUTHORITY,
               decisionPolicy: {
@@ -254,6 +265,9 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
               },
             });
         const storedAgent = await runningApp.get(QueryAgentByIdUseCase).execute(agent.id);
+        const effectivePolicy = projectId
+          ? await runningApp.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(storedAgent, projectId)
+          : null;
         const stream = runningApp.get(GenerateConversationStreamUseCase).execute({
           agentId: agent.id,
           projectId,
@@ -286,6 +300,7 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
           .catch(() => null);
         return {
           storedAgent,
+          effectivePolicy,
           assistant,
           messages,
           events,

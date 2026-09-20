@@ -11,6 +11,7 @@ import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/dec
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -28,6 +29,7 @@ const AgentToolCallPermissionInputSchema = z.object({
   mcpId: UuidSchema.nullable().optional(),
   skillId: UuidSchema.nullable().optional(),
   advisorAgentId: UuidSchema.nullable().optional(),
+  advisorPolicy: AdvisorPolicySchema.nullable().optional(),
 });
 
 const FallbackModelIdsSchema = z.array(UuidSchema);
@@ -114,6 +116,7 @@ export const AgentToolCallPermissionResponseSchema = z.object({
   mcpId: UuidSchema.nullable().optional(),
   skillId: UuidSchema.nullable().optional(),
   advisorAgentId: UuidSchema.nullable().optional(),
+  advisorPolicy: AdvisorPolicySchema.nullable().optional(),
 });
 
 const AcpProviderRefSchema = z
@@ -291,7 +294,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     reasoningEffort: entity.reasoningEffort ?? null,
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
-    cognitivePolicy: entity.cognitivePolicy ?? null,
+    cognitivePolicy: null,
     executionStrategy: entity.executionStrategy ?? null,
     decisionModelId: entity.decisionModelId ?? null,
     decisionMode: entity.decisionMode ?? DecisionMode.NONE,
@@ -316,6 +319,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
       mcpId: permission.mcpId ?? null,
       skillId: permission.skillId ?? null,
       advisorAgentId: permission.advisorAgentId ?? null,
+      advisorPolicy: permission.advisorPolicy ?? null,
     })),
     copyReport: entity.copyReport,
   };

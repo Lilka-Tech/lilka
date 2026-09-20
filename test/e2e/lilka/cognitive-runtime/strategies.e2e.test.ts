@@ -15,7 +15,7 @@ function expectSystem1Goal(goal: string) {
   for (const request of harness.stub.requests) expect(request.state.goal).toBe(goal);
 }
 
-describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP protocols', () => {
+describe.serial('CRP-25/29/37 persisted conversations with real Jev and generative HTTP protocols', () => {
   for (const strategy of Object.values(ExecutionStrategy)) {
     test(`${strategy} persists configuration, executes exactly one typed tool effect and saves its result`, async () => {
       const result = await harness.run({ strategy });
@@ -56,7 +56,7 @@ describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP
         },
       },
     });
-    expect(result.failure).toMatchObject({ code: 'SYSTEM_1_ONLY_UNSUPPORTED' });
+    expect(result.failure).toMatchObject({ code: 'COGNITIVE_OPERATION_UNSUPPORTED' });
     expect(result.assistant?.lifecycleStatus).toBe('failed');
     expect(result.effect).toEqual({ enabled: true, count: 2 });
     expect(result.toolEffects).toBe(1);
@@ -98,10 +98,10 @@ describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP
     expect(harness.stub.modelRequests).toHaveLength(0);
     expectSystem1Goal('Record status.');
     const actions = harness.stub.requests.flatMap((request) =>
-      request.questions.routing_action ? [request.questions.routing_action.options.map((option) => option.id)] : [],
+      request.questions.routing_action ? [Object.keys(request.questions.routing_action.criteria)] : [],
     );
     expect(actions[0]).toContain('INVOKE_TOOL');
-    expect(actions[0]).not.toContain('DONE');
+    expect(actions[0]).toContain('DONE'); // Explicit composition can conclude with a structured no-action result.
     expect(actions.at(-1)).toContain('DONE');
     for (const options of actions) expect(options).not.toContain('SYSTEM_2');
     expect(result.assistant?.streamParts?.filter((part) => part.type === 'tool-result')).toEqual([
@@ -120,9 +120,9 @@ describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP
     test(`System 1 Only persists explicit failure for ${scenario.name}, without tool effects or System 2 (CRP-31/32/37)`, async () => {
       const result = await harness.run({ ...scenario, strategy: ExecutionStrategy.SYSTEM_1_ONLY, captureFailure: true });
       expect(result.failure).toBeInstanceOf(Error);
-      expect(result.failure).toMatchObject({ code: 'SYSTEM_1_ONLY_UNSUPPORTED', message: expect.stringContaining('SYSTEM_1_ONLY_UNSUPPORTED:') });
+      expect(result.failure).toMatchObject({ code: 'COGNITIVE_OPERATION_UNSUPPORTED', message: expect.stringContaining('COGNITIVE_OPERATION_UNSUPPORTED:') });
       expect(result.assistant?.lifecycleStatus).toBe('failed');
-      expect(result.assistant?.content).toContain('SYSTEM_1_ONLY_UNSUPPORTED:');
+      expect(result.assistant?.content).toContain('COGNITIVE_OPERATION_UNSUPPORTED:');
       expect(result.assistant?.failedAt).toBeInstanceOf(Date);
       expect(result.assistant?.completedAt).toBeNull();
       expect(result.effect).toBeNull();
@@ -131,7 +131,7 @@ describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP
       expect(harness.stub.modelRequests).toHaveLength(0);
       expectSystem1Goal(scenario.openContent ? 'Write a report and record status.' : 'Record status.');
       for (const request of harness.stub.requests) {
-        if (request.questions.routing_action) expect(request.questions.routing_action.options.map((option) => option.id)).not.toContain('SYSTEM_2');
+        if (request.questions.routing_action) expect(Object.keys(request.questions.routing_action.criteria)).not.toContain('SYSTEM_2');
       }
     }, 20_000);
   }
@@ -183,6 +183,10 @@ describe('CRP-25/29/37 persisted conversations with real Jev and generative HTTP
     expect(result.toolEffects).toBe(0);
     expect(result.assistant?.streamParts?.some((part) => part.type === 'tool-result')).toBe(false);
     expect(result.assistant?.content).toBe('Local model completed the task.');
-    expect(harness.stub.modelRequests[0].tools ?? []).toEqual([]);
+    expect((harness.stub.modelRequests[0].tools ?? []).map((tool) => tool.function.name)).toEqual([
+      'cognitive_reasoning',
+      'cognitive_generation',
+      'cognitive_coding',
+    ]);
   }, 20_000);
 });

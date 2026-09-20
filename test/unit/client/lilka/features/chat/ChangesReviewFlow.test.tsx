@@ -9,6 +9,7 @@ import {
   type ReviewCommentAttachment,
   ReviewCommentAttachmentCard,
 } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
+import { publishSideChatTargets } from '@/client/lilka/features/chat/sideChatTargets';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -28,8 +29,10 @@ describe('Changes review flow', () => {
     Object.assign(globalThis, {
       window: browser,
       document: browser.document,
+      Element: browser.Element,
       HTMLElement: browser.HTMLElement,
       HTMLTextAreaElement: browser.HTMLTextAreaElement,
+      HTMLSelectElement: browser.HTMLSelectElement,
       Node: browser.Node,
       Event: browser.Event,
       MouseEvent: browser.MouseEvent,
@@ -120,6 +123,90 @@ describe('Changes review flow', () => {
     );
     expect(container.querySelector('[data-diff-selection-ui="marker"]')).not.toBeNull();
     expect(container.querySelector('[data-diff-selection-ui="stick"]')).toBeNull();
+  });
+
+  it('offers side-chat targets in the diff comment popover and routes to a side chat', async () => {
+    const parentConversationId = 'parent-conv-1';
+    const sideChatId = 'side-chat-1';
+    // The SideChatsPanel publishes its open tabs; the diff popover consumes them.
+    publishSideChatTargets(parentConversationId, [{ id: sideChatId, title: 'Lateral A' }]);
+    const onSendLineComment = mock(() => undefined);
+    const addEvents: Array<{ targetConversationId?: string; comment?: string }> = [];
+    const onAdd = (event: Event) => {
+      addEvents.push((event as CustomEvent<{ targetConversationId?: string; comment?: string }>).detail);
+    };
+    window.addEventListener('lilka:work:add-review-to-chat', onAdd);
+
+    try {
+      await act(async () =>
+        root.render(
+          <ChangesPanel
+            changes={[
+              {
+                path: 'src/example.ts',
+                status: 'modified',
+                hunks: [
+                  {
+                    oldStart: 12,
+                    oldCount: 1,
+                    newStart: 12,
+                    newCount: 1,
+                    lines: [{ type: '+', content: 'const answer = 42', newLineNumber: 12 }],
+                  },
+                ],
+              },
+            ]}
+            isLoading={false}
+            error={null}
+            parentConversationId={parentConversationId}
+            onSendLineComment={onSendLineComment}
+          />,
+        ),
+      );
+
+      await act(async () => container.querySelector<HTMLButtonElement>('[data-change-path="src/example.ts"] [aria-expanded]')?.click());
+      const row = container.querySelector<HTMLElement>('.lk-diff-line-row');
+      const contentNode = row?.querySelectorAll('span')[2]?.firstChild;
+      const range = document.createRange();
+      range.setStart(contentNode!, 6);
+      range.setEnd(contentNode!, 12);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+      await act(async () => row?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+      await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'U', bubbles: true })));
+
+      // The target picker (parity with the message-selection popover) is present
+      // and offers main + the published side chat + "new side chat".
+      const select = document.querySelector<HTMLSelectElement>('[data-diff-selection-ui="comment"] select');
+      expect(select).not.toBeNull();
+      const optionValues = [...(select?.options ?? [])].map((option) => option.value);
+      expect(optionValues).toEqual(['main', sideChatId, 'new']);
+
+      // Choose the side chat and submit; the comment must be routed to it.
+      await act(async () => {
+        if (!select) return;
+        select.value = sideChatId;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      const textarea = document.querySelector<HTMLTextAreaElement>('textarea');
+      await act(async () => {
+        if (!textarea) return;
+        const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+        setValue?.call(textarea, 'Comentário para o lateral.');
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.getAttribute('aria-label') === 'Add to chat');
+      await act(async () => addButton?.click());
+      // Let dispatchReviewComment resolve its rAF waits.
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+
+      // Routed to the side chat, not the main chat.
+      expect(onSendLineComment).not.toHaveBeenCalled();
+      expect(addEvents.some((detail) => detail.targetConversationId === sideChatId && detail.comment === 'Comentário para o lateral.')).toBe(true);
+    } finally {
+      window.removeEventListener('lilka:work:add-review-to-chat', onAdd);
+      publishSideChatTargets(null, []);
+    }
   });
 
   it('renders review context as an app attachment card', async () => {

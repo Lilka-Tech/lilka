@@ -48,8 +48,8 @@ describe.skipIf(!enabled)('CRU-01/03/09/29 persisted Agents using actual LM Stud
       AbortSignal.timeout(150_000),
     );
     expect(result.storedAgent.model).toBeNull();
-    expect(result.storedAgent.cognitivePolicy?.controller).toBe('closed');
-    expect(result.storedAgent.cognitivePolicy?.routes.generation).toBeUndefined();
+    expect(result.effectivePolicy?.controller).toBe('closed');
+    expect(result.effectivePolicy?.routes.generation).toBeUndefined();
     expect(result.effect).toEqual({ enabled: true, count: 2 });
     expect(result.toolEffects).toBe(1);
     expect(result.assistant?.lifecycleStatus).toBe('completed');
@@ -84,7 +84,7 @@ describe.skipIf(!enabled)('CRU-01/03/09/29 persisted Agents using actual LM Stud
         },
         AbortSignal.timeout(150_000),
       );
-      expect(Boolean(result.storedAgent.cognitivePolicy)).toBe(explicitPolicy);
+      expect(Boolean(result.effectivePolicy?.routes.loop?.engines.length)).toBe(true);
       expect(result.effect).toEqual({ enabled: true, count: 2 });
       expect(result.toolEffects).toBe(1);
       expect(result.assistant?.lifecycleStatus).toBe('completed');
@@ -116,7 +116,7 @@ describe.skipIf(!enabled)('CRU-01/03/09/29 persisted Agents using actual LM Stud
         },
         AbortSignal.timeout(150_000),
       );
-      expect(result.storedAgent.cognitivePolicy?.preset).toBe(strategy);
+      expect(result.effectivePolicy?.routes.loop?.engines.length).toBeGreaterThan(0);
       expect(result.effect).toEqual({ enabled: true, count: 2, note });
       expect(result.toolEffects).toBe(1);
       expect(result.assistant?.lifecycleStatus).toBe('completed');

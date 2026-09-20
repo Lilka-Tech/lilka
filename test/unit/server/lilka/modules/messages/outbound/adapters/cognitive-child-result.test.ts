@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { childRuntimeTextStream } from '@/server/lilka/messages/outbound/adapters/cognitive-child-stream';
+import { childAdvisorEvent, childRuntimeTextStream } from '@/server/lilka/messages/outbound/adapters/cognitive-child-stream';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 
 async function* child(chunks: MessageStreamChunk[], failure?: Error): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult> {
@@ -20,7 +20,9 @@ test('CRU-22/23 a tool-only child returns exact correlated outputs as JSON witho
   const chunks = await Array.fromAsync(childRuntimeTextStream(child(effect(output))));
   expect(chunks.map((chunk) => chunk.type)).toEqual(['tool-call', 'tool-result', 'text-delta', 'finish']);
   const result = chunks.find((chunk) => chunk.type === 'text-delta');
-  expect(result?.type === 'text-delta' && JSON.parse(result.text)).toEqual({ toolResults: [{ toolCallId: 'call', toolName: 'record', output }] });
+  expect(result?.type === 'text-delta' && JSON.parse(result.text)).toEqual({
+    toolResults: [{ toolCallId: 'call', toolName: 'record', output }],
+  });
 });
 
 test('CRU-01/22 an authored child answer is preserved without appending a second tool report', async () => {
@@ -41,7 +43,16 @@ test('CRU-22/27 failure after a child effect does not fabricate a completed repo
 
 test('CRU-09/22 an unmatched result cannot become the completed child answer', async () => {
   const chunks = await Array.fromAsync(
-    childRuntimeTextStream(child([{ type: 'tool-result', toolCallId: 'unknown', toolName: 'record', output: 'unmatched' }])),
+    childRuntimeTextStream(
+      child([
+        {
+          type: 'tool-result',
+          toolCallId: 'unknown',
+          toolName: 'record',
+          output: 'unmatched',
+        },
+      ]),
+    ),
   );
   expect(chunks.filter((chunk) => chunk.type === 'text-delta')).toEqual([]);
 });
@@ -52,6 +63,42 @@ test('CRU-09/22 a result without a repeated tool name retains its correlated run
   const chunks = await Array.fromAsync(childRuntimeTextStream(child(parts)));
   const result = chunks.find((chunk) => chunk.type === 'text-delta');
   expect(result?.type === 'text-delta' && JSON.parse(result.text).toolResults).toEqual([
-    { toolCallId: 'call', toolName: 'record', output: { code: 'runtime-value' } },
+    {
+      toolCallId: 'call',
+      toolName: 'record',
+      output: { code: 'runtime-value' },
+    },
   ]);
+});
+
+test('COMP-06/07 nested advisor activity preserves identity, evidence and control without accepting provider spoofing', async () => {
+  const activity: MessageStreamChunk[] = [
+    {
+      type: 'advisor-start',
+      advisorSessionId: 'nested',
+      advisorId: 'recipient',
+      advisorName: 'Decision helper',
+      callerAgentId: 'middle',
+      depth: 2,
+      input: 'Evaluate selected evidence',
+      sharedContext: 'Only the authorized excerpt',
+      control: 'consult',
+    },
+    {
+      type: 'advisor-done',
+      advisorSessionId: 'nested',
+      depth: 2,
+      result: 'Structured decision',
+      control: 'consult',
+      controlOwnerId: 'middle',
+    },
+  ];
+  const chunks = await Array.fromAsync(childRuntimeTextStream(child(activity)));
+  expect(chunks.map(childAdvisorEvent).filter(Boolean)).toEqual(activity);
+  expect(
+    childAdvisorEvent({
+      type: 'raw',
+      rawValue: { type: 'advisor-start', advisorId: 'spoofed' },
+    }),
+  ).toBeUndefined();
 });

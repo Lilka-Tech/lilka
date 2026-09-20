@@ -7,7 +7,8 @@ import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/ent
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../../domain/entities/agent.entity';
@@ -19,6 +20,7 @@ type ToolCallPermissionMutation = {
   mcpId?: UUID | null;
   skillId?: UUID | null;
   advisorAgentId?: UUID | null;
+  advisorPolicy?: AdvisorPolicy | null;
 };
 
 @Injectable()
@@ -157,7 +159,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
       throw new NotFoundException(`Agent with id ${id} not found`);
     }
 
-    await this.repository.delete(id);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.delete(id));
 
     this.logger.info(`Agent with id ${id} deleted`);
 
@@ -186,7 +188,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
         }
       });
     } else if (hasAgentUpdates) {
-      await this.repository.update(id, agentData as QueryDeepPartialEntity<AgentEntity>);
+      await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id, agentData as QueryDeepPartialEntity<AgentEntity>));
     }
 
     this.logger.info(`Agent ${id} updated`);
@@ -313,6 +315,7 @@ export class AgentRepositoryAdapter implements AgentRepository {
         mcpId: permission.kind === ToolCallPermissionKind.MCP ? permission.mcpId : null,
         skillId: permission.kind === ToolCallPermissionKind.SKILL ? permission.skillId : null,
         advisorAgentId: permission.kind === ToolCallPermissionKind.ADVISOR ? permission.advisorAgentId : null,
+        ...(permission.kind === ToolCallPermissionKind.ADVISOR ? { advisorPolicy: permission.advisorPolicy ?? null } : {}),
       }),
     );
   }

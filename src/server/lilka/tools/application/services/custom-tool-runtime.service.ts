@@ -295,6 +295,11 @@ export class CustomToolRuntimeService {
   ): Promise<{ output: unknown; enforcement: 'enforced' | 'degraded' }> {
     if (executor.type === 'http') return { output: await this.executeHttp(executor, permissions, context, abortSignal), enforcement: 'enforced' };
     if (executor.type === 'mcp') return { output: await this.executeMcp(executor, projectId, toolRef, context, abortSignal), enforcement: 'enforced' };
+    if (executor.type === 'cognitive-runtime') {
+      throw new BadRequestException(
+        `Cognitive runtime tool "${executor.behaviorKey}" runs through Harness → Behaviors during agent turns; direct invocation is not supported.`,
+      );
+    }
     if (executor.type === 'composition') {
       let enforcement: 'enforced' | 'degraded' = 'enforced';
       const output = await this.executeComposition(executor, permissions, projectRoot, projectId, toolRef, context, abortSignal, (value) => {

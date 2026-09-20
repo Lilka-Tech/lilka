@@ -200,6 +200,51 @@ describe('WorktreeService', () => {
     expect(renameAndDelete.changes.some((change) => change.status === 'deleted')).toBe(true);
   });
 
+  it('consolidates a file with both staged and unstaged edits into a single mixed entry', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-consolidate-'));
+    roots.push(root);
+    await git(root, 'init', '-b', 'main');
+    await git(root, 'config', 'user.email', 'test@lilka.local');
+    await git(root, 'config', 'user.name', 'Lilka Test');
+    // A file long enough that a staged edit near the top and an unstaged edit near
+    // the bottom land in two separate git diff hunks.
+    const baseLines = Array.from({ length: 40 }, (_, index) => `line ${index + 1}`);
+    await writeFile(join(root, 'both.txt'), `${baseLines.join('\n')}\n`);
+    await git(root, 'add', '.');
+    await git(root, 'commit', '-m', 'initial');
+
+    const projects = {
+      findOneBy: async () => ({ id: projectId, localFolderPath: root, workspaceSelection: null }),
+      update: async () => ({ affected: 1 }),
+    } as never;
+    const owners = { find: async () => [], findOneBy: async () => null, update: async () => ({ affected: 1 }) } as never;
+    const service = new WorktreeService(projects, owners, owners, new DiffParserService());
+
+    // Stage an edit near the top, then leave a separate edit near the bottom unstaged.
+    const staged = [...baseLines];
+    staged[1] = 'line 2 STAGED';
+    await writeFile(join(root, 'both.txt'), `${staged.join('\n')}\n`);
+    await git(root, 'add', 'both.txt');
+    const mixed = [...staged];
+    mixed[38] = 'line 39 UNSTAGED';
+    await writeFile(join(root, 'both.txt'), `${mixed.join('\n')}\n`);
+
+    const selection = await service.defaultSelection(projectId);
+    const result = await service.queryChanges(projectId, selection);
+
+    const bothEntries = result.changes.filter((change) => change.path === 'both.txt');
+    expect(bothEntries).toHaveLength(1);
+    const [entry] = bothEntries;
+    expect(entry.changeArea).toBe('mixed');
+    // Both the staged and the unstaged edits are present in the consolidated card.
+    const addedLines = entry.hunks.flatMap((hunk) => hunk.lines).filter((line) => line.type === '+');
+    expect(addedLines.some((line) => line.content === 'line 2 STAGED')).toBe(true);
+    expect(addedLines.some((line) => line.content === 'line 39 UNSTAGED')).toBe(true);
+    // Hunks are ordered by position within the file.
+    const starts = entry.hunks.map((hunk) => hunk.newStart);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+  });
+
   it('discovers detached worktrees and provisions collision-safe managed worktrees', async () => {
     const root = await mkdtemp(join(tmpdir(), 'lilka-detached-'));
     const managed = await mkdtemp(join(tmpdir(), 'lilka-managed-'));

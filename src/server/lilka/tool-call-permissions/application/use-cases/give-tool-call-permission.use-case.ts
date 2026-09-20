@@ -34,6 +34,11 @@ export class GiveToolCallPermissionUseCase {
       if (skill.originProjectId && skill.originProjectId !== agent.scopeProjectId)
         throw new BadRequestException(`Skill "${skill.name}" belongs to another project`);
     }
+    if (entity.kind === ToolCallPermissionKind.ADVISOR) {
+      const advisor = await this.agents.findOneBy({ id: entity.advisorAgentId! });
+      if (!advisor || advisor.id === agent.id || (advisor.scopeProjectId ?? null) !== (agent.scopeProjectId ?? null))
+        throw new BadRequestException('Advisor must be another agent in the same project');
+    }
     await this.capabilityPolicy.assertSelectable([entity], agent.scopeProjectId);
 
     const result = await this.repository.givePermission(entity);
@@ -44,6 +49,7 @@ export class GiveToolCallPermissionUseCase {
   }
 
   private validateTarget(entity: ToolCallPermissionEntity): void {
+    if (entity.kind === ToolCallPermissionKind.ADVISOR && !entity.advisorAgentId) throw new BadRequestException('Advisor permission requires advisorAgentId');
     if (entity.kind === ToolCallPermissionKind.TOOL && !entity.toolId) {
       throw new BadRequestException('Tool permission requires a toolId');
     }

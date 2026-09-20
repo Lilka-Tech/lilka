@@ -40,7 +40,7 @@ it('reuses persisted session context after the first message', async () => {
 
 it('persists AGENTS.md content on the first message', async () => {
   const conversations = {
-    findOne: mock(async () => ({ sessionContext: null })),
+    findOne: mock(async () => ({ sessionContext: null, updatedAt: new Date(0), portableMetadataUpdatedAt: new Date(0), portableMetadataDirty: false })),
     update: mock(async () => {}),
   };
   const agentsMd = { read: mock(async () => 'AGENTS.md rules') };
@@ -58,12 +58,24 @@ it('persists AGENTS.md content on the first message', async () => {
   });
 
   expect(result).toBe('AGENTS.md rules');
-  expect(conversations.update).toHaveBeenCalledWith('conv-1', { sessionContext: 'AGENTS.md rules', sessionContextCwd: '/workspace' });
+  expect(conversations.update).toHaveBeenCalledWith('conv-1', {
+    sessionContext: 'AGENTS.md rules',
+    sessionContextCwd: '/workspace',
+    updatedAt: expect.any(Date),
+    portableMetadataUpdatedAt: new Date(0),
+    portableMetadataDirty: false,
+  });
 });
 
 it('re-resolves session context when workspace cwd changes', async () => {
   const conversations = {
-    findOne: mock(async () => ({ sessionContext: 'cached context', sessionContextCwd: '/old' })),
+    findOne: mock(async () => ({
+      sessionContext: 'cached context',
+      sessionContextCwd: '/old',
+      updatedAt: new Date(0),
+      portableMetadataUpdatedAt: new Date(0),
+      portableMetadataDirty: false,
+    })),
     update: mock(async () => {}),
   };
   const readAgentsMd = mock(async () => 'new workspace rules');

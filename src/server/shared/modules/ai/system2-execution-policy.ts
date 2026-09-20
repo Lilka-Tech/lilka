@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
-const system2Forbidden = new AsyncLocalStorage<true>();
+const system2Forbidden = new AsyncLocalStorage<boolean>();
 const closedRuns = new Map<string, number>();
 
 export class System1OnlyUnsupportedError extends Error {
@@ -65,4 +65,9 @@ export function bindWithoutSystem2<Y, R>(stream: AsyncGenerator<Y, R, unknown>, 
       return this;
     },
   };
+}
+
+/** Only the validated advisor grant boundary may open a child generative scope. Parent restrictions resume afterwards. */
+export function withAuthorizedAgentGeneration<T>(operation: () => T): T {
+  return system2Forbidden.run(false, operation);
 }

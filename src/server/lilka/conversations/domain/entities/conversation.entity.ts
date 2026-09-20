@@ -108,6 +108,21 @@ export class ConversationEntity {
   @CreateDateColumn()
   createdAt!: Date;
 
+  /** Revision of shared metadata; private activity must not win a portable title/archive conflict. */
+  @Column({ type: 'datetime', nullable: true })
+  portableMetadataUpdatedAt?: Date | null;
+
+  /** Last shared metadata observed/published by this installation. */
+  @Column({ type: 'varchar', nullable: true })
+  portableMetadataBaselineDigest?: string | null;
+
+  @Column({ type: 'boolean', default: false })
+  portableMetadataDirty!: boolean;
+
+  /** Shared revision shown as a conflict; a subsequent public edit explicitly rebases on it. */
+  @Column({ type: 'varchar', nullable: true })
+  portableMetadataConflictDigest?: string | null;
+
   @UpdateDateColumn()
   updatedAt!: Date;
 }

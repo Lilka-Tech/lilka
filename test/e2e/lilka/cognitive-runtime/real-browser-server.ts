@@ -22,7 +22,7 @@ async function main() {
   const { createServer } = await import('vite');
   const { AppearanceBackgroundsModule } = await import('@/server/lilka/appearance-backgrounds/appearance-backgrounds.module');
   const { GitStatusModule } = await import('@/server/lilka/git-status/git-status.module');
-  const { app, baseUrl } = await createE2EApp([...Object.values(e2eModules), AppearanceBackgroundsModule, GitStatusModule]);
+  const { app, baseUrl } = await createE2EApp([...Object.values(e2eModules), AppearanceBackgroundsModule, GitStatusModule], { runToolBootstrap: true });
   const provider = await app.get(CreateProviderUseCase).execute({ name: ProviderName.LMSTUDIO, baseUrl: modelBaseUrl, apiKey: '' });
   const model = await app
     .get(CreateModelUseCase)

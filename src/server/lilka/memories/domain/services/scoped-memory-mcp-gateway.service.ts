@@ -9,8 +9,10 @@ import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Repository } from 'typeorm';
+import { z } from 'zod';
 import { type HarnessDirectoryEntry, harnessFilesystemIo } from '@/server/lilka/harness/domain/services/harness-native-filesystem';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { parsePortableMarkdown } from '@/server/shared/portable/portable-markdown';
 import type { UUID } from '@/server/shared/types/uuid';
 import { MemoryBackendKind, MemoryRuntimeStatus, type MemoryStoreBinding, type MemoryStoreScope, MemoryStoreScopeType } from '../memory-runtime.types';
 import { checkpointNamespace } from './checkpoint-namespace';
@@ -28,6 +30,7 @@ import { normalizeMemPalaceName } from './mempalace-drawer-id';
 import { forgetMemPalaceWalEntries } from './mempalace-wal-forgetting';
 import { readOperationalSqliteSnapshot } from './operational-sqlite-snapshot';
 import { prepareOperationalForgetting } from './prepare-operational-forgetting';
+import { reconcileProjectMemoryText } from './project-memory-text-bridge';
 
 export type MemoryMcpToolDescriptor = {
   name: string;
@@ -53,6 +56,7 @@ export type ProjectMemoryBridgeResult = {
 
 @Injectable()
 export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
+  private static readonly INITIAL_RESTORE_MARKER = '.portable-memory-initial-restore';
   private readonly clients = new Map<string, ActiveMemoryClient>();
   private readonly connecting = new Map<string, Promise<ActiveMemoryClient>>();
   private readonly connectionControllers = new Map<string, AbortController>();
@@ -147,17 +151,22 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
   ): Promise<ProjectMemoryBridgeResult> {
     if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Only project memory is shared');
     return this.withStoppedStore(input, authorize, async (dataDir) => {
+      if (await this.initialRestorePending(dataDir))
+        throw new Error('Project memory restoration is incomplete; import the shared memory again before exporting');
       const exportRoot = this.sharedExportRoot(input);
+      if (input.backend === MemoryBackendKind.OPERATIONAL) {
+        const files = await reconcileProjectMemoryText({
+          dataDir,
+          portableRoot: exportRoot,
+          owner: input.scope.id,
+          direction: 'export',
+          reindex: async () => {},
+        });
+        return { files, mode: 'stopped-store-bridge' as const, portableRoot: exportRoot };
+      }
       let files = 0;
       for (const source of this.sharedSourcePaths(input.backend)) {
-        files += await this.copyTextTree(
-          dataDir,
-          source.dir,
-          exportRoot,
-          source.file,
-          dirname(exportRoot),
-          input.backend === MemoryBackendKind.OPERATIONAL ? '' : source.dir,
-        );
+        files += await this.copyTextTree(dataDir, source.dir, exportRoot, source.file, dirname(exportRoot), source.dir);
       }
       const result = { files, mode: 'stopped-store-bridge' as const, portableRoot: exportRoot };
       this.logger.info({ backend: input.backend, projectId: input.scope.id, ...result }, 'Exported project memory through the stopped-store bridge');
@@ -165,14 +174,13 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
     });
   }
 
-  /** Restore a project store's source-of-truth text from the shared export when
-   * the runtime store is absent (e.g. a fresh clone). The provider rebuilds its
-   * derived index from these files on first serve. No-op when nothing to import. */
+  /** Restore a fresh store with provider reindex, or apply changed pages through
+   * provider operations in an existing store to retain its DB-only history.
+   * The application stays running; the scoped provider is managed by this lease. */
   async importProjectMemory(input: Parameters<MemoryStorePathService['resolveDataDir']>[0]): Promise<ProjectMemoryBridgeResult> {
     if (input.scope.type !== MemoryStoreScopeType.PROJECT) throw new Error('Only project memory is shared');
     const exportRoot = this.sharedExportRoot(input);
     const result = (files: number): ProjectMemoryBridgeResult => ({ files, mode: 'stopped-store-bridge', portableRoot: exportRoot });
-    if (await this.hasStore(input)) return result(0);
     const dataDir = this.paths.resolveDataDir(input);
     let exportExists: boolean;
     try {
@@ -183,18 +191,82 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       throw error;
     }
     if (!exportExists) return result(0);
+    if (input.backend === MemoryBackendKind.OPERATIONAL) {
+      const files = await harnessFilesystemIo<HarnessDirectoryEntry[]>(exportRoot, '', 'list');
+      if (!files.length) return result(0);
+      return this.withStoreExclusive(input, async () => {
+        const runtime = this.runtimes.resolveInstalled(input.backend);
+        if (!runtime) throw new Error('Operational memory runtime is not installed');
+        const existingStore = await this.hasStore(input);
+        await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
+        const restoringFreshStore = !existingStore || (await this.initialRestorePending(dataDir));
+        if (restoringFreshStore) await harnessFilesystemIo(dataDir, ScopedMemoryMcpGateway.INITIAL_RESTORE_MARKER, 'write', 'fresh-restore\n');
+        await this.ensureAiMemoryInitialized(runtime, dataDir, new AbortController().signal);
+        if (!restoringFreshStore) {
+          const count = await reconcileProjectMemoryText({
+            dataDir,
+            portableRoot: exportRoot,
+            owner: input.scope.id,
+            direction: 'import',
+            reindex: async () => {},
+            applyToRuntime: async (changes) => {
+              try {
+                for (const change of changes) {
+                  if (change.path.endsWith('/_meta.md')) continue;
+                  const parts = change.path.split('/');
+                  if (parts.length < 3) throw new Error('Unsupported project memory page namespace');
+                  const path = parts.slice(2).join('/');
+                  if (change.value === undefined) {
+                    await this.callTool({ ...input, access: ['forget'], name: 'memory_delete_page', args: { path } });
+                    continue;
+                  }
+                  const page = parsePortableMarkdown(change.value, z.record(z.string(), z.unknown()));
+                  await this.callTool({
+                    ...input,
+                    access: ['write'],
+                    name: 'memory_write_page',
+                    args: {
+                      path,
+                      body: page.body,
+                      ...Object.fromEntries(
+                        ['tier', 'tags', 'pinned', 'expires_at'].flatMap((key) => (page.attributes[key] === undefined ? [] : [[key, page.attributes[key]]])),
+                      ),
+                    },
+                  });
+                }
+              } finally {
+                await this.disconnect(this.paths.processKey(input));
+              }
+            },
+          });
+          return result(count);
+        }
+        return this.withStoppedStore(
+          input,
+          async () => {},
+          async () => {
+            // This marker was created before this store could serve any user operation.
+            // An interrupted initial rebuild has no pre-existing DB-only user state.
+            for (const file of ['memory.sqlite', 'memory.sqlite-wal', 'memory.sqlite-shm']) await harnessFilesystemIo(dataDir, `db/${file}`, 'remove');
+            await harnessFilesystemIo(dataDir, '.portable-memory-reindex-pending', 'write', '[]');
+            const count = await reconcileProjectMemoryText({
+              dataDir,
+              portableRoot: exportRoot,
+              owner: input.scope.id,
+              direction: 'import',
+              reindex: () => this.run(isolateMemoryProcess(runtime, dataDir, ['--data-dir', dataDir, 'reindex']), new AbortController().signal),
+            });
+            await harnessFilesystemIo(dataDir, ScopedMemoryMcpGateway.INITIAL_RESTORE_MARKER, 'remove');
+            return result(count);
+          },
+        );
+      });
+    }
+    if (await this.hasStore(input)) return result(0);
     await harnessFilesystemIo(dataDir, 'root', 'ensurePrivateRoot');
     let files = 0;
     for (const source of this.sharedSourcePaths(input.backend)) {
-      files += await this.copyTextTree(
-        exportRoot,
-        input.backend === MemoryBackendKind.OPERATIONAL ? '' : source.dir,
-        dataDir,
-        source.file,
-        dirname(dataDir),
-        source.dir,
-        input.backend === MemoryBackendKind.OPERATIONAL ? 'investigative' : undefined,
-      );
+      files += await this.copyTextTree(exportRoot, source.dir, dataDir, source.file, dirname(dataDir), source.dir, undefined);
     }
     const imported = result(files);
     this.logger.info({ backend: input.backend, projectId: input.scope.id, ...imported }, 'Imported project memory through the stopped-store bridge');
@@ -694,6 +766,7 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
       this.clients.delete(processKey);
     }
     const dataDir = this.paths.resolveDataDir(input);
+    if (await this.initialRestorePending(dataDir)) throw new Error('Project memory restoration is incomplete; import the shared memory again before use');
     const wikiRoot = this.paths.resolvePortableWikiRoot(input);
     await this.observeInvestigativeStore({ ...input, dataDir });
     const existing = this.clients.get(processKey);
@@ -813,6 +886,16 @@ export class ScopedMemoryMcpGateway implements OnModuleDestroy, OnModuleInit {
 
   private bindingMatches(binding: MemoryStoreBinding | undefined, dataDir: string, wikiRoot: string | null): boolean {
     return binding?.dataDir === dataDir && (binding.wikiRoot ?? null) === wikiRoot;
+  }
+
+  private async initialRestorePending(dataDir: string): Promise<boolean> {
+    return this.safeStat(dataDir, ScopedMemoryMcpGateway.INITIAL_RESTORE_MARKER).then(
+      () => true,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+      },
+    );
   }
 
   private async ensureAiMemoryInitialized(runtime: InstalledMemoryRuntime, dataDir: string, signal: AbortSignal): Promise<void> {

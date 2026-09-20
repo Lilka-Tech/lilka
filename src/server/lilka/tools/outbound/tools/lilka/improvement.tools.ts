@@ -90,18 +90,25 @@ export class ImprovementTools {
           },
           required: ['targetType', 'title', 'rationale', 'proposedChange'],
         },
-        execute: async (input: {
-          targetType: ImprovementTargetType;
-          targetId?: string;
-          targetName?: string;
-          title: string;
-          rationale: string;
-          proposedChange: Record<string, unknown>;
-          validationPlan?: string;
-          riskAssessment?: string;
-          metadata?: Record<string, unknown>;
-        }) => {
+        execute: async (
+          input: {
+            targetType: ImprovementTargetType;
+            targetId?: string;
+            targetName?: string;
+            title: string;
+            rationale: string;
+            proposedChange: Record<string, unknown>;
+            validationPlan?: string;
+            riskAssessment?: string;
+            metadata?: Record<string, unknown>;
+          },
+          _signal,
+          scope,
+        ) => {
+          if (!scope?.projectId) throw new Error('An execution project is required for improvement proposals');
           const proposal = await this.createImprovementProposalUseCase.execute({
+            projectId: scope.projectId,
+            source: 'agent',
             targetType: input.targetType,
             targetId: input.targetId ?? null,
             targetName: input.targetName ?? null,

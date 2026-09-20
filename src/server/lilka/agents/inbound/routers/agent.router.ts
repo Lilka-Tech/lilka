@@ -1,9 +1,12 @@
-import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, Optional } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
+import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
@@ -12,6 +15,7 @@ import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case
 import { QueryAgentsByIdsUseCase } from '../../domain/use-cases/query-agents-by-ids.use-case';
 import { QueryDecisionModelsUseCase } from '../../domain/use-cases/query-decision-models.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
+import { AgentCompositionSeedService, type InstallCompositionSeedsInput } from '../../outbound/seed/agent-composition-seed.service';
 import type {
   AgentListResponse,
   AgentResponse,
@@ -55,7 +59,37 @@ export class AgentRouter {
     private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
     private readonly queryDecisionModelsUseCase: QueryDecisionModelsUseCase,
     private readonly cognitiveCatalog: CognitiveEngineCatalogService,
+    @Optional() private readonly compositionSeeds?: AgentCompositionSeedService,
   ) {}
+
+  @Mutation({
+    input: z
+      .object({ projectId: UuidSchema, decisionEngine: CognitiveEngineRefSchema.optional(), generativeEngine: CognitiveEngineRefSchema.optional() })
+      .strict(),
+    output: z.object({
+      version: z.number(),
+      agents: z.object({
+        system1Only: AgentResponseSchema,
+        system1First: AgentResponseSchema,
+        system2First: AgentResponseSchema,
+        system2Only: AgentResponseSchema,
+      }),
+      missingConfiguration: z.array(z.string()),
+    }),
+  })
+  async installCompositionSeeds(@Input() input: InstallCompositionSeedsInput) {
+    if (!this.compositionSeeds) throw new Error('Composition seed installer unavailable');
+    const result = await this.compositionSeeds.install(input);
+    return {
+      ...result,
+      agents: {
+        system1Only: toAgentResponse(result.agents.system1Only),
+        system1First: toAgentResponse(result.agents.system1First),
+        system2First: toAgentResponse(result.agents.system2First),
+        system2Only: toAgentResponse(result.agents.system2Only),
+      },
+    };
+  }
 
   @Query({ output: CognitiveEngineListResponseSchema })
   async cognitiveEngines(): Promise<CognitiveEngineListResponse> {

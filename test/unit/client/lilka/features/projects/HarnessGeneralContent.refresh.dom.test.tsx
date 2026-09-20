@@ -79,7 +79,7 @@ mock.module('@/client/lilka/service', () => ({
 }));
 mock.module('@/client/lilka/components/molecules/FolderPickerDialog', () => ({ FolderPickerDialog: () => null }));
 mock.module('@/client/lilka/components/molecules/ConfirmDialog/ConfirmDialog', () => ({ ConfirmDialog: () => null }));
-mock.module('@/client/lilka/layouts/ConsoleSidebar', () => ({ consoleSectionPath: () => '/console' }));
+mock.module('@/client/lilka/layouts/ConsoleSidebar/ConsoleSidebar.helpers', () => ({ consoleSectionPath: () => '/console' }));
 
 it('does not autosave an empty workspace folder before the form hydrates', async () => {
   updateMutate = () => {

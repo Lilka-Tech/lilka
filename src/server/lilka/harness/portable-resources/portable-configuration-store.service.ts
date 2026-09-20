@@ -13,10 +13,12 @@ import {
   type PortableGuideDocument,
 } from './portable-resource.codecs';
 import { PortableResourcePaths } from './portable-resource.paths';
+import { publishPortableSkill, withStablePortableSkills } from './portable-skill-publication';
 
 export type PortableSkillPackage = {
   id: string;
   files: Array<{ path: string; content: string }>;
+  metadata?: { name: string; description: string; clonedFrom?: unknown };
 };
 const GuideTypeMetadataSchema = z.object({ slug: z.string(), name: z.string(), 'lilka-schema': z.literal(1) }).strict();
 
@@ -34,22 +36,30 @@ export class PortableConfigurationStore {
 
   async writeSkill(root: string, value: PortableSkillPackage): Promise<void> {
     const paths = new Set<string>();
+    const directory = `skills/${this.segment(value.id)}`;
+    const files: PortableSkillPackage['files'] = [];
     for (const file of value.files) {
       const relative = this.skillFilePath(value.id, file.path);
       const folded = relative.toLocaleLowerCase();
       if (paths.has(folded)) throw new Error(`Case-insensitive Skill path collision: ${file.path}`);
       paths.add(folded);
       if (!this.isText(file.content)) throw new Error(`Skill file is not text: ${file.path}`);
-      await this.filesystem.writeTextAtomic(root, relative, file.content.replaceAll('\r\n', '\n'));
+      files.push({ path: relative.slice(directory.length + 1), content: file.content.replaceAll('\r\n', '\n') });
     }
     if (![...paths].some((path) => path.endsWith('/skill.md'))) throw new Error('Portable Skill requires skill.md');
+    if (value.metadata) files.push({ path: '.lilka-skill.json', content: `${JSON.stringify(value.metadata)}\n` });
+    await publishPortableSkill(root, this.filesystem, directory, files);
   }
 
   async readSkill(root: string, id: string): Promise<PortableSkillPackage> {
+    return withStablePortableSkills(root, this.filesystem, () => this.readStableSkill(root, id));
+  }
+
+  private async readStableSkill(root: string, id: string): Promise<PortableSkillPackage> {
     const directory = `skills/${this.segment(id)}`;
     const files = await this.filesystem.list(root, directory);
     const output: PortableSkillPackage = { id: this.segment(id), files: [] };
-    for (const path of files)
+    for (const path of files.filter((path) => !path.endsWith('/.lilka-skill.json')))
       output.files.push({
         path: path.slice(directory.length + 1),
         content: await this.filesystem.readText(root, path),
@@ -59,7 +69,7 @@ export class PortableConfigurationStore {
   }
 
   async renameSkill(root: string, fromId: string, toId: string): Promise<void> {
-    await this.filesystem.rename(root, `skills/${this.segment(fromId)}`, `skills/${this.segment(toId)}`);
+    await withStablePortableSkills(root, this.filesystem, () => this.filesystem.rename(root, `skills/${this.segment(fromId)}`, `skills/${this.segment(toId)}`));
   }
 
   writeGuide(root: string, typeSlug: string, id: string, document: PortableGuideDocument): Promise<void> {

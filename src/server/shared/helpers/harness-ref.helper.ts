@@ -11,6 +11,7 @@ export const HARNESS_REF_TYPES = [
   'acp-provider',
   'mcp',
   'skill',
+  'guide',
   'tool',
   'tool-pack',
   'step',

@@ -53,28 +53,37 @@ test.describe('Agency: Dynamic routing with send_task', () => {
   test('same task receives feedback routed via send_task', async ({ agencyApi }) => {
     const seed = await agencyApi.seed({
       agencyName: 'Dynamic Feedback Agency',
-      agents: ['Worker', 'Checker'],
+      agents: ['Worker', 'Checker', 'Finalizer'],
       steps: [
-        { name: 'Work', order: 0, agentName: 'Worker' },
+        { name: 'Work', order: 0, agentName: 'Worker', allowedNextStepNames: ['Check', 'Finalize'] },
         {
           name: 'Check',
           order: 1,
           agentName: 'Checker',
           allowedNextStepNames: ['Work'],
         },
+        { name: 'Finalize', order: 2, agentName: 'Finalizer' },
       ],
     });
 
     await agencyApi.registerStepFixture(seed.stepIds.Work, sendTaskResponse('Attempt 1 output', seed.stepIds.Check));
     await agencyApi.registerStepFixture(seed.stepIds.Check, sendTaskResponse('Needs more data', seed.stepIds.Work));
-    await agencyApi.registerStepFixture(seed.stepIds.Work, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Attempt 2 output with more data'));
+    // Work remains a handoff step on both visits. Completion belongs to the
+    // explicitly configured terminal work step, not an unauthorized shortcut.
+    await agencyApi.registerStepFixture(seed.stepIds.Work, sendTaskResponse('Attempt 2 output with more data', seed.stepIds.Finalize));
+    await agencyApi.registerStepFixture(seed.stepIds.Finalize, finalizeAgencyTaskResponse(seed.stepIds.Finalizado, 'Feedback incorporated'));
 
     await agencyApi.createAndStartTask(seed.agencyId, 'Do work');
     const tasks = await agencyApi.waitForAgencyWorkflow(seed.agencyId);
     const workAttempts = allStepExecutions(tasks).filter((step) => step.stepName === 'Work');
 
-    expect(tasks).toHaveLength(1);
-    expect(workAttempts.length).toBe(2);
+    expect(tasks, JSON.stringify(tasks)).toHaveLength(1);
+    expect(tasks[0].status, JSON.stringify(tasks)).toBe('completed');
+    expect(workAttempts, JSON.stringify(tasks)).toHaveLength(2);
     expect(workAttempts[1]?.input).toContain('Needs more data');
+    const finalizeAttempts = allStepExecutions(tasks).filter((step) => step.stepName === 'Finalize');
+    expect(finalizeAttempts, JSON.stringify(tasks)).toHaveLength(1);
+    expect(finalizeAttempts[0]?.status).toBe('completed');
+    expect(finalizeAttempts[0]?.input).toContain('Attempt 2 output with more data');
   });
 });

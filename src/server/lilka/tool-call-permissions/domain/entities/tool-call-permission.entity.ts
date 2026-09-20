@@ -4,6 +4,7 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { type AdvisorPolicy, AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
@@ -38,6 +39,9 @@ export class ToolCallPermissionEntity {
   /** Target advisor agent for `kind = advisor`. Null for other kinds. */
   @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
   advisorAgentId?: UUID | null;
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, AdvisorPolicySchema.nullable().optional())
+  advisorPolicy?: AdvisorPolicy | null;
 
   @ManyToOne(
     () => AgentEntity,

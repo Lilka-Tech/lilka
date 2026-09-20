@@ -1,7 +1,16 @@
 import { z } from 'zod';
+import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
-import { DecisionModelRequirementSchema } from '@/server/shared/schemas/project-snapshot.schema';
+import {
+  AcpProviderRequirementSchema,
+  BuiltinToolRequirementSchema,
+  DecisionModelRequirementSchema,
+  PortableModelRequirementSchema,
+} from '@/server/shared/schemas/project-snapshot.schema';
+import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { PortableCognitivePolicySchema } from './cognitive-policy.schema';
+import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
 
 export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected a lowercase kebab-case slug');
 export const PortableIdSchema = z.string().trim().min(1).max(200);
@@ -34,13 +43,32 @@ export const PortableAgentConfigSchema = z
   .object({
     backendRequirements: z.array(ReferenceSchema).default([]),
     modelRequirements: z.array(ReferenceSchema).default([]),
+    modelDependencies: z.array(PortableModelRequirementSchema).optional(),
+    acpDependencies: z.array(AcpProviderRequirementSchema).optional(),
+    builtinToolDependencies: z.array(BuiltinToolRequirementSchema).optional(),
     skillRefs: z.array(ReferenceSchema).default([]),
     mcpRefs: z.array(ReferenceSchema).default([]),
     toolRefs: z.array(ReferenceSchema).default([]),
+    advisorBindings: z
+      .array(
+        z
+          .object({
+            agentRef: ReferenceSchema,
+            policy: AdvisorPolicySchema.nullable().optional(),
+          })
+          .strict(),
+      )
+      .max(100)
+      .optional(),
     skillUseMode: z.string().min(1),
     mcpUseMode: z.string().min(1),
     toolUseMode: z.string().min(1),
     toolExecutionMode: z.string().min(1),
+    injectSkillMarkdown: z.boolean().optional(),
+    injectKnowledgeContext: z.boolean().optional(),
+    knowledgeLabRefs: z.array(z.uuid()).max(10_000).optional(),
+    contextStrategy: z.enum(AgentContextStrategy).optional(),
+    agentType: z.enum(AgentType).optional(),
     executionSequence: z.array(JsonValueSchema).default([]),
     generation: z
       .object({
@@ -79,7 +107,17 @@ export const PortableAgencyMetadataSchema = z
 
 export const PortableAgencyConfigSchema = z
   .object({
+    versions: z
+      .array(
+        z.object({
+          version: z.number().int().nonnegative(),
+          snapshotJson: z.record(z.string(), z.unknown()),
+          isCurrent: z.boolean(),
+        }),
+      )
+      .optional(),
     entryStepId: PortableIdSchema.nullable(),
+    conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
     output: z.object({ path: z.string().nullable(), format: z.string().min(1) }).strict(),
     steps: z.array(
       z
@@ -94,6 +132,7 @@ export const PortableAgencyConfigSchema = z
           allowedNextStepIds: z.array(PortableIdSchema).default([]),
           maxRetries: z.number().int().min(0).default(3),
           qualityGate: JsonValueSchema.optional(),
+          curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
         })
         .strict(),
     ),
@@ -120,14 +159,23 @@ export const PortableGuideMetadataSchema = z
   .passthrough()
   .superRefine((value, context) => {
     if (value.audience === 'all-project-agents' && (value['agent-ids'].length || value['always-load-for-agent-ids'].length)) {
-      context.addIssue({ code: 'custom', message: 'All-project Guides cannot contain selected agent IDs' });
+      context.addIssue({
+        code: 'custom',
+        message: 'All-project Guides cannot contain selected agent IDs',
+      });
     }
     if (value.loading === 'on-match' && ![...value['intent-matchers'], ...value['path-matchers'], ...value['tool-matchers']].length) {
-      context.addIssue({ code: 'custom', message: 'On-match Guides require at least one matcher' });
+      context.addIssue({
+        code: 'custom',
+        message: 'On-match Guides require at least one matcher',
+      });
     }
     const selected = new Set(value['agent-ids']);
     if (value['always-load-for-agent-ids'].some((id) => !selected.has(id))) {
-      context.addIssue({ code: 'custom', message: 'Always-load agent IDs must belong to the selected audience' });
+      context.addIssue({
+        code: 'custom',
+        message: 'Always-load agent IDs must belong to the selected audience',
+      });
     }
   });
 

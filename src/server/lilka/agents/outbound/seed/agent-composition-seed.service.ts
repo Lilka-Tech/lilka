@@ -8,7 +8,8 @@ import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execu
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
-import { type CognitiveEngineRef, CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
+import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentEntity } from '../../domain/entities/agent.entity';
 import { AgentRepository } from '../../domain/repositories/agent.repository';
@@ -87,24 +88,14 @@ export class AgentCompositionSeedService {
             ? `An optional agent tool is available: ${purpose} Its presence never requires a call; simple tasks should finish directly.`
             : 'No auxiliary agent is initially configured. The user may add any permitted auxiliary later.',
         ].join('\n'),
-        cognitivePolicy: CognitivePolicySchema.parse({
-          version: 1,
-          preset: definition.preset,
-          controller: definition.controller,
-          routes: {
-            loop: { engines: ref ? [ref] : [], timeoutMs: definition.controller === 'closed' ? 10_000 : 120_000, maxRetries: 0 },
-            ...(definition.controller === 'closed'
-              ? Object.fromEntries(
-                  ['tool_selection', 'tool_arguments', 'subagent_selection'].map((operation) => [
-                    operation,
-                    { engines: ref ? [ref] : [], timeoutMs: 10_000, maxRetries: 0 },
-                  ]),
-                )
+        executionStrategy: definition.preset,
+        ...(definition.controller === 'closed' && ref?.kind === 'decision'
+          ? { decisionModelId: ref.id, decisionMode: DecisionMode.AUTHORITY }
+          : ref?.kind === 'model'
+            ? { modelId: ref.id }
+            : ref?.kind === 'acp'
+              ? { acpProviderId: ref.id }
               : {}),
-          },
-          memory: { retrieval: false, scopes: [], writeMode: 'disabled' },
-          knowledge: { retrieval: false },
-        }),
         toolCallPermissions: definition.auxiliary
           ? [
               {
@@ -123,10 +114,12 @@ export class AgentCompositionSeedService {
     }
     const missingConfiguration = [
       ...new Set(
-        Object.values(result).flatMap((agent) => {
-          const refs = agent.cognitivePolicy?.routes.loop?.engines ?? [];
-          if (!refs.length)
-            return [`${agent.name}: configure the primary ${agent.cognitivePolicy?.controller === 'closed' ? 'decision' : 'generative'} engine`];
+        (Object.entries(result) as Array<[SeedKey, AgentEntity]>).flatMap(([key, agent]) => {
+          const definition = definitions[key];
+          if (definition.controller === 'closed' && !input.decisionEngine) return [`${agent.name}: configure a decision engine in project behaviors`];
+          if (definition.controller === 'generative' && !input.generativeEngine) return [`${agent.name}: configure a generative engine in project behaviors`];
+          const refs = [definition.controller === 'closed' ? input.decisionEngine : input.generativeEngine].filter(Boolean) as CognitiveEngineRef[];
+          if (!refs.length) return [`${agent.name}: configure the project agent controller behavior`];
           return refs.flatMap((ref) => {
             const engine = engines.find((item) => item.ref.kind === ref.kind && item.ref.id === ref.id);
             return !engine ? [`${agent.name}: configured engine is missing`] : engine.unavailableReason ? [`${agent.name}: ${engine.unavailableReason}`] : [];

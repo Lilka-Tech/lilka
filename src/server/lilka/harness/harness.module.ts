@@ -9,6 +9,7 @@ import { HarnessProjectionRefreshService } from '@/server/lilka/harness/applicat
 import { HarnessReconciliationService } from '@/server/lilka/harness/application/services/harness-reconciliation.service';
 import { ProjectHarnessService } from '@/server/lilka/harness/application/services/project-harness.service';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
+import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
 import { ProjectsModule } from '../projects/projects.module';
 import { HarnessProjectionStateEntity } from './domain/entities/harness-projection-state.entity';
@@ -43,6 +44,7 @@ import { PortableConfigurationStore } from './portable-resources/portable-config
 @Module({
   imports: [
     forwardRef(() => ProjectsModule),
+    forwardRef(() => KnowledgeLabsModule),
     TypeOrmModule.forFeature([HarnessTrustDecisionEntity, HarnessProjectionStateEntity, TaskCommentEntity, TraceEventEntity, ExecutionTraceEntity]),
   ],
   providers: [

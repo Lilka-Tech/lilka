@@ -1056,7 +1056,7 @@ function subscribeConversationGeneration(input: {
             input.contextCheckpoints.push(checkpoint);
             void input.utils.conversationRouter.queryConversationById.invalidate({ id: input.conversationId });
           }
-        } else if (typeof p.type === 'string' && p.type.startsWith('subagent-')) {
+        } else if (typeof p.type === 'string' && (p.type.startsWith('subagent-') || p.type.startsWith('advisor-'))) {
           const parsed = parseStreamUiEvent(p);
           if (parsed && parsed.type !== 'error') reduceParsedStreamUiEvent(input.streamState, parsed);
         } else {

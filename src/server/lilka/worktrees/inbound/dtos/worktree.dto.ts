@@ -81,7 +81,7 @@ export const FileChangeEntrySchema = z.object({
   repositoryId: z.string().optional(),
   repositoryRelativePath: z.string().optional(),
   workspaceRelativePath: z.string().optional(),
-  changeArea: z.enum(['staged', 'unstaged', 'untracked']).optional(),
+  changeArea: z.enum(['staged', 'unstaged', 'untracked', 'mixed']).optional(),
   path: z.string(),
   status: z.enum(['added', 'modified', 'deleted', 'renamed']),
   oldPath: z.string().optional(),

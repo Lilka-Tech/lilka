@@ -21,6 +21,11 @@ import { LocalEmbeddingProviderService } from '../services/local-embedding-provi
 @Injectable()
 export class ProcessKnowledgeSourceUseCase {
   private readonly processing = new Map<UUID, Promise<void>>();
+
+  hasActiveProcessing(): boolean {
+    return this.processing.size > 0;
+  }
+
   constructor(
     @InjectPinoLogger(ProcessKnowledgeSourceUseCase.name)
     private readonly logger: PinoLogger,

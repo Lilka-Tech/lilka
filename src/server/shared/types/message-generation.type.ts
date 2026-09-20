@@ -1,3 +1,4 @@
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
@@ -102,7 +103,7 @@ export type ToolSetBuildOptions = {
    * each bound to a single advisor agent id. The stream interception layer resolves the bound
    * advisor from this map when it sees a matching tool call.
    */
-  advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string }>;
+  advisorBindings?: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>;
 };
 
 export type FallbackContinuationHandoff = {
@@ -121,10 +122,21 @@ export type SubagentStreamEvent =
   | { type: 'subagent-error'; subagentId: string; depth: number; error: string };
 
 export type AdvisorStreamEvent =
-  | { type: 'advisor-start'; advisorSessionId: string; advisorId: string; advisorName: string; depth: number }
+  | {
+      type: 'advisor-start';
+      advisorSessionId: string;
+      advisorId: string;
+      advisorName: string;
+      depth: number;
+      callerAgentId?: string;
+      input?: string;
+      sharedContext?: string;
+      control?: 'consult' | 'transfer';
+      contextPolicy?: { includeMemory: boolean; includeKnowledge: boolean; includeGuides: boolean };
+    }
   | { type: 'advisor-text-delta'; advisorSessionId: string; depth: number; text: string }
   | { type: 'advisor-tool-call'; advisorSessionId: string; depth: number; toolName: string; args: unknown }
-  | { type: 'advisor-done'; advisorSessionId: string; depth: number; result: string }
+  | { type: 'advisor-done'; advisorSessionId: string; depth: number; result: string; controlOwnerId?: string; control?: 'consult' | 'transfer' }
   | { type: 'advisor-error'; advisorSessionId: string; depth: number; error: string };
 
 export type ConversationContextCheckpoint = {
@@ -282,6 +294,8 @@ export type SubagentGenerationResult = {
 
 export type AdvisorGenerationResult = {
   text: string;
+  control?: 'consult' | 'transfer';
+  controlOwnerId?: string;
   advisorId?: string;
   advisorName?: string;
   usage?: DomainLanguageModelUsage;

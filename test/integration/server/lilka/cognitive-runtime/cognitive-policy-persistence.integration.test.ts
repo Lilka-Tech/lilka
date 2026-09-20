@@ -26,7 +26,7 @@ it('COMP-02 backfills composition without rewriting old settings and preserves e
     const migration = new CognitivePolicyMigrationSeed(source);
     await migration.onModuleInit();
     expect(await source.query('SELECT * FROM agent_entity')).toEqual([
-      { id: 'legacy', executionStrategy: 'system_1_first', decisionMode: 'authority', cognitivePolicy: expect.any(String) },
+      { id: 'legacy', executionStrategy: 'system_1_first', decisionMode: 'authority', cognitivePolicy: null },
     ]);
     await source.query('UPDATE agent_entity SET cognitivePolicy = ?', [JSON.stringify(policy)]);
     await migration.onModuleInit();
@@ -47,21 +47,20 @@ describe('CRU-08 real Agent persistence', () => {
     await app?.close();
   });
 
-  it('saves, reloads, partially updates and remigrates cleared policy while preserving legacy settings', async () => {
+  it('v0 ignores persisted cognitivePolicy on agents and always returns null in API responses', async () => {
     const created = await app
       .get(CreateAgentUseCase)
       .execute(CreateAgentSchema.parse({ name: 'Cognitive persistence', executionStrategy: 'system_2_only', cognitivePolicy: policy }));
     const query = app.get(QueryAgentByIdUseCase);
     const reload = await query.execute(created.id);
-    expect(reload.cognitivePolicy).toEqual(policy);
-    expect(toAgentResponse(reload).cognitivePolicy).toEqual(policy);
+    expect(reload.cognitivePolicy).toBeNull();
+    expect(toAgentResponse(reload).cognitivePolicy).toBeNull();
     await app.get(UpdateAgentUseCase).execute(created.id, UpdateAgentSchema.parse({ id: created.id, description: 'Renamed context' }));
-    expect((await query.execute(created.id)).cognitivePolicy).toEqual(policy);
-    await app.get(UpdateAgentUseCase).execute(created.id, UpdateAgentSchema.parse({ id: created.id, cognitivePolicy: null }));
-    const legacy = await query.execute(created.id);
-    expect(legacy.cognitivePolicy?.controller).toBe('generative');
-    expect(legacy.cognitivePolicy?.routes.loop?.engines).toEqual([]);
-    expect(legacy.executionStrategy).toBe('system_2_only');
+    expect((await query.execute(created.id)).cognitivePolicy).toBeNull();
+    await app.get(UpdateAgentUseCase).execute(created.id, UpdateAgentSchema.parse({ id: created.id, cognitivePolicy: policy }));
+    const afterAttemptedSave = await query.execute(created.id);
+    expect(afterAttemptedSave.cognitivePolicy).toBeNull();
+    expect(afterAttemptedSave.executionStrategy).toBe('system_2_only');
   });
 
   it('rejects invalid policy payloads and leaves missing policy absent in partial patches', () => {

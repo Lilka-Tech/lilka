@@ -1,16 +1,19 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
-import { AgentEntity } from '../entities/agent.entity';
+import type { AgentEntity } from '../entities/agent.entity';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -22,7 +25,11 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
 };
 
 /** Minimal shape of a tool-call permission input used for advisor scope validation. */
-type ToolCallPermissionInput = { kind: ToolCallPermissionKind; advisorAgentId?: UUID | null };
+type ToolCallPermissionInput = {
+  kind: ToolCallPermissionKind;
+  advisorAgentId?: UUID | null;
+  advisorPolicy?: AdvisorPolicy | null;
+};
 
 @Injectable()
 export class CreateAgentUseCase {
@@ -35,9 +42,14 @@ export class CreateAgentUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectLink?: ProjectLinkContract,
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
+    @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    return this.database ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(data, options)) : this.executeCoordinated(data, options);
+  }
+
+  private async executeCoordinated(data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     if (!options.nativeIdentityMigration) assertCustomAgentIdentity(data);
     this.logger.info(`Creating agent with name ${data.name}`);
 
@@ -69,6 +81,7 @@ export class CreateAgentUseCase {
       ...mutationData,
       description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
     });
+    normalizedData.cognitivePolicy = null;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,

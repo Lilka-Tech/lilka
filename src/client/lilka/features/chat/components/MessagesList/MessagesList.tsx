@@ -483,8 +483,27 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
         </div>
       </section>
       {isUserAtTop && (
-        <button type="button" className="lk-conversation-reading__end" onClick={scrollToBottom}>
-          {hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
+        <button
+          type="button"
+          className="lk-conversation-reading__end"
+          onClick={scrollToBottom}
+          aria-label={hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
+          title={hasNewContent ? uiText('chat.new.messages.jump.to.bottom.18069d') : uiText('chat.jump.to.bottom.4f4ae8')}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14" />
+            <path d="m19 12-7 7-7-7" />
+          </svg>
         </button>
       )}
     </div>

@@ -7,7 +7,8 @@ import {
   createClosedChildBudget,
   resolveClosedDelegation,
 } from '@/server/lilka/messages/outbound/adapters/closed-child-tools';
-import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
+import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { CognitivePolicySchema, resolveChildExecutionLimits } from '@/server/shared/types/cognitive-policy';
 
 const ids = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003'];
 const engineId = '00000000-0000-4000-8000-000000000011';
@@ -114,6 +115,24 @@ test('CRU-22/23 count and depth constraints persist across capability refreshes'
   await expect(call(refreshed.ask_advisor_1, { question: f.input.goal })).rejects.toThrow('child_count_limit');
   expect(await buildClosedChildTools({ ...f.input, depth: 2 })).toEqual({});
   expect(f.invoked).toEqual([ids[1]]);
+});
+
+test('COMP-06 explicit composition allows four iterative consultations but retains configured total and ancestor depth bounds', async () => {
+  const f = fixture();
+  f.input.parentAgent.cognitivePolicy!.children = { namedPolicy: 'own', dynamicPolicy: 'inherit_snapshot', maxCalls: 4, maxConcurrent: 1, maxDepth: 6 };
+  const limits = resolveChildExecutionLimits(f.input.parentAgent.cognitivePolicy);
+  f.input.budget = createClosedChildBudget(limits.maxCalls, limits.maxConcurrent);
+  f.input.maxDepth = limits.maxDepth;
+  f.input.depth = 3;
+  Object.assign(f.input.advisorBindings.ask_advisor_0, { advisorPolicy: AdvisorPolicySchema.parse({ limits: { maxCalls: 5, maxDepth: 6 } }) });
+  for (let index = 0; index < 4; index++) {
+    const refreshed = await buildClosedChildTools(f.input);
+    await call(refreshed.ask_advisor_0, { question: f.input.goal });
+  }
+  expect(f.invoked).toEqual([ids[1], ids[1], ids[1], ids[1]]);
+  const exhausted = await buildClosedChildTools(f.input);
+  await expect(call(exhausted.ask_advisor_0, { question: f.input.goal })).rejects.toThrow('child_count_limit');
+  expect(await buildClosedChildTools({ ...f.input, maxDepth: 3 })).toEqual({});
 });
 
 test('CRU-22/23 concurrency is bounded and cancellation closes an in-flight child stream', async () => {

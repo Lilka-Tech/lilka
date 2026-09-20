@@ -253,7 +253,11 @@ export function MessageSelectionLayer({ conversationId, parentConversationId, me
     const handleOutsidePointer = (event: PointerEvent) => {
       if (!selectionRanges && !openCommentId) return;
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest('[data-diff-selection-ui]')) return;
+      // Use Element (not HTMLElement): the "+" button and markers wrap an SVG icon,
+      // and clicks on the SVG glyph have an SVGElement target — which is not an
+      // HTMLElement, so the old guard cleared the selection before the click could
+      // open the composer, forcing multiple clicks.
+      if (target instanceof Element && target.closest('[data-diff-selection-ui]')) return;
       if (openCommentId) return;
       clearSelection();
       window.dispatchEvent(new CustomEvent(CLEAR_EVENT, { detail: { id: selectionId } }));

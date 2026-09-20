@@ -898,7 +898,7 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
   min-width: 0;
-  margin: 0 8px 8px;
+  margin: 8px 8px 8px;
   padding: 3px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-md);
@@ -934,6 +934,72 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
   outline: 2px solid var(--lk-accent);
   outline-offset: -2px;
 }
+
+/*
+ * Sidebar slide (Codex-style): the wrapper glides a docked sidebar in/out. The
+ * component measures the child's natural pixel width and pins it on the wrapper
+ * while open, then transitions the wrapper `width` to 0 on close (and from 0 on
+ * open). A pixel `width` transition interpolates reliably across engines and
+ * reflows the surrounding layout, plus a horizontal `transform` on the inner
+ * element gives the slide. The child is unmounted only after the exit
+ * transition finishes (see SidebarSlide.tsx).
+ */
+.lk-sidebar-slide {
+  flex-shrink: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lk-sidebar-slide__inner {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+  will-change: transform, opacity;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.lk-sidebar-slide[data-open='false'] {
+  width: 0 !important;
+}
+
+.lk-sidebar-slide[data-open='false'] .lk-sidebar-slide__inner {
+  opacity: 0;
+}
+
+.lk-sidebar-slide[data-open='false'][data-side='left'] .lk-sidebar-slide__inner {
+  transform: translateX(-100%);
+}
+
+.lk-sidebar-slide[data-open='false'][data-side='right'] .lk-sidebar-slide__inner {
+  transform: translateX(100%);
+}
+
+.lk-sidebar-slide[data-open='true'] .lk-sidebar-slide__inner {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+/* Once fully open, stop clipping so absolutely-positioned affordances that live
+ * just outside the panel (e.g. a resize grip at left: -5px) stay interactive.
+ * Gated on data-settled so the entry slide is still clipped mid-animation. */
+.lk-sidebar-slide[data-settled='true'] {
+  overflow: visible;
+}
+
+.lk-sidebar-slide[data-settled='true'] .lk-sidebar-slide__inner {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lk-sidebar-slide,
+  .lk-sidebar-slide__inner {
+    transition: none;
+  }
+}
+
 
 /*
  * Archived pin: a small icon in the titlebar band, docked to the RIGHT-inner edge
@@ -1578,10 +1644,10 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-work-layout { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "workspace side"; }
 .lk-work-layout__workspace { grid-area: workspace; }
 .lk-work-layout > .lk-work-side-panel { grid-area: side; }
-.lk-conversation-reading__end { background: var(--lk-bg-2); color: var(--lk-fg); border: 1px solid var(--lk-border); border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.lk-conversation-reading__end { display: inline-flex; align-items: center; justify-content: center; background: var(--lk-bg-2); color: var(--lk-fg); border: 1px solid var(--lk-border); border-radius: 50%; width: 28px; height: 28px; padding: 0; font: inherit; cursor: pointer; }
 .lk-conversation-reading__end:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 2px; }
 .lk-conversation-reading { flex: 1; min-height: 0; min-width: 0; display: flex; position: relative; overflow: hidden; }
-.lk-conversation-reading__end { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); box-shadow: var(--lk-sh-2); z-index: 2; }
+.lk-conversation-reading__end { position: absolute; bottom: 12px; left: 12px; box-shadow: var(--lk-sh-2); z-index: 2; }
 @media (max-width: 1100px) {
   .lk-work-layout[data-side-panel="true"][data-conversation-focus="false"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(180px, 32%); grid-template-areas: "workspace" "side"; }
   .lk-work-layout[data-conversation-focus="false"] > .lk-work-side-panel { width: 100% !important; min-width: 0 !important; max-width: none !important; border-top: 1px solid var(--lk-border); }
@@ -1644,6 +1710,64 @@ body[data-electron="true"] [contenteditable="true"] {
 .lk-new-chat-control[data-picker-open="true"] .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; }
 @media (hover: none) { .lk-new-chat-control__worktree { width: 44px; opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .lk-new-chat-control__worktree { transition: none; } }
+
+/* ---- Left sidebar rail mode ---------------------------------------------- */
+/* When the user drags the left work sidebar down to (or near) its minimum it
+   collapses into a narrow rail: the section segment becomes a vertical toggle,
+   conversation rows become dots, and the footer keeps only the round new button. */
+
+/* New-conversation button: a round accent bubble with the pencil icon. */
+.lk-new-chat-control[data-rail='true'] {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: visible;
+}
+.lk-new-chat-control[data-rail='true'] .lk-new-chat-control__button { min-width: 40px; border-radius: 50%; }
+
+/* Conversation row rendered as a centered dot. */
+.lk-conv-item--rail {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.lk-conv-item__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--lk-fg-3);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--lk-fg-3) 40%, transparent);
+  transition: background 120ms ease, transform 120ms ease, box-shadow 120ms ease;
+}
+.lk-conv-item--rail:hover .lk-conv-item__dot { background: var(--lk-fg); transform: scale(1.15); }
+.lk-conv-item--rail[data-active='true'] .lk-conv-item__dot {
+  background: var(--lk-accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--lk-accent) 22%, transparent);
+}
+.lk-conv-item--rail[data-muted='true'] .lk-conv-item__dot { opacity: 0.55; }
+.lk-conv-item--rail[data-kind='worktree'] .lk-conv-item__dot { border-radius: 3px; }
+.lk-conv-item--rail:focus-visible { outline: 2px solid var(--lk-accent); outline-offset: 2px; border-radius: 6px; }
+/* Activity indicator sits at the top-right of the dot. */
+.lk-conv-item__rail-status { position: absolute; top: 2px; right: calc(50% - 9px); }
+.lk-conv-item__rail-status .lk-conversation-status__dot { width: 5px; height: 5px; }
+
+/* Section segment (Conversations / Agencies) as a vertical toggle. */
+.lk-work-sidebar-topbar__segmented[data-rail='true'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 3px;
+  margin: 8px 6px;
+}
+.lk-work-sidebar-topbar__segmented[data-rail='true'] .lk-work-sidebar-topbar__seg { min-height: 34px; }
+
 /* xterm defaults to an always-visible vertical scrollbar, which leaves an
    empty gutter before the shell has enough scrollback to need one. */
 [data-work-surface='terminal'] .xterm-viewport {

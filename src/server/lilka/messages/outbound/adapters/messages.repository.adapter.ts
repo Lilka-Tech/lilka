@@ -36,7 +36,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const result = await this.messageRepo.find({
       where: { task: { id: taskId } },
-      order: { createdAt: 'ASC' },
+      order: { createdAt: 'ASC', id: 'ASC' },
     });
 
     this.logger.info(`Result: ${result.length}`);
@@ -49,7 +49,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const result = await this.messageRepo.find({
       where: { conversationId: conversationId },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     this.logger.info(`Result: ${result.length}`);
@@ -62,7 +62,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
 
     const result = await this.messageRepo.find({
       where: { conversationId, contextExcluded: false },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'DESC' },
     });
 
     this.logger.info(`Active context result: ${result.length}`);
@@ -91,6 +91,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
         conversationId: conversationId,
         conversation: { id: conversationId },
         acceptedAt,
+        createdAt: acceptedAt,
         lifecycleStatus: 'completed',
       }),
     );
@@ -125,6 +126,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
         generationStartedAt: firstPartAt,
         firstPartAt,
         completedAt,
+        createdAt: new Date(),
         lifecycleStatus: 'completed',
       }),
     );
@@ -157,6 +159,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       stepId,
       ...(stepId ? { step: { id: stepId } } : {}),
       acceptedAt,
+      createdAt: acceptedAt,
       lifecycleStatus: 'completed',
     });
     result.persistedAt = new Date();
@@ -191,6 +194,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       generationStartedAt: firstPartAt,
       firstPartAt,
       completedAt,
+      createdAt: new Date(),
       lifecycleStatus: 'completed',
     });
     message.persistedAt = new Date();

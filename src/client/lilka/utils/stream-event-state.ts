@@ -130,6 +130,39 @@ export function parseStreamUiEvent(rawEvent: unknown): ParsedStreamUiEvent | nul
   const event = rawEvent as Record<string, unknown>;
   const type = typeof event.type === 'string' ? event.type : null;
 
+  if ((type === 'advisor-start' || type === 'advisor-done' || type === 'advisor-error') && typeof event.advisorSessionId === 'string') {
+    const toolCallId = `advisor:${event.advisorSessionId}`;
+    if (type === 'advisor-start')
+      return {
+        type: 'tool-call',
+        rawEvent: {
+          type: 'tool-call',
+          toolCallId,
+          toolName: `${uiText(event.control === 'transfer' ? 'agents.advisor.transfer' : 'agents.advisor.consult')}: ${typeof event.advisorName === 'string' ? event.advisorName : (event.advisorId ?? '')}`,
+          agentName: typeof event.advisorName === 'string' ? event.advisorName : null,
+          args: {
+            callerAgentId: event.callerAgentId,
+            recipientAgentId: event.advisorId,
+            input: event.input,
+            sharedContext: event.sharedContext,
+            contextPolicy: event.contextPolicy,
+            control: event.control ?? 'consult',
+            depth: event.depth,
+          },
+        },
+      };
+    return {
+      type: 'tool-result',
+      rawEvent: {
+        type: 'tool-result',
+        toolCallId,
+        result:
+          type === 'advisor-error'
+            ? { error: event.error }
+            : { result: event.result, control: event.control ?? 'consult', controlOwnerId: event.controlOwnerId },
+      },
+    };
+  }
   if (type === 'text-delta') {
     const text = getTextDelta(event);
     return text ? { type, text, rawEvent: event } : null;

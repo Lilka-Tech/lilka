@@ -207,6 +207,9 @@ export function ToolEditorShell({
           </div>
         ) : null}
         {section === 'test' ? (
+          executor?.type === 'cognitive-runtime' ? (
+            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}</p>
+          ) : (
           <section style={sectionStyle}>
             <label style={labelStyle}>
               Input JSON
@@ -234,6 +237,7 @@ export function ToolEditorShell({
               <textarea readOnly style={editorStyle} value={testResult} />
             </label>
           </section>
+          )
         ) : section === 'traces' ? (
           <section style={sectionStyle}>
             <p style={mutedStyle}>{uiText('workshop.each.execution.records.revision.digest.executor.and.enforcement.without.1bd74b')}</p>
@@ -388,6 +392,10 @@ function GuidedToolEditor({
           'index.ts': 'const input = await Bun.stdin.json();\nconsole.log(JSON.stringify(input));\n',
         },
       },
+      'cognitive-runtime': {
+        type: 'cognitive-runtime',
+        behaviorKey: 'reasoning-auxiliary',
+      },
     };
     patch({ executor: defaults[next] });
   };
@@ -404,6 +412,7 @@ function GuidedToolEditor({
             <option value="mcp">MCP</option>
             <option value="composition">{uiText('workshop.composition.894081')}</option>
             <option value="script">Script</option>
+            <option value="cognitive-runtime">{uiText('workshop.cognitiveRuntimeTool.a1c050')}</option>
           </select>
         </label>
       </div>
@@ -433,6 +442,18 @@ function GuidedToolEditor({
             value={String(executor.remoteToolName ?? '')}
             onChange={(remoteToolName) => patchExecutor({ remoteToolName })}
           />
+        </div>
+      ) : null}
+      {type === 'cognitive-runtime' ? (
+        <div style={gridStyle}>
+          <Field
+            label={uiText('workshop.cognitiveRuntimeTool.behaviorKey.a1c051')}
+            value={String(executor.behaviorKey ?? 'reasoning-auxiliary')}
+            onChange={(behaviorKey) => patchExecutor({ behaviorKey })}
+          />
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.45, gridColumn: '1 / -1' }}>
+            {uiText('workshop.cognitiveRuntimeTool.help.a1c052')}
+          </p>
         </div>
       ) : null}
       {type === 'script' ? (

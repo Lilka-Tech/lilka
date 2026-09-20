@@ -9,10 +9,14 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileEntity } from '@/server/lilka/skills/domain/entities/skill-file.entity';
 import { SkillGroupEntity } from '@/server/lilka/skills/domain/entities/skill-group.entity';
 import { SkillMutationService } from '@/server/lilka/skills/domain/services/skill-mutation.service';
+import { SkillValidatorService } from '@/server/lilka/skills/domain/services/skill-validator.service';
+import { QuerySkillsUseCase } from '@/server/lilka/skills/domain/use-cases/query-skills.use-case';
+import { SkillRouter } from '@/server/lilka/skills/inbound/routers/skill.router';
+import { SkillRepositoryAdapter } from '@/server/lilka/skills/outbound/adapters/skill.repository.adapter';
 import { SkillFilesystemAdapter } from '@/server/lilka/skills/outbound/adapters/skill-filesystem.adapter';
 import { SkillScopeUniquenessMigration } from '@/server/lilka/skills/outbound/seed/skill-scope-uniqueness.migration';
 
-let db: DataSource, root: string, service: SkillMutationService;
+let db: DataSource, root: string, service: SkillMutationService, filesystem: SkillFilesystemAdapter;
 const exists = (path: string) =>
   access(path).then(
     () => true,
@@ -26,7 +30,7 @@ beforeEach(async () => {
     entities: [MarketplaceInstallationEntity, SkillEntity, SkillFileEntity, SkillGroupEntity],
     synchronize: true,
   }).initialize();
-  const filesystem = new SkillFilesystemAdapter({ debug() {}, warn() {} } as never);
+  filesystem = new SkillFilesystemAdapter({ debug() {}, warn() {} } as never);
   Object.defineProperty(filesystem, 'skillsDir', { value: root });
   service = new SkillMutationService(db, filesystem);
 });
@@ -37,6 +41,22 @@ afterEach(async () => {
 const create = (name = 'Original') =>
   service.create({ name, description: 'Original description', content: '# Original prompt', files: [{ path: 'rules/rule.md', content: 'Rule' }] });
 describe('skills database and filesystem lifecycle', () => {
+  it('keeps project and read-only filters through the router into database reads', async () => {
+    const own = await service.create({ name: 'Selected project', description: 'Selected project skill', projectId: 'project-a' });
+    await service.create({ name: 'Another project', description: 'Unrelated project skill', projectId: 'project-b' });
+    const global = await service.create({ name: 'Global read only', description: 'Personal global skill' });
+    const logger = { debug() {}, info() {}, warn() {} } as never;
+    const querySkillsUseCase = new QuerySkillsUseCase(
+      logger,
+      new SkillRepositoryAdapter(logger, db.getRepository(SkillEntity), db.getRepository(SkillFileEntity)),
+      new SkillValidatorService(),
+    );
+    const router = Object.assign(Object.create(SkillRouter.prototype), { logger, querySkillsUseCase }) as SkillRouter;
+    expect((await router.querySkills({ projectId: 'project-a', includeGlobal: false }))?.map((skill) => skill.id)).toEqual([own.id]);
+    expect((await router.querySkills({ projectId: 'project-a', includeGlobal: true }))?.map((skill) => skill.id).sort()).toEqual([own.id, global.id].sort());
+    expect((await router.querySkills({ projectId: 'project-a', includeReadOnly: false }))?.map((skill) => skill.id)).toEqual([own.id]);
+  });
+
   it('keeps case-insensitive names unique per project while allowing the same name in another project', async () => {
     await service.create({ name: 'Deploy', description: 'Project deployment', projectId: 'project-a' });
     await expect(service.create({ name: ' deploy ', description: 'Duplicate deployment', projectId: 'project-a' })).rejects.toThrow('neste projeto');
@@ -118,6 +138,76 @@ describe('skills database and filesystem lifecycle', () => {
     ).rejects.toThrow('later snapshot failure');
     expect(await db.manager.count(SkillEntity)).toBe(0);
     expect(await exists(join(root, 'projects', 'project-a', 'Imported'))).toBe(false);
+  });
+
+  it('imports two snapshot skill packages in one transaction and restores both if the commit fails', async () => {
+    const snapshot = (suffix: string) =>
+      ['First', 'Second'].map((name) => ({
+        previousName: `projects/project-a/${name}`,
+        nextName: `projects/project-a/${name}`,
+        files: [{ path: 'SKILL.md', content: `# ${name} ${suffix}` }],
+      }));
+    const apply = (suffix: string, fail = false) =>
+      service.withSnapshotFilesystem(snapshot(suffix), () =>
+        db.transaction(async (manager) => {
+          for (const change of snapshot(suffix)) {
+            const name = change.nextName.slice('projects/project-a/'.length);
+            await service.applySnapshotRecord({
+              skillRepository: manager.getRepository(SkillEntity),
+              fileRepository: manager.getRepository(SkillFileEntity),
+              existing: await manager.findOne(SkillEntity, { where: { name }, relations: ['files'] }),
+              projectId: 'project-a',
+              name,
+              description: 'Shared snapshot package',
+              files: change.files,
+            });
+          }
+          if (fail) throw new Error('later snapshot failure');
+        }),
+      );
+    await apply('original');
+    expect(await db.manager.count(SkillEntity)).toBe(2);
+    await expect(apply('replacement', true)).rejects.toThrow('later snapshot failure');
+    for (const name of ['First', 'Second']) {
+      expect(await readFile(join(root, 'projects', 'project-a', name, 'SKILL.md'), 'utf8')).toBe(`# ${name} original`);
+      const stored = await db.manager.findOneOrFail(SkillEntity, { where: { name }, relations: ['files'] });
+      expect(stored.files?.[0].content).toBe(`# ${name} original`);
+    }
+    expect((await readdir(root)).some((name) => name.startsWith('.lilka-skill-'))).toBe(false);
+  });
+
+  it('queues a detached callback after its owner ends instead of bypassing another active change', async () => {
+    const requestChild = Promise.withResolvers<void>();
+    const childRequested = Promise.withResolvers<void>();
+    const competitorEntered = Promise.withResolvers<void>();
+    const releaseCompetitor = Promise.withResolvers<void>();
+    const order: string[] = [];
+    let child: Promise<void> = Promise.resolve();
+    const change = (name: string) => ({ nextName: name, files: [{ path: 'SKILL.md', content: `# ${name}` }] });
+    await filesystem.changeSkillDirectory(change('Owner'), async () => {
+      child = (async () => {
+        await requestChild.promise;
+        childRequested.resolve();
+        await filesystem.changeSkillDirectory(change('Detached'), async () => {
+          order.push('detached');
+        });
+      })();
+    });
+    const competitor = filesystem.changeSkillDirectory(change('Concurrent'), async () => {
+      order.push('concurrent-start');
+      competitorEntered.resolve();
+      await releaseCompetitor.promise;
+      order.push('concurrent-end');
+    });
+    await competitorEntered.promise;
+    requestChild.resolve();
+    await childRequested.promise;
+    // A short bounded wait proves it remains queued while the competitor owns the root.
+    const settled = await Promise.race([child.then(() => true), Bun.sleep(30).then(() => false)]);
+    releaseCompetitor.resolve();
+    await Promise.all([child, competitor]);
+    expect(settled).toBe(false);
+    expect(order).toEqual(['concurrent-start', 'concurrent-end', 'detached']);
   });
 
   it('renames without changing IDs or authored instructions and removes the old directory', async () => {

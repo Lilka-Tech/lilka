@@ -4,6 +4,7 @@ import { basename, dirname, resolve } from 'node:path';
 
 interface NativeFilesystem {
   harnessIo(root: string, relative: string, operation: string, content: string, immutable: boolean, temporary: string): Promise<string>;
+  tryPortableLock(root: string, name: string): { release(): void } | null;
 }
 export interface HarnessDirectoryEntry {
   name: string;
@@ -12,6 +13,20 @@ export interface HarnessDirectoryEntry {
   symbolic: boolean;
 }
 let native: NativeFilesystem | undefined;
+
+export function tryPortableNativeLock(root: string, name: string): { release(): void } | null {
+  return loadNativeFilesystem().tryPortableLock(root, name);
+}
+
+function loadNativeFilesystem(): NativeFilesystem {
+  if (!native) {
+    const candidates = harnessNativeCandidates(process.execPath, __dirname, (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath);
+    const binary = candidates.find(existsSync);
+    if (!binary) throw new Error('Harness filesystem protection is missing. Run bun run build:harness-fs or reinstall the desktop application.');
+    native = createRequire(resolve(__dirname, 'package.json'))(binary) as NativeFilesystem;
+  }
+  return native;
+}
 
 export function harnessNativeCandidates(execPath: string, moduleDirectory: string, resourcesPath?: string): string[] {
   return [
@@ -48,12 +63,7 @@ export async function harnessFilesystemIo<T>(
   content = '',
   immutable = false,
 ): Promise<T> {
-  if (!native) {
-    const candidates = harnessNativeCandidates(process.execPath, __dirname, (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath);
-    const binary = candidates.find(existsSync);
-    if (!binary) throw new Error('Harness filesystem protection is missing. Run bun run build:harness-fs or reinstall the desktop application.');
-    native = createRequire(resolve(__dirname, 'package.json'))(binary) as NativeFilesystem;
-  }
+  const native = loadNativeFilesystem();
   const temporary = `${basename(relative)}.${process.pid}-${crypto.randomUUID()}.tmp`;
   const result = JSON.parse(await native.harnessIo(root, relative, operation, content, immutable, temporary)) as { value: T; error?: string; code?: string };
   if (operation === 'remove' && result.code === 'ENOENT') return undefined as T;

@@ -49,6 +49,13 @@ export function reconcilePortableResource(input: PortableReconciliationInput): P
 
   const { base, local, filesystem } = input;
   const tombstone = input.tombstoneGeneration ?? null;
+  if (tombstone !== null && local && (!base || !equivalent(base, local)))
+    return {
+      classification: 'concurrent-change',
+      action: 'conflict',
+      blocksExecution: Boolean(local.executable),
+      reason: 'local edit conflicts with shared deletion',
+    };
   if (filesystem && tombstone !== null && filesystem.generation <= tombstone)
     return {
       classification: 'delete',

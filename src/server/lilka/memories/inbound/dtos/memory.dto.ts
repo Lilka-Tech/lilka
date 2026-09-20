@@ -26,7 +26,13 @@ export const MemoryRuntimeBindingSchema = z.object({
   runtimeVersion: z.string(),
   status: z.enum(MemoryRuntimeStatus),
   processKey: z.string(),
+  wikiRoot: z.string().nullable().optional(),
+  portableWikiMode: z.enum(['stopped-store-bridge', 'direct-external-wiki']).nullable().optional(),
 });
+
+export const ExecuteMemoryRuntimeOperationSchema = MemoryRuntimeTargetSchema.extend({ operation: z.string().min(1), arguments: JsonRecordSchema.optional() });
+export type ExecuteMemoryRuntimeOperationInput = z.infer<typeof ExecuteMemoryRuntimeOperationSchema>;
+export const MemoryRuntimeOperationResponseSchema = z.object({ content: z.unknown() });
 
 export const MemoryRuntimeToolsSchema = z.object({
   binding: MemoryRuntimeBindingSchema,

@@ -5,7 +5,7 @@ import { createPersistedRuntimeHarness } from '../../../fixtures/cognitive-runti
 
 let harness: Awaited<ReturnType<typeof createPersistedRuntimeHarness>>;
 beforeAll(async () => {
-  harness = await createPersistedRuntimeHarness();
+  harness = await createPersistedRuntimeHarness({ withProject: true });
 }, 30_000);
 afterAll(async () => {
   await harness?.close();
@@ -24,14 +24,14 @@ describe('CRU-27 cognitive events survive free conversation persistence', () => 
         knowledge: { ...policy.knowledge, retrieval: false },
       }),
     });
-    expect(result.trace).toBeNull();
+    expect(result.trace).not.toBeNull();
     expect(result.assistant?.lifecycleStatus).toBe('completed');
     const live = audit(result.events);
     const persisted = audit(result.assistant?.streamParts);
     expect(live.length).toBeGreaterThan(0);
     expect(persisted.map((event) => event.eventId)).toEqual(live.map((event) => event.eventId));
     expect(
-      live.some((event) => event.payload.operation === 'loop' && event.payload.engine?.id === result.storedAgent.cognitivePolicy?.routes.loop?.engines[0].id),
+      live.some((event) => event.payload.operation === 'loop' && event.payload.engine?.id === result.effectivePolicy?.routes.loop?.engines[0].id),
     ).toBe(true);
     expect(live.every((event) => event.payload.agentId === result.storedAgent.id)).toBe(true);
     const sequence = (parts: Array<Record<string, unknown>>) => [

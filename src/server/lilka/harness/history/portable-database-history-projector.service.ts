@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { PortableConversationMetadataConflict } from './portable-conversation-metadata';
 import { PortableHistoryProjectionService } from './portable-history-projection.service';
 
 const PAGE_SIZE = 250;
@@ -17,53 +19,92 @@ export class PortableDatabaseHistoryProjector {
   ) {}
 
   async projectProject(portableRoot: string, projectId: string): Promise<{ conversations: number; tasks: number; records: number }> {
+    const mappings = (await this.dataSource.query('SELECT entityType, localId, harnessRef FROM project_sync_mapping_entity WHERE projectId = ?', [
+      projectId,
+    ])) as Array<{ entityType: string; localId: string; harnessRef: string }>;
+    const reference = (type: string, id: unknown): string | undefined =>
+      typeof id === 'string' && id
+        ? (mappings.find((mapping) => mapping.entityType === type && mapping.localId === id)?.harnessRef ?? `${type}:${id}`)
+        : undefined;
     let conversations = 0;
     let tasks = 0;
     let records = 0;
     for await (const conversation of this.pages(
-      'SELECT id, title, kind, surface, targetId, parentConversationId, archived, createdAt, updatedAt FROM conversation_entity WHERE projectId = ? ORDER BY id',
+      'SELECT id, title, kind, surface, targetId, parentConversationId, archived, createdAt, COALESCE(portableMetadataUpdatedAt, updatedAt) AS updatedAt, portableMetadataBaselineDigest, portableMetadataDirty FROM conversation_entity WHERE projectId = ? ORDER BY id',
       [projectId],
     )) {
       const id = this.string(conversation.id);
-      await this.projection.writeConversation(portableRoot, {
-        id,
-        title: this.string(conversation.title),
-        kind: this.string(conversation.kind),
-        surface: this.string(conversation.surface),
-        targetRef: this.optionalString(conversation.targetId),
-        parentConversationRef: this.optionalString(conversation.parentConversationId),
-        archived: Boolean(conversation.archived),
-        createdAt: this.date(conversation.createdAt),
-        updatedAt: this.date(conversation.updatedAt),
-      });
-      let sequence = 0;
-      for await (const message of this.pages(
-        'SELECT id, actorUserId, authorName, role, content, streamParts, input, output, revisionOfMessageId, lifecycleStatus, createdAt FROM message_entity WHERE conversationId = ? ORDER BY createdAt, id',
-        [id],
-      )) {
-        sequence += 1;
-        await this.projection.appendMessage(portableRoot, id, {
-          id: this.string(message.id),
-          aggregateGeneration: 1,
-          sequence,
-          occurredAt: this.date(message.createdAt),
-          author: {
-            kind: this.authorKind(message.role),
-            ref: this.optionalString(message.actorUserId),
-            name: this.optionalString(message.authorName),
+      const digest = await this.projection
+        .writeConversationRevision(
+          portableRoot,
+          {
+            id,
+            title: this.string(conversation.title),
+            kind: this.string(conversation.kind),
+            surface: this.string(conversation.surface),
+            targetRef: reference(this.string(conversation.kind), conversation.targetId),
+            parentConversationRef: this.optionalString(conversation.parentConversationId),
+            archived: Boolean(conversation.archived),
+            createdAt: this.date(conversation.createdAt),
+            updatedAt: this.date(conversation.updatedAt),
           },
-          supersedes: this.optionalString(message.revisionOfMessageId),
-          payload: {
-            role: this.string(message.role),
-            content: this.visibleParts(this.json(message.content)),
-            streamParts: this.visibleParts(this.json(message.streamParts)),
-            input: this.optionalString(message.input),
-            output: this.optionalString(message.output),
-            completionState: this.optionalString(message.lifecycleStatus),
-          },
+          { baselineDigest: this.optionalString(conversation.portableMetadataBaselineDigest) ?? null, dirty: Boolean(conversation.portableMetadataDirty) },
+        )
+        .catch(async (error: unknown) => {
+          if (error instanceof PortableConversationMetadataConflict) {
+            await serializeDataSourceWrite(this.dataSource, () =>
+              this.dataSource.query('UPDATE conversation_entity SET portableMetadataConflictDigest = ? WHERE id = ? AND projectId = ?', [
+                error.sharedDigest,
+                id,
+                projectId,
+              ]),
+            );
+          }
+          throw error;
         });
-        records += 1;
+      if (digest && (digest !== conversation.portableMetadataBaselineDigest || conversation.portableMetadataDirty)) {
+        await serializeDataSourceWrite(this.dataSource, () =>
+          this.dataSource.query(
+            'UPDATE conversation_entity SET portableMetadataBaselineDigest = ?, portableMetadataConflictDigest = NULL, portableMetadataDirty = CASE WHEN julianday(COALESCE(portableMetadataUpdatedAt, updatedAt)) = julianday(?) THEN 0 ELSE portableMetadataDirty END WHERE id = ? AND projectId = ?',
+            [digest, this.date(conversation.updatedAt), id, projectId],
+          ),
+        );
       }
+      await this.projection.withJournalIndex(portableRoot, `conversations/${id}/messages.ndjson`, async (options) => {
+        let sequence = 0;
+        for await (const message of this.pages(
+          `SELECT id, actorUserId, authorName, role, content, streamParts, input, output, revisionOfMessageId, lifecycleStatus, createdAt FROM message_entity WHERE conversationId = ? AND (lifecycleStatus IS NULL OR lifecycleStatus IN ('completed', 'failed', 'cancelled', 'legacy')) ORDER BY createdAt, id`,
+          [id],
+        )) {
+          sequence += 1;
+          await this.projection.appendMessage(
+            portableRoot,
+            id,
+            {
+              id: this.string(message.id),
+              aggregateGeneration: 1,
+              sequence,
+              occurredAt: this.date(message.createdAt),
+              author: {
+                kind: this.authorKind(message.role),
+                ref: this.optionalString(message.actorUserId),
+                name: this.optionalString(message.authorName),
+              },
+              supersedes: this.optionalString(message.revisionOfMessageId),
+              payload: {
+                role: this.string(message.role),
+                content: this.visibleParts(this.json(message.content)),
+                streamParts: this.visibleParts(this.json(message.streamParts)),
+                input: this.optionalString(message.input),
+                output: this.optionalString(message.output),
+                completionState: this.optionalString(message.lifecycleStatus) ?? 'completed',
+              },
+            },
+            options,
+          );
+          records += 1;
+        }
+      });
       records += await this.projectConversationTraces(portableRoot, projectId, id);
       conversations += 1;
     }
@@ -72,11 +113,18 @@ export class PortableDatabaseHistoryProjector {
       [projectId, ...TERMINAL_STATUSES],
     )) {
       const id = this.string(task.id);
-      const agencyId = this.string(task.agencyId);
+      const agencyId = this.string(reference('agency', task.agencyId)).replace(/^agency:/, '');
+      const versions = task.agencyVersionId
+        ? ((await this.dataSource.query('SELECT version FROM agency_version_entity WHERE id = ? AND agencyId = ?', [
+            task.agencyVersionId,
+            task.agencyId,
+          ])) as Array<{ version: number }>)
+        : [];
       await this.projection.writeTerminalTask(portableRoot, {
         id,
         agencyRef: agencyId,
-        agencyVersionRef: this.optionalString(task.agencyVersionId) ?? agencyId,
+        agencyVersionRef: versions[0] ? `agency-version:${agencyId}:${versions[0].version}` : (this.optionalString(task.agencyVersionId) ?? agencyId),
+        ...(versions[0] ? { agencyVersionNumber: versions[0].version } : {}),
         request: this.optionalString(task.input) ?? '',
         status: this.string(task.status) as 'completed' | 'failed' | 'cancelled',
         startedAt: this.date(task.createdAt),
@@ -84,28 +132,44 @@ export class PortableDatabaseHistoryProjector {
         resultSummary: this.optionalString(task.output),
         parentTaskRef: this.optionalString(task.spawnedByTaskId),
       });
-      let taskSequence = 1;
-      await this.projection.appendTaskEvent(portableRoot, agencyId, id, 'task-event', {
-        id: this.stableUuid(`${id}:terminal`),
-        aggregateGeneration: 1,
-        sequence: taskSequence,
-        occurredAt: this.date(task.updatedAt),
-        author: { kind: 'system' },
-        payload: { status: task.status },
-      });
-      records += 1;
-      for await (const event of this.taskEvents(projectId, id)) {
-        taskSequence += 1;
-        await this.projection.appendTaskEvent(portableRoot, agencyId, id, event.kind, {
-          id: event.id,
-          aggregateGeneration: 1,
-          sequence: taskSequence,
-          occurredAt: event.occurredAt,
-          author: event.author,
-          payload: event.payload,
-        });
+      await this.projection.withJournalIndex(portableRoot, `agency-tasks/${agencyId}/${id}.ndjson`, async (options) => {
+        let taskSequence = 1;
+        await this.projection.appendTaskEvent(
+          portableRoot,
+          agencyId,
+          id,
+          'task-event',
+          {
+            id: this.stableUuid(`${id}:terminal`),
+            aggregateGeneration: 1,
+            sequence: taskSequence,
+            occurredAt: this.date(task.updatedAt),
+            author: { kind: 'system' },
+            payload: { status: task.status },
+          },
+          options,
+        );
         records += 1;
-      }
+        for await (const event of this.taskEvents(projectId, id, reference)) {
+          taskSequence += 1;
+          await this.projection.appendTaskEvent(
+            portableRoot,
+            agencyId,
+            id,
+            event.kind,
+            {
+              id: event.id,
+              aggregateGeneration: 1,
+              sequence: taskSequence,
+              occurredAt: event.occurredAt,
+              author: event.author,
+              payload: event.payload,
+            },
+            options,
+          );
+          records += 1;
+        }
+      });
       tasks += 1;
     }
     return { conversations, tasks, records };
@@ -113,21 +177,28 @@ export class PortableDatabaseHistoryProjector {
 
   private async projectConversationTraces(root: string, projectId: string, conversationId: string): Promise<number> {
     let count = 0;
-    for await (const event of this.traceEvents('conversationId', projectId, conversationId)) {
-      count += 1;
-      await this.projection.appendConversationTrace(root, conversationId, {
-        id: event.id,
-        aggregateGeneration: 1,
-        sequence: count,
-        occurredAt: event.occurredAt,
-        author: event.author,
-        payload: event.payload,
-      });
-    }
+    await this.projection.withJournalIndex(root, `conversations/${conversationId}/traces.ndjson`, async (options) => {
+      for await (const event of this.traceEvents('conversationId', projectId, conversationId)) {
+        count += 1;
+        await this.projection.appendConversationTrace(
+          root,
+          conversationId,
+          {
+            id: event.id,
+            aggregateGeneration: 1,
+            sequence: count,
+            occurredAt: event.occurredAt,
+            author: event.author,
+            payload: event.payload,
+          },
+          options,
+        );
+      }
+    });
     return count;
   }
 
-  private async *taskEvents(projectId: string, taskId: string) {
+  private async *taskEvents(projectId: string, taskId: string, reference: (type: string, id: unknown) => string | undefined) {
     const sql = `SELECT c.id, 'task-comment' AS journalKind, c.createdAt AS occurredAt, c.authorType, c.authorId, c.authorName, c.body, c.stepId, c.attempt, c.evidence, NULL AS traceId, NULL AS eventType, NULL AS status, NULL AS toolCallId, NULL AS payload
       FROM task_comment_entity c WHERE c.taskId = ?
       UNION ALL
@@ -142,7 +213,7 @@ export class PortableDatabaseHistoryProjector {
         occurredAt: this.date(event.occurredAt),
         author: {
           kind: event.authorType === 'agent' ? ('agent' as const) : event.authorType === 'system' ? ('system' as const) : ('user' as const),
-          ref: this.optionalString(event.authorId),
+          ref: event.authorType === 'agent' ? reference('agent', event.authorId) : this.optionalString(event.authorId),
           name: this.optionalString(event.authorName),
         },
         payload:
@@ -156,7 +227,7 @@ export class PortableDatabaseHistoryProjector {
               }
             : {
                 body: this.string(event.body),
-                stepRef: event.stepId,
+                stepRef: reference('step', event.stepId) ?? null,
                 attempt: event.attempt,
                 evidence: this.json(event.evidence),
               },
@@ -227,7 +298,8 @@ export class PortableDatabaseHistoryProjector {
   }
 
   private date(value: unknown): string {
-    const date = value instanceof Date ? value : new Date(this.string(value));
+    const raw = value instanceof Date ? value.toISOString() : this.string(value);
+    const date = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(raw) ? `${raw.replace(' ', 'T')}Z` : raw);
     if (Number.isNaN(date.valueOf())) throw new Error(`Invalid portable history timestamp: ${String(value)}`);
     return date.toISOString();
   }

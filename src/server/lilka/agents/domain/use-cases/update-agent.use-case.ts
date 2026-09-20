@@ -1,15 +1,18 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { DeepPartial } from 'typeorm';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgentEntity } from '../entities/agent.entity';
+import type { AgentEntity } from '../entities/agent.entity';
 import { assertAgentIdentityUpdate, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
 import { AgentRepository } from '../repositories/agent.repository';
 
@@ -21,7 +24,11 @@ type AgentMutationData = DeepPartial<AgentEntity> & {
 };
 
 /** Minimal shape of a tool-call permission input used for advisor scope validation. */
-type ToolCallPermissionInput = { kind: ToolCallPermissionKind; advisorAgentId?: UUID | null };
+type ToolCallPermissionInput = {
+  kind: ToolCallPermissionKind;
+  advisorAgentId?: UUID | null;
+  advisorPolicy?: AdvisorPolicy | null;
+};
 
 @Injectable()
 export class UpdateAgentUseCase {
@@ -33,9 +40,16 @@ export class UpdateAgentUseCase {
       assertSelectable: async () => undefined,
     } as unknown as CapabilityPermissionPolicyService,
     @Optional() private readonly knowledgeBindings?: AgentKnowledgeLabBindingService,
+    @Optional() @InjectDataSource() private readonly database?: DataSource,
   ) {}
 
   async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    return this.database
+      ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(id, data, options))
+      : this.executeCoordinated(id, data, options);
+  }
+
+  private async executeCoordinated(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
     this.logger.info(`Updating agent with id ${id}`);
 
     const changesIdentity = ['name', 'type', 'scopeType', 'scopeProjectId', 'executionSequence'].some(
@@ -81,6 +95,18 @@ export class UpdateAgentUseCase {
       mutationData = { ...data, name: data.name.trim() };
     }
     const normalizedData = this.normalizeExecutionData(mutationData);
+    const updatesExecution = [
+      'modelId',
+      'acpProviderId',
+      'executionSequence',
+      'fallbackModelIds',
+      'fallbackAcpProviderIds',
+      'decisionModelId',
+      'decisionMode',
+      'decisionPolicy',
+      'executionStrategy',
+    ].some((key) => key in mutationData);
+    if ('cognitivePolicy' in mutationData || updatesExecution) normalizedData.cognitivePolicy = null;
     // Backend selection must not turn a system-owned agent into an ordinary one.
     if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;

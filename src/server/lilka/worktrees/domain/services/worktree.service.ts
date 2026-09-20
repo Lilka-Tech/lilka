@@ -7,6 +7,7 @@ import { BadRequestException, Injectable, NotFoundException, Optional } from '@n
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectWorkspaceSnapshotRepository } from '@/server/lilka/projects/domain/repositories/project-workspace-snapshot.repository';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
@@ -15,7 +16,7 @@ import { parseGitRepositoryBranchListing, sanitizeGitBranchName } from '@/server
 import { inspectGitWorkspace, isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { writeWorkspaceBundleManifest } from '@/server/shared/helpers/workspace-bundle.helper';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { FileChangeEntry } from '../file-change.types';
+import type { FileChangeEntry, FileChangeStatus } from '../file-change.types';
 import type {
   CreateManagedWorktreeInput,
   CreateProjectWorktreeInput,
@@ -197,7 +198,7 @@ export class WorktreeService {
     if (!owner) throw new NotFoundException(input.kind === 'conversation' ? 'Conversa não encontrada.' : 'Task não encontrada.');
     if (!owner.projectId) throw new BadRequestException('O item não pertence a um projeto.');
     await this.validateSelection(owner.projectId, input.selection);
-    if (input.kind === 'conversation') await this.conversations.update(input.id, { workspaceSelection: input.selection });
+    if (input.kind === 'conversation') await updateConversationState(this.conversations, input.id, { workspaceSelection: input.selection });
     else await this.tasks.update(input.id, { workspaceSelection: input.selection });
     return input.selection;
   }
@@ -597,7 +598,57 @@ export class WorktreeService {
       }
       parsed.push(this.decorate({ path, status: 'added', changeArea: 'untracked', hunks }, member));
     }
-    return parsed;
+    return this.consolidateByFile(parsed);
+  }
+
+  /**
+   * Collapse the staged/unstaged/untracked entries of a single file into one
+   * consolidated entry, mirroring how a PR shows one card per file. Git emits a
+   * file that has both staged and unstaged edits in two separate diffs; keeping
+   * them apart rendered the same file as duplicate cards in the changes panel.
+   */
+  private consolidateByFile(entries: FileChangeEntry[]): FileChangeEntry[] {
+    const merged = new Map<string, FileChangeEntry>();
+    const ordered: FileChangeEntry[] = [];
+    for (const entry of entries) {
+      const key = `${entry.repositoryId ?? ''}\0${entry.path}`;
+      const existing = merged.get(key);
+      if (!existing) {
+        const created: FileChangeEntry = { ...entry, hunks: [...entry.hunks] };
+        merged.set(key, created);
+        ordered.push(created);
+        continue;
+      }
+      existing.hunks.push(...entry.hunks);
+      existing.changeArea = existing.changeArea === entry.changeArea ? existing.changeArea : 'mixed';
+      existing.status = this.mergeStatus(existing.status, entry.status);
+      if (!existing.oldPath && entry.oldPath) existing.oldPath = entry.oldPath;
+    }
+    for (const entry of ordered) {
+      entry.hunks = this.orderHunks(entry.hunks);
+    }
+    return ordered;
+  }
+
+  /** Effective working-tree status when a file appears in multiple diff areas. */
+  private mergeStatus(a: FileChangeStatus, b: FileChangeStatus): FileChangeStatus {
+    if (a === b) return a;
+    const priority: FileChangeStatus[] = ['deleted', 'renamed', 'added', 'modified'];
+    return priority.find((status) => status === a || status === b) ?? a;
+  }
+
+  /** Sort hunks by position and drop exact duplicates produced by overlapping diff areas. */
+  private orderHunks(hunks: FileChangeEntry['hunks']): FileChangeEntry['hunks'] {
+    const sorted = [...hunks].sort((a, b) => a.newStart - b.newStart || a.oldStart - b.oldStart);
+    const seen = new Set<string>();
+    const unique: FileChangeEntry['hunks'] = [];
+    for (const hunk of sorted) {
+      const fingerprint = `${hunk.oldStart},${hunk.oldCount},${hunk.newStart},${hunk.newCount}:${hunk.lines.map((line) => `${line.type}${line.content}`).join('\n')}`;
+      if (seen.has(fingerprint)) continue;
+      seen.add(fingerprint);
+      unique.push(hunk);
+    }
+    return unique;
   }
 
   private async cleanupManagedMember(member: WorkspaceSelectionMember): Promise<ManagedWorktreeCleanupResult> {

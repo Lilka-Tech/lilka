@@ -6,7 +6,7 @@ import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity
 import { AgencySnapshotSchema } from '@/server/lilka/agencies/domain/dtos/agency.dto';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyVersionEntity } from '@/server/lilka/agency-versions/domain/entities/agency-version.entity';
-import { runSerializedManagerTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedManagerTransaction, runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { UUID } from '@/server/shared/types/uuid';
 
 @Injectable()
@@ -49,7 +49,7 @@ export class AgencyVersionRepository {
   async saveVersion(data: DeepPartial<AgencyVersionEntity>): Promise<AgencyVersionEntity> {
     this.logger.info(`Saving version for agency: ${data.agencyId}`);
 
-    const result = await this.repository.save(data);
+    const result = await runSerializedRepositoryWrite(this.repository, () => this.repository.save(data));
 
     this.logger.info(`Version with id ${result.id} saved`);
 
@@ -85,7 +85,7 @@ export class AgencyVersionRepository {
 
     const { id: _id, version: _version, ...updateData } = data;
 
-    await this.repository.update(id, updateData as QueryDeepPartialEntity<AgencyVersionEntity>);
+    await runSerializedRepositoryWrite(this.repository, () => this.repository.update(id, updateData as QueryDeepPartialEntity<AgencyVersionEntity>));
 
     this.logger.info(`Version ${id} updated`);
 

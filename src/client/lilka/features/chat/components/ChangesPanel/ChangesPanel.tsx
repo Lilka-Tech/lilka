@@ -35,6 +35,8 @@ export interface ChangesPanelProps {
   freshness?: 'live' | 'reconciling' | 'stale' | 'failed' | null;
   repositoryIssues?: Array<{ repositoryRelativePath: string; freshness: 'stale' | 'failed'; statusReason?: string | null }>;
   showRepositoryGroups?: boolean;
+  /** Active conversation whose side chats are offered as comment targets (null: main only). */
+  parentConversationId?: string | null;
   onSendLineComment?: (comment: ReviewLineCommentPayload) => void;
   onOpenFile?: (entry: FileChangeEntry) => void;
 }
@@ -336,7 +338,17 @@ function DiffLineRow({
   );
 }
 
-function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; filePath: string; onSendLineComment?: ChangesPanelProps['onSendLineComment'] }) {
+function HunkDiff({
+  lines,
+  filePath,
+  parentConversationId,
+  onSendLineComment,
+}: {
+  lines: DiffLine[];
+  filePath: string;
+  parentConversationId?: string | null;
+  onSendLineComment?: ChangesPanelProps['onSendLineComment'];
+}) {
   const selectionId = useId();
   const [selection, setSelection] = useState<DiffSelection | null>(null);
   const [draggingEdge, setDraggingEdge] = useState<'start' | 'end' | null>(null);
@@ -374,7 +386,11 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
     };
     const handleOutsidePointer = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest('[data-diff-selection-ui]')) return;
+      // Use Element (not HTMLElement) so clicks landing on the SVG glyph inside a
+      // selection-UI control (the "+" button / markers) are still recognized as
+      // inside — SVGElement is not an HTMLElement, which previously cleared the
+      // selection before the click could open the composer.
+      if (target instanceof Element && target.closest('[data-diff-selection-ui]')) return;
       if (openCommentId) return;
       setSelection(null);
       setPopoverPosition(null);
@@ -597,7 +613,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
         // with the same id. Mark as "moving" so our own REMOVE listener keeps the pin.
         movingIdsRef.current.add(editingPinned.id);
         window.dispatchEvent(new CustomEvent('lilka:work:remove-review-from-chat', { detail: { id: editingPinned.id } }));
-        void dispatchReviewComment(target, getActiveParentConversationId(), {
+        void dispatchReviewComment(target, parentConversationId ?? getActiveParentConversationId(), {
           id: editingPinned.id,
           filePath,
           line: nextLine,
@@ -615,7 +631,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
       // Preserve the existing main-chat delivery path (host wires onSendLineComment).
       onSendLineComment(detail);
     } else {
-      void dispatchReviewComment(target, getActiveParentConversationId(), detail);
+      void dispatchReviewComment(target, parentConversationId ?? getActiveParentConversationId(), detail);
     }
     setPinnedComments((current) => [
       ...current,
@@ -669,6 +685,7 @@ function HunkDiff({ lines, filePath, onSendLineComment }: { lines: DiffLine[]; f
           editing={Boolean(editingPinned)}
           filePath={filePath}
           line={composerLine}
+          parentConversationId={parentConversationId}
           onCommentChange={setComment}
           onCancel={closeComposer}
           onSubmit={handleSubmitComment}
@@ -837,10 +854,12 @@ export function limitDiffHunks(hunks: FileChangeEntry['hunks'], lineLimit: numbe
 
 function FileChangeCard({
   entry,
+  parentConversationId,
   onSendLineComment,
   onOpenFile,
 }: {
   entry: FileChangeEntry;
+  parentConversationId?: string | null;
   onSendLineComment?: ChangesPanelProps['onSendLineComment'];
   onOpenFile?: ChangesPanelProps['onOpenFile'];
 }) {
@@ -898,7 +917,7 @@ function FileChangeCard({
               <div style={hunkIdx === 0 ? hunkHeaderStyle : hunkHeaderSeparatorStyle}>
                 @@ -{hunk.oldStart},{hunk.oldCount} +{hunk.newStart},{hunk.newCount} @@
               </div>
-              <HunkDiff lines={hunk.lines} filePath={entry.path} onSendLineComment={onSendLineComment} />
+              <HunkDiff lines={hunk.lines} filePath={entry.path} parentConversationId={parentConversationId} onSendLineComment={onSendLineComment} />
             </div>
           ))}
         </div>
@@ -932,6 +951,7 @@ export function ChangesPanel({
   freshness = null,
   repositoryIssues = [],
   showRepositoryGroups: showRepositoryGroupsProp,
+  parentConversationId = null,
   onSendLineComment,
   onOpenFile,
 }: ChangesPanelProps) {
@@ -1055,6 +1075,7 @@ export function ChangesPanel({
                 <FileChangeCard
                   key={`${entry.repositoryId ?? ''}:${entry.changeArea ?? ''}:${entry.path}`}
                   entry={entry}
+                  parentConversationId={parentConversationId}
                   onSendLineComment={onSendLineComment}
                   onOpenFile={onOpenFile}
                 />

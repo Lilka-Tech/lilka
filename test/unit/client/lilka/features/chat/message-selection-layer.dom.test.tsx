@@ -19,6 +19,7 @@ function setupDom() {
   Object.assign(globalThis, {
     window: browser,
     document: browser.document,
+    Element: browser.Element,
     HTMLElement: browser.HTMLElement,
     HTMLTextAreaElement: browser.HTMLTextAreaElement,
     HTMLButtonElement: browser.HTMLButtonElement,
@@ -239,6 +240,27 @@ describe('MessageSelectionLayer', () => {
     expect(container.querySelector('[data-message-active-selection]')).toBeNull();
     expect(container.querySelectorAll('[data-message-selection-stick]').length).toBe(0);
     outside.remove();
+  });
+
+  it('opens the composer on the first click of the "+" button even when the click lands on its SVG glyph', async () => {
+    await render();
+    selectRange(4, 9);
+    await act(async () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })));
+    expect(container.querySelector('[data-message-active-selection]')).not.toBeNull();
+
+    const addButton = document.querySelector<HTMLElement>('[data-diff-selection-ui="add"]');
+    expect(addButton).not.toBeNull();
+    // The button wraps an <svg> icon; a real click frequently lands on the glyph,
+    // whose event target is an SVGElement (not an HTMLElement). The outside-pointer
+    // guard must still recognize this as inside the selection UI and NOT clear the
+    // selection, so the very first click opens the composer.
+    const glyph = addButton?.querySelector('svg') ?? addButton;
+    await act(async () => glyph?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
+    // Selection survives the pointerdown on the glyph.
+    expect(container.querySelector('[data-message-active-selection]')).not.toBeNull();
+    // A single click then opens the composer.
+    await act(async () => addButton?.click());
+    expect(document.querySelector('textarea')).not.toBeNull();
   });
 
   it('keeps resize sticks mounted while dragging', async () => {

@@ -17,6 +17,7 @@ import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-m
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
+import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -399,14 +400,13 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(withHooks, options?.abortSignal) : withHooks;
   }
 
-  private buildAdvisorTools(advisorBindings: Record<string, { advisorAgentId: string; advisorName: string }>): DomainToolSet {
+  private buildAdvisorTools(
+    advisorBindings: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>,
+  ): DomainToolSet {
     const tools: DomainToolSet = {};
     for (const [toolName, binding] of Object.entries(advisorBindings)) {
       tools[toolName] = this.tool({
-        description:
-          `Consult the "${binding.advisorName}" agent as a one-shot advisor. Provide a self-contained ` +
-          'question and optional context; the advisor answers in a single turn using its own system prompt, model, and tools. ' +
-          'There is no follow-up turn, so include everything the advisor needs in `question`.',
+        description: `Agent: ${binding.advisorName}. ${resolveAdvisorPolicy(binding.advisorPolicy).purpose} Input: ${resolveAdvisorPolicy(binding.advisorPolicy).inputDescription} Expected: ${resolveAdvisorPolicy(binding.advisorPolicy).expectedOutput} Control: ${resolveAdvisorPolicy(binding.advisorPolicy).control}. Runs that agent's explicitly configured engine.`,
         inputSchema: this.jsonSchema<{ question: string; context?: string }>({
           type: 'object',
           properties: {

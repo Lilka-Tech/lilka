@@ -13,12 +13,13 @@ export type ChildExecutionOptions = {
   depth: number;
   maxDepth: number;
   maxToolSteps: number;
+  maxOutputTokens?: number;
   role: 'advisor' | 'worker' | 'team-leader';
   parentAgentId: string;
   childId: string;
   policySource: 'own' | 'inherit_snapshot';
-  /** The existing child coordinator consumes delegation, submit_result and ask_parent calls. */
-  delegation: 'caller';
+  /** Dynamic teams keep their coordinator; explicit named advisors may execute their narrowed links in the shared runtime. */
+  delegation: 'caller' | 'runtime';
   /** Rebuilds granted tools, including depth-specific child controls, before each refresh. */
   buildTools: () => Promise<ToolSet>;
   ancestorDeniedEngines: CognitiveEngineRef[];

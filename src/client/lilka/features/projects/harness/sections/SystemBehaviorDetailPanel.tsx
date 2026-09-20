@@ -18,10 +18,21 @@ import {
   isBehaviorExecutorConfigured,
 } from '@/client/lilka/features/projects/harness/sections/BehaviorExecutorPicker';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
+import { EngineDenylistBehaviorPanel } from '@/client/lilka/features/projects/harness/sections/EngineDenylistBehaviorPanel';
+import { RuntimeContextBehaviorPanel } from '@/client/lilka/features/projects/harness/sections/RuntimeContextBehaviorPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { isRuntimeContextBehaviorKey, type RuntimeContextBehaviorKey } from '@/server/shared/types/runtime-context-behavior';
 
-type BehaviorKey = 'context-compression' | 'conversation-title' | 'memory-extraction' | 'self-improvement' | 'streaming-status' | 'chronicle';
+type BehaviorKey =
+  | RuntimeContextBehaviorKey
+  | 'engine-denylist'
+  | 'context-compression'
+  | 'conversation-title'
+  | 'memory-extraction'
+  | 'self-improvement'
+  | 'streaming-status'
+  | 'chronicle';
 type BehaviorStep = { id: string; name: string; description: string; maxRetries: number; curationStage: string | null };
 type FormSaveStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -326,6 +337,17 @@ export function SystemBehaviorDetailPanel({
       <InlineStatus compact>{query.isError ? uiText('projects.failed.to.load.behavior.743617') : uiText('projects.loading.behavior.de2822')}</InlineStatus>
     );
 
+  const restoreDefaults = async () => {
+    setSaveError(null);
+    try {
+      await restore.mutateAsync({ behaviorKey, projectId, expectedRevision: behavior.promptRevision ?? undefined });
+      await invalidate();
+      setLastSavedAt(Date.now());
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
+    }
+  };
+
   if (isAgencyBacked) {
     const move = (index: number, delta: number) => {
       setSteps((current) => {
@@ -451,20 +473,64 @@ export function SystemBehaviorDetailPanel({
     );
   }
 
+  if (behaviorKey === 'engine-denylist') {
+    return (
+      <section style={{ display: 'grid', gap: 16, maxWidth: 920 }}>
+        {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
+        <BehaviorAgentCard
+          name={behavior.name}
+          description={behavior.description}
+          showEnable={supportsProjectEnable(behaviorKey)}
+          enabled={enabled}
+          onEnabledChange={setEnabled}
+          enableDisabled={isSaving}
+          footer={
+            <Button size="sm" variant="ghost" disabled={isSaving} onClick={() => void restoreDefaults()}>
+              {uiText('projects.restore.default.93248f')}
+            </Button>
+          }
+        >
+          <EngineDenylistBehaviorPanel projectId={projectId} prompts={prompts} onChange={setPrompts} />
+          {saveError ? (
+            <InlineStatus tone="error" compact role="alert">
+              {saveError}
+            </InlineStatus>
+          ) : null}
+        </BehaviorAgentCard>
+      </section>
+    );
+  }
+
+  if (isRuntimeContextBehaviorKey(behaviorKey)) {
+    return (
+      <section style={{ display: 'grid', gap: 16, maxWidth: 920 }}>
+        {headerActionsTarget ? createPortal(headerActions, headerActionsTarget) : null}
+        <BehaviorAgentCard
+          name={behavior.name}
+          description={behavior.description}
+          showEnable={supportsProjectEnable(behaviorKey)}
+          enabled={enabled}
+          onEnabledChange={setEnabled}
+          enableDisabled={isSaving}
+          footer={
+            <Button size="sm" variant="ghost" disabled={isSaving} onClick={() => void restoreDefaults()}>
+              {uiText('projects.restore.default.93248f')}
+            </Button>
+          }
+        >
+          <RuntimeContextBehaviorPanel behaviorKey={behaviorKey} projectId={projectId} prompts={prompts} onChange={setPrompts} />
+          {saveError ? (
+            <InlineStatus tone="error" compact role="alert">
+              {saveError}
+            </InlineStatus>
+          ) : null}
+        </BehaviorAgentCard>
+      </section>
+    );
+  }
+
   const status = behaviorKey === 'streaming-status';
   const generated = prompts.mode !== 'fixed';
-
-  const restoreDefaults = async () => {
-    if (!behavior) return;
-    setSaveError(null);
-    try {
-      await restore.mutateAsync({ behaviorKey, projectId, expectedRevision: behavior.promptRevision ?? undefined });
-      await invalidate();
-      setLastSavedAt(Date.now());
-    } catch (error) {
-      setSaveError(error instanceof Error ? error.message : uiText('projects.failed.to.save.reload.before.trying.again.346870'));
-    }
-  };
 
   const agentlessDescription =
     behavior.description ||

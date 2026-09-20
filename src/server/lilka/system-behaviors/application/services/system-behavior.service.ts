@@ -51,7 +51,11 @@ export class SystemBehaviorService {
         prompts,
         pickExecutorPromptFields({
           executorKind: config.executorKind,
-          ...(config.executorKind === 'acp' ? { agentId: config.agentId ?? '' } : { modelId: config.modelId ?? '' }),
+          ...(config.executorKind === 'acp'
+            ? { agentId: config.agentId ?? '' }
+            : config.executorKind === 'decision'
+              ? { decisionModelId: config.decisionModelId ?? '' }
+              : { modelId: config.modelId ?? '' }),
         }),
       );
       // Backwards-compatible mirror for the legacy `prompt` field and the compression variant keys.
@@ -129,6 +133,8 @@ export class SystemBehaviorService {
     projectId?: string | null;
     enabled?: boolean;
     prompts?: Record<string, string>;
+    /** When true, incoming prompts replace the stored row instead of merging (runtime policy projection). */
+    replacePrompts?: boolean;
     expectedRevision?: string;
     reason?: string;
   }) {
@@ -163,7 +169,7 @@ export class SystemBehaviorService {
         if (changing && currentRevision !== input.expectedRevision) throw new ConflictException('BEHAVIOR_PROMPT_REVISION_CONFLICT');
       }
 
-      const prompts = { ...(current?.prompts ?? {}), ...incoming };
+      const prompts = input.replacePrompts ? { ...incoming } : { ...(current?.prompts ?? {}), ...incoming };
       // Never persist the legacy mirror keys; the systemPrompt field is authoritative.
       if (definition.kind === 'agent-less') {
         delete prompts.prompt;

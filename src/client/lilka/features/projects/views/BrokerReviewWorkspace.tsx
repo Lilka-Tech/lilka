@@ -229,6 +229,7 @@ function BrokerReviewWorkspaceContent({
         emptyDescription={uiText('projects.there.are.no.staged.unstaged.or.untracked.changes.in.990750')}
         showHeader={false}
         showRepositoryGroups={false}
+        parentConversationId={parentConversationId}
         onSendLineComment={onSendLineComment}
         onOpenFile={handleOpenChange}
       />

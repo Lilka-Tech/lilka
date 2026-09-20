@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
+import { runSerializedRepositoryWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { ProjectSyncMappingEntity } from '../../domain/entities/project-sync-mapping.entity';
 import { ProjectSyncMappingRepository, type UpsertProjectSyncMappingInput } from '../../domain/repositories/project-sync-mapping.repository';
 
@@ -26,6 +27,10 @@ export class TypeOrmProjectSyncMappingRepository extends ProjectSyncMappingRepos
   }
 
   async upsert(input: UpsertProjectSyncMappingInput): Promise<ProjectSyncMappingEntity> {
+    return runSerializedRepositoryWrite(this.repo, () => this.upsertOwned(input));
+  }
+
+  private async upsertOwned(input: UpsertProjectSyncMappingInput): Promise<ProjectSyncMappingEntity> {
     const existing =
       (await this.findByHarnessRef(input.projectId, input.harnessRef)) ??
       (input.localId ? await this.findByLocalId(input.projectId, input.entityType, input.localId) : null);
@@ -52,6 +57,10 @@ export class TypeOrmProjectSyncMappingRepository extends ProjectSyncMappingRepos
   }
 
   async reserve(input: UpsertProjectSyncMappingInput & { ownerToken: string }): Promise<{ acquired: boolean; localId: string | null }> {
+    return runSerializedRepositoryWrite(this.repo, () => this.reserveOwned(input));
+  }
+
+  private async reserveOwned(input: UpsertProjectSyncMappingInput & { ownerToken: string }): Promise<{ acquired: boolean; localId: string | null }> {
     await this.repo
       .createQueryBuilder()
       .insert()
@@ -69,10 +78,10 @@ export class TypeOrmProjectSyncMappingRepository extends ProjectSyncMappingRepos
   }
 
   async releaseReservation(projectId: string, harnessRef: string, ownerToken: string): Promise<void> {
-    await this.repo.delete({ projectId, harnessRef, localId: IsNull(), remoteRef: `pending:${ownerToken}` });
+    await runSerializedRepositoryWrite(this.repo, () => this.repo.delete({ projectId, harnessRef, localId: IsNull(), remoteRef: `pending:${ownerToken}` }));
   }
 
   async deleteByProjectId(projectId: string): Promise<void> {
-    await this.repo.delete({ projectId });
+    await runSerializedRepositoryWrite(this.repo, () => this.repo.delete({ projectId }));
   }
 }

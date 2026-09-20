@@ -25,6 +25,7 @@ import { EnsureProjectDefaultKnowledgeLabService } from './domain/services/ensur
 import { EntityExtractorService } from './domain/services/entity-extractor.service';
 import { KnowledgeAccessPolicyService } from './domain/services/knowledge-access-policy.service';
 import { KnowledgeGraphService } from './domain/services/knowledge-graph.service';
+import { KnowledgePortableService } from './domain/services/knowledge-portable.service';
 import { KnowledgeReconciliationService } from './domain/services/knowledge-reconciliation.service';
 import { KnowledgeRetrievalService } from './domain/services/knowledge-retrieval.service';
 import { KnowledgeSourceExtractorService } from './domain/services/knowledge-source-extractor.service';
@@ -114,6 +115,7 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
     LocalEmbeddingProviderService,
     IncorporateDerivedKnowledgeUseCase,
     KnowledgeReconciliationService,
+    KnowledgePortableService,
   ],
   exports: [
     KnowledgeLabRepository,
@@ -145,6 +147,7 @@ import { ProjectDefaultKnowledgeLabMigrationSeed } from './outbound/seed/project
     ConversationAutoIngestContract,
     KnowledgeGraphService,
     KnowledgeVectorStoreService,
+    KnowledgePortableService,
   ],
 })
 export class KnowledgeLabsModule {}

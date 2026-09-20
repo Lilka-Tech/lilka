@@ -114,7 +114,7 @@ export class SkillRouter {
   ) {
     this.logger.debug(`input=${JSON.stringify(input ?? {})}`);
     const [result, error] = await ResultHelper.execute(async () => {
-      const [skills, err] = await this.querySkillsUseCase.execute({ includeInvalid: input?.includeInvalid });
+      const [skills, err] = await this.querySkillsUseCase.execute(input);
       if (err) throw err;
       if (!skills) throw new Error('QuerySkillsUseCase returned no skills');
       return toSkillListResponse(skills);

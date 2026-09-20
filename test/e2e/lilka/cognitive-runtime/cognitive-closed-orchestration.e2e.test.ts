@@ -127,7 +127,7 @@ test.each([
     if (id.startsWith('subagent_choice:')) return `agent:${children[1].id}`;
     if (id === 'tool_choice') return 'tool:record_closed_child';
     if (id === 'arg:child') return request.model.endsWith('-A') ? 'value:A' : 'value:B';
-    return question.options[0]?.id;
+    return Object.keys(question.criteria)[0];
   };
   const events: MessageStreamChunk[] = [];
   for await (const event of harness.app
@@ -203,7 +203,7 @@ test('CRU-09/24 a closed Agency executes legal handoffs, loopback and completion
       selected.push(target);
       return `step:${target}`;
     }
-    return question.options[0]?.id;
+    return Object.keys(question.criteria)[0];
   };
   const mission = 'Carry this approved immutable instruction through every configured step.';
   const tasks = harness.app.get(TaskRepository);

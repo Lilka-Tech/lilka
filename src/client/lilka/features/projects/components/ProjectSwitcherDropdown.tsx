@@ -124,6 +124,7 @@ const gearButtonStyle: CSSProperties = {
   background: 'transparent',
   color: 'var(--lk-fg-3)',
   cursor: 'pointer',
+  transition: 'background 80ms ease, color 80ms ease, opacity 80ms ease',
 };
 
 export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }: ProjectSwitcherDropdownProps) {
@@ -184,10 +185,11 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
   const projects = (projectsQuery.data ?? []).slice().sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
 
   const handleSelect = (projectId: string) => {
-    if (projectId !== currentProjectId) {
-      writeLastActiveProjectId(projectId);
-      navigate(projectWorkspacePath(projectId, 'work'));
-    }
+    // Always navigate to the project's work (broker) tab, even when it is the
+    // current project — the user may be on another tab (e.g. harness) and expect
+    // clicking the project name to take them back to the broker view.
+    writeLastActiveProjectId(projectId);
+    navigate(projectWorkspacePath(projectId, 'work'));
     setOpen(false);
   };
 
@@ -250,11 +252,15 @@ export function ProjectSwitcherDropdown({ currentProjectId, currentProjectName }
                       type="button"
                       style={{
                         ...gearButtonStyle,
+                        opacity: isRowHovered ? 1 : 0,
+                        pointerEvents: isRowHovered ? 'auto' : 'none',
                         background: isRowHovered ? 'var(--lk-accent-soft)' : 'transparent',
                         color: isRowHovered ? 'var(--lk-accent)' : 'var(--lk-fg-2)',
                       }}
                       aria-label={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
                       title={uiText('layouts.harness.manage.resources.and.configure.the.project.5be38b')}
+                      aria-hidden={!isRowHovered}
+                      tabIndex={isRowHovered ? 0 : -1}
                       onMouseEnter={() => setHoveredItemId(project.id)}
                       onMouseLeave={() => setHoveredItemId((current) => (current === project.id ? null : current))}
                       onClick={(event) => {

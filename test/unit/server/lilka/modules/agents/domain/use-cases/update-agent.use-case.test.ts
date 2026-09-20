@@ -24,10 +24,10 @@ describe('UpdateAgentUseCase', () => {
       await expect(useCase.execute('native' as any, patch as any)).rejects.toThrow('identidade');
     }
     expect(repository.updateAgent).not.toHaveBeenCalled();
-    const updated = await useCase.execute('native' as any, { executionSequence: [{ type: 'model', id: 'model-1' }] } as any);
+    const updated = await useCase.execute('native' as any, { executionSequence: [{ type: 'model', id: '10000000-0000-4000-8000-000000000011' }] } as any);
     expect(updated.type).toBe(AgentType.SYSTEM);
     expect(updated.name).toBe(current.name);
-    expect(updated.executionSequence).toEqual([{ type: 'model', id: 'model-1' }]);
+    expect(updated.executionSequence).toEqual([{ type: 'model', id: '10000000-0000-4000-8000-000000000011' }]);
     const migrated = await useCase.execute('native' as any, { name: 'Migrated native' }, { nativeIdentityMigration: true });
     expect(migrated.name).toBe('Migrated native');
   });
@@ -144,14 +144,14 @@ describe('UpdateAgentUseCase', () => {
         type: AgentType.ACP,
         acpCommand: 'external-agent',
         systemPrompt: 'ACP preamble prompt',
-        modelId: 'model-1',
-        fallbackModelIds: ['model-2'],
+        modelId: '10000000-0000-4000-8000-000000000011',
+        fallbackModelIds: ['10000000-0000-4000-8000-000000000012'],
       } as any,
     );
 
     expect(agent.type).toBe(AgentType.ACP);
     expect(agent.systemPrompt).toBe('ACP preamble prompt');
-    expect(agent.model).toEqual({ id: 'model-1' });
+    expect(agent.model).toEqual({ id: '10000000-0000-4000-8000-000000000011' });
   });
 
   it('treats an already-ACP agent as ACP even when the update payload omits type/acpCommand', async () => {

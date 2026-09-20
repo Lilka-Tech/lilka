@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
+import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
@@ -15,6 +16,8 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableCognitivePolicySchema } from '@/server/shared/portable/cognitive-policy.schema';
+import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
+import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import {
@@ -71,13 +74,23 @@ const GuideSnapshotSchema = z.object({
   sourcePath: z.string().max(1000).nullable(),
   content: SafeTextSchema,
   loading: z.preprocess((value) => (value === 'required-on-match' ? 'on-match' : value), z.enum(['always', 'on-match', 'on-demand'])),
-  matchers: z.object({ intents: z.array(z.string()).default([]), paths: z.array(z.string()).default([]), tools: z.array(z.string()).default([]) }),
+  matchers: z.object({
+    intents: z.array(z.string()).default([]),
+    paths: z.array(z.string()).default([]),
+    tools: z.array(z.string()).default([]),
+  }),
   isPublic: z.boolean(),
   audience: z.enum(['all-project-agents', 'selected-agents']).optional(),
   contentHash: z.string().max(128),
   version: z.number().int().positive(),
   bindings: z
-    .array(z.object({ agentRef: RefSchema, mode: z.enum(['available', 'required']).optional(), alwaysLoadForAgent: z.boolean().optional() }))
+    .array(
+      z.object({
+        agentRef: RefSchema,
+        mode: z.enum(['available', 'required']).optional(),
+        alwaysLoadForAgent: z.boolean().optional(),
+      }),
+    )
     .default([]),
 });
 
@@ -116,7 +129,13 @@ export const ProviderSnapshotSchema = z.object({
   baseUrl: z.string().url().max(2048),
   billingMode: z.enum(ProviderBillingMode).default(ProviderBillingMode.UNKNOWN),
   authFields: z
-    .array(z.object({ target: z.enum(['header', 'query', 'body']), name: z.string().min(1).max(200), prefix: z.string().max(200).nullable().optional() }))
+    .array(
+      z.object({
+        target: z.enum(['header', 'query', 'body']),
+        name: z.string().min(1).max(200),
+        prefix: z.string().max(200).nullable().optional(),
+      }),
+    )
     .max(64)
     .default([]),
 });
@@ -135,6 +154,18 @@ export const ModelSnapshotSchema = z.object({
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
   pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),
 });
+
+/** A portable requirement identifies a model without exporting an installation's endpoint or authentication. */
+export const PortableModelRequirementSchema = z
+  .object({
+    ref: RefSchema,
+    name: z.string().min(1).max(200),
+    providerName: z.string().min(1).max(200),
+    remoteId: z.string().max(500).nullable().optional(),
+  })
+  .strict();
+
+export const BuiltinToolRequirementSchema = z.object({ ref: RefSchema, name: z.string().min(1).max(200) }).strict();
 
 /** A local ACP must be selected explicitly; launch configuration is never portable. */
 export const AcpProviderRequirementSchema = z
@@ -202,7 +233,10 @@ export const SkillSnapshotSchema = z.object({
             try {
               SkillFilePathPolicy.assertSkillFilePath(path);
             } catch (error) {
-              ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid skill file path' });
+              ctx.addIssue({
+                code: 'custom',
+                message: error instanceof Error ? error.message : 'Invalid skill file path',
+              });
             }
           }),
         content: SafeTextSchema,
@@ -219,7 +253,12 @@ export const SkillSnapshotSchema = z.object({
           .filter((segment) => segment && segment !== '.')
           .join('/')
           .toLowerCase();
-        if (seen.has(identity)) ctx.addIssue({ code: 'custom', path: [index, 'path'], message: 'Conflicting skill file path' });
+        if (seen.has(identity))
+          ctx.addIssue({
+            code: 'custom',
+            path: [index, 'path'],
+            message: 'Conflicting skill file path',
+          });
         seen.add(identity);
       }
     }),
@@ -234,8 +273,15 @@ export const PluginRequirementSnapshotSchema = z
     digest: z.string().regex(/^[a-f0-9]{64}$/i),
     source: z
       .discriminatedUnion('type', [
-        z.object({ type: z.literal('marketplace'), listingId: z.string().min(1).max(200) }),
-        z.object({ type: z.literal('git'), catalogId: z.string().min(1).max(200), commit: z.string().regex(/^[a-f0-9]{40}$/) }),
+        z.object({
+          type: z.literal('marketplace'),
+          listingId: z.string().min(1).max(200),
+        }),
+        z.object({
+          type: z.literal('git'),
+          catalogId: z.string().min(1).max(200),
+          commit: z.string().regex(/^[a-f0-9]{40}$/),
+        }),
         z.object({ type: z.literal('local-import') }),
       ])
       .nullable(),
@@ -269,7 +315,12 @@ export const CustomToolSnapshotSchema = z.union([
   MarketplaceToolRequirementSchema,
 ]);
 export const CustomToolPackSnapshotSchema = z.union([
-  z.object({ delivery: z.literal('embedded'), artifact: ToolPackArtifactV1Schema }).strict(),
+  z
+    .object({
+      delivery: z.literal('embedded'),
+      artifact: ToolPackArtifactV1Schema,
+    })
+    .strict(),
   z
     .object({
       delivery: z.literal('marketplace'),
@@ -299,6 +350,10 @@ export const AgentSnapshotSchema = z.preprocess(
       skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
       mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
       toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
+      injectSkillMarkdown: z.boolean().optional(),
+      injectKnowledgeContext: z.boolean().optional(),
+      knowledgeLabRefs: z.array(z.uuid()).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
+      contextStrategy: z.enum(AgentContextStrategy).optional(),
       modelRef: RefSchema.nullable().optional(),
       temperature: z.number().nullable().optional(),
       topP: z.number().nullable().optional(),
@@ -307,6 +362,17 @@ export const AgentSnapshotSchema = z.preprocess(
       reasoningEffort: z.number().nullable().optional(),
       executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
       toolPermissionRefs: BoundedRefsSchema.default([]),
+      advisorBindings: z
+        .array(
+          z
+            .object({
+              agentRef: RefSchema,
+              policy: AdvisorPolicySchema.nullable().optional(),
+            })
+            .strict(),
+        )
+        .max(100)
+        .optional(),
       mcpRefs: BoundedRefsSchema.default([]),
       skillRefs: BoundedRefsSchema.default([]),
       // decisionModelRef points at a global decision-model catalog row, portable as
@@ -345,6 +411,7 @@ export const AgencySnapshotSchema = z.preprocess(
       description: z.string().max(20_000),
       outputFormat: z.string().max(64).nullable().optional(),
       entryStepRef: RefSchema.nullable(),
+      conversationProcessing: PortableConversationProcessingPolicySchema.nullable().optional(),
       steps: z.array(StepSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS).default([]),
       versions: z
         .array(
@@ -390,7 +457,11 @@ export const ProjectSnapshotMemoriesSchema = z.object({
     .nullable(),
   entries: z.array(MemorySnapshotEntrySchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   scopeSetting: z
-    .object({ enabled: z.boolean(), maxContextEntries: z.number().int().positive(), config: z.record(z.string(), z.unknown()).nullable().optional() })
+    .object({
+      enabled: z.boolean(),
+      maxContextEntries: z.number().int().positive(),
+      config: z.record(z.string(), z.unknown()).nullable().optional(),
+    })
     .nullable()
     .optional(),
 });
@@ -456,7 +527,13 @@ export const TaskCommentSnapshotSchema = z.object({
   authorName: z.string().nullable().optional(),
   body: SafeTextSchema,
   evidence: z
-    .array(z.object({ kind: z.string(), ref: RefSchema, label: z.string().optional() }))
+    .array(
+      z.object({
+        kind: z.string(),
+        ref: RefSchema,
+        label: z.string().optional(),
+      }),
+    )
     .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
     .default([]),
   executionScope: z
@@ -631,6 +708,8 @@ export const ProjectSnapshotWorkspacesSchema = z
 const HarnessV4Schema = z.object({
   providers: z.array(ProviderSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   models: z.array(ModelSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
+  modelRequirements: z.array(PortableModelRequirementSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
+  builtinToolRequirements: z.array(BuiltinToolRequirementSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
   agents: z.array(AgentSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   agencies: z.array(AgencySnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
   commands: z.array(CommandSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
@@ -643,7 +722,26 @@ const HarnessV5Schema = HarnessV4Schema.extend({
     .array(
       z.object({
         ref: z.string(),
-        key: z.enum(['context-compression', 'conversation-title', 'memory-extraction', 'self-improvement', 'streaming-status', 'chronicle']),
+        key: z.enum([
+          'context-compression',
+          'conversation-title',
+          'agent-controller',
+          'memory-context',
+          'knowledge-context',
+          'context-filter',
+          'tool-routing',
+          'engine-denylist',
+          'reasoning-auxiliary',
+          'generation-auxiliary',
+          'coding-auxiliary',
+          'memory-write-tool',
+          'subagent-delegation',
+          'workflow-transition',
+          'memory-extraction',
+          'self-improvement',
+          'streaming-status',
+          'chronicle',
+        ]),
         enabled: z.boolean(),
         prompts: z.record(z.string(), z.string()),
         // Agent-less behaviors (compression, streaming) carry their config inline. Agency-backed
@@ -694,7 +792,9 @@ const HarnessV5Schema = HarnessV4Schema.extend({
 const snapshotBody = {
   meta: ProjectSnapshotMetaSchema,
   memories: ProjectSnapshotMemoriesSchema,
-  conversations: z.object({ items: z.array(ConversationSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS) }),
+  conversations: z.object({
+    items: z.array(ConversationSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
+  }),
   tasks: z.object({
     items: z.array(TaskSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
     comments: z.array(TaskCommentSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
@@ -726,12 +826,19 @@ export const ProjectSnapshotSchema = z.preprocess((value) => {
   const redacted = redactProjectSnapshotValue(value);
   const sourceVersion = Number((redacted as { schemaVersion?: unknown })?.schemaVersion);
   if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10].includes(sourceVersion)) {
-    const legacy = redacted as Record<string, unknown> & { harness?: Record<string, unknown> };
+    const legacy = redacted as Record<string, unknown> & {
+      harness?: Record<string, unknown>;
+    };
     const tasks = legacy.tasks && typeof legacy.tasks === 'object' ? (legacy.tasks as Record<string, unknown>) : {};
     // v6/v7 comments lacked step/attempt/scope fields; v8+ already carries them.
     const comments =
       sourceVersion <= 7 && Array.isArray(tasks.comments)
-        ? tasks.comments.map((comment) => ({ ...(comment as Record<string, unknown>), stepRef: null, attempt: null, executionScope: null }))
+        ? tasks.comments.map((comment) => ({
+            ...(comment as Record<string, unknown>),
+            stepRef: null,
+            attempt: null,
+            executionScope: null,
+          }))
         : (tasks.comments ?? []);
     return {
       ...legacy,
