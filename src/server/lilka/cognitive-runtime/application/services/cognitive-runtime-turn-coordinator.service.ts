@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import { ArgumentClassificationService } from '../../domain/services/argument-classification.service';
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
@@ -9,7 +8,7 @@ import { DECISION_OPERATION } from '../../domain/services/cognitive-policy';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
 import { DecisionMaterializationService } from '../../domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from '../../domain/services/decision-orchestrator.service';
-import { permitsOpenExecution, shouldUseSystem1 } from '../../domain/services/execution-strategy';
+import { hasDecisionCapabilities, isDecisionOnly, permitsOpenExecution } from '../../domain/services/execution-strategy';
 import type { CognitiveOperation } from '../../domain/types/cognitive-policy.types';
 import {
   DECISION_DOMAIN_KNOWLEDGE_GATE,
@@ -103,14 +102,14 @@ export class CognitiveRuntimeTurnCoordinator {
   ) {}
 
   shouldParticipate(agent: AgentEntity): boolean {
-    return shouldUseSystem1(agent) && this.orchestrator.shouldParticipate(agent);
+    return hasDecisionCapabilities(agent) && this.orchestrator.shouldParticipate(agent);
   }
 
   async prepareTurn(input: TurnPrepareInput): Promise<TurnPrepareResult> {
     const policy = input.agent.cognitivePolicy;
     const closed = policy
       ? !permitsOpenExecution(policy) || input.constraints?.allowSystem2 === false
-      : input.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY || input.constraints?.allowSystem2 === false;
+      : isDecisionOnly(input.agent) || input.constraints?.allowSystem2 === false;
     if (!this.shouldParticipate(input.agent) || (!policy && closed && input.agent.decisionMode !== DecisionMode.AUTHORITY)) {
       return closed
         ? {

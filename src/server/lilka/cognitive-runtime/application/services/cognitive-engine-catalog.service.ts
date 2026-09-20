@@ -6,6 +6,7 @@ import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/a
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { COGNITIVE_OPERATIONS, type CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 import {
   acpCognitiveCapabilities,
@@ -115,6 +116,8 @@ export class CognitiveEngineCatalogService {
         confidence: adapter.capabilities?.().confidence === true,
         speculativeFanOut: model.supportsSpeculativeFanOut !== false && adapter.supportsSpeculativeFanOut(),
       });
+      if (model.backendKind === DecisionBackendKind.JEV && !(resolved.apiKey ?? process.env.TYPESAFE_API_KEY)?.trim())
+        descriptor.unavailableReason = 'Configure a TypeSafe API key on the Jev provider or TYPESAFE_API_KEY in the server environment.';
       return descriptor;
     } catch {
       return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };

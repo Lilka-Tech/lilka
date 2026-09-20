@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import type { OperationalOutcome } from '@/server/shared/types/operational-result';
 import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
 import {
   DECISION_DOMAIN_TOOL_ROUTING,
@@ -9,7 +10,6 @@ import {
   type DecisionResult,
   type DecisionSelection,
   ROUTING_ACTION_INVOKE_TOOL,
-  ROUTING_ACTION_SYSTEM_2,
   type RoutingAction,
 } from '../../domain/types/decision.types';
 
@@ -112,24 +112,17 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
   }
 
   /**
-   * Maps candidate questions — including speculative conditional branches — to the
-   * TypeSafe System One request shape, so multiple domains' worth of questions (e.g.
-   * `tool_choice` and per-tool `arg:<name>` closed-argument questions) can be evaluated
-   * by the backend in a single request (jev-ultrafast speculative fan-out pattern).
+   * TypeSafe evaluates questions independently in parallel. Conditional relationships
+   * are runtime metadata and are deliberately not sent as invented protocol fields.
+   * Wire contract: https://docs.typesafe.ai/api (Choice: instructions + criteria).
    */
   private toJevQuestions(questions: DecisionQuestion[]): Record<string, unknown> {
     const mapped: Record<string, unknown> = {};
     for (const question of questions) {
       mapped[question.id] = {
         type: 'choice',
-        instruction: question.instruction,
-        options: question.options.map((option) => ({
-          id: option.id,
-          description: option.label,
-        })),
-        speculative: question.speculative ?? false,
-        parentQuestionId: question.parentQuestionId,
-        parentOptionId: question.parentOptionId,
+        instructions: question.instruction,
+        criteria: Object.fromEntries(question.options.map((option) => [option.id, option.label])),
       };
     }
     return mapped;
@@ -144,6 +137,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
    */
   private normalizeResponse(request: DecisionRequest, payload: JevSystemOneResponse, durationMs: number): DecisionResult {
     const selections: DecisionSelection[] = [];
+    const outcomes: OperationalOutcome[] = [];
     const resolvedChoiceByQuestionId = new Map<string, string>();
     // Only questions whose parent lives in this same request can be judged "materialized
     // or not" here — a parent resolved by an earlier, separate decide() call (e.g. the
@@ -165,19 +159,42 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       }
 
       const answer = payload.answers?.[question.id];
-      if (!answer?.choice) continue;
+      if (!answer?.choice) {
+        outcomes.push({ kind: 'conclusion', id: question.id, status: 'abstained', reason: 'missing_answer' });
+        continue;
+      }
 
       const option = question.options.find((item) => item.id === answer.choice);
+      if (!option) {
+        outcomes.push({ kind: 'conclusion', id: question.id, status: 'invalid', reason: 'candidate_not_in_space' });
+        continue;
+      }
       resolvedChoiceByQuestionId.set(question.id, answer.choice);
       selections.push({
         questionId: question.id,
         candidateId: answer.choice,
         label: option?.label ?? answer.choice,
         probability: answer.probabilities?.[answer.choice],
+        ...(answer.confidence !== undefined ? { confidence: answer.confidence } : {}),
+      });
+      const probability = answer.probabilities?.[answer.choice];
+      outcomes.push({
+        kind: 'decision',
+        id: question.id,
+        evaluation: request.domain,
+        selectedCandidateId: answer.choice,
+        candidates: question.options.map(({ id, label }) => ({ id, description: label })),
+        criteria: question.instruction,
+        measures: {
+          ...(probability !== undefined
+            ? { probability: { value: probability, meaning: 'exclusive_candidate_probability', alternatives: answer.probabilities } }
+            : {}),
+          ...(answer.confidence !== undefined ? { confidence: { value: answer.confidence, meaning: 'engine_reported_confidence' } } : {}),
+        },
+        evidence: [],
       });
 
-      const answerConfidence = answer.confidence ?? answer.probabilities?.[answer.choice];
-      confidence = Math.min(confidence ?? 1, answerConfidence ?? 0);
+      if (answer.confidence !== undefined) confidence = Math.min(confidence ?? 1, answer.confidence);
 
       if (question.id === ROUTING_ACTION_QUESTION_ID) {
         routingAction = answer.choice as RoutingAction;
@@ -192,8 +209,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
     }
 
     if (request.domain === DECISION_DOMAIN_TOOL_ROUTING && questionIdsInThisSpace.has(ROUTING_ACTION_QUESTION_ID) && !routingAction) {
-      routingAction = ROUTING_ACTION_SYSTEM_2;
-      this.logger.warn('Jev response missing routing_action; defaulting to SYSTEM_2');
+      this.logger.warn('Jev response missing routing_action; execution requires a validated decision');
     }
 
     return {
@@ -207,6 +223,12 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       durationMs,
       fanOutUsed,
       raw: payload as unknown as Record<string, unknown>,
+      operationalResult: {
+        version: 1,
+        engine: { kind: 'decision', provider: DecisionBackendKind.JEV, model: payload.model ?? request.externalModelId ?? 'jev-latest' },
+        outcomes,
+        durationMs,
+      },
     };
   }
 }

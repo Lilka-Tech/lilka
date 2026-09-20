@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import type { OperationalResult } from '@/server/shared/types/operational-result';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -119,6 +120,8 @@ export type DecisionSelection = {
   candidateId: string;
   label: string;
   probability?: number;
+  /** Explicit engine confidence; never substituted with the candidate probability. */
+  confidence?: number;
 };
 
 export type SubagentRoutingPlan = {
@@ -155,6 +158,7 @@ export type DecisionResult = {
   stale?: boolean;
   fanOutUsed?: boolean;
   raw?: Record<string, unknown>;
+  operationalResult?: OperationalResult;
 };
 
 export type DecisionRequest = {

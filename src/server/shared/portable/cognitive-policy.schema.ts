@@ -1,3 +1,4 @@
+import { v5 as uuidV5, validate as validUuid } from 'uuid';
 import { z } from 'zod';
 import {
   COGNITIVE_OPERATIONS,
@@ -8,6 +9,7 @@ import {
   CognitiveRouteSchema,
 } from '@/server/shared/types/cognitive-policy';
 import { parseHarnessRef } from '../helpers/harness-ref.helper';
+import { UuidSchema } from '../zod/uuid.schema';
 
 export const COGNITIVE_REF_TYPES = { model: 'model', acp: 'acp-provider', decision: 'decision-model' } as const;
 
@@ -49,10 +51,33 @@ export function portableCognitiveEngines(policy?: PortableCognitivePolicy | null
 
 export function serializeCognitivePolicy(policy: CognitivePolicy, reference: (engine: CognitiveEngineRef) => string): PortableCognitivePolicy {
   const addReference = (engine: CognitiveEngineRef) => ({ ...engine, ref: reference(engine) });
+  return canonicalizePortableCognitivePolicy(
+    PortableCognitivePolicySchema.parse({
+      ...policy,
+      routes: Object.fromEntries(
+        Object.entries(policy.routes).map(([operation, route]) => [operation, { ...route, engines: route.engines.map(addReference) }]),
+      ),
+      deniedEngines: policy.deniedEngines.map(addReference),
+    }),
+  );
+}
+
+/** Preserve the legacy UUID field while making it an identity of the shared
+ * reference. Import always resolves ref to the receiving installation's ID. */
+export function portableBackendId(ref: string) {
+  const id = parseHarnessRef(ref).id;
+  return UuidSchema.parse(validUuid(id) ? id.toLocaleLowerCase() : uuidV5(ref, uuidV5.URL));
+}
+
+export function canonicalizePortableCognitivePolicy(value: PortableCognitivePolicy): PortableCognitivePolicy {
+  // Validate aliases before normalization so collapsing two source identities
+  // into one reference cannot bypass the transport's integrity checks.
+  const policy = PortableCognitivePolicySchema.parse(value);
+  const normalize = (engine: PortableCognitiveEngine) => ({ ...engine, id: portableBackendId(engine.ref) });
   return PortableCognitivePolicySchema.parse({
     ...policy,
-    routes: Object.fromEntries(Object.entries(policy.routes).map(([operation, route]) => [operation, { ...route, engines: route.engines.map(addReference) }])),
-    deniedEngines: policy.deniedEngines.map(addReference),
+    routes: Object.fromEntries(Object.entries(policy.routes).map(([operation, route]) => [operation, { ...route, engines: route.engines.map(normalize) }])),
+    deniedEngines: policy.deniedEngines.map(normalize),
   });
 }
 

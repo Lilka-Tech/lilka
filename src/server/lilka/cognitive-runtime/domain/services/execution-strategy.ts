@@ -51,11 +51,55 @@ export function permitsOpenExecution(policy: CognitivePolicy): boolean {
   return (['reasoning', 'generation', 'coding', 'memory_write'] as const).some((operation) => Boolean(policy.routes[operation]?.engines.length));
 }
 
+/** @deprecated Compatibility name; runtime uses capability predicates. */
 export function shouldUseSystem1(agent: AgentExecutionConfig): boolean {
-  if (agent.cognitivePolicy) return agent.cognitivePolicy.controller === 'closed' || resolveExecutionStrategy(agent) === ExecutionStrategy.SYSTEM_2_FIRST;
-  const strategy = resolveExecutionStrategy(agent);
-  if (strategy === ExecutionStrategy.SYSTEM_1_ONLY) {
-    return Boolean(agent.decisionModelId) && agent.decisionMode === DecisionMode.AUTHORITY;
-  }
-  return strategy !== ExecutionStrategy.SYSTEM_2_ONLY;
+  return hasDecisionCapabilities(agent);
+}
+
+/** Controller capability, independent from the preset name. Legacy fields are read only at this boundary. */
+export function isDecisionLed(agent: AgentExecutionConfig): boolean {
+  if (agent.cognitivePolicy) return agent.cognitivePolicy.controller === 'closed';
+  return (
+    agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY ||
+    (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_FIRST && Boolean(agent.decisionModelId) && agent.decisionMode === DecisionMode.AUTHORITY)
+  );
+}
+
+/** A declared generative route permits that operation; it never implies an unconfigured fallback. */
+export function permitsGenerativeExecution(agent: AgentExecutionConfig): boolean {
+  if (agent.cognitivePolicy) return agent.cognitivePolicy.controller === 'generative' || permitsOpenExecution(agent.cognitivePolicy);
+  return agent.executionStrategy !== ExecutionStrategy.SYSTEM_1_ONLY;
+}
+
+export function isDecisionOnly(agent: AgentExecutionConfig): boolean {
+  return isDecisionLed(agent) && !permitsGenerativeExecution(agent);
+}
+
+export function hasDecisionCapabilities(agent: AgentExecutionConfig): boolean {
+  if (agent.cognitivePolicy)
+    return (
+      isDecisionLed(agent) ||
+      Object.entries(agent.cognitivePolicy.routes).some(
+        ([operation, route]) =>
+          [
+            'tool_selection',
+            'tool_arguments',
+            'memory_selection',
+            'knowledge_selection',
+            'context_selection',
+            'subagent_selection',
+            'workflow_transition',
+          ].includes(operation) && Boolean(route?.engines.length),
+      )
+    );
+  if (agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY) return Boolean(agent.decisionModelId) && agent.decisionMode === DecisionMode.AUTHORITY;
+  return (
+    agent.executionStrategy !== ExecutionStrategy.SYSTEM_2_ONLY &&
+    Boolean(agent.decisionModelId) &&
+    Boolean(agent.decisionMode && agent.decisionMode !== DecisionMode.NONE)
+  );
+}
+
+export function decisionHasAuthority(agent: AgentExecutionConfig): boolean {
+  return agent.cognitivePolicy ? agent.cognitivePolicy.decisionParticipation !== 'shadow' : agent.decisionMode === DecisionMode.AUTHORITY;
 }

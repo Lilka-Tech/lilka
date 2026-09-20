@@ -126,6 +126,7 @@ describe('JevDecisionModelAdapter', () => {
         candidateId: 'tool:grep',
         label: 'grep',
         probability: undefined,
+        confidence: 0.9,
       },
     ]);
   });
@@ -140,7 +141,7 @@ describe('JevDecisionModelAdapter', () => {
     expect(adapter.supportsSpeculativeFanOut()).toBe(true);
   });
 
-  test('maps speculative branch metadata (parentQuestionId/parentOptionId) into the TypeSafe request body', async () => {
+  test('sends the documented instructions/criteria wire shape and keeps conditional metadata local', async () => {
     let capturedBody: Record<string, unknown> = {};
     globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
       capturedBody = JSON.parse(init?.body as string);
@@ -182,9 +183,11 @@ describe('JevDecisionModelAdapter', () => {
         parentOptionId?: string;
       }
     >;
-    expect(questions.tool_choice.speculative).toBe(true);
-    expect(questions.tool_choice.parentQuestionId).toBe('routing_action');
-    expect(questions.tool_choice.parentOptionId).toBe(ROUTING_ACTION_INVOKE_TOOL);
+    expect(questions.tool_choice).toEqual({
+      type: 'choice',
+      instructions: speculativeSpace.questions[1].instruction,
+      criteria: { 'tool:grep': 'grep' },
+    });
   });
 
   test('discards a speculatively-answered branch whose parent option was not the one materialized', async () => {
@@ -413,5 +416,43 @@ describe('JevDecisionModelAdapter', () => {
       }),
     ).rejects.toThrow('decision_aborted');
     expect(requestSignal?.aborted).toBe(true);
+  });
+});
+
+describe('COMP-03/04 Jev operational meaning', () => {
+  test('probability is not invented confidence and exclusive alternatives remain one decision', async () => {
+    globalThis.fetch = mock(async () =>
+      Response.json({ model: 'jev-latest', answers: { tool_choice: { choice: 'tool:grep', probabilities: { 'tool:grep': 0.55, other: 0.45 } } } }),
+    ) as typeof fetch;
+    const result = await new JevDecisionModelAdapter({ warn() {} } as never).decide({
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      state,
+      space: { ...space, questions: [space.questions[1]] },
+      apiKey: 'fixture',
+    });
+    expect(result.confidence).toBeUndefined();
+    expect(result.selections).toHaveLength(1);
+    expect(result.selections[0].probability).toBe(0.55);
+    expect(result.operationalResult?.engine).toEqual({ kind: 'decision', provider: 'jev', model: 'jev-latest' });
+    expect(result.operationalResult?.outcomes[0]).toMatchObject({
+      kind: 'decision',
+      selectedCandidateId: 'tool:grep',
+      criteria: space.questions[1].instruction,
+      candidates: [{ id: 'tool:grep', description: 'grep' }],
+      measures: { probability: { value: 0.55, meaning: 'exclusive_candidate_probability' } },
+    });
+    expect(result.operationalResult?.outcomes[0]).not.toHaveProperty('measures.confidence');
+  });
+
+  test('missing or invented decisions abstain instead of granting generation', async () => {
+    globalThis.fetch = mock(async () => Response.json({ answers: { tool_choice: { choice: 'run_privileged_command', confidence: 1 } } })) as typeof fetch;
+    const result = await new JevDecisionModelAdapter({ warn() {} } as never).decide({ domain: DECISION_DOMAIN_TOOL_ROUTING, state, space, apiKey: 'fixture' });
+    expect(result.routingAction).toBeUndefined();
+    expect(result.selectedToolName).toBeUndefined();
+    expect(result.selections).toEqual([]);
+    expect(result.operationalResult?.outcomes).toEqual([
+      { kind: 'conclusion', id: 'routing_action', status: 'abstained', reason: 'missing_answer' },
+      { kind: 'conclusion', id: 'tool_choice', status: 'invalid', reason: 'candidate_not_in_space' },
+    ]);
   });
 });

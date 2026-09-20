@@ -64,10 +64,12 @@ export class DecisionTelemetryService {
         candidateSetVersion: input.space.candidateSetVersion,
         stale: input.result.stale ?? false,
         fanOutUsed: input.result.fanOutUsed ?? false,
+        ...(input.result.operationalResult ? { operationalResult: input.result.operationalResult } : {}),
         selections: input.result.selections.map((item) => ({
           questionId: item.questionId,
           candidateId: item.candidateId,
           probability: item.probability ?? null,
+          ...(item.confidence !== undefined ? { confidence: item.confidence } : {}),
         })),
       },
     });

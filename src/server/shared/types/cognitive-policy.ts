@@ -106,7 +106,13 @@ const CognitiveKnowledgePolicySchema = z
   .strict();
 
 const CognitiveChildrenPolicySchema = z
-  .object({ namedPolicy: z.literal('own').default('own'), dynamicPolicy: z.literal('inherit_snapshot').default('inherit_snapshot') })
+  .object({
+    namedPolicy: z.literal('own').default('own'),
+    dynamicPolicy: z.literal('inherit_snapshot').default('inherit_snapshot'),
+    maxCalls: z.number().int().min(0).max(100).optional(),
+    maxConcurrent: z.number().int().min(1).max(16).optional(),
+    maxDepth: z.number().int().min(1).max(16).optional(),
+  })
   .strict();
 
 export const CognitivePolicySchema = z
@@ -114,6 +120,8 @@ export const CognitivePolicySchema = z
     version: z.literal(1),
     preset: z.enum(ExecutionStrategy).optional(),
     controller: z.enum(['generative', 'closed']),
+    /** Preserves observational legacy selectors without promoting them to execution authority. */
+    decisionParticipation: z.enum(['authority', 'shadow']).optional(),
     routes: z.partialRecord(z.enum(COGNITIVE_OPERATIONS), CognitiveRouteSchema).default({}),
     deniedEngines: z.array(CognitiveEngineRefSchema).superRefine(validateUniqueEngines).default([]),
     memory: CognitiveMemoryPolicySchema.prefault({}),
@@ -164,3 +172,8 @@ export const CognitivePolicySchema = z
 
 export type CognitivePolicy = z.infer<typeof CognitivePolicySchema>;
 export type CognitivePolicyInput = z.input<typeof CognitivePolicySchema>;
+
+/** Defaults retain the previous execution bound; callers may explicitly permit deliberate iteration. */
+export function resolveChildExecutionLimits(policy?: CognitivePolicy | null) {
+  return { maxCalls: policy?.children.maxCalls ?? 3, maxConcurrent: policy?.children.maxConcurrent ?? 3, maxDepth: policy?.children.maxDepth ?? 3 };
+}

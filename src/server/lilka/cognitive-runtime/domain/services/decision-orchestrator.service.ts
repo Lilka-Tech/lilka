@@ -28,7 +28,7 @@ import { DecisionCandidateBuilderService } from './decision-candidate-builder.se
 import { DEFAULT_DECISION_TIMEOUT_MS, withDecisionDeadline } from './decision-deadline';
 import { DecisionMaterializationService } from './decision-materialization.service';
 import { DecisionValidationService } from './decision-validation.service';
-import { shouldUseSystem1 } from './execution-strategy';
+import { decisionHasAuthority, hasDecisionCapabilities } from './execution-strategy';
 import { projectRuntimeDecisionState, RuntimeStateBuilderService, type RuntimeStateInput } from './runtime-state-builder.service';
 
 export type ShadowDecisionContext = {
@@ -103,11 +103,11 @@ export class DecisionOrchestratorService {
   private readonly defaultThreshold = 0.7;
 
   shouldParticipate(agent: AgentEntity): boolean {
-    return shouldUseSystem1(agent);
+    return hasDecisionCapabilities(agent);
   }
 
   shouldRunShadow(agent: AgentEntity): boolean {
-    return !agent.cognitivePolicy && agent.decisionMode === DecisionMode.SHADOW && this.shouldParticipate(agent);
+    return !decisionHasAuthority(agent) && this.shouldParticipate(agent);
   }
 
   isDomainEnabled(agent: AgentEntity, domain: DecisionDomain): boolean {
@@ -385,7 +385,8 @@ export class DecisionOrchestratorService {
       space: selected.space,
       state: selected.state,
     });
-    const materialized = this.tryMaterialize(input.domain, result, selected.state);
+    const shadowOnly = !decisionHasAuthority(input.agent);
+    const materialized = !shadowOnly && this.tryMaterialize(input.domain, result, selected.state);
     if (materialized)
       await this.telemetry.recordAuthorityMaterialized({
         traceId: input.traceId,
@@ -399,7 +400,7 @@ export class DecisionOrchestratorService {
       space: selected.space,
       materialized,
       fallbackSystem2: false,
-      shadowOnly: false,
+      shadowOnly,
     };
   }
 

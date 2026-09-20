@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type {
   DecisionDomain,
@@ -12,7 +11,7 @@ import type {
   SubagentCandidate,
   WorkflowTransitionCandidate,
 } from '../types/decision.types';
-import { permitsOpenExecution } from './execution-strategy';
+import { isDecisionOnly, permitsOpenExecution } from './execution-strategy';
 
 export type RuntimeStateInput = {
   agent: AgentEntity;
@@ -42,7 +41,7 @@ export class RuntimeStateBuilderService {
           ...input.constraints,
           allowSystem2: input.constraints?.allowSystem2 !== false && permitsOpenExecution(input.agent.cognitivePolicy),
         }
-      : input.agent.executionStrategy === ExecutionStrategy.SYSTEM_1_ONLY
+      : isDecisionOnly(input.agent)
         ? { ...input.constraints, allowSystem2: false }
         : input.constraints;
     const fingerprint = {

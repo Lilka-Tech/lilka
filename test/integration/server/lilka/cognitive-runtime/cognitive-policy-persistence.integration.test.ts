@@ -18,7 +18,7 @@ const policy = CognitivePolicySchema.parse({
   memory: { retrieval: false, scopes: [], writeMode: 'disabled' },
 });
 
-it('CRU-08 adds nullable policy without rewriting old settings and survives repeat migration', async () => {
+it('COMP-02 backfills composition without rewriting old settings and preserves edited policies on repeat migration', async () => {
   const source = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
   try {
     await source.query('CREATE TABLE agent_entity (id varchar PRIMARY KEY, executionStrategy varchar, decisionMode varchar)');
@@ -26,7 +26,7 @@ it('CRU-08 adds nullable policy without rewriting old settings and survives repe
     const migration = new CognitivePolicyMigrationSeed(source);
     await migration.onModuleInit();
     expect(await source.query('SELECT * FROM agent_entity')).toEqual([
-      { id: 'legacy', executionStrategy: 'system_1_first', decisionMode: 'authority', cognitivePolicy: null },
+      { id: 'legacy', executionStrategy: 'system_1_first', decisionMode: 'authority', cognitivePolicy: expect.any(String) },
     ]);
     await source.query('UPDATE agent_entity SET cognitivePolicy = ?', [JSON.stringify(policy)]);
     await migration.onModuleInit();
@@ -47,7 +47,7 @@ describe('CRU-08 real Agent persistence', () => {
     await app?.close();
   });
 
-  it('saves, reloads, partially updates and clears a policy while preserving legacy settings', async () => {
+  it('saves, reloads, partially updates and remigrates cleared policy while preserving legacy settings', async () => {
     const created = await app
       .get(CreateAgentUseCase)
       .execute(CreateAgentSchema.parse({ name: 'Cognitive persistence', executionStrategy: 'system_2_only', cognitivePolicy: policy }));
@@ -59,7 +59,8 @@ describe('CRU-08 real Agent persistence', () => {
     expect((await query.execute(created.id)).cognitivePolicy).toEqual(policy);
     await app.get(UpdateAgentUseCase).execute(created.id, UpdateAgentSchema.parse({ id: created.id, cognitivePolicy: null }));
     const legacy = await query.execute(created.id);
-    expect(legacy.cognitivePolicy).toBeNull();
+    expect(legacy.cognitivePolicy?.controller).toBe('generative');
+    expect(legacy.cognitivePolicy?.routes.loop?.engines).toEqual([]);
     expect(legacy.executionStrategy).toBe('system_2_only');
   });
 
@@ -73,4 +74,55 @@ describe('CRU-08 real Agent persistence', () => {
     ).toBe(false);
     expect('cognitivePolicy' in UpdateAgentSchema.parse({ id: '10000000-0000-4000-8000-000000000009', name: 'Unrelated edit' })).toBe(false);
   });
+});
+
+it('COMP-02 migration preserves provider references, observational authority and existing unrelated data', async () => {
+  const source = await new DataSource({ type: 'sqlite', database: ':memory:' }).initialize();
+  try {
+    await source.query(
+      'CREATE TABLE agent_entity (id varchar PRIMARY KEY, name varchar, systemPrompt text, executionStrategy varchar, decisionMode varchar, decisionModelId varchar, modelId varchar, cognitivePolicy text, executionSequence text, fallbackModelIds text, acpCommand varchar, acpArgs text, acpEnv text, acpProviderId varchar)',
+    );
+    await source.query(
+      'CREATE TABLE acp_provider_entity (id varchar PRIMARY KEY, name varchar, command varchar, args text, envData text, createdAt datetime, updatedAt datetime)',
+    );
+    const decisionId = '10000000-0000-4000-8000-000000000051';
+    const modelId = '10000000-0000-4000-8000-000000000052';
+    const agentId = '10000000-0000-4000-8000-000000000053';
+    await source.query('INSERT INTO agent_entity(id,name,systemPrompt,executionStrategy,decisionMode,decisionModelId,modelId) VALUES (?,?,?,?,?,?,?)', [
+      agentId,
+      'Keep name',
+      'Keep instructions',
+      'system_2_first',
+      'shadow',
+      decisionId,
+      modelId,
+    ]);
+    const acpAgentId = '10000000-0000-4000-8000-000000000054';
+    await source.query('INSERT INTO agent_entity(id,name,acpCommand,acpArgs,acpEnv) VALUES (?,?,?,?,?)', [
+      acpAgentId,
+      'Existing local ACP',
+      'local-agent',
+      JSON.stringify(['--acp']),
+      JSON.stringify({ TEST_CONFIG: 'preserved' }),
+    ]);
+    const migration = new CognitivePolicyMigrationSeed(source);
+    await migration.onModuleInit();
+    await migration.onModuleInit();
+    const [row] = await source.query('SELECT * FROM agent_entity WHERE id = ?', [agentId]);
+    expect(row.name).toBe('Keep name');
+    expect(row.systemPrompt).toBe('Keep instructions');
+    expect(row.modelId).toBe(modelId);
+    expect(JSON.parse(row.cognitivePolicy)).toMatchObject({
+      controller: 'generative',
+      decisionParticipation: 'shadow',
+      routes: { loop: { engines: [{ kind: 'model', id: modelId }] }, tool_selection: { engines: [{ kind: 'decision', id: decisionId }] } },
+    });
+    const [acp] = await source.query('SELECT * FROM acp_provider_entity');
+    expect(acp).toMatchObject({ id: acpAgentId, command: 'local-agent', args: '--acp', envData: JSON.stringify({ TEST_CONFIG: 'preserved' }) });
+    const [acpRow] = await source.query('SELECT cognitivePolicy, acpCommand FROM agent_entity WHERE id = ?', [acpAgentId]);
+    expect(JSON.parse(acpRow.cognitivePolicy).routes.loop.engines).toEqual([{ kind: 'acp', id: acpAgentId }]);
+    expect(acpRow.acpCommand).toBe('local-agent');
+  } finally {
+    await source.destroy();
+  }
 });

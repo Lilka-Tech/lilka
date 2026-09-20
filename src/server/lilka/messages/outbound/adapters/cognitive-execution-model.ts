@@ -14,12 +14,13 @@ import { ArgumentClassificationService } from '@/server/lilka/cognitive-runtime/
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import type { CognitiveOperation } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
+import type { OperationalResult } from '@/server/shared/types/operational-result';
 
 export type ExecutionDecision =
   | { kind: 'tool'; toolName: string; input: Record<string, unknown> }
   | { kind: 'system2'; operation?: CognitiveOperation; toolName?: string; closedArgs?: Record<string, unknown>; guidance?: string }
   | { kind: 'unsupported'; reason: string; toolName?: string }
-  | { kind: 'done' };
+  | { kind: 'done'; result?: OperationalResult };
 
 export interface ExecutionDecisionInput {
   params: LanguageModelV3CallOptions;
@@ -143,12 +144,17 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
     return { type: 'tool-call', toolCallId, toolName: tool.name, input: JSON.stringify(decision.input) };
   }
 
-  function synthetic(call?: LanguageModelV3ToolCall) {
+  function synthetic(call?: LanguageModelV3ToolCall, result?: OperationalResult) {
     return {
       stream: new ReadableStream<LanguageModelV3StreamPart>({
         start(controller) {
           controller.enqueue({ type: 'stream-start', warnings: [] });
           if (call) controller.enqueue(call);
+          if (result) {
+            controller.enqueue({ type: 'text-start', id: 'decision-result' });
+            controller.enqueue({ type: 'text-delta', id: 'decision-result', delta: JSON.stringify(result, null, 2) });
+            controller.enqueue({ type: 'text-end', id: 'decision-result' });
+          }
           controller.enqueue({ type: 'finish', finishReason: { unified: call ? 'tool-calls' : 'stop', raw: undefined }, usage: zeroUsage });
           controller.close();
         },
@@ -219,7 +225,13 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
       const decision = await decide(params, allowCompletion);
       const call = await selectedCall(params, decision);
       if (call) return synthetic(call);
-      if (decision.kind === 'done' && allowCompletion && params.toolChoice?.type !== 'tool' && params.toolChoice?.type !== 'required') return synthetic();
+      if (
+        decision.kind === 'done' &&
+        (allowCompletion || (options.strictDecisions && decision.result)) &&
+        params.toolChoice?.type !== 'tool' &&
+        params.toolChoice?.type !== 'required'
+      )
+        return synthetic(undefined, decision.result);
       assertGenerativeFallbackAllowed(decision);
 
       const generate = async (params: LanguageModelV3CallOptions, decision: ExecutionDecision, canContinue: boolean): Promise<LanguageModelV3StreamResult> => {
@@ -336,7 +348,7 @@ export async function createCognitiveExecutionModel(options: CognitiveExecutionM
     const closedModel: LanguageModelV3 = {
       specificationVersion: 'v3',
       provider: 'cognitive-runtime',
-      modelId: 'system_1_only',
+      modelId: 'decision-controller',
       supportedUrls: {},
       doGenerate: async () => {
         throw new System1OnlyUnsupportedError('generation_required');

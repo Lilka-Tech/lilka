@@ -119,7 +119,12 @@ function legacyGenerationEngines(agent: CognitivePolicyAgentConfig): EngineRef[]
 /** Legacy inspection does not persist a migration or change the existing execution path. */
 export function resolveCognitivePolicy(agent: CognitivePolicyAgentConfig): ResolvedCognitivePolicy {
   if (agent.cognitivePolicy != null) {
-    return { source: 'explicit', policy: CognitivePolicySchema.parse(agent.cognitivePolicy), decisionMode: DecisionMode.AUTHORITY, diagnostics: [] };
+    return {
+      source: 'explicit',
+      policy: CognitivePolicySchema.parse(agent.cognitivePolicy),
+      decisionMode: agent.cognitivePolicy.decisionParticipation === 'shadow' ? DecisionMode.SHADOW : DecisionMode.AUTHORITY,
+      diagnostics: [],
+    };
   }
   const strategy = resolveExecutionStrategy(agent);
   const decisionMode = agent.decisionMode ?? DecisionMode.NONE;

@@ -45,6 +45,7 @@ import {
   useExecutionDisclosure,
 } from './ExecutionPresentation';
 import { GenerationMetricsView } from './GenerationMetricsView';
+import { OperationalResultView, parseOperationalResult } from './OperationalResultView';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 
 export type { AgentMsgPart, AgentMsgToolCall } from './AgentMsg.helpers';
@@ -351,16 +352,27 @@ function OrderedParts({
   const disclosureKeys = useContext(ExecutionDisclosureKeysContext);
   const inheritedDisclosureKey = useContext(ExecutionDisclosureContext);
   const segments = segmentExecutionParts(parts);
+  const activitySegmentCount = segments.filter((segment) => segment.kind === 'activity').length;
+  let activitySegmentIndex = 0;
   const { phase, toolName } = deriveStreamingPhase(disclosureKeys ? [...disclosureKeys.keys()] : parts, tools ?? [], awaitingUserPrompt);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--lk-chat-activity-gap, 8px)', minWidth: 0 }}>
       {segments.map((segment) => {
         if (segment.kind === 'activity') {
+          const summaryIndex = activitySegmentIndex;
+          activitySegmentIndex += 1;
           const segmentDisclosureKey = activityDisclosureKey ? `${activityDisclosureKey}:${segment.startIndex}` : undefined;
           return (
             <ExecutionDisclosureContext.Provider key={`activity-${segment.startIndex}`} value={segmentDisclosureKey}>
               <ExecutionDisclosureDefaultContext.Provider value={isStreaming}>
-                <ExecutionActivityDropdown parts={segment.parts} compact={compact} markdownComponents={markdownComponents} isStreaming={isStreaming} />
+                <ExecutionActivityDropdown
+                  parts={segment.parts}
+                  compact={compact}
+                  markdownComponents={markdownComponents}
+                  isStreaming={isStreaming}
+                  summaryIndex={summaryIndex}
+                  useGeneratedSummary={activitySegmentCount === 1}
+                />
               </ExecutionDisclosureDefaultContext.Provider>
             </ExecutionDisclosureContext.Provider>
           );
@@ -464,11 +476,15 @@ function ExecutionActivityDropdown({
   compact,
   markdownComponents,
   isStreaming,
+  summaryIndex,
+  useGeneratedSummary,
 }: {
   parts: AgentMsgPart[];
   compact: boolean;
   markdownComponents: Components;
   isStreaming: boolean;
+  summaryIndex: number;
+  useGeneratedSummary: boolean;
 }) {
   const detailsId = useId();
   const [open, setOpen] = useExecutionDisclosure(isStreaming);
@@ -490,11 +506,17 @@ function ExecutionActivityDropdown({
     behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
   );
   const persistedSummary = useContext(ActivitySummaryContext);
+  // A generated summary describes the whole assistant message, not an individual
+  // activity segment. Reusing it for every segment creates identical dropdowns,
+  // so only use it when the message has a single activity block. For split
+  // activity, rotate through the configured phrases in chronological order.
+  const configuredSummary = summaryPresets[summaryIndex % Math.max(summaryPresets.length, 1)];
   // Cognitive audit events alone do not prove code exploration or tool effects.
+  // Keep the fallback label neutral instead of claiming work that never ran.
   const cognitiveOnly =
     parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation') && !parts.some((part) => part.type === 'tool-call');
-  const fallbackSummary = cognitiveOnly ? uiText('components.activity.c1076f') : summaryPresets[0];
-  const phrase = ((mode === 'agent' ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
+  const fallbackSummary = cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
+  const phrase = ((mode === 'agent' && useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>
       <button
@@ -536,10 +558,11 @@ function ExecutionActivityDropdown({
           id={detailsId}
           data-activity-dropdown-content=""
           style={{
-            marginTop: 6,
+            marginTop: 7,
+            paddingLeft: 2,
             display: 'flex',
             flexDirection: 'column',
-            gap: 'var(--lk-chat-activity-gap, 10px)',
+            gap: 'var(--lk-chat-activity-gap, 8px)',
             minWidth: 0,
           }}
           onPointerDown={(event) => event.stopPropagation()}
@@ -615,7 +638,7 @@ function PartView({
     }
     return <AcpUserPromptCard prompt={part.prompt} disabled onSubmit={() => undefined} />;
   }
-  if (part.type === 'reasoning') return <ReasoningPart text={part.text} segmentKey={segmentKey} isActive={part.isActive} embedded={embedded} />;
+  if (part.type === 'reasoning') return <ReasoningPart text={part.text} segmentKey={segmentKey} isActive={part.isActive} compact={compact} />;
   return (
     <ResponsePart
       text={part.text}
@@ -692,6 +715,8 @@ function splitAtLastNewline(text: string): [string, string] {
 }
 
 const MemoizedMarkdown = memo(function MemoizedMarkdown({ content, components }: { content: string; components: Components }) {
+  const structured = parseOperationalResult(content);
+  if (structured) return <OperationalResultView result={structured} />;
   return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
       {content}
@@ -720,8 +745,8 @@ function ResponsePart({
   const body = (
     <div
       style={{
-        fontSize: `calc(${compact ? 12 : 13.5}px * var(--lk-chat-font-scale, 1))`,
-        lineHeight: 1.7,
+        fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`,
+        lineHeight: 1.58,
         color: 'var(--lk-fg)',
         minWidth: 0,
         maxWidth: '100%',
@@ -774,15 +799,13 @@ function isShellToolCall(toolCall: AgentMsgToolCall): boolean {
 }
 
 function toolCallCaption(toolCall: AgentMsgToolCall, failure: ToolFailure | null): string {
-  const base = uiText('components.tool.call.caption.8e3f1a', { name: friendlyToolName(toolCall) });
+  const base = friendlyToolName(toolCall);
   return failure ? `${base}${uiText('components.tool.call.fail.suffix.9a2c4d')}` : base;
 }
 
 const toolCallHeaderLabelStyle: CSSProperties = {
-  fontStyle: 'italic',
   whiteSpace: 'nowrap',
   flexShrink: 0,
-  // Italic glyphs overhang the layout box on the right; keep the chevron clear.
   paddingRight: 2,
 };
 
@@ -939,9 +962,8 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 6,
+          gap: 4,
           maxWidth: '100%',
-          width: '100%',
           border: 0,
           background: 'transparent',
           padding: 0,
@@ -949,13 +971,14 @@ function ToolCallPart({ toolCall: rawToolCall, segmentKey }: { toolCall: AgentMs
           textAlign: 'left',
           cursor: 'pointer',
           fontFamily: 'var(--lk-ff)',
-          fontSize: 12,
-          color: 'var(--lk-fg-2)',
+          fontSize: 11.5,
+          lineHeight: 1.45,
+          color: failure ? 'var(--lk-err)' : 'var(--lk-fg-3)',
         }}
       >
         <CommentSelectableContent source={caption} segmentKey={`${segmentKey}:header`}>
           <span
-            style={{ ...toolCallHeaderLabelStyle, flex: 1, minWidth: 0, userSelect: 'text', cursor: 'text', color: 'inherit', fontSize: 'inherit' }}
+            style={{ ...toolCallHeaderLabelStyle, minWidth: 0, userSelect: 'text', cursor: 'text', color: 'inherit', fontSize: 'inherit' }}
             title={toolCall.name}
             onMouseUp={handleToolCallCaptionMouseUp}
           >
@@ -1026,20 +1049,20 @@ function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall;
   );
 }
 
-function ReasoningPart({ text, segmentKey, isActive }: { text: string; segmentKey: string; isActive?: boolean; embedded?: boolean }) {
+function ReasoningPart({ text, segmentKey, isActive, compact }: { text: string; segmentKey: string; isActive?: boolean; compact: boolean }) {
   const displayText = text || uiText('components.no.reasoning.details.632ad2');
   return (
-    <div style={{ minWidth: 0 }}>
+    <div data-reasoning-part="" style={{ minWidth: 0 }}>
       <CommentSelectableContent source={displayText} segmentKey={segmentKey}>
         <div
           style={{
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
             wordBreak: 'break-word',
-            fontSize: 12,
-            lineHeight: 1.55,
-            fontStyle: 'italic',
-            color: 'var(--lk-fg-3)',
+            fontSize: `calc(${compact ? 12 : 13}px * var(--lk-chat-font-scale, 1))`,
+            lineHeight: 1.58,
+            fontStyle: 'normal',
+            color: 'color-mix(in srgb, var(--lk-fg) 58%, transparent)',
             userSelect: 'text',
             cursor: 'text',
           }}

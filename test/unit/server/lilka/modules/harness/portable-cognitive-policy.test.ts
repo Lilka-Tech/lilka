@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
@@ -13,6 +13,7 @@ import { PortableConfigurationStore } from '@/server/lilka/harness/portable-reso
 import {
   COGNITIVE_REF_TYPES,
   PortableCognitivePolicySchema,
+  portableBackendId,
   resolvePortableCognitivePolicy,
   serializeCognitivePolicy,
 } from '@/server/shared/portable/cognitive-policy.schema';
@@ -180,4 +181,111 @@ test('CRU-08 explicit import cannot collapse distinct engine refs across differe
     (engine) => `model:${engine.id}`,
   );
   expect(() => resolvePortableCognitivePolicy(source, () => denied)).toThrow('cannot share a local identity');
+});
+
+test('portable cognitive engines use reference identities across routes and deny lists, never local backend IDs', () => {
+  const make = (localId: string) => {
+    const deniedLocal = localId === primary ? denied : '00000000-0000-4000-8000-000000000004';
+    return serializeCognitivePolicy(
+      CognitivePolicySchema.parse({
+        version: 1,
+        controller: 'generative',
+        routes: {
+          generation: { engines: [{ kind: 'model', id: localId }] },
+          coding: { engines: [{ kind: 'acp', id: localId }] },
+          tool_selection: { engines: [{ kind: 'decision', id: localId }] },
+        },
+        deniedEngines: [{ kind: 'model', id: deniedLocal }],
+      }),
+      (engine) => `${COGNITIVE_REF_TYPES[engine.kind]}:${engine.id === deniedLocal ? denied : primary}`,
+    );
+  };
+  expect(make(primary)).toEqual(make(fallback));
+  const local = resolvePortableCognitivePolicy(make(primary), (engine) => (engine.ref === `model:${denied}` ? denied : fallback));
+  expect(local.routes.generation?.engines[0].id).toBe(fallback);
+  expect(local.routes.coding?.engines[0].id).toBe(fallback);
+  expect(local.routes.tool_selection?.engines[0].id).toBe(fallback);
+  expect(local.deniedEngines[0].id).toBe(denied);
+});
+
+test('matching edits resolve a real file conflict when local policy and fallback-sequence IDs differ', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-policy-local-identities-'));
+  const privateRoot = await mkdtemp(join(tmpdir(), 'lilka-policy-private-'));
+  const previousDataRoot = process.env.LILKA_DATA_DIR;
+  process.env.LILKA_DATA_DIR = privateRoot;
+  try {
+    const f = fixture();
+    const make = (localId: string) => {
+      const snapshot = structuredClone(f.snapshot);
+      const agent = snapshot.harness.agents[0];
+      agent.cognitivePolicy = structuredClone(policy);
+      // Legacy snapshots already contain local IDs alongside correct portable refs.
+      agent.cognitivePolicy.routes.tool_selection!.engines[0].id = localId;
+      agent.executionSequence = [
+        { type: 'model', id: localId, ref: `model:${primary}` },
+        { type: 'acp', id: localId, ref: `acp-provider:${primary}` },
+      ];
+      agent.systemPrompt = 'original';
+      return snapshot;
+    };
+    const instances = { a: make(primary), b: make(denied) };
+    await new PortableManifestStore(f.filesystem).write(root, f.manifest);
+    const sync = (name: 'a' | 'b') =>
+      f.service.synchronize(
+        root,
+        `local-${name}`,
+        async () => structuredClone(instances[name]),
+        async (snapshot) => {
+          instances[name] = snapshot;
+        },
+      );
+    expect((await sync('a')).conflicts).toEqual([]);
+    expect((await sync('b')).conflicts).toEqual([]);
+    instances.a.harness.agents[0].systemPrompt = 'A edit';
+    instances.b.harness.agents[0].systemPrompt = 'B edit';
+    await sync('a');
+    expect((await sync('b')).conflicts).toHaveLength(1);
+    for (const instance of Object.values(instances)) instance.harness.agents[0].systemPrompt = 'Reviewed shared version';
+    expect((await sync('a')).conflicts).toEqual([]);
+    expect((await sync('b')).conflicts).toEqual([]);
+    expect((await sync('a')).conflicts).toEqual([]);
+    expect((await f.store.readAgent(root, 'router')).systemPrompt).toBe('Reviewed shared version');
+  } finally {
+    if (previousDataRoot === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = previousDataRoot;
+    await Promise.all([rm(root, { recursive: true, force: true }), rm(privateRoot, { recursive: true, force: true })]);
+  }
+});
+
+test('legacy documents with local backend IDs compare canonically without rewriting the shared file', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lilka-policy-legacy-identities-'));
+  try {
+    const f = fixture();
+    await f.projection.project(root, f.snapshot);
+    const canonical = (await f.imports.inspect(root))[0];
+    const document = await f.store.readAgent(root, 'router');
+    document.config.cognitivePolicy!.routes.tool_selection!.engines[0].id = denied;
+    await f.store.writeAgent(root, document);
+    const path = join(root, 'lilka-agents/router/agent.md');
+    const previousBytes = await readFile(path, 'utf8');
+    expect((await f.imports.inspect(root))[0].digest).toBe(canonical.digest);
+    expect(await readFile(path, 'utf8')).toBe(previousBytes);
+    const ref = 'model:semantic%2Fmodel';
+    expect(portableBackendId(ref)).toBe(portableBackendId(ref));
+    expect(portableBackendId(ref)).not.toBe(portableBackendId('model:other'));
+    expect(
+      PortableCognitivePolicySchema.safeParse(
+        serializeCognitivePolicy(
+          CognitivePolicySchema.parse({
+            version: 1,
+            controller: 'generative',
+            routes: { generation: { engines: [{ kind: 'model', id: primary }] } },
+          }),
+          () => ref,
+        ),
+      ).success,
+    ).toBe(true);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
