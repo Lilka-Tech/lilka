@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface SliderProps {
@@ -18,9 +19,11 @@ export interface SliderProps {
  *
  * Visual implementation with an invisible native `<input type="range">` overlay
  * for keyboard / mouse accessibility. If `onChange` is omitted the input is
- * still focusable but values are not propagated.
+ * still focusable but values are not propagated. The fill/thumb glide is
+ * disabled under `prefers-reduced-motion`.
  */
 export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, format, onChange }: SliderProps) {
+  const reduced = useReducedMotion();
   const generatedId = useId();
   const labelText = label.trim() || uiText('components.slider.9258fd');
   const helpId = help ? `${generatedId}-help` : undefined;
@@ -75,6 +78,7 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
               width: `${pct}%`,
               background: 'var(--lk-accent)',
               borderRadius: 999,
+              transition: reduced ? 'none' : 'width .12s var(--ease-out)',
             }}
           />
         </div>
@@ -92,6 +96,7 @@ export function Slider({ label, value, min = 0, max = 1, step = 0.05, help, form
             border: '1.5px solid var(--lk-accent)',
             boxShadow: 'var(--lk-sh-1)',
             pointerEvents: 'none',
+            transition: reduced ? 'none' : 'left .12s var(--ease-out)',
           }}
         />
         <input

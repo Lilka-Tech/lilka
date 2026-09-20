@@ -317,9 +317,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Estado controlado, onChange e aria preservados; reduced-motion desativa animação.
-- [ ] Gate: `bun test test/unit/client/lilka/components/molecules/toggle-slider.dom.test.tsx`
-- [ ] Test count: ≥3 (toggle muda, slider muda, reduced-motion).
+- [x] Estado controlado, onChange e aria preservados; reduced-motion desativa animação.
+- [x] Gate: `bun test test/unit/client/lilka/components/molecules/toggle-slider.dom.test.tsx`
+- [x] Test count: ≥3 (toggle muda, slider muda, reduced-motion).
 
 **Tests**: unit (DOM)
 **Gate**: quick
