@@ -77,6 +77,74 @@ export const NVIDIA_NIM_CONFIG = {
   baseUrl: 'https://integrate.api.nvidia.com/v1',
 } as const;
 
+export const CEREBRAS_CONFIG = {
+  name: ProviderName.CEREBRAS,
+  baseUrl: 'https://api.cerebras.ai/v1',
+} as const;
+
+export const SAMBANOVA_CONFIG = {
+  name: ProviderName.SAMBANOVA,
+  baseUrl: 'https://api.sambanova.ai/v1',
+} as const;
+
+export const DEEPINFRA_CONFIG = {
+  name: ProviderName.DEEPINFRA,
+  baseUrl: 'https://api.deepinfra.com/v1/openai',
+} as const;
+
+export const NEBIUS_CONFIG = {
+  name: ProviderName.NEBIUS,
+  baseUrl: 'https://api.studio.nebius.com/v1',
+} as const;
+
+export const BASETEN_CONFIG = {
+  name: ProviderName.BASETEN,
+  baseUrl: 'https://inference.baseten.co/v1',
+} as const;
+
+export const NOVITA_CONFIG = {
+  name: ProviderName.NOVITA,
+  baseUrl: 'https://api.novita.ai/openai',
+} as const;
+
+export const PARASAIL_CONFIG = {
+  name: ProviderName.PARASAIL,
+  baseUrl: 'https://api.parasail.io/v1',
+} as const;
+
+export const SCALEWAY_CONFIG = {
+  name: ProviderName.SCALEWAY,
+  baseUrl: 'https://api.scaleway.ai/v1',
+} as const;
+
+export const CRUSOE_CONFIG = {
+  name: ProviderName.CRUSOE,
+  baseUrl: 'https://api.crusoe.ai/v1',
+} as const;
+
+export const COREWEAVE_CONFIG = {
+  name: ProviderName.COREWEAVE,
+  baseUrl: 'https://api.coreweave.com/v1',
+} as const;
+
+// Azure OpenAI, Amazon Bedrock, and Google Vertex expose deployment-, region-,
+// or project-specific endpoints instead of a single shared host, so the seed
+// carries a template base URL that each user finalizes in the Providers tab.
+export const AZURE_CONFIG = {
+  name: ProviderName.AZURE,
+  baseUrl: 'https://YOUR_RESOURCE.openai.azure.com/openai/v1',
+} as const;
+
+export const BEDROCK_CONFIG = {
+  name: ProviderName.BEDROCK,
+  baseUrl: 'https://bedrock-runtime.us-east-1.amazonaws.com',
+} as const;
+
+export const GOOGLE_VERTEX_CONFIG = {
+  name: ProviderName.GOOGLE_VERTEX,
+  baseUrl: 'https://us-central1-aiplatform.googleapis.com/v1',
+} as const;
+
 export const APPLE_INTELLIGENCE_CONFIG = {
   name: ProviderName.APPLE_INTELLIGENCE,
   baseUrl: 'http://localhost:8080/v1',
@@ -102,5 +170,18 @@ export const ALL_PROVIDER_CONFIGS = [
   LMSTUDIO_CONFIG,
   OLLAMA_CONFIG,
   NVIDIA_NIM_CONFIG,
+  CEREBRAS_CONFIG,
+  SAMBANOVA_CONFIG,
+  DEEPINFRA_CONFIG,
+  NEBIUS_CONFIG,
+  BASETEN_CONFIG,
+  NOVITA_CONFIG,
+  PARASAIL_CONFIG,
+  SCALEWAY_CONFIG,
+  CRUSOE_CONFIG,
+  COREWEAVE_CONFIG,
+  AZURE_CONFIG,
+  BEDROCK_CONFIG,
+  GOOGLE_VERTEX_CONFIG,
   TYPESAFE_CONFIG,
 ] satisfies ProviderSeedConfig[];

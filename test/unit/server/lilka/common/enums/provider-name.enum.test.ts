@@ -25,11 +25,22 @@ describe('ProviderName', () => {
     expect(String(ProviderName.CEREBRAS)).toBe('cerebras');
     expect(String(ProviderName.SAMBANOVA)).toBe('sambanova');
     expect(String(ProviderName.NVIDIA_NIM)).toBe('nvidia-nim');
+    expect(String(ProviderName.AZURE)).toBe('azure');
+    expect(String(ProviderName.NEBIUS)).toBe('nebius');
+    expect(String(ProviderName.CRUSOE)).toBe('crusoe');
+    expect(String(ProviderName.BASETEN)).toBe('baseten');
+    expect(String(ProviderName.DEEPINFRA)).toBe('deepinfra');
+    expect(String(ProviderName.GOOGLE_VERTEX)).toBe('google-vertex');
+    expect(String(ProviderName.PARASAIL)).toBe('parasail');
+    expect(String(ProviderName.SCALEWAY)).toBe('scaleway');
+    expect(String(ProviderName.NOVITA)).toBe('novita');
+    expect(String(ProviderName.BEDROCK)).toBe('bedrock');
+    expect(String(ProviderName.COREWEAVE)).toBe('coreweave');
     expect(String(ProviderName.APPLE_INTELLIGENCE)).toBe('apple-intelligence');
   });
 
-  it('enum has exactly 23 members', () => {
+  it('enum has exactly 35 members', () => {
     const values = Object.values(ProviderName);
-    expect(values.length).toBe(23);
+    expect(values.length).toBe(35);
   });
 });

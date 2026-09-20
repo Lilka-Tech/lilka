@@ -7,6 +7,7 @@ import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
+import { providerDisplayName as sharedProviderDisplayName } from '@/client/lilka/features/console/modelPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
@@ -35,7 +36,7 @@ const SYSTEM_PROVIDER_NAMES = new Set<string>(Object.values(ProviderName));
 
 function providerDisplayName(name: string): string {
   if (name === ProviderName.TYPESAFE) return 'TypeSafe (Jev System One)';
-  return name;
+  return sharedProviderDisplayName(name);
 }
 
 const emptyDraft = (): ProviderDraft => ({

@@ -19,11 +19,29 @@ export type ModelMetadataStatus = 'enriched' | 'partial' | 'pending';
  * surfaced explicitly so their origin is clear in model lists. Centralized here so every
  * console surface (Models tab, agent editor, providers) renders the same names.
  */
+const PROVIDER_LABELS: Record<string, string> = {
+  cerebras: 'Cerebras',
+  sambanova: 'SambaNova',
+  groq: 'Groq',
+  azure: 'Azure',
+  nebius: 'Nebius',
+  crusoe: 'Crusoe',
+  baseten: 'Baseten',
+  deepinfra: 'DeepInfra',
+  'google-vertex': 'Google Vertex',
+  parasail: 'Parasail',
+  scaleway: 'Scaleway',
+  together: 'Together AI',
+  novita: 'Novita',
+  bedrock: 'Amazon Bedrock',
+  coreweave: 'CoreWeave',
+};
+
 export function providerDisplayName(providerName?: string | null): string {
   if (!providerName) return uiText('console.no.provider.906591');
   if (providerName === 'openai-account') return uiText('components.openai.chatgpt.subscription.2790d5');
   if (providerName === 'github-copilot-account') return uiText('components.github.copilot.subscription.f3b1a2');
-  return providerName;
+  return PROVIDER_LABELS[providerName] ?? providerName;
 }
 
 /** True when the model is provided by an OAuth subscription account (Copilot / OpenAI ChatGPT). */
