@@ -9,6 +9,16 @@ const docs = 'https://github.com/Lilka-Tech/lilka#readme';
 const copy = landingCopy;
 
 /**
+ * Text with an entrance animation. The full string stays in a single element so screen readers
+ * read it normally; only a decorative CSS class drives the reveal. When motion is reduced the
+ * class is dropped and the text renders plain and legible.
+ */
+function AnimatedText({ as: Tag = 'span', reduced, className, children }: { as?: 'h1' | 'h2' | 'span'; reduced: boolean; className?: string; children: ReactNode }) {
+  const classes = ['anim-text', reduced ? '' : 'is-animated', className].filter(Boolean).join(' ');
+  return <Tag className={classes}>{children}</Tag>;
+}
+
+/**
  * Decorative animated backdrop for the landing. Pure CSS gradients drift behind the content
  * (no 3D/canvas dependency, safe for every browser). Marked aria-hidden so it never enters the
  * accessibility tree. When motion is reduced the drift is dropped and a single static wash remains.
@@ -87,14 +97,19 @@ function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt:
 }
 
 /** A chapter of the argument: a running label in the margin, the statement and its evidence beside it. */
-function Chapter({ id, label, children, evidence }: { id: string; label: string; children: ReactNode; evidence?: ReactNode }) {
+function Chapter({ id, label, title, reduced, children, evidence }: { id: string; label: string; title: string; reduced: boolean; children: ReactNode; evidence?: ReactNode }) {
   return (
     <section id={id} className="chapter">
       <div className="measure chapter-grid">
         <a className="chapter-label" href={`#${id}`}>
           {label}
         </a>
-        <div className="chapter-body">{children}</div>
+        <div className="chapter-body">
+          <AnimatedText as="h2" reduced={reduced}>
+            {title}
+          </AnimatedText>
+          {children}
+        </div>
       </div>
       {evidence && <div className="measure chapter-evidence">{evidence}</div>}
     </section>
@@ -196,7 +211,9 @@ export function LandingPage() {
       <main>
         <section id="top" className="measure hero">
           <div className="hero-statement">
-            <h1>{copy.hero.title}</h1>
+            <AnimatedText as="h1" reduced={reduced}>
+              {copy.hero.title}
+            </AnimatedText>
             <p className="hero-lede">{copy.hero.subtitle}</p>
             <div className="hero-actions">
               {cta}
@@ -210,9 +227,10 @@ export function LandingPage() {
         <Chapter
           id={copy.transparency.id}
           label={copy.transparency.label}
+          title={copy.transparency.title}
+          reduced={reduced}
           evidence={<Tour scene="transparency" caption={copy.transparency.tour.caption} alt={copy.transparency.tour.alt} />}
         >
-          <h2>{copy.transparency.title}</h2>
           {copy.transparency.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
@@ -222,8 +240,7 @@ export function LandingPage() {
           <p>{copy.transparency.plugins.body}</p>
         </Chapter>
 
-        <Chapter id={copy.sharing.id} label={copy.sharing.label} evidence={<SharingDiagram />}>
-          <h2>{copy.sharing.title}</h2>
+        <Chapter id={copy.sharing.id} label={copy.sharing.label} title={copy.sharing.title} reduced={reduced} evidence={<SharingDiagram />}>
           {copy.sharing.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
@@ -232,9 +249,10 @@ export function LandingPage() {
         <Chapter
           id={copy.context.id}
           label={copy.context.label}
+          title={copy.context.title}
+          reduced={reduced}
           evidence={<Tour scene="context" caption={copy.context.tour.caption} alt={copy.context.tour.alt} />}
         >
-          <h2>{copy.context.title}</h2>
           {copy.context.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
@@ -243,9 +261,10 @@ export function LandingPage() {
         <Chapter
           id={copy.agencies.id}
           label={copy.agencies.label}
+          title={copy.agencies.title}
+          reduced={reduced}
           evidence={<Tour scene="agencies" caption={copy.agencies.tour.caption} alt={copy.agencies.tour.alt} />}
         >
-          <h2>{copy.agencies.title}</h2>
           <p className="punchline">
             {copy.agencies.punchline} {copy.agencies.punchlineEmphasis}
           </p>
@@ -260,14 +279,14 @@ export function LandingPage() {
         <Chapter
           id={copy.permissions.id}
           label={copy.permissions.label}
+          title={copy.permissions.title}
+          reduced={reduced}
           evidence={<Tour scene="permissions" caption={copy.permissions.tour.caption} alt={copy.permissions.tour.alt} />}
         >
-          <h2>{copy.permissions.title}</h2>
           <p>{copy.permissions.body}</p>
         </Chapter>
 
-        <Chapter id={copy.cloud.id} label={copy.cloud.label} evidence={<CloudDiagram />}>
-          <h2>{copy.cloud.title}</h2>
+        <Chapter id={copy.cloud.id} label={copy.cloud.label} title={copy.cloud.title} reduced={reduced} evidence={<CloudDiagram />}>
           {copy.cloud.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}

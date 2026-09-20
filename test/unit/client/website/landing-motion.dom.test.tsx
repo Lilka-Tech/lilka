@@ -37,6 +37,11 @@ function stubMatchMedia(matches: boolean) {
 afterEach(() => {
   const w = globalThis.window as unknown as { happyDOM?: { abort: () => void } };
   w.happyDOM?.abort();
+  // Remove the DOM globals this file installed so SSR-only sibling tests do not
+  // observe a leaked `window`/`matchMedia` (which would flip reduced-motion state).
+  for (const key of ['window', 'document', 'navigator', 'HTMLElement', 'IntersectionObserver'] as const) {
+    delete (globalThis as Record<string, unknown>)[key];
+  }
 });
 
 async function renderLanding() {

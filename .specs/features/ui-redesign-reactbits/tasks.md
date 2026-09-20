@@ -511,9 +511,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Texto animado off; texto plano legível on; conteúdo/semântica preservados.
-- [ ] Gate: `bun test test/unit/client/website/landing-text-anim.dom.test.tsx`
-- [ ] Test count: ≥2.
+- [x] Texto animado off; texto plano legível on; conteúdo/semântica preservados.
+- [x] Gate: `bun test test/unit/client/website/landing-text-anim.dom.test.tsx`
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: quick
