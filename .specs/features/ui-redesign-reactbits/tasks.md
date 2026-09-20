@@ -359,9 +359,9 @@ T19 → T20 → T21 → T22
 **Tools**: MCP: NONE · Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Fases/estados preservados; reduced-motion mostra estado estático legível.
-- [ ] Gate: `bun test test/unit/client/lilka/components/molecules/streaming-indicator.dom.test.tsx` + build
-- [ ] Test count: ≥2.
+- [x] Fases/estados preservados; reduced-motion mostra estado estático legível.
+- [x] Gate: `bun test test/unit/client/lilka/components/molecules/streaming-indicator.dom.test.tsx` + build
+- [x] Test count: ≥2.
 
 **Tests**: unit (DOM)
 **Gate**: build

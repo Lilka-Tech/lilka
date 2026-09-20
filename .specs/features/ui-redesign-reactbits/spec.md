@@ -123,11 +123,11 @@ A UI da Lilka (desktop `lilka`, `web-harness`, `website`) é funcional mas visua
 | RBUI-04 | P1: Fundação | T2, T3 | Done |
 | RBUI-05 | P1: Fundação | T7 | Done |
 | RBUI-06 | P1: Fundação | T7 | Done |
-| RBUI-07 | P2: Substituição lilka/web-harness | Design | Pending |
-| RBUI-08 | P2: Substituição lilka/web-harness | Design | Pending |
-| RBUI-09 | P2: Substituição lilka/web-harness | Design | Pending |
-| RBUI-10 | P2: Substituição lilka/web-harness | Design | Pending |
-| RBUI-11 | P2: Substituição lilka/web-harness | Design | Pending |
+| RBUI-07 | P2: Substituição lilka/web-harness | T8-T13 | Done |
+| RBUI-08 | P2: Substituição lilka/web-harness | T8-T13 | Done |
+| RBUI-09 | P2: Substituição lilka/web-harness | T8-T13 | Done |
+| RBUI-10 | P2: Substituição lilka/web-harness | T8-T13 | Done |
+| RBUI-11 | P2: Substituição lilka/web-harness | T13 | Done |
 | RBUI-12 | P2: Substituição lilka/web-harness | Design | Pending |
 | RBUI-13 | P3: Website | Design | Pending |
 | RBUI-14 | P3: Website | Design | Pending |
