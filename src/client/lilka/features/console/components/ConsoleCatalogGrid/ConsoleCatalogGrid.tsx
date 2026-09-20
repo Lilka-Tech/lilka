@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Stagger } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import {
@@ -224,9 +225,11 @@ export function ConsoleCatalogGrid({
               ) : null}
               {collapsed ? null : (
                 <div id={panelId} style={consoleCatalogGridStyle}>
-                  {section.items.map((item) => (
-                    <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
-                  ))}
+                  <Stagger>
+                    {section.items.map((item) => (
+                      <CatalogCard key={item.id} item={item} interactive={interactive} selected={selectedId === item.id} onItemClick={onItemClick} />
+                    ))}
+                  </Stagger>
                 </div>
               )}
             </section>

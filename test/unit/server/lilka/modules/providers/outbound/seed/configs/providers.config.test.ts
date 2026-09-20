@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  ALL_PROVIDER_CONFIGS,
-  ANTHROPIC_CONFIG,
-  OLLAMA_CONFIG,
-  OPENAI_CONFIG,
-  TYPESAFE_CONFIG,
-} from '@/server/lilka/providers/outbound/seed/providers.config';
+import { ALL_PROVIDER_CONFIGS, ANTHROPIC_CONFIG, OLLAMA_CONFIG, OPENAI_CONFIG, TYPESAFE_CONFIG } from '@/server/lilka/providers/outbound/seed/providers.config';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
 describe('Provider configs', () => {

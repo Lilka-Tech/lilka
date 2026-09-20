@@ -1,5 +1,7 @@
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
+import { cn } from '@/client/lilka/lib/utils';
 
 export type ConvItemKind = 'agent' | 'agency';
 
@@ -41,6 +43,7 @@ export function ConvItem({
   rail = false,
   onClick,
 }: ConvItemProps) {
+  const reduced = useReducedMotion();
   const safeTitle = title.trim() || uiText('components.untitled.conversation.2c1f01');
   const inWorktree = Boolean(worktreeBranch);
   const worktreeLabel = inWorktree ? `worktree: ${worktreeBranch}` : '';
@@ -53,7 +56,8 @@ export function ConvItem({
       <button
         type="button"
         data-conv-id={id}
-        className="lk-conv-item lk-conv-item--rail"
+        className={cn('lk-conv-item lk-conv-item--rail', !reduced && 'lk-row-motion')}
+        data-motion={reduced ? 'reduce' : 'full'}
         onClick={onClick}
         aria-current={active ? 'true' : undefined}
         aria-label={ariaLabel}
@@ -86,6 +90,8 @@ export function ConvItem({
       aria-current={active ? 'true' : undefined}
       aria-label={ariaLabel}
       title={inWorktree ? `${safeTitle} · ${worktreeLabel}` : safeTitle}
+      data-motion={reduced ? 'reduce' : 'full'}
+      className={cn(!reduced && 'lk-row-motion')}
       style={{
         display: 'flex',
         alignItems: 'center',

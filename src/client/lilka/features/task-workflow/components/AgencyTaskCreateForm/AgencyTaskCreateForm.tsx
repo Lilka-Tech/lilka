@@ -689,9 +689,9 @@ function AgencyTaskCreateFormContent({
           </button>
           {isolatedWorkspace ? (
             <>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setWorkspaceAdvancedOpen((value) => !value)}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setWorkspaceAdvancedOpen((value) => !value)}>
                 {workspaceAdvancedOpen ? uiText('task-workflow.hide.bases.e18a86') : uiText('task-workflow.advanced.edit.bases.53a3c8')}
-              </button>
+              </Button>
               {workspaceAdvancedOpen
                 ? worktrees.repositories.map((repository) => (
                     <label

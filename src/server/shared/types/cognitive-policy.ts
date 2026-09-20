@@ -115,6 +115,13 @@ const CognitiveChildrenPolicySchema = z
   })
   .strict();
 
+const CognitiveToolFilterSchema = z
+  .object({
+    denied: z.array(z.string().min(1).max(200)).default([]),
+    allowed: z.array(z.string().min(1).max(200)).default([]),
+  })
+  .strict();
+
 export const CognitivePolicySchema = z
   .object({
     version: z.literal(1),
@@ -124,6 +131,7 @@ export const CognitivePolicySchema = z
     decisionParticipation: z.enum(['authority', 'shadow']).optional(),
     routes: z.partialRecord(z.enum(COGNITIVE_OPERATIONS), CognitiveRouteSchema).default({}),
     deniedEngines: z.array(CognitiveEngineRefSchema).superRefine(validateUniqueEngines).default([]),
+    toolFilter: CognitiveToolFilterSchema.default({ denied: [], allowed: [] }),
     memory: CognitiveMemoryPolicySchema.prefault({}),
     knowledge: CognitiveKnowledgePolicySchema.prefault({}),
     children: CognitiveChildrenPolicySchema.prefault({}),

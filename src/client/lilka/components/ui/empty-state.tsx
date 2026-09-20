@@ -13,7 +13,7 @@ export interface EmptyStateAction {
 export interface EmptyStateProps {
   icon: LucideIcon | IconName;
   title: string;
-  description: string;
+  description?: string;
   tone?: 'neutral' | 'info' | 'warning' | 'error';
   density?: 'panel' | 'inline' | 'fill';
   role?: 'status' | 'note' | 'alert';
@@ -125,7 +125,7 @@ export function EmptyState({ icon, title, description, tone = 'neutral', density
         {renderIcon(icon)}
       </div>
       <h3 style={titleStyle}>{title}</h3>
-      <p style={descStyle}>{description}</p>
+      {description ? <p style={descStyle}>{description}</p> : null}
       {actions && actions.length > 0 && (
         <div style={actionsRowStyle}>
           {actions.map((action) => (

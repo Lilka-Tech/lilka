@@ -1,6 +1,8 @@
 import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { Reveal } from '@/client/lilka/components/motion';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import type { ReviewLineCommentPayload } from '@/client/lilka/features/chat/components/ChatComposer/ChatComposer';
 import { dispatchReviewComment, getActiveParentConversationId } from '@/client/lilka/features/chat/sideChatTargets';
@@ -281,7 +283,7 @@ function DiffLineRow({
 
   const renderPinnedSegments = () => {
     if (isSelected || pinnedOnLine.length === 0) return line.content;
-    const pinned = pinnedOnLine[0]!.pinned;
+    const pinned = pinnedOnLine[0]?.pinned;
     const { start: pinStart, end: pinEnd } = pinned.selection;
     const segmentStart = lineIndex === pinStart.line ? pinStart.offset : 0;
     const segmentEnd = lineIndex === pinEnd.line ? pinEnd.offset : line.content.length;
@@ -890,9 +892,11 @@ function FileChangeCard({
           </span>
         </button>
         {onOpenFile ? (
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm lk-icon"
+            variant="ghost"
+            size="sm"
+            iconOnly
             aria-label={
               entry.status === 'deleted'
                 ? uiText('chat.deleted.file.fbea66', { value0: displayPath })
@@ -905,7 +909,7 @@ function FileChangeCard({
             style={{ width: 30, height: 30, marginRight: 8, flexShrink: 0, color: 'var(--lk-fg)', opacity: 1 }}
           >
             <Icon name="InspectFile" size="sm" style={{ color: 'var(--lk-fg)' }} />
-          </button>
+          </Button>
         ) : null}
       </div>
 
@@ -924,14 +928,15 @@ function FileChangeCard({
       )}
       {!collapsed && visibleLineCount < totalLineCount ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 10px 12px' }}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm"
+            variant="ghost"
+            size="sm"
             onClick={() => setVisibleLineLimit((current) => Math.min(totalLineCount, current + DIFF_LINE_PAGE_SIZE))}
             aria-label={uiText('chat.load.more.lines.from.f89ef9', { value0: entry.path })}
           >
             {uiText('components.show.more.d30954')} {Math.min(DIFF_LINE_PAGE_SIZE, totalLineCount - visibleLineCount)} {uiText('components.rows.2e043f')}
-          </button>
+          </Button>
         </div>
       ) : null}
     </div>
@@ -1040,7 +1045,7 @@ export function ChangesPanel({
 
       {changes.length === 0 ? (
         <div style={emptyWrapStyle}>
-          <div style={cleanStateStyle} role="status">
+          <Reveal as="div" style={cleanStateStyle} role="status">
             <div style={cleanStateIconStyle} aria-hidden="true">
               <Icon name="Git" size="sm" />
             </div>
@@ -1058,7 +1063,7 @@ export function ChangesPanel({
                   ? uiText('chat.could.not.confirm.the.latest.repository.state.yet.1093d1')
                   : emptyDescription}
             </p>
-          </div>
+          </Reveal>
         </div>
       ) : (
         <section ref={containerRef} style={scrollerStyle} aria-label={uiText('chat.changes.list.8e6ed9')}>

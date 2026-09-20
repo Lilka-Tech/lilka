@@ -30,6 +30,7 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ActivityMessageService } from '@/server/lilka/system-behaviors/application/services/activity-message.service';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
+import { PreContextInjectionService } from '@/server/lilka/system-behaviors/application/services/pre-context-injection.service';
 import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
@@ -39,6 +40,7 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { bindCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { bindCognitiveOperationEvents } from '@/server/shared/modules/ai/cognitive-operation-events';
@@ -112,6 +114,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() private readonly sessionContextService?: SessionContextService,
+    @Optional() private readonly preContextInjection?: PreContextInjectionService,
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
@@ -120,6 +123,11 @@ export class GenerateConversationStreamUseCase {
   ) {}
 
   private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
+
+  private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
+    const merged = mergeHookContexts([base ?? '', turnHook ?? ''].filter(Boolean));
+    return merged || undefined;
+  }
 
   private async shouldInjectMemoryContext(projectId?: string | null): Promise<boolean> {
     if (!projectId || !this.projects) return true;
@@ -294,6 +302,7 @@ export class GenerateConversationStreamUseCase {
     const history = activeContextHistory;
     let executionContextHistory = activeContextHistory;
     let conversationContext: string | undefined;
+    let turnHookContext: string | null = null;
     let sessionContext: string | null = null;
     let guideContext: ResolvedGuideContext | undefined;
     if (projectId && conversation.kind !== ConversationKind.AGENCY) {
@@ -328,6 +337,7 @@ export class GenerateConversationStreamUseCase {
         projectId,
         conversationId,
         sessionId: conversationId,
+        agentId: input.agentId,
         userPrompt: input.userPrompt,
         cwd: workspacePath ?? undefined,
       });
@@ -402,6 +412,32 @@ export class GenerateConversationStreamUseCase {
       journalState.buffer = new JournalPartBuffer(this.executionJournal, conversationTrace.id, call.id);
       return journalState.call;
     };
+    if (projectId && conversation.kind !== ConversationKind.AGENCY) {
+      turnHookContext =
+        (await this.preContextInjection?.collectUserPromptContext({
+          hookEvent: 'UserPromptSubmit',
+          projectId,
+          agentId: input.agentId,
+          conversationId,
+          messageId: userMessage.id,
+          sessionId: conversationId,
+          userPrompt: input.userPrompt,
+          cwd: workspacePath ?? undefined,
+        })) ?? null;
+      if (turnHookContext) {
+        conversationContext = mergeHookContexts([conversationContext ?? '', turnHookContext].filter(Boolean));
+      }
+      if (turnHookContext && conversationTrace) {
+        await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+          type: 'context.pre_turn_hook',
+          source: 'conversation',
+          messageId: userMessage.id,
+          idempotencyKey: `message:${userMessage.id}:pre-turn-hook`,
+          occurredAt: new Date(),
+          payload: { conversationId, injectedBytes: turnHookContext.length },
+        });
+      }
+    }
     if (conversationTrace) {
       await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
         type: 'message.accepted',
@@ -531,7 +567,7 @@ export class GenerateConversationStreamUseCase {
               });
               executionContextHistory = backendContext.history;
               const conversationContextWithHandoff = this.fallbackContinuation.appendToConversationContext(
-                backendContext.conversationContext,
+                this.withTurnHookConversationContext(backendContext.conversationContext, turnHookContext),
                 continuationHandoff,
               );
               if (backendContext.checkpointCreated && backendContext.checkpoint) {
@@ -596,7 +632,7 @@ export class GenerateConversationStreamUseCase {
               });
               executionContextHistory = backendContext.history;
               const conversationContextWithHandoff = this.fallbackContinuation.appendToConversationContext(
-                backendContext.conversationContext,
+                this.withTurnHookConversationContext(backendContext.conversationContext, turnHookContext),
                 continuationHandoff,
               );
               if (backendContext.checkpointCreated && backendContext.checkpoint) {
@@ -1113,6 +1149,7 @@ export class GenerateConversationStreamUseCase {
   private fireLifecycleHook(input: {
     hookEvent: LifecycleHookEvent;
     projectId: string;
+    agentId?: string;
     conversationId?: string;
     sessionId?: string;
     userPrompt?: string;

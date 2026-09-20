@@ -441,6 +441,53 @@ body {
 .lk-chip-motion:hover {
   transform: translateY(-0.5px);
 }
+
+.lk-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel);
+  color: var(--lk-fg-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--lk-ff);
+}
+.lk-toggle-chip[data-active='true'] {
+  border-color: var(--lk-accent);
+  background: var(--lk-accent-soft);
+  color: var(--lk-fg);
+}
+
+.lk-row-motion {
+  transition: transform var(--lk-dur, 0.12s) var(--ease-out), background 0.12s, border-color 0.12s;
+}
+.lk-row-motion:hover {
+  transform: translateY(-0.5px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lk-row-motion:hover {
+    transform: none;
+  }
+  .lk-row-motion {
+    transition: background 0.12s, border-color 0.12s;
+  }
+}
+
+.lilka-tab-item.lk-tab-motion:not(.active):hover {
+  transform: translateY(-0.5px);
+}
+.lilka-tab-item.lk-tab-motion {
+  transition: color 80ms ease-out, border-color 80ms ease-out, transform var(--lk-dur, 0.12s) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .lilka-tab-item.lk-tab-motion:not(.active):hover {
+    transform: none;
+  }
+}
 .lk-kbd-motion {
   transition: transform var(--lk-dur, 0.12s) var(--ease-out);
 }

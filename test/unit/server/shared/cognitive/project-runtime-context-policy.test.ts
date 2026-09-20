@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { applyProjectRuntimeContextPolicy } from '@/server/shared/cognitive/project-runtime-context-policy';
+
 const modelId = '11111111-1111-4111-8111-111111111111';
 
 test('project memory behavior overrides agent memory settings and installs selection route', () => {
@@ -49,13 +50,46 @@ test('enabled reasoning tool installs a dedicated route stripped from legacy pre
   expect(policy.routes.tool_selection).toBeUndefined();
 });
 
-test('engine denylist behavior sets deniedEngines from prompts', () => {
-  const denied = 'decision:22222222-2222-4222-8222-222222222222';
+test('tool-routing installs tool_filter from prompts', () => {
   const policy = applyProjectRuntimeContextPolicy(
     { cognitivePolicy: null },
-    {},
-    { enabled: true, prompts: { deniedRefs: denied } },
+    {
+      'tool-routing': {
+        enabled: true,
+        prompts: {
+          executorKind: 'decision',
+          decisionModelId: '22222222-2222-4222-8222-222222222222',
+          deniedToolNames: 'run_shell',
+          allowedToolNames: 'read_file',
+        },
+      },
+    },
+    undefined,
+    { jevDecisionModelId: '22222222-2222-4222-8222-222222222222' },
   );
+  expect(policy.toolFilter).toEqual({ denied: ['run_shell'], allowed: ['read_file'] });
+  expect(policy.routes.tool_selection?.engines[0]).toEqual({ kind: 'decision', id: '22222222-2222-4222-8222-222222222222' });
+});
+
+test('tool-routing resolves @jev alias when composing policy', () => {
+  const jevId = '22222222-2222-4222-8222-222222222222';
+  const policy = applyProjectRuntimeContextPolicy(
+    { cognitivePolicy: null },
+    {
+      'tool-routing': {
+        enabled: true,
+        prompts: { executorKind: 'decision', decisionModelId: '@jev' },
+      },
+    },
+    undefined,
+    { jevDecisionModelId: jevId },
+  );
+  expect(policy.routes.tool_selection?.engines[0]).toEqual({ kind: 'decision', id: jevId });
+});
+
+test('engine denylist behavior sets deniedEngines from prompts', () => {
+  const denied = 'decision:22222222-2222-4222-8222-222222222222';
+  const policy = applyProjectRuntimeContextPolicy({ cognitivePolicy: null }, {}, { enabled: true, prompts: { deniedRefs: denied } });
   expect(policy.deniedEngines).toEqual([{ kind: 'decision', id: '22222222-2222-4222-8222-222222222222' }]);
 });
 
@@ -79,10 +113,7 @@ test('closed controller with generation auxiliary applies System 1 First escalat
 });
 
 test('disabled memory behavior turns off retrieval for the project overlay', () => {
-  const policy = applyProjectRuntimeContextPolicy(
-    { cognitivePolicy: null },
-    { 'memory-context': { enabled: false, prompts: {} } },
-  );
+  const policy = applyProjectRuntimeContextPolicy({ cognitivePolicy: null }, { 'memory-context': { enabled: false, prompts: {} } });
   expect(policy.memory.retrieval).toBe(false);
   expect(policy.routes.memory_selection).toBeUndefined();
 });

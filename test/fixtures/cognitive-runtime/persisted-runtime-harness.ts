@@ -14,9 +14,6 @@ import { QueryAgentByIdUseCase } from '@/server/lilka/agents/domain/use-cases/qu
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
-import { applyCognitivePolicyToProjectBehaviors } from './project-runtime-behaviors';
-import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
 import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import type { RuntimeStateSnapshot } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { DatabaseModule } from '@/server/lilka/database/database.module';
@@ -34,6 +31,8 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProvidersSeed } from '@/server/lilka/providers/outbound/seed/provider.seed';
+import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/tool-bootstrap.service';
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
@@ -41,7 +40,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import type { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
 import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
 import { GlobalModule } from '@/server/shared/modules/global.module';
@@ -51,6 +50,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { lilkaSqliteTypeOrmRoot } from '../../shared/lilka-sqlite-test-db';
 import { type CognitiveHttpStub, installLocalJevTransport, type JevStubOptions, startJevHttpStub } from './jev-http-stub';
+import { applyCognitivePolicyToProjectBehaviors } from './project-runtime-behaviors';
 
 @Injectable()
 class NoOpSeed {
@@ -265,9 +265,7 @@ export async function createPersistedRuntimeHarness(options: PersistedRuntimeHar
               },
             });
         const storedAgent = await runningApp.get(QueryAgentByIdUseCase).execute(agent.id);
-        const effectivePolicy = projectId
-          ? await runningApp.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(storedAgent, projectId)
-          : null;
+        const effectivePolicy = projectId ? await runningApp.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(storedAgent, projectId) : null;
         const stream = runningApp.get(GenerateConversationStreamUseCase).execute({
           agentId: agent.id,
           projectId,

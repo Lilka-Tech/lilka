@@ -30,9 +30,9 @@ describe('CRU-27 cognitive events survive free conversation persistence', () => 
     const persisted = audit(result.assistant?.streamParts);
     expect(live.length).toBeGreaterThan(0);
     expect(persisted.map((event) => event.eventId)).toEqual(live.map((event) => event.eventId));
-    expect(
-      live.some((event) => event.payload.operation === 'loop' && event.payload.engine?.id === result.effectivePolicy?.routes.loop?.engines[0].id),
-    ).toBe(true);
+    expect(live.some((event) => event.payload.operation === 'loop' && event.payload.engine?.id === result.effectivePolicy?.routes.loop?.engines[0].id)).toBe(
+      true,
+    );
     expect(live.every((event) => event.payload.agentId === result.storedAgent.id)).toBe(true);
     const sequence = (parts: Array<Record<string, unknown>>) => [
       ...new Set(

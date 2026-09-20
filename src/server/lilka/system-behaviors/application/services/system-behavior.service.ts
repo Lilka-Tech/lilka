@@ -12,6 +12,7 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { isRuntimeContextBehaviorKey } from '@/server/shared/types/runtime-context-behavior';
 import { SYSTEM_BEHAVIOR_DEFINITIONS, type SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorBindingService } from './behavior-binding.service';
 import { behaviorSettingsRevision, migrateCompressionPrompt, pickExecutorPromptFields, promptRevision, resolveAgentlessConfig } from './behavior-prompt';
@@ -151,7 +152,7 @@ export class SystemBehaviorService {
     const text = incoming.systemPrompt ?? incoming.prompt;
     // Activity messages may be saved with just a model (prompt falls back to the default),
     // so an empty prompt is permitted there; other agent-less behaviors require a non-empty prompt.
-    const emptyAllowed = input.behaviorKey === 'streaming-status';
+    const emptyAllowed = input.behaviorKey === 'streaming-status' || (definition.kind === 'agent-less' && isRuntimeContextBehaviorKey(input.behaviorKey));
     if (text !== undefined && ((!text.trim() && !emptyAllowed) || text.length > 100_000)) throw new BadRequestException('INVALID_BEHAVIOR_PROMPT');
 
     await runSerializedTransaction(this.repository.manager.connection, async (manager) => {
@@ -187,7 +188,7 @@ export class SystemBehaviorService {
           customized: true,
         }),
       );
-      if (definition.kind === 'agency-backed' && ['executorKind', 'modelId', 'agentId'].some((key) => incoming[key] !== undefined)) {
+      if (definition.kind === 'agency-backed' && ['executorKind', 'modelId', 'agentId', 'decisionModelId'].some((key) => incoming[key] !== undefined)) {
         await this.applyAgencyExecutor(input.behaviorKey, projectId, pickExecutorPromptFields({ ...prompts, ...incoming }));
       }
     });

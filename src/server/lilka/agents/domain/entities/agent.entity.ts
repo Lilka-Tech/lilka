@@ -14,6 +14,12 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import {
+  type AgentRuntimeBehaviorOverrides,
+  AgentRuntimeBehaviorOverridesSchema,
+  type AgentRuntimeProfileId,
+  AgentRuntimeProfileIdSchema,
+} from '@/server/shared/types/agent-runtime-behavior';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -161,6 +167,14 @@ export class AgentEntity {
   /** Null keeps the original execution fields authoritative for legacy Agents. */
   @ZodColumn({ type: 'simple-json', nullable: true }, CognitivePolicySchema.nullable().optional())
   cognitivePolicy?: CognitivePolicy | null;
+
+  /** Named runtime profile; `inherit` or null uses project defaults only. */
+  @ZodColumn({ type: 'varchar', nullable: true }, AgentRuntimeProfileIdSchema.nullable().optional())
+  runtimeProfile?: AgentRuntimeProfileId | null;
+
+  /** Sparse per-behavior deltas merged after project settings and profile materialization. */
+  @ZodColumn({ type: 'simple-json', nullable: true }, AgentRuntimeBehaviorOverridesSchema)
+  runtimeBehaviorOverrides?: AgentRuntimeBehaviorOverrides | null;
 
   /** Null preserves the existing controller choice for legacy agents. */
   @ZodColumn({ type: 'varchar', nullable: true }, z.enum(ExecutionStrategy).nullable().optional())

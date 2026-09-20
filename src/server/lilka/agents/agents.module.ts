@@ -33,6 +33,7 @@ import { ExecutionSequenceMigrationSeed } from './outbound/seed/execution-sequen
 import { ImprovementManagerAgentSeed } from './outbound/seed/improvement-manager-agent.seed';
 import { InjectionTogglesMigrationSeed } from './outbound/seed/injection-toggles-migration.seed';
 import { MemoryManagerAgentSeed } from './outbound/seed/memory-manager-agent.seed';
+import { RuntimeBehaviorOverridesMigrationSeed } from './outbound/seed/runtime-behavior-overrides-migration.seed';
 import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 
 @Module({
@@ -60,6 +61,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     AgentSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
+    RuntimeBehaviorOverridesMigrationSeed,
     EntityEmojiRemovalSeed,
     ExecutionSequenceMigrationSeed,
     ConversationTitlerAgentSeed,

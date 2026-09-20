@@ -6,7 +6,6 @@ import { ModuleRef } from '@nestjs/core';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
-import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -17,6 +16,7 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskExecutionRecoveryService } from '@/server/lilka/tasks/domain/services/task-execution-recovery.service';
@@ -26,6 +26,7 @@ import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execu
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { createPersistedRuntimeHarness } from '../../../../fixtures/cognitive-runtime/persisted-runtime-harness';
+import { configureProjectRuntimeStrategy } from '../../../../fixtures/cognitive-runtime/project-runtime-behaviors';
 
 // Only inference is a deterministic HTTP fixture. Nest, SQLite, SDK, Agency
 // traversal, send_task effects, lease recovery and the resumed executor are real.
@@ -33,15 +34,17 @@ let harness: Awaited<ReturnType<typeof createPersistedRuntimeHarness>>;
 let server: ReturnType<typeof Bun.serve>;
 let workspace: string;
 let failReviewer = true;
+const reviewerModelName = 'recovery-reviewer';
 const handoffMarker = `recovery-evidence-${crypto.randomUUID()}`;
 const targets = new Map<string, string>();
 type InferenceRequest = { model: string; messages: Array<{ role: string }>; tools?: Array<{ function: { name: string } }> };
 const requests: InferenceRequest[] = [];
 
-function fixtureResponse(body: InferenceRequest): Response {
+function fixtureResponse(body: InferenceRequest, attempt: number): Response {
+  const targetKey = attempt === 0 ? harness.model.name : reviewerModelName;
   const target =
     body.tools?.some((tool) => tool.function.name === 'send_task') && !body.messages.some((message) => message.role === 'tool')
-      ? targets.get(body.model)
+      ? targets.get(targetKey)
       : undefined;
   const delta = target
     ? {
@@ -76,15 +79,23 @@ beforeAll(async () => {
     port: 0,
     async fetch(request) {
       const body = (await request.json()) as InferenceRequest;
+      const attempt = requests.length;
       requests.push(body);
-      if (body.model === 'recovery-reviewer' && failReviewer) return Response.json({ error: { message: 'fixture transport interruption' } }, { status: 500 });
-      return fixtureResponse(body);
+      if (failReviewer && JSON.stringify(body.messages).includes(handoffMarker)) {
+        return Response.json({ error: { message: 'fixture transport interruption' } }, { status: 500 });
+      }
+      return fixtureResponse(body, attempt);
     },
   });
   harness = await createPersistedRuntimeHarness({
     model: { name: 'recovery-author', baseUrl: `${server.url.origin}/v1` },
     extraModules: [TasksModule],
     withProject: true,
+  });
+  const project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({});
+  await configureProjectRuntimeStrategy(harness.app.get(SystemBehaviorService), project.id, ExecutionStrategy.SYSTEM_2_ONLY, {
+    modelId: harness.model.id,
+    decisionId: harness.decision.id,
   });
   const production = await harness.app.select(MessagesModule).get(ModuleRef, { strict: true }).create(ToolSetBuilderAdapter);
   harness.app.get(ToolSetBuilderContract).buildToolSet = production.buildToolSet.bind(production);
@@ -96,14 +107,14 @@ afterAll(async () => {
   if (workspace) await rm(workspace, { recursive: true, force: true });
 });
 
-async function createAgent(name: string, engineId: string) {
-  const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_2_ONLY, { generationEngines: [{ kind: 'model', id: engineId }] });
+async function createAgent(name: string) {
+  const project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({});
   return harness.app.get(CreateAgentUseCase).execute({
     name,
-    // Deliberately different from the reviewer's policy to expose silent legacy-model reuse.
+    scopeType: 'project' as never,
+    scopeProjectId: project.id,
     modelId: harness.model.id,
     systemPrompt: 'Complete this Agency step using send_task.',
-    cognitivePolicy: { ...policy, memory: { ...policy.memory, retrieval: false, writeMode: 'disabled' }, knowledge: { ...policy.knowledge, retrieval: false } },
   });
 }
 
@@ -120,9 +131,9 @@ async function awaitRecovery(taskId: string) {
 async function createAgencyTask() {
   const reviewerModel = await harness.app
     .get(CreateModelUseCase)
-    .execute({ name: 'recovery-reviewer', providerId: harness.model.provider.id, supportsStreaming: true, supportsTools: true });
-  const author = await createAgent('Recovery author', harness.model.id);
-  const reviewer = await createAgent('Recovery reviewer', reviewerModel.id);
+    .execute({ name: reviewerModelName, providerId: harness.model.provider.id, supportsStreaming: true, supportsTools: true });
+  const author = await createAgent('Recovery author');
+  const reviewer = await createAgent('Recovery reviewer');
   const agency = await harness.app
     .get(CreateAgencyUseCase)
     .execute({ name: 'Persisted cognitive recovery', description: 'Own policy survives stale lease recovery' });
@@ -132,7 +143,7 @@ async function createAgencyTask() {
   await harness.app.get(UpdateStepUseCase).execute({ id: authorStep.id, allowedNextStepIds: [reviewStep.id] });
   await harness.app.get(UpdateStepUseCase).execute({ id: reviewStep.id, allowedNextStepIds: [terminal.id] });
   targets.set(harness.model.name, reviewStep.id);
-  targets.set(reviewerModel.name, terminal.id);
+  targets.set(reviewerModelName, terminal.id);
   const project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({});
   const task = await harness.app.get(TaskRepository).create({
     type: TaskType.AGENCY,
@@ -202,7 +213,7 @@ async function restoreStaleCheckpoint({ task, authorStep, reviewStep }: Scenario
 }
 
 function assertRecoveredExecution(
-  { authorStep, reviewStep, reviewerModel }: Scenario,
+  { authorStep, reviewStep }: Scenario,
   { completedAuthor, interruptedReviewer }: Interruption,
   recovered: TaskEntity,
   recoveryRequestOffset: number,
@@ -217,17 +228,17 @@ function assertRecoveredExecution(
   expect(resumedReview?.input).toBe(interruptedReviewer.input);
   const resumedRequests = requests.slice(recoveryRequestOffset);
   expect(resumedRequests.length).toBeGreaterThan(0);
-  expect(new Set(resumedRequests.map((request) => request.model))).toEqual(new Set([reviewerModel.name]));
+  expect(new Set(resumedRequests.map((request) => request.model))).toEqual(new Set([harness.model.name]));
   expect(JSON.stringify(resumedRequests[0].messages)).toContain(handoffMarker);
 }
 
-async function assertRecoveredPolicy({ reviewer, reviewerModel }: Scenario) {
+async function assertRecoveredPolicy({ reviewer }: Scenario) {
   const savedReviewer = await harness.db.getRepository(AgentEntity).findOneOrFail({ where: { id: reviewer.id }, relations: ['model'] });
   expect(savedReviewer.model?.id).toBe(harness.model.id);
-  expect(savedReviewer.cognitivePolicy?.routes.loop?.engines).toEqual([{ kind: 'model', id: reviewerModel.id }]);
+  expect(savedReviewer.cognitivePolicy).toBeNull();
 }
 
-async function assertRecoveryAudit({ task, reviewer, reviewerModel }: Scenario, { authorMessage }: Interruption, recovered: TaskEntity) {
+async function assertRecoveryAudit({ task, reviewer }: Scenario, { authorMessage }: Interruption, recovered: TaskEntity) {
   const messages = await harness.db.getRepository(MessageEntity).find({ where: { taskId: task.id } });
   expect(messages.find((message) => message.id === authorMessage.id)?.streamParts).toEqual(authorMessage.streamParts);
   expect(messages.filter((message) => message.role === 'assistant' && message.lifecycleStatus === 'completed')).toHaveLength(2);
@@ -238,7 +249,7 @@ async function assertRecoveryAudit({ task, reviewer, reviewerModel }: Scenario, 
   expect(cognitive.every((part) => part.payload.agentId === reviewer.id && part.payload.source === 'explicit')).toBe(true);
   const loopEvents = cognitive.filter((part) => part.payload.operation === 'loop');
   expect(loopEvents.map((part) => part.payload.outcome)).toEqual(['requested', 'completed']);
-  expect(loopEvents.every((part) => part.payload.engine?.id === reviewerModel.id && part.payload.engineName === reviewerModel.name)).toBe(true);
+  expect(loopEvents.every((part) => part.payload.engine?.id === harness.model.id && part.payload.engineName === harness.model.name)).toBe(true);
   const journal = await harness.db.getRepository(TraceEventEntity).find({ where: { traceId: recovered.debugTraceId! } });
   const journalIds = new Set(journal.filter((event) => event.type === 'cognitive.operation').map((event) => event.payload?.eventId));
   expect(cognitive.every((part) => journalIds.has(part.eventId))).toBe(true);

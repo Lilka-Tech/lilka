@@ -5,15 +5,15 @@ import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/updat
 import { AgentCompositionSeedService } from '@/server/lilka/agents/outbound/seed/agent-composition-seed.service';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
-import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
-import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
-import type { UUID } from '@/server/shared/types/uuid';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
-import { configureProjectRuntimeStrategy } from '../../../../fixtures/cognitive-runtime/project-runtime-behaviors';
 import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import type { UUID } from '@/server/shared/types/uuid';
+import { configureProjectRuntimeStrategy } from '../../../../fixtures/cognitive-runtime/project-runtime-behaviors';
 import { createTestApp, modules } from '../setup';
 
 describe('COMP-08 editable project composition seeds', () => {

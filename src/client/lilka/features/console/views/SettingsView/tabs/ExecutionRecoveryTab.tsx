@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -88,9 +89,10 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
                 padding: '0 10px',
               }}
             />
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost lk-sm"
+              variant="ghost"
+              size="sm"
               disabled={settings.data.contextWindowCapTokens === null || update.isPending}
               onClick={() => {
                 setCapText('150000');
@@ -98,7 +100,7 @@ export function ExecutionRecoveryTab({ includeUserContextLimit = false }: { incl
               }}
             >
               {uiText('components.use.150.000.ffdd21')}
-            </button>
+            </Button>
             <span style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>tokens</span>
           </div>
         </div>

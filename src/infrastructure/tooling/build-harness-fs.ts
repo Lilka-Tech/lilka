@@ -76,10 +76,12 @@ function materializeReleaseArtifacts(): void {
   }
 }
 
+const harnessBuildStartedAt = performance.now();
 const fingerprint = computeFingerprint();
 const cacheDirectory = resolve('.lilka/cache/native', fingerprint);
 
-if (cacheArtifactsExist(cacheDirectory)) {
+const cacheHit = cacheArtifactsExist(cacheDirectory);
+if (cacheHit) {
   console.log(`[build:harness-fs] native cache hit (fingerprint=${fingerprint})`);
   copyArtifacts(cacheDirectory, output);
 } else {
@@ -94,3 +96,23 @@ if (cacheArtifactsExist(cacheDirectory)) {
   materializeReleaseArtifacts();
   copyArtifacts(output, cacheDirectory);
 }
+
+// #region agent log
+fetch('http://127.0.0.1:7458/ingest/e4441d6a-1523-4df8-be51-b735a8259798', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '853203' },
+  body: JSON.stringify({
+    sessionId: '853203',
+    runId: process.env.LILKA_DEBUG_BOOT_RUN_ID ?? 'pre-fix',
+    hypothesisId: 'A',
+    location: 'src/infrastructure/tooling/build-harness-fs.ts',
+    message: 'build-harness-fs-done',
+    data: {
+      durationMs: Math.round(performance.now() - harnessBuildStartedAt),
+      cacheHit,
+      fingerprint,
+    },
+    timestamp: Date.now(),
+  }),
+}).catch(() => {});
+// #endregion

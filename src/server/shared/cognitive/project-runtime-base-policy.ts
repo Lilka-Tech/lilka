@@ -1,4 +1,4 @@
-import { CognitivePolicySchema, type CognitivePolicy } from '@/server/shared/types/cognitive-policy';
+import { type CognitivePolicy, CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 
 /** Empty project-owned policy before runtime behavior overlays (v0: no agent legacy composition). */
 export function createProjectRuntimeBasePolicy(): CognitivePolicy {
@@ -7,6 +7,7 @@ export function createProjectRuntimeBasePolicy(): CognitivePolicy {
     controller: 'generative',
     routes: {},
     deniedEngines: [],
+    toolFilter: { denied: [], allowed: [] },
     memory: {
       retrieval: false,
       scopes: [],

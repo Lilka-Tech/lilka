@@ -15,6 +15,7 @@ import { AgentExecutionsSection } from './AgentExecutionsSection';
 import { AgentIdentitySection } from './AgentIdentitySection';
 import { AgentOverviewSection } from './AgentOverviewSection';
 import { AgentPromptSection } from './AgentPromptSection';
+import { AgentRuntimeSection } from './AgentRuntimeSection';
 
 interface AgentEditorShellProps {
   agentId: string;
@@ -130,6 +131,8 @@ function AgentSectionContent({
       return <AgentPromptSection agent={agent} />;
     case 'identity':
       return <AgentIdentitySection agent={agent} />;
+    case 'runtime':
+      return projectId ? <AgentRuntimeSection agent={agent} projectId={projectId} /> : null;
     case 'capabilities':
       return <AgentCapabilitiesSection agent={agent} />;
     case 'executions':

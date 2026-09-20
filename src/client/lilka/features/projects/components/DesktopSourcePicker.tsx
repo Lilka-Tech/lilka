@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Button } from '@/client/lilka/components/ui/button';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DesktopSource } from '@/client/lilka/types/electron';
 import { useDesktopSources } from '../hooks/useDesktopSources';

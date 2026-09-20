@@ -137,9 +137,7 @@ export class BuildProjectSnapshotUseCase {
       registryId?: string;
     }> = [];
     for (const agent of agents)
-      for (const entry of [
-        ...(agent.executionSequence ?? []),
-      ]) {
+      for (const entry of [...(agent.executionSequence ?? [])]) {
         if (entry.type !== 'acp' || acpRefs.has(entry.id)) continue;
         const provider =
           agent.resolvedExecutionSequence?.find((item) => item.type === 'acp' && item.id === entry.id)?.entity ??
@@ -353,6 +351,10 @@ export class BuildProjectSnapshotUseCase {
           decisionModelRef: agent.decisionModelId ? (decisionModelRefById.get(agent.decisionModelId) ?? null) : null,
           decisionMode: agent.decisionMode,
           decisionPolicy: agent.decisionPolicy ?? null,
+          ...(agent.runtimeProfile && agent.runtimeProfile !== 'inherit' ? { runtimeProfile: agent.runtimeProfile } : {}),
+          ...(agent.runtimeBehaviorOverrides && Object.keys(agent.runtimeBehaviorOverrides).length
+            ? { runtimeBehaviorOverrides: agent.runtimeBehaviorOverrides }
+            : {}),
         };
       }),
     );
@@ -366,33 +368,36 @@ export class BuildProjectSnapshotUseCase {
     );
     const serializedGuides: ProjectSnapshot['harness']['guides'] = this.guides
       ? await Promise.all(
-          (await this.guides.list(projectId)).map(async (guide) => ({
-            ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'guide', guide.id),
-            name: guide.name,
-            description: guide.description,
-            kind: guide.kind,
-            sourceType: guide.sourceType,
-            sourcePath: guide.sourcePath,
-            content: redactProjectSnapshotText(await this.guides!.content(guide)),
-            loading: guide.loading,
-            matchers: guide.matchers ?? { intents: [], paths: [], tools: [] },
-            isPublic: guide.isPublic,
-            audience: guide.audience,
-            contentHash: guide.contentHash,
-            version: guide.version,
-            bindings: (guide.bindings ?? []).flatMap((binding) => {
-              const agentRef = agentRefs.get(binding.agentId);
-              return agentRef
-                ? [
-                    {
-                      agentRef,
-                      mode: binding.mode,
-                      alwaysLoadForAgent: binding.alwaysLoadForAgent,
-                    },
-                  ]
-                : [];
-            }),
-          })),
+          (await this.guides.list(projectId)).map(async (guide) => {
+            const guideContent = await this.guides?.content(guide);
+            return {
+              ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, 'guide', guide.id),
+              name: guide.name,
+              description: guide.description,
+              kind: guide.kind,
+              sourceType: guide.sourceType,
+              sourcePath: guide.sourcePath,
+              content: guideContent ? redactProjectSnapshotText(guideContent) : '',
+              loading: guide.loading,
+              matchers: guide.matchers ?? { intents: [], paths: [], tools: [] },
+              isPublic: guide.isPublic,
+              audience: guide.audience,
+              contentHash: guide.contentHash,
+              version: guide.version,
+              bindings: (guide.bindings ?? []).flatMap((binding) => {
+                const agentRef = agentRefs.get(binding.agentId);
+                return agentRef
+                  ? [
+                      {
+                        agentRef,
+                        mode: binding.mode,
+                        alwaysLoadForAgent: binding.alwaysLoadForAgent,
+                      },
+                    ]
+                  : [];
+              }),
+            };
+          }),
         )
       : [];
     const agencyRefs = await this.portableRefs(projectId, 'agency', agencies);

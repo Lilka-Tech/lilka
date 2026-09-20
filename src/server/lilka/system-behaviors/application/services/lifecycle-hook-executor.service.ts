@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { parseHookCommandOutput } from '@/server/shared/helpers/hook-command-output.helper';
 import { type BehaviorHookKey, HOOKABLE_BEHAVIOR_KEYS, type HookHandler, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorAgencyRunnerService } from './behavior-agency-runner.service';
@@ -20,6 +21,26 @@ export class LifecycleHookExecutorService {
     @Optional() @Inject(McpConnectionContract) private readonly mcpConnection?: McpConnectionContract,
     @Optional() @InjectRepository(McpEntity) private readonly mcps?: Repository<McpEntity>,
   ) {}
+
+  async collectAdditionalContext(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<string | null> {
+    switch (handler.type) {
+      case 'command': {
+        const result = await this.commandExecutor?.executeWithOutput(binding, handler, payload);
+        if (!result || result.exitCode !== 0) {
+          if (result && result.exitCode !== 0) throw new Error(`Hook command exited with code ${result.exitCode}`);
+          return null;
+        }
+        return result.stdout.trim() || null;
+      }
+      case 'mcp_tool':
+        return this.collectMcpToolContext(binding, handler, payload);
+      case 'behavior':
+      case 'agency':
+        return null;
+      default:
+        return null;
+    }
+  }
 
   async execute(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
     switch (handler.type) {
@@ -46,6 +67,20 @@ export class LifecycleHookExecutorService {
     }
   }
 
+  private async collectMcpToolContext(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<string | null> {
+    if (!this.mcpConnection || !this.mcps || !handler.server?.trim() || !handler.tool?.trim()) return null;
+    const mcp = await this.mcps.findOne({ where: { name: handler.server.trim() } as never });
+    if (!mcp) {
+      this.logger.warn({ server: handler.server, bindingId: binding.id }, 'MCP server not found for hook');
+      return null;
+    }
+    if (!this.mcpConnection.isConnected(mcp.id)) await this.mcpConnection.connect(mcp);
+    const args = expandHookInput(handler.input ?? {}, payload);
+    const limit = handler.additionalContextLimit ?? 12_000;
+    const result = await this.mcpConnection.callTool(mcp.id, handler.tool?.trim(), args);
+    return parseMcpHookToolResult(result, limit);
+  }
+
   private async executeMcpTool(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<void> {
     if (!this.mcpConnection || !this.mcps || !handler.server?.trim() || !handler.tool?.trim()) return;
     const mcp = await this.mcps.findOne({ where: { name: handler.server.trim() } as never });
@@ -55,8 +90,10 @@ export class LifecycleHookExecutorService {
     }
     if (!this.mcpConnection.isConnected(mcp.id)) await this.mcpConnection.connect(mcp);
     const args = expandHookInput(handler.input ?? {}, payload);
+    const toolName = handler.tool?.trim();
+    if (!toolName) return;
     const run = async () => {
-      await this.mcpConnection!.callTool(mcp.id, handler.tool!.trim(), args);
+      await this.mcpConnection?.callTool(mcp.id, toolName, args);
     };
     if (handler.async) {
       void run().catch((error) =>
@@ -77,6 +114,7 @@ function expandHookInput(template: Record<string, string>, payload: LifecycleHoo
     tool_name: payload.toolName,
     tool_input: payload.toolInput,
     user_prompt: payload.userPrompt,
+    agent_id: payload.agentId,
   };
   const output: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(template)) {
@@ -99,4 +137,24 @@ function readPath(context: Record<string, unknown>, path: string): unknown {
     if (!current || typeof current !== 'object') return undefined;
     return (current as Record<string, unknown>)[segment];
   }, context);
+}
+
+function parseMcpHookToolResult(result: unknown, limit: number): string | null {
+  const text = extractMcpToolText(result);
+  if (!text) return null;
+  return parseHookCommandOutput(text, limit) || null;
+}
+
+function extractMcpToolText(result: unknown): string {
+  if (!result || typeof result !== 'object') return '';
+  const content = (result as { content?: unknown }).content;
+  if (!Array.isArray(content)) return typeof result === 'string' ? result : JSON.stringify(result);
+  return content
+    .map((part) => {
+      if (!part || typeof part !== 'object') return '';
+      const typed = part as { type?: string; text?: string };
+      return typed.type === 'text' && typed.text ? typed.text : '';
+    })
+    .filter(Boolean)
+    .join('\n');
 }

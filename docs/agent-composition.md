@@ -29,6 +29,8 @@ Os vínculos de auxiliares viajam nos snapshots e documentos portáveis com refe
 
 ACPs têm capacidades distintas: auxiliares ACP usam workspace temporário sem ferramentas ou contexto implícito; uma concessão de ferramentas incompatível falha explicitamente. Seu protocolo não oferece limite nativo equivalente de tokens de saída, portanto o adaptador aplica um teto conservador em bytes e cancela a execução. Modelos SDK usam o limite nativo de saída.
 
+Enriquecimento síncrono antes do modelo principal usa hooks **`turn-enrichment`** no Harness (command/MCP com `additionalContext`). Filtro de ferramentas por projeto fica nos prompts de **`tool-routing`** (`deniedToolNames` / `allowedToolNames`); roteamento dinâmico continua via JEV/`tool_selection` quando configurado. Alias **`@jev`** nos prompts resolve para o decision model seedado.
+
 A evidência de testes fica em `.specs/features/agent-composition/`. Testes com respostas controladas do Jev não comprovam sua interpretação real.
 
 Integrações reais (opt-in, separadas dos fixtures):

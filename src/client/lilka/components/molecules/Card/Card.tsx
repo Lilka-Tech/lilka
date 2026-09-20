@@ -99,7 +99,7 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad =
   const toggleExpanded = () => setExpanded((current) => !current);
 
   return (
-    <div style={cardShellStyle}>
+    <Reveal as="div" style={cardShellStyle}>
       <div
         style={{
           padding: '12px 16px',
@@ -140,6 +140,6 @@ export function CollapsibleCard({ defaultExpanded = true, right, children, pad =
         {right ? <div style={{ flexShrink: 0, minWidth: 0, marginLeft: 'auto' }}>{right}</div> : null}
       </div>
       {expanded && children != null && children !== false ? <div style={{ padding: pad ? 16 : 0, minWidth: 0 }}>{children}</div> : null}
-    </div>
+    </Reveal>
   );
 }

@@ -1,7 +1,8 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
+import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Button } from '@/client/lilka/components/ui/button';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isElectron } from '@/client/lilka/lib/electron';
 import { useMediaDevices } from '../hooks/useMediaDevices';
@@ -108,7 +109,7 @@ export function RecordingPanel({
               {electron ? (
                 <>
                   <div style={rowStyle}>
-                    <Button variant="outline" size="sm" onClick={() => setPickerOpen(true)}>
+                    <Button variant="default" size="sm" onClick={() => setPickerOpen(true)}>
                       <Icon name="Plus" size="sm" />{' '}
                       {displaySources.length > 0 ? uiText('projects.add.window.9ad674') : uiText('projects.select.screen.window.d890cc')}
                     </Button>
@@ -117,7 +118,7 @@ export function RecordingPanel({
                   {displaySources.length > 0 ? (
                     <div style={chipsStyle}>
                       {displaySources.map((source) => (
-                        <span key={source.id} style={chipStyle}>
+                        <Chip key={source.id} style={chipStyle}>
                           <Icon name={source.isScreen ? 'Film' : 'Box'} size="sm" /> {source.name}
                           <button
                             type="button"
@@ -127,7 +128,7 @@ export function RecordingPanel({
                           >
                             <Icon name="X" size="sm" />
                           </button>
-                        </span>
+                        </Chip>
                       ))}
                     </div>
                   ) : (
@@ -144,7 +145,7 @@ export function RecordingPanel({
             <span style={sectionLabelStyle}>{uiText('components.microphones.2096c4')}</span>
             <span style={hintStyle}>{uiText('projects.select.one.or.more.audio.inputs.9a52e1')}</span>
             {permission !== 'granted' ? (
-              <Button variant="outline" size="sm" onClick={() => void requestPermission()}>
+              <Button variant="default" size="sm" onClick={() => void requestPermission()}>
                 <Icon name="Music" size="sm" /> {uiText('components.allow.microphones.f822d9')}
               </Button>
             ) : audioDevices.length === 0 ? (
@@ -191,12 +192,12 @@ export function RecordingPanel({
 
       <div style={rowStyle}>
         {!isBusy ? (
-          <Button variant="destructive" size="sm" onClick={() => void startRecording()} disabled={!canRecord}>
+          <Button variant="accent" size="sm" onClick={() => void startRecording()} disabled={!canRecord}>
             <span style={{ width: 10, height: 10, borderRadius: '50%', background: 'currentColor', marginRight: 6 }} /> {uiText('components.record.802a5e')}
           </Button>
         ) : isRecording || isPaused ? (
           <>
-            <Button variant="outline" size="sm" onClick={() => (isPaused ? void resumeRecording() : pauseRecording())}>
+            <Button variant="default" size="sm" onClick={() => (isPaused ? void resumeRecording() : pauseRecording())}>
               {isPaused ? (
                 <>
                   <Icon name="PlayO" size="sm" /> {uiText('components.resume.daaa72')}
@@ -212,7 +213,7 @@ export function RecordingPanel({
                 </>
               )}
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void stopRecording()}>
+            <Button variant="default" size="sm" onClick={() => void stopRecording()}>
               <Icon name="Square" size="sm" /> {uiText('components.finish.e9de33')}
             </Button>
           </>

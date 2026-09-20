@@ -1,13 +1,15 @@
+import { resolveDecisionModelIdAlias } from '@/server/shared/cognitive/decision-model-id-alias';
 import { createProjectRuntimeBasePolicy } from '@/server/shared/cognitive/project-runtime-base-policy';
-import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
+import { buildModelRoute, parseRuntimeBehaviorRouteConfig } from '@/server/shared/cognitive/runtime-behavior-route-config';
+import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
+import { parseToolFilterFromPrompts } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import {
+  CognitiveEngineRefSchema,
   type CognitiveOperation,
   type CognitivePolicy,
   CognitivePolicySchema,
   CognitiveRouteSchema,
 } from '@/server/shared/types/cognitive-policy';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
-import { buildModelRoute, parseRuntimeBehaviorRouteConfig } from '@/server/shared/cognitive/runtime-behavior-route-config';
 import {
   RUNTIME_CONTEXT_BEHAVIOR_KEYS,
   type RuntimeContextBehaviorKey,
@@ -56,10 +58,16 @@ function parseSelectionFallback(value: string | undefined): CognitivePolicy['mem
   return 'retrieval_order';
 }
 
-function routeFromPrompts(operation: CognitiveOperation, prompts: Record<string, string>, defaultTimeoutMs: number) {
+function routeFromPrompts(
+  operation: CognitiveOperation,
+  prompts: Record<string, string>,
+  defaultTimeoutMs: number,
+  options?: { jevDecisionModelId?: string | null },
+) {
   const config = parseRuntimeBehaviorRouteConfig(prompts, { timeoutMs: defaultTimeoutMs });
-  if (prompts.decisionModelId?.trim() && (prompts.executorKind === 'decision' || operation === 'workflow_transition')) {
-    return buildModelRoute(CognitiveEngineRefSchema.parse({ kind: 'decision', id: prompts.decisionModelId.trim() }), operation, config);
+  const decisionModelId = resolveDecisionModelIdAlias(prompts.decisionModelId, options?.jevDecisionModelId ?? null);
+  if (decisionModelId && (prompts.executorKind === 'decision' || operation === 'workflow_transition')) {
+    return buildModelRoute(CognitiveEngineRefSchema.parse({ kind: 'decision', id: decisionModelId }), operation, config);
   }
   const id = prompts.modelId?.trim();
   if (!id) return undefined;
@@ -71,12 +79,13 @@ function applyOptionalRoute(
   operation: CognitiveOperation,
   snapshot: RuntimeContextBehaviorSnapshot | undefined,
   defaultTimeoutMs = 30_000,
+  options?: { jevDecisionModelId?: string | null },
 ) {
   if (!snapshot?.enabled) {
     delete policy.routes[operation];
     return;
   }
-  const route = routeFromPrompts(operation, snapshot.prompts, defaultTimeoutMs);
+  const route = routeFromPrompts(operation, snapshot.prompts, defaultTimeoutMs, options);
   if (route) policy.routes[operation] = route;
   else delete policy.routes[operation];
 }
@@ -99,7 +108,9 @@ function applyEngineDenylist(policy: CognitivePolicy, snapshot: RuntimeContextBe
   policy.deniedEngines = parseDeniedRefs(snapshot.prompts.deniedRefs);
 }
 
-function applyMemoryContext(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+type ProjectRuntimePolicyOptions = { jevDecisionModelId?: string | null };
+
+function applyMemoryContext(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined, options?: ProjectRuntimePolicyOptions): void {
   if (!snapshot?.enabled) {
     policy.memory = { ...policy.memory, retrieval: false };
     delete policy.routes.memory_selection;
@@ -113,12 +124,12 @@ function applyMemoryContext(policy: CognitivePolicy, snapshot: RuntimeContextBeh
     selectionFallback: parseSelectionFallback(prompts.selectionFallback),
     writeMode: prompts.writeMode === 'disabled' ? 'disabled' : 'tools',
   };
-  const route = routeFromPrompts('memory_selection', prompts, 30_000);
+  const route = routeFromPrompts('memory_selection', prompts, 30_000, options);
   if (route) policy.routes.memory_selection = route;
   else delete policy.routes.memory_selection;
 }
 
-function applyKnowledgeContext(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+function applyKnowledgeContext(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined, options?: ProjectRuntimePolicyOptions): void {
   if (!snapshot?.enabled) {
     policy.knowledge = { ...policy.knowledge, retrieval: false };
     delete policy.routes.knowledge_selection;
@@ -129,34 +140,38 @@ function applyKnowledgeContext(policy: CognitivePolicy, snapshot: RuntimeContext
     retrieval: parseBoolean(prompts.retrieval, true),
     selectionFallback: parseSelectionFallback(prompts.selectionFallback),
   };
-  const route = routeFromPrompts('knowledge_selection', prompts, 30_000);
+  const route = routeFromPrompts('knowledge_selection', prompts, 30_000, options);
   if (route) policy.routes.knowledge_selection = route;
   else delete policy.routes.knowledge_selection;
 }
 
-function applyContextFilter(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+function applyContextFilter(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined, options?: ProjectRuntimePolicyOptions): void {
   if (!snapshot?.enabled) {
     delete policy.routes.context_selection;
     return;
   }
-  const route = routeFromPrompts('context_selection', snapshot.prompts, 30_000);
+  const route = routeFromPrompts('context_selection', snapshot.prompts, 30_000, options);
   if (route) policy.routes.context_selection = route;
   else delete policy.routes.context_selection;
 }
 
-function parseEngineRefList(raw: string | undefined, primary?: ReturnType<typeof CognitiveEngineRefSchema.parse>): ReturnType<typeof CognitiveEngineRefSchema.parse>[] {
+function parseEngineRefList(
+  raw: string | undefined,
+  primary?: ReturnType<typeof CognitiveEngineRefSchema.parse>,
+): ReturnType<typeof CognitiveEngineRefSchema.parse>[] {
   const parsed = parseDeniedRefs(raw);
   if (parsed.length) return parsed;
   return primary ? [primary] : [];
 }
 
-function applyAgentController(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+function applyAgentController(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined, options?: ProjectRuntimePolicyOptions): void {
   if (!snapshot?.enabled) return;
   const { prompts } = snapshot;
   const closed = prompts.controllerMode === 'closed';
+  const closedDecisionId = resolveDecisionModelIdAlias(prompts.decisionModelId, options?.jevDecisionModelId ?? null);
   const primary = closed
-    ? prompts.decisionModelId?.trim()
-      ? CognitiveEngineRefSchema.parse({ kind: 'decision', id: prompts.decisionModelId.trim() })
+    ? closedDecisionId
+      ? CognitiveEngineRefSchema.parse({ kind: 'decision', id: closedDecisionId })
       : undefined
     : prompts.executorKind === 'acp' && prompts.agentId?.trim()
       ? CognitiveEngineRefSchema.parse({ kind: 'acp', id: prompts.agentId.trim() })
@@ -183,22 +198,27 @@ function applyAgentController(policy: CognitivePolicy, snapshot: RuntimeContextB
   });
 }
 
-function applyToolRouting(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+function applyToolRouting(
+  policy: CognitivePolicy,
+  snapshot: RuntimeContextBehaviorSnapshot | undefined,
+  options?: { jevDecisionModelId?: string | null },
+): void {
   if (!snapshot?.enabled) {
     for (const operation of ['tool_selection', 'tool_arguments'] as const) delete policy.routes[operation];
     return;
   }
-  const selection = routeFromPrompts('tool_selection', snapshot.prompts, 30_000);
-  const argumentsRoute = routeFromPrompts('tool_arguments', snapshot.prompts, 30_000);
+  const selection = routeFromPrompts('tool_selection', snapshot.prompts, 30_000, options);
+  const argumentsRoute = routeFromPrompts('tool_arguments', snapshot.prompts, 30_000, options);
   if (!selection || !argumentsRoute) {
     for (const operation of ['tool_selection', 'tool_arguments'] as const) delete policy.routes[operation];
     return;
   }
   policy.routes.tool_selection = selection;
   policy.routes.tool_arguments = argumentsRoute;
+  policy.toolFilter = parseToolFilterFromPrompts(snapshot.prompts);
 }
 
-function applySubagentDelegation(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+function applySubagentDelegation(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined, options?: ProjectRuntimePolicyOptions): void {
   if (!snapshot?.enabled) {
     delete policy.routes.subagent_selection;
     return;
@@ -210,17 +230,17 @@ function applySubagentDelegation(policy: CognitivePolicy, snapshot: RuntimeConte
     maxConcurrent: parseIntPrompt(prompts.maxConcurrent, 3, 1, 16),
     maxDepth: parseIntPrompt(prompts.maxDepth, 3, 1, 16),
   };
-  const route = routeFromPrompts('subagent_selection', prompts, 30_000);
+  const route = routeFromPrompts('subagent_selection', prompts, 30_000, options);
   if (route) policy.routes.subagent_selection = route;
   else delete policy.routes.subagent_selection;
 }
 
-function applyWorkflowTransition(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined): void {
+function applyWorkflowTransition(policy: CognitivePolicy, snapshot: RuntimeContextBehaviorSnapshot | undefined, options?: ProjectRuntimePolicyOptions): void {
   if (!snapshot?.enabled) {
     delete policy.routes.workflow_transition;
     return;
   }
-  const route = routeFromPrompts('workflow_transition', snapshot.prompts, 30_000);
+  const route = routeFromPrompts('workflow_transition', snapshot.prompts, 30_000, options);
   if (route) policy.routes.workflow_transition = route;
   else delete policy.routes.workflow_transition;
 }
@@ -244,23 +264,24 @@ function applyClosedLoopEscalation(policy: CognitivePolicy, snapshots: Partial<R
 
 /** Project-owned runtime behaviors are the only composition source in v0. */
 export function applyProjectRuntimeContextPolicy(
-  _agent: Record<string, unknown> = {},
+  _agent: object = {},
   snapshots: Partial<Record<RuntimeContextBehaviorKey, RuntimeContextBehaviorSnapshot>>,
   engineDenylist?: RuntimeContextBehaviorSnapshot,
+  options?: ProjectRuntimePolicyOptions,
 ): CognitivePolicy {
   const policy = CognitivePolicySchema.parse(structuredClone(createProjectRuntimeBasePolicy()));
   stripProjectManagedRoutes(policy);
-  applyAgentController(policy, snapshots['agent-controller']);
-  applyMemoryContext(policy, snapshots['memory-context']);
-  applyKnowledgeContext(policy, snapshots['knowledge-context']);
-  applyContextFilter(policy, snapshots['context-filter']);
-  applyToolRouting(policy, snapshots['tool-routing']);
-  applyOptionalRoute(policy, 'reasoning', snapshots['reasoning-auxiliary'], 120_000);
-  applyOptionalRoute(policy, 'generation', snapshots['generation-auxiliary'], 120_000);
-  applyOptionalRoute(policy, 'coding', snapshots['coding-auxiliary'], 120_000);
-  applyOptionalRoute(policy, 'memory_write', snapshots['memory-write-tool'], 120_000);
-  applySubagentDelegation(policy, snapshots['subagent-delegation']);
-  applyWorkflowTransition(policy, snapshots['workflow-transition']);
+  applyAgentController(policy, snapshots['agent-controller'], options);
+  applyMemoryContext(policy, snapshots['memory-context'], options);
+  applyKnowledgeContext(policy, snapshots['knowledge-context'], options);
+  applyContextFilter(policy, snapshots['context-filter'], options);
+  applyToolRouting(policy, snapshots['tool-routing'], options);
+  applyOptionalRoute(policy, 'reasoning', snapshots['reasoning-auxiliary'], 120_000, options);
+  applyOptionalRoute(policy, 'generation', snapshots['generation-auxiliary'], 120_000, options);
+  applyOptionalRoute(policy, 'coding', snapshots['coding-auxiliary'], 120_000, options);
+  applyOptionalRoute(policy, 'memory_write', snapshots['memory-write-tool'], 120_000, options);
+  applySubagentDelegation(policy, snapshots['subagent-delegation'], options);
+  applyWorkflowTransition(policy, snapshots['workflow-transition'], options);
   applyClosedLoopEscalation(policy, snapshots);
   applyEngineDenylist(policy, engineDenylist);
   return CognitivePolicySchema.parse(policy);

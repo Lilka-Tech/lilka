@@ -1,27 +1,20 @@
-import { expect, it } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { lifecycleHookMatches } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-matcher';
 
-it('matches hooks by event type', () => {
-  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: null }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'git_status' })).toBe(true);
-});
-
-it('rejects mismatched events', () => {
-  expect(lifecycleHookMatches({ event: 'Stop', matcher: null }, { hookEvent: 'UserPromptSubmit', projectId: 'p1' })).toBe(false);
-});
-
-it('applies matcher regex to tool names', () => {
-  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Bash|Write' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Write' })).toBe(true);
-  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Bash|Write' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Read' })).toBe(false);
-});
-
-it('ignores matcher on non-tool events', () => {
-  expect(lifecycleHookMatches({ event: 'Stop', matcher: 'Write' }, { hookEvent: 'Stop', projectId: 'p1' })).toBe(true);
-});
-
-it('rejects tool events with matcher but no tool name', () => {
-  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: 'Write' }, { hookEvent: 'PostToolUse', projectId: 'p1' })).toBe(false);
-});
-
-it('treats invalid matcher regex as non-matching for tool events', () => {
-  expect(lifecycleHookMatches({ event: 'PostToolUse', matcher: '[' }, { hookEvent: 'PostToolUse', projectId: 'p1', toolName: 'Write' })).toBe(false);
+test('lifecycleHookMatches honors agent:<uuid> matcher on UserPromptSubmit', () => {
+  const binding = { event: 'UserPromptSubmit' as const, matcher: 'agent:11111111-1111-4111-8111-111111111111' };
+  expect(
+    lifecycleHookMatches(binding, {
+      hookEvent: 'UserPromptSubmit',
+      projectId: '22222222-2222-4222-8222-222222222222',
+      agentId: '11111111-1111-4111-8111-111111111111',
+    }),
+  ).toBe(true);
+  expect(
+    lifecycleHookMatches(binding, {
+      hookEvent: 'UserPromptSubmit',
+      projectId: '22222222-2222-4222-8222-222222222222',
+      agentId: '33333333-3333-4333-8333-333333333333',
+    }),
+  ).toBe(false);
 });

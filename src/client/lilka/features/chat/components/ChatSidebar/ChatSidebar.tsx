@@ -4,6 +4,8 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConvItem } from '@/client/lilka/components/molecules/ConvItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { Stagger } from '@/client/lilka/components/motion';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { ActionMenu, type ActionMenuItem } from '@/client/lilka/features/chat/components/ActionMenu';
 import type { ChatAction } from '@/client/lilka/features/chat/components/ChatActionsMenu';
 import { isPlaceholderConversation } from '@/client/lilka/features/chat/conversationPresentation';
@@ -59,15 +61,6 @@ const sectionHeaderStyle: CSSProperties = {
 const sidebarControlStyle: CSSProperties = {
   ...inputStyle,
   fontSize: 12,
-};
-
-const emptyStateStyle: CSSProperties = {
-  padding: '18px 14px',
-  fontSize: 12,
-  lineHeight: 1.45,
-  color: 'var(--lk-fg-3)',
-  textAlign: 'center',
-  overflowWrap: 'anywhere',
 };
 
 const listStyle: CSSProperties = {
@@ -439,30 +432,37 @@ export function ChatSidebar({
                 listStyle: 'none',
               }}
             >
-              {section.items.map((conversation) => (
-                <ConversationRow
-                  key={conversation.id}
-                  conversation={conversation}
-                  generating={generatingConversationIds.has(conversation.id)}
-                  unread={unreadConversationIds.has(conversation.id)}
-                  activeId={activeId}
-                  activeConversationMenu={activeConversationMenu}
-                  onSelect={onSelect}
-                  onConversationAction={onConversationAction}
-                  rail={rail}
-                />
-              ))}
+              <Stagger>
+                {section.items.map((conversation) => (
+                  <ConversationRow
+                    key={conversation.id}
+                    conversation={conversation}
+                    generating={generatingConversationIds.has(conversation.id)}
+                    unread={unreadConversationIds.has(conversation.id)}
+                    activeId={activeId}
+                    activeConversationMenu={activeConversationMenu}
+                    onSelect={onSelect}
+                    onConversationAction={onConversationAction}
+                    rail={rail}
+                  />
+                ))}
+              </Stagger>
             </ul>
           </section>
         ))}
         {sections.length === 0 && !rail && (
-          <div style={emptyStateStyle} role="status">
-            {query
-              ? uiText('chat.no.conversations.match.your.search.ca4fd5')
-              : archived
-                ? uiText('chat.no.archived.conversations.archived.conversations.appear.here.for.reference.84921d')
-                : uiText('chat.no.conversations.yet.start.a.conversation.with.an.agent.3bb60d')}
-          </div>
+          <EmptyState
+            icon="Chat"
+            density="inline"
+            role="status"
+            title={
+              query
+                ? uiText('chat.no.conversations.match.your.search.ca4fd5')
+                : archived
+                  ? uiText('chat.no.archived.conversations.archived.conversations.appear.here.for.reference.84921d')
+                  : uiText('chat.no.conversations.yet.start.a.conversation.with.an.agent.3bb60d')
+            }
+          />
         )}
       </div>
 

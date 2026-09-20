@@ -565,12 +565,13 @@ export function SystemBehaviorDetailPanel({
               ).map(([mode, label]) => {
                 const active = (generated ? 'agent' : 'fixed') === mode;
                 return (
-                  <button
+                  <Button
                     key={mode}
                     type="button"
                     role="radio"
                     aria-checked={active}
-                    className={`lk-btn lk-sm ${active ? 'lk-primary' : 'lk-ghost'}`}
+                    size="sm"
+                    variant={active ? 'primary' : 'ghost'}
                     onClick={() => setPrompts((current) => ({ ...current, mode }))}
                     style={{
                       minHeight: 36,
@@ -582,7 +583,7 @@ export function SystemBehaviorDetailPanel({
                     }}
                   >
                     {label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>

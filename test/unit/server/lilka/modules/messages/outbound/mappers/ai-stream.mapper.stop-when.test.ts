@@ -31,8 +31,8 @@ describe('AiStreamMapper buildStreamResult', () => {
       maxSteps?: number;
     };
     expect(call.stopWhen).toBeArray();
-    expect(call.stopWhen?.[0]).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
-    expect(call.stopWhen).toHaveLength(1);
+    expect(call.stopWhen?.[1]).toEqual({ kind: 'step-count-is', count: MAX_AGENT_STREAM_STEPS });
+    expect(call.stopWhen).toHaveLength(2);
     expect(call.experimental_continueSteps).toBeUndefined();
     expect(call.maxSteps).toBeUndefined();
     expect(MAX_AGENT_STREAM_STEPS).toBe(1_000);
@@ -54,8 +54,8 @@ describe('AiStreamMapper buildStreamResult', () => {
     const call = streamTextMock.mock.calls.at(-1)?.[0] as { toolChoice?: string; activeTools?: string[]; stopWhen: Array<unknown> };
     expect(call.toolChoice).toBe('required');
     expect(call.activeTools).toEqual(['send_task']);
-    expect(call.stopWhen).toHaveLength(2);
-    const stop = call.stopWhen[1] as (input: unknown) => boolean;
+    expect(call.stopWhen).toHaveLength(3);
+    const stop = call.stopWhen[2] as (input: unknown) => boolean;
     expect(
       stop({
         steps: [

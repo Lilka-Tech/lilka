@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { FileSystemIconGlyph } from '@/client/lilka/components/molecules/FileSystemIcon';
 import { type FileSystemIconTarget, useFileSystemIconResolver, useResolvedFileSystemIcons } from '@/client/lilka/features/appearance/hooks';
@@ -844,16 +845,17 @@ export function CodeEditorArea({
               {uiText('code.mb.the.content.was.not.read.to.avoid.freezing.8c0262')}
             </span>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-              <button
+              <Button
                 type="button"
-                className="lk-btn lk-ghost lk-sm"
+                variant="ghost"
+                size="sm"
                 onClick={() => window.open(buildWorkspaceAssetUrl(largeTextFile.path, workspaceBoundaryRoot, { download: true }), '_blank')}
               >
                 <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
-              </button>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => handleClosePaths([largeTextFile.path])}>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => handleClosePaths([largeTextFile.path])}>
                 <Icon name="X" size="sm" /> {uiText('code.close.tab.28d136')}
-              </button>
+              </Button>
             </div>
           </div>
         )}

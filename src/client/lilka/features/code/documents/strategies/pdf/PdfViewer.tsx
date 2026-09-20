@@ -1,7 +1,9 @@
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 import * as pdfjsLib from 'pdfjs-dist';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
 
@@ -157,16 +159,18 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm"
+            variant="ghost"
+            size="sm"
+            iconOnly
             onClick={zoomOut}
             disabled={loading || !!error || scale <= MIN_SCALE}
             title={uiText('components.zoom.out.5cfd8d')}
             aria-label={uiText('components.zoom.out.5cfd8d')}
           >
             <Icon name="Minus" size="sm" />
-          </button>
+          </Button>
           <span
             style={{
               minWidth: 48,
@@ -178,16 +182,18 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
           >
             {Math.round(scale * 100)}%
           </span>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm"
+            variant="ghost"
+            size="sm"
+            iconOnly
             onClick={zoomIn}
             disabled={loading || !!error || scale >= MAX_SCALE}
             title={uiText('components.zoom.in.3f2e3f')}
             aria-label={uiText('components.zoom.in.3f2e3f')}
           >
             <Icon name="Plus" size="sm" />
-          </button>
+          </Button>
         </div>
 
         {numPages > 0 && (
@@ -198,15 +204,15 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
 
         <div style={{ flex: 1 }} />
 
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={askAi} title={uiText('code.ask.ai.about.this.pdf.e8963b')}>
+        <Button type="button" variant="ghost" size="sm" onClick={askAi} title={uiText('code.ask.ai.about.this.pdf.e8963b')}>
           <Icon name="Sparkles" size="sm" />
           <span>{uiText('components.ask.ai.5d7b75')}</span>
-        </button>
+        </Button>
 
-        <a className="lk-btn lk-ghost lk-sm" href={ctx.assetUrl} download={ctx.descriptor.name} title={uiText('code.download.file.7777aa')}>
+        <LinkButton variant="ghost" size="sm" href={ctx.assetUrl} download={ctx.descriptor.name} title={uiText('code.download.file.7777aa')}>
           <Icon name="Download" size="sm" />
           <span>{uiText('components.download.aaf7c7')}</span>
-        </a>
+        </LinkButton>
       </div>
 
       <div
@@ -251,10 +257,10 @@ export function PdfViewer({ ctx }: DocumentViewerProps) {
             <span>
               {uiText('code.error.loading.pdf.7d5b12')} {error}
             </span>
-            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setReloadKey((k) => k + 1)}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setReloadKey((k) => k + 1)}>
               <Icon name="Refresh" size="sm" />
               <span>{uiText('components.try.again.04fc24')}</span>
-            </button>
+            </Button>
           </div>
         )}
 

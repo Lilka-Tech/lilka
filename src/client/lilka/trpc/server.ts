@@ -21,6 +21,7 @@ import { ConversationProcessingRunSchema } from "@/server/shared/types/conversat
 import { AgencyVersionListResponseSchema, AgencyVersionResponseSchema, QueryAgencyVersionByIdSchema, QueryAgencyVersionsByAgencyIdSchema, SaveAsNewAgencyVersionSchema, SetCurrentAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
 import { CognitiveEngineRefSchema } from "@/server/shared/types/cognitive-policy";
 import { AgentListResponseSchema, AgentResponseSchema, CognitiveEngineListResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DecisionModelListResponseSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
+import { AgentRuntimeProfileIdSchema } from "@/server/shared/types/agent-runtime-behavior";
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema, DeleteAppearanceBackgroundResponseSchema, SaveAppearanceBackgroundInputSchema } from "../../../server/lilka/appearance-backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
@@ -258,6 +259,43 @@ const appRouter = t.router({
     copyAgentToProject: publicProcedure
       .input(CopyAgentToProjectSchema)
       .output(AgentResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryAgentEffectiveRuntime: publicProcedure
+      .input(z.object({ agentId: UuidSchema, projectId: UuidSchema }))
+      .output(z.object({
+      controller: z.string(),
+      memoryRetrieval: z.boolean(),
+      knowledgeRetrieval: z.boolean(),
+      toolFilter: z
+        .object({
+          denied: z.array(z.string()).optional(),
+          allowed: z.array(z.string()).optional(),
+        })
+        .nullable(),
+      hasSubagentRoute: z.boolean(),
+      loopEngine: z.object({
+        kind: z.enum(['model', 'decision', 'acp', 'none']),
+        ref: z.string().nullable(),
+      }),
+      toolRoutingEngine: z.object({
+        kind: z.enum(['model', 'decision', 'acp', 'none']),
+        ref: z.string().nullable(),
+      }),
+    }))
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    bulkApplyAgentRuntimeProfile: publicProcedure
+      .input(z
+      .object({
+        projectId: UuidSchema,
+        agentIds: z.array(UuidSchema).min(1).max(100),
+        runtimeProfile: AgentRuntimeProfileIdSchema,
+        runtimeBehaviorOverrides: z
+          .record(z.string(), z.object({ enabled: z.boolean().optional(), prompts: z.record(z.string(), z.string()).optional() }))
+          .nullable()
+          .optional(),
+      })
+      .strict())
+      .output(z.object({ updated: z.number() }))
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryDecisionModels: publicProcedure
       .output(DecisionModelListResponseSchema)

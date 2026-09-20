@@ -2,6 +2,9 @@ import { useMemo, useState } from 'react';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { ToggleFilterChip } from '@/client/lilka/components/molecules/ToggleFilterChip';
+import { Stagger } from '@/client/lilka/components/motion';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { getAgencyStepCount, getAgencyWorkflowMeta } from '@/client/lilka/features/agencies/agencyPresentation';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -33,21 +36,6 @@ const filterRowStyle = {
   gap: 6,
   padding: '0 8px 6px',
 };
-
-function filterChipStyle(active: boolean) {
-  return {
-    height: 24,
-    padding: '0 8px',
-    borderRadius: 999,
-    border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-    background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-    color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-    fontSize: 11,
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: 'var(--lk-ff)',
-  };
-}
 
 function emptyListMessage(variant: AgenciesSidebarVariant, hasFilters: boolean): string {
   if (hasFilters) return uiText('chat.no.agencies.match.the.filters.ecd64c');
@@ -93,35 +81,33 @@ export function AgenciesSidebar({ agencies, activeAgencyId, onSelectAgency, isLo
         {FILTER_OPTIONS.map((option) => {
           const active = stepFilter === option.id;
           return (
-            <button key={option.id} type="button" aria-pressed={active} onClick={() => setStepFilter(option.id)} style={filterChipStyle(active)}>
+            <ToggleFilterChip key={option.id} active={active} onClick={() => setStepFilter(option.id)}>
               {option.label}
-            </button>
+            </ToggleFilterChip>
           );
         })}
       </fieldset>
 
       <div style={{ padding: '0 6px 6px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 0 }}>
-        {filtered.map((agency) => (
-          <EntityListItem
-            key={agency.id}
-            showAvatar={false}
-            name={agency.name}
-            typeLabel="Workflow"
-            meta={getAgencyWorkflowMeta(agency)}
-            active={agency.id === activeAgencyId}
-            onClick={() => onSelectAgency(agency.id)}
-          />
-        ))}
+        <Stagger>
+          {filtered.map((agency) => (
+            <EntityListItem
+              key={agency.id}
+              showAvatar={false}
+              name={agency.name}
+              typeLabel="Workflow"
+              meta={getAgencyWorkflowMeta(agency)}
+              active={agency.id === activeAgencyId}
+              onClick={() => onSelectAgency(agency.id)}
+            />
+          ))}
+        </Stagger>
 
         {isLoading && filtered.length === 0 && (
           <div style={{ padding: 14, fontSize: 11, color: 'var(--lk-fg-3)', textAlign: 'center' }}>{uiText('components.loading.bca482')}</div>
         )}
 
-        {!isLoading && filtered.length === 0 && (
-          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {emptyListMessage(variant, hasFilters)}
-          </div>
-        )}
+        {!isLoading && filtered.length === 0 && <EmptyState icon="Agency" density="inline" title={emptyListMessage(variant, hasFilters)} role="status" />}
       </div>
     </div>
   );

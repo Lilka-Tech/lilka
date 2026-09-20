@@ -26,7 +26,7 @@ async function gitWorkspace(): Promise<string> {
 }
 
 async function writeHarness(root: string, originId: string): Promise<string> {
-  const harnessRoot = join(root, '.lilka');
+  const harnessRoot = join(root, '.agents');
   await mkdir(harnessRoot, { recursive: true });
   await writeFile(
     join(harnessRoot, 'manifest.yaml'),

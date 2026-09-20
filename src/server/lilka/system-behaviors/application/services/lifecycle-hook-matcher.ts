@@ -7,6 +7,10 @@ export function lifecycleHookMatches(binding: Pick<BehaviorHookBindingEntity, 'e
   if (binding.event !== payload.hookEvent) return false;
   const matcher = binding.matcher?.trim();
   if (!matcher) return true;
+  if (matcher.startsWith('agent:')) {
+    const expectedAgentId = matcher.slice('agent:'.length).trim();
+    return Boolean(payload.agentId?.trim()) && payload.agentId?.trim() === expectedAgentId;
+  }
   if (TOOL_EVENTS.has(payload.hookEvent) && !payload.toolName?.trim()) return false;
   if (!TOOL_EVENTS.has(payload.hookEvent)) return true;
   try {

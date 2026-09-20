@@ -401,6 +401,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
         onSectionSelect={onSectionSelect}
         showSectionPicker={showSectionPicker}
         headerActions={<div ref={setBehaviorsHeaderActionsTarget} style={{ display: 'contents' }} />}
+        flush
       >
         <HarnessBehaviorsContent headerActionsTarget={behaviorsHeaderActionsTarget} />
       </HarnessContentShell>

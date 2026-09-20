@@ -4,6 +4,8 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { ProjectForm, type ProjectFormValues } from '@/client/lilka/components/molecules/ProjectForm';
+import { Stagger } from '@/client/lilka/components/motion';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { ProjectActionsMenu } from '@/client/lilka/features/projects/components/ProjectActionsMenu';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { ProjectListItemResponse } from '@/server/lilka/projects/inbound/dtos/project.dto';
@@ -92,36 +94,41 @@ export function ProjectsSidebar({ projects, activeProjectId, onSelectProject, on
 
       {/* Project list */}
       <div style={{ padding: '6px 8px', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-        {filtered.map((project) => (
-          <div key={project.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <EntityListItem
-                fallbackIcon="FolderOpen"
-                showAvatar={false}
-                name={project.name}
-                active={project.id === activeProjectId}
-                onClick={() => onSelectProject(project.id)}
-              />
+        <Stagger>
+          {filtered.map((project) => (
+            <div key={project.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', minWidth: 0 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <EntityListItem
+                  fallbackIcon="FolderOpen"
+                  showAvatar={false}
+                  name={project.name}
+                  active={project.id === activeProjectId}
+                  onClick={() => onSelectProject(project.id)}
+                />
+              </div>
+              <div style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
+                <ProjectActionsMenu
+                  project={{
+                    id: project.id,
+                    name: project.name,
+                    emoji: project.emoji,
+                    description: project.description,
+                    localFolderPath: project.localFolderPath,
+                    recordingsTtlDays: project.recordingsTtlDays,
+                  }}
+                />
+              </div>
             </div>
-            <div style={{ position: 'absolute', right: 6, top: '50%', transform: 'translateY(-50%)' }}>
-              <ProjectActionsMenu
-                project={{
-                  id: project.id,
-                  name: project.name,
-                  emoji: project.emoji,
-                  description: project.description,
-                  localFolderPath: project.localFolderPath,
-                  recordingsTtlDays: project.recordingsTtlDays,
-                }}
-              />
-            </div>
-          </div>
-        ))}
+          ))}
+        </Stagger>
 
         {filtered.length === 0 && (
-          <div style={{ padding: 16, fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query ? uiText('chat.no.projects.match.your.search.969bcf') : uiText('chat.use.new.project.to.create.your.first.project.a56c07')}
-          </div>
+          <EmptyState
+            icon="FolderOpen"
+            density="inline"
+            title={query ? uiText('chat.no.projects.match.your.search.969bcf') : uiText('chat.use.new.project.to.create.your.first.project.a56c07')}
+            role="status"
+          />
         )}
       </div>
     </div>

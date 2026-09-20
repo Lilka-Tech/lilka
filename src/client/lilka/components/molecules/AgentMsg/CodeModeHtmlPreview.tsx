@@ -1,5 +1,6 @@
 import { type CSSProperties, memo, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
+import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { ToolPayloadInspector } from './ToolPayloadInspector';
 
@@ -58,16 +59,17 @@ export const CodeModeHtmlPreview = memo(function CodeModeHtmlPreview({ html, tit
           {title}
         </span>
         <div style={{ flex: 1 }} />
-        <button
+        <Button
           type="button"
-          className="lk-btn lk-ghost lk-sm"
+          variant="ghost"
+          size="sm"
           onClick={() => setShowSource((v) => !v)}
           aria-pressed={showSource}
           style={{ fontSize: 10, minHeight: 24, padding: '2px 6px' }}
         >
           <Icon name="CodeM" size="sm" />
           {showSource ? 'Preview' : uiText('components.code.c35510')}
-        </button>
+        </Button>
       </div>
       {showSource ? (
         <ToolPayloadInspector label={uiText('components.html.code.11d6fa')} value={html} />

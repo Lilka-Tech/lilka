@@ -166,7 +166,7 @@ describe('execution presentation', () => {
       );
       const activityToggle = activityToggles(container)[0];
       await act(async () => activityToggle!.click());
-      const toolHeader = container.querySelector('[data-tool-call-id="t1"] [role="button"]') as HTMLElement;
+      const toolHeader = container.querySelector('[data-tool-call-id="t1"] > button') as HTMLElement;
       expect(toolHeader.getAttribute('aria-expanded')).toBe('false');
       await act(async () => toolHeader.click());
       expect(toolHeader.getAttribute('aria-expanded')).toBe('true');

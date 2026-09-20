@@ -36,6 +36,7 @@ export const AGENT_SECTIONS: ResourceSectionDef[] = [
   { id: 'overview', label: uiText('workshop.overview.d30838'), icon: 'Home', group: uiText('components.general.b6748d') },
   { id: 'prompt', label: 'Prompt', icon: 'Prompt', group: uiText('components.behavior.9d6e76') },
   { id: 'identity', label: uiText('components.identity.75d067'), icon: 'User', group: uiText('components.behavior.9d6e76') },
+  { id: 'runtime', label: uiText('agents.runtimeContext.movedTitle'), icon: 'Bolt', group: uiText('components.behavior.9d6e76') },
   { id: 'capabilities', label: uiText('components.capabilities.a4a9d4'), icon: 'Tool', group: uiText('components.resources.fb7f24') },
   { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
 ];

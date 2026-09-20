@@ -519,6 +519,8 @@ export class ApplyProjectSnapshotUseCase {
         decisionMode: item.decisionMode,
         decisionPolicy: item.decisionPolicy ?? null,
         cognitivePolicy: null,
+        ...(item.runtimeProfile !== undefined ? { runtimeProfile: item.runtimeProfile } : {}),
+        ...(item.runtimeBehaviorOverrides !== undefined ? { runtimeBehaviorOverrides: item.runtimeBehaviorOverrides } : {}),
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
       if (knowledgeLabIds !== undefined) await this.knowledgeBindings!.replace(created, knowledgeLabIds as UUID[], 'portable-import');

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PortableHistoryBundleService } from '@/server/lilka/harness/history/portable-history-bundle.service';
-import { packHarnessDirectory, packPortableRuntimeDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
 import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-v0.helpers';
+import { packHarnessDirectory, packPortableRuntimeDirectory } from '@/server/shared/cloud/cloud-lilka-bundle';
 import { HarnessLocationResolver } from './harness-location-resolver.service';
 
 @Injectable()

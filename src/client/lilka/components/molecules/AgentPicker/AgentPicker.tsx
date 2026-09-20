@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useS
 import { createPortal } from 'react-dom';
 import { t as uiText } from '@/client/lilka/i18n';
 import { isAcpAgent } from '@/client/lilka/utils/agentPresentation';
+import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { buildEntry, type PickerEntry } from '../AgentAgencyPicker/AgentAgencyPicker.helpers';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
@@ -150,11 +151,10 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
 
   return (
     <div style={{ position: 'relative', minWidth: 0 }}>
-      <button
+      <Button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((current) => !current)}
-        className="lk-btn"
         disabled={disabled || agents.length === 0}
         style={{
           height: triggerHeight,
@@ -203,7 +203,7 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
             opacity: 0.6,
           }}
         />
-      </button>
+      </Button>
 
       {open &&
         createPortal(

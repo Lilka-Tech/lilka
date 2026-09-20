@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-20T06:17:02.672Z",
-  "totalFiles": 1317,
-  "totalBatches": 1221,
+  "generatedAt": "2026-09-20T20:19:54.997Z",
+  "totalFiles": 1324,
+  "totalBatches": 1226,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -3856,6 +3856,30 @@
       ]
     },
     {
+      "id": "pure:file:test/unit/client/lilka/features/projects/agent-runtime-block-state.test.ts",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/agent-runtime-block-state.test.ts"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/agent-runtime-block-state.test.ts"
+      ]
+    },
+    {
+      "id": "pure:file:test/unit/client/lilka/features/projects/agent-runtime-editor.dom.test.tsx",
+      "tier": "pure",
+      "mode": "file",
+      "paths": [
+        "test/unit/client/lilka/features/projects/agent-runtime-editor.dom.test.tsx"
+      ],
+      "concurrency": 8,
+      "files": [
+        "test/unit/client/lilka/features/projects/agent-runtime-editor.dom.test.tsx"
+      ]
+    },
+    {
       "id": "pure:file:test/unit/client/lilka/features/projects/BrokerReviewWorkspace.test.ts",
       "tier": "pure",
       "mode": "file",
@@ -6555,6 +6579,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/agencies/outbound/seed/video-editing-agency.seed.utils.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/agents/agent-effective-runtime-summary.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/agents/agent-effective-runtime-summary.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/agents/agent-effective-runtime-summary.test.ts"
       ]
     },
     {
@@ -11250,6 +11286,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/providers/domain/removed-custom-providers.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/providers/domain/removed-custom-providers.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/providers/domain/removed-custom-providers.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/providers/domain/repositories/providers.repository.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -14704,6 +14752,19 @@
       ]
     },
     {
+      "id": "sqlite:test/unit/shared/cognitive",
+      "tier": "sqlite",
+      "mode": "directory",
+      "paths": [
+        "test/unit/shared/cognitive"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/shared/cognitive/decision-model-id-alias.test.ts",
+        "test/unit/shared/cognitive/merge-runtime-behavior-snapshots.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:test/unit/shared/helpers",
       "tier": "sqlite",
       "mode": "directory",
@@ -14712,6 +14773,7 @@
       ],
       "concurrency": 2,
       "files": [
+        "test/unit/shared/helpers/cognitive-tool-filter.helper.test.ts",
         "test/unit/shared/helpers/cron-schedule.helper.test.ts",
         "test/unit/shared/helpers/file-type-classifier.helper.test.ts",
         "test/unit/shared/helpers/hook-command-output.helper.test.ts"

@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from 'react';
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
@@ -294,43 +295,24 @@ export function ProvidersTab() {
             ariaLabel={uiText('components.configured.providers.51f717')}
           />
         ) : null}
-
-        {editingProvider && editingDraft ? (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-              padding: '10px 12px',
-              background: 'var(--lk-bg-2)',
-              border: '1px solid var(--lk-border)',
-              borderRadius: 'var(--lk-r-sm)',
-            }}
-          >
-            <ProviderForm
-              draft={editingDraft}
-              onChange={setEditingDraft}
-              nameReadOnly={isSystemProvider(editingProvider.name)}
-              title={uiText('console.edit.provider.4a699f', { value0: editingProvider.name })}
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setEditingId(null);
-                  setEditingDraft(null);
-                }}
-              >
-                {uiText('components.cancel.c111e0')}
-              </Button>
-              <Button variant="primary" size="sm" disabled={update.isPending} onClick={() => void saveEdit(editingProvider.id)}>
-                {update.isPending ? uiText('components.saving.provider.fadcac') : uiText('console.save.provider.62a2de')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
       </div>
+
+      {editingProvider && editingDraft ? (
+        <ProviderEditDialog
+          open
+          title={uiText('console.edit.provider.4a699f', { value0: editingProvider.name })}
+          draft={editingDraft}
+          nameReadOnly={isSystemProvider(editingProvider.name)}
+          isPending={update.isPending}
+          onChange={setEditingDraft}
+          onClose={() => {
+            if (update.isPending) return;
+            setEditingId(null);
+            setEditingDraft(null);
+          }}
+          onSave={() => void saveEdit(editingProvider.id)}
+        />
+      ) : null}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <ProviderForm draft={draft} onChange={setDraft} title={uiText('console.new.custom.provider.a1de2c')} />
@@ -346,16 +328,140 @@ export function ProvidersTab() {
   );
 }
 
+const providerEditOverlayStyle: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  zIndex: 1200,
+  display: 'grid',
+  placeItems: 'center',
+  overflow: 'auto',
+  padding: 16,
+  background: 'oklch(0.12 0.01 300 / 0.62)',
+};
+
+const providerEditDialogStyle: CSSProperties = {
+  position: 'relative',
+  zIndex: 1,
+  display: 'flex',
+  flexDirection: 'column',
+  width: 'min(640px, calc(100vw - 32px))',
+  maxHeight: 'calc(100dvh - 32px)',
+  overflow: 'hidden',
+  border: '1px solid var(--lk-border)',
+  borderRadius: 'var(--lk-r-lg)',
+  background: 'var(--lk-panel)',
+  color: 'var(--lk-fg)',
+  boxShadow: 'var(--lk-sh-pop)',
+  outline: 'none',
+};
+
+function ProviderEditDialog({
+  open,
+  title,
+  draft,
+  nameReadOnly,
+  isPending,
+  onChange,
+  onClose,
+  onSave,
+}: {
+  open: boolean;
+  title: string;
+  draft: ProviderDraft;
+  nameReadOnly: boolean;
+  isPending: boolean;
+  onChange: (draft: ProviderDraft) => void;
+  onClose: () => void;
+  onSave: () => void;
+}) {
+  const dialogRef = useRef<HTMLElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isPending) onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open, isPending, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => dialogRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
+  if (!open || typeof document === 'undefined') return null;
+
+  const dialog = (
+    <div style={providerEditOverlayStyle}>
+      <button
+        type="button"
+        aria-label={uiText('components.cancel.c111e0')}
+        tabIndex={-1}
+        disabled={isPending}
+        onClick={onClose}
+        style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
+      />
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={providerEditDialogStyle}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            padding: '14px 16px',
+            borderBottom: '1px solid var(--lk-divider)',
+            flexShrink: 0,
+          }}
+        >
+          <Icon name="Tool" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
+          <h2 id={titleId} style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.35 }}>
+            {title}
+          </h2>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} disabled={isPending} onClick={onClose}>
+            <Icon name="X" size="sm" />
+          </Button>
+        </div>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16 }}>
+          <ProviderForm draft={draft} onChange={onChange} nameReadOnly={nameReadOnly} embedded />
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            gap: 8,
+            padding: '12px 16px',
+            borderTop: '1px solid var(--lk-divider)',
+            flexShrink: 0,
+          }}
+        >
+          <Button variant="ghost" size="sm" disabled={isPending} onClick={onClose}>
+            {uiText('components.cancel.c111e0')}
+          </Button>
+          <Button variant="primary" size="sm" disabled={isPending} onClick={onSave}>
+            {isPending ? uiText('components.saving.provider.fadcac') : uiText('console.save.provider.62a2de')}
+          </Button>
+        </div>
+      </section>
+    </div>
+  );
+
+  return createPortal(dialog, document.body);
+}
+
 function ProviderForm({
   draft,
   onChange,
   title,
   nameReadOnly = false,
+  embedded = false,
 }: {
   draft: ProviderDraft;
   onChange: (draft: ProviderDraft) => void;
-  title: string;
+  title?: string;
   nameReadOnly?: boolean;
+  embedded?: boolean;
 }) {
   const setField = (field: keyof ProviderDraft, value: ProviderDraft[keyof ProviderDraft]) => onChange({ ...draft, [field]: value });
   const updateAuthField = (index: number, patch: Partial<AuthFieldDraft>) => {
@@ -363,9 +469,20 @@ function ProviderForm({
     setField('authFields', next);
   };
 
+  const shellStyle: CSSProperties = embedded
+    ? { display: 'flex', flexDirection: 'column', gap: 8 }
+    : {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        padding: 10,
+        border: '1px solid var(--lk-border)',
+        borderRadius: 'var(--lk-r-sm)',
+      };
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, border: '1px solid var(--lk-border)', borderRadius: 'var(--lk-r-sm)' }}>
-      <div style={{ fontSize: 12, fontWeight: 600 }}>{title}</div>
+    <div style={shellStyle}>
+      {title ? <div style={{ fontSize: 12, fontWeight: 600 }}>{title}</div> : null}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
         <Field
           label={uiText('console.provider.name.c734ce')}

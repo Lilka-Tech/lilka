@@ -1,12 +1,12 @@
 import { lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { stringify } from 'yaml';
 import { ProjectHarnessCreationDetectorService } from '@/server/lilka/projects/domain/services/project-harness-creation-detector.service';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { HARNESS_DIRECTORY_NAME } from '@/server/shared/schemas/harness-git.schema';
 import { HarnessFilesystemStore } from '../../domain/services/harness-filesystem.store';
 import { HarnessManifestParser } from '../../domain/services/harness-manifest-parser.service';
 import { HarnessSecurityService } from '../../domain/services/harness-security.service';

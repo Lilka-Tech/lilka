@@ -58,7 +58,7 @@ it('shows real call duration and reported files, protects failures and keeps the
     expect(activityToggle).not.toBeUndefined();
     await act(async () => activityToggle!.click());
     expect(container.textContent).toContain('Failed Tool');
-    const writeFileHeader = container.querySelector('[data-tool-call-id="ok"] [role="button"]') as HTMLElement;
+    const writeFileHeader = container.querySelector('[data-tool-call-id="ok"] > button') as HTMLElement;
     await act(async () => writeFileHeader.click());
     expect(container.textContent).toContain('qa.txt');
     expect(container.textContent).toContain('modified');

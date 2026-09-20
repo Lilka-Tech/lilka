@@ -276,7 +276,7 @@ describe('real adapter execution strategies, fake backends (CRP-01/03/06/07/08/0
     expect(
       output.result.streamParts.some((part) => part.type === 'tool-result' && part.toolName === 'check' && JSON.stringify(part.output).includes('checked')),
     ).toBe(true);
-    expect(f.snapshots[0].requestMetadata.executionStrategy).toEqual({ requested: 'system_1_first', effective: 'system_1_first' });
+    expect(f.snapshots[0].requestMetadata.composition?.effectiveController).toBe('closed');
   });
 
   test('System 2 Only never invokes configured System 1', async () => {
@@ -327,9 +327,10 @@ describe('real adapter execution strategies, fake backends (CRP-01/03/06/07/08/0
     const output = await f.run();
     expect(output.result.text).toBe('finished');
     expect(f.actions.at(-1)).toBe('copilot');
-    expect(f.snapshots[0].requestMetadata.executionStrategy).toEqual({
-      requested: 'system_1_first',
-      effective: 'system_2_first',
+    expect(f.snapshots[0].requestMetadata.composition).toEqual({
+      requestedController: 'closed',
+      effectiveController: 'generative',
+      primaryEngines: [],
       fallbackReason: 'transport_owns_loop',
     });
   });
@@ -352,7 +353,7 @@ describe('System 1 Only shares the adapter loop without resolving System 2 (CRP-
     expect(output.result.streamParts.filter((part) => part.type === 'tool-result')).toMatchObject([
       { toolName: 'check', output: { status: 'checked', enabled: true } },
     ]);
-    expect(f.snapshots[0].requestMetadata.executionStrategy).toEqual({ requested: 'system_1_only', effective: 'system_1_only' });
+    expect(f.snapshots[0].requestMetadata.composition?.effectiveController).toBe('closed');
   });
 
   test.each([

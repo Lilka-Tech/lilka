@@ -1,6 +1,6 @@
-import { trpc } from '@/client/lilka/service';
-import { t as uiText } from '@/client/lilka/i18n';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
+import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 
 type EngineDenylistBehaviorPanelProps = {
   prompts: Record<string, string>;

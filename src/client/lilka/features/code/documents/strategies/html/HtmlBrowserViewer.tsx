@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DocumentViewerProps } from '../../types';
@@ -23,9 +24,9 @@ export function HtmlBrowserViewer({ ctx }: DocumentViewerProps) {
           <Icon name="Web" size="sm" /> {uiText('components.browser.d4fd11')}
         </span>
         <div style={{ flex: 1 }} />
-        <button type="button" className="lk-btn lk-ghost lk-sm" onClick={ctx.requestOpenAsText}>
+        <Button type="button" variant="ghost" size="sm" onClick={ctx.requestOpenAsText}>
           <Icon name="CodeM" size="sm" /> {uiText('code.open.as.text.8222e3')}
-        </button>
+        </Button>
       </div>
       <iframe
         title={uiText('code.browser.522650', { value0: ctx.descriptor.name })}

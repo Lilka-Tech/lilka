@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import { isToolNameAllowedByFilter } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import { ArgumentClassificationService } from '../../domain/services/argument-classification.service';
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
@@ -194,6 +195,11 @@ export class CognitiveRuntimeTurnCoordinator {
       }
       if (outcome.domain === DECISION_DOMAIN_TOOL_ROUTING && !outcome.fallbackSystem2 && outcome.result.selectedToolName) {
         selectedToolName = outcome.result.selectedToolName;
+        const toolFilter = input.agent.cognitivePolicy?.toolFilter;
+        if (toolFilter && !isToolNameAllowedByFilter(selectedToolName, toolFilter)) {
+          if (policy) throw new CognitiveOperationUnsupportedError('tool_selection', 'tool_denied_by_project_policy');
+          return unsupported('tool_denied_by_project_policy');
+        }
         if (closed) {
           const schema = enrichedState.toolArgumentSchemas?.[selectedToolName];
           if (!schema) return unsupported('tool_schema_unavailable');

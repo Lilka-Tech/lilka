@@ -1,16 +1,11 @@
 import type { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
-import type { CognitivePolicy, CognitiveRoute } from '@/server/shared/types/cognitive-policy';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import type { CognitivePolicy, CognitiveRoute } from '@/server/shared/types/cognitive-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 
 type EngineIds = { modelId: string; decisionId: string };
 
-async function upsert(
-  service: SystemBehaviorService,
-  projectId: UUID,
-  behaviorKey: string,
-  input: { enabled: boolean; prompts?: Record<string, string> },
-) {
+async function upsert(service: SystemBehaviorService, projectId: UUID, behaviorKey: string, input: { enabled: boolean; prompts?: Record<string, string> }) {
   await service.update({
     projectId,
     behaviorKey: behaviorKey as never,
@@ -46,11 +41,7 @@ function executorPrompts(route: CognitiveRoute | undefined): Record<string, stri
 }
 
 /** Applies an explicit cognitive policy onto project runtime behaviors (test + migration helpers). */
-export async function applyCognitivePolicyToProjectBehaviors(
-  service: SystemBehaviorService,
-  projectId: UUID,
-  policy: CognitivePolicy,
-): Promise<void> {
+export async function applyCognitivePolicyToProjectBehaviors(service: SystemBehaviorService, projectId: UUID, policy: CognitivePolicy): Promise<void> {
   const loop = policy.routes.loop;
   const loopEngine = loop?.engines[0];
   const loopExtras = loop && loop.engines.length > 1 ? engineRefs(loop.engines.slice(1)) : '';

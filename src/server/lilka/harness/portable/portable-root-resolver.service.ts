@@ -1,13 +1,8 @@
 import { lstat, readFile, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { Injectable } from '@nestjs/common';
+import { PORTABLE_ROOT_FORMAT_VERSION, PORTABLE_WORKSPACE_DIRECTORY, type PortableProjectLocation, type ResolvedPortableRoot } from './portable-root.types';
 import { discardAbandonedLegacyMigrationArtifacts } from './portable-v0.helpers';
-import {
-  PORTABLE_ROOT_FORMAT_VERSION,
-  PORTABLE_WORKSPACE_DIRECTORY,
-  type PortableProjectLocation,
-  type ResolvedPortableRoot,
-} from './portable-root.types';
 
 async function existingCanonicalPath(path: string): Promise<string> {
   const absolute = resolve(path);

@@ -9,6 +9,7 @@ import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskExecutionRecoveryService } from '@/server/lilka/tasks/domain/services/task-execution-recovery.service';
@@ -20,6 +21,7 @@ import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execu
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { createPersistedRuntimeHarness } from '../../../../fixtures/cognitive-runtime/persisted-runtime-harness';
+import { applyCognitivePolicyToProjectBehaviors, configureProjectRuntimeStrategy } from '../../../../fixtures/cognitive-runtime/project-runtime-behaviors';
 
 // Inference responses and the isolated tool capability are fixtures. The SDK,
 // repository, task/command input preparation, executor and recovery service are real.
@@ -117,10 +119,19 @@ async function createScenario(type: TaskType.AGENT | TaskType.COMMAND, explicit:
     name: `${type}-${explicit}-${effectMarker}`,
     scopeType: AgentScopeType.PROJECT,
     scopeProjectId: project.id,
-    modelId: harness.model.id,
+    modelId: model.id,
     systemPrompt: 'Record the requested effect once and complete the current visit.',
     cognitivePolicy,
   });
+  const behaviors = harness.app.get(SystemBehaviorService);
+  if (cognitivePolicy) {
+    await applyCognitivePolicyToProjectBehaviors(behaviors, project.id, cognitivePolicy);
+  } else {
+    await configureProjectRuntimeStrategy(behaviors, project.id, ExecutionStrategy.SYSTEM_2_ONLY, {
+      modelId: model.id,
+      decisionId: harness.decision.id,
+    });
+  }
   const input = `input-${crypto.randomUUID()}`;
   const command =
     type === TaskType.COMMAND

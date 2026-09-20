@@ -20,7 +20,7 @@ export const LifecycleHookEventSchema = z.enum([
 
 export type LifecycleHookEvent = z.infer<typeof LifecycleHookEventSchema>;
 
-export const BehaviorHookKeySchema = z.enum(['memory-extraction', 'self-improvement', 'chronicle', 'session-context']);
+export const BehaviorHookKeySchema = z.enum(['memory-extraction', 'self-improvement', 'chronicle', 'session-context', 'turn-enrichment']);
 export type BehaviorHookKey = z.infer<typeof BehaviorHookKeySchema>;
 
 export const HookHandlerTypeSchema = z.enum(['agency', 'behavior', 'command', 'mcp_tool']);
@@ -66,6 +66,7 @@ export type BehaviorHookBinding = z.infer<typeof BehaviorHookBindingSchema>;
 export type LifecycleHookPayload = {
   hookEvent: LifecycleHookEvent;
   projectId: string;
+  agentId?: string;
   behaviorKeys?: BehaviorHookKey[];
   sessionId?: string;
   conversationId?: string;
@@ -110,7 +111,10 @@ export const NATIVE_HOOK_CATALOG: Array<{
   },
 ];
 
-export const BEHAVIOR_HOOK_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'chronicle', 'session-context'];
+export const BEHAVIOR_HOOK_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'chronicle', 'session-context', 'turn-enrichment'];
+
+/** Hooks that may run synchronously on the conversation hot path (command / mcp_tool only). */
+export const PRE_CONTEXT_HOOK_BEHAVIOR_KEYS: BehaviorHookKey[] = ['turn-enrichment'];
 
 /** Behaviors whose hooks dispatch the owned agency directly (no shell command). */
 export const HOOKABLE_BEHAVIOR_KEYS: BehaviorHookKey[] = ['memory-extraction', 'self-improvement', 'chronicle'];

@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
 import { t as uiText } from '@/client/lilka/i18n';
+import { cn } from '@/client/lilka/lib/utils';
 
 export interface EntityListItemProps {
   fallbackIcon?: IconName;
@@ -97,9 +98,11 @@ export function EntityListItem({ fallbackIcon, showAvatar = true, name, typeLabe
       aria-current={active ? 'true' : undefined}
       aria-label={`${safeTypeLabel ? `${safeTypeLabel}: ` : ''}${safeName}${safeMeta ? `, ${safeMeta}` : ''}${selectedLabel}`}
       title={`${safeName}${safeMeta ? ` · ${safeMeta}` : ''}`}
+      data-motion={reduced ? 'reduce' : 'full'}
+      className={cn(!reduced && 'lk-row-motion')}
       style={{
         ...rowStyle,
-        transition: reduced ? 'none' : rowStyle.transition,
+        transition: reduced ? 'none' : undefined,
         background: active ? 'var(--lk-accent-soft)' : 'transparent',
         border: `1px solid ${active ? 'var(--lk-accent)' : 'transparent'}`,
         color: active ? 'var(--lk-accent)' : 'var(--lk-fg)',

@@ -26,6 +26,7 @@ export class BehaviorHookService {
     for (const behaviorKey of BEHAVIOR_HOOK_KEYS) {
       for (const [index, native] of NATIVE_HOOK_CATALOG.entries()) {
         if (behaviorKey === 'session-context' && native.event !== 'SessionStart') continue;
+        if (behaviorKey === 'turn-enrichment' && native.event !== 'UserPromptSubmit') continue;
         const existing = await this.repository.findOne({ where: { projectId, behaviorKey, nativeKey: native.nativeKey } });
         if (existing) continue;
         const seed = resolveBehaviorHookSeed({

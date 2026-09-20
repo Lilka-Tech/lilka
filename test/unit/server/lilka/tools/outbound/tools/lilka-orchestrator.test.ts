@@ -5,6 +5,7 @@ function buildOrchestrator() {
   const toolGroups = {
     agentMigrationTools: { registerAll: mock(() => {}) },
     agencyTools: { registerAll: mock(() => {}) },
+    conversationProcessingTools: { registerAll: mock(() => {}) },
     agentTools: { registerAll: mock(() => {}) },
     modelTools: { registerAll: mock(() => {}) },
     projectTools: { registerAll: mock(() => {}) },
@@ -25,6 +26,7 @@ function buildOrchestrator() {
 
   const orchestrator = new LilkaToolsOrchestrator(
     toolGroups.agencyTools as any,
+    toolGroups.conversationProcessingTools as any,
     toolGroups.agentMigrationTools as any,
     toolGroups.agentTools as any,
     toolGroups.modelTools as any,

@@ -1,3 +1,4 @@
+import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import {
   COGNITIVE_FALLBACK_TRIGGERS,
   type CognitiveFallbackTrigger,
@@ -5,7 +6,6 @@ import {
   type CognitiveRoute,
   CognitiveRouteSchema,
 } from '@/server/shared/types/cognitive-policy';
-import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 
 export type RuntimeBehaviorRouteConfig = {
   fallbackOn: CognitiveRoute['fallbackOn'];
@@ -25,12 +25,9 @@ export function parseRuntimeBehaviorRouteConfig(
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
-  const fallbackOn = fallbackRaw.filter((item): item is CognitiveFallbackTrigger =>
-    (COGNITIVE_FALLBACK_TRIGGERS as readonly string[]).includes(item),
-  );
+  const fallbackOn = fallbackRaw.filter((item): item is CognitiveFallbackTrigger => (COGNITIVE_FALLBACK_TRIGGERS as readonly string[]).includes(item));
   const escalateRaw = prompts.escalateTo?.trim();
-  const escalateTo =
-    escalateRaw === 'reasoning' || escalateRaw === 'generation' || escalateRaw === 'coding' ? escalateRaw : undefined;
+  const escalateTo = escalateRaw === 'reasoning' || escalateRaw === 'generation' || escalateRaw === 'coding' ? escalateRaw : undefined;
   return {
     fallbackOn: fallbackOn.length ? fallbackOn : (defaults.fallbackOn ?? ['error', 'timeout']),
     escalateTo: defaults.escalateTo ?? escalateTo,
@@ -40,11 +37,7 @@ export function parseRuntimeBehaviorRouteConfig(
   };
 }
 
-export function buildModelRoute(
-  engine: CognitiveEngineRef,
-  operation: CognitiveOperation,
-  config: RuntimeBehaviorRouteConfig,
-): CognitiveRoute {
+export function buildModelRoute(engine: CognitiveEngineRef, operation: CognitiveOperation, config: RuntimeBehaviorRouteConfig): CognitiveRoute {
   const escalateTo = escalationOperations.has(operation) ? undefined : config.escalateTo;
   return CognitiveRouteSchema.parse({
     engines: [engine],

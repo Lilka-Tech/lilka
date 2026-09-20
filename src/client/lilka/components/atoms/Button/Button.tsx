@@ -1,6 +1,5 @@
-import { type ButtonHTMLAttributes, type CSSProperties, forwardRef, type ReactNode } from 'react';
-import { motionDurations, motionEasings } from '@/client/lilka/components/motion';
-import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { type ButtonHTMLAttributes, forwardRef, type ReactNode } from 'react';
+import { usePressMotion } from '@/client/lilka/components/motion';
 import { cn } from '@/client/lilka/lib/utils';
 
 export type ButtonVariant = 'default' | 'primary' | 'accent' | 'ghost';
@@ -14,13 +13,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   rightIcon?: ReactNode;
 }
 
-// Token-driven press micro-interaction: a subtle scale on :active, layered on
-// top of the `.lk-btn` transition without overriding its color/border tweens.
-// Never uses hard-coded colors; the ease comes from the design-system tokens.
-const pressStyle: CSSProperties = {
-  transition: `transform ${motionDurations.fast}ms ${motionEasings.spring}`,
-};
-
 /**
  * Button — wraps the `.lk-btn` CSS atom defined in `globals.css`.
  * Variants and sizes map 1:1 to the CSS modifier classes (`lk-primary`,
@@ -32,22 +24,14 @@ const pressStyle: CSSProperties = {
  */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'default', size = 'md', iconOnly = false, leftIcon, rightIcon, className, children, type, style, ...rest }, ref) => {
-    const reduced = useReducedMotion();
-    const animate = !reduced;
+    const press = usePressMotion();
     return (
       <button
         ref={ref}
         type={type ?? 'button'}
-        data-motion={animate ? 'press' : 'static'}
-        className={cn(
-          'lk-btn',
-          variant !== 'default' && `lk-${variant}`,
-          size === 'sm' && 'lk-sm',
-          iconOnly && 'lk-icon',
-          className,
-          animate && 'lk-btn-press',
-        )}
-        style={animate ? { ...pressStyle, ...style } : style}
+        data-motion={press['data-motion']}
+        className={cn('lk-btn', variant !== 'default' && `lk-${variant}`, size === 'sm' && 'lk-sm', iconOnly && 'lk-icon', className, press.pressClassName)}
+        style={press.pressStyle ? { ...press.pressStyle, ...style } : style}
         {...rest}
       >
         {leftIcon}

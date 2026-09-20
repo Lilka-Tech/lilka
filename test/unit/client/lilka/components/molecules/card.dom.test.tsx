@@ -98,6 +98,7 @@ it('CollapsibleCard toggles body via chevron, preserving aria-expanded', async (
   const chevron = view.container.querySelector('[aria-expanded]') as HTMLButtonElement;
   expect(chevron.getAttribute('aria-expanded')).toBe('true');
   expect(view.container.textContent).toContain('content');
+  expect(view.container.querySelector('[data-motion="reveal"]')).not.toBeNull();
   await act(async () => chevron.click());
   expect(chevron.getAttribute('aria-expanded')).toBe('false');
   expect(view.container.textContent).not.toContain('content');

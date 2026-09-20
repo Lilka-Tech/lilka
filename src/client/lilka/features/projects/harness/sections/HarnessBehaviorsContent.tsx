@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
+import { HarnessAgentRuntimeContent } from '@/client/lilka/features/projects/harness/sections/HarnessAgentRuntimeContent';
 import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { COGNITIVE_RUNTIME_TOOL_BEHAVIOR_KEYS } from '@/server/shared/types/runtime-context-behavior';
 import { useActiveProject } from '../../contexts/ActiveProjectContext';
+import styles from './HarnessBehaviors.module.css';
 
 const CONTEXT_RUNTIME = [
   ['agent-controller', uiText('projects.runtimeContext.agentController')],
@@ -23,78 +27,162 @@ const INFRA_RUNTIME = [
 const AFTER_RUNTIME = [
   ['memory-extraction', uiText('projects.memory.extraction.running.label.a1c038')],
   ['conversation-title', uiText('projects.title.generation.e45d55')],
-  ['self-improvement', 'Self Improvement'],
-  ['chronicle', 'Chronicles'],
+  ['self-improvement', uiText('components.self.improvement.schedule.2ee1fe')],
+  ['chronicle', uiText('projects.harness.chronicles.a1b2dd')],
 ] as const;
 
 type BehaviorKey =
   | (typeof CONTEXT_RUNTIME)[number][0]
   | (typeof COGNITIVE_RUNTIME_TOOLS)[number][0]
   | (typeof INFRA_RUNTIME)[number][0]
-  | (typeof AFTER_RUNTIME)[number][0];
+  | (typeof AFTER_RUNTIME)[number][0]
+  | 'turn-enrichment-hooks';
+
+type SystemBehaviorPanelKey = Exclude<BehaviorKey, 'turn-enrichment-hooks'>;
+
+type BehaviorsLocationState = {
+  tab?: 'project' | 'agents';
+  selected?: BehaviorKey;
+};
 
 type HarnessBehaviorsContentProps = {
   headerActionsTarget?: HTMLElement | null;
 };
 
-function BehaviorChip({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
-  return (
-    <button type="button" className={`lk-btn lk-sm ${active ? 'lk-primary' : 'lk-ghost'}`} onClick={onClick}>
-      {label}
-    </button>
-  );
-}
+type NavGroup = {
+  label: string;
+  items: readonly (readonly [BehaviorKey, string])[];
+};
 
-function BehaviorSection({ title, help, keys, selected, onSelect }: { title: string; help: string; keys: readonly (readonly [BehaviorKey, string])[]; selected: BehaviorKey; onSelect: (key: BehaviorKey) => void }) {
-  return (
-    <section style={{ display: 'grid', gap: 8 }}>
-      <div>
-        <strong style={{ fontSize: 13 }}>{title}</strong>
-        <p style={{ margin: '4px 0 0', fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45, maxWidth: '65ch' }}>{help}</p>
-      </div>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        {keys.map(([key, label]) => (
-          <BehaviorChip key={key} active={selected === key} label={label} onClick={() => onSelect(key)} />
-        ))}
-      </div>
-    </section>
-  );
+const NAV_GROUPS: NavGroup[] = [
+  { label: uiText('projects.behaviors.phase.during'), items: CONTEXT_RUNTIME },
+  { label: uiText('projects.behaviors.turnEnrichment.title'), items: [['turn-enrichment-hooks', uiText('projects.behaviors.turnEnrichment.title')]] },
+  { label: uiText('projects.behaviors.cognitiveTools.title'), items: COGNITIVE_RUNTIME_TOOLS },
+  { label: uiText('projects.behaviors.infraRuntime.title'), items: INFRA_RUNTIME },
+  { label: uiText('projects.behaviors.phase.after'), items: AFTER_RUNTIME },
+];
+
+function behaviorHelp(key: BehaviorKey): string {
+  switch (key) {
+    case 'turn-enrichment-hooks':
+      return uiText('projects.behaviors.turnEnrichment.help');
+    case 'agent-controller':
+    case 'memory-context':
+    case 'knowledge-context':
+    case 'context-filter':
+    case 'tool-routing':
+    case 'engine-denylist':
+      return uiText('projects.runtimeContext.engineDenylist.help');
+    default:
+      if (COGNITIVE_RUNTIME_TOOL_BEHAVIOR_KEYS.includes(key as (typeof COGNITIVE_RUNTIME_TOOL_BEHAVIOR_KEYS)[number])) {
+        return uiText(`projects.runtimeContext.${key}.help`);
+      }
+      return '';
+  }
 }
 
 export function HarnessBehaviorsContent({ headerActionsTarget = null }: HarnessBehaviorsContentProps) {
   const { projectId } = useActiveProject();
-  const [selected, setSelected] = useState<BehaviorKey>('agent-controller');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const routeState = (location.state ?? {}) as BehaviorsLocationState;
+  const [topTab, setTopTab] = useState<'project' | 'agents'>(routeState.tab ?? 'project');
+  const [selected, setSelected] = useState<BehaviorKey>(routeState.selected ?? 'agent-controller');
+
+  useEffect(() => {
+    if (routeState.tab) setTopTab(routeState.tab);
+    if (routeState.selected) setSelected(routeState.selected);
+  }, [routeState.tab, routeState.selected]);
+
+  const selectBehavior = (key: BehaviorKey) => {
+    setSelected(key);
+    navigate(location.pathname, { replace: true, state: { tab: 'project', selected: key } });
+  };
+
+  const projectPanel = (
+    <div className={styles.split}>
+      <nav className={styles.nav} aria-label={uiText('projects.behaviors.nav.projectLabel')}>
+        <p className={styles.navIntro}>{uiText('projects.behaviors.nav.projectIntro')}</p>
+        {NAV_GROUPS.map((group) => (
+          <div key={group.label} className={styles.navGroup}>
+            <div className={styles.navGroupLabel}>{group.label}</div>
+            {group.items.map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`${styles.navItem} ${selected === key ? styles.navItemActive : ''}`}
+                onClick={() => selectBehavior(key)}
+              >
+                <span className={styles.navItemDot} aria-hidden />
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <ProjectBehaviorsDetail projectId={projectId} selected={selected} headerActionsTarget={headerActionsTarget} />
+    </div>
+  );
+
   return (
-    <div style={{ display: 'grid', gap: 20 }}>
-      <BehaviorSection
-        title={uiText('projects.behaviors.phase.during')}
-        help={uiText('projects.behaviors.phase.duringHelp')}
-        keys={CONTEXT_RUNTIME}
-        selected={selected}
-        onSelect={setSelected}
-      />
-      <BehaviorSection
-        title={uiText('projects.behaviors.cognitiveTools.title')}
-        help={uiText('projects.behaviors.cognitiveTools.help')}
-        keys={COGNITIVE_RUNTIME_TOOLS}
-        selected={selected}
-        onSelect={setSelected}
-      />
-      <BehaviorSection
-        title={uiText('projects.behaviors.infraRuntime.title')}
-        help={uiText('projects.behaviors.infraRuntime.help')}
-        keys={INFRA_RUNTIME}
-        selected={selected}
-        onSelect={setSelected}
-      />
-      <BehaviorSection
-        title={uiText('projects.behaviors.phase.after')}
-        help={uiText('projects.behaviors.phase.afterHelp')}
-        keys={AFTER_RUNTIME}
-        selected={selected}
-        onSelect={setSelected}
-      />
-      <SystemBehaviorDetailPanel behaviorKey={selected} fixedProjectId={projectId} headerActionsTarget={headerActionsTarget} />
+    <div className={styles.shell}>
+      <div className={styles.tabBar} role="tablist" aria-label={uiText('projects.behaviors.tabs.label')}>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={topTab === 'project'}
+          className={`${styles.tab} ${topTab === 'project' ? styles.tabActive : ''}`}
+          onClick={() => setTopTab('project')}
+        >
+          {uiText('projects.behaviors.tabs.project')}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={topTab === 'agents'}
+          className={`${styles.tab} ${topTab === 'agents' ? styles.tabActive : ''}`}
+          onClick={() => setTopTab('agents')}
+        >
+          {uiText('projects.behaviors.tabs.agents')}
+        </button>
+      </div>
+      {topTab === 'project' ? projectPanel : <HarnessAgentRuntimeContent />}
+    </div>
+  );
+}
+
+function ProjectBehaviorsDetail({
+  projectId,
+  selected,
+  headerActionsTarget,
+}: {
+  projectId: string | null;
+  selected: BehaviorKey;
+  headerActionsTarget?: HTMLElement | null;
+}) {
+  const title = useMemo(() => {
+    for (const group of NAV_GROUPS) {
+      const match = group.items.find(([key]) => key === selected);
+      if (match) return match[1];
+    }
+    return selected;
+  }, [selected]);
+
+  const help = behaviorHelp(selected);
+
+  return (
+    <div className={styles.detail}>
+      <div className={styles.detailInner}>
+        <header style={{ display: 'grid', gap: 6 }}>
+          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--lk-fg)' }}>{title}</h2>
+          {help ? <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.55, color: 'var(--lk-fg-3)', maxWidth: '72ch' }}>{help}</p> : null}
+        </header>
+        {selected === 'turn-enrichment-hooks' && projectId ? (
+          <BehaviorHooksSection projectId={projectId} behaviorKey="turn-enrichment" layout="split" />
+        ) : (
+          <SystemBehaviorDetailPanel behaviorKey={selected as SystemBehaviorPanelKey} fixedProjectId={projectId} headerActionsTarget={headerActionsTarget} />
+        )}
+      </div>
     </div>
   );
 }

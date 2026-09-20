@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Dot } from '@/client/lilka/components/atoms/Dot';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
@@ -553,7 +554,7 @@ function Metric({ label, value, dot, mono }: MetricProps) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 54 }}>
       <div style={{ fontSize: 10.5, color: 'var(--lk-fg-3)' }}>{label}</div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        {dot && <span className={`lk-dot lk-${dot}`} />}
+        {dot && <Dot status={dot} aria-hidden />}
         <span
           style={{
             fontSize: 14,

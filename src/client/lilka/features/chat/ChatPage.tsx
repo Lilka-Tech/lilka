@@ -7,6 +7,7 @@ import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/Globa
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { Reveal } from '@/client/lilka/components/motion';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
 import { useBackground } from '@/client/lilka/features/appearance/backgrounds/BackgroundContext';
@@ -1890,7 +1891,8 @@ function EmptyState({
         position: 'relative',
       }}
     >
-      <div
+      <Reveal
+        as="div"
         className={emptyStateClassName}
         style={{
           flex: 1,
@@ -1912,7 +1914,7 @@ function EmptyState({
             opacity: 0.9,
           }}
         />
-      </div>
+      </Reveal>
 
       <ChatComposer
         value={draftValue}

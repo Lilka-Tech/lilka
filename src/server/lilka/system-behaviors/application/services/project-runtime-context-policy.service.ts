@@ -1,7 +1,14 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { applyProjectRuntimeContextPolicy } from '@/server/shared/cognitive/project-runtime-context-policy';
+import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
+import { resolvePromptDecisionModelAliases } from '@/server/shared/cognitive/decision-model-id-alias';
+import { mergeRuntimeBehaviorSnapshots } from '@/server/shared/cognitive/merge-runtime-behavior-snapshots';
 import { createProjectRuntimeBasePolicy } from '@/server/shared/cognitive/project-runtime-base-policy';
+import { applyProjectRuntimeContextPolicy } from '@/server/shared/cognitive/project-runtime-context-policy';
+import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
+import type { AgentRuntimeProfileId } from '@/server/shared/types/agent-runtime-behavior';
 import type { CognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import {
   isRuntimeContextBehaviorKey,
@@ -12,26 +19,66 @@ import { SystemBehaviorService } from './system-behavior.service';
 
 @Injectable()
 export class ProjectRuntimeContextPolicyService {
-  constructor(@Optional() private readonly behaviors?: SystemBehaviorService) {}
+  private jevModelIdCache: string | null | undefined;
+
+  constructor(
+    @Optional() private readonly behaviors?: SystemBehaviorService,
+    @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
+  ) {}
 
   async resolveEffectivePolicy(agent: AgentEntity, projectId?: string | null): Promise<CognitivePolicy> {
     if (!projectId || !this.behaviors) return createProjectRuntimeBasePolicy();
     const listed = await this.behaviors.list(projectId);
     const engineDenylist = listed.find((item) => item.key === 'engine-denylist');
+    const jevDecisionModelId = await this.resolveJevDecisionModelId();
+    const projectSnapshots = this.snapshotsFromListed(listed, jevDecisionModelId);
+    const mergedSnapshots = mergeRuntimeBehaviorSnapshots(
+      projectSnapshots,
+      (agent.runtimeProfile as AgentRuntimeProfileId | null | undefined) ?? 'inherit',
+      agent.runtimeBehaviorOverrides ?? null,
+      { agentModelId: agent.model?.id ?? null },
+    );
     return applyProjectRuntimeContextPolicy(
       agent,
-      this.snapshotsFromListed(listed),
+      mergedSnapshots,
       engineDenylist ? { enabled: engineDenylist.enabled, prompts: engineDenylist.prompts ?? {} } : undefined,
+      { jevDecisionModelId },
     );
   }
 
-  private snapshotsFromListed(listed: Awaited<ReturnType<SystemBehaviorService['list']>>) {
+  async resolveEffectivePolicySummary(agent: AgentEntity, projectId?: string | null) {
+    const policy = await this.resolveEffectivePolicy(agent, projectId);
+    const loopEngine = policy.routes.loop?.engines[0];
+    const toolEngine = policy.routes.tool_selection?.engines[0];
+    return {
+      controller: policy.controller,
+      memoryRetrieval: policy.memory.retrieval,
+      knowledgeRetrieval: policy.knowledge.retrieval,
+      toolFilter: policy.toolFilter ?? null,
+      hasSubagentRoute: Boolean(policy.routes.subagent_selection),
+      loopEngine: loopEngine ? { kind: loopEngine.kind, ref: loopEngine.id } : { kind: 'none' as const, ref: null },
+      toolRoutingEngine: toolEngine ? { kind: toolEngine.kind, ref: toolEngine.id } : { kind: 'none' as const, ref: null },
+    };
+  }
+
+  private async resolveJevDecisionModelId(): Promise<string | null> {
+    if (this.jevModelIdCache !== undefined) return this.jevModelIdCache;
+    if (!this.decisionModels) {
+      this.jevModelIdCache = null;
+      return null;
+    }
+    const row = await this.decisionModels.findOne({ where: { backendKind: DecisionBackendKind.JEV } });
+    this.jevModelIdCache = row?.id ?? null;
+    return this.jevModelIdCache;
+  }
+
+  private snapshotsFromListed(listed: Awaited<ReturnType<SystemBehaviorService['list']>>, jevDecisionModelId: string | null) {
     const snapshots: Partial<Record<RuntimeContextBehaviorKey, RuntimeContextBehaviorSnapshot>> = {};
     for (const item of listed) {
       if (!isRuntimeContextBehaviorKey(item.key)) continue;
-      snapshots[item.key] = { enabled: item.enabled, prompts: item.prompts ?? {} };
+      const prompts = resolvePromptDecisionModelAliases(item.prompts ?? {}, jevDecisionModelId);
+      snapshots[item.key] = { enabled: item.enabled, prompts };
     }
     return snapshots;
   }
-
 }

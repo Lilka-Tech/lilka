@@ -22,7 +22,7 @@ function buildDefaults(behaviorKey: BehaviorHookKey, enabledEvents: Set<string>)
   for (const native of NATIVE_HOOK_CATALOG) {
     if (native.uiOnly) continue;
     const enabled = enabledEvents.has(native.nativeKey);
-    const base: BehaviorHookDefault = { enabled, async: native.nativeKey === 'codex.session-end' ? false : true };
+    const base: BehaviorHookDefault = { enabled, async: native.nativeKey !== 'codex.session-end' };
     if (native.event === 'Cron') {
       if (behaviorKey === 'memory-extraction') base.cronExpression = '0 12 * * *';
       else if (behaviorKey === 'self-improvement') base.cronExpression = '0 13 * * *';
@@ -46,11 +46,20 @@ const SESSION_CONTEXT_HOOK_DEFAULTS: Record<string, BehaviorHookDefault> = {
   },
 };
 
+const TURN_ENRICHMENT_HOOK_DEFAULTS: Record<string, BehaviorHookDefault> = {
+  'codex.user-prompt-submit': {
+    enabled: false,
+    async: false,
+    timeoutSec: 15,
+  },
+};
+
 export const BEHAVIOR_HOOK_DEFAULTS: Record<BehaviorHookKey, Record<string, BehaviorHookDefault>> = {
   'memory-extraction': MEMORY_HOOK_DEFAULTS,
   'self-improvement': IMPROVEMENT_HOOK_DEFAULTS,
   chronicle: CHRONICLE_HOOK_DEFAULTS,
   'session-context': SESSION_CONTEXT_HOOK_DEFAULTS,
+  'turn-enrichment': TURN_ENRICHMENT_HOOK_DEFAULTS,
 };
 
 export function resolveBehaviorHookDefault(behaviorKey: BehaviorHookKey, nativeKey: string): BehaviorHookDefault | null {
@@ -59,7 +68,7 @@ export function resolveBehaviorHookDefault(behaviorKey: BehaviorHookKey, nativeK
 
 export function buildDefaultBehaviorHookHandlers(behaviorKey: BehaviorHookKey, nativeKey: string): HookHandler[] {
   const defaults = resolveBehaviorHookDefault(behaviorKey, nativeKey);
-  if (behaviorKey === 'session-context') {
+  if (behaviorKey === 'session-context' || behaviorKey === 'turn-enrichment') {
     return [];
   }
   if (HOOKABLE_BEHAVIOR_KEYS.includes(behaviorKey)) {

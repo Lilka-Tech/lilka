@@ -4,7 +4,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
+import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
+import { AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
 import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
@@ -60,6 +62,7 @@ export class AgentRouter {
     private readonly queryDecisionModelsUseCase: QueryDecisionModelsUseCase,
     private readonly cognitiveCatalog: CognitiveEngineCatalogService,
     @Optional() private readonly compositionSeeds?: AgentCompositionSeedService,
+    @Optional() private readonly projectRuntimeContextPolicy?: ProjectRuntimeContextPolicyService,
   ) {}
 
   @Mutation({
@@ -201,6 +204,75 @@ export class AgentRouter {
     });
 
     return toAgentResponse(agent);
+  }
+
+  @Query({
+    input: z.object({ agentId: UuidSchema, projectId: UuidSchema }),
+    output: z.object({
+      controller: z.string(),
+      memoryRetrieval: z.boolean(),
+      knowledgeRetrieval: z.boolean(),
+      toolFilter: z
+        .object({
+          denied: z.array(z.string()).optional(),
+          allowed: z.array(z.string()).optional(),
+        })
+        .nullable(),
+      hasSubagentRoute: z.boolean(),
+      loopEngine: z.object({
+        kind: z.enum(['model', 'decision', 'acp', 'none']),
+        ref: z.string().nullable(),
+      }),
+      toolRoutingEngine: z.object({
+        kind: z.enum(['model', 'decision', 'acp', 'none']),
+        ref: z.string().nullable(),
+      }),
+    }),
+  })
+  async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string }) {
+    if (!this.projectRuntimeContextPolicy) throw new Error('Runtime policy service unavailable');
+    const agent = await this.queryAgentByIdUseCase.execute(input.agentId as never);
+    if (!agent || agent.scopeProjectId !== input.projectId) {
+      throw new TRPCError({ code: 'NOT_FOUND', message: 'Agent not found in project' });
+    }
+    return this.projectRuntimeContextPolicy.resolveEffectivePolicySummary(agent, input.projectId);
+  }
+
+  @Mutation({
+    input: z
+      .object({
+        projectId: UuidSchema,
+        agentIds: z.array(UuidSchema).min(1).max(100),
+        runtimeProfile: AgentRuntimeProfileIdSchema,
+        runtimeBehaviorOverrides: z
+          .record(z.string(), z.object({ enabled: z.boolean().optional(), prompts: z.record(z.string(), z.string()).optional() }))
+          .nullable()
+          .optional(),
+      })
+      .strict(),
+    output: z.object({ updated: z.number() }),
+  })
+  async bulkApplyAgentRuntimeProfile(
+    @Input()
+    input: {
+      projectId: string;
+      agentIds: string[];
+      runtimeProfile: z.infer<typeof AgentRuntimeProfileIdSchema>;
+      runtimeBehaviorOverrides?: Record<string, { enabled?: boolean; prompts?: Record<string, string> }> | null;
+    },
+  ) {
+    let updated = 0;
+    for (const agentId of input.agentIds) {
+      const agent = await this.queryAgentByIdUseCase.execute(agentId as never).catch(() => null);
+      if (!agent || agent.scopeProjectId !== input.projectId || agent.behaviorKey) continue;
+      await this.updateAgentUseCase.execute(agentId as never, {
+        id: agentId as never,
+        runtimeProfile: input.runtimeProfile,
+        ...(input.runtimeBehaviorOverrides !== undefined ? { runtimeBehaviorOverrides: input.runtimeBehaviorOverrides } : {}),
+      });
+      updated += 1;
+    }
+    return { updated };
   }
 
   @Query({

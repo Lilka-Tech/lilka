@@ -14,6 +14,7 @@ import {
 import { ConversationTransitionDivider } from '@/client/lilka/components/molecules/ConversationTransitionDivider';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
+import { Reveal } from '@/client/lilka/components/motion';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { CHAT_CONTENT_MAX_WIDTH } from '@/client/lilka/features/chat/chatLayout';
 import {
@@ -433,9 +434,9 @@ export function MessagesList({ conversation, streaming, agencySteps, onRespondTo
           ))}
 
           {!hasVisibleMessages && !streaming && (
-            <div style={emptyMessageStyle} role="status">
+            <Reveal as="div" style={emptyMessageStyle} role="status">
               <img src={lilkaLogo} alt="Lilka" style={emptyMessageLogoStyle} />
-            </div>
+            </Reveal>
           )}
 
           {streaming && (

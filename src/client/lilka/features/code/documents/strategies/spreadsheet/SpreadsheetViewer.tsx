@@ -1,5 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { bookTypeForExtension, buildWorkbookBytes, columnLetter, type EditableSheet, formatCell, parseWorkbook } from '../../spreadsheet';
 import type { DocumentViewerProps } from '../../types';
@@ -185,51 +187,54 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
           {ctx.descriptor.name}
         </span>
         <div style={{ display: 'inline-flex', border: '1px solid var(--lk-border)', borderRadius: 6, overflow: 'hidden' }}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost lk-sm"
+            variant="ghost"
+            size="sm"
             style={{ borderRadius: 0, background: !editing ? 'var(--lk-accent-soft)' : 'transparent', color: !editing ? 'var(--lk-accent)' : 'var(--lk-fg-2)' }}
             onClick={() => setEditing(false)}
             aria-pressed={!editing}
           >
             <Icon name="Eye" size="sm" /> {uiText('components.read.a8af6d')}
-          </button>
+          </Button>
           {ctx.editable && (
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost lk-sm"
+              variant="ghost"
+              size="sm"
               style={{ borderRadius: 0, background: editing ? 'var(--lk-accent-soft)' : 'transparent', color: editing ? 'var(--lk-accent)' : 'var(--lk-fg-2)' }}
               onClick={() => setEditing(true)}
               aria-pressed={editing}
             >
               <Icon name="Pencil" size="sm" /> {uiText('chat.edit.2b5f23')}
-            </button>
+            </Button>
           )}
         </div>
         {editing && (
           <>
-            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={addRow}>
+            <Button type="button" variant="ghost" size="sm" onClick={addRow}>
               <Icon name="Plus" size="sm" /> {uiText('components.row.85466c')}
-            </button>
-            <button type="button" className="lk-btn lk-ghost lk-sm" onClick={addColumn}>
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={addColumn}>
               <Icon name="Plus" size="sm" /> {uiText('components.column.2ab10c')}
-            </button>
-            <button type="button" className="lk-btn lk-sm" disabled={!ctx.isDirty} onClick={() => void handleSave()}>
+            </Button>
+            <Button type="button" size="sm" disabled={!ctx.isDirty} onClick={() => void handleSave()}>
               <Icon name="Check" size="sm" /> {uiText('chat.save.93bf2d')}
-            </button>
+            </Button>
           </>
         )}
         <div style={{ flex: 1 }} />
-        <button
+        <Button
           type="button"
-          className="lk-btn lk-ghost lk-sm"
+          variant="ghost"
+          size="sm"
           onClick={() => ctx.ai.compose('Analise esta planilha e resuma os principais números e tendências.', { attachmentPath: ctx.descriptor.path })}
         >
           <Icon name="Sparkles" size="sm" /> {uiText('components.ask.ai.5d7b75')}
-        </button>
-        <a className="lk-btn lk-ghost lk-sm" href={downloadUrl} download={ctx.descriptor.name} style={{ textDecoration: 'none' }}>
+        </Button>
+        <LinkButton variant="ghost" size="sm" href={downloadUrl} download={ctx.descriptor.name}>
           <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
-        </a>
+        </LinkButton>
       </div>
 
       {sheets && sheets.length > 0 && !error ? (
@@ -318,13 +323,13 @@ export function SpreadsheetViewer({ ctx }: DocumentViewerProps) {
 
           {remainingRows > 0 ? (
             <div style={{ display: 'flex', justifyContent: 'center', padding: 12 }}>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setRowLimit((current) => current + ROW_LIMIT_STEP)}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setRowLimit((current) => current + ROW_LIMIT_STEP)}>
                 <Icon name="Plus" size="sm" />
                 <span>
                   {uiText('components.show.more.59ca00')}
                   {remainingRows.toLocaleString(UI_LOCALE)} {uiText('components.remaining.3a4301')}
                 </span>
-              </button>
+              </Button>
             </div>
           ) : null}
         </div>

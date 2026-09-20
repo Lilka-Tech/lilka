@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { useActiveProject } from '@/client/lilka/features/projects/contexts/ActiveProjectContext';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -264,14 +265,14 @@ export function WorkspaceChangesView({ projectId, showChangesOption = true }: { 
               </option>
             ))}
           </select>
-          <button
-            className="lk-btn lk-ghost"
+          <Button
+            variant="ghost"
             type="button"
             disabled={!importedLineages.data.some((item) => item.ref === importedLineageRef && item.reviewed) || openImportedLineage.isPending}
             onClick={() => openImportedLineage.mutate({ projectId, lineageRef: importedLineageRef })}
           >
             {openImportedLineage.isPending ? uiText('components.opening.a46e25') : uiText('projects.open.workspace.e90243')}
-          </button>
+          </Button>
         </div>
       ) : null}
       <div className="lk-worktree-bar-band">

@@ -1,4 +1,5 @@
 import { type CSSProperties, createContext, type ReactNode, useContext, useMemo, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import type { AgentMsgPart } from '@/client/lilka/components/molecules/AgentMsg/AgentMsg.helpers';
@@ -1381,12 +1382,12 @@ export function AgentActivityTimeline({
         <TimelinePresentationKey.Provider value={prefix}>
           <div ref={root} style={{ display: 'grid', gap: 8 }}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(true)}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(true)}>
                 {uiText('components.expand.all.90a16c')}
-              </button>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={() => setAll(false)}>
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setAll(false)}>
                 {uiText('components.collapse.all.66e596')}
-              </button>
+              </Button>
             </div>
             {allItems.some((item) => item.kind === 'tool') && (
               <ToolErrorControls
@@ -1623,7 +1624,7 @@ const groupSummaryStyle: CSSProperties = {
 };
 const groupBodyStyle: CSSProperties = { display: 'grid', gap: 7, padding: 10, borderTop: '1px solid var(--lk-border)' };
 const nestedGroupStyle: CSSProperties = { borderColor: 'var(--lk-border)', background: 'var(--lk-bg)' };
-const nestedGroupsStyle: CSSProperties = { display: 'grid', gap: 8, paddingTop: 4 };
+const _nestedGroupsStyle: CSSProperties = { display: 'grid', gap: 8, paddingTop: 4 };
 const flatTimelineStyle: CSSProperties = { display: 'grid', gap: 7 };
 const rowStyle: CSSProperties = { border: '1px solid var(--lk-border)', borderRadius: 8, background: 'var(--lk-panel)', overflow: 'hidden' };
 const rowSummaryStyle: CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 9, padding: '10px 11px', cursor: 'pointer', listStyle: 'none' };

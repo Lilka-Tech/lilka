@@ -12,6 +12,7 @@ import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-m
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { AgentRuntimeBehaviorOverridesSchema, AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -53,6 +54,8 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   knowledgeLabIds: z.array(UuidSchema).optional(),
   injectSkillMarkdown: z.boolean().optional(),
   injectKnowledgeContext: z.boolean().optional(),
+  runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
+  runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
 });
 
 export const UpdateAgentSchema = z
@@ -83,6 +86,8 @@ export const UpdateAgentSchema = z
         knowledgeLabIds: z.array(UuidSchema).optional(),
         injectSkillMarkdown: z.boolean().optional(),
         injectKnowledgeContext: z.boolean().optional(),
+        runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
+        runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
       }),
   );
 
@@ -197,6 +202,8 @@ export const AgentResponseSchema = z.object({
   injectSkillMarkdown: z.boolean(),
   injectKnowledgeContext: z.boolean(),
   cognitivePolicy: CognitivePolicySchema.nullable().optional(),
+  runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
+  runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
   executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
   decisionModelId: UuidSchema.nullable().optional(),
   decisionMode: z.enum(DecisionMode).default(DecisionMode.NONE),
@@ -295,6 +302,8 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
     cognitivePolicy: null,
+    runtimeProfile: entity.runtimeProfile ?? 'inherit',
+    runtimeBehaviorOverrides: entity.runtimeBehaviorOverrides ?? null,
     executionStrategy: entity.executionStrategy ?? null,
     decisionModelId: entity.decisionModelId ?? null,
     decisionMode: entity.decisionMode ?? DecisionMode.NONE,

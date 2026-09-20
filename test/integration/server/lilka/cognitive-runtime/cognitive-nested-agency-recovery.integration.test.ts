@@ -6,7 +6,6 @@ import { ModuleRef } from '@nestjs/core';
 import { CreateAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/create-agency.use-case';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
-import { createCognitivePreset } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { MessagesModule } from '@/server/lilka/messages/messages.module';
@@ -16,6 +15,7 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { CreateStepUseCase } from '@/server/lilka/steps/domain/use-cases/create-step.use-case';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
+import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { TaskRepository } from '@/server/lilka/tasks/domain/repositories/task.repository';
 import { TaskExecutionRecoveryService } from '@/server/lilka/tasks/domain/services/task-execution-recovery.service';
@@ -25,6 +25,7 @@ import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execu
 import { TaskStatus } from '@/server/shared/enums/workflows/task-status.enum';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { createPersistedRuntimeHarness } from '../../../../fixtures/cognitive-runtime/persisted-runtime-harness';
+import { configureProjectRuntimeStrategy } from '../../../../fixtures/cognitive-runtime/project-runtime-behaviors';
 
 // Inference is a deterministic HTTP fixture. Nest, SQLite, nested sub-agency
 // traversal, lease recovery and the resumed executor are real production paths.
@@ -33,15 +34,14 @@ let server: ReturnType<typeof Bun.serve>;
 let workspace: string;
 let failInnerReview = true;
 const handoffMarker = `nested-recovery-${crypto.randomUUID()}`;
-const targets = new Map<string, string>();
+const sendTaskTargets: string[] = [];
+let sendTaskOrdinal = 0;
 type InferenceRequest = { model: string; messages: Array<{ role: string }>; tools?: Array<{ function: { name: string } }> };
 const requests: InferenceRequest[] = [];
 
 function fixtureResponse(body: InferenceRequest): Response {
-  const target =
-    body.tools?.some((tool) => tool.function.name === 'send_task') && !body.messages.some((message) => message.role === 'tool')
-      ? targets.get(body.model)
-      : undefined;
+  const wantsSendTask = body.tools?.some((tool) => tool.function.name === 'send_task') && !body.messages.some((message) => message.role === 'tool');
+  const target = wantsSendTask ? sendTaskTargets[sendTaskOrdinal++] : undefined;
   const delta = target
     ? {
         tool_calls: [
@@ -76,7 +76,8 @@ beforeAll(async () => {
     async fetch(request) {
       const body = (await request.json()) as InferenceRequest;
       requests.push(body);
-      if (body.model === 'nested-inner-reviewer' && failInnerReview) {
+      const wantsSendTask = body.tools?.some((tool) => tool.function.name === 'send_task') && !body.messages.some((message) => message.role === 'tool');
+      if (failInnerReview && wantsSendTask && sendTaskOrdinal === 2) {
         return Response.json({ error: { message: 'fixture transport interruption' } }, { status: 500 });
       }
       return fixtureResponse(body);
@@ -86,6 +87,11 @@ beforeAll(async () => {
     model: { name: 'nested-root-author', baseUrl: `${server.url.origin}/v1` },
     extraModules: [TasksModule],
     withProject: true,
+  });
+  const project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({});
+  await configureProjectRuntimeStrategy(harness.app.get(SystemBehaviorService), project.id, ExecutionStrategy.SYSTEM_2_ONLY, {
+    modelId: harness.model.id,
+    decisionId: harness.decision.id,
   });
   const production = await harness.app.select(MessagesModule).get(ModuleRef, { strict: true }).create(ToolSetBuilderAdapter);
   harness.app.get(ToolSetBuilderContract).buildToolSet = production.buildToolSet.bind(production);
@@ -97,13 +103,14 @@ afterAll(async () => {
   if (workspace) await rm(workspace, { recursive: true, force: true });
 });
 
-async function createAgent(name: string, engineId: string) {
-  const policy = createCognitivePreset(ExecutionStrategy.SYSTEM_2_ONLY, { generationEngines: [{ kind: 'model', id: engineId }] });
+async function createAgent(name: string) {
+  const project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({});
   return harness.app.get(CreateAgentUseCase).execute({
     name,
+    scopeType: 'project' as never,
+    scopeProjectId: project.id,
     modelId: harness.model.id,
     systemPrompt: 'Complete this Agency step using send_task.',
-    cognitivePolicy: { ...policy, memory: { ...policy.memory, retrieval: false, writeMode: 'disabled' }, knowledge: { ...policy.knowledge, retrieval: false } },
   });
 }
 
@@ -118,15 +125,15 @@ async function awaitRecovery(taskId: string) {
 }
 
 async function createNestedAgencyTask() {
-  const innerWorkerModel = await harness.app
+  const _innerWorkerModel = await harness.app
     .get(CreateModelUseCase)
     .execute({ name: 'nested-inner-worker', providerId: harness.model.provider.id, supportsStreaming: true, supportsTools: true });
   const innerReviewerModel = await harness.app
     .get(CreateModelUseCase)
     .execute({ name: 'nested-inner-reviewer', providerId: harness.model.provider.id, supportsStreaming: true, supportsTools: true });
 
-  const innerWorker = await createAgent('Nested inner worker', innerWorkerModel.id);
-  const innerReviewer = await createAgent('Nested inner reviewer', innerReviewerModel.id);
+  const innerWorker = await createAgent('Nested inner worker');
+  const innerReviewer = await createAgent('Nested inner reviewer');
 
   const subAgency = await harness.app.get(CreateAgencyUseCase).execute({ name: 'Nested recovery sub-agency', description: 'Inner continuation' });
   const innerWorkerStep = await harness.app.get(CreateStepUseCase).execute({ agencyId: subAgency.id, name: 'Inner worker', order: 0, agentId: innerWorker.id });
@@ -136,17 +143,17 @@ async function createNestedAgencyTask() {
   const subTerminal = await harness.db.getRepository(StepEntity).findOneByOrFail({ agencyId: subAgency.id, stepKind: 'final' as never });
   await harness.app.get(UpdateStepUseCase).execute({ id: innerWorkerStep.id, allowedNextStepIds: [innerReviewStep.id] });
   await harness.app.get(UpdateStepUseCase).execute({ id: innerReviewStep.id, allowedNextStepIds: [subTerminal.id] });
-  targets.set(innerWorkerModel.name, innerReviewStep.id);
-  targets.set(innerReviewerModel.name, subTerminal.id);
+  sendTaskTargets.length = 0;
+  sendTaskOrdinal = 0;
 
-  const rootAuthor = await createAgent('Nested root author', harness.model.id);
+  const rootAuthor = await createAgent('Nested root author');
   const rootAgency = await harness.app.get(CreateAgencyUseCase).execute({ name: 'Nested recovery root', description: 'Root with sub-agency' });
   const rootAuthorStep = await harness.app.get(CreateStepUseCase).execute({ agencyId: rootAgency.id, name: 'Root author', order: 0, agentId: rootAuthor.id });
   const nestedStep = await harness.app.get(CreateStepUseCase).execute({ agencyId: rootAgency.id, name: 'Nested branch', order: 1, subAgencyId: subAgency.id });
   const rootTerminal = await harness.db.getRepository(StepEntity).findOneByOrFail({ agencyId: rootAgency.id, stepKind: 'final' as never });
   await harness.app.get(UpdateStepUseCase).execute({ id: rootAuthorStep.id, allowedNextStepIds: [nestedStep.id] });
   await harness.app.get(UpdateStepUseCase).execute({ id: nestedStep.id, allowedNextStepIds: [rootTerminal.id] });
-  targets.set(harness.model.name, nestedStep.id);
+  sendTaskTargets.push(nestedStep.id, innerReviewStep.id, subTerminal.id);
 
   const project = await harness.db.getRepository(ProjectEntity).findOneByOrFail({});
   const task = await harness.app.get(TaskRepository).create({
@@ -255,14 +262,14 @@ test('CRU-24 nested Agency recovery resumes the unfinished inner step without re
 
   const resumedRequests = requests.slice(recoveryRequestOffset);
   expect(resumedRequests.length).toBeGreaterThan(0);
-  expect(new Set(resumedRequests.map((request) => request.model))).toEqual(new Set(['nested-inner-reviewer']));
+  expect(new Set(resumedRequests.map((request) => request.model))).toEqual(new Set([harness.model.name]));
   expect(JSON.stringify(resumedRequests[0].messages)).toContain(handoffMarker);
-  expect(resumedRequests.some((request) => request.model === 'nested-root-author')).toBe(false);
 
   const messages = await harness.db.getRepository(MessageEntity).find({ where: { taskId: scenario.task.id } });
   expect(messages.filter((message) => message.role === 'assistant' && message.lifecycleStatus === 'completed')).toHaveLength(3);
   expect(messages.find((message) => message.id === interruption.rootAuthorMessage?.id)?.streamParts).toEqual(interruption.rootAuthorMessage?.streamParts);
 
   const savedReviewer = await harness.db.getRepository(AgentEntity).findOneOrFail({ where: { id: scenario.innerReviewer.id }, relations: ['model'] });
-  expect(savedReviewer.cognitivePolicy?.routes.loop?.engines).toEqual([{ kind: 'model', id: scenario.innerReviewerModel.id }]);
+  expect(savedReviewer.cognitivePolicy).toBeNull();
+  expect(savedReviewer.model?.id).toBe(harness.model.id);
 }, 30000);

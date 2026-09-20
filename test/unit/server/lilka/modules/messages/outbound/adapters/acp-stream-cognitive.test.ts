@@ -315,9 +315,10 @@ describe('ACP execution strategy compatibility (CRP-01/19)', () => {
     );
     expect(result.finishReason).toBe('stop');
     expect(received.some((message) => message.method === 'session/prompt')).toBe(true);
-    expect(snapshot.requestMetadata.executionStrategy).toEqual({
-      requested: 'system_1_first',
-      effective: 'system_2_first',
+    expect(snapshot.requestMetadata.composition).toEqual({
+      requestedController: 'closed',
+      effectiveController: 'generative',
+      primaryEngines: [],
       fallbackReason: 'transport_owns_loop',
     });
   });

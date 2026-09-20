@@ -1,6 +1,6 @@
 import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { Button } from '@/client/lilka/components/ui/button';
 import { Typography } from '@/client/lilka/components/ui/typography';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -266,7 +266,7 @@ export function FolderPickerDialog({ isOpen, initialPath, onSelect, onCancel }: 
               {uiText('components.choose.folder.7753c1')}
             </Typography>
           </div>
-          <Button variant="ghost" size="icon" className="min-h-9 min-w-9 shrink-0" aria-label={uiText('components.close.7b2006')} onClick={onCancel}>
+          <Button variant="ghost" size="sm" iconOnly className="min-h-9 min-w-9 shrink-0" aria-label={uiText('components.close.7b2006')} onClick={onCancel}>
             <Icon name="X" size="sm" aria-hidden="true" />
           </Button>
         </div>

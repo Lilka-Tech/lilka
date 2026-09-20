@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { AgentMsgPartsList } from '@/client/lilka/components/molecules/AgentMsg';
 import { UserMsg } from '@/client/lilka/components/molecules/UserMsg';
 import {
@@ -145,9 +146,9 @@ export function ConversationReadabilityManager() {
         <ReadingPreview />
       </ConversationReadabilityPreview>
       <div className="lk-form-actions" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button
+        <Button
           type="button"
-          className="lk-btn lk-primary"
+          variant="primary"
           style={{ minHeight: 44 }}
           disabled={!changed}
           onClick={() => {
@@ -156,10 +157,10 @@ export function ConversationReadabilityManager() {
           }}
         >
           {uiText('console.apply.preferences.5a1fe3')}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="lk-btn lk-ghost"
+          variant="ghost"
           style={{ minHeight: 44 }}
           onClick={() => {
             setDraft(DEFAULT_CONVERSATION_READABILITY);
@@ -167,10 +168,10 @@ export function ConversationReadabilityManager() {
           }}
         >
           {uiText('console.restore.defaults.in.preview.798024')}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="lk-btn lk-ghost"
+          variant="ghost"
           style={{ minHeight: 44 }}
           disabled={!changed}
           onClick={() => {
@@ -179,7 +180,7 @@ export function ConversationReadabilityManager() {
           }}
         >
           {uiText('console.discard.preview.ceb78f')}
-        </button>
+        </Button>
       </div>
       {feedback && <p role="status">{feedback}</p>}
     </div>

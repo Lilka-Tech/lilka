@@ -17,6 +17,7 @@ describe('CognitivePolicy v1 contract (CRU-02/03/05/06/08)', () => {
       ...base,
       routes: {},
       deniedEngines: [],
+      toolFilter: { denied: [], allowed: [] },
       memory: {
         retrieval: true,
         scopes: ['user', 'project'],

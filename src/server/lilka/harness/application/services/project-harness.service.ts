@@ -16,8 +16,8 @@ import type { PortableManifest } from '@/server/lilka/harness/portable/portable-
 import { PortableManifestStore } from '@/server/lilka/harness/portable/portable-manifest.store';
 import { PortableMigrationService } from '@/server/lilka/harness/portable/portable-migration.service';
 import { withPortableRootLock } from '@/server/lilka/harness/portable/portable-root-lock';
-import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-v0.helpers';
 import { type PortableSyncState, PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
+import { portableRootIsReady } from '@/server/lilka/harness/portable/portable-v0.helpers';
 import { PortableConfigurationProjectionService } from '@/server/lilka/harness/portable-resources/portable-configuration-projection.service';
 import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';

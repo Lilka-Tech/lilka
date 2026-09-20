@@ -15,6 +15,7 @@ import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
@@ -387,7 +388,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           const operation = name === 'execute_tool' ? args[0]?.name : name;
           // Discovery search is read-only, but still requires a live authorized
           // task. Its catalog remains intersected with the original capabilities.
-          await this.curationPolicy!.assertDispatch(
+          await this.curationPolicy?.assertDispatch(
             options?.taskContext?.taskId,
             name === 'search_tools' ? 'read_trigger_source' : operation,
             options?.taskContext?.stepId ?? undefined,
@@ -396,7 +397,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         };
       }
     }
-    const withHooks = this.applyLifecycleHooksToToolSet(tools, options);
+    const filtered = filterToolRecord(tools, options?.cognitivePolicy);
+    const withHooks = this.applyLifecycleHooksToToolSet(filtered, options);
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(withHooks, options?.abortSignal) : withHooks;
   }
 
@@ -596,13 +598,13 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           toolName: name,
           toolInput,
         };
-        this.lifecycleHooks!.emit({ hookEvent: 'PreToolUse', ...basePayload });
+        this.lifecycleHooks?.emit({ hookEvent: 'PreToolUse', ...basePayload });
         try {
           const result = await execute(input, signal);
-          this.lifecycleHooks!.emit({ hookEvent: 'PostToolUse', ...basePayload });
+          this.lifecycleHooks?.emit({ hookEvent: 'PostToolUse', ...basePayload });
           return result;
         } catch (error) {
-          this.lifecycleHooks!.emit({ hookEvent: 'PostToolUse', ...basePayload });
+          this.lifecycleHooks?.emit({ hookEvent: 'PostToolUse', ...basePayload });
           throw error;
         }
       };

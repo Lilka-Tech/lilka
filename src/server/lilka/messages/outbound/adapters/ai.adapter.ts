@@ -43,6 +43,7 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
@@ -1968,7 +1969,8 @@ export class AiAdapter implements AiContract {
       return null;
     }
 
-    const availableTools = Object.entries(input.tools).map(([name, tool]) => {
+    const filteredTools = filterToolRecord(input.tools, input.agent.cognitivePolicy ?? null);
+    const availableTools = Object.entries(filteredTools).map(([name, tool]) => {
       const snapshot = tool as ToolContextSnapshot;
       return {
         name,
@@ -1977,7 +1979,7 @@ export class AiAdapter implements AiContract {
     });
 
     const toolArgumentSchemas = Object.fromEntries(
-      Object.entries(input.tools).map(([name, tool]) => {
+      Object.entries(filteredTools).map(([name, tool]) => {
         const snapshot = tool as ToolContextSnapshot;
         const raw = snapshot.parameters ?? snapshot.inputSchema ?? {};
         return [name, (raw && typeof raw === 'object' && 'jsonSchema' in raw ? raw.jsonSchema : raw) as Record<string, unknown>];

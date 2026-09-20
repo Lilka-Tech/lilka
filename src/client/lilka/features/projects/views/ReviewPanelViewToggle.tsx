@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
@@ -68,9 +69,10 @@ export function ReviewPanelViewToggle({
     >
       <div style={viewToggleRowStyle}>
         <div style={modeGroupStyle}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
+            variant="ghost"
+            iconOnly
             style={modeButtonStyle(view === 'files', view === 'files')}
             onClick={handleFilesClick}
             aria-pressed={view === 'files'}
@@ -78,11 +80,12 @@ export function ReviewPanelViewToggle({
             title={uiText('components.files.be74c5')}
           >
             <Icon name="Folder" size="sm" />
-          </button>
+          </Button>
           {showChangesOption ? (
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost"
+              variant="ghost"
+              iconOnly
               style={modeButtonStyle(view === 'changes', true)}
               onClick={handleChangesClick}
               aria-pressed={view === 'changes'}
@@ -90,11 +93,12 @@ export function ReviewPanelViewToggle({
               title={uiText('chat.changes.bf529a')}
             >
               <Icon name="Git" size="sm" />
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
+            variant="ghost"
+            iconOnly
             style={modeButtonStyle(view === 'terminal', showSideChatsOption)}
             onClick={handleTerminalClick}
             aria-pressed={view === 'terminal'}
@@ -102,11 +106,12 @@ export function ReviewPanelViewToggle({
             title="Terminal"
           >
             <Icon name="Terminal" size="sm" />
-          </button>
+          </Button>
           {showSideChatsOption ? (
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost"
+              variant="ghost"
+              iconOnly
               style={modeButtonStyle(view === 'sidechats', false)}
               onClick={handleSideChatsClick}
               aria-pressed={view === 'sidechats'}
@@ -114,11 +119,12 @@ export function ReviewPanelViewToggle({
               title={uiText('sideChats.title')}
             >
               <Icon name="Chat" size="sm" />
-            </button>
+            </Button>
           ) : null}
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
+            variant="ghost"
+            iconOnly
             style={modeButtonStyle(view === 'subagents', false)}
             onClick={handleSubagentsClick}
             aria-pressed={view === 'subagents'}
@@ -126,7 +132,7 @@ export function ReviewPanelViewToggle({
             title={uiText('subagentDialogue.title')}
           >
             <Icon name="Agents" size="sm" />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

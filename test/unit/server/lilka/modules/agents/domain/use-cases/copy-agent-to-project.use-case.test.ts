@@ -135,10 +135,10 @@ describe('CopyAgentToProjectUseCase', () => {
       {
         findAgentById: async () => ({
           ...source,
-          acpCommand: 'runner --password ' + secret,
-          acpArgs: '--api-key=' + secret,
+          acpCommand: `runner --password ${secret}`,
+          acpArgs: `--api-key=${secret}`,
           acpOptions: { mode: 'code', token: secret },
-          systemPrompt: 'Review the project. token=' + secret,
+          systemPrompt: `Review the project. token=${secret}`,
         }),
         findByProjectId: async () => [],
       } as never,
@@ -541,6 +541,8 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
     presencePenalty: 'copy',
     frequencyPenalty: 'copy',
     reasoningEffort: 'copy',
+    runtimeBehaviorOverrides: 'copy',
+    runtimeProfile: 'copy',
     contextStrategy: 'copy',
     injectSkillMarkdown: 'copy',
     injectKnowledgeContext: 'copy',
@@ -558,7 +560,7 @@ it('requires an explicit copy policy when an AgentEntity column or relation is a
   expect([...new Set(persisted)].sort()).toEqual(Object.keys(policies).sort());
 });
 
-it('CRU-08 copies explicit cognitive policy independently without enabling a legacy backend', async () => {
+it('CRU-08 v0 does not copy agent cognitivePolicy; composition lives in project behaviors', async () => {
   const cognitivePolicy = {
     version: 1,
     controller: 'closed',
@@ -577,10 +579,6 @@ it('CRU-08 copies explicit cognitive policy independently without enabling a leg
     } as never,
   );
   await useCase.execute('agent-a' as never, 'project-b' as never);
-  expect(created?.cognitivePolicy).toEqual(cognitivePolicy);
-  expect(created?.cognitivePolicy).not.toBe(cognitivePolicy);
+  expect(created?.cognitivePolicy).toBeNull();
   expect(created?.decisionModelId).toBeNull();
-  const copied = created?.cognitivePolicy as typeof cognitivePolicy;
-  copied.memory.scopes.length = 0;
-  expect(cognitivePolicy.memory.scopes).toEqual(['project']);
 });

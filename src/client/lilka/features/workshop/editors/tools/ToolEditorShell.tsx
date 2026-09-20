@@ -210,33 +210,33 @@ export function ToolEditorShell({
           executor?.type === 'cognitive-runtime' ? (
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: 'var(--lk-fg-3)' }}>{uiText('workshop.cognitiveRuntimeTool.testDisabled.a1c062')}</p>
           ) : (
-          <section style={sectionStyle}>
-            <label style={labelStyle}>
-              Input JSON
-              <textarea style={editorStyle} value={testInput} onChange={(event) => setTestInput(event.target.value)} />
-            </label>
-            <Button
-              disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
-              title={nextStep}
-              onClick={() => {
-                try {
-                  test.mutate({
-                    projectId,
-                    toolRef,
-                    input: JSON.parse(testInput),
-                  });
-                } catch {
-                  setTestResult('{"error":"Input inválido"}');
-                }
-              }}
-            >
-              {test.isPending ? uiText('components.running.95f229') : uiText('workshop.run.with.test.identity.e8bc26')}
-            </Button>
-            <label style={labelStyle}>
-              {uiText('components.output.logs.and.enforcement.f3cd30')}
-              <textarea readOnly style={editorStyle} value={testResult} />
-            </label>
-          </section>
+            <section style={sectionStyle}>
+              <label style={labelStyle}>
+                Input JSON
+                <textarea style={editorStyle} value={testInput} onChange={(event) => setTestInput(event.target.value)} />
+              </label>
+              <Button
+                disabled={actionPending || hasDraftChanges || tool.status !== 'ready'}
+                title={nextStep}
+                onClick={() => {
+                  try {
+                    test.mutate({
+                      projectId,
+                      toolRef,
+                      input: JSON.parse(testInput),
+                    });
+                  } catch {
+                    setTestResult('{"error":"Input inválido"}');
+                  }
+                }}
+              >
+                {test.isPending ? uiText('components.running.95f229') : uiText('workshop.run.with.test.identity.e8bc26')}
+              </Button>
+              <label style={labelStyle}>
+                {uiText('components.output.logs.and.enforcement.f3cd30')}
+                <textarea readOnly style={editorStyle} value={testResult} />
+              </label>
+            </section>
           )
         ) : section === 'traces' ? (
           <section style={sectionStyle}>

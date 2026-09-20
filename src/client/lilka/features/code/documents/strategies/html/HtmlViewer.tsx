@@ -1,4 +1,5 @@
 import { type CSSProperties, useCallback, useEffect, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 import { PlainTextMonacoEditor } from '../../components/PlainTextMonacoEditor';
@@ -100,9 +101,10 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
     <div style={wrapStyle}>
       <div style={toolbarStyle} role="toolbar" aria-label={uiText('code.document.tools.e17b14')}>
         <div style={modeToggleStyle}>
-          <button
+          <Button
             type="button"
-            className="lk-btn lk-ghost"
+            variant="ghost"
+            iconOnly
             style={modeButtonStyle(mode === 'read')}
             onClick={enterRead}
             aria-pressed={mode === 'read'}
@@ -110,11 +112,12 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
             title={uiText('components.read.a8af6d')}
           >
             <Icon name="Eye" size="sm" />
-          </button>
+          </Button>
           {ctx.editable && (
-            <button
+            <Button
               type="button"
-              className="lk-btn lk-ghost"
+              variant="ghost"
+              iconOnly
               style={modeButtonStyle(mode === 'edit')}
               onClick={() => setMode('edit')}
               aria-pressed={mode === 'edit'}
@@ -122,7 +125,7 @@ export function HtmlViewer({ ctx }: DocumentViewerProps) {
               title={uiText('chat.edit.2b5f23')}
             >
               <Icon name="Pencil" size="sm" />
-            </button>
+            </Button>
           )}
         </div>
       </div>

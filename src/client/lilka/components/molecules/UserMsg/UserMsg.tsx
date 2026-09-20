@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { formatDate, t as uiText } from '@/client/lilka/i18n';
@@ -124,12 +125,12 @@ export const UserMsg = memo(function UserMsg({ text, authorName, createdAt, edit
               }}
             />
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-              <button type="button" className="lk-btn lk-ghost lk-sm" onClick={cancelEdit} disabled={saving}>
+              <Button type="button" variant="ghost" size="sm" onClick={cancelEdit} disabled={saving}>
                 {uiText('components.cancel.c111e0')}
-              </button>
-              <button type="button" className="lk-btn lk-sm" onClick={() => void submitEdit()} disabled={saving || !draft.trim()}>
+              </Button>
+              <Button type="button" size="sm" onClick={() => void submitEdit()} disabled={saving || !draft.trim()}>
                 {saving ? uiText('common.saving') : uiText('chat.send.a91a95')}
-              </button>
+              </Button>
             </div>
           </div>
         ) : (

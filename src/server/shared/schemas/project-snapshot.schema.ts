@@ -383,6 +383,8 @@ export const AgentSnapshotSchema = z.preprocess(
       decisionMode: z.enum(DecisionMode).optional().default(DecisionMode.NONE),
       decisionPolicy: BoundedUnknownObjectSchema.nullable().optional().default(null),
       cognitivePolicy: PortableCognitivePolicySchema.nullable().optional(),
+      runtimeProfile: z.enum(['inherit', 'generative-assistant', 'jev-operator', 'research-memory', 'minimal-executor', 'custom']).optional(),
+      runtimeBehaviorOverrides: BoundedUnknownObjectSchema.nullable().optional(),
     })
     .strict(),
 );

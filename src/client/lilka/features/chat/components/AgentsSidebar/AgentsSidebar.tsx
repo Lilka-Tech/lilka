@@ -3,7 +3,9 @@ import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { EntityListItem } from '@/client/lilka/components/molecules/EntityListItem';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { ToggleFilterChip } from '@/client/lilka/components/molecules/ToggleFilterChip';
 import { Stagger } from '@/client/lilka/components/motion';
+import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import {
   type AgentSidebarGroupId,
@@ -46,21 +48,6 @@ const filterRowStyle = {
   gap: 6,
   padding: '0 8px 6px',
 };
-
-function filterChipStyle(active: boolean) {
-  return {
-    height: 24,
-    padding: '0 8px',
-    borderRadius: 999,
-    border: `1px solid ${active ? 'var(--lk-accent)' : 'var(--lk-border)'}`,
-    background: active ? 'var(--lk-accent-soft)' : 'var(--lk-panel)',
-    color: active ? 'var(--lk-fg)' : 'var(--lk-fg-2)',
-    fontSize: 11,
-    fontWeight: 600,
-    cursor: 'pointer',
-    fontFamily: 'var(--lk-ff)',
-  };
-}
 
 export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading }: AgentsSidebarProps) {
   const [query, setQuery] = useState('');
@@ -125,9 +112,9 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         {FILTER_OPTIONS.map((option) => {
           const active = groupFilter === option.id;
           return (
-            <button key={option.id} type="button" aria-pressed={active} onClick={() => setGroupFilter(option.id)} style={filterChipStyle(active)}>
+            <ToggleFilterChip key={option.id} active={active} onClick={() => setGroupFilter(option.id)}>
               {option.label}
-            </button>
+            </ToggleFilterChip>
           );
         })}
       </fieldset>
@@ -200,11 +187,16 @@ export function AgentsSidebar({ agents, activeAgentId, onSelectAgent, isLoading 
         )}
 
         {!isLoading && filteredCount === 0 && (
-          <div style={{ padding: 14, fontSize: 11, lineHeight: 1.45, color: 'var(--lk-fg-3)', textAlign: 'center' }}>
-            {query || groupFilter !== 'all'
-              ? uiText('chat.no.agents.match.the.filters.415122')
-              : uiText('chat.no.agents.yet.create.an.llm.or.external.acp.4d7774')}
-          </div>
+          <EmptyState
+            icon="Agents"
+            density="inline"
+            title={
+              query || groupFilter !== 'all'
+                ? uiText('chat.no.agents.match.the.filters.415122')
+                : uiText('chat.no.agents.yet.create.an.llm.or.external.acp.4d7774')
+            }
+            role="status"
+          />
         )}
       </div>
     </div>

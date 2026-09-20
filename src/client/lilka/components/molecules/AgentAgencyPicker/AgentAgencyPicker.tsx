@@ -2,6 +2,7 @@ import { type CSSProperties, useCallback, useLayoutEffect, useMemo, useRef, useS
 import { createPortal } from 'react-dom';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { Button } from '../../atoms/Button';
 import { Icon } from '../../atoms/Icon';
 import { EntityIdentityBadge } from '../EntityIdentityBadge';
 import { inputStyle } from '../inputStyle';
@@ -121,11 +122,10 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
 
   return (
     <div style={{ position: 'relative', width: fullWidth ? '100%' : undefined, minWidth: 0 }}>
-      <button
+      <Button
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="lk-btn"
         style={{
           height: triggerHeight,
           width: fullWidth ? '100%' : undefined,
@@ -157,7 +157,7 @@ export function AgentAgencyPicker({ value, onChange, compact = false, fullWidth 
           </span>
         )}
         <Icon name="Chev" size="sm" style={{ color: 'var(--lk-fg-3)', marginLeft: 'auto' }} />
-      </button>
+      </Button>
 
       {open &&
         createPortal(

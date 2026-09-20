@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { Field } from '@/client/lilka/components/molecules/Field';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
+import { EmptyState as PanelEmptyState } from '@/client/lilka/components/ui/empty-state';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
@@ -423,7 +424,7 @@ export function InspectorPanel({ agencyId, selectedStepId, onStepDeleted, onStep
   }
 
   if (!step || !stepKind) {
-    return <EmptyState message={uiText('console.step.not.found.in.this.agency.b6583e')} />;
+    return <PanelEmptyState icon="Flag" density="inline" title={uiText('console.step.not.found.in.this.agency.b6583e')} role="status" />;
   }
 
   const commitTextFields = () => {
@@ -1120,15 +1121,6 @@ function ParallelBranchEditor({
           style={textareaStyle}
         />
       </Field>
-    </div>
-  );
-}
-
-function EmptyState({ message }: { message?: string }) {
-  return (
-    <div style={{ padding: 20, color: 'var(--lk-fg-3)', fontSize: 12.5 }}>
-      <div style={sectionLabel}>Step</div>
-      {message ?? uiText('console.select.a.step.in.the.flow.to.edit.its.455ca5')}
     </div>
   );
 }

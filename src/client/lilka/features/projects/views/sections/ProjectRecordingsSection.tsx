@@ -1,7 +1,8 @@
 import { type CSSProperties, useEffect, useState, useSyncExternalStore } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
+import { LinkButton } from '@/client/lilka/components/atoms/LinkButton';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
-import { Button } from '@/client/lilka/components/ui/button';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { getElectronAPI, isElectron } from '@/client/lilka/lib/electron';
@@ -116,7 +117,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
 
       {embedded && (recordings.length > 0 || sessions.length > 0) ? (
         <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <Button variant="outline" size="sm" onClick={addSession}>
+          <Button variant="default" size="sm" onClick={addSession}>
             <Icon name="Plus" size="sm" /> {uiText('projects.new.recording.7353bb')}
           </Button>
         </div>
@@ -199,7 +200,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                 )}
 
                 <div style={harnessRecordingActionsStyle}>
-                  <Button variant={playingId === rec.id ? 'secondary' : 'default'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
+                  <Button variant={playingId === rec.id ? 'ghost' : 'default'} size="sm" onClick={() => setPlayingId(playingId === rec.id ? null : rec.id)}>
                     <Icon name={playingId === rec.id ? 'Stop' : 'PlayO'} size="sm" />{' '}
                     {playingId === rec.id ? uiText('components.close.7b2006') : uiText('components.watch.3c8d6f')}
                   </Button>
@@ -207,11 +208,9 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
                     <Button variant="ghost" size="sm" onClick={() => void sendToChat(rec)} title={uiText('projects.send.to.chat.6313a8')}>
                       <Icon name="Chat" size="sm" /> Chat
                     </Button>
-                    <Button variant="ghost" size="sm" asChild title={uiText('projects.download.video.802919')}>
-                      <a href={playbackUrl} download={`${rec.name}.webm`}>
-                        <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
-                      </a>
-                    </Button>
+                    <LinkButton variant="ghost" size="sm" href={playbackUrl} download={`${rec.name}.webm`} title={uiText('projects.download.video.802919')}>
+                      <Icon name="Download" size="sm" /> {uiText('components.download.aaf7c7')}
+                    </LinkButton>
                     {isElectron() && (
                       <Button variant="ghost" size="sm" onClick={() => openFolder(rec.filePath)} title={uiText('projects.open.folder.in.finder.2918ee')}>
                         <Icon name="FolderOpen" size="sm" /> {uiText('components.folder.ea6752')}
@@ -258,7 +257,7 @@ export function ProjectRecordingsSection({ embedded = false }: { embedded?: bool
       title={uiText('components.recordings.af7ab8')}
       description={uiText('projects.videos.saved.in.this.project.recordings.from.other.bac771', { value0: project?.name ? ` (${project.name})` : '' })}
       actions={
-        <Button variant="outline" size="sm" onClick={addSession}>
+        <Button variant="default" size="sm" onClick={addSession}>
           <Icon name="Plus" size="sm" /> {uiText('projects.new.recording.7353bb')}
         </Button>
       }
