@@ -8,7 +8,7 @@
 
 ## 1. Outcome and delivery strategy
 
-Today, Lilka keeps transactional state in SQLite and projects a versioned Harness into either `<workspace>/.lilka` or a dedicated Harness repository. The projection is centered on `manifest.yaml`, resource snapshots, and event JSON files. Project instructions are discovered from root `AGENTS.md`; Guides have fixed kinds and ambiguous visibility/binding fields; project memory runtime data lives below `.lilka/memory`; conversations, tasks, comments, and traces are serialized through the Harness snapshot/event model.
+Today (v0), Lilka keeps transactional state in per-project SQLite and projects the portable Harness into `<workspace>/.agents` (`HARNESS_DIRECTORY_NAME`) or the root of a dedicated Harness repository. The v0 tree uses `lilka.json` and Lilka-owned Markdown/NDJSON paths; legacy v4 layouts used `manifest.yaml`, resource snapshots, and event JSON under `.lilka`. Project instructions are discovered from root `AGENTS.md`; Guides have fixed kinds and ambiguous visibility/binding fields; project memory runtime data lives below `.lilka/memory`; conversations, tasks, comments, and traces are serialized through the Harness snapshot/event model.
 
 The target has one portable-root abstraction:
 
@@ -45,14 +45,17 @@ These constraints apply to every task:
 
 Replace the assumption that “Harness root” means `.lilka` with a storage-neutral portable root and make it safe to migrate, reconcile, disable, re-enable, and recover before any domain resource adopts the new layout.
 
-### Current state
+### Current state (v0 shipped)
 
-- `HARNESS_DIRECTORY_NAME` is `.lilka`.
-- `HarnessLocationResolver` resolves embedded projects to `<workspace>/.lilka` and dedicated projects to `harnessRepositoryPath`.
+- `HARNESS_DIRECTORY_NAME` is `.agents` (`harness-git.schema.ts`).
+- `HarnessLocationResolver` / `PortableRootResolver` resolve embedded projects to `<workspace>/.agents` and dedicated projects to `harnessRepositoryPath`.
+- Enabling “Synchronize `.agents`” calls `initialize` when the portable tree is not ready; there is no embedded `.lilka` → `.agents` migration UI.
+- `previewPortableMigration` and `executePortableMigration` reject with `BadRequest` in v0.
+- Installation data (SQLite default path, caches, plugins) remains under `~/.lilka/`, separate from the project’s `.agents/` tree.
 - `HarnessFilesystemStore`, manifest parsing, snapshot build/apply, event journaling, Git status, cloud bundles, and UI sharing are coupled to the current Harness layout.
 - `harnessSharingEnabled` communicates sharing rather than filesystem synchronization.
 - Reconciliation compares snapshots/events, but there is no portable-root ownership map, generation-aware deletion ledger, or generic external-edit checkpoint.
-- The embedded `.lilka` root and dedicated repository have different placement rules.
+- Legacy embedded `.lilka` and dedicated v4 layouts may still exist in older checkouts; v0 embedded runtime does not write them. Dedicated repository placement rules unchanged.
 
 ### Target state
 
@@ -180,7 +183,7 @@ Replace the assumption that “Harness root” means `.lilka` with a storage-neu
 
 **Acceptance**
 
-- Preview performs no writes.
+- Preview performs no writes (v0: embedded preview/execute procedures reject; sync toggle performs initialization instead).
 - Re-running an interrupted migration resumes or safely rolls back.
 - Migrated snapshot equivalence covers every portable relationship.
 - Failure leaves the legacy Harness usable and the target either absent or marked incomplete.

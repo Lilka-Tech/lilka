@@ -7,7 +7,7 @@
 
 ## 1. Context
 
-Lilka currently stores the shareable project Harness in an embedded `.lilka/` directory or in a dedicated Harness repository. The exported snapshot includes agents, agencies, skills, commands, tools, MCP requirements, conversations, agency tasks, comments, traces, Guides, and other project resources. A separate local database remains the runtime source of truth.
+Lilka v0 stores the shareable project Harness in an embedded `.agents/` directory (`HARNESS_DIRECTORY_NAME`) or in the root of a dedicated Harness repository. The exported portable tree includes agents, agencies, skills, commands, tools, MCP requirements, conversations, agency tasks, comments, traces, Guides, and other project resources. A separate per-project SQLite database remains the transactional runtime source of truth; installation-wide state (main DB path, caches, plugins) stays under `~/.lilka/` and must not be confused with the project workspace folder.
 
 The draft `.agents` Protocol defines a Git-friendly workspace directory for agent instructions, skills, sub-agents, repeat tasks, memories, MCP configuration, and model configuration. Its standard paths include `agents.md`, `system-prompt.md`, `mcp.json`, `models.json`, `skills/`, `agents/`, `tasks/`, and `memories/`.
 
@@ -182,9 +182,11 @@ Discovery deduplicates resources by canonical path and stable ID. Lilka writes t
 
 ### D10. `.lilka` becomes a legacy project format
 
-After migration, portable project content lives under the selected portable root: `<workspace>/.agents` for an embedded project or the repository root for a dedicated Harness. Machine-local Lilka state remains in the application database and `~/.lilka`; it is not moved into the project repository.
+Portable project content lives under the selected portable root: `<workspace>/.agents` for an embedded project or the repository root for a dedicated Harness. Machine-local Lilka state remains in the application database and `~/.lilka`; it is not moved into the project repository.
 
-During the compatibility window Lilka can read the existing embedded or dedicated Harness format, but a project has only one writable portable source at a time. New projects use their selected portable root.
+**v0 runtime:** embedded harness reads and writes only `.agents`. Project-local `.lilka` is not the writable authority. Enabling “Synchronize `.agents`” initializes or projects from local SQLite into `.agents` (including `lilka.json`, `lilka-agents/`, `skills/`, `conversations/`, and related paths). There is no legacy `.lilka` → `.agents` migration UI; `previewPortableMigration` and `executePortableMigration` reject with `BadRequest`. A manually archived v4 tree may remain under `.agents/lilka/harness-v4/` for reference only—the v0 runtime does not read it.
+
+During any remaining compatibility window for dedicated or imported legacy trees, a project has only one writable portable source at a time. New projects use their selected portable root.
 
 Dedicated Harness repositories are part of this migration. Their existing `.lilka`-format contents migrate directly into the repository root using the tree defined in D2. A dedicated repository therefore contains `agents.md`, `skills/`, `guides/`, `lilka-agents/`, `agencies/`, `agency-tasks/`, `conversations/`, and `lilka.json` at its root. It does not contain a nested `.agents/`. The project workspace does not synchronize its own `.agents` while a dedicated Harness repository is selected.
 
@@ -303,6 +305,8 @@ Atomic projection back to `<portable-root>`
 The database is authoritative while an operation is running. The portable root becomes authoritative for the next reconciled portable configuration. Projection checkpoints prevent the watcher from interpreting Lilka's own writes as unrelated external edits.
 
 ## 6. Migration
+
+**v0 product behavior:** treat Phase 2’s explicit one-time migration wizard as deferred for embedded projects. Users enable filesystem synchronization instead; the server materializes `.agents` from the current database snapshot. Legacy preview/execute portable migration endpoints remain in the API surface but return `BadRequest` in v0. Phases below describe the full target and dedicated-repository work still tracked in epics.
 
 ### Phase 0 — Read-only inventory
 

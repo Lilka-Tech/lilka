@@ -89,6 +89,21 @@ individual services, validation commands, and repository structure. See the
 [architecture guide](docs/ARCHITECTURE.md) for the system model and ownership
 boundaries.
 
+### Storage for contributors
+
+Each linked project's **portable harness and shareable agent configuration**
+live in `.agents/` at the project root — git-friendly files you can version and
+share with your team.
+
+**Local installation state** — SQLite database, credentials cache, worktrees, and
+similar runtime data — lives in `~/.lilka/` on your machine. That path is not
+the same as a project's `.agents/` folder.
+
+In v0 preview there is no project-level `.lilka/` directory; use **sync** in
+project settings to populate `.agents/` from the local database (and reconcile
+external edits). See the [workspace harness guide](docs/desktop-server/workspace/harness.md)
+and [docs hub](docs/README.md) for details.
+
 ## Contributing
 
 We welcome documentation improvements, bug fixes, tests, and focused extensions

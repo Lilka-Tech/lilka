@@ -12,7 +12,9 @@ node_modules/
 /graphify-out/
 /output/
 /.lilka/
+/.agents/lilka/harness-v4/
 /scratch/
+/temp/
 /test-results/
 /.playwright-cli/
 /.DS_Store
@@ -33,6 +35,15 @@ docs/
 docs/*
 !docs/sdd/
 !docs/sdd/*.md
+!docs/testing/
+!docs/testing/sharing*.md
+!docs/README.md
+!docs/DEVELOPMENT.md
+!docs/desktop-server/
+!docs/desktop-server/**
+!.agents/
+!.agents/lilka/
+!.agents/lilka/README.md
 !docs/agent-guides/
 docs/agent-guides/*
 !docs/agent-guides/lilka-execution-workflows.md
@@ -47,6 +58,4 @@ graphify-out/
 !test/fixtures/plugins/**/.claude-plugin/
 !test/fixtures/plugins/**/.claude-plugin/plugin.json
 
-!docs/engineering/
-docs/engineering/*
-!docs/engineering/ci-reliability.md
+!.lilka
