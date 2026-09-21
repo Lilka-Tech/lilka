@@ -65,7 +65,10 @@ class LayaSystemOneServerTest(unittest.TestCase):
     def test_health_identifies_local_checkpoint(self):
         status, body = self.request("/health")
         self.assertEqual(status, 200)
-        self.assertEqual(body, {"status": "ok", "engine": "laya", "modelPath": "/models/laya-mlx"})
+        self.assertEqual(
+            body,
+            {"status": "ok", "engine": "laya", "checkpoint": "laya-mlx", "modelPath": "/models/laya-mlx"},
+        )
 
     def test_valid_system_one_request_returns_typed_answer(self):
         status, body = self.request(
@@ -91,6 +94,54 @@ class LayaSystemOneServerTest(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertEqual(body["error"], "invalid_request")
         self.assertEqual(body["message"], "questions must be a non-empty object")
+
+    def test_concurrent_requests_serialize_shared_agent_inference(self):
+        class ConcurrencyAgent:
+            def __init__(self):
+                self.active = 0
+                self.overlap = False
+                self.lock = threading.Lock()
+
+            def predict(self, state, questions):
+                with self.lock:
+                    self.active += 1
+                    self.overlap = self.overlap or self.active > 1
+                import time
+
+                time.sleep(0.03)
+                with self.lock:
+                    self.active -= 1
+                return {"answers": {"route": {"choice": state, "probabilities": {state: 1.0}}}}
+
+        agent = ConcurrencyAgent()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), MODULE.create_handler(agent, Path("/models/concurrent")))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        barrier = threading.Barrier(3)
+        results = []
+
+        def send(value):
+            barrier.wait()
+            payload = json.dumps({"state": value, "questions": {"route": {"type": "choice", "criteria": [value, "other"]}}}).encode()
+            request = urllib.request.Request(
+                f"http://127.0.0.1:{server.server_port}/v1/systemone",
+                data=payload,
+                headers={"content-type": "application/json"},
+            )
+            results.append(json.loads(urllib.request.urlopen(request).read()))
+
+        workers = [threading.Thread(target=send, args=(value,)) for value in ("first", "second")]
+        for worker in workers:
+            worker.start()
+        barrier.wait()
+        for worker in workers:
+            worker.join()
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+        self.assertFalse(agent.overlap)
+        self.assertEqual({result["answers"]["route"]["choice"] for result in results}, {"first", "second"})
 
 
 if __name__ == "__main__":

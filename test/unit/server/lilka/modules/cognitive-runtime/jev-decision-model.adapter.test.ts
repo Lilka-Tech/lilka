@@ -149,6 +149,32 @@ describe('JevDecisionModelAdapter', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
+  test('uses Laya-specific transport errors for local HTTP and timeout failures', async () => {
+    const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
+    globalThis.fetch = mock(async () => new Response('', { status: 503 })) as typeof fetch;
+    await expect(
+      adapter.decide({
+        domain: DECISION_DOMAIN_TOOL_ROUTING,
+        state,
+        space,
+        backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+      }),
+    ).rejects.toThrow('laya_http_503');
+
+    globalThis.fetch = mock((_url: string, init?: RequestInit) => {
+      return new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
+    }) as typeof fetch;
+    await expect(
+      adapter.decide({
+        domain: DECISION_DOMAIN_TOOL_ROUTING,
+        state,
+        space,
+        timeoutMs: 10,
+        backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+      }),
+    ).rejects.toThrow('laya_timeout');
+  });
+
   test('a tool selector does not invent a routing action when a different engine owns the loop', async () => {
     globalThis.fetch = mock(async () =>
       Response.json({

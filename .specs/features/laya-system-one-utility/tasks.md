@@ -76,7 +76,7 @@ flowchart LR
 
 ### T3: Make local inference production-safe
 
-**Status**: Pending
+**Status**: Done
 
 **What**: Serialize MLX inference, report checkpoint identity, and distinguish Laya timeout/HTTP failures from Jev failures.
 **Where**: `scripts/laya-system-one/server.py`, System One adapter

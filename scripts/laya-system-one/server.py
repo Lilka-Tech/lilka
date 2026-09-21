@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,6 +33,8 @@ def validate_request(payload: Any) -> tuple[Any, dict[str, Any]]:
 
 
 def create_handler(agent: Any, model_path: Path) -> type[BaseHTTPRequestHandler]:
+    inference_lock = threading.Lock()
+
     class LayaHandler(BaseHTTPRequestHandler):
         server_version = "LilkaLayaSystemOne/1"
 
@@ -39,7 +42,7 @@ def create_handler(agent: Any, model_path: Path) -> type[BaseHTTPRequestHandler]
             if self.path != "/health":
                 self._json(404, {"error": "not_found"})
                 return
-            self._json(200, {"status": "ok", "engine": "laya", "modelPath": str(model_path)})
+            self._json(200, {"status": "ok", "engine": "laya", "checkpoint": model_path.name, "modelPath": str(model_path)})
 
         def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler API
             if self.path != "/v1/systemone":
@@ -52,7 +55,8 @@ def create_handler(agent: Any, model_path: Path) -> type[BaseHTTPRequestHandler]
                 payload = json.loads(self.rfile.read(content_length))
                 state, questions = validate_request(payload)
                 started = time.perf_counter()
-                result = agent.predict(state, questions)
+                with inference_lock:
+                    result = agent.predict(state, questions)
                 result["duration_ms"] = round((time.perf_counter() - started) * 1000, 3)
                 self._json(200, result)
             except (ValueError, json.JSONDecodeError) as error:

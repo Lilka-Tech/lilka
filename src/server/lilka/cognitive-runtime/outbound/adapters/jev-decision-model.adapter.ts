@@ -31,6 +31,10 @@ type JevSystemOneResponse = {
   answers?: Record<string, JevChoiceAnswer>;
 };
 
+function transportError(backend: DecisionBackendKind, suffix: string): Error {
+  return new Error(`${backend}_${suffix}`);
+}
+
 function resolveTransport(request: DecisionRequest): { backend: DecisionBackendKind; endpoint: string; apiKey?: string } {
   const backend = request.backendConfig?.backend === DecisionBackendKind.LAYA ? DecisionBackendKind.LAYA : DecisionBackendKind.JEV;
   const apiKey = request.apiKey ?? process.env.TYPESAFE_API_KEY;
@@ -118,17 +122,17 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         });
       } catch (error) {
         if (request.abortSignal?.aborted) throw new Error('decision_aborted');
-        if (controller.signal.aborted) throw new Error('jev_timeout');
+        if (controller.signal.aborted) throw transportError(transport.backend, 'timeout');
         throw error;
       }
 
       if (!response.ok) {
-        throw new Error(`jev_http_${response.status}`);
+        throw transportError(transport.backend, `http_${response.status}`);
       }
 
       const payload = (await response.json()) as unknown;
       if (isMalformedSystemOneResponse(payload)) {
-        throw new Error('jev_malformed_response');
+        throw transportError(transport.backend, 'malformed_response');
       }
 
       return this.normalizeResponse(request, payload as JevSystemOneResponse, transport.backend, Date.now() - started);
