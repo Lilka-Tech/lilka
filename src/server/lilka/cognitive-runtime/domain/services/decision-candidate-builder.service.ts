@@ -172,7 +172,7 @@ export class DecisionCandidateBuilderService {
       id: `agent:${agent.agentId}`,
       label: agent.name,
       kind: 'subagent',
-      metadata: { agentId: agent.agentId },
+      metadata: { agentId: agent.agentId, ...(agent.description ? { description: agent.description } : {}) },
     }));
 
     const maxCount = Math.min(agents.length, Math.max(0, Math.floor(state.constraints?.maxParallelSubagents ?? 3)));
@@ -325,7 +325,7 @@ export class DecisionCandidateBuilderService {
       id: `chunk:${chunk.chunkId}`,
       label: chunk.sourceTitle ?? chunk.chunkId,
       kind: 'knowledge_chunk',
-      metadata: { chunkId: chunk.chunkId, score: chunk.score },
+      metadata: { chunkId: chunk.chunkId, score: chunk.score, ...(chunk.summary ? { summary: chunk.summary } : {}) },
     }));
 
     const questions: DecisionSpace['questions'] =

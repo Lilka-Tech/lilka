@@ -18,6 +18,7 @@ const DEFAULT_TIMEOUT_MS = 2_000;
 const ROUTING_ACTION_QUESTION_ID = 'routing_action';
 const TOOL_CHOICE_QUESTION_ID = 'tool_choice';
 const CLOSED_ARG_QUESTION_PREFIX = 'arg:';
+const SEMANTIC_METADATA_KEYS = ['description', 'summary', 'scope', 'kind', 'score'] as const;
 
 type JevChoiceAnswer = {
   choice?: string;
@@ -55,6 +56,14 @@ function isMalformedSystemOneResponse(payload: unknown): payload is null | undef
   if (payload === null || payload === undefined || typeof payload !== 'object') return true;
   const answers = (payload as JevSystemOneResponse).answers;
   return answers !== undefined && (typeof answers !== 'object' || answers === null || Array.isArray(answers));
+}
+
+function renderCandidateCriterion(option: DecisionQuestion['options'][number]): string {
+  const details = SEMANTIC_METADATA_KEYS.flatMap((key) => {
+    const value = option.metadata?.[key];
+    return value === undefined || value === null || value === '' ? [] : [`${key}: ${String(value)}`];
+  });
+  return details.length > 0 ? `${option.label}. ${details.join('; ')}` : option.label;
 }
 
 @Injectable()
@@ -140,7 +149,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       mapped[question.id] = {
         type: 'choice',
         instructions: question.instruction,
-        criteria: Object.fromEntries(question.options.map((option) => [option.id, option.label])),
+        criteria: Object.fromEntries(question.options.map((option) => [option.id, renderCandidateCriterion(option)])),
       };
     }
     return mapped;

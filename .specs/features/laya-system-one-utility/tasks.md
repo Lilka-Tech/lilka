@@ -62,7 +62,7 @@ flowchart LR
 
 ### T2: Preserve candidate semantics
 
-**Status**: Pending
+**Status**: Done
 
 **What**: Send runtime-owned IDs with meaningful descriptions and preserve duplicate-label distinctions.
 **Where**: System One adapter and candidate builder

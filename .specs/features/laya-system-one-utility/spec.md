@@ -84,8 +84,8 @@ Lilka can transport decisions through a local Laya checkpoint, but transport suc
 | LAYU-01 | P1: Qualify | Tasks | Implementing |
 | LAYU-02 | P1: Qualify | Tasks | Implementing |
 | LAYU-03 | P1: Qualify | Tasks | Implementing |
-| LAYU-04 | P1: Qualify | Tasks | In Tasks |
-| LAYU-05 | P1: Qualify | Tasks | In Tasks |
+| LAYU-04 | P1: Qualify | Tasks | Implementing |
+| LAYU-05 | P1: Qualify | Tasks | Implementing |
 | LAYU-06 | P1: Execute | Tasks | In Tasks |
 | LAYU-07 | P1: Execute | Tasks | In Tasks |
 | LAYU-08 | P1: Execute | Tasks | In Tasks |

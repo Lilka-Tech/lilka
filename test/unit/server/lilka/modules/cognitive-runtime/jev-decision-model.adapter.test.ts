@@ -42,7 +42,7 @@ const space: DecisionSpace = {
           id: 'tool:grep',
           label: 'grep',
           kind: 'tool',
-          metadata: { toolName: 'grep' },
+          metadata: { toolName: 'grep', description: 'Search file contents without modifying them' },
         },
       ],
     },
@@ -229,7 +229,38 @@ describe('JevDecisionModelAdapter', () => {
     expect(questions.tool_choice).toEqual({
       type: 'choice',
       instructions: speculativeSpace.questions[1].instruction,
-      criteria: { 'tool:grep': 'grep' },
+      criteria: { 'tool:grep': 'grep. description: Search file contents without modifying them' },
+    });
+  });
+
+  test('keeps duplicate display labels distinct through runtime-owned ids and semantic metadata', async () => {
+    let capturedBody: Record<string, unknown> = {};
+    globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+      capturedBody = JSON.parse(init?.body as string);
+      return Response.json({ answers: { tool_choice: { choice: 'tool:read_log' } } });
+    }) as typeof fetch;
+    const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
+    await adapter.decide({
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      state,
+      space: {
+        ...space,
+        questions: [
+          {
+            ...space.questions[1],
+            options: [
+              { id: 'tool:read_log', label: 'Read', kind: 'tool', metadata: { description: 'Read diagnostic logs' } },
+              { id: 'tool:read_file', label: 'Read', kind: 'tool', metadata: { description: 'Read a workspace file' } },
+            ],
+          },
+        ],
+      },
+      apiKey: 'test-key',
+    });
+
+    expect((capturedBody.questions as Record<string, { criteria: Record<string, string> }>).tool_choice.criteria).toEqual({
+      'tool:read_log': 'Read. description: Read diagnostic logs',
+      'tool:read_file': 'Read. description: Read a workspace file',
     });
   });
 
