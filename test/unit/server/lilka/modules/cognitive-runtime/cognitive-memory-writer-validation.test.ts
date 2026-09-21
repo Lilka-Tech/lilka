@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { wrapCognitiveMemoryTools } from '@/server/lilka/cognitive-runtime/application/services/cognitive-memory-write-tools';
 import { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
 import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
+import { emptyFreeModelPool } from '../../../../../fixtures/cognitive-runtime/empty-free-model-pool.fake';
 
 const primary = '11111111-1111-4111-8111-111111111111';
 const fallback = '22222222-2222-4222-8222-222222222222';
@@ -32,6 +33,7 @@ function fixture(options: { outputs: string[]; fallbackOn: string[]; maxRetries?
         },
       }),
     } as never,
+    emptyFreeModelPool as never,
     {
       recordCognitiveOperation: async (event: Record<string, unknown>) => {
         events.push(event);

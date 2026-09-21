@@ -2,6 +2,7 @@ import { describe, expect, it, mock, test } from 'bun:test';
 import type { LanguageModelV3, LanguageModelV3CallOptions, LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
 import { CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
+import { emptyFreeModelPool } from '../../../../../fixtures/cognitive-runtime/empty-free-model-pool.fake';
 
 const first = '11111111-1111-4111-8111-111111111111';
 const second = '22222222-2222-4222-8222-222222222222';
@@ -48,6 +49,7 @@ function fixture(overrides: Record<string, LanguageModelV3> = {}) {
   const router = new CognitiveModelRouterService(
     registry as never,
     ai as never,
+    emptyFreeModelPool as never,
     {
       recordCognitiveOperation: async (event: Record<string, unknown>) => {
         events.push(event);
@@ -255,6 +257,7 @@ test('CRU-05 required model calls reject incompatible confidence and tool capabi
   const noTools = new CognitiveModelRouterService(
     { findOne: async () => ({ id: first, name: 'plain', supportsTools: false, provider: { name: 'local' } }) } as never,
     { getModelInstanceAsync: resolve } as never,
+    emptyFreeModelPool as never,
   );
   await expect(
     noTools.createModel(policy(), 'loop', {}).doGenerate({ ...params, tools: [{ type: 'function', name: 'write', inputSchema: { type: 'object' } }] }),

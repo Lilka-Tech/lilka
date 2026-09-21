@@ -12,6 +12,7 @@ import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.en
 import { OAuthProviderAdapter } from '@/server/lilka/oauth-connections/outbound/adapters/oauth-provider.adapter';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
+import { emptyFreeModelPool } from '../../../../../fixtures/cognitive-runtime/empty-free-model-pool.fake';
 
 const external = { kind: 'model', id: '40000000-0000-4000-8000-000000000001' } as const;
 const backup = { kind: 'model', id: '40000000-0000-4000-8000-000000000002' } as const;
@@ -72,11 +73,16 @@ function fixture() {
   };
   const catalog = new CognitiveEngineCatalogService(models as never, { find: async () => [] } as never, { find: async () => [] } as never, {} as never);
   const events: Record<string, unknown>[] = [];
-  const router = new CognitiveModelRouterService(models as never, ai, {
-    recordCognitiveOperation: async (event: Record<string, unknown>) => {
-      events.push(event);
-    },
-  } as never);
+  const router = new CognitiveModelRouterService(
+    models as never,
+    ai,
+    emptyFreeModelPool as never,
+    {
+      recordCognitiveOperation: async (event: Record<string, unknown>) => {
+        events.push(event);
+      },
+    } as never,
+  );
   return { ai, models, catalog, router, factories, effects, events };
 }
 const policy = (operation = 'loop', fallbackOn: string[] = [], engines = [external]) =>
