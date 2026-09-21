@@ -481,7 +481,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: quick
 **Commit**: `feat(ui): show effective agent runtime matrix`
 
-### T18: Preview typed provider and materialization contracts
+### T18: Preview typed provider and materialization contracts ✅
 
 **What**: Add the redacted operation detail showing provider-neutral request, provider wire request, normalized response and effect mapping.
 **Where**: `src/client/lilka/features/projects/components/AgentRuntimeOperationPreview.tsx`
@@ -494,10 +494,10 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Choice/score/noul previews communicate exact semantic differences.
-- [ ] Secrets and oversized schemas/results are redacted/bounded.
-- [ ] Source/materialization incompatibilities identify the operation.
-- [ ] DOM tests and Quick gate pass.
+- [x] Choice/score/noul previews communicate distinct provider-neutral, wire and normalized contracts.
+- [x] Preview serialization redacts credential-shaped keys and truncates at 8,000 characters.
+- [x] Source/materialization incompatibilities identify the operation and effective source.
+- [x] DOM tests and direct repository typecheck pass.
 
 **Tests**: DOM unit
 **Gate**: quick

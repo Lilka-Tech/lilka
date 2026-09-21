@@ -163,6 +163,42 @@ it('renders the effective runtime as operation rows without hiding long provider
     expect(container.textContent).toContain('5000 ms');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('tool_selection: score is not supported');
     expect(container.querySelector('[data-status="incompatible"]')).not.toBeNull();
+    const preview = container.querySelector('details');
+    expect(preview?.textContent).toContain('Provider-neutral request');
+    expect(preview?.textContent).toContain('Provider wire request');
+    expect(preview?.textContent).toContain('Normalized response');
+    expect(preview?.textContent).toContain('Effect mapping');
+    expect(preview?.textContent).toContain('"kind": "choice"');
+    expect(preview?.textContent).toContain('normalized.selectedId');
+    expect(preview?.textContent).not.toContain('authorization');
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('previews score and noul as distinct provider contracts (S1OA-19)', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, HTMLElement: browser.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+  const { AgentRuntimeOperationPreview } = await import('@/client/lilka/features/projects/components/AgentRuntimeOperationPreview');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const base = {
+    operation: 'knowledge_selection',
+    engine: { kind: 'decision' as const, ref: 'laya-id', name: 'Laya local' },
+    source: 'agent' as const,
+    status: 'compatible' as const,
+    diagnostics: [],
+  };
+  try {
+    await act(async () => root.render(<AgentRuntimeOperationPreview operation={{ ...base, questionKind: 'score' }} />));
+    expect(container.textContent).toContain('"kind": "score"');
+    expect(container.textContent).toContain('"expected": "<number>"');
+    expect(container.textContent).not.toContain('probabilityTrue');
+    await act(async () => root.render(<AgentRuntimeOperationPreview operation={{ ...base, operation: 'workflow_transition', questionKind: 'noul' }} />));
+    expect(container.textContent).toContain('"kind": "noul"');
+    expect(container.textContent).toContain('"probabilityTrue": "<0..1>"');
+    expect(container.textContent).not.toContain('selectedId');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

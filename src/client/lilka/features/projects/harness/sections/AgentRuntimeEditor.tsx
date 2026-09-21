@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { AgentRuntimeOperationPreview } from '@/client/lilka/features/projects/components/AgentRuntimeOperationPreview';
 import { AgentRuntimeControllerBlock, AgentRuntimeToolsBlock } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeBlocks';
 import {
   type AgentRuntimeBlockState,
@@ -275,6 +276,7 @@ export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operat
                   <strong>{operation.operation}</strong>: {diagnostic.message}
                 </p>
               ))}
+              <AgentRuntimeOperationPreview operation={operation} />
             </div>
           );
         })}

@@ -174,10 +174,10 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-15 | P1: dynamic closed execution | Execute | Complete (T9/T11-T14 guarded bounded execution and shared cancellation) |
 | S1OA-16 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
-| S1OA-18 | P1: composition and inspection | Execute | In Progress (T5/T16 contract and T17 matrix; T18 preview pending) |
-| S1OA-19 | P1: composition and inspection | Tasks | Pending |
-| S1OA-20 | P1: composition and inspection | Execute | In Progress (T5/T8/T16 diagnostics rendered by T17; T18 preview pending) |
-| S1OA-21 | P1: composition and inspection | Execute | In Progress (T6/T16 dynamic catalog surfaced by T17; T18 preview pending) |
+| S1OA-18 | P1: composition and inspection | Execute | Complete (T5/T16 contract, T17 matrix and T18 operation preview) |
+| S1OA-19 | P1: composition and inspection | Execute | Complete (T18 redacted typed contract preview) |
+| S1OA-20 | P1: composition and inspection | Execute | Complete (T5/T8/T16 diagnostics rendered by T17/T18) |
+| S1OA-21 | P1: composition and inspection | Execute | Complete (T6/T16 dynamic catalog surfaced by T17/T18) |
 | S1OA-22 | P1: native chat outcomes | Execute | In Progress (T10 V2 schema; T19 renderer pending) |
 | S1OA-23 | P1: native chat outcomes | Execute | In Progress (T10 bounded collections; T19 renderer pending) |
 | S1OA-24 | P1: native chat outcomes | Execute | In Progress (T10 conclusion contract; T13/T19/T20 pending) |
