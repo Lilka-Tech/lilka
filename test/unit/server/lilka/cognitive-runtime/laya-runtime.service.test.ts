@@ -69,6 +69,26 @@ describe('LayaRuntimeService', () => {
     expect(spawnCount).toBe(0);
   });
 
+  it('does not spawn when the configured Python runtime is missing', async () => {
+    let spawnCount = 0;
+    const service = new LayaRuntimeService({
+      checkpointPath: '/usr/bin/true',
+      pythonPath: '/definitely/missing/laya-python',
+      serverPath: '/usr/bin/true',
+      spawnProcess: (() => {
+        spawnCount += 1;
+        throw new Error('must not spawn');
+      }) as never,
+      fetch: async () => {
+        throw new Error('unavailable');
+      },
+      portOpen: async () => false,
+    });
+
+    expect(service.start()).rejects.toThrow('Laya Python runtime not found');
+    expect(spawnCount).toBe(0);
+  });
+
   it('reports a healthy unowned runtime as external and refuses to stop it', async () => {
     const service = new LayaRuntimeService({ fetch: async () => healthResponse(), portOpen: async () => true });
 
