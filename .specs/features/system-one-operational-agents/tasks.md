@@ -701,16 +701,18 @@ T25 → T26 → T27 → T28 → T29
 **Gate**: full
 **Commit**: `fix(messages): construct production closed agent sessions`
 
-### T27: Preserve explicit deny-all capability restrictions
+### T27: Preserve explicit deny-all capability restrictions ✅
 
 **What**: Preserve disjoint allowlist intersection through policy, filtering, catalog and execution authority.
 **Where**: effective cognitive policy, cognitive tool filter helper and production closed session tests.
 **Depends on**: T26
 **Requirement**: S1OA-12, S1OA-16
 **Done when**:
-- [ ] Disjoint nonempty allowlists yield an explicit empty permitted set, never unrestricted access.
-- [ ] Production catalog and effect boundary deny every tool after disjoint intersection.
-- [ ] Legacy omitted/empty unrestricted filters preserve their documented semantics.
+- [x] Disjoint nonempty allowlists yield an explicit empty permitted set, never unrestricted access.
+- [x] Production catalog and effect boundary deny every tool after disjoint intersection.
+- [x] Legacy omitted/empty unrestricted filters preserve their documented semantics.
+
+**T27 evidence**: 11/11 focused tests, 49 assertions; direct typecheck passes. Aggregate cognitive/messages/integration retains 45 existing failures; public start and mid-inference live restriction both yield zero effects. The prior browser gate remains 4/4 with no UI changes in this repair.
 **Tests**: unit + integration
 **Gate**: full
 **Commit**: `fix(cognitive-runtime): preserve deny all tool restrictions`

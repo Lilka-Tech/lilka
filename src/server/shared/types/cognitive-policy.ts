@@ -117,6 +117,8 @@ const CognitiveChildrenPolicySchema = z
 
 const CognitiveToolFilterSchema = z
   .object({
+    /** Empty legacy allowed lists mean unrestricted; this flag represents an empty permitted set. */
+    denyAll: z.literal(true).optional(),
     denied: z.array(z.string().min(1).max(200)).default([]),
     allowed: z.array(z.string().min(1).max(200)).default([]),
   })

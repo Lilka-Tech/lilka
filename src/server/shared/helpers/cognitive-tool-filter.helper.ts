@@ -1,6 +1,7 @@
 import type { CognitivePolicy } from '@/server/shared/types/cognitive-policy';
 
 export type CognitiveToolFilter = {
+  denyAll?: true;
   denied: string[];
   allowed: string[];
 };
@@ -25,6 +26,7 @@ export function parseToolFilterFromPrompts(prompts: Record<string, string>): Cog
 }
 
 export function isToolNameAllowedByFilter(name: string, filter: CognitiveToolFilter): boolean {
+  if (filter.denyAll) return false;
   const normalized = name.trim();
   if (!normalized) return false;
   if (filter.denied.some((denied) => denied === normalized)) return false;
@@ -33,14 +35,14 @@ export function isToolNameAllowedByFilter(name: string, filter: CognitiveToolFil
 }
 
 export function filterToolNames(names: string[], filter: CognitiveToolFilter | undefined): string[] {
-  if (!filter || (!filter.denied.length && !filter.allowed.length)) return names;
+  if (!filter || (!filter.denyAll && !filter.denied.length && !filter.allowed.length)) return names;
   return names.filter((name) => isToolNameAllowedByFilter(name, filter));
 }
 
 export function policyToolFilter(policy: CognitivePolicy | null | undefined): CognitiveToolFilter | undefined {
   const filter = policy?.toolFilter;
   if (!filter) return undefined;
-  if (!filter.denied.length && !filter.allowed.length) return undefined;
+  if (!filter.denyAll && !filter.denied.length && !filter.allowed.length) return undefined;
   return filter;
 }
 

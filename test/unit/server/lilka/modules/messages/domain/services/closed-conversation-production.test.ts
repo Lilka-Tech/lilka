@@ -8,6 +8,7 @@ import { MessageRouter } from '@/server/lilka/messages/inbound/routers/message.r
 import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
+import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 
 const agentId = '11111111-1111-4111-8111-111111111111';
 const conversationId = '22222222-2222-4222-8222-222222222222';
@@ -18,7 +19,9 @@ afterEach(() => {
   for (const close of cleanup.splice(0)) close();
 });
 
-function fixture(options: { missing?: boolean; revoke?: boolean; noTools?: boolean; generative?: boolean; helper?: boolean } = {}) {
+function fixture(
+  options: { missing?: boolean; revoke?: boolean; noTools?: boolean; generative?: boolean; helper?: boolean; disjoint?: boolean; revokeFilter?: boolean } = {},
+) {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = Bun.fetch;
   cleanup.push(() => {
@@ -40,6 +43,12 @@ function fixture(options: { missing?: boolean; revoke?: boolean; noTools?: boole
     toolCallPermissions: [],
     toolUseMode: 'direct',
   };
+  const denyAll = () =>
+    resolveEffectiveCognitivePolicy({
+      agent: CognitivePolicySchema.parse({ ...policy, toolFilter: { allowed: ['read_status'] } }),
+      project: CognitivePolicySchema.parse({ version: 1, controller: 'closed', toolFilter: { allowed: ['write_status'] } }),
+    }).toolFilter;
+  if (options.disjoint) policy.toolFilter = denyAll();
   const schema = {
     type: 'object',
     properties: {
@@ -86,6 +95,7 @@ function fixture(options: { missing?: boolean; revoke?: boolean; noTools?: boole
     fetch: async (request) => {
       const wire = (await request.json()) as any;
       if (options.revoke) authorized = false;
+      if (options.revokeFilter) policy.toolFilter = denyAll();
       const answers = Object.fromEntries(
         Object.entries(wire.questions).map(([id, question]: [string, any]) => {
           const keys = Object.keys(question.criteria);
@@ -219,6 +229,16 @@ async function settle(service: ConversationGenerationRunService, runId: any) {
 }
 
 describe('production closed conversation entry', () => {
+  it('disjoint policy restrictions empty the production proposal catalog and block live execution', async () => {
+    for (const option of [{ disjoint: true }, { revokeFilter: true }]) {
+      const f = fixture(option);
+      const started = await f.router.startConversationGeneration({ agentId, userPrompt: 'read status' } as any);
+      await settle(f.service, started.runId);
+      expect(f.effects).toEqual([]);
+      expect(f.generativeCalls()).toBe(0);
+      expect(JSON.parse(f.messages.at(-1).text).outcomes.at(-1).stopReason).toBe(option.disjoint ? 'abstained' : 'capability_missing');
+    }
+  });
   it('uses an authorized helper observation as an argument of the next selected effect', async () => {
     const f = fixture({ helper: true });
     const started = await f.router.startConversationGeneration({

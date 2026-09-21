@@ -76,6 +76,10 @@ export function resolveEffectiveCognitivePolicy(input: {
   const deniedEngines = unique([...(agent.deniedEngines ?? []), ...(project?.deniedEngines ?? [])], (entry) => `${entry.kind}:${entry.id}`);
   const deniedTools = unique([...(agent.toolFilter?.denied ?? []), ...(project?.toolFilter?.denied ?? [])], (entry) => entry);
   const allowedTools = intersectAllowlist(agent.toolFilter?.allowed ?? [], project?.toolFilter?.allowed ?? []);
+  const denyAll =
+    agent.toolFilter.denyAll ||
+    project?.toolFilter.denyAll ||
+    (agent.toolFilter.allowed.length > 0 && (project?.toolFilter.allowed.length ?? 0) > 0 && allowedTools.length === 0);
   if (project) {
     provenance.deniedEngines = { source: 'project_restriction' };
     provenance.toolFilter = { source: 'project_restriction' };
@@ -86,7 +90,7 @@ export function resolveEffectiveCognitivePolicy(input: {
     controller: Object.keys(agent.routes).length ? agent.controller : (project?.controller ?? agent.controller),
     routes,
     deniedEngines,
-    toolFilter: { denied: deniedTools, allowed: allowedTools },
+    toolFilter: { denied: deniedTools, allowed: allowedTools, ...(denyAll ? { denyAll: true } : {}) },
     memory: project
       ? {
           ...agent.memory,

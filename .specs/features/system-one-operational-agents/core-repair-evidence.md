@@ -15,3 +15,15 @@ Tests-first failure: the public entry test failed to import the absent productio
 | Explicit closed MCP stays executable | `test/unit/server/lilka/modules/messages/outbound/adapters/tool-set-builder.adapter.test.ts` direct MCP test asserts `Object.keys(closedTools)` equals `['myserver_tool', 'myserver_query']` and returned `{}` | S1OA-07, transport-neutral exposure | Yes |
 
 Reverse mapping: every added production-entry assertion belongs to S1OA-07/08/09/10/11/12/13/14 or T26 compatibility; MCP additions belong to S1OA-07. No unrelated tests were added. Tests use existing Bun locations and real HTTP codec composition; source assertions include returned/persisted state, not only callback counts. Adequacy: PASS for T26's scoped deliverable; full acceptance remains verifier-owned FAIL.
+
+## T27
+
+Tests-first: disjoint intersection produced `{allowed:[],denied:[]}` and failed the expected `denyAll:true` assertion. Added explicit deny-all state without changing legacy empty-list semantics.
+
+| Acceptance outcome | Assertion evidence | Spec outcome | Covered |
+| --- | --- | --- | --- |
+| Disjoint merge restricts all tools | `test/unit/server/shared/cognitive/effective-cognitive-policy.test.ts:17` exact filter; :18 `[false,false,false]`; :19–20 empty name/record filters | S1OA-16 monotonic authority | Yes |
+| Subsequent merge preserves restriction; legacy stays unrestricted | same file :22 `expect(filterToolRecord({read:{}},next)).toEqual({})`; :23 exact legacy `{read:{}}` | S1OA-16 compatibility | Yes |
+| Production catalog and live effect deny-all | `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:237` zero effects; :239 exact `abstained`/`capability_missing` | S1OA-12/16 | Yes |
+
+Reverse mapping: all seven policy assertions map to S1OA-16 and three public assertions map to S1OA-12/16; no extras. Existing Bun conventions retained. Adequacy PASS; independent feature verdict remains FAIL.

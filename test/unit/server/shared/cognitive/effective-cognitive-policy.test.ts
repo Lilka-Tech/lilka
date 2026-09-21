@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { effectiveRouteSource, resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
+import { filterToolNames, filterToolRecord, isToolNameAllowedByFilter } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 
 const id = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
 const policy = (routes: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>
@@ -8,6 +9,19 @@ const policy = (routes: Record<string, unknown> = {}, extra: Record<string, unkn
 const route = (engineId: string, extra: Record<string, unknown> = {}) => ({ engines: [{ kind: 'decision', id: engineId }], ...extra });
 
 describe('resolveEffectiveCognitivePolicy', () => {
+  test('disjoint allowlists stay deny-all through repeated merges and all filtering entry points', () => {
+    const resolved = resolveEffectiveCognitivePolicy({
+      agent: policy({}, { toolFilter: { allowed: ['read'] } }),
+      project: policy({}, { toolFilter: { allowed: ['write'] } }),
+    });
+    expect(resolved.toolFilter).toEqual({ denied: [], allowed: [], denyAll: true });
+    expect(['read', 'write', 'delete_all'].map((name) => isToolNameAllowedByFilter(name, resolved.toolFilter))).toEqual([false, false, false]);
+    expect(filterToolNames(['read', 'write', 'delete_all'], resolved.toolFilter)).toEqual([]);
+    expect(filterToolRecord({ read: {}, write: {}, delete_all: {} }, resolved)).toEqual({});
+    const next = resolveEffectiveCognitivePolicy({ agent: policy({}, { toolFilter: resolved.toolFilter }), project: policy({}) });
+    expect(filterToolRecord({ read: {} }, next)).toEqual({});
+    expect(filterToolRecord({ read: {} }, policy({}))).toEqual({ read: {} });
+  });
   test('preserves explicit agent routes and fills only missing operations from project defaults', () => {
     const resolved = resolveEffectiveCognitivePolicy({
       agent: policy({ loop: route(id('1'), { timeoutMs: 20_000 }) }),
