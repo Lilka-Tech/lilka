@@ -46,6 +46,8 @@ export interface ElectronAPI {
   localServerUrl: string | null;
   isElectron: true;
   openPath?: (path: string) => Promise<{ success: boolean }>;
+  /** Open an http(s) URL in the user's default browser (never an Electron window). */
+  openExternal?: (url: string) => Promise<{ success: boolean }>;
   selectFiles?: () => Promise<string[]>;
   selectFolder?: (defaultPath?: string) => Promise<string | null>;
   selectPluginSource?: () => Promise<string | null>;

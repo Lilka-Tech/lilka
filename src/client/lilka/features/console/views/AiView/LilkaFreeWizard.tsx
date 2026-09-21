@@ -6,6 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 
 /**
@@ -149,14 +150,15 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
 
   const handleConnectOAuth = async (provider: string) => {
     setError(null);
-    const authWindow = window.open('about:blank', '_blank');
     try {
-      const { authUrl, externalBrowserOpened } = await initOAuth.mutateAsync({ provider });
-      if (authUrl && authWindow) authWindow.location.href = authUrl;
-      else if (externalBrowserOpened) authWindow?.close();
+      const { authUrl } = await initOAuth.mutateAsync({ provider });
+      // PKCE providers return an authUrl to open in the user's default browser;
+      // CLI-driven providers (GitHub Copilot) open the browser themselves and
+      // return no authUrl. Either way the auth happens outside the Electron app.
+      if (authUrl) openExternalUrl(authUrl);
       await completeOAuth.mutateAsync({ provider });
-    } catch {
-      authWindow?.close();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   };
 
@@ -171,7 +173,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
       const report = await loginAll.mutateAsync();
       // Open each pending API-key site so the user can grab the tokens.
       for (const site of report.apiKeySites) {
-        window.open(site.keyCreationUrl, '_blank', 'noopener,noreferrer');
+        openExternalUrl(site.keyCreationUrl);
       }
       // Connect GitHub Copilot (opens its own browser login) unless already done.
       if (!report.oauth.connected) {
@@ -269,7 +271,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                     title: 'Abrir site externo',
                     message: `Abrir a página de criação de chave de ${name} no navegador?`,
                     onConfirm: () => {
-                      window.open(url, '_blank', 'noopener,noreferrer');
+                      openExternalUrl(url);
                       setConsent(null);
                     },
                   })

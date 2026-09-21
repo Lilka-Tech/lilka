@@ -190,6 +190,7 @@ describe('Electron Preload Script', () => {
         'isElectron',
         'localServerUrl',
         'onAutoUpdateState',
+        'openExternal',
         'openPath',
         'platform',
         'restartToUpdate',

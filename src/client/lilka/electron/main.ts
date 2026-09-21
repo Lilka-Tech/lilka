@@ -156,6 +156,21 @@ function createWindow(): BrowserWindow {
     configureWebviewContents(webContents);
   });
 
+  // Any window.open(http/https) from the renderer (e.g. the Lilka Free wizard
+  // opening API-key sites) must go to the user's default browser, never a new
+  // Electron window. `about:blank`/`data:` are allowed for the transient popup
+  // some flows create before setting location.href.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      void shell.openExternal(url);
+      return { action: 'deny' };
+    }
+    if (url === 'about:blank' || url.startsWith('data:')) {
+      return { action: 'allow' };
+    }
+    return { action: 'deny' };
+  });
+
   return win;
 }
 
@@ -311,6 +326,15 @@ app.whenReady().then(async () => {
     const expandedPath = targetPath.startsWith('~') ? targetPath.replace(/^~(?=$|\/)/, homedir()) : targetPath;
     const error = await shell.openPath(expandedPath);
     if (error) throw new Error(error);
+    return { success: true };
+  });
+  ipcMain.handle('open-external', async (_event, url: string) => {
+    // Only http(s) is opened in the OS browser; anything else is rejected so a
+    // renderer cannot ask the main process to launch arbitrary schemes.
+    if (typeof url !== 'string' || !(url.startsWith('http://') || url.startsWith('https://'))) {
+      throw new Error('open-external only accepts http(s) URLs');
+    }
+    await shell.openExternal(url);
     return { success: true };
   });
   ipcMain.handle('select-files', async () => {

@@ -12,6 +12,20 @@ export function getPlatform(): NodeJS.Platform | null {
   return window.electronAPI?.platform ?? null;
 }
 
+/**
+ * Open an http(s) URL in the user's default browser. In Electron this uses the
+ * main-process `openExternal` bridge (shell.openExternal); on the web it falls
+ * back to a normal new tab. Never opens an in-app Electron window.
+ */
+export function openExternalUrl(url: string): void {
+  const api = getElectronAPI();
+  if (api?.openExternal) {
+    void api.openExternal(url);
+    return;
+  }
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
 export function getAppVersion(): string | null {
   return window.electronAPI?.appVersion ?? null;
 }

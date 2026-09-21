@@ -16,6 +16,7 @@ function initPreload() {
     localServerUrl,
     isElectron: true,
     openPath: (path: string) => ipcRenderer.invoke('open-path', path),
+    openExternal: (url: string) => ipcRenderer.invoke('open-external', url),
     selectFiles: () => ipcRenderer.invoke('select-files'),
     selectFolder: (defaultPath?: string) => ipcRenderer.invoke('select-folder', defaultPath),
     selectPluginSource: () => ipcRenderer.invoke('select-plugin-source'),

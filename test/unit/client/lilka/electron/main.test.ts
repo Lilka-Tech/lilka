@@ -63,6 +63,7 @@ function MockBrowserWindow(options: Record<string, unknown>) {
     webContents: {
       openDevTools: mock((_opts?: { mode?: string }) => {}),
       on: mock((_event: string, _handler: (...args: unknown[]) => void) => {}),
+      setWindowOpenHandler: mock((_handler: (details: { url: string }) => unknown) => {}),
     },
   };
   browserWindowInstances.push(instance);
