@@ -64,6 +64,13 @@ export class AiPort {
 
     const providerName = this.normalizeProviderName(model.provider.name);
     const { apiKey, baseUrl } = model.provider;
+    if (providerName === ProviderName.LILKA_FREE) {
+      // The umbrella model is a routing facade resolved by the cognitive model
+      // router (which builds an ephemeral policy over the free pool). It has no
+      // direct transport; reaching this point means it was invoked on a legacy
+      // System-1-only path without a cognitive policy.
+      throw new Error('O modelo "Lilka Free" só pode ser usado com o roteador cognitivo. Selecione-o em um agente que utilize política cognitiva.');
+    }
     switch (providerName) {
       case ProviderName.OPENAI:
       case ProviderName.OPENCODE:

@@ -31,6 +31,7 @@ import { ConversationListResponseSchema, ConversationResponseSchema, CreateConve
 import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionEventsExportSchema, ExecutionEventsPageSchema, ExecutionRunsSchema, ExecutionTraceDetailResponseSchema, ExportExecutionEventsInputSchema, ListExecutionEventsInputSchema, ListExecutionRunsInputSchema, QueryExecutionTraceInputSchema } from "../../../server/lilka/execution-traces/inbound/routers/../dtos/execution-trace.dto";
 import { CopyPathSchema, CreateDirectorySchema, DeleteDirectorySchema, DeleteFileSchema, DiffFilesSchema, DirectoryListingResponseSchema, FilesystemListResponseSchema, FilesystemResponseSchema, GetFileStatSchema, ListDirectorySchema, MovePathSchema, ReadFileSchema, SearchFilesSchema, WriteFileBinarySchema, WriteFileSchema } from "../../../server/lilka/filesystem/inbound/routers/../dtos/filesystem.dto";
 import { CreateWatcherSchema, DeleteWatcherSchema, FilesystemWatcherListResponseSchema, FilesystemWatcherResponseSchema, QueryWatcherByIdSchema, SubscribeFolderChangesSchema, UpdateWatcherSchema } from "../../../server/lilka/filesystem-watcher/inbound/routers/../dtos/filesystem-watcher.dto";
+import { ApplyFreeApiKeyResponseSchema, ApplyFreeApiKeySchema, CompleteFreeOAuthResponseSchema, FreeOAuthProviderSchema, FreeSetupDescriptionSchema, InitFreeOAuthResponseSchema, InstallFreeAcpResponseSchema, InstallFreeAcpSchema, LoginFreeAcpResponseSchema, LoginFreeAcpSchema } from "../../../server/lilka/free-setup/inbound/routers/../dtos/free-setup.dto";
 import { CurrentBranchInputSchema, CurrentBranchResponseSchema, ProjectGitOverviewInputSchema, ProjectGitOverviewResponseSchema, ProjectGitScopedInputSchema, RepositoryBranchesResponseSchema, StatusInputSchema, StatusResponseSchema } from "../../../server/lilka/git-status/inbound/routers/../dtos/git-status.dto";
 import { GuideBindingInputSchema, GuideCreateSchema, GuideDeleteSchema, GuideListSchema, GuideMutationResultSchema, GuideProjectInputSchema, GuideResponseSchema, GuideTypeCreateSchema, GuideTypeDeleteSchema, GuideTypeListSchema, GuideTypeRenameSchema, GuideUnbindInputSchema, GuideUpdateSchema } from "../../../server/lilka/guides/inbound/guide.schemas";
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, ExecutePortableMigrationInputSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, PortableMigrationPreviewSchema, PreviewPortableMigrationInputSchema, ProjectDetailResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
@@ -634,6 +635,31 @@ const appRouter = t.router({
     subscribeFolderChanges: publicProcedure
       .input(SubscribeFolderChangesSchema)
       .subscription(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  freeSetupRouter: t.router({
+    describeFreeSetup: publicProcedure
+      .output(FreeSetupDescriptionSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    applyFreeApiKey: publicProcedure
+      .input(ApplyFreeApiKeySchema)
+      .output(ApplyFreeApiKeyResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    initFreeOAuth: publicProcedure
+      .input(FreeOAuthProviderSchema)
+      .output(InitFreeOAuthResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    completeFreeOAuth: publicProcedure
+      .input(FreeOAuthProviderSchema)
+      .output(CompleteFreeOAuthResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    installFreeAcp: publicProcedure
+      .input(InstallFreeAcpSchema)
+      .output(InstallFreeAcpResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    loginFreeAcp: publicProcedure
+      .input(LoginFreeAcpSchema)
+      .output(LoginFreeAcpResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   gitStatusRouter: t.router({
     queryCurrentBranch: publicProcedure

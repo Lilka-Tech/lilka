@@ -35,6 +35,7 @@ import { DesktopHealthController } from './desktop-health.controller';
 import { ExecutionTracesModule } from './execution-traces/execution-traces.module';
 import { FilesystemModule } from './filesystem/filesystem.module';
 import { FilesystemWatcherModule } from './filesystem-watcher/filesystem-watcher.module';
+import { FreeSetupModule } from './free-setup/free-setup.module';
 import { GitStatusModule } from './git-status/git-status.module';
 import { GuidesModule } from './guides/guides.module';
 import { HarnessModule } from './harness/harness.module';
@@ -153,6 +154,7 @@ const DomainModules = [
   ExecutionTracesModule,
   ConnectorsModule,
   AppleIntelligenceModule,
+  FreeSetupModule,
   WorktreesModule,
 ];
 
@@ -194,12 +196,6 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
     ...DomainModules,
   ],
   controllers: [DesktopHealthController],
-  providers: [
-    LilkaBootstrapOrchestrator,
-    LilkaDeferredBootstrapLauncher,
-    PostListenBootstrapRunner,
-    DatabaseReadinessService,
-    SqliteQueryIsolationMiddleware,
-  ],
+  providers: [LilkaBootstrapOrchestrator, LilkaDeferredBootstrapLauncher, PostListenBootstrapRunner, DatabaseReadinessService, SqliteQueryIsolationMiddleware],
 })
 export class AppModule {}

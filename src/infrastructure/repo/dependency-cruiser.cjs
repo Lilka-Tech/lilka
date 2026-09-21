@@ -32,6 +32,8 @@ module.exports = {
           '^src/server/lilka/memory-strategies/domain/',
           '^src/server/lilka/memories/domain/',
           // Orchestration modules that are architecturally coupled by design:
+          // free-setup composes providers/oauth/acps into one onboarding wizard.
+          '^src/server/lilka/free-setup/domain/',
           '^src/server/lilka/tasks/domain/',
           '^src/server/lilka/messages/domain/',
           '^src/server/lilka/conversations/domain/',

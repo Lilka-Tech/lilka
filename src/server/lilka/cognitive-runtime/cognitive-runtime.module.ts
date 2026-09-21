@@ -4,12 +4,14 @@ import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provi
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
+import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CognitiveEngineCatalogService } from './application/services/cognitive-engine-catalog.service';
 import { CognitiveModelRouterService } from './application/services/cognitive-model-router.service';
 import { CognitiveRuntimeTurnCoordinator } from './application/services/cognitive-runtime-turn-coordinator.service';
 import { DecisionModelRegistryService } from './application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from './application/services/decision-telemetry.service';
+import { FreeModelPoolService } from './application/services/free-model-pool.service';
 import { DecisionModelEntity } from './domain/entities/decision-model.entity';
 import { DecisionCandidateBuilderService } from './domain/services/decision-candidate-builder.service';
 import { DecisionMaterializationService } from './domain/services/decision-materialization.service';
@@ -22,7 +24,12 @@ import { CognitiveRuntimeMigrationSeed } from './outbound/seed/cognitive-runtime
 import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
 
 @Module({
-  imports: [ModelEnginesModule, TypeOrmModule.forFeature([DecisionModelEntity, ProviderEntity, ModelEntity, AcpProviderEntity]), ExecutionTracesModule],
+  imports: [
+    ModelEnginesModule,
+    TypeOrmModule.forFeature([DecisionModelEntity, ProviderEntity, ModelEntity, AcpProviderEntity]),
+    ExecutionTracesModule,
+    OAuthConnectionsModule,
+  ],
   providers: [
     CognitiveRuntimeMigrationSeed,
     DecisionModelsSeed,
@@ -38,7 +45,8 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     CognitiveRuntimeTurnCoordinator,
     CognitiveEngineCatalogService,
     CognitiveModelRouterService,
+    FreeModelPoolService,
   ],
-  exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService, CognitiveModelRouterService, DecisionTelemetryService],
+  exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService, CognitiveModelRouterService, DecisionTelemetryService, FreeModelPoolService],
 })
 export class CognitiveRuntimeModule {}

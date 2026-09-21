@@ -35,4 +35,6 @@ export enum ProviderName {
   APPLE_INTELLIGENCE = 'apple-intelligence',
   /** TypeSafe System One (Jev closed decisions). */
   TYPESAFE = 'typesafe',
+  /** Umbrella meta-provider that aggregates every free resource (free tiers, OAuth subscriptions, ACP agents). */
+  LILKA_FREE = 'lilka-free',
 }

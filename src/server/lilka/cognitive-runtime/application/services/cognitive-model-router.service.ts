@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { wrapProvider } from 'ai';
 import { Repository } from 'typeorm';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
@@ -12,6 +13,7 @@ import { CognitiveOperationUnsupportedError } from '../../domain/services/cognit
 import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, CognitivePolicy } from '../../domain/types/cognitive-policy.types';
 import { CognitivePolicySchema } from '../../domain/types/cognitive-policy.types';
 import { DecisionTelemetryService } from './decision-telemetry.service';
+import { FreeModelPoolService } from './free-model-pool.service';
 
 type InvocationContext = { traceId?: string; modelCallId?: string; engineName?: string };
 type OutputValidator = (text: string) => void | Promise<void>;
@@ -79,6 +81,7 @@ export class CognitiveModelRouterService {
   constructor(
     @InjectRepository(ModelEntity) private readonly models: Repository<ModelEntity>,
     private readonly ai: AiPort,
+    private readonly freePool: FreeModelPoolService,
     @Optional() private readonly telemetry?: DecisionTelemetryService,
   ) {}
 
@@ -239,6 +242,12 @@ export class CognitiveModelRouterService {
       throw new CognitiveOperationUnsupportedError(operation, 'engine_denied', ref);
     if (ref.kind !== 'model') throw new CognitiveOperationUnsupportedError(operation, 'model_operation_requires_model_adapter', ref);
     if (!entity?.provider) throw new CognitiveOperationUnsupportedError(operation, 'engine_unavailable', ref);
+    // The umbrella "Lilka Free" model is a routing facade: resolve it into an
+    // ephemeral policy over the current free pool and return a nested router
+    // model. The pool never contains the umbrella itself, so this cannot recurse.
+    if (entity.provider.name === ProviderName.LILKA_FREE) {
+      return this.createFreeModel(operation, requiresTools);
+    }
     const unavailableReason = languageModelProviderUnavailableReason(entity.provider.name);
     if (unavailableReason) throw new CognitiveOperationUnsupportedError(operation, unavailableReason, ref);
     if (!supportsCognitiveOperation({ ref, name: entity.name, capabilities: modelCognitiveCapabilities(entity) }, operation, policy.controller)) {
@@ -271,6 +280,57 @@ export class CognitiveModelRouterService {
         },
       },
     }).languageModel(model.modelId);
+  }
+
+  /**
+   * Builds a nested router model over the current free pool. Generation/coding
+   * routes use the pool's language-model engines; the loop route additionally
+   * includes healthy ACP agents (external-loop capable). Fallback is silent by
+   * construction — the returned model reports only the final outcome, never the
+   * intermediate engine that was tried. An empty pool yields a model that fails
+   * with a friendly, actionable message when invoked, so model selection in the
+   * UI keeps working before any free resource is configured.
+   */
+  private async createFreeModel(operation: CognitiveOperation, requiresTools: boolean): Promise<LanguageModelV3> {
+    const pool = await this.freePool.resolvePool();
+    const languageModelEngines = pool.filter((engine) => engine.supportsLanguageModel).map((engine) => engine.ref);
+    const acpEngines = pool.filter((engine) => !engine.supportsLanguageModel).map((engine) => engine.ref);
+    const engines = operation === 'loop' ? [...languageModelEngines, ...acpEngines] : languageModelEngines;
+
+    if (!engines.length) return this.emptyFreePoolModel(operation);
+
+    const policy = CognitivePolicySchema.parse({
+      version: 1,
+      controller: 'generative',
+      routes: {
+        [operation]: {
+          engines,
+          fallbackOn: ['error', 'timeout', 'unsupported'],
+          onUnsupported: 'skip',
+        },
+      },
+    } satisfies Partial<CognitivePolicy> as CognitivePolicy);
+
+    // requiresTools is honored by the nested resolve() of each concrete engine.
+    void requiresTools;
+    return this.createModel(policy, operation, {});
+  }
+
+  /** A LanguageModelV3 that fails clearly when no free resource is configured. */
+  private emptyFreePoolModel(operation: CognitiveOperation): LanguageModelV3 {
+    const fail = (): never => {
+      throw new Error(
+        'Nenhum recurso grátis configurado. Abra "Configurar Lilka Free" para conectar contas, instalar agentes ACP ou adicionar chaves de API de tiers gratuitos.',
+      );
+    };
+    return {
+      specificationVersion: 'v3',
+      provider: 'lilka-free',
+      modelId: `lilka-free:${operation}:empty`,
+      supportedUrls: {},
+      doGenerate: async () => fail(),
+      doStream: async () => fail(),
+    };
   }
 
   private observeStream(

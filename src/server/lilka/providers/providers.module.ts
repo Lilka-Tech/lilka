@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ModelEntity } from '../models/domain/entities/model.entity';
 import { ModelsModule } from '../models/models.module';
 import { ModelsSeed } from '../models/outbound/seed/models.seed';
 import { UserSettingsModule } from '../user-settings/user-settings.module';
@@ -18,17 +19,19 @@ import { UpdateProviderUseCase } from './domain/use-cases/update-provider.use-ca
 import { ProviderRouter } from './inbound/routers/provider.router';
 import { ModelSyncAdapter } from './outbound/adapters/model-sync.adapter';
 import { ProvidersRepositoryAdapter } from './outbound/adapters/providers.repository.adapter';
+import { LilkaFreeSeed } from './outbound/seed/lilka-free.seed';
 import { ProvidersSeed } from './outbound/seed/provider.seed';
 import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-migration.seed';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ProviderEntity]), ModelsModule, UserSettingsModule],
+  imports: [TypeOrmModule.forFeature([ProviderEntity, ModelEntity]), ModelsModule, UserSettingsModule],
   providers: [
     { provide: ProvidersRepository, useClass: ProvidersRepositoryAdapter },
     ProviderRouter,
 
     ProvidersSeed,
     ProviderBillingMigrationSeed,
+    LilkaFreeSeed,
     ModelSyncAdapter,
     QueryProvidersUseCase,
     QueryProviderByIdUseCase,
@@ -46,6 +49,14 @@ import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-m
       useExisting: ModelsSeed,
     },
   ],
-  exports: [ProvidersRepository, QueryProvidersUseCase, QueryProviderByIdUseCase, CreateProviderUseCase, UpdateProviderUseCase, DeleteProviderUseCase],
+  exports: [
+    ProvidersRepository,
+    QueryProvidersUseCase,
+    QueryProviderByIdUseCase,
+    CreateProviderUseCase,
+    UpdateProviderUseCase,
+    DeleteProviderUseCase,
+    LilkaFreeSeed,
+  ],
 })
 export class ProvidersModule {}

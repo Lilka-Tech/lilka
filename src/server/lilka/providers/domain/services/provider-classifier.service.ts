@@ -29,6 +29,7 @@ export class ProviderClassifier {
   }
 
   static defaultBillingMode(name: string): ProviderBillingMode {
+    if (name === ProviderName.LILKA_FREE) return ProviderBillingMode.FREE;
     if (ProviderClassifier.isLocal(name)) return ProviderBillingMode.LOCAL;
     if (ProviderClassifier.isKnown(name)) return ProviderBillingMode.METERED;
     return ProviderBillingMode.UNKNOWN;

@@ -4,6 +4,7 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Chip } from '@/client/lilka/components/atoms/Chip';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
+import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem, type ConsoleCatalogGridSection } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import {
@@ -16,7 +17,7 @@ import {
   modelMetadataStatus,
   providerDisplayName,
 } from '@/client/lilka/features/console/modelPresentation';
-import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { LilkaFreeWizard } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -218,6 +219,7 @@ export function ModelsTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <LilkaFreeWizard />
       <ConfirmDialog
         isOpen={Boolean(pendingDelete)}
         title={uiText('console.delete.model.fb0d01')}

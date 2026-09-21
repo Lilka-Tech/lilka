@@ -42,11 +42,14 @@ import { AcpContextWindowMigrationSeed } from './outbound/seed/acp-context-windo
   ],
   exports: [
     AcpProviderRepository,
+    AcpRegistryService,
     QueryAcpProvidersUseCase,
     QueryAcpProviderByIdUseCase,
     CreateAcpProviderUseCase,
     UpdateAcpProviderUseCase,
     DeleteAcpProviderUseCase,
+    InstallFromRegistryUseCase,
+    LoginAcpProviderUseCase,
   ],
 })
 export class AcpsModule {}
