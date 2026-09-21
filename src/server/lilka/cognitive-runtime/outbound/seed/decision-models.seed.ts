@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
+import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionModelEntity } from '../../domain/entities/decision-model.entity';
@@ -9,6 +11,8 @@ import { DecisionModelEntity } from '../../domain/entities/decision-model.entity
 export const FAKE_DECISION_MODEL_NAME = 'Fake Decision (deterministic)';
 export const JEV_DECISION_MODEL_NAME = 'Jev (TypeSafe System One)';
 export const LAYA_DECISION_MODEL_NAME = 'Laya (local MLX)';
+export const LAYA_PROVIDER_NAME = 'laya-local';
+export const LAYA_MODEL_NAME = 'laya-typed-decisions';
 export const DEFAULT_LAYA_SYSTEM_ONE_URL = 'http://127.0.0.1:1235/v1/systemone';
 export const LAYA_AUTHORITY_QUALIFIED_DOMAINS = ['tool_routing', 'tool_args_closed', 'subagent_routing'] as const;
 
@@ -19,6 +23,8 @@ export class DecisionModelsSeed {
     private readonly decisionModels: Repository<DecisionModelEntity>,
     @InjectRepository(ProviderEntity)
     private readonly providers: Repository<ProviderEntity>,
+    @InjectRepository(ModelEntity)
+    private readonly models: Repository<ModelEntity>,
   ) {}
 
   async runPostListenBootstrap(): Promise<void> {
@@ -69,6 +75,30 @@ export class DecisionModelsSeed {
   }
 
   private async ensureLayaModel(): Promise<void> {
+    let provider = await this.providers.findOne({ where: { name: LAYA_PROVIDER_NAME } });
+    if (!provider) {
+      provider = await this.providers.save(
+        this.providers.create({
+          name: LAYA_PROVIDER_NAME,
+          baseUrl: 'http://127.0.0.1:1235/v1',
+          configurationRequired: false,
+          billingMode: ProviderBillingMode.LOCAL,
+        }),
+      );
+    }
+    const catalogModel = await this.models.findOne({ where: { name: LAYA_MODEL_NAME, provider: { id: provider.id } } });
+    if (!catalogModel) {
+      await this.models.save(
+        this.models.create({
+          name: LAYA_MODEL_NAME,
+          provider,
+          supportsTools: false,
+          supportsStreaming: false,
+          inputModalities: ['text', 'json'],
+          outputModalities: ['decision:choice', 'decision:score', 'decision:noul'],
+        }),
+      );
+    }
     const existing = await this.decisionModels.findOne({ where: { name: LAYA_DECISION_MODEL_NAME } });
     await this.decisionModels.save(
       this.decisionModels.create({
@@ -77,6 +107,7 @@ export class DecisionModelsSeed {
         backendKind: DecisionBackendKind.LAYA,
         externalModelId: 'laya-typed-decisions',
         supportsSpeculativeFanOut: true,
+        providerId: provider.id,
         config: {
           ...(existing?.config ?? {}),
           backend: DecisionBackendKind.LAYA,

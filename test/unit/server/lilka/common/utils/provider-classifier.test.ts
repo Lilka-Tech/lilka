@@ -9,6 +9,7 @@ describe('ProviderClassifier', () => {
     it('returns true for llamacpp', () => expect(ProviderClassifier.isLocal('llamacpp')).toBe(true));
     it('returns true for vllm', () => expect(ProviderClassifier.isLocal('vllm')).toBe(true));
     it('returns true for Apple Intelligence', () => expect(ProviderClassifier.isLocal('apple-intelligence')).toBe(true));
+    it('returns true for the custom local Laya provider', () => expect(ProviderClassifier.isLocal('laya-local')).toBe(true));
     it('returns false for openai', () => expect(ProviderClassifier.isLocal('openai')).toBe(false));
     it('returns false for anthropic', () => expect(ProviderClassifier.isLocal('anthropic')).toBe(false));
     it('returns false for unknown string', () => expect(ProviderClassifier.isLocal('unknown')).toBe(false));
@@ -18,6 +19,7 @@ describe('ProviderClassifier', () => {
   describe('defaultBillingMode', () => {
     it('classifies local, hosted, and custom providers', () => {
       expect(ProviderClassifier.defaultBillingMode('lmstudio')).toBe(ProviderBillingMode.LOCAL);
+      expect(ProviderClassifier.defaultBillingMode('laya-local')).toBe(ProviderBillingMode.LOCAL);
       expect(ProviderClassifier.defaultBillingMode('openai')).toBe(ProviderBillingMode.METERED);
       expect(ProviderClassifier.defaultBillingMode('deepinfra')).toBe(ProviderBillingMode.METERED);
       expect(ProviderClassifier.defaultBillingMode('bedrock')).toBe(ProviderBillingMode.METERED);

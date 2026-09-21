@@ -1,7 +1,14 @@
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
 import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 
-const LOCAL_PROVIDERS = new Set([ProviderName.OLLAMA, ProviderName.LMSTUDIO, ProviderName.LLAMACPP, ProviderName.VLLM, ProviderName.APPLE_INTELLIGENCE]);
+const LOCAL_PROVIDERS = new Set<string>([
+  ProviderName.OLLAMA,
+  ProviderName.LMSTUDIO,
+  ProviderName.LLAMACPP,
+  ProviderName.VLLM,
+  ProviderName.APPLE_INTELLIGENCE,
+  'laya-local',
+]);
 const UNAUTHENTICATED_PROVIDERS = new Set([
   ProviderName.LMSTUDIO,
   ProviderName.OPENCODE,
@@ -13,7 +20,7 @@ const UNAUTHENTICATED_PROVIDERS = new Set([
 
 export class ProviderClassifier {
   static isLocal(name: string): boolean {
-    return LOCAL_PROVIDERS.has(name as ProviderName);
+    return LOCAL_PROVIDERS.has(name);
   }
 
   static isKnown(name: string): boolean {

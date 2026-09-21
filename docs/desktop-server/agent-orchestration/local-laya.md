@@ -55,6 +55,13 @@ Lilka does not install, start, stop, or own this runtime. It only consumes the
 loopback endpoint when a model configuration selects Laya. Runtime installation
 and testing belong to the user's standalone Laya playground.
 
+Lilka registers the running sidecar in the ordinary catalogs as the custom local
+provider `laya-local` (`http://127.0.0.1:1235/v1`) and model
+`laya-typed-decisions`. Its output modalities identify the System One contract:
+`decision:choice`, `decision:score`, and `decision:noul`. This placement keeps
+provider/model discovery consistent while the cognitive runtime interprets the
+non-generative output correctly.
+
 Verify the process before opening Lilka:
 
 ```bash
