@@ -167,11 +167,11 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-08 | P1: dynamic closed execution | Execute | In Progress (T7 resolver; T11/T14/T16 integration pending) |
 | S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
 | S1OA-10 | P1: dynamic closed execution | Execute | In Progress (T7/T11/T12 persistence and typed resume; T24 trace pending) |
-| S1OA-11 | P1: dynamic closed execution | Execute | In Progress (T7/T13 closed boundary; T14 dispatch pending) |
+| S1OA-11 | P1: dynamic closed execution | Execute | Complete (T7/T13/T14 closed boundary and shared dispatch) |
 | S1OA-12 | P1: dynamic closed execution | Execute | Complete (T9) |
-| S1OA-13 | P1: dynamic closed execution | Execute | In Progress (T10/T13 outcome and loop; T14/T15 integration pending) |
-| S1OA-14 | P1: dynamic closed execution | Execute | In Progress (T10/T13 result and bounded recovery; T14/T15 integration pending) |
-| S1OA-15 | P1: dynamic closed execution | Execute | In Progress (T9/T11-T13 guard, recovery and bounded executor; T14 dispatch pending) |
+| S1OA-13 | P1: dynamic closed execution | Execute | In Progress (T10/T13/T14 outcome loop and dispatch; T15 projection pending) |
+| S1OA-14 | P1: dynamic closed execution | Execute | In Progress (T10/T13/T14 bounded recovery and dispatch; T15 projection pending) |
+| S1OA-15 | P1: dynamic closed execution | Execute | Complete (T9/T11-T14 guarded bounded execution and shared cancellation) |
 | S1OA-16 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-18 | P1: composition and inspection | Execute | In Progress (T5 runtime contract; T16-T18 UI pending) |

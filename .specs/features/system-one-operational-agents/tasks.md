@@ -392,7 +392,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: quick
 **Commit**: `feat(cognitive-runtime): execute bounded closed agents`
 
-### T14: Dispatch closed controllers through the shared conversation run
+### T14: Dispatch closed controllers through the shared conversation run ✅
 
 **What**: Route effective closed controllers to `ClosedAgentExecutor` through the existing cognitive execution bridge and preserve generative/external paths.
 **Where**: `src/server/lilka/messages/outbound/adapters/cognitive-execution-model.ts`
