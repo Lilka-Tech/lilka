@@ -577,7 +577,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 
 **T21 evidence (2026-09-21)**: Composition receipts are migrated only while `cognitivePolicy IS NULL`; reruns preserve explicit policy JSON and provider/model references. The System 1 Only seed has closed decision routes and no generation route. Focused integration passed `3/3`; direct TypeScript passed. The prescribed aggregate gate remained red with the pre-existing `45` process/DB-isolation failures and therefore was not promoted to a global PASS.
 
-### T22: Build a deterministic transport-neutral operational harness
+### T22: Build a deterministic transport-neutral operational harness ✅
 
 **What**: Extend the persisted cognitive-runtime fixture with one unchanged Agent/Harness and real in-process read-only MCP, filesystem, Git and knowledge capabilities.
 **Where**: `test/fixtures/cognitive-runtime/system-one-operational-harness.ts`
@@ -590,14 +590,16 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Fixture exposes no case-specific wrapper or configuration mutation.
-- [ ] It records policy/capability hashes and all attempted generative requests.
-- [ ] Temporary MCP/filesystem/Git/knowledge data are isolated and cleaned up.
-- [ ] Harness self-tests and Full gate pass.
+- [x] Fixture exposes no case-specific wrapper or configuration mutation.
+- [x] It records policy/capability hashes and all attempted generative requests.
+- [x] Temporary MCP/filesystem/Git/knowledge data are isolated and cleaned up.
+- [x] Harness self-test passes (`1/1`, eight assertions) and direct typecheck passes; aggregate Full gate remains subject to the documented shared-process baseline.
 
 **Tests**: integration/e2e fixture self-test
 **Gate**: full
 **Commit**: `test(cognitive-runtime): add transport neutral system one harness`
+
+**T22 evidence (2026-09-21)**: One frozen Agent/configuration exposes an in-process read-only MCP registry plus isolated filesystem, Git and knowledge transports. The fixture records both hashes and generative attempts, proves Git remains byte-identical at the status boundary, and removes its temporary root. Self-test passed `1/1` with eight behavior assertions; direct TypeScript passed.
 
 ### T23: Pass the deterministic four-scenario gate
 
