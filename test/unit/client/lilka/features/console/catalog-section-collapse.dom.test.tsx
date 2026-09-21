@@ -81,3 +81,41 @@ it('keeps sections expanded while a search term is active so matches are never h
     window.happyDOM.abort();
   }
 });
+
+it('gives the catalog name its own row before wide badges', async () => {
+  const window = setupDom();
+  const { createRoot } = await import('react-dom/client');
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <ConsoleCatalogGrid
+          items={[
+            {
+              id: 'local-provider',
+              name: 'laya-local',
+              badges: (
+                <>
+                  <span>custom</span>
+                  <span>cost disconnected</span>
+                </>
+              ),
+            },
+          ]}
+        />,
+      ),
+    );
+
+    const title = container.querySelector('[title="laya-local"]') as HTMLElement;
+    expect(title.textContent).toBe('laya-local');
+    expect(title.style.flexBasis).toBe('100%');
+    expect(title.parentElement?.style.flexWrap).toBe('wrap');
+    expect(title.nextElementSibling?.getAttribute('style')).toContain('flex-wrap: wrap');
+  } finally {
+    await act(async () => root.unmount());
+    container.remove();
+    window.happyDOM.abort();
+  }
+});

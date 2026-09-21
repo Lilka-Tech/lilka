@@ -119,11 +119,11 @@ function CatalogCard({
       <div style={consoleCatalogCardHeaderStyle}>
         {renderIcon(item)}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={consoleCatalogCardTitleRowStyle}>
-            <div style={consoleCatalogCardTitleStyle} title={item.name}>
+          <div style={{ ...consoleCatalogCardTitleRowStyle, flexWrap: item.badges ? 'wrap' : 'nowrap' }}>
+            <div style={{ ...consoleCatalogCardTitleStyle, flexBasis: item.badges ? '100%' : 0 }} title={item.name}>
               {item.name}
             </div>
-            {item.badges ? <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}>{item.badges}</div> : null}
+            {item.badges ? <div style={{ minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>{item.badges}</div> : null}
           </div>
           {item.meta ? <div style={consoleCatalogCardMetaStyle}>{item.meta}</div> : null}
         </div>
