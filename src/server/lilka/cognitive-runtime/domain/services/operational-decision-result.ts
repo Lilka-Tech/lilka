@@ -1,5 +1,5 @@
 import type { OperationalResult } from '@/server/shared/types/operational-result';
-import type { ShadowDecisionRecord } from '../types/decision.types';
+import { choiceOptions, type ShadowDecisionRecord } from '../types/decision.types';
 
 /** Describe accepted decisions and their source facts without authoring a natural-language answer. */
 export function operationalDecisionConclusion(records: ShadowDecisionRecord[]): OperationalResult | undefined {
@@ -21,7 +21,7 @@ export function operationalDecisionConclusion(records: ShadowDecisionRecord[]): 
               id: `${state.stateVersion}:${selection.questionId}`,
               evaluation: result.domain,
               selectedCandidateId: selection.candidateId,
-              candidates: question?.options.map(({ id, label }) => ({ id, description: label })) ?? [],
+              candidates: question ? choiceOptions(question).map(({ id, label }) => ({ id, description: label })) : [],
               criteria: question?.instruction ?? '',
               measures: {
                 ...(selection.probability !== undefined

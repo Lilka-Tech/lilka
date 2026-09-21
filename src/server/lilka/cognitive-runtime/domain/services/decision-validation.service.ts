@@ -1,4 +1,5 @@
 import {
+  choiceOptions,
   DECISION_DOMAIN_KNOWLEDGE_GATE,
   DECISION_DOMAIN_MEMORY_ROUTING,
   DECISION_DOMAIN_SUBAGENT_ROUTING,
@@ -73,7 +74,7 @@ export class DecisionValidationService {
       }
       const selection = selected.get(question.id);
       if (!selection) continue;
-      const option = question.options.find((item) => item.id === selection.candidateId);
+      const option = choiceOptions(question).find((item) => item.id === selection.candidateId);
       if (!option) return { valid: false, stale: true, reason: 'candidate_not_in_space' };
       selections.push({ ...selection, label: option.label });
     }
@@ -96,7 +97,10 @@ export class DecisionValidationService {
   /** Decisions carry IDs; only the runtime-owned candidates give those IDs executable meaning. */
   private fromSelections(space: DecisionSpace, result: DecisionResult): DecisionResult | null {
     const choice = (id: string) => result.selections.find((item) => item.questionId === id);
-    const option = (id: string) => space.questions.find((item) => item.id === id)?.options.find((item) => item.id === choice(id)?.candidateId);
+    const option = (id: string) => {
+      const question = space.questions.find((item) => item.id === id);
+      return question ? choiceOptions(question).find((item) => item.id === choice(id)?.candidateId) : undefined;
+    };
     const normalized: DecisionResult = {
       ...result,
       routingAction: undefined,
@@ -462,7 +466,7 @@ export class DecisionValidationService {
     }
 
     const routingQuestion = space.questions.find((item) => item.id === 'routing_action');
-    const routingCandidate = routingQuestion?.options.find((item) => item.id === routingSelection.candidateId);
+    const routingCandidate = routingQuestion ? choiceOptions(routingQuestion).find((item) => item.id === routingSelection.candidateId) : undefined;
     if (!routingCandidate) {
       return {
         valid: false,
@@ -484,7 +488,7 @@ export class DecisionValidationService {
         };
       }
       const toolQuestion = space.questions.find((item) => item.id === 'tool_choice');
-      const toolCandidate = toolQuestion?.options.find((item) => item.id === toolSelection.candidateId);
+      const toolCandidate = toolQuestion ? choiceOptions(toolQuestion).find((item) => item.id === toolSelection.candidateId) : undefined;
       if (!toolCandidate) {
         return {
           valid: false,

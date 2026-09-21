@@ -1,0 +1,725 @@
+# Operational System 1 Agents Tasks
+
+## Execution Protocol (MANDATORY -- do not skip)
+
+Implement these tasks with the `tlc-spec-driven` skill: **activate it by name and follow its Execute flow and Critical Rules.** Do not search for skill files by filesystem path. The skill is the source of truth for the full flow (per-task cycle, sub-agent delegation, adequacy review, Verifier, discrimination sensor).
+
+**If the skill cannot be activated, STOP and tell the user — do not proceed without it.**
+
+---
+
+**Design**: `.specs/features/system-one-operational-agents/design.md`
+**Status**: In Progress — execution approved 2026-09-21
+
+---
+
+## Test Coverage Matrix
+
+> Generated from codebase, project guidelines, and spec — confirm before Execute. Guidelines found: `AGENTS.md`, `CONTRIBUTING.md`, `package.json`, `src/infrastructure/repo/biome.json`, `src/infrastructure/repo/playwright.strategies.config.ts`. Existing Bun unit/integration tests and Playwright cognitive-runtime tests were sampled; strong defaults apply where no numeric threshold is documented.
+
+| Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
+| --- | --- | --- | --- | --- |
+| Cognitive domain contracts/services | unit | All branches; 1:1 mapping to relevant S1OA criteria; every typed-response, stale, authority, loop and argument edge in scope | `test/unit/server/lilka/modules/cognitive-runtime/**/*.test.ts` | `bun run test:bounded -- bun test test/unit/server/lilka/modules/cognitive-runtime` |
+| Provider adapters | unit + real-provider opt-in | Every wire kind, malformed/out-of-space response, timeout/abort, capability mismatch and low-authority behavior | `test/unit/server/lilka/modules/cognitive-runtime/**/*adapter*.test.ts`, `test/e2e/lilka/cognitive-runtime/real-laya*.test.ts` | `bun run test:bounded -- bun test test/unit/server/lilka/modules/cognitive-runtime/jev-decision-model.adapter.test.ts` |
+| Policy/Agent API services | unit + integration | Explicit Agent/project precedence matrix, cumulative restrictions, compatibility errors, preview/runtime parity and persistence reload | `test/unit/server/{shared,lilka}/**/*.test.ts`, `test/integration/server/lilka/cognitive-runtime/**/*.test.ts` | `bun run test:bounded -- bun test test/unit/server/shared/cognitive test/unit/server/lilka/agents test/integration/server/lilka/cognitive-runtime` |
+| Conversation run/repository | unit + integration | Every lifecycle transition including waiting/resume/restart/cancel/delete; optimistic version and duplicate-effect behavior | `test/unit/server/lilka/modules/messages/**/*.test.ts`, `test/integration/server/lilka/cognitive-runtime/**/*.test.ts` | `bun run test:bounded -- bun test test/unit/server/lilka/modules/messages test/integration/server/lilka/cognitive-runtime` |
+| Client runtime configuration/results | DOM unit | Every visible contract field, invalid state, typed outcome, form state, collection fallback, accessibility and narrow layout touched by the task | `test/unit/client/lilka/**/*.test.tsx` | `bun run test:bounded -- bun test test/unit/client/lilka` |
+| Persisted cross-layer runtime | integration/e2e | Happy path plus every listed edge/error; real Nest/SQLite/catalog/tool execution and reloaded persisted stream | `test/integration/server/lilka/cognitive-runtime/**/*.test.ts`, `test/e2e/lilka/cognitive-runtime/**/*.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/cognitive-runtime test/e2e/lilka/cognitive-runtime` |
+| Browser Agent editor/chat | Playwright e2e | Save/reload/preview/runtime parity; native outcome/form/collection/error flows at desktop and narrow viewport | `test/e2e/lilka/chat/**/*.e2e.test.ts` | `bun run test:e2e:strategies` |
+| Entity/schema/module wiring | build | Schema/migration round-trip is covered through integration tasks; wiring itself must pass runtime-policy, typecheck, lint and build | source entity/module/config paths | `bun run check && bun run build` |
+
+## Gate Check Commands
+
+> Generated from the repository's actual scripts — confirm before Execute. All long-running commands use the bounded runner already configured by the project.
+
+| Gate Level | When to Use | Command |
+| --- | --- | --- |
+| Quick | After a domain, adapter, service or DOM task | Focused `bun run test:bounded -- bun test <task test paths>` followed by `bun run test:bounded -- bunx tsc --noEmit --pretty false` |
+| Full | After persistence, cross-layer, browser or end-to-end tasks | `bun run test:bounded -- bun test test/unit/server/lilka/modules/cognitive-runtime test/unit/server/lilka/modules/messages test/integration/server/lilka/cognitive-runtime && bun run test:e2e:strategies` |
+| Build | After each phase and final reconciliation | `bun run check && bun run build && bun run test` |
+| Real provider | Opt-in local acceptance gate; never replaces deterministic tests | `LILKA_COGNITIVE_LAYA=1 bun run test:bounded -- bun test test/e2e/lilka/cognitive-runtime/real-laya-operational.e2e.test.ts` |
+
+---
+
+## Execution Plan
+
+Phases and tasks run sequentially. A phase completes its Build gate before the next phase starts.
+
+### Phase 1: Typed Contract and Effective Policy
+
+```text
+T1 → T2 → T3 → T4 → T5
+```
+
+### Phase 2: Dynamic Proposals and Safe Materialization
+
+```text
+T5 → T6 → T7 → T8 → T9 → T10
+```
+
+### Phase 3: Closed Execution and Persistence
+
+```text
+T10 → T11 → T12 → T13 → T14 → T15
+```
+
+### Phase 4: Inspection and Native UI
+
+```text
+T15 → T16 → T17 → T18 → T19 → T20
+```
+
+### Phase 5: Migration and Transport-neutral Gates
+
+```text
+T20 → T21 → T22 → T23 → T24 → T25
+```
+
+---
+
+## Task Breakdown
+
+### T1: Define typed decision questions and answers
+
+**What**: Replace the choice-only domain contract with exhaustive provider-neutral `choice`, `score` and `noul` question/answer unions while preserving existing choice callers.
+**Where**: `src/server/lilka/cognitive-runtime/domain/types/decision.types.ts`
+**Depends on**: None
+**Reuses**: Existing `DecisionRequest`, `DecisionResult`, candidate IDs and runtime snapshots.
+**Requirement**: S1OA-02, S1OA-03, S1OA-04
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Status**: Complete
+
+**Done when**:
+- [x] Every question/answer kind has a discriminant and semantic fields from the design.
+- [x] Probability, confidence and ordered score are distinct types.
+- [x] Exhaustiveness and backward-compatible choice tests map to S1OA-02–04.
+- [x] Focused tests and Quick gate pass without deleting assertions.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): define typed decision contracts`
+
+### T2: Advertise decision-provider capabilities
+
+**What**: Extend `DecisionModelContract` with protocol, question-kind, batch/context and confidence capability negotiation.
+**Where**: `src/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract.ts`
+**Depends on**: T1
+**Reuses**: Existing `capabilities()` and `supportsSpeculativeFanOut()` contract.
+**Requirement**: S1OA-01, S1OA-05
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] All adapters must explicitly or conservatively declare capabilities.
+- [ ] Unsupported question kinds fail compatibility before inference.
+- [ ] Fake/model adapters retain deterministic capability behavior in unit tests.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): negotiate decision provider capabilities`
+
+### T3: Implement typed Laya wire codecs
+
+**What**: Serialize and normalize real Laya `choice`, `score` and `noul` batches with strict identity, bounds and malformed-response validation.
+**Where**: `src/server/lilka/cognitive-runtime/outbound/adapters/jev-decision-model.adapter.ts`
+**Depends on**: T2
+**Reuses**: Existing loopback/auth, timeout, abort and Laya provenance handling.
+**Requirement**: S1OA-01, S1OA-02, S1OA-03, S1OA-04, S1OA-06
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Wire requests preserve each kind rather than lowering to choice.
+- [ ] Normalization rejects wrong IDs/kinds, invalid distributions, legends and bounds.
+- [ ] Low-confidence and malformed cases cannot materialize effects.
+- [ ] Unit contract tests cover all kinds plus timeout/abort/auth regressions.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit + real-provider opt-in
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): support typed laya decisions`
+
+### T4: Resolve effective policy with explicit precedence
+
+**What**: Introduce the pure effective-policy merge that preserves explicit Agent routes, fills gaps from project defaults and accumulates project restrictions with provenance.
+**Where**: `src/server/shared/cognitive/effective-cognitive-policy.ts`
+**Depends on**: T3
+**Reuses**: `merge-runtime-behavior-snapshots.ts`, `project-runtime-context-policy.ts` and Cognitive Policy schemas.
+**Requirement**: S1OA-16, S1OA-17
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Precedence matrix covers explicit/missing/disabled/empty project routes.
+- [ ] Denylists, capability filters, confirmations and limits are monotonic.
+- [ ] Each effective field reports its source and hashes canonically.
+- [ ] Unit tests reproduce and fix `operation_disabled` caused by empty project policy.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `fix(cognitive-runtime): preserve explicit agent policy routes`
+
+### T5: Use one effective-policy resolver at runtime
+
+**What**: Make project runtime policy resolution call the pure resolver and return hashes, provenance and compatibility diagnostics.
+**Where**: `src/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service.ts`
+**Depends on**: T4
+**Reuses**: Existing decision model lookup, behavior listing and Agent summary query.
+**Requirement**: S1OA-16, S1OA-17, S1OA-18, S1OA-20
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Runtime and summary use the same resolved object.
+- [ ] Exact incompatible route/provider/argument/limit diagnostics are returned.
+- [ ] Persisted Agent/project integration tests prove reload parity.
+- [ ] Phase 1 Build gate passes.
+
+**Tests**: unit + integration
+**Gate**: build
+**Commit**: `refactor(cognitive-runtime): centralize effective policy resolution`
+
+### T6: Build finite dynamic capability proposals
+
+**What**: Add a proposal builder that converts the authorized runtime catalog into bounded, stable and transport-neutral capability proposals.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service.ts`
+**Depends on**: T5
+**Reuses**: `CapabilityCatalogService`, `DecisionCandidateBuilderService` and stable runtime state versions.
+**Requirement**: S1OA-07, S1OA-21
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Tools, MCP, filesystem, memory, knowledge, Agent and workflow refs use one proposal type.
+- [ ] Stable ordering, schema hashes, catalog paging/prefilter and reductions are recorded.
+- [ ] Untrusted prompt/tool text cannot add proposals.
+- [ ] Unit tests cover add/remove/incompatible catalog changes.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): build dynamic capability proposals`
+
+### T7: Resolve closed arguments from trusted sources
+
+**What**: Implement the generic resolver registry for constants, defaults, identity, project/workspace, message slots, finite choices, prior results and user input.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service.ts`
+**Depends on**: T6
+**Reuses**: `ArgumentClassificationService`, JSON Schema validation and runtime observations.
+**Requirement**: S1OA-08, S1OA-09, S1OA-10, S1OA-11
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Every resolved value records source, evidence and schema version.
+- [ ] Required unresolved fields become typed input requests.
+- [ ] Generative sources are rejected for System 1 Only, including indirect helpers.
+- [ ] Tests cover typed parsing, surplus fields, prior result paths and invented values.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): resolve trusted closed arguments`
+
+### T8: Plan and normalize typed runtime questions
+
+**What**: Map operation needs to typed questions and normalize provider answers before domain validation.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service.ts`
+**Depends on**: T7
+**Reuses**: Typed contracts, provider capabilities and decision thresholds.
+**Requirement**: S1OA-02, S1OA-03, S1OA-04, S1OA-05, S1OA-06
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Selection, ranking and proposition evaluation choose the correct kind.
+- [ ] Batch answers remain correlated by question ID and kind.
+- [ ] Threshold, abstention, fallback and ask-user paths are explicit.
+- [ ] All typed and malformed branches have unit tests.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): plan typed decision questions`
+
+### T9: Revalidate effects at the live authority boundary
+
+**What**: Add the last-mile guard for capability identity, current schema, permissions, arguments, confirmation and completed-effect fingerprints.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/capability-effect-guard.service.ts`
+**Depends on**: T8
+**Reuses**: Existing decision validation/materialization, permission and tool execution services.
+**Requirement**: S1OA-12, S1OA-15
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Stale/revoked/schema-changed proposals fail before execution.
+- [ ] Confirmation policy is rechecked and effect fingerprints prevent duplicates.
+- [ ] Read/write/delegation/transition boundaries are covered by unit tests.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): guard materialized capability effects`
+
+### T10: Version structured operational outcomes
+
+**What**: Add Operational Result v2 schemas for typed decisions, observations, input requests, collections, conclusions and run hashes while retaining v1 parsing.
+**Where**: `src/server/shared/types/operational-result.ts`
+**Depends on**: T9
+**Reuses**: Existing operational evidence, measures and outcome union.
+**Requirement**: S1OA-13, S1OA-14, S1OA-22, S1OA-23, S1OA-24, S1OA-25
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] V2 represents every required outcome without JSON-in-text assumptions.
+- [ ] Collection hints are bounded and unknown shapes retain safe raw fallback.
+- [ ] V1 results remain valid/readable.
+- [ ] Schema tests cover valid and rejected payloads.
+- [ ] Phase 2 Build gate passes.
+
+**Tests**: unit
+**Gate**: build
+**Commit**: `feat(cognitive-runtime): version operational result contract`
+
+### T11: Persist closed-run lifecycle metadata
+
+**What**: Extend conversation generation runs with `waiting_input`, executor kind, hashes, counts and checkpoint linkage.
+**Where**: `src/server/lilka/messages/domain/entities/conversation-generation-run.entity.ts`
+**Depends on**: T10
+**Reuses**: Existing run repository, SQLite schema synchronization/migration and conversation deletion cascade.
+**Requirement**: S1OA-10, S1OA-15, S1OA-25, S1OA-31
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Existing rows deserialize as legacy runs.
+- [ ] New state/metadata round-trip through repository and DTO integration.
+- [ ] Cancellation/deletion/history remain correct for waiting runs.
+- [ ] Integration tests and Full gate pass.
+
+**Tests**: unit + integration
+**Gate**: full
+**Commit**: `feat(messages): persist closed execution run state`
+
+### T12: Suspend and resume typed input checkpoints
+
+**What**: Implement checkpoint persistence and optimistic typed resume for unresolved arguments.
+**Where**: `src/server/lilka/messages/domain/services/closed-execution-checkpoint.service.ts`
+**Depends on**: T11
+**Reuses**: Conversation run repository, persisted stream parts and existing user-prompt response patterns.
+**Requirement**: S1OA-10, S1OA-15
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Restart reconstructs a minimal resumable state from persisted data.
+- [ ] Expected-version, schema, surplus-field and ownership checks run before resume.
+- [ ] Completed effect fingerprints survive suspension/restart.
+- [ ] Unit/integration tests and Full gate pass.
+
+**Tests**: unit + integration
+**Gate**: full
+**Commit**: `feat(messages): resume closed execution checkpoints`
+
+### T13: Coordinate the bounded closed-agent loop
+
+**What**: Implement `ClosedAgentExecutor` over snapshot, proposals, argument resolution, typed decisions, effects, observations and terminal actions.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service.ts`
+**Depends on**: T12
+**Reuses**: Runtime state builder, decision router, materializer, effect guard and cognitive telemetry.
+**Requirement**: S1OA-07, S1OA-08, S1OA-11, S1OA-13, S1OA-14, S1OA-15
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Multi-step helper → effect → observation → DONE works without generation.
+- [ ] Timeout, cancellation, step/effect/no-progress budgets and partial results are deterministic.
+- [ ] Direct and indirect generative invocation attempts are counted/rejected.
+- [ ] Unit tests map every closed-loop edge to the requirements.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit
+**Gate**: quick
+**Commit**: `feat(cognitive-runtime): execute bounded closed agents`
+
+### T14: Dispatch closed controllers through the shared conversation run
+
+**What**: Route effective closed controllers to `ClosedAgentExecutor` through the existing cognitive execution bridge and preserve generative/external paths.
+**Where**: `src/server/lilka/messages/outbound/adapters/cognitive-execution-model.ts`
+**Depends on**: T13
+**Reuses**: Current conversation stream, SDK tool execution and cognitive event channel.
+**Requirement**: S1OA-11, S1OA-13, S1OA-14, S1OA-24
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] One start/subscribe/cancel path serves all controller kinds.
+- [ ] Closed outcomes stream and reload in original execution order.
+- [ ] Existing legacy/generative/ACP behavior remains covered.
+- [ ] Integration tests and Full gate pass.
+
+**Tests**: unit + integration
+**Gate**: full
+**Commit**: `feat(messages): dispatch first class closed execution`
+
+### T15: Project observations into subsequent runtime snapshots
+
+**What**: Extend runtime snapshot artifacts with bounded structured observations and provenance usable by later argument resolution.
+**Where**: `src/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service.ts`
+**Depends on**: T14
+**Reuses**: Existing state version/hash and artifact projection.
+**Requirement**: S1OA-08, S1OA-13, S1OA-15
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Successful and failed tool/MCP results retain source, arguments and evidence.
+- [ ] Size limits and deterministic reduction are recorded.
+- [ ] State version changes on relevant observations but remains stable for equivalent state.
+- [ ] Phase 3 Build gate passes.
+
+**Tests**: unit + integration
+**Gate**: build
+**Commit**: `feat(cognitive-runtime): project structured observations`
+
+### T16: Expose effective runtime inspection API
+
+**What**: Extend the Agent runtime query with per-operation route, question kind, fallback, source, capability scope, argument coverage, limits, hashes and diagnostics.
+**Where**: `src/server/lilka/agents/inbound/routers/agent.router.ts`
+**Depends on**: T15
+**Reuses**: Existing effective runtime summary endpoint and shared policy resolver.
+**Requirement**: S1OA-18, S1OA-20, S1OA-21
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Query output is schema-validated and redacts secrets.
+- [ ] Preview and execution return identical hashes for unchanged state.
+- [ ] API tests cover valid, unavailable and incompatible Agents.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit + integration
+**Gate**: quick
+**Commit**: `feat(agents): expose effective runtime contract`
+
+### T17: Render the operation-oriented runtime matrix
+
+**What**: Show effective controller configuration per operation in the existing Agent Runtime editor without reintroducing four separate product types.
+**Where**: `src/client/lilka/features/projects/components/AgentRuntimeEditor.tsx`
+**Depends on**: T16
+**Reuses**: Existing runtime editor panels, provider/model selectors and UI tokens.
+**Requirement**: S1OA-18, S1OA-20, S1OA-21
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Rows show engine, kind, fallback, source, scope, coverage, limits and status.
+- [ ] Provider catalog keeps Laya as custom provider/model and shows typed capabilities.
+- [ ] Long names/badges remain readable at desktop and narrow widths.
+- [ ] DOM tests cover incompatibility and accessibility.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: DOM unit
+**Gate**: quick
+**Commit**: `feat(ui): show effective agent runtime matrix`
+
+### T18: Preview typed provider and materialization contracts
+
+**What**: Add the redacted operation detail showing provider-neutral request, provider wire request, normalized response and effect mapping.
+**Where**: `src/client/lilka/features/projects/components/AgentRuntimeOperationPreview.tsx`
+**Depends on**: T17
+**Reuses**: Effective runtime inspection API, current dialog/sheet primitives and JSON inspector.
+**Requirement**: S1OA-19, S1OA-20
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Choice/score/noul previews communicate exact semantic differences.
+- [ ] Secrets and oversized schemas/results are redacted/bounded.
+- [ ] Source/materialization incompatibilities identify the operation.
+- [ ] DOM tests and Quick gate pass.
+
+**Tests**: DOM unit
+**Gate**: quick
+**Commit**: `feat(ui): preview typed runtime operations`
+
+### T19: Render Operational Result v2 natively in chat
+
+**What**: Render typed decisions, observations, tool calls, collections, conclusions and safe raw fallback from v2 while retaining v1.
+**Where**: `src/client/lilka/components/molecules/AgentMsg/OperationalResultView.tsx`
+**Depends on**: T18
+**Reuses**: Existing Operational Result view, activity styling and safe value renderers.
+**Requirement**: S1OA-22, S1OA-23, S1OA-24
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Every v2 outcome has a native accessible block.
+- [ ] Collections use only declared bounded fields and preserve raw fallback.
+- [ ] Abstention/failure names operation, partial result and recovery action.
+- [ ] V1 and malformed-content regressions remain covered.
+- [ ] DOM tests and Quick gate pass.
+
+**Tests**: DOM unit
+**Gate**: quick
+**Commit**: `feat(chat): render native system one outcomes`
+
+### T20: Render resumable input and ordered activity trace
+
+**What**: Add typed inline form submission for waiting runs and show hashes, decisions, provenance, fallbacks and effects in execution order.
+**Where**: `src/client/lilka/features/console/views/AgentsView/tabs/RunsTab.tsx`
+**Depends on**: T19
+**Reuses**: Existing generation run history, activity messages and conversation stream recovery.
+**Requirement**: S1OA-10, S1OA-24, S1OA-25
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Waiting runs expose schema-derived controls and optimistic resume state.
+- [ ] Activity shows typed measures with their semantics and argument provenance.
+- [ ] Reload/cancel/stale-form/error paths are tested.
+- [ ] Browser tests cover desktop and narrow layout.
+- [ ] Phase 4 Build gate passes.
+
+**Tests**: DOM unit + Playwright e2e
+**Gate**: build
+**Commit**: `feat(ui): resume and inspect closed agent runs`
+
+### T21: Migrate and seed operational Laya compositions
+
+**What**: Idempotently migrate the four local Laya Agent compositions to valid explicit routes without overwriting edited policies.
+**Where**: `src/server/lilka/cognitive-runtime/application/services/cognitive-runtime-migration.seed.ts`
+**Depends on**: T20
+**Reuses**: Existing composition seed IDs, AD-019 migration rules and provider/model references.
+**Requirement**: S1OA-16, S1OA-17, S1OA-20, S1OA-26
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] System 1 Only has no generative route or dependency.
+- [ ] First/Only compositions resolve as shown by the editor.
+- [ ] Reruns preserve user edits and provider references.
+- [ ] SQLite integration tests and Full gate pass.
+
+**Tests**: integration
+**Gate**: full
+**Commit**: `fix(cognitive-runtime): seed operational laya policies`
+
+### T22: Build a deterministic transport-neutral operational harness
+
+**What**: Extend the persisted cognitive-runtime fixture with one unchanged Agent/Harness and real in-process read-only MCP, filesystem, Git and knowledge capabilities.
+**Where**: `test/fixtures/cognitive-runtime/system-one-operational-harness.ts`
+**Depends on**: T21
+**Reuses**: `persisted-runtime-harness`, HTTP decision stub, temporary repositories and production tool set builder.
+**Requirement**: S1OA-26, S1OA-31
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] Fixture exposes no case-specific wrapper or configuration mutation.
+- [ ] It records policy/capability hashes and all attempted generative requests.
+- [ ] Temporary MCP/filesystem/Git/knowledge data are isolated and cleaned up.
+- [ ] Harness self-tests and Full gate pass.
+
+**Tests**: integration/e2e fixture self-test
+**Gate**: full
+**Commit**: `test(cognitive-runtime): add transport neutral system one harness`
+
+### T23: Pass the deterministic four-scenario gate
+
+**What**: Run Jira-shaped MCP tickets, folder lookup, Git status and Laya project knowledge through the same unchanged deterministic Harness.
+**Where**: `test/e2e/lilka/cognitive-runtime/system-one-operational.e2e.test.ts`
+**Depends on**: T22
+**Reuses**: Operational Harness and native result schemas.
+**Requirement**: S1OA-26, S1OA-27, S1OA-28, S1OA-29, S1OA-30, S1OA-31
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] All cases have identical effective-policy/capability-set hashes.
+- [ ] Each trace proves dynamic capability path, typed decisions, arguments, effects and result.
+- [ ] Generative request count is zero and Git before/after state is identical.
+- [ ] Negative low-confidence, stale, missing-input and partial-failure cases pass.
+- [ ] Full gate passes.
+
+**Tests**: integration/e2e
+**Gate**: full
+**Commit**: `test(cognitive-runtime): validate operational system one cases`
+
+### T24: Pass the real Laya and authorized MCP gate
+
+**What**: Add the opt-in real local acceptance test using the actual Laya endpoint and an actually authorized read-only MCP connection for the same four cases.
+**Where**: `test/e2e/lilka/cognitive-runtime/real-laya-operational.e2e.test.ts`
+**Depends on**: T23
+**Reuses**: Deterministic gate assertions, local Laya health/provenance and Access Broker-discovered MCP capabilities.
+**Requirement**: S1OA-01, S1OA-26, S1OA-27, S1OA-28, S1OA-29, S1OA-30, S1OA-31
+
+**Tools**:
+- MCP: `access-broker` for an authorized read-only MCP capability
+- Skill: `mcp-first-operations`, `tlc-spec-driven`
+
+**Done when**:
+- [ ] Choice, score and noul execute through real Laya before the scenario gate.
+- [ ] The four scenarios use one unchanged real configuration and pass the same assertions as deterministic tests.
+- [ ] Actual MCP evidence is distinguished from fixture evidence and contains no secrets.
+- [ ] Direct/indirect LM Studio network/process count is zero.
+- [ ] Real-provider gate command passes or records an explicit external-auth blocker without presenting fixture evidence as real.
+
+**Tests**: real-provider opt-in e2e
+**Gate**: real provider
+**Commit**: `test(cognitive-runtime): validate real laya operational gate`
+
+### T25: Reconcile global gates and traceability
+
+**What**: Regenerate the test manifest, run global gates, reconcile specs/tasks/validation evidence and prepare independent verification without changing behavior to satisfy reports.
+**Where**: `.specs/features/system-one-operational-agents/validation.md`
+**Depends on**: T24
+**Reuses**: TLC verifier, discrimination sensor, test manifest and existing quality ratchets.
+**Requirement**: S1OA-01–S1OA-31
+
+**Tools**:
+- MCP: NONE
+- Skill: `tlc-spec-driven`
+
+**Done when**:
+- [ ] `bun run check`, `bun run build`, full Bun tests and browser gate have exact recorded counts.
+- [ ] Every requirement maps to behavior-level assertion evidence.
+- [ ] Independent verifier authors the verdict and behavioral mutants cover type, authority, precedence and generative isolation.
+- [ ] External limitations and skipped opt-in gates are explicit rather than promoted to PASS.
+- [ ] Phase 5 Build gate and TLC structural validators pass.
+
+**Tests**: all in-scope
+**Gate**: build
+**Commit**: `test(cognitive-runtime): close operational system one validation`
+
+---
+
+## Phase Execution Map
+
+```text
+Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5
+
+T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T11 → T12 → T13
+   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25
+```
+
+Execution is strictly sequential. At Execute, the 25 tasks pack by whole phase into five task-budgeted batches (5, 5, 5, 5, 5). Because this exceeds one batch, sub-agent batch execution must be offered and explicitly confirmed before dispatch; workers run batches sequentially, never concurrently against the shared checkout.
+
+---
+
+## Task Granularity Check
+
+| Task range | Deliverable shape | Status |
+| --- | --- | --- |
+| T1–T5 | One contract/adapter/resolver integration point per task | ✅ Granular |
+| T6–T10 | One domain service or shared schema per task | ✅ Granular |
+| T11–T15 | One entity/service/bridge/state builder per task | ✅ Granular |
+| T16–T20 | One endpoint or UI component per task | ✅ Granular |
+| T21–T25 | One migration, fixture, gate file or validation artifact per task | ✅ Granular |
+
+Test files are co-located obligations inside the implementation task and are not deferred tasks.
+
+## Diagram-Definition Cross-Check
+
+| Task | Depends On | Diagram Shows | Status |
+| --- | --- | --- | --- |
+| T1 | None | Start at T1 | ✅ Match |
+| T2 | T1 | T1 → T2 | ✅ Match |
+| T3 | T2 | T2 → T3 | ✅ Match |
+| T4 | T3 | T3 → T4 | ✅ Match |
+| T5 | T4 | T4 → T5 | ✅ Match |
+| T6 | T5 | T5 → T6 | ✅ Match |
+| T7 | T6 | T6 → T7 | ✅ Match |
+| T8 | T7 | T7 → T8 | ✅ Match |
+| T9 | T8 | T8 → T9 | ✅ Match |
+| T10 | T9 | T9 → T10 | ✅ Match |
+| T11 | T10 | T10 → T11 | ✅ Match |
+| T12 | T11 | T11 → T12 | ✅ Match |
+| T13 | T12 | T12 → T13 | ✅ Match |
+| T14 | T13 | T13 → T14 | ✅ Match |
+| T15 | T14 | T14 → T15 | ✅ Match |
+| T16 | T15 | T15 → T16 | ✅ Match |
+| T17 | T16 | T16 → T17 | ✅ Match |
+| T18 | T17 | T17 → T18 | ✅ Match |
+| T19 | T18 | T18 → T19 | ✅ Match |
+| T20 | T19 | T19 → T20 | ✅ Match |
+| T21 | T20 | T20 → T21 | ✅ Match |
+| T22 | T21 | T21 → T22 | ✅ Match |
+| T23 | T22 | T22 → T23 | ✅ Match |
+| T24 | T23 | T23 → T24 | ✅ Match |
+| T25 | T24 | T24 → T25 | ✅ Match |
+
+## Test Co-location Validation
+
+| Task range | Code Layer | Matrix Requires | Task Says | Status |
+| --- | --- | --- | --- | --- |
+| T1–T2, T4, T6–T10, T13, T15 | Cognitive domain/service/schema | unit, all branches and edges | unit in each task | ✅ OK |
+| T3 | Provider adapter | unit + real-provider opt-in | unit + real-provider opt-in | ✅ OK |
+| T5, T16 | Policy/API service | unit + integration | unit + integration | ✅ OK |
+| T11–T12, T14 | Run/persistence integration | unit + integration | unit + integration | ✅ OK |
+| T17–T20 | Client configuration/results | DOM; browser where cross-flow | DOM, plus Playwright for cross-flow tasks | ✅ OK |
+| T21 | Migration/seed | integration | integration | ✅ OK |
+| T22–T23 | Persisted cross-layer runtime | integration/e2e | integration/e2e | ✅ OK |
+| T24 | Provider acceptance | real-provider opt-in e2e | real-provider opt-in e2e | ✅ OK |
+| T25 | Validation artifact | all in-scope | all in-scope | ✅ OK |
+
+---
+
+## Proposed Execution Tools
+
+- Local source, tests and fixtures: repository shell plus `apply_patch`; no filesystem MCP is necessary.
+- Corporate/remote MCP evidence in T24 only: registered `access-broker`, read-only, discovered at execution time.
+- Skills: `tlc-spec-driven` for every task; `mcp-first-operations` only for T24's actual authorized MCP gate.
+- No external comments, messages, tickets or production writes are part of this plan.

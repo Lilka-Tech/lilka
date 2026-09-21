@@ -7,6 +7,7 @@ import { DecisionModelRegistryService, type ResolvedDecisionModel } from '../../
 import { DecisionTelemetryService } from '../../application/services/decision-telemetry.service';
 import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, CognitiveRoute } from '../types/cognitive-policy.types';
 import {
+  choiceOptions,
   DECISION_DOMAINS,
   type DecisionDivergence,
   type DecisionDomain,
@@ -607,7 +608,7 @@ export class DecisionOrchestratorService {
       typeof maxCandidates === 'number' &&
       Number.isInteger(maxCandidates) &&
       maxCandidates > 0 &&
-      space.questions.some((question) => question.options.length > maxCandidates)
+      space.questions.some((question) => choiceOptions(question).length > maxCandidates)
     )
       return 'candidate_head_budget_exceeded';
     if (config?.authorityQualificationLanguage === 'en' && !this.isEnglishQualified(state.goal)) return 'language_unqualified';
@@ -765,7 +766,7 @@ export class DecisionOrchestratorService {
     const answers = new Map<string, string>();
     for (const selection of result.selections) {
       const question = space.questions.find((question) => question.id === selection.questionId);
-      if (!question || answers.has(selection.questionId) || !question.options.some((option) => option.id === selection.candidateId))
+      if (!question || answers.has(selection.questionId) || !choiceOptions(question).some((option) => option.id === selection.candidateId))
         throw new CognitiveOperationUnsupportedError(operation, 'invalid_decision', engine);
       answers.set(selection.questionId, selection.candidateId);
     }

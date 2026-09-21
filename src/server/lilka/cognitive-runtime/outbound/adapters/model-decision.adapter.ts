@@ -8,7 +8,7 @@ import { DecisionModelContract } from '../../domain/contracts/decision-model.con
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
 import { DECISION_OPERATION } from '../../domain/services/cognitive-policy';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
-import type { DecisionRequest, DecisionResult, DecisionSelection } from '../../domain/types/decision.types';
+import { choiceOptions, type DecisionRequest, type DecisionResult, type DecisionSelection } from '../../domain/types/decision.types';
 
 const ModelSelectionsSchema = z
   .object({
@@ -26,7 +26,7 @@ const ModelSelectionsSchema = z
 /** Project only the resource family the requested operation can actually select. */
 export function modelDecisionContext(request: DecisionRequest) {
   const { state, space, domain } = request;
-  const ids = new Set(space.questions.flatMap((question) => question.options.map((option) => option.id)));
+  const ids = new Set(space.questions.flatMap((question) => choiceOptions(question).map((option) => option.id)));
   const resourceSummaries = (() => {
     switch (domain) {
       case 'tool_routing':
@@ -71,15 +71,15 @@ export function modelDecisionContext(request: DecisionRequest) {
       agentId: state.agentId,
     },
     constraints: state.constraints,
-    questions: space.questions.map(({ id, instruction, options, parentQuestionId, parentOptionId }) => ({
-      id,
-      instruction,
-      options: options.map((option) => ({
+    questions: space.questions.map((question) => ({
+      id: question.id,
+      instruction: question.instruction,
+      options: choiceOptions(question).map((option) => ({
         id: option.id,
         label: option.label,
       })),
-      parentQuestionId,
-      parentOptionId,
+      parentQuestionId: question.parentQuestionId,
+      parentOptionId: question.parentOptionId,
     })),
     resourceSummaries,
     // A tool controller needs completed effects to decide whether work is done. User/system
@@ -183,7 +183,7 @@ export class ModelDecisionAdapter extends DecisionModelContract {
         throw Object.assign(new Error('model_decision_duplicate_question'), {
           code: 'invalid_decision',
         });
-      const candidate = question.options.find((option) => option.id === choice.candidateId);
+      const candidate = choiceOptions(question).find((option) => option.id === choice.candidateId);
       if (!candidate)
         throw Object.assign(new Error('model_decision_unknown_candidate'), {
           code: 'invalid_decision',

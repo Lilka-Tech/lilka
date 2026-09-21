@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
 import {
+  choiceOptions,
   type DecisionRequest,
   type DecisionResult,
   type DecisionSelection,
@@ -49,7 +50,10 @@ export class FakeDecisionModelAdapter extends DecisionModelContract {
       const toolName =
         config.toolName ??
         request.state.availableTools[0]?.name ??
-        request.space.questions.find((item) => item.id === 'tool_choice')?.options[0]?.metadata?.toolName;
+        (() => {
+          const question = request.space.questions.find((item) => item.id === 'tool_choice');
+          return question ? choiceOptions(question)[0]?.metadata?.toolName : undefined;
+        })();
       if (toolName) {
         selectedToolName = toolName;
         selections.push({

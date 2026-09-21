@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import {
+  choiceOptions,
   DECISION_DOMAIN_KNOWLEDGE_GATE,
   DECISION_DOMAIN_MEMORY_ROUTING,
   DECISION_DOMAIN_SUBAGENT_ROUTING,
@@ -403,7 +404,7 @@ export class DecisionCandidateBuilderService {
       state.constraints?.allowSystem2 === false
         ? inputQuestions.map((question) => ({
             ...question,
-            options: question.options
+            options: choiceOptions(question)
               .map((option) =>
                 option.id === ROUTING_ACTION_SYSTEM_2 || option.metadata?.kind === WORKFLOW_TRANSITION_SYSTEM_2
                   ? {

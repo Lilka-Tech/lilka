@@ -99,15 +99,47 @@ export type DecisionCandidate = {
   metadata?: Record<string, unknown>;
 };
 
-export type DecisionQuestion = {
+type DecisionQuestionBase = {
   id: string;
   instruction: string;
-  kind: 'choice';
-  options: DecisionCandidate[];
   speculative?: boolean;
   parentQuestionId?: string;
   parentOptionId?: string;
 };
+
+export type OrderedScoreLevel = {
+  id: string;
+  label: string;
+  value: number;
+};
+
+export type DecisionQuestion =
+  | (DecisionQuestionBase & { kind: 'choice'; options: DecisionCandidate[] })
+  | (DecisionQuestionBase & { kind: 'score'; levels: OrderedScoreLevel[] })
+  | (DecisionQuestionBase & { kind: 'noul'; proposition: string; criteria?: { false: string; true: string } });
+
+/** Candidate selection is meaningful only for choice questions. */
+export function choiceOptions(question: DecisionQuestion): DecisionCandidate[] {
+  return question.kind === 'choice' ? question.options : [];
+}
+
+export type DecisionAnswer =
+  | {
+      questionId: string;
+      kind: 'choice';
+      selectedId: string;
+      probabilities: Record<string, number>;
+      confidence?: number;
+    }
+  | {
+      questionId: string;
+      kind: 'score';
+      expected: number;
+      legend: OrderedScoreLevel[];
+      probabilities: Record<string, number>;
+      confidence?: number;
+    }
+  | { questionId: string; kind: 'noul'; probabilityTrue: number; confidence?: number };
 
 export type DecisionSpace = {
   domain: DecisionDomain;

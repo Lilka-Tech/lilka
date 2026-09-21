@@ -4,7 +4,9 @@ import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/dec
 import type { OperationalOutcome } from '@/server/shared/types/operational-result';
 import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
 import {
+  choiceOptions,
   DECISION_DOMAIN_TOOL_ROUTING,
+  type DecisionCandidate,
   type DecisionQuestion,
   type DecisionRequest,
   type DecisionResult,
@@ -62,7 +64,7 @@ function isMalformedSystemOneResponse(payload: unknown): payload is null | undef
   return answers !== undefined && (typeof answers !== 'object' || answers === null || Array.isArray(answers));
 }
 
-function renderCandidateCriterion(option: DecisionQuestion['options'][number]): string {
+function renderCandidateCriterion(option: DecisionCandidate): string {
   const details = SEMANTIC_METADATA_KEYS.flatMap((key) => {
     const value = option.metadata?.[key];
     return value === undefined || value === null || value === '' ? [] : [`${key}: ${String(value)}`];
@@ -153,7 +155,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       mapped[question.id] = {
         type: 'choice',
         instructions: question.instruction,
-        criteria: Object.fromEntries(question.options.map((option) => [option.id, renderCandidateCriterion(option)])),
+        criteria: Object.fromEntries(choiceOptions(question).map((option) => [option.id, renderCandidateCriterion(option)])),
       };
     }
     return mapped;
@@ -195,7 +197,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         continue;
       }
 
-      const option = question.options.find((item) => item.id === answer.choice);
+      const option = choiceOptions(question).find((item) => item.id === answer.choice);
       if (!option) {
         outcomes.push({ kind: 'conclusion', id: question.id, status: 'invalid', reason: 'candidate_not_in_space' });
         continue;
@@ -214,7 +216,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         id: question.id,
         evaluation: request.domain,
         selectedCandidateId: answer.choice,
-        candidates: question.options.map(({ id, label }) => ({ id, description: label })),
+        candidates: choiceOptions(question).map(({ id, label }) => ({ id, description: label })),
         criteria: question.instruction,
         measures: {
           ...(probability !== undefined
