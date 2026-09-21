@@ -87,6 +87,12 @@ export function LilkaFreeWizard() {
   );
 }
 
+/** Controlled entry point so other views (e.g. the Providers tab) can open the same wizard. */
+export function LilkaFreeSetupDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null;
+  return <LilkaFreeWizardDialog onClose={onClose} />;
+}
+
 function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLElement>(null);
   const titleId = useId();

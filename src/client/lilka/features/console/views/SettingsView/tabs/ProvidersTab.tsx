@@ -9,6 +9,7 @@ import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { ConsoleCatalogGrid, type ConsoleCatalogGridItem } from '@/client/lilka/features/console/components/ConsoleCatalogGrid';
 import { providerDisplayName as sharedProviderDisplayName } from '@/client/lilka/features/console/modelPresentation';
+import { LilkaFreeSetupDialog } from '@/client/lilka/features/console/views/AiView/LilkaFreeWizard';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
@@ -37,6 +38,7 @@ const SYSTEM_PROVIDER_NAMES = new Set<string>(Object.values(ProviderName));
 
 function providerDisplayName(name: string): string {
   if (name === ProviderName.TYPESAFE) return 'TypeSafe (Jev System One)';
+  if (name === ProviderName.LILKA_FREE) return 'Lilka Free';
   return sharedProviderDisplayName(name);
 }
 
@@ -110,6 +112,7 @@ export function ProvidersTab() {
   const [testingProviderId, setTestingProviderId] = useState<string | null>(null);
   const [pendingProviderDelete, setPendingProviderDelete] = useState<{ id: string; name: string } | null>(null);
   const [testResults, setTestResults] = useState<Record<string, { ok: boolean; error?: string | null; modelCount?: number }>>({});
+  const [freeWizardOpen, setFreeWizardOpen] = useState(false);
 
   const saveNew = async () => {
     const authFields = normalizeAuthFields(draft.authFields);
@@ -189,6 +192,23 @@ export function ProvidersTab() {
     const isTesting = testingProviderId === p.id;
     const testResult = testResults[p.id];
 
+    if (p.name === ProviderName.LILKA_FREE) {
+      return {
+        id: p.id,
+        name: providerDisplayName(p.name),
+        description: 'Agrega todos os recursos gratuitos e roteia automaticamente entre eles.',
+        icon: 'Model',
+        badges: <Chip tone="ok">grátis</Chip>,
+        footer: (
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={() => setFreeWizardOpen(true)}>
+              Configurar Lilka Free
+            </Button>
+          </div>
+        ),
+      };
+    }
+
     return {
       id: p.id,
       name: providerDisplayName(p.name),
@@ -241,6 +261,7 @@ export function ProvidersTab() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <LilkaFreeSetupDialog open={freeWizardOpen} onClose={() => setFreeWizardOpen(false)} />
       <div>
         <div style={{ fontWeight: 600, fontSize: 13 }}>Providers</div>
         <div style={{ fontSize: 11.5, color: 'var(--lk-fg-3)', lineHeight: 1.45 }}>
