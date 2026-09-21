@@ -164,10 +164,10 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-05 | P1: typed provider contract | Execute | Complete (T2) |
 | S1OA-06 | P1: typed provider contract | Execute | Complete (T3) |
 | S1OA-07 | P1: dynamic closed execution | Execute | In Progress (T6 proposal catalog; T11-T15 execution pending) |
-| S1OA-08 | P1: dynamic closed execution | Tasks | Pending |
-| S1OA-09 | P1: dynamic closed execution | Tasks | Pending |
-| S1OA-10 | P1: dynamic closed execution | Tasks | Pending |
-| S1OA-11 | P1: dynamic closed execution | Tasks | Pending |
+| S1OA-08 | P1: dynamic closed execution | Execute | In Progress (T7 resolver; T11/T14/T16 integration pending) |
+| S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
+| S1OA-10 | P1: dynamic closed execution | Execute | In Progress (T7 provenance; T11/T12/T24 trace pending) |
+| S1OA-11 | P1: dynamic closed execution | Execute | In Progress (T7 input boundary; T11/T13 execution pending) |
 | S1OA-12 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-13 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-14 | P1: dynamic closed execution | Tasks | Pending |

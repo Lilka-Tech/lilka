@@ -234,16 +234,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: `ArgumentClassificationService`, JSON Schema validation and runtime observations.
 **Requirement**: S1OA-08, S1OA-09, S1OA-10, S1OA-11
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Every resolved value records source, evidence and schema version.
-- [ ] Required unresolved fields become typed input requests.
-- [ ] Generative sources are rejected for System 1 Only, including indirect helpers.
-- [ ] Tests cover typed parsing, surplus fields, prior result paths and invented values.
-- [ ] Focused tests and Quick gate pass.
+- [x] Every resolved value records source, evidence and schema version.
+- [x] Required unresolved fields become typed input requests.
+- [x] Generative sources are rejected for System 1 Only, including indirect helpers.
+- [x] Tests cover typed parsing, surplus fields, prior result paths and invented values.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit
 **Gate**: quick
