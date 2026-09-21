@@ -63,3 +63,34 @@ test('agent tool-routing override decision @jev resolves in summary after merge'
   expect(summary.toolRoutingEngine.kind).toBe('decision');
   expect(summary.toolRoutingEngine.ref).toBe(jevId);
 });
+
+test('explicit agent routes survive an empty project policy and summary uses the same resolved hash', async () => {
+  const service = new ProjectRuntimeContextPolicyService({ list: async () => [] } as never, undefined);
+  const agent = {
+    cognitivePolicy: {
+      version: 1,
+      controller: 'closed',
+      routes: { loop: { engines: [{ kind: 'decision', id: '33333333-3333-4333-8333-333333333333' }] }, tool_selection: { engines: [] } },
+      deniedEngines: [],
+      toolFilter: { denied: [], allowed: [] },
+      memory: { retrieval: false, scopes: [], selectionFallback: 'error', writeMode: 'disabled', maxResults: 0 },
+      knowledge: { retrieval: false, selectionFallback: 'error' },
+      children: { namedPolicy: 'own', dynamicPolicy: 'inherit_snapshot' },
+    },
+    runtimeProfile: 'inherit',
+    runtimeBehaviorOverrides: null,
+    model: null,
+  } as never;
+
+  const runtime = await service.resolveEffectivePolicy(agent, 'project-id');
+  const summary = await service.resolveEffectivePolicySummary(agent, 'project-id');
+
+  expect(runtime.routes.loop?.engines[0]?.id).toBe('33333333-3333-4333-8333-333333333333');
+  expect(summary.effectivePolicyHash).toBe(runtime.effectivePolicyHash);
+  expect(summary.provenance['routes.loop']).toEqual({ source: 'agent' });
+  expect(summary.compatibilityDiagnostics).toContainEqual({
+    code: 'empty_route',
+    operation: 'tool_selection',
+    message: 'tool_selection has no configured engine',
+  });
+});

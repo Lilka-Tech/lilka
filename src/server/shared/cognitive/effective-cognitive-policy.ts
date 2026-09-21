@@ -2,11 +2,13 @@ import { createHash } from 'node:crypto';
 import { COGNITIVE_OPERATIONS, type CognitiveOperation, type CognitivePolicy, CognitivePolicySchema, type CognitiveRoute } from '../types/cognitive-policy';
 
 export type EffectivePolicySource = 'agent' | 'project_default' | 'project_restriction';
+export type CognitiveCompatibilityDiagnostic = { code: string; operation?: CognitiveOperation; message: string };
 
 export type EffectiveCognitivePolicy = CognitivePolicy & {
   effectivePolicyHash: string;
   provenance: Record<string, { source: EffectivePolicySource }>;
   confirmationRequirements: string[];
+  compatibilityDiagnostics: CognitiveCompatibilityDiagnostic[];
 };
 
 function canonical(value: unknown): string {
@@ -109,8 +111,15 @@ export function resolveEffectiveCognitivePolicy(input: {
     (entry) => entry,
   );
   if (project && input.projectConfirmationRequirements?.length) provenance.confirmationRequirements = { source: 'project_restriction' };
+  const compatibilityDiagnostics: CognitiveCompatibilityDiagnostic[] = [];
+  for (const operation of COGNITIVE_OPERATIONS) {
+    if (policy.routes[operation] && !policy.routes[operation]?.engines.length)
+      compatibilityDiagnostics.push({ code: 'empty_route', operation, message: `${operation} has no configured engine` });
+  }
+  if (!policy.routes.loop?.engines.length)
+    compatibilityDiagnostics.push({ code: 'operation_disabled', operation: 'loop', message: 'loop has no effective engine' });
   const effectivePolicyHash = createHash('sha256').update(canonical({ policy, confirmationRequirements })).digest('hex');
-  return { ...policy, provenance, confirmationRequirements, effectivePolicyHash };
+  return { ...policy, provenance, confirmationRequirements, compatibilityDiagnostics, effectivePolicyHash };
 }
 
 export function effectiveRouteSource(policy: EffectiveCognitivePolicy, operation: CognitiveOperation): EffectivePolicySource | undefined {

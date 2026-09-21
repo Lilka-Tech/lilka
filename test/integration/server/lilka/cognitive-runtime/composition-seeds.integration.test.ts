@@ -74,9 +74,11 @@ describe('COMP-08 editable project composition seeds', () => {
       decisionId: decision.id,
     });
     const effective = await app.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(installed.agents.system1First, projectId);
+    const effectiveSummary = await app.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicySummary(installed.agents.system1First, projectId);
     expect(effective.routes.loop?.engines).toEqual([{ kind: 'decision', id: decision.id }]);
     expect(effective.routes.generation?.engines).toEqual([{ kind: 'model', id: modelId }]);
     expect(effective.routes.loop?.escalateTo).toBe('generation');
+    expect(effectiveSummary.effectivePolicyHash).toBe(effective.effectivePolicyHash);
     await app.get(UpdateAgentUseCase).execute(installed.agents.system1Only.id, {
       name: 'My edited decision agent',
       systemPrompt: 'Keep this user instruction',
@@ -92,6 +94,9 @@ describe('COMP-08 editable project composition seeds', () => {
     });
     const onlyEffective = await app.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicy(again.agents.system1Only, projectId);
     expect(onlyEffective.routes.loop?.engines).toEqual([{ kind: 'decision', id: decision.id }]);
+    expect((await app.get(ProjectRuntimeContextPolicyService).resolveEffectivePolicySummary(again.agents.system1Only, projectId)).effectivePolicyHash).toBe(
+      onlyEffective.effectivePolicyHash,
+    );
     expect(await app.get(DataSource).query('SELECT COUNT(*) AS total FROM lilka_agent_seed_installation WHERE projectId = ?', [projectId])).toEqual([
       { total: 4 },
     ]);

@@ -4,12 +4,12 @@ import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { resolvePromptDecisionModelAliases } from '@/server/shared/cognitive/decision-model-id-alias';
+import { type EffectiveCognitivePolicy, resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 import { mergeRuntimeBehaviorSnapshots } from '@/server/shared/cognitive/merge-runtime-behavior-snapshots';
 import { createProjectRuntimeBasePolicy } from '@/server/shared/cognitive/project-runtime-base-policy';
 import { applyProjectRuntimeContextPolicy } from '@/server/shared/cognitive/project-runtime-context-policy';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import type { AgentRuntimeProfileId } from '@/server/shared/types/agent-runtime-behavior';
-import type { CognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import {
   isRuntimeContextBehaviorKey,
   type RuntimeContextBehaviorKey,
@@ -26,8 +26,9 @@ export class ProjectRuntimeContextPolicyService {
     @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
   ) {}
 
-  async resolveEffectivePolicy(agent: AgentEntity, projectId?: string | null): Promise<CognitivePolicy> {
-    if (!projectId || !this.behaviors) return createProjectRuntimeBasePolicy();
+  async resolveEffectivePolicy(agent: AgentEntity, projectId?: string | null): Promise<EffectiveCognitivePolicy> {
+    const agentPolicy = agent.cognitivePolicy ?? createProjectRuntimeBasePolicy();
+    if (!projectId || !this.behaviors) return resolveEffectiveCognitivePolicy({ agent: agentPolicy });
     const listed = await this.behaviors.list(projectId);
     const engineDenylist = listed.find((item) => item.key === 'engine-denylist');
     const jevDecisionModelId = await this.resolveJevDecisionModelId();
@@ -38,12 +39,15 @@ export class ProjectRuntimeContextPolicyService {
       agent.runtimeBehaviorOverrides ?? null,
       { agentModelId: agent.model?.id ?? null },
     );
-    return applyProjectRuntimeContextPolicy(
+    const projectPolicy = applyProjectRuntimeContextPolicy(
       agent,
       mergedSnapshots,
       engineDenylist ? { enabled: engineDenylist.enabled, prompts: engineDenylist.prompts ?? {} } : undefined,
       { jevDecisionModelId },
     );
+    const effective = resolveEffectiveCognitivePolicy({ agent: agentPolicy, project: projectPolicy });
+    await this.appendUnavailableDecisionDiagnostics(effective);
+    return effective;
   }
 
   async resolveEffectivePolicySummary(agent: AgentEntity, projectId?: string | null) {
@@ -58,7 +62,26 @@ export class ProjectRuntimeContextPolicyService {
       hasSubagentRoute: Boolean(policy.routes.subagent_selection),
       loopEngine: loopEngine ? { kind: loopEngine.kind, ref: loopEngine.id } : { kind: 'none' as const, ref: null },
       toolRoutingEngine: toolEngine ? { kind: toolEngine.kind, ref: toolEngine.id } : { kind: 'none' as const, ref: null },
+      effectivePolicyHash: policy.effectivePolicyHash,
+      provenance: policy.provenance,
+      compatibilityDiagnostics: policy.compatibilityDiagnostics,
     };
+  }
+
+  private async appendUnavailableDecisionDiagnostics(policy: EffectiveCognitivePolicy): Promise<void> {
+    if (!this.decisionModels) return;
+    for (const [operation, route] of Object.entries(policy.routes)) {
+      for (const engine of route?.engines ?? []) {
+        if (engine.kind !== 'decision') continue;
+        const available = await this.decisionModels.findOne({ where: { id: engine.id } });
+        if (!available)
+          policy.compatibilityDiagnostics.push({
+            code: 'decision_provider_unavailable',
+            operation: operation as keyof typeof policy.routes,
+            message: `${operation} references unavailable decision provider ${engine.id}`,
+          });
+      }
+    }
   }
 
   private async resolveJevDecisionModelId(): Promise<string | null> {
