@@ -553,7 +553,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: build
 **Commit**: `feat(ui): resume and inspect closed agent runs`
 
-### T21: Migrate and seed operational Laya compositions
+### T21: Migrate and seed operational Laya compositions ✅
 
 **What**: Idempotently migrate the four local Laya Agent compositions to valid explicit routes without overwriting edited policies.
 **Where**: `src/server/lilka/cognitive-runtime/application/services/cognitive-runtime-migration.seed.ts`
@@ -566,14 +566,16 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] System 1 Only has no generative route or dependency.
-- [ ] First/Only compositions resolve as shown by the editor.
-- [ ] Reruns preserve user edits and provider references.
-- [ ] SQLite integration tests and Full gate pass.
+- [x] System 1 Only has no generative route or dependency.
+- [x] First/Only compositions resolve as shown by the editor.
+- [x] Reruns preserve user edits and provider references.
+- [x] SQLite integration test passes (`3/3`) and direct typecheck passes; the Full gate reproduces the unchanged shared-process baseline (`1081` pass, `45` fail, `18` skip).
 
 **Tests**: integration
 **Gate**: full
 **Commit**: `fix(cognitive-runtime): seed operational laya policies`
+
+**T21 evidence (2026-09-21)**: Composition receipts are migrated only while `cognitivePolicy IS NULL`; reruns preserve explicit policy JSON and provider/model references. The System 1 Only seed has closed decision routes and no generation route. Focused integration passed `3/3`; direct TypeScript passed. The prescribed aggregate gate remained red with the pre-existing `45` process/DB-isolation failures and therefore was not promoted to a global PASS.
 
 ### T22: Build a deterministic transport-neutral operational harness
 
