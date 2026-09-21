@@ -63,3 +63,31 @@ describe('RuntimeStateBuilderService', () => {
     expect(snapshot.permissions.sandboxFlags).toEqual(['read-only']);
   });
 });
+
+describe('RuntimeStateBuilderService structured observations', () => {
+  const builder = new RuntimeStateBuilderService();
+  const agent = { id: '00000000-0000-4000-8000-000000000001', toolUseMode: 'direct', skillUseMode: 'direct', mcpUseMode: 'direct' } as any;
+  const observation = { id: 'o1', proposalId: 'p1', capability: { kind: 'mcp', id: 'jira.search' }, arguments: { status: 'open' }, ok: true, value: { tickets: ['A-1'] }, evidence: ['jira:A-1'] };
+  const build = (observations: any[]) => builder.build({ agent, availableTools: [], toolPermissionCount: 1, observations });
+
+  test('projects successful and failed results with source, arguments and evidence', () => {
+    const state = build([observation, { ...observation, id: 'o2', ok: false, value: undefined, error: 'offline' }]);
+    expect(state.artifacts?.[0]).toMatchObject({ kind: 'observation', source: { proposalId: 'p1', capabilityKind: 'mcp', capabilityId: 'jira.search' }, arguments: { status: 'open' }, ok: true, output: { tickets: ['A-1'] }, evidence: ['jira:A-1'] });
+    expect(state.artifacts?.[1]).toMatchObject({ kind: 'observation', id: 'o2', ok: false, error: 'offline' });
+  });
+
+  test('records deterministic item and byte reduction', () => {
+    const observations = Array.from({ length: 10 }, (_, index) => ({ ...observation, id: `o${index}`, value: { text: 'x'.repeat(3000) } }));
+    const state = build(observations);
+    expect(state.artifactReduction).toEqual({ total: 10, included: 8, omitted: 2, maxItems: 8, maxBytesPerObservation: 2000 });
+    expect((state.artifacts?.[0] as any).reduction).toMatchObject({ truncated: true, originalBytes: 3011 });
+  });
+
+  test('changes version for relevant observation content and stays stable for equivalent object key order', () => {
+    const first = build([observation]);
+    const changed = build([{ ...observation, value: { tickets: ['A-2'] } }]);
+    const equivalent = build([{ ...observation, value: { tickets: ['A-1'] }, arguments: { status: 'open' } }]);
+    expect(first.stateVersion).not.toBe(changed.stateVersion);
+    expect(first.stateVersion).toBe(equivalent.stateVersion);
+  });
+});

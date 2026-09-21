@@ -87,9 +87,9 @@ export function modelDecisionContext(request: DecisionRequest) {
     toolResults:
       domain === 'tool_routing'
         ? state.artifacts
-            ?.filter((artifact) => artifact.kind === 'tool')
+            ?.filter((artifact) => artifact.kind === 'tool' || artifact.kind === 'observation')
             .slice(-6)
-            .map((artifact) => artifact.summary.slice(0, 2_000))
+            .map((artifact) => ('summary' in artifact ? artifact.summary : JSON.stringify(artifact)).slice(0, 2_000))
         : undefined,
   };
 }

@@ -414,7 +414,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: full
 **Commit**: `feat(messages): dispatch first class closed execution`
 
-### T15: Project observations into subsequent runtime snapshots
+### T15: Project observations into subsequent runtime snapshots ✅
 
 **What**: Extend runtime snapshot artifacts with bounded structured observations and provenance usable by later argument resolution.
 **Where**: `src/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service.ts`

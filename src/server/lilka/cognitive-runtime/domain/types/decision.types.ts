@@ -248,6 +248,18 @@ export type RuntimeArtifactSummary = {
   summary: string;
 };
 
+export type RuntimeObservationArtifact = {
+  kind: 'observation';
+  id: string;
+  source: { proposalId: string; capabilityKind: string; capabilityId: string };
+  arguments: Record<string, unknown>;
+  ok: boolean;
+  output?: unknown;
+  error?: string;
+  evidence: string[];
+  reduction: { truncated: boolean; originalBytes: number; projectedBytes: number };
+};
+
 export type RuntimeStateSnapshot = {
   stateVersion: string;
   goal?: string;
@@ -270,7 +282,8 @@ export type RuntimeStateSnapshot = {
     sandboxFlags?: string[];
   };
   constraints?: RuntimeConstraints;
-  artifacts?: RuntimeArtifactSummary[];
+  artifacts?: Array<RuntimeArtifactSummary | RuntimeObservationArtifact>;
+  artifactReduction?: { total: number; included: number; omitted: number; maxItems: number; maxBytesPerObservation: number };
 };
 
 export type ShadowDecisionRecord = {

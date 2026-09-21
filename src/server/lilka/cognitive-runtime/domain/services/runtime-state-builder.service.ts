@@ -6,6 +6,7 @@ import type {
   KnowledgeChunkCandidate,
   MemoryScopeCandidate,
   RuntimeArtifactSummary,
+  RuntimeObservationArtifact,
   RuntimeConstraints,
   RuntimeStateSnapshot,
   SubagentCandidate,
@@ -23,7 +24,17 @@ export type RuntimeStateInput = {
   knowledgeCandidates?: KnowledgeChunkCandidate[];
   workflowTransitions?: WorkflowTransitionCandidate[];
   constraints?: RuntimeConstraints;
-  artifacts?: RuntimeArtifactSummary[];
+  artifacts?: Array<RuntimeArtifactSummary | RuntimeObservationArtifact>;
+  observations?: Array<{
+    id: string;
+    proposalId: string;
+    capability: { kind: string; id: string };
+    arguments: Record<string, unknown>;
+    ok: boolean;
+    value?: unknown;
+    error?: string;
+    evidence?: string[];
+  }>;
   conversationId?: string;
   taskId?: string;
   stepId?: string;
@@ -36,6 +47,8 @@ export type RuntimeStateInput = {
 
 export class RuntimeStateBuilderService {
   build(input: RuntimeStateInput): RuntimeStateSnapshot {
+    const projected = projectObservations(input.observations ?? []);
+    const artifacts = [...(input.artifacts ?? []), ...projected.artifacts];
     const constraints = input.agent.cognitivePolicy
       ? {
           ...input.constraints,
@@ -65,7 +78,8 @@ export class RuntimeStateBuilderService {
       toolPermissionCount: input.toolPermissionCount,
       sandboxFlags: (input.sandboxFlags ?? []).slice().sort(),
       constraints: constraints ?? {},
-      artifacts: input.artifacts ?? [],
+      artifacts,
+      artifactReduction: projected.reduction,
     };
 
     const stateVersion = createHash('sha256')
@@ -100,7 +114,8 @@ export class RuntimeStateBuilderService {
       knowledgeCandidates: input.knowledgeCandidates,
       workflowTransitions: input.workflowTransitions,
       constraints,
-      artifacts: input.artifacts,
+      artifacts,
+      artifactReduction: projected.reduction,
       permissions: {
         toolUseMode: input.agent.toolUseMode,
         toolPermissionCount: input.toolPermissionCount,
@@ -124,13 +139,53 @@ export function projectRuntimeDecisionState(state: RuntimeStateSnapshot, domain:
     ...(domain === 'tool_routing'
       ? {
           artifacts: artifacts
-            ?.filter((artifact) => artifact.kind === 'tool' || artifact.kind === 'tool-result')
+            ?.filter((artifact) => artifact.kind === 'tool' || artifact.kind === 'tool-result' || artifact.kind === 'observation')
             .slice(-6)
             .map((artifact) => ({
               ...artifact,
-              summary: artifact.summary.slice(0, 2_000),
+              ...('summary' in artifact ? { summary: artifact.summary.slice(0, 2_000) } : {}),
             })),
         }
       : {}),
   };
+}
+
+const MAX_OBSERVATIONS = 8;
+const MAX_OBSERVATION_BYTES = 2_000;
+
+function projectObservations(observations: NonNullable<RuntimeStateInput['observations']>): {
+  artifacts: RuntimeObservationArtifact[];
+  reduction: RuntimeStateSnapshot['artifactReduction'];
+} {
+  const selected = observations.slice(-MAX_OBSERVATIONS);
+  const artifacts = selected.map((observation): RuntimeObservationArtifact => {
+    const payload = observation.ok ? observation.value : observation.error;
+    const serialized = canonicalJson(payload);
+    const originalBytes = Buffer.byteLength(serialized);
+    const projected = originalBytes <= MAX_OBSERVATION_BYTES ? payload : { truncated: true, preview: serialized.slice(0, MAX_OBSERVATION_BYTES) };
+    const projectedBytes = Buffer.byteLength(canonicalJson(projected));
+    return {
+      kind: 'observation',
+      id: observation.id,
+      source: { proposalId: observation.proposalId, capabilityKind: observation.capability.kind, capabilityId: observation.capability.id },
+      arguments: structuredClone(observation.arguments),
+      ok: observation.ok,
+      ...(observation.ok ? { output: projected } : { error: String(projected) }),
+      evidence: [...(observation.evidence ?? [])],
+      reduction: { truncated: originalBytes > MAX_OBSERVATION_BYTES, originalBytes, projectedBytes },
+    };
+  });
+  return {
+    artifacts,
+    reduction: { total: observations.length, included: artifacts.length, omitted: observations.length - artifacts.length, maxItems: MAX_OBSERVATIONS, maxBytesPerObservation: MAX_OBSERVATION_BYTES },
+  };
+}
+
+function canonicalJson(value: unknown): string {
+  const serialized = JSON.stringify(value, (_key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]))
+      : item,
+  );
+  return serialized ?? String(value);
 }
