@@ -158,3 +158,21 @@ it('shows the per-project section and its create input when a project is active 
   expect(container.textContent).toContain('DB_URL');
   expect(container.querySelector('input[aria-label="Project personal secret name"]')).toBeTruthy();
 });
+
+it('the per-project section reveal action calls the user_project procedure (SEC-31 AC2)', async () => {
+  isPaid = true;
+  capabilities = ['project_secrets'];
+  activeProjectId = 'proj-remote-1';
+  perProjectData = [{ id: 'up1', name: 'DB_URL', version: 1, status: 'active', createdAt: '', updatedAt: '' }];
+  await render();
+
+  // The section renders masked; revealing goes through revealUserProjectSecret (mutateAsync → revealResult).
+  const section = Array.from(container.querySelectorAll('div')).find((d) => d.textContent?.includes('DB_URL'));
+  const revealBtn = Array.from(section?.querySelectorAll('button') ?? []).find((b) => b.textContent === 'Reveal');
+  expect(revealBtn).toBeTruthy();
+  await act(async () => {
+    revealBtn?.dispatchEvent(new dom.Event('click', { bubbles: true }) as unknown as Event);
+  });
+  // The revealed plaintext (from the user_project reveal mock) now shows for that secret.
+  expect(container.textContent).toContain('sk-REVEALED');
+});
