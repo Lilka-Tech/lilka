@@ -34,6 +34,8 @@ The focused runtime suite passed `113` tests. Closed boolean, integer, null, con
 
 The browser smoke exposed and then verified two production-path safeguards. First, a project Harness runtime policy must replace a legacy per-agent cognitive policy; otherwise the Local Agent remained `system_1_only` even after the project selected System 1 First. Second, the `0.1` threshold rejected Laya's false `DONE` responses at `0.029` and `0.0401`. After the precedence fix, conversation `ab0578c8-3612-4aa6-95b8-c0d925897c4b` completed under trace `c31a2229-e29c-45a5-a1fa-287db8ae11dd`: the UI showed Laya rejecting the loop for `low_confidence`, the runtime emitted `escalationOperation=generation`, and local `qwen/qwen3-4b` completed the free-form response. This is the end-to-end evidence that an unsafe System 1 decision is contained and open work remains usable.
 
+The open-argument browser case is persisted as conversation `f500097b-cf0f-48b8-8338-130d5246cc88`, trace `0deb87a3-31e1-4d7a-9472-6d119a50df20`. Laya rejected the closed loop at low confidence; the declared generation route then produced a `read_guide` call with the runtime-supplied open `guideId`, and the trace completed after recording both `tool.call.started` and `tool.call.completed`. The tool itself returned the pre-existing workspace error `Guide reading requires an active project`; this does not invalidate the routing assertion, because the tested boundary is that System 1 did not invent or prematurely execute an open argument and System 2 authored the call through the normal tool lifecycle.
+
 ## Product runtime evidence
 
 - Health on `127.0.0.1:1235` reported checkpoint `laya-typed-decisions-mlx`.

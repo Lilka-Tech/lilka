@@ -610,15 +610,70 @@ export class DecisionOrchestratorService {
       space.questions.some((question) => question.options.length > maxCandidates)
     )
       return 'candidate_head_budget_exceeded';
-    if (config?.authorityQualificationLanguage === 'en' && this.isLikelyNonEnglish(state.goal)) return 'language_unqualified';
+    if (config?.authorityQualificationLanguage === 'en' && !this.isEnglishQualified(state.goal)) return 'language_unqualified';
     return undefined;
   }
 
-  private isLikelyNonEnglish(goal: string | undefined): boolean {
+  private isEnglishQualified(goal: string | undefined): boolean {
     if (!goal?.trim()) return false;
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: detect non-ASCII goals for English-only authority qualification
-    if (/[^\x00-\x7F]/u.test(goal)) return true;
-    return /\b(?:tarefa|agora|arquivo|finalize|concluida|concluido|faca|tarea|ahora|archivo|termine|bonjour|fichier)\b/iu.test(goal);
+    // Qualification is deliberately conservative: non-ASCII letters and known
+    // non-English function words abstain, while punctuation and emoji are fine.
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: ASCII boundary is intentional for the English-qualified checkpoint
+    if (Array.from(goal).some((character) => /[^\x00-\x7F]/u.test(character) && /\p{L}/u.test(character))) return false;
+    const words = goal.toLowerCase().match(/[a-z]+/g) ?? [];
+    if (
+      words.some((word) =>
+        new Set([
+          'agora',
+          'antworte',
+          'archivo',
+          'bonjour',
+          'concluida',
+          'concluido',
+          'danach',
+          'datei',
+          'die',
+          'faca',
+          'fichier',
+          'maintenant',
+          'por',
+          'tarea',
+          'tarefa',
+          'termine',
+          'und',
+        ]).has(word),
+      )
+    )
+      return false;
+    const englishSignals = new Set([
+      'a',
+      'an',
+      'and',
+      'are',
+      'check',
+      'complete',
+      'completed',
+      'file',
+      'finish',
+      'include',
+      'invoke',
+      'is',
+      'now',
+      'or',
+      'read',
+      'requested',
+      'run',
+      'select',
+      'task',
+      'the',
+      'to',
+      'tool',
+      'use',
+      'was',
+      'were',
+      'write',
+    ]);
+    return words.some((word) => englishSignals.has(word));
   }
 
   private resolveBackendThreshold(

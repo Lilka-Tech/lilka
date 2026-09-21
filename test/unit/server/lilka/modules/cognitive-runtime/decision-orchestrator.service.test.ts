@@ -385,6 +385,81 @@ describe('DecisionOrchestratorService', () => {
     expect(adapter.callCount).toBe(0);
   });
 
+  test.each([
+    'Bitte teste die Datei und antworte danach.',
+    'Faça a tarefa agora.',
+    'Termine la tarea ahora.',
+    'Bonjour, termine le fichier maintenant.',
+  ])('English-only qualification fails closed for %s', async (goal) => {
+    const adapter = new CountingDecisionModelAdapter(new FakeDecisionModelAdapter());
+    const registry = {
+      resolve: async () => ({
+        entity: {
+          id: 'dm-1',
+          name: 'qualified Laya',
+          backendKind: DecisionBackendKind.LAYA,
+          externalModelId: 'laya-typed-decisions',
+          supportsSpeculativeFanOut: true,
+          config: { authorityQualifiedDomains: ['tool_routing'], authorityQualificationLanguage: 'en' },
+        },
+        adapter,
+      }),
+    } as unknown as DecisionModelRegistryService;
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      new DecisionTelemetryService(),
+      silentLogger,
+    );
+    const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
+    const state = new RuntimeStateBuilderService().build({
+      agent,
+      goal,
+      availableTools: [],
+      toolPermissionCount: 0,
+      constraints: { allowSystem2: false, allowCompletion: true },
+    });
+
+    expect((await orchestrator.runDomainCycle({ agent, domain: 'tool_routing', state }))?.unsupportedReason).toBe('language_unqualified');
+    expect(adapter.callCount).toBe(0);
+  });
+
+  test.each(['Use the file tool, please!', 'Check the task status 🌊'])('English-only qualification accepts English punctuation: %s', async (goal) => {
+    const adapter = new CountingDecisionModelAdapter(new FakeDecisionModelAdapter());
+    const registry = {
+      resolve: async () => ({
+        entity: {
+          id: 'dm-1',
+          name: 'qualified Laya',
+          backendKind: DecisionBackendKind.LAYA,
+          externalModelId: 'laya-typed-decisions',
+          supportsSpeculativeFanOut: true,
+          config: { authorityQualifiedDomains: ['tool_routing'], authorityQualificationLanguage: 'en' },
+        },
+        adapter,
+      }),
+    } as unknown as DecisionModelRegistryService;
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      new DecisionTelemetryService(),
+      silentLogger,
+    );
+    const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
+    const state = new RuntimeStateBuilderService().build({
+      agent,
+      goal,
+      availableTools: [],
+      toolPermissionCount: 0,
+      constraints: { allowSystem2: false, allowCompletion: true },
+    });
+
+    await orchestrator.runDomainCycle({ agent, domain: 'tool_routing', state });
+    expect(adapter.callCount).toBeGreaterThan(0);
+  });
+
   test('runDomainCycle makes zero calls when decisionMode is none', async () => {
     let resolveCalls = 0;
     const registry = {
