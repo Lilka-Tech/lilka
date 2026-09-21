@@ -6,9 +6,9 @@ The local Laya checkpoint is usable through a sidecar, but testing requires hand
 
 ## Goals
 
-- [ ] Provide a structured local playground for valid Laya System One requests.
-- [ ] Expose runtime health and ownership, with safe start and stop controls.
-- [ ] Keep the same loopback sidecar shared by the playground and Lilka agents.
+- [x] Provide a structured local playground for valid Laya System One requests.
+- [x] Expose runtime health and ownership, with safe start and stop controls.
+- [x] Keep the same loopback sidecar shared by the playground and Lilka agents.
 
 ## Out of Scope
 
@@ -71,17 +71,17 @@ The local Laya checkpoint is usable through a sidecar, but testing requires hand
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| LPLAY-01 | Runtime status | Execute | Implementing |
-| LPLAY-02 | Owned start | Execute | Implementing |
-| LPLAY-03 | Safe stop | Execute | Implementing |
-| LPLAY-04 | Structured inference | Execute | Implementing |
-| LPLAY-05 | Form validation | Execute | Implementing |
-| LPLAY-06 | Loopback boundary | Execute | Implementing |
+| LPLAY-01 | Runtime status | Execute | Verified |
+| LPLAY-02 | Owned start | Execute | Verified |
+| LPLAY-03 | Safe stop | Execute | Verified |
+| LPLAY-04 | Structured inference | Execute | Verified |
+| LPLAY-05 | Form validation | Execute | Verified |
+| LPLAY-06 | Loopback boundary | Execute | Verified |
 
 **Coverage:** 6 total, 6 mapped, 0 unmapped.
 
 ## Success Criteria
 
-- [ ] The owner can start from an example and inspect a real decision without editing JSON.
-- [ ] Runtime ownership is visible and an external process cannot be stopped through Lilka.
-- [ ] The same `127.0.0.1:1235` sidecar remains usable by Lilka agents.
+- [x] The owner can start from an example and inspect a real decision without editing JSON.
+- [x] Runtime ownership is visible and an external process cannot be stopped through Lilka.
+- [x] The same `127.0.0.1:1235` sidecar remains usable by Lilka agents.

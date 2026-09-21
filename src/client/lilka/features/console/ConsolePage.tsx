@@ -21,6 +21,7 @@ import { OAuthTab } from './views/AiView/OAuthTab';
 import { UsageTab } from './views/AiView/UsageTab';
 import { ComputerUseTab } from './views/SettingsView/tabs/ComputerUseTab';
 import { ExecutionRecoveryTab } from './views/SettingsView/tabs/ExecutionRecoveryTab';
+import { LayaPlaygroundTab } from './views/SettingsView/tabs/LayaPlaygroundTab';
 import { ModelsTab } from './views/SettingsView/tabs/ModelsTab';
 import { ProvidersTab } from './views/SettingsView/tabs/ProvidersTab';
 import { TranscriptionTab } from './views/SettingsView/tabs/TranscriptionTab';
@@ -198,6 +199,17 @@ function ConsoleSection({ section, owner }: { section: ConsoleSectionId; owner: 
           owner={owner}
         >
           <ProvidersTab />
+        </TechnicalContent>
+      );
+    case 'laya':
+      return (
+        <TechnicalContent
+          title="Laya playground"
+          description="Start or inspect the shared local runtime and validate typed System 1 decisions."
+          icon="Activity"
+          owner={owner}
+        >
+          <LayaPlaygroundTab />
         </TechnicalContent>
       );
     case 'oauth':

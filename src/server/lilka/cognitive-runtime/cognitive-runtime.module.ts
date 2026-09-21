@@ -12,12 +12,14 @@ import { CognitiveRuntimeTurnCoordinator } from './application/services/cognitiv
 import { DecisionModelRegistryService } from './application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from './application/services/decision-telemetry.service';
 import { FreeModelPoolService } from './application/services/free-model-pool.service';
+import { LayaRuntimeService } from './application/services/laya-runtime.service';
 import { DecisionModelEntity } from './domain/entities/decision-model.entity';
 import { DecisionCandidateBuilderService } from './domain/services/decision-candidate-builder.service';
 import { DecisionMaterializationService } from './domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from './domain/services/decision-orchestrator.service';
 import { DecisionValidationService } from './domain/services/decision-validation.service';
 import { RuntimeStateBuilderService } from './domain/services/runtime-state-builder.service';
+import { LayaRuntimeRouter } from './inbound/routers/laya-runtime.router';
 import { FakeDecisionModelAdapter } from './outbound/adapters/fake-decision-model.adapter';
 import { JevDecisionModelAdapter } from './outbound/adapters/jev-decision-model.adapter';
 import { CognitiveRuntimeMigrationSeed } from './outbound/seed/cognitive-runtime-migration.seed';
@@ -46,6 +48,8 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     CognitiveEngineCatalogService,
     CognitiveModelRouterService,
     FreeModelPoolService,
+    LayaRuntimeService,
+    LayaRuntimeRouter,
   ],
   exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService, CognitiveModelRouterService, DecisionTelemetryService, FreeModelPoolService],
 })

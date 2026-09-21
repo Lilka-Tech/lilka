@@ -51,6 +51,18 @@ Start the sidecar from the Lilka repository:
   --port 1235
 ```
 
+For normal local testing, open **Console > Integrations > Laya**. The playground
+builds the typed-decision payload from state, question, instructions, and
+candidate fields, and includes ready-to-run routing and safety examples.
+
+Runtime ownership is explicit: `external` means Lilka and its agents may share a
+process started elsewhere but cannot stop it; `lilka` means the UI started the
+child and may stop it; and `stopped` enables start when port `1235` is free. An
+occupied non-Laya port is reported as unhealthy and is never replaced.
+
+Playground runs are not persisted. They use the same loopback endpoint as agent
+decisions without registering Laya as an LM Studio chat model.
+
 Verify the process before opening Lilka:
 
 ```bash
