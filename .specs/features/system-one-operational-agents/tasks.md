@@ -209,16 +209,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: `CapabilityCatalogService`, `DecisionCandidateBuilderService` and stable runtime state versions.
 **Requirement**: S1OA-07, S1OA-21
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Tools, MCP, filesystem, memory, knowledge, Agent and workflow refs use one proposal type.
-- [ ] Stable ordering, schema hashes, catalog paging/prefilter and reductions are recorded.
-- [ ] Untrusted prompt/tool text cannot add proposals.
-- [ ] Unit tests cover add/remove/incompatible catalog changes.
-- [ ] Focused tests and Quick gate pass.
+- [x] Tools, MCP, filesystem, memory, knowledge, Agent and workflow refs use one proposal type.
+- [x] Stable ordering, schema hashes, catalog paging/prefilter and reductions are recorded.
+- [x] Untrusted prompt/tool text cannot add proposals.
+- [x] Unit tests cover add/remove/incompatible catalog changes.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit
 **Gate**: quick

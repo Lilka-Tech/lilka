@@ -163,7 +163,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-04 | P1: typed provider contract | Execute | Complete (T1) |
 | S1OA-05 | P1: typed provider contract | Execute | Complete (T2) |
 | S1OA-06 | P1: typed provider contract | Execute | Complete (T3) |
-| S1OA-07 | P1: dynamic closed execution | Tasks | Pending |
+| S1OA-07 | P1: dynamic closed execution | Execute | In Progress (T6 proposal catalog; T11-T15 execution pending) |
 | S1OA-08 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-09 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-10 | P1: dynamic closed execution | Tasks | Pending |
@@ -177,7 +177,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-18 | P1: composition and inspection | Execute | In Progress (T5 runtime contract; T16-T18 UI pending) |
 | S1OA-19 | P1: composition and inspection | Tasks | Pending |
 | S1OA-20 | P1: composition and inspection | Execute | In Progress (T5 base diagnostics; T8, T16 pending) |
-| S1OA-21 | P1: composition and inspection | Tasks | Pending |
+| S1OA-21 | P1: composition and inspection | Execute | In Progress (T6 dynamic catalog; T16-T18 inspection pending) |
 | S1OA-22 | P1: native chat outcomes | Tasks | Pending |
 | S1OA-23 | P1: native chat outcomes | Tasks | Pending |
 | S1OA-24 | P1: native chat outcomes | Tasks | Pending |
