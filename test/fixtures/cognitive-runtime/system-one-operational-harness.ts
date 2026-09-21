@@ -6,6 +6,7 @@ import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server
 import type { CapabilityProposal } from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
 
 export type OperationalScenarioId = 'jira-tickets' | 'folder-lookup' | 'git-status' | 'project-knowledge';
+export type OperationalFault = 'low-confidence' | 'stale' | 'missing-input' | 'partial-failure';
 
 export type OperationalHarnessResult = ClosedExecutionResult & {
   scenario: OperationalScenarioId;
@@ -90,7 +91,7 @@ export async function createSystemOneOperationalHarness() {
     capabilitySetHash,
     generativeRequests,
     configuration: Object.freeze({ agentId: AGENT_ID, effectivePolicyHash: EFFECTIVE_POLICY_HASH, capabilitySetHash }),
-    async run(scenario: OperationalScenarioId): Promise<OperationalHarnessResult> {
+    async run(scenario: OperationalScenarioId, fault?: OperationalFault): Promise<OperationalHarnessResult> {
       const prompt = prompts[scenario];
       const gitBefore = await gitStatus(root);
       const result = await executor.execute({
@@ -100,6 +101,12 @@ export async function createSystemOneOperationalHarness() {
         limits: { maxSteps: 3, maxEffects: 1, maxNoProgress: 0, timeoutMs: 5_000 },
         buildStep: async () => ({ proposals: capabilities.map(({ proposal }) => proposal), capabilitySetHash }),
         decide: async ({ observations }) => {
+          if (!observations.length && fault === 'low-confidence') {
+            return { action: 'abstain', trace: { questionKind: 'choice', confidence: 0.2, fallback: 'abstain' } };
+          }
+          if (observations.some(({ ok }) => !ok)) {
+            return { action: 'abstain', trace: { questionKind: 'noul', probability: 0.01, confidence: 0.99, fallback: 'partial_failure' } };
+          }
           if (observations.length) return { action: 'done', trace: { questionKind: 'noul', probability: 0.99, confidence: 0.99 } };
           const selected = selectCapability(prompt, capabilities);
           return { action: 'execute', proposalId: selected.proposal.id, trace: { questionKind: 'choice', confidence: 0.99 } };
@@ -111,11 +118,14 @@ export async function createSystemOneOperationalHarness() {
               : proposal.operation === 'query_project_knowledge'
                 ? { query: { value: 'run test Laya project', source: 'message_slot' as const } }
                 : {},
+          ...(fault === 'missing-input' ? { missingInput: { requestId: `input:${scenario}`, schema: { type: 'object', required: ['value'] } } } : {}),
         }),
-        guardEffect: async ({ proposal }) => ({ allowed: true, fingerprint: digest({ scenario, proposal: proposal.id }) }),
+        guardEffect: async ({ proposal }) =>
+          fault === 'stale' ? { allowed: false as const, code: 'stale_authority' } : { allowed: true as const, fingerprint: digest({ scenario, proposal: proposal.id }) },
         executeEffect: async ({ proposal, arguments: arguments_ }) => {
           const selected = capabilities.find((item) => item.proposal.id === proposal.id);
           if (!selected) return { ok: false, error: 'capability_missing' };
+          if (fault === 'partial-failure') return { ok: false, error: 'read_transport_failed', evidence: [`capability:${proposal.capability.id}`] };
           return { ok: true, value: await selected.execute(arguments_), evidence: [`capability:${proposal.capability.id}`] };
         },
       });

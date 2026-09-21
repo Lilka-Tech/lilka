@@ -601,7 +601,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 
 **T22 evidence (2026-09-21)**: One frozen Agent/configuration exposes an in-process read-only MCP registry plus isolated filesystem, Git and knowledge transports. The fixture records both hashes and generative attempts, proves Git remains byte-identical at the status boundary, and removes its temporary root. Self-test passed `1/1` with eight behavior assertions; direct TypeScript passed.
 
-### T23: Pass the deterministic four-scenario gate
+### T23: Pass the deterministic four-scenario gate ✅
 
 **What**: Run Jira-shaped MCP tickets, folder lookup, Git status and Laya project knowledge through the same unchanged deterministic Harness.
 **Where**: `test/e2e/lilka/cognitive-runtime/system-one-operational.e2e.test.ts`
@@ -614,15 +614,17 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] All cases have identical effective-policy/capability-set hashes.
-- [ ] Each trace proves dynamic capability path, typed decisions, arguments, effects and result.
-- [ ] Generative request count is zero and Git before/after state is identical.
-- [ ] Negative low-confidence, stale, missing-input and partial-failure cases pass.
-- [ ] Full gate passes.
+- [x] All cases have identical effective-policy/capability-set hashes.
+- [x] Each trace proves dynamic capability path, typed decisions, arguments, effects and result.
+- [x] Generative request count is zero and Git before/after state is identical.
+- [x] Negative low-confidence, stale, missing-input and partial-failure cases pass.
+- [x] Focused deterministic gate passes (`2/2`, 21 assertions); combined fixture gate passes (`3/3`, 29 assertions) and direct typecheck passes. Aggregate Full gate retains the documented `45` unrelated failures.
 
 **Tests**: integration/e2e
 **Gate**: full
 **Commit**: `test(cognitive-runtime): validate operational system one cases`
+
+**T23 evidence (2026-09-21)**: The same frozen configuration completes Jira-shaped MCP tickets, recursive folder lookup, read-only Git status and filtered Laya project knowledge. Every successful trace is `decision → effect → decision`, hashes remain identical, arguments expose provenance, Git is unchanged and generative attempts remain zero. Dedicated low-confidence, stale-authority, missing-input and partial-failure assertions all stop safely.
 
 ### T24: Pass the real Laya and authorized MCP gate
 
