@@ -1,21 +1,41 @@
-import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
-import { EntitlementPolicy } from '@/server/api/billing/domain/services/entitlement.policy';
-import { CurrentTenantContract } from '@/server/api/tenancy/domain/contracts/current-tenant.contract';
-import type { MarketplaceContextData } from '../../../users/inbound/middlewares/marketplace-trpc.context';
-import { ProjectMembershipService } from '../../domain/services/project-membership.service';
-import { ProjectSecretService } from '../../domain/services/project-secret.service';
+import { Ctx, Input, Mutation, Query, Router } from "nestjs-trpc";
+import { EntitlementPolicy } from "@/server/api/billing/domain/services/entitlement.policy";
+import { CurrentTenantContract } from "@/server/api/tenancy/domain/contracts/current-tenant.contract";
+import type { MarketplaceContextData } from "../../../users/inbound/middlewares/marketplace-trpc.context";
+import { ProjectMembershipService } from "../../domain/services/project-membership.service";
+import { ProjectSecretService } from "../../domain/services/project-secret.service";
+import { SecretShareService } from "../../domain/services/secret-share.service";
 import {
-  CreatedProjectSecretOutputSchema,
-  type CreateProjectSecretInput,
-  CreateProjectSecretInputSchema,
-  type ListProjectSecretsInput,
-  ListProjectSecretsInputSchema,
-  type ProjectSecretIdInput,
-  ProjectSecretIdInputSchema,
-  ProjectSecretMetadataOutputSchema,
-  ProjectSecretMutationSuccessSchema,
-  RevealProjectSecretOutputSchema,
-} from '../dtos/project-secret.dto';
+	CreatedProjectSecretOutputSchema,
+	type CreateProjectSecretInput,
+	CreateProjectSecretInputSchema,
+	type CreateUserProjectSecretInput,
+	CreateUserProjectSecretInputSchema,
+	type CreateUserSecretInput,
+	CreateUserSecretInputSchema,
+	type ListProjectSecretsInput,
+	ListProjectSecretsInputSchema,
+	type ListSecretSharesInput,
+	ListSecretSharesInputSchema,
+	type ListUserProjectSecretsInput,
+	ListUserProjectSecretsInputSchema,
+	type ProjectSecretIdInput,
+	ProjectSecretIdInputSchema,
+	ProjectSecretMetadataOutputSchema,
+	ProjectSecretMutationSuccessSchema,
+	RevealProjectSecretOutputSchema,
+	type RevealSharedSecretInput,
+	RevealSharedSecretInputSchema,
+	SecretShareOutputSchema,
+	SharedSecretOutputSchema,
+	type ShareSecretInput,
+	ShareSecretInputSchema,
+	type UserProjectSecretIdInput,
+	UserProjectSecretIdInputSchema,
+	type UserSecretIdInput,
+	UserSecretIdInputSchema,
+	UserSecretMetadataOutputSchema,
+} from "../dtos/project-secret.dto";
 
 /**
  * Project-scoped secret API. WRITE procedures (create, revoke) gate on the `project_secrets`
@@ -27,32 +47,118 @@ import {
  */
 @Router()
 export class ProjectSecretRouter {
-  constructor(
-    private readonly service: ProjectSecretService,
-    private readonly entitlements: EntitlementPolicy,
-    private readonly membership: ProjectMembershipService,
-    private readonly currentTenant: CurrentTenantContract,
-  ) {}
+	constructor(
+		private readonly service: ProjectSecretService,
+		private readonly entitlements: EntitlementPolicy,
+		private readonly membership: ProjectMembershipService,
+		private readonly currentTenant: CurrentTenantContract,
+		private readonly shares: SecretShareService,
+	) {}
 
-  @Mutation({ input: CreateProjectSecretInputSchema, output: CreatedProjectSecretOutputSchema })
-  async createProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: CreateProjectSecretInput) {
-    const { userId, tenantId } = await this.currentTenant.require(ctx);
-    // Write: paid capability + Manager role (SEC-10, SEC-05).
-    await this.entitlements.require(tenantId, 'project_secrets');
-    await this.membership.require(userId, input.projectId, 'secrets:write');
-    const created = await this.service.create(input.projectId, userId, input.name, input.value);
-    return { id: created.id };
-  }
+	@Mutation({
+		input: CreateProjectSecretInputSchema,
+		output: CreatedProjectSecretOutputSchema,
+	})
+	async createProjectSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: CreateProjectSecretInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		// Write: paid capability + Manager role (SEC-10, SEC-05).
+		await this.entitlements.require(tenantId, "project_secrets");
+		await this.membership.require(userId, input.projectId, "secrets:write");
+		const created = await this.service.create(
+			input.projectId,
+			userId,
+			input.name,
+			input.value,
+		);
+		return { id: created.id };
+	}
 
-  @Query({ input: ListProjectSecretsInputSchema, output: ProjectSecretMetadataOutputSchema.array() })
-  async listProjectSecrets(@Ctx() ctx: MarketplaceContextData, @Input() input: ListProjectSecretsInput) {
+	@Query({
+		input: ListProjectSecretsInputSchema,
+		output: ProjectSecretMetadataOutputSchema.array(),
+	})
+	async listProjectSecrets(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ListProjectSecretsInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		// Read: role permission only — never the paid capability, so downgrade preserves read (SEC-11, AD-011).
+		await this.membership.require(userId, input.projectId, "secrets:read");
+		const secrets = await this.service.list(input.projectId);
+		return secrets.map((secret) => ({
+			id: secret.id,
+			projectId: secret.projectId,
+			name: secret.name,
+			version: secret.version,
+			status: secret.status,
+			createdAt: secret.createdAt.toISOString(),
+			updatedAt: secret.updatedAt.toISOString(),
+		}));
+	}
+
+	@Mutation({
+		input: ProjectSecretIdInputSchema,
+		output: RevealProjectSecretOutputSchema,
+	})
+	async revealProjectSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ProjectSecretIdInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		// Read: role permission only — never the paid capability, so downgrade preserves read (SEC-11, AD-011).
+		await this.membership.require(userId, input.projectId, "secrets:read");
+		return this.service.reveal(input.projectId, userId, input.secretId);
+	}
+
+	@Mutation({
+		input: ProjectSecretIdInputSchema,
+		output: ProjectSecretMutationSuccessSchema,
+	})
+	async revokeProjectSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ProjectSecretIdInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		// Write: paid capability + Manager role (SEC-10, SEC-05, SEC-11 blocks write on downgrade).
+		await this.entitlements.require(tenantId, "project_secrets");
+		await this.membership.require(userId, input.projectId, "secrets:write");
+		await this.service.revoke(input.projectId, userId, input.secretId);
+		return { success: true };
+	}
+
+	// --- User-scoped (personal) secrets: usable by any agent/script the user runs. ---
+	// Authorization is tenant membership (CurrentTenantContract), since a personal secret is not
+	// bound to a project role. WRITE gates on the `project_secrets` entitlement (Pro); READ authorizes
+	// on membership alone so a downgraded user keeps read-only access (mirrors project-scope AD-011).
+
+	@Mutation({
+		input: CreateUserSecretInputSchema,
+		output: CreatedProjectSecretOutputSchema,
+	})
+	async createUserSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: CreateUserSecretInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		await this.entitlements.require(tenantId, "project_secrets");
+		const created = await this.service.createScoped(
+			{ scope: "user", ownerId: userId },
+			userId,
+			input.name,
+			input.value,
+		);
+		return { id: created.id };
+	}
+
+	@Query({ output: UserSecretMetadataOutputSchema.array() })
+  async listUserSecrets(@Ctx() ctx: MarketplaceContextData) {
     const { userId } = await this.currentTenant.require(ctx);
-    // Read: role permission only — never the paid capability, so downgrade preserves read (SEC-11, AD-011).
-    await this.membership.require(userId, input.projectId, 'secrets:read');
-    const secrets = await this.service.list(input.projectId);
+    const secrets = await this.service.listScoped({ scope: 'user', ownerId: userId });
     return secrets.map((secret) => ({
       id: secret.id,
-      projectId: secret.projectId,
       name: secret.name,
       version: secret.version,
       status: secret.status,
@@ -61,21 +167,202 @@ export class ProjectSecretRouter {
     }));
   }
 
-  @Mutation({ input: ProjectSecretIdInputSchema, output: RevealProjectSecretOutputSchema })
-  async revealProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: ProjectSecretIdInput) {
+	@Mutation({
+		input: UserSecretIdInputSchema,
+		output: RevealProjectSecretOutputSchema,
+	})
+	async revealUserSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: UserSecretIdInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		return this.service.revealScoped(
+			{ scope: "user", ownerId: userId },
+			userId,
+			input.secretId,
+		);
+	}
+
+	@Mutation({
+		input: UserSecretIdInputSchema,
+		output: ProjectSecretMutationSuccessSchema,
+	})
+	async revokeUserSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: UserSecretIdInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		await this.entitlements.require(tenantId, "project_secrets");
+		await this.service.revokeScoped(
+			{ scope: "user", ownerId: userId },
+			userId,
+			input.secretId,
+		);
+		return { success: true };
+	}
+
+	// --- User-in-project (personal, scoped to one project) secrets, AD-022 ---
+	// Authorization is project membership (any member manages their own secrets, no Manager role).
+	// The owner is always the caller's userId. WRITE gates on `project_secrets` (Pro); READ authorizes
+	// on membership alone so a downgraded user keeps read-only access. A non-member is denied before
+	// any plaintext is produced (SEC-23, SEC-25, SEC-26). Precedence at runtime is project → user_project
+	// → user (AD-022).
+
+	@Mutation({
+		input: CreateUserProjectSecretInputSchema,
+		output: CreatedProjectSecretOutputSchema,
+	})
+	async createUserProjectSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: CreateUserProjectSecretInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		await this.entitlements.require(tenantId, "project_secrets");
+		await this.membership.require(userId, input.projectId, "secrets:read");
+		const created = await this.service.createScoped(
+			{ scope: "user_project", ownerId: userId, projectId: input.projectId },
+			userId,
+			input.name,
+			input.value,
+		);
+		return { id: created.id };
+	}
+
+	@Query({
+		input: ListUserProjectSecretsInputSchema,
+		output: UserSecretMetadataOutputSchema.array(),
+	})
+	async listUserProjectSecrets(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ListUserProjectSecretsInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		await this.membership.require(userId, input.projectId, "secrets:read");
+		const secrets = await this.service.listScoped({
+			scope: "user_project",
+			ownerId: userId,
+			projectId: input.projectId,
+		});
+		return secrets.map((secret) => ({
+			id: secret.id,
+			name: secret.name,
+			version: secret.version,
+			status: secret.status,
+			createdAt: secret.createdAt.toISOString(),
+			updatedAt: secret.updatedAt.toISOString(),
+		}));
+	}
+
+	@Mutation({
+		input: UserProjectSecretIdInputSchema,
+		output: RevealProjectSecretOutputSchema,
+	})
+	async revealUserProjectSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: UserProjectSecretIdInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		await this.membership.require(userId, input.projectId, "secrets:read");
+		return this.service.revealScoped(
+			{ scope: "user_project", ownerId: userId, projectId: input.projectId },
+			userId,
+			input.secretId,
+		);
+	}
+
+	@Mutation({
+		input: UserProjectSecretIdInputSchema,
+		output: ProjectSecretMutationSuccessSchema,
+	})
+	async revokeUserProjectSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: UserProjectSecretIdInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		await this.entitlements.require(tenantId, "project_secrets");
+		await this.membership.require(userId, input.projectId, "secrets:read");
+		await this.service.revokeScoped(
+			{ scope: "user_project", ownerId: userId, projectId: input.projectId },
+			userId,
+			input.secretId,
+		);
+		return { success: true };
+	}
+
+	// --- Secret sharing (in-tenant, Pro `cloud_sharing`) ---
+	// Sharing/unsharing are WRITES gated on the `cloud_sharing` capability. Listing the caller's own
+	// received shares is a READ and only requires tenant membership. Revealing a shared secret goes
+	// through the audited shared-reveal path and is denied unless an active grant exists.
+
+	@Mutation({ input: ShareSecretInputSchema, output: SecretShareOutputSchema })
+	async shareSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ShareSecretInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		await this.entitlements.require(tenantId, "cloud_sharing");
+		const share = await this.shares.share(
+			tenantId,
+			userId,
+			input.secretId,
+			input.granteeUserId,
+		);
+		return {
+			id: share.id,
+			secretId: share.secretId,
+			granteeUserId: share.granteeUserId,
+			createdAt: share.createdAt.toISOString(),
+		};
+	}
+
+	@Mutation({
+		input: ShareSecretInputSchema,
+		output: ProjectSecretMutationSuccessSchema,
+	})
+	async unshareSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ShareSecretInput,
+	) {
+		const { userId, tenantId } = await this.currentTenant.require(ctx);
+		await this.entitlements.require(tenantId, "cloud_sharing");
+		await this.shares.unshare(userId, input.secretId, input.granteeUserId);
+		return { success: true };
+	}
+
+	@Query({
+		input: ListSecretSharesInputSchema,
+		output: SecretShareOutputSchema.array(),
+	})
+	async listSecretShares(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: ListSecretSharesInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		const rows = await this.shares.listSharesFor(userId, input.secretId);
+		return rows.map((row) => ({
+			id: row.id,
+			secretId: row.secretId,
+			granteeUserId: row.granteeUserId,
+			createdAt: row.createdAt.toISOString(),
+		}));
+	}
+
+	@Query({ output: SharedSecretOutputSchema.array() })
+  async listSecretsSharedWithMe(@Ctx() ctx: MarketplaceContextData) {
     const { userId } = await this.currentTenant.require(ctx);
-    // Read: role permission only — never the paid capability, so downgrade preserves read (SEC-11, AD-011).
-    await this.membership.require(userId, input.projectId, 'secrets:read');
-    return this.service.reveal(input.projectId, userId, input.secretId);
+    const rows = await this.shares.listSharedWith(userId);
+    return rows.map((row) => ({ secretId: row.secretId, grantorUserId: row.grantorUserId, createdAt: row.createdAt.toISOString() }));
   }
 
-  @Mutation({ input: ProjectSecretIdInputSchema, output: ProjectSecretMutationSuccessSchema })
-  async revokeProjectSecret(@Ctx() ctx: MarketplaceContextData, @Input() input: ProjectSecretIdInput) {
-    const { userId, tenantId } = await this.currentTenant.require(ctx);
-    // Write: paid capability + Manager role (SEC-10, SEC-05, SEC-11 blocks write on downgrade).
-    await this.entitlements.require(tenantId, 'project_secrets');
-    await this.membership.require(userId, input.projectId, 'secrets:write');
-    await this.service.revoke(input.projectId, userId, input.secretId);
-    return { success: true };
-  }
+	@Mutation({
+		input: RevealSharedSecretInputSchema,
+		output: RevealProjectSecretOutputSchema,
+	})
+	async revealSharedSecret(
+		@Ctx() ctx: MarketplaceContextData,
+		@Input() input: RevealSharedSecretInput,
+	) {
+		const { userId } = await this.currentTenant.require(ctx);
+		return this.shares.revealShared(userId, input.secretId);
+	}
 }

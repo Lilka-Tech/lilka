@@ -31,6 +31,7 @@ function router(parts: Record<string, unknown>) {
     currentTenant: gatedTenant(),
     entitlements: grantedEntitlement(),
     membership: managerMembership(),
+    shares: {},
     ...parts,
   } as any;
 }
@@ -165,5 +166,157 @@ describe('ProjectSecretRouter gating and authorization', () => {
       'project_secrets capability requires an active paid plan',
     );
     expect(service.revoke).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProjectSecretRouter user-scoped procedures', () => {
+  it('creates a user secret for a Pro member keyed on the user id', async () => {
+    const service = { createScoped: mock(async () => ({ id: 'us-1' })) };
+    const self = router({ service });
+
+    const result = await ProjectSecretRouter.prototype.createUserSecret.call(self, CTX, { name: 'OPENAI_KEY', value: 'sk-x' });
+
+    expect(self.entitlements.require).toHaveBeenCalledWith('tenant-1', 'project_secrets');
+    expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user', ownerId: 'user-1' }, 'user-1', 'OPENAI_KEY', 'sk-x');
+    expect(result).toEqual({ id: 'us-1' });
+  });
+
+  it('blocks user-secret creation for a non-Pro member before any write (SEC-10 analog)', async () => {
+    const service = { createScoped: mock(async () => ({ id: 'us-1' })) };
+    const entitlements = deniedEntitlement();
+    const self = router({ entitlements, service });
+
+    await expect(ProjectSecretRouter.prototype.createUserSecret.call(self, CTX, { name: 'OPENAI_KEY', value: 'sk-x' })).rejects.toThrow(
+      'project_secrets capability requires an active paid plan',
+    );
+    expect(service.createScoped).not.toHaveBeenCalled();
+  });
+
+  it('lists user secrets scoped to the caller, entitlement not required for read', async () => {
+    const service = {
+      listScoped: mock(async () => [
+        { id: 'us-1', scope: 'user', ownerId: 'user-1', projectId: '', name: 'OPENAI_KEY', version: 1, status: 'active', createdAt: new Date(0), updatedAt: new Date(0) },
+      ]),
+    };
+    const entitlements = deniedEntitlement();
+    const self = router({ entitlements, service });
+
+    const result = await ProjectSecretRouter.prototype.listUserSecrets.call(self, CTX);
+
+    expect(entitlements.require).not.toHaveBeenCalled();
+    expect(service.listScoped).toHaveBeenCalledWith({ scope: 'user', ownerId: 'user-1' });
+    expect(result).toEqual([{ id: 'us-1', name: 'OPENAI_KEY', version: 1, status: 'active', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }]);
+  });
+
+  it('reveals a user secret for the caller without requiring the paid capability (read preserved)', async () => {
+    const service = { revealScoped: mock(async () => ({ value: 'sk-secret' })) };
+    const entitlements = deniedEntitlement();
+    const self = router({ entitlements, service });
+
+    const result = await ProjectSecretRouter.prototype.revealUserSecret.call(self, CTX, { secretId: 'us-1' });
+
+    expect(entitlements.require).not.toHaveBeenCalled();
+    expect(service.revealScoped).toHaveBeenCalledWith({ scope: 'user', ownerId: 'user-1' }, 'user-1', 'us-1');
+    expect(result).toEqual({ value: 'sk-secret' });
+  });
+});
+
+describe('ProjectSecretRouter user_project procedures', () => {
+  it('creates a user_project secret for a member scoped to the project (SEC-22, SEC-25)', async () => {
+    const service = { createScoped: mock(async () => ({ id: 'up-1' })) };
+    const self = router({ service });
+
+    const result = await ProjectSecretRouter.prototype.createUserProjectSecret.call(self, CTX, { projectId: 'p1', name: 'DB_URL', value: 'v' });
+
+    expect(self.entitlements.require).toHaveBeenCalledWith('tenant-1', 'project_secrets');
+    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(service.createScoped).toHaveBeenCalledWith({ scope: 'user_project', ownerId: 'user-1', projectId: 'p1' }, 'user-1', 'DB_URL', 'v');
+    expect(result).toEqual({ id: 'up-1' });
+  });
+
+  it('denies a non-member creating a user_project secret (SEC-25)', async () => {
+    const service = { createScoped: mock(async () => ({ id: 'up-1' })) };
+    const membership = deniedMembership();
+    const self = router({ membership, service });
+
+    await expect(ProjectSecretRouter.prototype.createUserProjectSecret.call(self, CTX, { projectId: 'p1', name: 'DB_URL', value: 'v' })).rejects.toThrow(
+      'Project permission denied',
+    );
+    expect(service.createScoped).not.toHaveBeenCalled();
+  });
+
+  it('blocks a non-Pro member from creating but never touches the service (SEC-26)', async () => {
+    const service = { createScoped: mock(async () => ({ id: 'up-1' })) };
+    const entitlements = deniedEntitlement();
+    const self = router({ entitlements, service });
+
+    await expect(ProjectSecretRouter.prototype.createUserProjectSecret.call(self, CTX, { projectId: 'p1', name: 'DB_URL', value: 'v' })).rejects.toThrow(
+      'project_secrets capability requires an active paid plan',
+    );
+    expect(service.createScoped).not.toHaveBeenCalled();
+  });
+
+  it('reveals a user_project secret for a member without requiring the paid capability (read preserved, SEC-26)', async () => {
+    const service = { revealScoped: mock(async () => ({ value: 'db-secret' })) };
+    const entitlements = deniedEntitlement();
+    const self = router({ entitlements, service });
+
+    const result = await ProjectSecretRouter.prototype.revealUserProjectSecret.call(self, CTX, { projectId: 'p1', secretId: 'up-1' });
+
+    expect(entitlements.require).not.toHaveBeenCalled();
+    expect(self.membership.require).toHaveBeenCalledWith('user-1', 'p1', 'secrets:read');
+    expect(service.revealScoped).toHaveBeenCalledWith({ scope: 'user_project', ownerId: 'user-1', projectId: 'p1' }, 'user-1', 'up-1');
+    expect(result).toEqual({ value: 'db-secret' });
+  });
+});
+
+describe('ProjectSecretRouter sharing procedures', () => {
+  const cloudSharingDenied = () =>
+    ({
+      require: mock(async () => {
+        throw new ForbiddenException('The cloud_sharing capability requires an active paid plan');
+      }),
+    }) as any;
+
+  it('shares a secret with a tenant member when cloud_sharing is granted', async () => {
+    const shares = { share: mock(async () => ({ id: 'sh-1', secretId: 'us-1', granteeUserId: 'mate-2', createdAt: new Date(0) })) };
+    const self = router({ shares });
+
+    const result = await ProjectSecretRouter.prototype.shareSecret.call(self, CTX, { secretId: 'us-1', granteeUserId: 'mate-2' });
+
+    expect(self.entitlements.require).toHaveBeenCalledWith('tenant-1', 'cloud_sharing');
+    expect(shares.share).toHaveBeenCalledWith('tenant-1', 'user-1', 'us-1', 'mate-2');
+    expect(result).toEqual({ id: 'sh-1', secretId: 'us-1', granteeUserId: 'mate-2', createdAt: new Date(0).toISOString() });
+  });
+
+  it('blocks sharing for a tenant without cloud_sharing before touching the share service', async () => {
+    const shares = { share: mock(async () => ({ id: 'sh-1', secretId: 'us-1', granteeUserId: 'mate-2', createdAt: new Date(0) })) };
+    const entitlements = cloudSharingDenied();
+    const self = router({ entitlements, shares });
+
+    await expect(ProjectSecretRouter.prototype.shareSecret.call(self, CTX, { secretId: 'us-1', granteeUserId: 'mate-2' })).rejects.toThrow(
+      'cloud_sharing capability requires an active paid plan',
+    );
+    expect(shares.share).not.toHaveBeenCalled();
+  });
+
+  it('reveals a shared secret for the grantee via the audited shared-reveal path', async () => {
+    const shares = { revealShared: mock(async () => ({ value: 'shared-value' })) };
+    const self = router({ shares });
+
+    const result = await ProjectSecretRouter.prototype.revealSharedSecret.call(self, CTX, { secretId: 'us-1' });
+
+    expect(shares.revealShared).toHaveBeenCalledWith('user-1', 'us-1');
+    expect(result).toEqual({ value: 'shared-value' });
+  });
+
+  it('lists secrets shared with the caller (grantee view)', async () => {
+    const shares = { listSharedWith: mock(async () => [{ secretId: 'us-1', grantorUserId: 'owner-9', createdAt: new Date(0) }]) };
+    const self = router({ shares });
+
+    const result = await ProjectSecretRouter.prototype.listSecretsSharedWithMe.call(self, CTX);
+
+    expect(shares.listSharedWith).toHaveBeenCalledWith('user-1');
+    expect(result).toEqual([{ secretId: 'us-1', grantorUserId: 'owner-9', createdAt: new Date(0).toISOString() }]);
   });
 });
