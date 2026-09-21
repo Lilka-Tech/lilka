@@ -809,9 +809,10 @@ export class DecisionOrchestratorService {
     preferFanOut: boolean,
     preserveUnknownConfidence = false,
   ): Promise<DecisionResult> {
-    if (preferFanOut && resolved.entity.supportsSpeculativeFanOut !== false && resolved.adapter.supportsSpeculativeFanOut())
+    if (preferFanOut && resolved.entity.supportsSpeculativeFanOut !== false && resolved.adapter.supportsSpeculativeFanOut()) {
       assertDecisionRequestSupported(resolved.adapter, request);
       return resolved.adapter.decide(request);
+    }
     const selections: DecisionResult['selections'] = [];
     let confidence = 1;
     let unknownConfidence = false;
