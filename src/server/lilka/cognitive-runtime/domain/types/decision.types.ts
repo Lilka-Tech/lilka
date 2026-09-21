@@ -174,6 +174,7 @@ export type WorkflowTransitionPlan = {
 
 export type DecisionResult = {
   domain: DecisionDomain;
+  answers?: DecisionAnswer[];
   selections: DecisionSelection[];
   routingAction?: RoutingAction;
   selectedToolName?: string;

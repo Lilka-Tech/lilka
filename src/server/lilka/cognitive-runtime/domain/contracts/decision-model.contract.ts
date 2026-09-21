@@ -14,7 +14,7 @@ export function decisionProviderCapabilities(adapter: DecisionModelContract): De
     adapter.capabilities?.() ?? {
       protocolVersion: 'legacy-choice-v1',
       questionKinds: ['choice'],
-      maxBatchSize: 1,
+      maxBatchSize: Number.MAX_SAFE_INTEGER,
       confidence: { supported: false },
       speculativeFanOut: adapter.supportsSpeculativeFanOut(),
     }

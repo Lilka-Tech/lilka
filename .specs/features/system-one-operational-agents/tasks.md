@@ -135,16 +135,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: Existing loopback/auth, timeout, abort and Laya provenance handling.
 **Requirement**: S1OA-01, S1OA-02, S1OA-03, S1OA-04, S1OA-06
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Wire requests preserve each kind rather than lowering to choice.
-- [ ] Normalization rejects wrong IDs/kinds, invalid distributions, legends and bounds.
-- [ ] Low-confidence and malformed cases cannot materialize effects.
-- [ ] Unit contract tests cover all kinds plus timeout/abort/auth regressions.
-- [ ] Focused tests and Quick gate pass.
+- [x] Wire requests preserve each kind rather than lowering to choice.
+- [x] Normalization rejects wrong IDs/kinds, invalid distributions, legends and bounds.
+- [x] Low-confidence and malformed cases cannot materialize effects.
+- [x] Unit contract tests cover all kinds plus timeout/abort/auth regressions.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit + real-provider opt-in
 **Gate**: quick

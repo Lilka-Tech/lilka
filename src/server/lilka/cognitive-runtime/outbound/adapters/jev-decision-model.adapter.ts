@@ -7,6 +7,7 @@ import {
   choiceOptions,
   DECISION_DOMAIN_TOOL_ROUTING,
   type DecisionCandidate,
+  type DecisionAnswer,
   type DecisionQuestion,
   type DecisionRequest,
   type DecisionResult,
@@ -22,15 +23,19 @@ const TOOL_CHOICE_QUESTION_ID = 'tool_choice';
 const CLOSED_ARG_QUESTION_PREFIX = 'arg:';
 const SEMANTIC_METADATA_KEYS = ['description', 'summary', 'scope', 'kind', 'score'] as const;
 
-type JevChoiceAnswer = {
+type JevAnswer = {
+  type?: 'choice' | 'score' | 'noul';
   choice?: string;
+  score?: number;
+  legend?: Record<string, string>;
+  noul?: number;
   probabilities?: Record<string, number>;
   confidence?: number;
 };
 
 type JevSystemOneResponse = {
   model?: string;
-  answers?: Record<string, JevChoiceAnswer>;
+  answers?: Record<string, JevAnswer>;
 };
 
 function transportError(backend: DecisionBackendKind, suffix: string): Error {
@@ -70,6 +75,31 @@ function renderCandidateCriterion(option: DecisionCandidate): string {
     return value === undefined || value === null || value === '' ? [] : [`${key}: ${String(value)}`];
   });
   return details.length > 0 ? `${option.label}. ${details.join('; ')}` : option.label;
+}
+
+function validProbability(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1;
+}
+
+function validateDistribution(distribution: unknown, expectedKeys: string[], allowPartial = false): asserts distribution is Record<string, number> {
+  if (allowPartial && distribution === undefined) return;
+  if (!distribution || typeof distribution !== 'object' || Array.isArray(distribution)) throw new Error('decision_distribution_invalid');
+  const entries = Object.entries(distribution);
+  if ((!allowPartial && entries.length !== expectedKeys.length) || entries.some(([key, value]) => !expectedKeys.includes(key) || !validProbability(value)))
+    throw new Error('decision_distribution_invalid');
+  if (entries.length === expectedKeys.length) {
+    const sum = entries.reduce((total, [, value]) => total + (value as number), 0);
+    if (Math.abs(sum - 1) > 0.02) throw new Error('decision_distribution_invalid');
+  }
+}
+
+function validateConfidence(confidence: unknown): asserts confidence is number | undefined {
+  if (confidence !== undefined && !validProbability(confidence)) throw new Error('decision_confidence_invalid');
+}
+
+function validateLegacyChoiceProbabilities(distribution: unknown): asserts distribution is Record<string, number> | undefined {
+  if (distribution !== undefined && (!distribution || typeof distribution !== 'object' || Array.isArray(distribution) || Object.values(distribution).some((value) => !validProbability(value))))
+    throw new Error('decision_distribution_invalid');
 }
 
 @Injectable()
@@ -158,11 +188,15 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
   private toJevQuestions(questions: DecisionQuestion[]): Record<string, unknown> {
     const mapped: Record<string, unknown> = {};
     for (const question of questions) {
-      mapped[question.id] = {
-        type: 'choice',
-        instructions: question.instruction,
-        criteria: Object.fromEntries(choiceOptions(question).map((option) => [option.id, renderCandidateCriterion(option)])),
-      };
+      if (question.kind === 'choice')
+        mapped[question.id] = {
+          type: 'choice',
+          instructions: question.instruction,
+          criteria: Object.fromEntries(question.options.map((option) => [option.id, renderCandidateCriterion(option)])),
+        };
+      else if (question.kind === 'score')
+        mapped[question.id] = { type: 'score', instructions: question.instruction, criteria: question.levels.map((level) => level.label) };
+      else mapped[question.id] = { type: 'noul', instructions: question.proposition, ...(question.criteria ? { criteria: question.criteria } : {}) };
     }
     return mapped;
   }
@@ -176,6 +210,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
    */
   private normalizeResponse(request: DecisionRequest, payload: JevSystemOneResponse, backend: DecisionBackendKind, durationMs: number): DecisionResult {
     const selections: DecisionSelection[] = [];
+    const answers: DecisionAnswer[] = [];
     const outcomes: OperationalOutcome[] = [];
     const resolvedChoiceByQuestionId = new Map<string, string>();
     // Only questions whose parent lives in this same request can be judged "materialized
@@ -198,17 +233,63 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       }
 
       const answer = payload.answers?.[question.id];
-      if (!answer?.choice) {
+      if (!answer) {
         outcomes.push({ kind: 'conclusion', id: question.id, status: 'abstained', reason: 'missing_answer' });
         continue;
       }
 
-      const option = choiceOptions(question).find((item) => item.id === answer.choice);
+      if (answer.type !== undefined && answer.type !== question.kind) throw new Error(`decision_answer_kind_mismatch:${question.id}`);
+      validateConfidence(answer.confidence);
+      if (question.kind === 'score') {
+        const keys = question.levels.map((_, index) => String(index));
+        validateDistribution(answer.probabilities, keys);
+        if (typeof answer.score !== 'number' || !Number.isFinite(answer.score) || answer.score < 0 || answer.score > question.levels.length - 1)
+          throw new Error(`decision_score_out_of_bounds:${question.id}`);
+        const expectedLegend = Object.fromEntries(question.levels.map((level, index) => [String(index), level.label]));
+        if (JSON.stringify(answer.legend) !== JSON.stringify(expectedLegend)) throw new Error(`decision_score_legend_mismatch:${question.id}`);
+        answers.push({
+          questionId: question.id,
+          kind: 'score',
+          expected: answer.score,
+          legend: question.levels,
+          probabilities: answer.probabilities,
+          ...(answer.confidence !== undefined ? { confidence: answer.confidence } : {}),
+        });
+        if (answer.confidence !== undefined) confidence = Math.min(confidence ?? 1, answer.confidence);
+        continue;
+      }
+      if (question.kind === 'noul') {
+        if (!validProbability(answer.noul)) throw new Error(`decision_noul_out_of_bounds:${question.id}`);
+        answers.push({
+          questionId: question.id,
+          kind: 'noul',
+          probabilityTrue: answer.noul,
+          ...(answer.confidence !== undefined ? { confidence: answer.confidence } : {}),
+        });
+        if (answer.confidence !== undefined) confidence = Math.min(confidence ?? 1, answer.confidence);
+        continue;
+      }
+
+      if (!answer.choice) {
+        outcomes.push({ kind: 'conclusion', id: question.id, status: 'abstained', reason: 'missing_answer' });
+        continue;
+      }
+
+      const option = question.options.find((item) => item.id === answer.choice);
       if (!option) {
         outcomes.push({ kind: 'conclusion', id: question.id, status: 'invalid', reason: 'candidate_not_in_space' });
         continue;
       }
       resolvedChoiceByQuestionId.set(question.id, answer.choice);
+      if (answer.type === 'choice') validateDistribution(answer.probabilities, question.options.map((item) => item.id));
+      else validateLegacyChoiceProbabilities(answer.probabilities);
+      answers.push({
+        questionId: question.id,
+        kind: 'choice',
+        selectedId: answer.choice,
+        probabilities: answer.probabilities ?? {},
+        ...(answer.confidence !== undefined ? { confidence: answer.confidence } : {}),
+      });
       selections.push({
         questionId: question.id,
         candidateId: answer.choice,
@@ -253,6 +334,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
 
     return {
       domain: request.domain,
+      answers,
       selections,
       routingAction,
       selectedToolName,

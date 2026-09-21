@@ -56,6 +56,60 @@ describe('JevDecisionModelAdapter', () => {
     globalThis.fetch = originalFetch;
   });
 
+  test('preserves choice, score, and noul wire kinds and normalizes one typed batch', async () => {
+    let body: Record<string, unknown> | undefined;
+    globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({
+        model: 'laya-rl-agent',
+        answers: {
+          choice: { type: 'choice', choice: 'a', probabilities: { a: 0.8, b: 0.2 }, confidence: 0.7 },
+          score: { type: 'score', score: 1.6, legend: { '0': 'Low', '1': 'Medium', '2': 'High' }, probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 }, confidence: 0.6 },
+          noul: { type: 'noul', noul: 0.75, confidence: 0.75 },
+        },
+      });
+    }) as typeof fetch;
+    const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
+    const result = await adapter.decide({
+      domain: 'knowledge_gate',
+      state,
+      space: {
+        domain: 'knowledge_gate',
+        candidateSetVersion: 'typed',
+        questions: [
+          { id: 'choice', kind: 'choice', instruction: 'Choose', options: [{ id: 'a', label: 'A', kind: 'item' }, { id: 'b', label: 'B', kind: 'item' }] },
+          { id: 'score', kind: 'score', instruction: 'Score', levels: [{ id: 'low', label: 'Low', value: 1 }, { id: 'medium', label: 'Medium', value: 2 }, { id: 'high', label: 'High', value: 3 }] },
+          { id: 'noul', kind: 'noul', instruction: 'Evaluate', proposition: 'Relevant', criteria: { false: 'No', true: 'Yes' } },
+        ],
+      },
+      backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+    });
+
+    expect((body?.questions as Record<string, { type: string }>).choice.type).toBe('choice');
+    expect((body?.questions as Record<string, { type: string }>).score.type).toBe('score');
+    expect((body?.questions as Record<string, { type: string }>).noul.type).toBe('noul');
+    expect(result.answers).toEqual([
+      { questionId: 'choice', kind: 'choice', selectedId: 'a', probabilities: { a: 0.8, b: 0.2 }, confidence: 0.7 },
+      { questionId: 'score', kind: 'score', expected: 1.6, legend: [{ id: 'low', label: 'Low', value: 1 }, { id: 'medium', label: 'Medium', value: 2 }, { id: 'high', label: 'High', value: 3 }], probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 }, confidence: 0.6 },
+      { questionId: 'noul', kind: 'noul', probabilityTrue: 0.75, confidence: 0.75 },
+    ]);
+  });
+
+  test('rejects wrong kinds, invalid distributions, legends, and bounds', async () => {
+    const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
+    const scoreSpace: DecisionSpace = { domain: 'knowledge_gate', candidateSetVersion: 'score', questions: [{ id: 'score', kind: 'score', instruction: 'Score', levels: [{ id: 'low', label: 'Low', value: 1 }, { id: 'high', label: 'High', value: 2 }] }] };
+    const invalidAnswers = [
+      { type: 'choice', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
+      { type: 'score', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.8, '1': 0.8 } },
+      { type: 'score', score: 0.5, legend: { '0': 'Wrong', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
+      { type: 'score', score: 4, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
+    ];
+    for (const invalid of invalidAnswers) {
+      globalThis.fetch = mock(async () => Response.json({ answers: { score: invalid } })) as typeof fetch;
+      await expect(adapter.decide({ domain: 'knowledge_gate', state, space: scoreSpace, backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' } })).rejects.toThrow(/decision_/);
+    }
+  });
+
   test('normalizes choice answers from System One response', async () => {
     globalThis.fetch = mock(async () =>
       Response.json({
