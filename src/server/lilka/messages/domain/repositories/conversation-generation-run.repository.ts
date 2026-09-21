@@ -23,6 +23,7 @@ export type ConversationGenerationRunUpsert = {
   checkpointId?: string | null;
   stepCount?: number;
   effectCount?: number;
+  closedCheckpoint?: Record<string, unknown> | null;
 };
 
 export abstract class ConversationGenerationRunRepository {
@@ -40,6 +41,7 @@ export abstract class ConversationGenerationRunRepository {
         | 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
         | 'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion'
         | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'
+        | 'closedCheckpoint'
       >
     >,
   ): Promise<ConversationGenerationRunEntity | null>;

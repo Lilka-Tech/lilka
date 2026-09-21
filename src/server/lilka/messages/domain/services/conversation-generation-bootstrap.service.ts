@@ -62,6 +62,7 @@ export class ConversationGenerationBootstrapService  {
       ['checkpointId', 'text'],
       ['stepCount', 'integer NOT NULL DEFAULT 0'],
       ['effectCount', 'integer NOT NULL DEFAULT 0'],
+      ['closedCheckpoint', 'text'],
     ];
     for (const [name, definition] of additions) {
       if (!columns.has(name)) await this.dataSource.query(`ALTER TABLE "conversation_generation_run_entity" ADD COLUMN "${name}" ${definition}`);

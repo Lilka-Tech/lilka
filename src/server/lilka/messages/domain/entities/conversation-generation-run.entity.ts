@@ -52,6 +52,9 @@ export class ConversationGenerationRunEntity {
   @ZodColumn({ type: 'integer', default: 0 }, z.number().int().nonnegative().default(0)) stepCount!: number;
   @ZodColumn({ type: 'integer', default: 0 }, z.number().int().nonnegative().default(0)) effectCount!: number;
 
+  @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
+  closedCheckpoint?: Record<string, unknown> | null;
+
   @ZodColumn({ type: 'text' }, z.string())
   startedAt!: string;
 

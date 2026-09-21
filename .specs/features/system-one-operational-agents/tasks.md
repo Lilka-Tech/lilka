@@ -347,7 +347,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: full
 **Commit**: `feat(messages): persist closed execution run state`
 
-### T12: Suspend and resume typed input checkpoints
+### T12: Suspend and resume typed input checkpoints ✅
 
 **What**: Implement checkpoint persistence and optimistic typed resume for unresolved arguments.
 **Where**: `src/server/lilka/messages/domain/services/closed-execution-checkpoint.service.ts`
