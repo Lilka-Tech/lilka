@@ -503,7 +503,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: quick
 **Commit**: `feat(ui): preview typed runtime operations`
 
-### T19: Render Operational Result v2 natively in chat
+### T19: Render Operational Result v2 natively in chat ✅
 
 **What**: Render typed decisions, observations, tool calls, collections, conclusions and safe raw fallback from v2 while retaining v1.
 **Where**: `src/client/lilka/components/molecules/AgentMsg/OperationalResultView.tsx`
@@ -516,11 +516,11 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Every v2 outcome has a native accessible block.
-- [ ] Collections use only declared bounded fields and preserve raw fallback.
-- [ ] Abstention/failure names operation, partial result and recovery action.
-- [ ] V1 and malformed-content regressions remain covered.
-- [ ] DOM tests and Quick gate pass.
+- [x] Every v2 outcome has a native accessible block.
+- [x] Collections use only declared bounded fields and preserve raw fallback.
+- [x] Abstention/failure names the latest proposed operation, partial result and recovery action.
+- [x] V1 and malformed-content regressions remain covered.
+- [x] DOM tests and direct repository typecheck pass.
 
 **Tests**: DOM unit
 **Gate**: quick

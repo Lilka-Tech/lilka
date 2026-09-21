@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-import { type OperationalResult, OperationalResultSchema } from '@/server/shared/types/operational-result';
+import { type OperationalOutcomeV2, type OperationalResult, type OperationalResultV2, OperationalResultSchema } from '@/server/shared/types/operational-result';
 
 export function parseOperationalResult(text: string): OperationalResult | null {
   if (text.length > 1_000_000 || !text.trimStart().startsWith('{')) return null;
@@ -13,6 +13,7 @@ export function parseOperationalResult(text: string): OperationalResult | null {
 const valueText = (value: unknown): string => (typeof value === 'string' ? value : (JSON.stringify(value, null, 2) ?? ''));
 
 export function OperationalResultView({ result }: { result: OperationalResult }) {
+  if (result.version === 2) return <OperationalResultV2View result={result} />;
   const evidence = [
     ...new Map(result.outcomes.flatMap((outcome) => ('evidence' in outcome ? outcome.evidence : [])).map((item) => [JSON.stringify(item), item])).values(),
   ];
@@ -120,5 +121,98 @@ export function OperationalResultView({ result }: { result: OperationalResult })
         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{JSON.stringify(result, null, 2)}</pre>
       </details>
     </section>
+  );
+}
+
+function decisionValue(outcome: Extract<OperationalOutcomeV2, { kind: 'decision' }>): string {
+  if (outcome.answer.kind === 'choice') return outcome.answer.selectedId;
+  if (outcome.answer.kind === 'score') return `${outcome.answer.expected}`;
+  return `${outcome.answer.probabilityTrue}`;
+}
+
+function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
+  const latestOperation = [...result.outcomes].reverse().find((outcome) => outcome.kind === 'action_proposal') as
+    | Extract<OperationalOutcomeV2, { kind: 'action_proposal' }>
+    | undefined;
+  return (
+    <section aria-label={uiText('processing.decisionResult')} style={{ display: 'grid', gap: 12, fontSize: 13 }}>
+      <header>
+        <strong>{uiText('processing.decisionResult')}</strong>
+        <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
+          {result.engine.provider}{result.engine.model ? ` · ${result.engine.model}` : ''} · {result.durationMs} ms
+        </div>
+      </header>
+      {result.outcomes.map((outcome) => {
+        if (outcome.kind === 'decision')
+          return (
+            <section key={outcome.id} aria-label={`${outcome.questionKind} decision`}>
+              <strong>{outcome.questionKind}: {decisionValue(outcome)}</strong>
+              <dl style={{ margin: '4px 0 0' }}>
+                <dt>Disposition</dt><dd>{outcome.disposition}</dd>
+                <dt>Authority threshold</dt><dd>{outcome.threshold}</dd>
+                {'confidence' in outcome.answer && outcome.answer.confidence !== undefined ? <><dt>{uiText('processing.confidence')}</dt><dd>{outcome.answer.confidence}</dd></> : null}
+              </dl>
+            </section>
+          );
+        if (outcome.kind === 'action_proposal')
+          return (
+            <section key={outcome.id} aria-label="Action proposal">
+              <strong>{uiText('processing.proposed')}: {outcome.operation}</strong>
+              <p style={{ margin: '4px 0' }}>{outcome.capability.kind}:{outcome.capability.id} · {outcome.effect}</p>
+              <ArgumentProvenance arguments={outcome.arguments} />
+            </section>
+          );
+        if (outcome.kind === 'tool_call')
+          return <p key={outcome.id}><strong>{uiText('processing.authorizedTool')}:</strong> {outcome.capabilityId}</p>;
+        if (outcome.kind === 'observation')
+          return (
+            <details key={outcome.id}>
+              <summary>{uiText('processing.observation')}: {outcome.capability.id}</summary>
+              <ArgumentProvenance arguments={outcome.arguments} />
+              {outcome.error ? <p role="alert">{outcome.error.code}: {outcome.error.message} · {outcome.error.recoverable ? 'recoverable' : 'terminal'}</p> : null}
+              {outcome.result !== undefined ? <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.result)}</pre> : null}
+            </details>
+          );
+        if (outcome.kind === 'input_request')
+          return <p key={outcome.id}><strong>Input required:</strong> {outcome.fields.join(', ')} · checkpoint {outcome.checkpointVersion}</p>;
+        if (outcome.kind === 'collection') return <OperationalCollection outcome={outcome} key={outcome.id} />;
+        return (
+          <section key={outcome.id} role={outcome.status === 'completed' ? 'status' : 'alert'}>
+            <strong>{outcome.status}: {outcome.stopReason}</strong>
+            <p style={{ margin: '4px 0' }}>Operation: {latestOperation?.operation ?? 'runtime'}</p>
+            {outcome.partialResult !== undefined ? <><span>Partial result</span><pre>{valueText(outcome.partialResult)}</pre></> : null}
+            <p style={{ margin: 0 }}>Recovery: {outcome.recoverableAction.kind}{outcome.recoverableAction.detail ? ` · ${outcome.recoverableAction.detail}` : ''}</p>
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
+function ArgumentProvenance({ arguments: values }: { arguments: Record<string, { value: unknown; source: string; sourceId: string }> }) {
+  return (
+    <dl style={{ margin: 0 }}>
+      {Object.entries(values).map(([name, argument]) => (
+        <div key={name}><dt>{name}</dt><dd>{valueText(argument.value)} · {argument.source} ({argument.sourceId})</dd></div>
+      ))}
+    </dl>
+  );
+}
+
+function OperationalCollection({ outcome }: { outcome: Extract<OperationalOutcomeV2, { kind: 'collection' }> }) {
+  if (outcome.presentation.kind === 'raw')
+    return <details><summary>Raw collection</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.raw)}</pre></details>;
+  const fields = outcome.presentation.kind === 'table' ? outcome.presentation.columns.map((column) => column.key) : outcome.presentation.fields;
+  const labels = outcome.presentation.kind === 'table' ? Object.fromEntries(outcome.presentation.columns.map((column) => [column.key, column.label])) : {};
+  if (outcome.presentation.kind === 'table')
+    return (
+      <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+        <table><thead><tr>{fields.map((field) => <th key={field}>{labels[field] ?? field}</th>)}</tr></thead>
+          <tbody>{outcome.rows?.map((row, index) => <tr key={`${outcome.id}:${index}`}>{fields.map((field) => <td key={field}>{valueText(row[field])}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    );
+  return (
+    <ul>{outcome.rows?.map((row, index) => <li key={`${outcome.id}:${index}`}>{fields.map((field) => <span key={field}><strong>{field}:</strong> {valueText(row[field])} </span>)}</li>)}</ul>
   );
 }

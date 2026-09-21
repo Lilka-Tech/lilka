@@ -178,9 +178,9 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-19 | P1: composition and inspection | Execute | Complete (T18 redacted typed contract preview) |
 | S1OA-20 | P1: composition and inspection | Execute | Complete (T5/T8/T16 diagnostics rendered by T17/T18) |
 | S1OA-21 | P1: composition and inspection | Execute | Complete (T6/T16 dynamic catalog surfaced by T17/T18) |
-| S1OA-22 | P1: native chat outcomes | Execute | In Progress (T10 V2 schema; T19 renderer pending) |
-| S1OA-23 | P1: native chat outcomes | Execute | In Progress (T10 bounded collections; T19 renderer pending) |
-| S1OA-24 | P1: native chat outcomes | Execute | In Progress (T10 conclusion contract; T13/T19/T20 pending) |
+| S1OA-22 | P1: native chat outcomes | Execute | Complete (T10 schema and T19 native renderer) |
+| S1OA-23 | P1: native chat outcomes | Execute | Complete (T10 bounded collections and T19 declared-field/raw renderers) |
+| S1OA-24 | P1: native chat outcomes | Execute | In Progress (T10/T13/T19 structured recovery; T20 run activity pending) |
 | S1OA-25 | P1: native chat outcomes | Execute | In Progress (T10/T11 trace contract and run metadata; T20 pending) |
 | S1OA-26 | P1: transport-neutral real gate | Tasks | Pending |
 | S1OA-27 | P1: transport-neutral real gate | Tasks | Pending |

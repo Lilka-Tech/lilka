@@ -49,3 +49,44 @@ it('does not interpret arbitrary or malformed model JSON as an operational resul
   expect(parseOperationalResult('Normal answer.')).toBeNull();
   expect(parseOperationalResult(JSON.stringify({ ...result, outcomes: [{ kind: 'execute', command: 'invented' }] }))).toBeNull();
 });
+
+it('renders every operational result v2 outcome as native accessible content (S1OA-22/24)', () => {
+  const v2: OperationalResult = {
+    version: 2,
+    engine: { kind: 'decision', provider: 'custom', model: 'Laya local' },
+    effectivePolicyHash: 'policy-hash', capabilitySetHash: 'capability-hash', traceRefs: ['trace-1'], durationMs: 31,
+    outcomes: [
+      { kind: 'decision', id: 'd1', questionId: 'q1', questionKind: 'choice', answer: { kind: 'choice', selectedId: 'jira', probabilities: { jira: 0.9 }, confidence: 0.8 }, disposition: 'qualified', threshold: 0.7, evidence: [] },
+      { kind: 'action_proposal', id: 'p1', decisionIds: ['d1'], capability: { kind: 'mcp', id: 'jira.search' }, operation: 'tool_selection', arguments: { owner: { value: 'me', source: 'authenticated_identity', sourceId: 'connector' } }, effect: 'read', requiresConfirmation: false },
+      { kind: 'tool_call', id: 't1', proposalId: 'p1', capabilityId: 'jira.search', arguments: { owner: 'me' }, effectFingerprint: 'effect-1' },
+      { kind: 'observation', id: 'o1', proposalId: 'p1', capability: { kind: 'mcp', id: 'jira.search' }, arguments: { owner: { value: 'me', source: 'authenticated_identity', sourceId: 'connector' } }, result: { count: 1 }, evidence: [] },
+      { kind: 'input_request', id: 'i1', requestId: 'request-1', checkpointVersion: 2, schema: { type: 'object' }, fields: ['folder'] },
+      { kind: 'conclusion', id: 'c1', status: 'partial', stopReason: 'mcp_timeout', partialResult: { tickets: 1 }, recoverableAction: { kind: 'retry', detail: 'Retry Jira' } },
+    ],
+  };
+  const parsed = parseOperationalResult(JSON.stringify(v2));
+  expect(parsed).toEqual(v2);
+  const html = renderToStaticMarkup(<OperationalResultView result={parsed!} />);
+  expect(html).toContain('choice: jira');
+  expect(html).toContain('tool_selection');
+  expect(html).toContain('authenticated_identity');
+  expect(html).toContain('jira.search');
+  expect(html).toContain('Input required:');
+  expect(html).toContain('folder');
+  expect(html).toContain('partial: mcp_timeout');
+  expect(html).toContain('Partial result');
+  expect(html).toContain('Recovery: retry');
+});
+
+it('renders only declared collection fields and preserves a safe raw fallback (S1OA-23)', () => {
+  const base = { version: 2 as const, engine: { kind: 'decision' as const, provider: 'custom' }, effectivePolicyHash: 'p', capabilitySetHash: 'c', traceRefs: [], durationMs: 1 };
+  const table = parseOperationalResult(JSON.stringify({ ...base, outcomes: [{ kind: 'collection', id: 'tickets', sourceObservationId: 'o1', presentation: { kind: 'table', columns: [{ key: 'key', label: 'Ticket' }] }, rows: [{ key: 'ABC-1', secret: 'must-not-render-in-table' }] }] }));
+  const tableHtml = renderToStaticMarkup(<OperationalResultView result={table!} />);
+  expect(tableHtml).toContain('Ticket');
+  expect(tableHtml).toContain('ABC-1');
+  expect(tableHtml).not.toContain('must-not-render-in-table');
+  const raw = parseOperationalResult(JSON.stringify({ ...base, outcomes: [{ kind: 'collection', id: 'raw', sourceObservationId: 'o1', presentation: { kind: 'raw' }, raw: { unknown: 'kept' } }] }));
+  const rawHtml = renderToStaticMarkup(<OperationalResultView result={raw!} />);
+  expect(rawHtml).toContain('Raw collection');
+  expect(rawHtml).toContain('kept');
+});
