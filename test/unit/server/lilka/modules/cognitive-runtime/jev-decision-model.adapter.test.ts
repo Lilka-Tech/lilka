@@ -106,6 +106,49 @@ describe('JevDecisionModelAdapter', () => {
     if (prior) process.env.TYPESAFE_API_KEY = prior;
   });
 
+  test('calls a loopback Laya endpoint without credentials and preserves Laya provenance', async () => {
+    let capturedUrl = '';
+    let capturedHeaders: HeadersInit | undefined;
+    globalThis.fetch = mock(async (url: string, init?: RequestInit) => {
+      capturedUrl = url;
+      capturedHeaders = init?.headers;
+      return Response.json({
+        model: 'laya-rl-agent',
+        answers: { routing_action: { choice: ROUTING_ACTION_SYSTEM_2, probabilities: { [ROUTING_ACTION_SYSTEM_2]: 0.74 } } },
+      });
+    }) as typeof fetch;
+
+    const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
+    const result = await adapter.decide({
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      state,
+      space,
+      backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+      externalModelId: 'laya-rl-agent',
+    });
+
+    expect(capturedUrl).toBe('http://127.0.0.1:1235/v1/systemone');
+    expect(capturedHeaders).not.toHaveProperty('authorization');
+    expect(result.backend).toBe('laya');
+    expect(result.operationalResult?.engine).toEqual({ kind: 'decision', provider: 'laya', model: 'laya-rl-agent' });
+  });
+
+  test('rejects an unauthenticated non-loopback Laya endpoint before fetch', async () => {
+    const request = mock(async () => Response.json({})) as typeof fetch;
+    globalThis.fetch = request;
+    const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
+
+    await expect(
+      adapter.decide({
+        domain: DECISION_DOMAIN_TOOL_ROUTING,
+        state,
+        space,
+        backendConfig: { backend: 'laya', endpoint: 'https://example.com/v1/systemone' },
+      }),
+    ).rejects.toThrow('laya_endpoint_must_be_loopback');
+    expect(request).not.toHaveBeenCalled();
+  });
+
   test('a tool selector does not invent a routing action when a different engine owns the loop', async () => {
     globalThis.fetch = mock(async () =>
       Response.json({

@@ -101,6 +101,7 @@ export class DecisionModelRegistryService {
       case DecisionBackendKind.FAKE:
         return this.fakeAdapter;
       case DecisionBackendKind.JEV:
+      case DecisionBackendKind.LAYA:
         return this.jevAdapter ?? null;
       default:
         return null;

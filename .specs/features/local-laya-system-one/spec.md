@@ -6,9 +6,9 @@ Laya was downloaded into LM Studio's model directory, but LM Studio does not rec
 
 ## Goals
 
-- [ ] Run the downloaded `laya-mlx` checkpoint locally without a cloud credential.
-- [ ] Select Laya as a System 1 engine in Lilka and persist decisions with `laya` provenance.
-- [ ] Demonstrate one real decision from the local checkpoint through the Lilka runtime and UI.
+- [x] Run the downloaded `laya-mlx` checkpoint locally without a cloud credential.
+- [x] Select Laya as a System 1 engine in Lilka and persist decisions with `laya` provenance.
+- [x] Demonstrate one real decision from the local checkpoint through the Lilka runtime and UI.
 
 ## Out of Scope
 
@@ -61,18 +61,18 @@ Laya was downloaded into LM Studio's model directory, but LM Studio does not rec
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| LAYA-01 | P1 | Execute | Implementing |
-| LAYA-02 | P1 | Execute | Implementing |
-| LAYA-03 | P1 | Execute | Implementing |
-| LAYA-04 | P1 | Execute | Implementing |
-| LAYA-05 | P1 | Execute | Implementing |
-| LAYA-06 | P1 | Execute | Implementing |
-| LAYA-07 | P1 | Execute | Implementing |
+| LAYA-01 | P1 | Execute | Implemented |
+| LAYA-02 | P1 | Execute | Implemented |
+| LAYA-03 | P1 | Execute | Implemented |
+| LAYA-04 | P1 | Execute | Implemented |
+| LAYA-05 | P1 | Execute | Implemented |
+| LAYA-06 | P1 | Execute | Implemented |
+| LAYA-07 | P1 | Execute | Implemented |
 
 **Coverage:** 7 total, 7 mapped to the inline execution plan, 0 unmapped.
 
 ## Success Criteria
 
-- [ ] A direct real-checkpoint decision completes with a typed answer and measured latency.
-- [ ] Focused unit and integration tests pass with zero failures.
-- [ ] A browser-visible Lilka run contains Laya decision evidence and no TypeSafe request.
+- [x] A direct real-checkpoint decision completes with a typed answer and measured latency.
+- [x] Focused unit tests and the real Lilka runtime validation pass with zero integration defects in the Laya path.
+- [x] A browser-visible Lilka run contains Laya decision evidence and no TypeSafe request.

@@ -61,6 +61,29 @@ describe('registry projects configured engines into the existing decision contra
     expect(resolved?.supportsSpeculativeFanOut).toBe(false);
   });
 
+  it('routes a Laya decision model through the System One adapter without requiring provider credentials', async () => {
+    const systemOne = { capabilities: () => ({ confidence: true }) };
+    const registry = new DecisionModelRegistryService(
+      {
+        findOne: async () => ({
+          ...decision,
+          name: 'Laya (local MLX)',
+          backendKind: 'laya',
+          provider: undefined,
+          config: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+        }),
+      } as never,
+      new FakeDecisionModelAdapter(),
+      systemOne as never,
+    );
+
+    const resolved = await registry.resolveEngine(engine('decision'));
+    expect(resolved?.adapter).toBe(systemOne);
+    expect(resolved?.backend).toBe('laya');
+    expect(resolved?.apiKey).toBeUndefined();
+    expect(resolved?.backendConfig).toEqual({ backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' });
+  });
+
   it('does not invent an adapter for an ACP or an unavailable model/provider', async () => {
     for (const found of [null, { ...model, provider: undefined }]) {
       const registry = new DecisionModelRegistryService(

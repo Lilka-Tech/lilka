@@ -1,0 +1,74 @@
+# Local Laya decision runtime
+
+Laya is a closed-choice decision model, not a chat model. In Lilka it belongs in
+the System One decision slot; a generative model or ACP remains necessary when a
+workflow needs free-form text, code, or open tool arguments.
+
+## Local layout
+
+LM Studio may download the Hugging Face repository under its model directory,
+but its local server does not recognize the custom `laya-mlx` architecture as an
+OpenAI-compatible chat model. Lilka therefore keeps LM Studio as the artifact
+manager and exposes the downloaded checkpoint through the local sidecar:
+
+```text
+LM Studio model directory -> laya-mlx Python runtime -> http://127.0.0.1:1235/v1/systemone -> Lilka decision backend
+```
+
+The default paths used on macOS are:
+
+```text
+checkpoint: ~/.lmstudio/models/aac6fef/laya-mlx
+runtime:    ~/.lilka/runtimes/laya-mlx
+endpoint:   http://127.0.0.1:1235/v1/systemone
+```
+
+LM Studio can flatten the `encoder/` and `tokenizer/` files while downloading.
+If those directories are absent, restore the layout before starting the server:
+
+```bash
+cd ~/.lmstudio/models/aac6fef/laya-mlx
+mkdir -p encoder tokenizer
+ln -sf ../config.json encoder/config.json
+ln -sf ../tokenizer.json tokenizer/tokenizer.json
+ln -sf ../tokenizer_config.json tokenizer/tokenizer_config.json
+```
+
+## Install and run
+
+Create an isolated runtime once:
+
+```bash
+python3 -m venv ~/.lilka/runtimes/laya-mlx
+~/.lilka/runtimes/laya-mlx/bin/pip install laya-mlx==0.1.0
+```
+
+Start the sidecar from the Lilka repository:
+
+```bash
+~/.lilka/runtimes/laya-mlx/bin/python scripts/laya-system-one/server.py \
+  --model ~/.lmstudio/models/aac6fef/laya-mlx \
+  --port 1235
+```
+
+Verify the process before opening Lilka:
+
+```bash
+curl http://127.0.0.1:1235/health
+curl -X POST http://127.0.0.1:1235/v1/systemone \
+  -H 'content-type: application/json' \
+  --data '{"model":"laya-rl-agent","state":"A deployment failed.","questions":[{"id":"action","question":"What next?","choices":["rollback","retry","investigate"]}]}'
+```
+
+On application startup Lilka seeds `Laya (local MLX)`. Select that model in the
+agent controller, use a System One execution strategy, and tune the agent's
+confidence threshold against measured results. The base checkpoint can return
+very low confidence or poor choices; lowering the threshold proves transport and
+orchestration, but does not improve decision quality.
+
+## Validation boundaries
+
+A successful health check proves only that the checkpoint loaded. A complete
+Lilka validation also needs a conversation trace containing
+`decision.completed` with `backend: "laya"`. The sidecar rejects non-loopback
+HTTP endpoints, and Lilka never sends the TypeSafe/Jev API key to Laya.

@@ -8,9 +8,11 @@ import { DecisionModelEntity } from '../../domain/entities/decision-model.entity
 
 export const FAKE_DECISION_MODEL_NAME = 'Fake Decision (deterministic)';
 export const JEV_DECISION_MODEL_NAME = 'Jev (TypeSafe System One)';
+export const LAYA_DECISION_MODEL_NAME = 'Laya (local MLX)';
+export const DEFAULT_LAYA_SYSTEM_ONE_URL = 'http://127.0.0.1:1235/v1/systemone';
 
 @Injectable()
-export class DecisionModelsSeed  {
+export class DecisionModelsSeed {
   constructor(
     @InjectRepository(DecisionModelEntity)
     private readonly decisionModels: Repository<DecisionModelEntity>,
@@ -21,6 +23,7 @@ export class DecisionModelsSeed  {
   async runPostListenBootstrap(): Promise<void> {
     await this.ensureFakeModel();
     await this.ensureJevModel();
+    await this.ensureLayaModel();
   }
 
   private async ensureFakeModel(): Promise<void> {
@@ -60,6 +63,21 @@ export class DecisionModelsSeed  {
         externalModelId: 'jev-latest',
         supportsSpeculativeFanOut: true,
         providerId: provider.id,
+      }),
+    );
+  }
+
+  private async ensureLayaModel(): Promise<void> {
+    const existing = await this.decisionModels.findOne({ where: { name: LAYA_DECISION_MODEL_NAME } });
+    if (existing) return;
+
+    await this.decisionModels.save(
+      this.decisionModels.create({
+        name: LAYA_DECISION_MODEL_NAME,
+        backendKind: DecisionBackendKind.LAYA,
+        externalModelId: 'laya-rl-agent',
+        supportsSpeculativeFanOut: true,
+        config: { backend: DecisionBackendKind.LAYA, endpoint: DEFAULT_LAYA_SYSTEM_ONE_URL },
       }),
     );
   }

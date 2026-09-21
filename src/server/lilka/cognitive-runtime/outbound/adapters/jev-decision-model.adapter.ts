@@ -30,6 +30,27 @@ type JevSystemOneResponse = {
   answers?: Record<string, JevChoiceAnswer>;
 };
 
+function resolveTransport(request: DecisionRequest): { backend: DecisionBackendKind; endpoint: string; apiKey?: string } {
+  const backend = request.backendConfig?.backend === DecisionBackendKind.LAYA ? DecisionBackendKind.LAYA : DecisionBackendKind.JEV;
+  const apiKey = request.apiKey ?? process.env.TYPESAFE_API_KEY;
+  if (backend === DecisionBackendKind.JEV) {
+    if (!apiKey) throw new Error('jev_api_key_missing');
+    return { backend, endpoint: DEFAULT_SYSTEM_ONE_URL, apiKey };
+  }
+
+  const endpoint = String(request.backendConfig?.endpoint ?? '');
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error('laya_endpoint_invalid');
+  }
+  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+    throw new Error('laya_endpoint_must_be_loopback');
+  }
+  return { backend, endpoint };
+}
+
 function isMalformedSystemOneResponse(payload: unknown): payload is null | undefined {
   if (payload === null || payload === undefined || typeof payload !== 'object') return true;
   const answers = (payload as JevSystemOneResponse).answers;
@@ -55,10 +76,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
 
   async decide(request: DecisionRequest): Promise<DecisionResult> {
     const started = Date.now();
-    const apiKey = request.apiKey ?? process.env.TYPESAFE_API_KEY;
-    if (!apiKey) {
-      throw new Error('jev_api_key_missing');
-    }
+    const transport = resolveTransport(request);
 
     const body = {
       model: request.externalModelId ?? 'jev-latest',
@@ -80,10 +98,10 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
     try {
       let response: Response;
       try {
-        response = await fetch(DEFAULT_SYSTEM_ONE_URL, {
+        response = await fetch(transport.endpoint, {
           method: 'POST',
           headers: {
-            authorization: `Bearer ${apiKey}`,
+            ...(transport.apiKey ? { authorization: `Bearer ${transport.apiKey}` } : {}),
             'Content-Type': 'application/json',
           },
           body: JSON.stringify(body),
@@ -104,7 +122,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         throw new Error('jev_malformed_response');
       }
 
-      return this.normalizeResponse(request, payload as JevSystemOneResponse, Date.now() - started);
+      return this.normalizeResponse(request, payload as JevSystemOneResponse, transport.backend, Date.now() - started);
     } finally {
       clearTimeout(timeout);
       request.abortSignal?.removeEventListener('abort', abort);
@@ -135,7 +153,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
    * (their probabilities are logged via `selections` telemetry only when accepted,
    * never acted upon; see spec "Speculative fan-out" discard semantics).
    */
-  private normalizeResponse(request: DecisionRequest, payload: JevSystemOneResponse, durationMs: number): DecisionResult {
+  private normalizeResponse(request: DecisionRequest, payload: JevSystemOneResponse, backend: DecisionBackendKind, durationMs: number): DecisionResult {
     const selections: DecisionSelection[] = [];
     const outcomes: OperationalOutcome[] = [];
     const resolvedChoiceByQuestionId = new Map<string, string>();
@@ -219,13 +237,13 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       selectedToolName,
       closedArgs: Object.keys(closedArgs).length > 0 ? closedArgs : undefined,
       confidence,
-      backend: DecisionBackendKind.JEV,
+      backend,
       durationMs,
       fanOutUsed,
       raw: payload as unknown as Record<string, unknown>,
       operationalResult: {
         version: 1,
-        engine: { kind: 'decision', provider: DecisionBackendKind.JEV, model: payload.model ?? request.externalModelId ?? 'jev-latest' },
+        engine: { kind: 'decision', provider: backend, model: payload.model ?? request.externalModelId ?? 'jev-latest' },
         outcomes,
         durationMs,
       },
