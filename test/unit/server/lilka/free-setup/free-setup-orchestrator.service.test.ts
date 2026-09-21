@@ -37,8 +37,8 @@ describe('FreeSetupOrchestrator', () => {
   it('describes api-key, oauth and acp steps with current state', async () => {
     const { orchestrator } = build({
       providers: { findAll: async () => [{ id: 'p1', name: ProviderName.GROQ, apiKey: 'sk' }] },
-      oauthConnections: { findAll: async () => [{ providerName: 'openai-account', status: 'connected' }] },
-      acpProviders: { findAll: async () => [{ id: 'a1', registryId: 'kilo-code', lastTestStatus: 'ok' }] },
+      oauthConnections: { findAll: async () => [{ providerName: 'github-copilot-account', status: 'connected' }] },
+      acpProviders: { findAll: async () => [{ id: 'a1', registryId: 'kilo', lastTestStatus: 'ok' }] },
     });
 
     const description = await orchestrator.describe();
@@ -47,10 +47,10 @@ describe('FreeSetupOrchestrator', () => {
     expect(groq?.configured).toBe(true);
     expect(groq?.keyCreationUrl).toContain('groq');
 
-    const openai = description.oauth.find((s) => s.provider === 'openai');
-    expect(openai?.connected).toBe(true);
+    const copilot = description.oauth.find((s) => s.provider === 'github-copilot');
+    expect(copilot?.connected).toBe(true);
 
-    const kilo = description.acps.find((s) => s.registryId === 'kilo-code');
+    const kilo = description.acps.find((s) => s.registryId === 'kilo');
     expect(kilo?.installed).toBe(true);
     expect(kilo?.healthy).toBe(true);
   });
@@ -78,9 +78,9 @@ describe('FreeSetupOrchestrator', () => {
 
   it('installs only allowlisted free ACP agents', async () => {
     const { orchestrator, deps } = build();
-    const result = await orchestrator.installAcp('kilo-code');
+    const result = await orchestrator.installAcp('kilo');
     expect(result).toEqual({ id: 'acp-1', healthy: true, error: null });
-    expect(deps.installFromRegistry.execute).toHaveBeenCalledWith('kilo-code');
+    expect(deps.installFromRegistry.execute).toHaveBeenCalledWith('kilo');
 
     await expect(orchestrator.installAcp('some-paid-agent')).rejects.toThrow(/lista de agentes ACP gratuitos/);
   });
@@ -90,5 +90,59 @@ describe('FreeSetupOrchestrator', () => {
     const result = await orchestrator.initiateOAuth('openai');
     expect(result.authUrl).toBe('https://x');
     expect(deps.connectOAuth.initiate).toHaveBeenCalledWith('openai');
+  });
+
+  it('excludes OpenAI from the free OAuth steps (no free tier)', async () => {
+    const { orchestrator } = build();
+    const description = await orchestrator.describe();
+    const providers = description.oauth.map((o) => o.provider);
+    expect(providers).toContain('github-copilot');
+    expect(providers).not.toContain('openai');
+  });
+
+  it('loginAll installs every free ACP, starts logins, and reports pending key sites + Copilot', async () => {
+    const installed: string[] = [];
+    const { orchestrator, deps } = build({
+      installFromRegistry: {
+        execute: mock(async (registryId: string) => {
+          installed.push(registryId);
+          return { id: `acp-${registryId}`, lastTestStatus: 'ok', lastTestError: null };
+        }),
+      },
+      providers: { findAll: async () => [{ id: 'p-groq', name: ProviderName.GROQ, apiKey: 'sk' }] }, // groq already configured
+      oauthConnections: { findAll: async () => [] }, // copilot not connected
+    });
+
+    const report = await orchestrator.loginAll();
+
+    // Every curated free ACP was installed.
+    expect(report.acps.length).toBeGreaterThanOrEqual(8);
+    expect(report.acps.every((a) => a.installed)).toBe(true);
+    // Logins started for agents that expose a scriptable login.
+    expect(report.acps.some((a) => a.loginStarted)).toBe(true);
+    expect(deps.loginAcpUseCase.execute).toHaveBeenCalled();
+    // groq is configured, so its site is NOT among the pending key sites.
+    expect(report.apiKeySites.some((s) => s.provider === ProviderName.GROQ)).toBe(false);
+    expect(report.apiKeySites.length).toBeGreaterThan(0);
+    // Copilot OAuth is reported as the free subscription to connect.
+    expect(report.oauth).toEqual({ provider: 'github-copilot', connected: false });
+  });
+
+  it('loginAll does not abort when one ACP install fails', async () => {
+    let calls = 0;
+    const { orchestrator } = build({
+      installFromRegistry: {
+        execute: mock(async (registryId: string) => {
+          calls += 1;
+          if (calls === 1) throw new Error('network down');
+          return { id: `acp-${registryId}`, lastTestStatus: 'ok', lastTestError: null };
+        }),
+      },
+    });
+
+    const report = await orchestrator.loginAll();
+    expect(report.acps[0].installed).toBe(false);
+    expect(report.acps[0].installError).toContain('network down');
+    expect(report.acps.slice(1).every((a) => a.installed)).toBe(true);
   });
 });

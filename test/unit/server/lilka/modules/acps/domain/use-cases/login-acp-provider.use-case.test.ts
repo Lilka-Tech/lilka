@@ -32,10 +32,29 @@ describe('LoginAcpProviderUseCase', () => {
     );
   });
 
+  it('prepends install args so npx-based agents get the right login command', async () => {
+    spawnMock.mockClear();
+    const useCase = new LoginAcpProviderUseCase(
+      { info: () => {}, debug: () => {} },
+      {
+        findById: async () => ({
+          id: 'copilot-id',
+          name: 'GitHub Copilot',
+          command: 'npx',
+          args: ['-y', '@github/copilot'],
+          registryId: 'github-copilot-cli',
+        }),
+      },
+    );
+
+    await expect(useCase.execute('copilot-id')).resolves.toEqual({ started: true });
+    expect(spawnMock).toHaveBeenCalledWith('npx', ['-y', '@github/copilot', 'login'], expect.objectContaining({ detached: true, stdio: 'ignore' }));
+  });
+
   it('does not run login commands for providers without a supported external login flow', async () => {
     const useCase = new LoginAcpProviderUseCase(
       { info: () => {}, debug: () => {} },
-      { findById: async () => ({ id: 'other-id', name: 'Outro', command: 'other', registryId: 'other' }) },
+      { findById: async () => ({ id: 'other-id', name: 'Outro', command: 'other', registryId: 'gemini' }) },
     );
 
     await expect(useCase.execute('other-id')).rejects.toThrow('não oferece login');

@@ -35,11 +35,44 @@ export const FREE_TIER_API_PROVIDERS: readonly ProviderName[] = [
 export const FREE_OAUTH_ACCOUNT_PROVIDERS: readonly string[] = ['github-copilot-account', 'openai-account'] as const;
 
 /**
- * ACP registry ids the wizard offers to install and connect. Grok Build, Kilo
- * Code, Gemini CLI, Qwen Code, OpenCode, Copilot, Codex and Kiro all ship a
- * usable free path (subscription-backed or free tier) behind their own CLIs.
+ * ACP registry ids the wizard offers to install and connect. IDs match the
+ * official ACP registry (https://cdn.agentclientprotocol.com/registry). All
+ * ship a usable free path (subscription-backed or free tier) behind their CLIs.
  */
-export const FREE_ACP_REGISTRY_IDS: readonly string[] = ['kilo-code', 'grok', 'gemini', 'qwen-code', 'opencode', 'copilot', 'codex', 'kiro-cli'] as const;
+export const FREE_ACP_REGISTRY_IDS: readonly string[] = [
+  'kilo',
+  'grok-build',
+  'gemini',
+  'qwen-code',
+  'opencode',
+  'github-copilot-cli',
+  'codex-acp',
+  'kiro-cli',
+] as const;
+
+/**
+ * Login argv per free ACP registry id, for CLIs that expose a NON-interactive
+ * browser login subcommand (opens the OS browser and completes on a loopback
+ * callback). The wizard spawns `<command> [installArgs...] <loginArgs...>`
+ * detached so the agent drives the browser flow itself; Lilka never embeds it.
+ *
+ * Only agents with a documented, scriptable browser login are listed:
+ *  - cursor: `cursor-agent login`
+ *  - github-copilot-cli: `copilot login` (browser flow by default on desktop)
+ * Other agents (Gemini, Qwen, Codex, Grok, Kilo, OpenCode) authenticate
+ * interactively on first run / via an in-session prompt, so the wizard installs
+ * them but leaves their login to first use rather than firing a command that
+ * would silently fail.
+ */
+export const FREE_ACP_LOGIN_ARGS: Readonly<Record<string, readonly string[]>> = {
+  cursor: ['login'],
+  'github-copilot-cli': ['login'],
+} as const;
+
+/** Login argv for an ACP registry id, or undefined when it has no scriptable login. */
+export function getFreeAcpLoginArgs(registryId?: string | null): readonly string[] | undefined {
+  return registryId ? FREE_ACP_LOGIN_ARGS[registryId.toLowerCase()] : undefined;
+}
 
 const FREE_TIER_API_PROVIDER_SET = new Set<string>(FREE_TIER_API_PROVIDERS.map((name) => name.toLowerCase()));
 const FREE_OAUTH_ACCOUNT_PROVIDER_SET = new Set<string>(FREE_OAUTH_ACCOUNT_PROVIDERS.map((name) => name.toLowerCase()));

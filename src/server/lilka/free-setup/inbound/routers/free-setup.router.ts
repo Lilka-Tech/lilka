@@ -15,6 +15,7 @@ import {
   type InstallFreeAcpInput,
   InstallFreeAcpResponseSchema,
   InstallFreeAcpSchema,
+  LoginAllResponseSchema,
   type LoginFreeAcpInput,
   LoginFreeAcpResponseSchema,
   LoginFreeAcpSchema,
@@ -81,6 +82,16 @@ export class FreeSetupRouter {
     this.logger.info(`Starting Console login for ACP provider ${data.id}`);
     try {
       return await this.orchestrator.loginAcp(data.id as UUID);
+    } catch (error) {
+      throw toTrpcError(error);
+    }
+  }
+
+  @Mutation({ output: LoginAllResponseSchema })
+  async loginAllFree() {
+    this.logger.info('Running one-click login-all: install every ACP, start logins, report key sites + Copilot OAuth');
+    try {
+      return await this.orchestrator.loginAll();
     } catch (error) {
       throw toTrpcError(error);
     }

@@ -160,6 +160,34 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const loginAll = trpc.freeSetupRouter.loginAllFree.useMutation();
+
+  // One click: install every ACP + start their logins (server-side), open each
+  // pending API-key site, and connect GitHub Copilot OAuth. Runs behind consent.
+  const handleLoginAll = async () => {
+    setError(null);
+    setNotice('Instalando agentes e abrindo logins…');
+    try {
+      const report = await loginAll.mutateAsync();
+      // Open each pending API-key site so the user can grab the tokens.
+      for (const site of report.apiKeySites) {
+        window.open(site.keyCreationUrl, '_blank', 'noopener,noreferrer');
+      }
+      // Connect GitHub Copilot (opens its own browser login) unless already done.
+      if (!report.oauth.connected) {
+        await handleConnectOAuth(report.oauth.provider);
+      }
+      const installed = report.acps.filter((a) => a.installed).length;
+      const loggedIn = report.acps.filter((a) => a.loginStarted).length;
+      setNotice(
+        `Pronto: ${installed}/${report.acps.length} agentes instalados, ${loggedIn} logins iniciados, ${report.apiKeySites.length} site(s) de chave aberto(s).`,
+      );
+      invalidateAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
   if (typeof document === 'undefined') return null;
 
   const data = setup.data;
@@ -185,6 +213,43 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
         </div>
 
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              padding: 12,
+              border: '1px solid var(--lk-border)',
+              borderRadius: 'var(--lk-r-sm)',
+              background: 'var(--lk-accent-soft)',
+            }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 650 }}>Fazer login em todos</div>
+              <div style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>
+                Instala todos os agentes ACP e abre seus logins, conecta o GitHub Copilot e abre os sites das chaves de API gratuitas.
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={loginAll.isPending}
+              leftIcon={<Icon name="LogIn" size="sm" />}
+              onClick={() =>
+                setConsent({
+                  title: 'Fazer login em todos',
+                  message:
+                    'Isso vai instalar todos os agentes ACP gratuitos e iniciar o login de cada um no navegador, conectar o GitHub Copilot e abrir os sites das chaves de API gratuitas. Continuar?',
+                  onConfirm: () => {
+                    setConsent(null);
+                    void handleLoginAll();
+                  },
+                })
+              }
+            >
+              {loginAll.isPending ? 'Configurando…' : 'Fazer login em todos'}
+            </Button>
+          </div>
           {notice ? (
             <InlineStatus tone="success" compact>
               {notice}

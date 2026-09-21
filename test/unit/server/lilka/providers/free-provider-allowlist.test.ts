@@ -63,7 +63,7 @@ describe('free-provider-allowlist', () => {
   it('exposes non-empty curated catalogs', () => {
     expect(FREE_TIER_API_PROVIDERS.length).toBeGreaterThan(0);
     expect(FREE_OAUTH_ACCOUNT_PROVIDERS.length).toBeGreaterThan(0);
-    expect(FREE_ACP_REGISTRY_IDS).toContain('kilo-code');
-    expect(FREE_ACP_REGISTRY_IDS).toContain('grok');
+    expect(FREE_ACP_REGISTRY_IDS).toContain('kilo');
+    expect(FREE_ACP_REGISTRY_IDS).toContain('grok-build');
   });
 });

@@ -8,7 +8,7 @@ import { getOAuthConfig, listLlmSubscriptionOAuthProviders } from '@/server/lilk
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { ConnectOAuthUseCase } from '@/server/lilka/oauth-connections/domain/use-cases/connect-oauth.use-case';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
-import { FREE_ACP_REGISTRY_IDS, FREE_API_PROVIDER_INFO } from '@/server/lilka/providers/domain/services/free-provider-allowlist.config';
+import { FREE_ACP_REGISTRY_IDS, FREE_API_PROVIDER_INFO, getFreeAcpLoginArgs } from '@/server/lilka/providers/domain/services/free-provider-allowlist.config';
 import { UpdateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/update-provider.use-case';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -75,11 +75,15 @@ export class FreeSetupOrchestrator {
     }));
 
     const connectedProviders = new Set(connections.filter((c) => c.status === 'connected').map((c) => c.providerName.toLowerCase()));
-    const oauth: FreeOAuthStep[] = listLlmSubscriptionOAuthProviders().map((config) => ({
-      provider: config.name.replace('-account', ''),
-      displayName: config.displayName,
-      connected: connectedProviders.has(config.name.toLowerCase()),
-    }));
+    const oauth: FreeOAuthStep[] = listLlmSubscriptionOAuthProviders()
+      // OpenAI/ChatGPT has no free tier for API usage, so it is excluded from the
+      // free wizard; only subscription accounts with a usable free path remain.
+      .filter((config) => config.name.toLowerCase() !== 'openai-account')
+      .map((config) => ({
+        provider: config.name.replace('-account', ''),
+        displayName: config.displayName,
+        connected: connectedProviders.has(config.name.toLowerCase()),
+      }));
 
     const installedByRegistry = new Map(
       installedAcps.flatMap((provider) => (provider.registryId ? [[provider.registryId.toLowerCase(), provider] as const] : [])),
@@ -96,7 +100,7 @@ export class FreeSetupOrchestrator {
         distributionType: catalogEntry?.distributionType ?? 'unsupported',
         installed: Boolean(installed),
         healthy: installed?.lastTestStatus === 'ok',
-        supportsConsoleLogin: key === 'cursor',
+        supportsConsoleLogin: Boolean(getFreeAcpLoginArgs(registryId)),
       };
     });
 
@@ -143,4 +147,72 @@ export class FreeSetupOrchestrator {
   async loginAcp(id: UUID): Promise<{ started: true }> {
     return this.loginAcpUseCase.execute(id);
   }
+
+  /**
+   * One-click onboarding: installs every free ACP agent, starts each agent's
+   * browser login (best-effort), and reports the API-key sites the caller should
+   * open plus the OAuth provider (GitHub Copilot) the caller should connect.
+   *
+   * ACP installs and logins run server-side and are collected so a single
+   * failing agent never aborts the batch. Browser tabs for API-key sites and the
+   * Copilot OAuth flow are opened by the client (a user gesture is required to
+   * pop windows), driven by the returned report.
+   */
+  async loginAll(): Promise<FreeLoginAllReport> {
+    const acps: FreeAcpLoginResult[] = [];
+    for (const registryId of FREE_ACP_REGISTRY_IDS) {
+      const result: FreeAcpLoginResult = { registryId, installed: false, loginStarted: false };
+      try {
+        const provider = await this.installFromRegistry.execute(registryId);
+        result.installed = true;
+        result.healthy = provider.lastTestStatus === 'ok';
+        if (getFreeAcpLoginArgs(registryId)) {
+          try {
+            await this.loginAcpUseCase.execute(provider.id);
+            result.loginStarted = true;
+          } catch (error) {
+            result.loginError = error instanceof Error ? error.message : String(error);
+          }
+        }
+      } catch (error) {
+        result.installError = error instanceof Error ? error.message : String(error);
+      }
+      acps.push(result);
+    }
+
+    // Only providers without a stored key still need their site opened.
+    const providers = await this.providers.findAll();
+    const configured = new Set(providers.filter((provider) => provider.apiKey?.trim()).map((provider) => provider.name.toLowerCase()));
+    const apiKeySites = FREE_API_PROVIDER_INFO.filter((info) => !configured.has(info.provider.toLowerCase())).map((info) => ({
+      provider: info.provider as string,
+      displayName: info.displayName,
+      keyCreationUrl: info.keyCreationUrl,
+    }));
+
+    // GitHub Copilot is the only free OAuth subscription (OpenAI is excluded).
+    const connections = await this.oauthConnections.findAll();
+    const copilotConnected = connections.some((c) => c.providerName.toLowerCase() === 'github-copilot-account' && c.status === 'connected');
+
+    this.logger.info(`loginAll: installed ${acps.filter((a) => a.installed).length}/${acps.length} ACPs, ${apiKeySites.length} key site(s) pending`);
+    return {
+      acps,
+      apiKeySites,
+      oauth: { provider: 'github-copilot', connected: copilotConnected },
+    };
+  }
 }
+
+export type FreeAcpLoginResult = {
+  registryId: string;
+  installed: boolean;
+  healthy?: boolean;
+  installError?: string;
+  loginStarted: boolean;
+  loginError?: string;
+};
+
+export type FreeLoginAllReport = {
+  acps: FreeAcpLoginResult[];
+  apiKeySites: Array<{ provider: string; displayName: string; keyCreationUrl: string }>;
+  oauth: { provider: string; connected: boolean };
+};

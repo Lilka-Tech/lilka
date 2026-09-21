@@ -75,8 +75,8 @@ describe('FreeModelPoolService', () => {
     const service = makeService({
       models: [{ id: 'm1', name: 'x:free', provider: { id: 'p', name: ProviderName.OPENROUTER } as any }],
       acps: [
-        { id: 'a1', registryId: 'kilo-code', lastTestStatus: 'ok' },
-        { id: 'a2', registryId: 'grok', lastTestStatus: 'error' },
+        { id: 'a1', registryId: 'kilo', lastTestStatus: 'ok' },
+        { id: 'a2', registryId: 'grok-build', lastTestStatus: 'error' },
         { id: 'a3', registryId: 'not-free', lastTestStatus: 'ok' },
       ],
     });
@@ -90,7 +90,7 @@ describe('FreeModelPoolService', () => {
   it('resolveLanguageModelEngines omits ACP engines', async () => {
     const service = makeService({
       models: [{ id: 'm1', name: 'x:free', provider: { id: 'p', name: ProviderName.OPENROUTER } as any }],
-      acps: [{ id: 'a1', registryId: 'kilo-code', lastTestStatus: 'ok' }],
+      acps: [{ id: 'a1', registryId: 'kilo', lastTestStatus: 'ok' }],
     });
     expect(await service.resolveLanguageModelEngines()).toEqual([{ kind: 'model', id: 'm1' }]);
   });

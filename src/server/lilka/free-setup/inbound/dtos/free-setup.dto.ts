@@ -44,6 +44,21 @@ export const InstallFreeAcpResponseSchema = z.object({ id: z.string(), healthy: 
 export const LoginFreeAcpSchema = z.object({ id: z.uuid() });
 export const LoginFreeAcpResponseSchema = z.object({ started: z.literal(true) });
 
+export const LoginAllResponseSchema = z.object({
+  acps: z.array(
+    z.object({
+      registryId: z.string(),
+      installed: z.boolean(),
+      healthy: z.boolean().optional(),
+      installError: z.string().optional(),
+      loginStarted: z.boolean(),
+      loginError: z.string().optional(),
+    }),
+  ),
+  apiKeySites: z.array(z.object({ provider: z.string(), displayName: z.string(), keyCreationUrl: z.string() })),
+  oauth: z.object({ provider: z.string(), connected: z.boolean() }),
+});
+
 export type ApplyFreeApiKeyInput = z.infer<typeof ApplyFreeApiKeySchema>;
 export type FreeOAuthProviderInput = z.infer<typeof FreeOAuthProviderSchema>;
 export type InstallFreeAcpInput = z.infer<typeof InstallFreeAcpSchema>;
