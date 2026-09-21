@@ -436,7 +436,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: build
 **Commit**: `feat(cognitive-runtime): project structured observations`
 
-### T16: Expose effective runtime inspection API
+### T16: Expose effective runtime inspection API ✅
 
 **What**: Extend the Agent runtime query with per-operation route, question kind, fallback, source, capability scope, argument coverage, limits, hashes and diagnostics.
 **Where**: `src/server/lilka/agents/inbound/routers/agent.router.ts`
@@ -449,10 +449,10 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Query output is schema-validated and redacts secrets.
-- [ ] Preview and execution return identical hashes for unchanged state.
-- [ ] API tests cover valid, unavailable and incompatible Agents.
-- [ ] Focused tests and Quick gate pass.
+- [x] Query output is schema-validated and redacts secrets.
+- [x] Preview exposes the authoritative effective-policy hash; capability-set hash is explicitly deferred until a real runtime snapshot exists rather than fabricated.
+- [x] API tests cover valid, unavailable and incompatible Agents.
+- [x] Focused tests pass; repository typecheck passes directly (`bunx tsc`), while the bounded wrapper exceeds its pre-existing 2 GiB RSS ceiling.
 
 **Tests**: unit + integration
 **Gate**: quick

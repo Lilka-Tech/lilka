@@ -19,7 +19,7 @@ import { CreateAgencySchema } from "../../../server/lilka/agencies/inbound/route
 import { UuidSchema } from "@/server/shared/zod/uuid.schema";
 import { ConversationProcessingRunSchema } from "@/server/shared/types/conversation-processing";
 import { AgencyVersionListResponseSchema, AgencyVersionResponseSchema, QueryAgencyVersionByIdSchema, QueryAgencyVersionsByAgencyIdSchema, SaveAsNewAgencyVersionSchema, SetCurrentAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
-import { CognitiveEngineRefSchema } from "@/server/shared/types/cognitive-policy";
+import { COGNITIVE_OPERATIONS, CognitiveEngineRefSchema } from "@/server/shared/types/cognitive-policy";
 import { AgentListResponseSchema, AgentResponseSchema, CognitiveEngineListResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DecisionModelListResponseSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
 import { AgentRuntimeProfileIdSchema } from "@/server/shared/types/agent-runtime-behavior";
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema, DeleteAppearanceBackgroundResponseSchema, SaveAppearanceBackgroundInputSchema } from "../../../server/lilka/appearance-backgrounds/inbound/routers/../dtos/appearance-background.dto";
@@ -264,25 +264,36 @@ const appRouter = t.router({
     queryAgentEffectiveRuntime: publicProcedure
       .input(z.object({ agentId: UuidSchema, projectId: UuidSchema }))
       .output(z.object({
-      controller: z.string(),
-      memoryRetrieval: z.boolean(),
-      knowledgeRetrieval: z.boolean(),
-      toolFilter: z
-        .object({
-          denied: z.array(z.string()).optional(),
-          allowed: z.array(z.string()).optional(),
-        })
+  controller: z.enum(['closed', 'generative']),
+  effectivePolicyHash: z.string(),
+  capabilitySetHash: z.string().nullable(),
+  capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
+  memoryRetrieval: z.boolean(),
+  knowledgeRetrieval: z.boolean(),
+  toolFilter: z.object({ denied: z.array(z.string()).optional(), allowed: z.array(z.string()).optional() }).nullable(),
+  hasSubagentRoute: z.boolean(),
+  loopEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
+  toolRoutingEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
+  operations: z.array(
+    z.object({
+      operation: z.enum(COGNITIVE_OPERATIONS),
+      controller: z.enum(['closed', 'generative']),
+      engine: z
+        .object({ kind: z.enum(['model', 'decision', 'acp']), ref: z.string(), name: z.string(), capabilities: z.array(z.string()) })
         .nullable(),
-      hasSubagentRoute: z.boolean(),
-      loopEngine: z.object({
-        kind: z.enum(['model', 'decision', 'acp', 'none']),
-        ref: z.string().nullable(),
-      }),
-      toolRoutingEngine: z.object({
-        kind: z.enum(['model', 'decision', 'acp', 'none']),
-        ref: z.string().nullable(),
-      }),
-    }))
+      questionKind: z.enum(['choice', 'score', 'noul']).nullable(),
+      fallbackOn: z.array(z.string()),
+      onUnsupported: z.enum(['error', 'skip']).nullable(),
+      source: z.enum(['agent', 'project_default', 'project_restriction']).nullable(),
+      capabilityScope: z.object({ allowed: z.array(z.string()), denied: z.array(z.string()), dynamicCatalog: z.literal(true) }),
+      argumentCoverage: z.object({ status: z.enum(['dynamic', 'not_applicable']), sources: z.array(z.string()) }),
+      limits: z.object({ timeoutMs: z.number().nullable(), maxRetries: z.number().nullable(), minConfidence: z.number().nullable() }),
+      status: z.enum(['compatible', 'unavailable', 'incompatible', 'unconfigured']),
+      diagnostics: z.array(z.object({ code: z.string(), message: z.string() })),
+    }),
+  ),
+  compatibilityDiagnostics: z.array(z.object({ code: z.string(), operation: z.enum(COGNITIVE_OPERATIONS).optional(), message: z.string() })),
+}))
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     bulkApplyAgentRuntimeProfile: publicProcedure
       .input(z

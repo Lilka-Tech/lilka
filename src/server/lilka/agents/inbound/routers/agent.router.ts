@@ -7,7 +7,7 @@ import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/
 import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
-import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
+import { COGNITIVE_OPERATIONS, CognitiveEngineRefSchema, type CognitiveOperation } from '@/server/shared/types/cognitive-policy';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
@@ -46,6 +46,45 @@ import {
   toAgentResponse,
   UpdateAgentSchema,
 } from '../dtos/agent.dto';
+
+const RuntimeInspectionSchema = z.object({
+  controller: z.enum(['closed', 'generative']),
+  effectivePolicyHash: z.string(),
+  capabilitySetHash: z.string().nullable(),
+  capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
+  memoryRetrieval: z.boolean(),
+  knowledgeRetrieval: z.boolean(),
+  toolFilter: z.object({ denied: z.array(z.string()).optional(), allowed: z.array(z.string()).optional() }).nullable(),
+  hasSubagentRoute: z.boolean(),
+  loopEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
+  toolRoutingEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
+  operations: z.array(
+    z.object({
+      operation: z.enum(COGNITIVE_OPERATIONS),
+      controller: z.enum(['closed', 'generative']),
+      engine: z
+        .object({ kind: z.enum(['model', 'decision', 'acp']), ref: z.string(), name: z.string(), capabilities: z.array(z.string()) })
+        .nullable(),
+      questionKind: z.enum(['choice', 'score', 'noul']).nullable(),
+      fallbackOn: z.array(z.string()),
+      onUnsupported: z.enum(['error', 'skip']).nullable(),
+      source: z.enum(['agent', 'project_default', 'project_restriction']).nullable(),
+      capabilityScope: z.object({ allowed: z.array(z.string()), denied: z.array(z.string()), dynamicCatalog: z.literal(true) }),
+      argumentCoverage: z.object({ status: z.enum(['dynamic', 'not_applicable']), sources: z.array(z.string()) }),
+      limits: z.object({ timeoutMs: z.number().nullable(), maxRetries: z.number().nullable(), minConfidence: z.number().nullable() }),
+      status: z.enum(['compatible', 'unavailable', 'incompatible', 'unconfigured']),
+      diagnostics: z.array(z.object({ code: z.string(), message: z.string() })),
+    }),
+  ),
+  compatibilityDiagnostics: z.array(z.object({ code: z.string(), operation: z.enum(COGNITIVE_OPERATIONS).optional(), message: z.string() })),
+});
+
+function questionKindFor(operation: CognitiveOperation, controller: 'closed' | 'generative'): 'choice' | 'score' | 'noul' | null {
+  if (controller !== 'closed') return null;
+  if (operation === 'memory_selection' || operation === 'knowledge_selection' || operation === 'context_selection') return 'score';
+  if (operation === 'reasoning' || operation === 'generation' || operation === 'coding' || operation === 'memory_write') return null;
+  return 'choice';
+}
 
 @Router()
 export class AgentRouter {
@@ -208,26 +247,7 @@ export class AgentRouter {
 
   @Query({
     input: z.object({ agentId: UuidSchema, projectId: UuidSchema }),
-    output: z.object({
-      controller: z.string(),
-      memoryRetrieval: z.boolean(),
-      knowledgeRetrieval: z.boolean(),
-      toolFilter: z
-        .object({
-          denied: z.array(z.string()).optional(),
-          allowed: z.array(z.string()).optional(),
-        })
-        .nullable(),
-      hasSubagentRoute: z.boolean(),
-      loopEngine: z.object({
-        kind: z.enum(['model', 'decision', 'acp', 'none']),
-        ref: z.string().nullable(),
-      }),
-      toolRoutingEngine: z.object({
-        kind: z.enum(['model', 'decision', 'acp', 'none']),
-        ref: z.string().nullable(),
-      }),
-    }),
+    output: RuntimeInspectionSchema,
   })
   async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string }) {
     if (!this.projectRuntimeContextPolicy) throw new Error('Runtime policy service unavailable');
@@ -235,7 +255,72 @@ export class AgentRouter {
     if (!agent || agent.scopeProjectId !== input.projectId) {
       throw new TRPCError({ code: 'NOT_FOUND', message: 'Agent not found in project' });
     }
-    return this.projectRuntimeContextPolicy.resolveEffectivePolicySummary(agent, input.projectId);
+    const [policy, summary, catalog] = await Promise.all([
+      this.projectRuntimeContextPolicy.resolveEffectivePolicy(agent, input.projectId),
+      this.projectRuntimeContextPolicy.resolveEffectivePolicySummary(agent, input.projectId),
+      this.cognitiveCatalog.list(),
+    ]);
+    const descriptors = new Map(catalog.map((entry) => [`${entry.ref.kind}:${entry.ref.id}`, entry]));
+    const catalogDiagnostics = await this.cognitiveCatalog.inspect(policy);
+    const compatibilityDiagnostics = [
+      ...policy.compatibilityDiagnostics,
+      ...catalogDiagnostics.map((entry) => ({ code: entry.code, operation: entry.operation, message: entry.message })),
+    ];
+    const operations = COGNITIVE_OPERATIONS.map((operation) => {
+      const route = policy.routes[operation];
+      const engineRef = route?.engines[0];
+      const descriptor = engineRef ? descriptors.get(`${engineRef.kind}:${engineRef.id}`) : undefined;
+      const diagnostics = compatibilityDiagnostics.filter((entry) => entry.operation === operation);
+      const status = !route?.engines.length
+        ? 'unconfigured'
+        : diagnostics.length
+          ? descriptor?.unavailableReason
+            ? 'unavailable'
+            : 'incompatible'
+          : 'compatible';
+      return {
+        operation,
+        controller: policy.controller,
+        engine: engineRef
+          ? {
+              kind: engineRef.kind,
+              ref: engineRef.id,
+              name: descriptor?.name ?? engineRef.id,
+              capabilities: descriptor?.capabilities ?? [],
+            }
+          : null,
+        questionKind: questionKindFor(operation, policy.controller),
+        fallbackOn: route?.fallbackOn ?? [],
+        onUnsupported: route?.onUnsupported ?? null,
+        source: policy.provenance[`routes.${operation}`]?.source ?? null,
+        capabilityScope: {
+          allowed: policy.toolFilter?.allowed ?? [],
+          denied: policy.toolFilter?.denied ?? [],
+          dynamicCatalog: true as const,
+        },
+        argumentCoverage: {
+          status: route?.engines.length ? ('dynamic' as const) : ('not_applicable' as const),
+          sources: route?.engines.length
+            ? ['constant', 'schema_default', 'authenticated_identity', 'active_project', 'workspace_context', 'message_slot', 'finite_choice', 'prior_result', 'user_input']
+            : [],
+        },
+        limits: {
+          timeoutMs: route?.timeoutMs ?? null,
+          maxRetries: route?.maxRetries ?? null,
+          minConfidence: route?.minConfidence ?? null,
+        },
+        status,
+        diagnostics: diagnostics.map(({ code, message }) => ({ code, message })),
+      };
+    });
+    return RuntimeInspectionSchema.parse({
+      ...summary,
+      effectivePolicyHash: policy.effectivePolicyHash,
+      capabilitySetHash: null,
+      capabilitySetHashStatus: 'runtime_snapshot_required',
+      operations,
+      compatibilityDiagnostics,
+    });
   }
 
   @Mutation({
