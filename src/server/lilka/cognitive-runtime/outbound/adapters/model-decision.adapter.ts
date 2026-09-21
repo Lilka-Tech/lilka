@@ -4,7 +4,7 @@ import type { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { withClosedModelSelection } from '@/server/shared/modules/ai/closed-model-selection';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
-import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
+import { DecisionModelContract, type DecisionProviderCapabilities } from '../../domain/contracts/decision-model.contract';
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
 import { DECISION_OPERATION } from '../../domain/services/cognitive-policy';
 import { withDecisionDeadline } from '../../domain/services/decision-deadline';
@@ -101,6 +101,16 @@ export class ModelDecisionAdapter extends DecisionModelContract {
     private readonly model: ModelEntity,
   ) {
     super();
+  }
+
+  capabilities(): DecisionProviderCapabilities {
+    return {
+      protocolVersion: 'closed-model-choice-v1',
+      questionKinds: ['choice'],
+      maxBatchSize: 100,
+      confidence: { supported: false },
+      speculativeFanOut: false,
+    };
   }
 
   supportsSpeculativeFanOut(): boolean {

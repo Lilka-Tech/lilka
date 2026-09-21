@@ -69,7 +69,7 @@ export class DecisionModelRegistryService {
       adapter: resolved.adapter,
       backend: resolved.entity.backendKind,
       capabilities: decisionCognitiveCapabilities({
-        confidence: resolved.adapter.capabilities?.().confidence === true,
+        confidence: resolved.adapter.capabilities?.().confidence.supported === true,
         speculativeFanOut: supportsSpeculativeFanOut,
       }),
       supportsSpeculativeFanOut,

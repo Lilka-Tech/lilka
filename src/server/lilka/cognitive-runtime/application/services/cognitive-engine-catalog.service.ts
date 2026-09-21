@@ -113,7 +113,7 @@ export class CognitiveEngineCatalogService {
       if (!resolved) return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };
       const adapter = resolved.adapter;
       descriptor.capabilities = decisionCognitiveCapabilities({
-        confidence: adapter.capabilities?.().confidence === true,
+        confidence: adapter.capabilities?.().confidence.supported === true,
         speculativeFanOut: model.supportsSpeculativeFanOut !== false && adapter.supportsSpeculativeFanOut(),
       });
       if (model.backendKind === DecisionBackendKind.JEV && !(resolved.apiKey ?? process.env.TYPESAFE_API_KEY)?.trim())

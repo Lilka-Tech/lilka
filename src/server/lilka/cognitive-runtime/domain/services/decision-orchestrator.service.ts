@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { assertDecisionRequestSupported } from '../contracts/decision-model.contract';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { DecisionModelRegistryService, type ResolvedDecisionModel } from '../../application/services/decision-model-registry.service';
@@ -809,6 +810,7 @@ export class DecisionOrchestratorService {
     preserveUnknownConfidence = false,
   ): Promise<DecisionResult> {
     if (preferFanOut && resolved.entity.supportsSpeculativeFanOut !== false && resolved.adapter.supportsSpeculativeFanOut())
+      assertDecisionRequestSupported(resolved.adapter, request);
       return resolved.adapter.decide(request);
     const selections: DecisionResult['selections'] = [];
     let confidence = 1;
@@ -818,17 +820,20 @@ export class DecisionOrchestratorService {
     const questionIds = new Set(request.space.questions.map((question) => question.id));
     for (const question of request.space.questions) {
       request.abortSignal?.throwIfAborted();
+      const parentQuestionId = question.parentQuestionId;
       if (
-        question.parentQuestionId &&
-        questionIds.has(question.parentQuestionId) &&
-        !selections.some((selection) => selection.questionId === question.parentQuestionId && selection.candidateId === question.parentOptionId)
+        parentQuestionId &&
+        questionIds.has(parentQuestionId ?? '') &&
+        !selections.some((selection) => selection.questionId === parentQuestionId && selection.candidateId === question.parentOptionId)
       )
         continue;
       const space: DecisionSpace = {
         ...request.space,
         questions: [{ ...question, speculative: false }],
       };
-      const result = await resolved.adapter.decide({ ...request, space });
+      const resolvedRequest = { ...request, space };
+      assertDecisionRequestSupported(resolved.adapter, resolvedRequest);
+      const result = await resolved.adapter.decide(resolvedRequest);
       request.abortSignal?.throwIfAborted();
       if (result.domain !== request.domain || result.selections.some((selection) => selection.questionId !== question.id))
         throw new Error('invalid_sequential_decision');

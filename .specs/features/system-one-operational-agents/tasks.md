@@ -111,15 +111,17 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: Existing `capabilities()` and `supportsSpeculativeFanOut()` contract.
 **Requirement**: S1OA-01, S1OA-05
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] All adapters must explicitly or conservatively declare capabilities.
-- [ ] Unsupported question kinds fail compatibility before inference.
-- [ ] Fake/model adapters retain deterministic capability behavior in unit tests.
-- [ ] Focused tests and Quick gate pass.
+- [x] All adapters must explicitly or conservatively declare capabilities.
+- [x] Unsupported question kinds fail compatibility before inference.
+- [x] Fake/model adapters retain deterministic capability behavior in unit tests.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit
 **Gate**: quick

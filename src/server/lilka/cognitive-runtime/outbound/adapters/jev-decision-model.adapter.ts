@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import type { OperationalOutcome } from '@/server/shared/types/operational-result';
-import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
+import { DecisionModelContract, type DecisionProviderCapabilities } from '../../domain/contracts/decision-model.contract';
 import {
   choiceOptions,
   DECISION_DOMAIN_TOOL_ROUTING,
@@ -74,8 +74,14 @@ function renderCandidateCriterion(option: DecisionCandidate): string {
 
 @Injectable()
 export class JevDecisionModelAdapter extends DecisionModelContract {
-  capabilities(): { confidence: boolean } {
-    return { confidence: true };
+  capabilities(): DecisionProviderCapabilities {
+    return {
+      protocolVersion: 'systemone-v1',
+      questionKinds: ['choice', 'score', 'noul'],
+      maxBatchSize: 100,
+      confidence: { supported: true, semantics: 'provider_reported' },
+      speculativeFanOut: true,
+    };
   }
 
   constructor(

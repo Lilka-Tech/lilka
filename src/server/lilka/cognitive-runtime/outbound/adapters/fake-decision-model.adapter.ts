@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
-import { DecisionModelContract } from '../../domain/contracts/decision-model.contract';
+import { DecisionModelContract, type DecisionProviderCapabilities } from '../../domain/contracts/decision-model.contract';
 import {
   choiceOptions,
   type DecisionRequest,
@@ -20,8 +20,14 @@ type FakeDecisionConfig = {
 
 @Injectable()
 export class FakeDecisionModelAdapter extends DecisionModelContract {
-  capabilities(): { confidence: boolean } {
-    return { confidence: true };
+  capabilities(): DecisionProviderCapabilities {
+    return {
+      protocolVersion: 'fake-choice-v1',
+      questionKinds: ['choice'],
+      maxBatchSize: 100,
+      confidence: { supported: true, semantics: 'fixture_probability' },
+      speculativeFanOut: true,
+    };
   }
 
   supportsSpeculativeFanOut(): boolean {

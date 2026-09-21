@@ -157,11 +157,11 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| S1OA-01 | P1: typed provider contract | Tasks | Pending |
+| S1OA-01 | P1: typed provider contract | Execute | In Progress (T2 complete; T3 pending) |
 | S1OA-02 | P1: typed provider contract | Execute | Complete (T1) |
 | S1OA-03 | P1: typed provider contract | Execute | Complete (T1) |
 | S1OA-04 | P1: typed provider contract | Execute | Complete (T1) |
-| S1OA-05 | P1: typed provider contract | Tasks | Pending |
+| S1OA-05 | P1: typed provider contract | Execute | Complete (T2) |
 | S1OA-06 | P1: typed provider contract | Tasks | Pending |
 | S1OA-07 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-08 | P1: dynamic closed execution | Tasks | Pending |
