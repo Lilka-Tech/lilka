@@ -20,6 +20,11 @@ type ReadOnlyCapability = {
   execute(arguments_: Record<string, unknown>): Promise<unknown>;
 };
 
+export type SystemOneOperationalHarnessOptions = {
+  layaEndpoint?: string;
+  authorizedMcpEvidence?: { integration: string; tool: string; authenticated: true; issues: Array<{ key: string; summary?: string; status?: string }> };
+};
+
 const EFFECTIVE_POLICY_HASH = digest({ controller: 'closed', provider: 'decision:fixture', routes: ['loop', 'tool_selection', 'tool_arguments'] });
 const AGENT_ID = '00000000-0000-4000-8000-000000000101';
 const prompts: Record<OperationalScenarioId, string> = {
@@ -30,7 +35,7 @@ const prompts: Record<OperationalScenarioId, string> = {
 };
 
 /** One immutable closed-agent configuration with read-only capabilities over four transports. */
-export async function createSystemOneOperationalHarness() {
+export async function createSystemOneOperationalHarness(options: SystemOneOperationalHarnessOptions = {}) {
   const root = await mkdtemp(join(tmpdir(), 'lilka-system-one-operational-'));
   const targetFolder = join(root, 'workspace', 'nested', 'regression-target');
   const trackedFile = join(root, 'workspace', 'tracked.txt');
@@ -47,13 +52,16 @@ export async function createSystemOneOperationalHarness() {
   const mcpTools = new Map([
     [
       'jira.search_current_user_tickets',
-      async () => ({
-        transport: 'mcp',
-        issues: [
-          { key: 'LILKA-101', summary: 'Validate System 1', status: 'Open', assignee: 'current-user' },
-          { key: 'LILKA-102', summary: 'Inspect closed runtime', status: 'In Progress', assignee: 'current-user' },
-        ],
-      }),
+      async () =>
+        options.authorizedMcpEvidence
+          ? { transport: 'mcp', provenance: { integration: options.authorizedMcpEvidence.integration, tool: options.authorizedMcpEvidence.tool }, issues: options.authorizedMcpEvidence.issues }
+          : {
+              transport: 'mcp',
+              issues: [
+                { key: 'LILKA-101', summary: 'Validate System 1', status: 'Open', assignee: 'current-user' },
+                { key: 'LILKA-102', summary: 'Inspect closed runtime', status: 'In Progress', assignee: 'current-user' },
+              ],
+            },
     ],
   ]);
   const capabilities: ReadOnlyCapability[] = [
@@ -82,6 +90,7 @@ export async function createSystemOneOperationalHarness() {
     capabilities.map(({ proposal }) => ({ id: proposal.capability.id, schema: proposal.inputSchemaHash })),
   );
   const generativeRequests: Array<{ scenario: OperationalScenarioId; reason: string }> = [];
+  const decisionRequests: Array<{ endpoint: string; scenario: OperationalScenarioId }> = [];
   const executor = new ClosedAgentExecutorService();
 
   return {
@@ -90,6 +99,7 @@ export async function createSystemOneOperationalHarness() {
     effectivePolicyHash: EFFECTIVE_POLICY_HASH,
     capabilitySetHash,
     generativeRequests,
+    decisionRequests,
     configuration: Object.freeze({ agentId: AGENT_ID, effectivePolicyHash: EFFECTIVE_POLICY_HASH, capabilitySetHash }),
     async run(scenario: OperationalScenarioId, fault?: OperationalFault): Promise<OperationalHarnessResult> {
       const prompt = prompts[scenario];
@@ -108,7 +118,9 @@ export async function createSystemOneOperationalHarness() {
             return { action: 'abstain', trace: { questionKind: 'noul', probability: 0.01, confidence: 0.99, fallback: 'partial_failure' } };
           }
           if (observations.length) return { action: 'done', trace: { questionKind: 'noul', probability: 0.99, confidence: 0.99 } };
-          const selected = selectCapability(prompt, capabilities);
+          const selected = options.layaEndpoint
+            ? await selectCapabilityWithLaya(options.layaEndpoint, scenario, prompt, capabilities, decisionRequests)
+            : selectCapability(prompt, capabilities);
           return { action: 'execute', proposalId: selected.proposal.id, trace: { questionKind: 'choice', confidence: 0.99 } };
         },
         resolveArguments: async (proposal) => ({
@@ -135,6 +147,38 @@ export async function createSystemOneOperationalHarness() {
       await rm(root, { recursive: true, force: true });
     },
   };
+}
+
+async function selectCapabilityWithLaya(
+  endpoint: string,
+  scenario: OperationalScenarioId,
+  prompt: string,
+  capabilities: ReadOnlyCapability[],
+  requests: Array<{ endpoint: string; scenario: OperationalScenarioId }>,
+): Promise<ReadOnlyCapability> {
+  const url = new URL(endpoint);
+  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('Real Laya fixture requires loopback');
+  requests.push({ endpoint: url.toString(), scenario });
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: 'laya-typed-decisions',
+      state: { prompt },
+      questions: {
+        capability: {
+          type: 'choice',
+          instructions: `Choose the single authorized capability that best completes this request: ${prompt}`,
+          criteria: Object.fromEntries(capabilities.map(({ proposal }) => [proposal.id, proposal.description])),
+        },
+      },
+    }),
+  });
+  if (!response.ok) throw new Error(`Real Laya decision failed: ${response.status}`);
+  const payload = (await response.json()) as { answers?: { capability?: { choice?: string } } };
+  const selected = capabilities.find(({ proposal }) => proposal.id === payload.answers?.capability?.choice);
+  if (!selected) throw new Error('Real Laya selected an unknown capability');
+  return selected;
 }
 
 function capability(

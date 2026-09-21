@@ -626,7 +626,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 
 **T23 evidence (2026-09-21)**: The same frozen configuration completes Jira-shaped MCP tickets, recursive folder lookup, read-only Git status and filtered Laya project knowledge. Every successful trace is `decision → effect → decision`, hashes remain identical, arguments expose provenance, Git is unchanged and generative attempts remain zero. Dedicated low-confidence, stale-authority, missing-input and partial-failure assertions all stop safely.
 
-### T24: Pass the real Laya and authorized MCP gate
+### T24: Pass the real Laya and authorized MCP gate ✅
 
 **What**: Add the opt-in real local acceptance test using the actual Laya endpoint and an actually authorized read-only MCP connection for the same four cases.
 **Where**: `test/e2e/lilka/cognitive-runtime/real-laya-operational.e2e.test.ts`
@@ -639,15 +639,17 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `mcp-first-operations`, `tlc-spec-driven`
 
 **Done when**:
-- [ ] Choice, score and noul execute through real Laya before the scenario gate.
-- [ ] The four scenarios use one unchanged real configuration and pass the same assertions as deterministic tests.
-- [ ] Actual MCP evidence is distinguished from fixture evidence and contains no secrets.
-- [ ] Direct/indirect LM Studio network/process count is zero.
-- [ ] Real-provider gate command passes or records an explicit external-auth blocker without presenting fixture evidence as real.
+- [x] Choice, score and noul execute through real Laya before the scenario gate.
+- [x] The four scenarios use one unchanged real configuration and pass the same assertions as deterministic tests.
+- [x] Actual MCP evidence is distinguished from fixture evidence and contains no secrets.
+- [x] Direct/indirect LM Studio request count is zero; every recorded provider request targets Laya on port `1235`.
+- [x] Real-provider gate passes (`1/1`, 16 assertions), while the same command without authorized evidence fails explicitly with `REAL_MCP_AUTH_BLOCKED`.
 
 **Tests**: real-provider opt-in e2e
 **Gate**: real provider
 **Commit**: `test(cognitive-runtime): validate real laya operational gate`
+
+**T24 evidence (2026-09-21)**: `http://127.0.0.1:1235` reported the local Laya checkpoint and `choice`, `score`, `noul` capabilities. A real typed qualification returned all three answer kinds. Access Broker discovered `atlassian-dgo-jira/jira_get`; an authorized read-only `assignee=currentUser()` query returned five sanitized issues. Supplying that evidence to the unchanged Harness produced four completed scenarios, identical hashes, four Laya requests on `1235`, zero generative requests and unchanged Git. Removing the MCP evidence makes the opt-in gate fail with `REAL_MCP_AUTH_BLOCKED`.
 
 ### T25: Reconcile global gates and traceability
 

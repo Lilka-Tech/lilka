@@ -182,12 +182,12 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-23 | P1: native chat outcomes | Execute | Complete (T10 bounded collections and T19 declared-field/raw renderers) |
 | S1OA-24 | P1: native chat outcomes | Execute | Complete (T10/T13/T19 structured recovery and T20 resumable run UI) |
 | S1OA-25 | P1: native chat outcomes | Execute | Complete (T10/T11 persisted trace contract and T20 ordered semantic inspection) |
-| S1OA-26 | P1: transport-neutral real gate | Execute | Deterministic complete (T22/T23); real gate pending T24 |
-| S1OA-27 | P1: transport-neutral real gate | Execute | Deterministic complete (T23); authorized MCP pending T24 |
-| S1OA-28 | P1: transport-neutral real gate | Execute | Deterministic complete (T23); real Laya pending T24 |
-| S1OA-29 | P1: transport-neutral real gate | Execute | Deterministic complete (T23); real Laya pending T24 |
-| S1OA-30 | P1: transport-neutral real gate | Execute | Deterministic complete (T23); real Laya pending T24 |
-| S1OA-31 | P1: transport-neutral real gate | Execute | Deterministic complete (T22/T23); real isolation pending T24 |
+| S1OA-26 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24) |
+| S1OA-27 | P1: transport-neutral real gate | Execute | Complete (T23/T24 authorized Jira MCP) |
+| S1OA-28 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
+| S1OA-29 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
+| S1OA-30 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
+| S1OA-31 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24 zero generative requests) |
 
 **Coverage:** 31 total, 0 mapped to implementation tasks, 31 ready for task decomposition after design approval.
 
