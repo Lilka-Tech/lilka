@@ -246,6 +246,128 @@
   color: var(--lk-fg-2);
 }
 
+.runtimeMatrix {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-md);
+  background: var(--lk-bg-2);
+}
+
+.runtimeMatrixHeader {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+
+.runtimeMatrixHeader code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--lk-fg-3);
+}
+
+.runtimeMatrixTable {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.runtimeMatrixRow {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(92px, 0.7fr) minmax(140px, 1.2fr) minmax(220px, 2fr);
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--lk-divider);
+  border-radius: var(--lk-r-sm);
+  background: var(--lk-panel);
+  font-size: 11px;
+}
+
+.runtimeMatrixRow[data-status='incompatible'],
+.runtimeMatrixRow[data-status='unavailable'] {
+  border-color: var(--lk-danger-fg, #c53030);
+}
+
+.runtimeOperationIdentity,
+.runtimeOperationEngine {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.runtimeOperationIdentity span {
+  color: var(--lk-fg-3);
+}
+
+.runtimeOperationEngineName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  color: var(--lk-fg-2);
+}
+
+.runtimeOperationBadges {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.runtimeOperationBadges > span {
+  max-width: 100%;
+  padding: 2px 6px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--lk-border);
+  border-radius: 999px;
+  color: var(--lk-fg-3);
+  background: var(--lk-bg-2);
+}
+
+.runtimeOperationDetails {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 10px;
+  margin: 0;
+}
+
+.runtimeOperationDetails div {
+  min-width: 0;
+}
+
+.runtimeOperationDetails dt {
+  color: var(--lk-fg-4);
+}
+
+.runtimeOperationDetails dd {
+  margin: 1px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.runtimeOperationDiagnostic {
+  grid-column: 1 / -1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--lk-danger-fg, #c53030);
+}
+
+@media (max-width: 640px) {
+  .runtimeMatrixRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .runtimeOperationDetails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .inheritBadge {
   display: inline-flex;
   align-items: center;

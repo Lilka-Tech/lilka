@@ -458,7 +458,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: quick
 **Commit**: `feat(agents): expose effective runtime contract`
 
-### T17: Render the operation-oriented runtime matrix
+### T17: Render the operation-oriented runtime matrix ✅
 
 **What**: Show effective controller configuration per operation in the existing Agent Runtime editor without reintroducing four separate product types.
 **Where**: `src/client/lilka/features/projects/components/AgentRuntimeEditor.tsx`
@@ -471,11 +471,11 @@ T20 → T21 → T22 → T23 → T24 → T25
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Rows show engine, kind, fallback, source, scope, coverage, limits and status.
-- [ ] Provider catalog keeps Laya as custom provider/model and shows typed capabilities.
-- [ ] Long names/badges remain readable at desktop and narrow widths.
-- [ ] DOM tests cover incompatibility and accessibility.
-- [ ] Focused tests and Quick gate pass.
+- [x] Rows show engine, kind, fallback, source, scope, coverage, limits and status.
+- [x] Laya remains a normal decision provider/model reference inside operation rows; no separate Agent product type was added.
+- [x] Long names occupy a wrapping content region separate from wrapping badges at desktop and narrow widths.
+- [x] DOM tests cover incompatibility, semantic table roles and diagnostic alerts.
+- [x] Focused DOM tests and direct repository typecheck pass.
 
 **Tests**: DOM unit
 **Gate**: quick

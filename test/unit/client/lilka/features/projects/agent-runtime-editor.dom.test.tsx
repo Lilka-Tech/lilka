@@ -110,3 +110,61 @@ it('renders tools block with inherit and deny field (ARTB-02)', async () => {
     await close();
   }
 });
+
+it('renders the effective runtime as operation rows without hiding long provider names (S1OA-18, S1OA-20, S1OA-21)', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    HTMLElement: browser.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { AgentRuntimeMatrix } = await import('@/client/lilka/features/projects/harness/sections/AgentRuntimeEditor');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () =>
+      root.render(
+        <AgentRuntimeMatrix
+          effectivePolicyHash="policy-hash-kept-visible"
+          operations={[
+            {
+              operation: 'tool_selection',
+              controller: 'closed',
+              engine: {
+                kind: 'decision',
+                ref: 'laya-id',
+                name: 'Laya local custom provider model with a deliberately long readable name',
+                capabilities: ['selection', 'confidence'],
+              },
+              questionKind: 'choice',
+              fallbackOn: ['low_confidence'],
+              onUnsupported: 'error',
+              source: 'agent',
+              capabilityScope: { allowed: ['jira.search'], denied: [], dynamicCatalog: true },
+              argumentCoverage: { status: 'dynamic', sources: ['authenticated_identity', 'message_slot'] },
+              limits: { timeoutMs: 5000, maxRetries: 1, minConfidence: 0.7 },
+              status: 'incompatible',
+              diagnostics: [{ code: 'unsupported_kind', message: 'score is not supported for tool_selection' }],
+            },
+          ]}
+        />,
+      ),
+    );
+    expect(container.querySelector('[role="table"]')).not.toBeNull();
+    expect(container.querySelectorAll('[role="row"]')).toHaveLength(1);
+    expect(container.textContent).toContain('Laya local custom provider model with a deliberately long readable name');
+    expect(container.textContent).toContain('choice');
+    expect(container.textContent).toContain('low_confidence');
+    expect(container.textContent).toContain('agent');
+    expect(container.textContent).toContain('1 allowed');
+    expect(container.textContent).toContain('2 sources');
+    expect(container.textContent).toContain('5000 ms');
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('tool_selection: score is not supported');
+    expect(container.querySelector('[data-status="incompatible"]')).not.toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});

@@ -31,6 +31,21 @@ type AgentRuntimeEditorProps = {
   showHarnessLink?: boolean;
 };
 
+type RuntimeOperation = {
+  operation: string;
+  controller: 'closed' | 'generative';
+  engine: { kind: 'model' | 'decision' | 'acp'; ref: string; name: string; capabilities: string[] } | null;
+  questionKind: 'choice' | 'score' | 'noul' | null;
+  fallbackOn: string[];
+  onUnsupported: 'error' | 'skip' | null;
+  source: 'agent' | 'project_default' | 'project_restriction' | null;
+  capabilityScope: { allowed: string[]; denied: string[]; dynamicCatalog: true };
+  argumentCoverage: { status: 'dynamic' | 'not_applicable'; sources: string[] };
+  limits: { timeoutMs: number | null; maxRetries: number | null; minConfidence: number | null };
+  status: 'compatible' | 'unavailable' | 'incompatible' | 'unconfigured';
+  diagnostics: Array<{ code: string; message: string }>;
+};
+
 function behaviorPrompts(list: { key: string; prompts?: Record<string, string> }[] | undefined, key: string) {
   return list?.find((item) => item.key === key)?.prompts ?? {};
 }
@@ -193,27 +208,7 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
           </div>
         </fieldset>
 
-        {summary ? (
-          <div className={styles.runtimeSummaryGrid} role="list" aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
-            <SummaryRow label={uiText('projects.behaviors.agentRuntime.summaryController')} value={summary.controller} />
-            <SummaryRow
-              label={uiText('projects.behaviors.agentRuntime.summaryLoopEngine')}
-              value={summary.loopEngine.kind === 'none' ? '—' : `${summary.loopEngine.kind}:${summary.loopEngine.ref ?? ''}`}
-            />
-            <SummaryRow
-              label={uiText('projects.behaviors.agentRuntime.summaryToolEngine')}
-              value={summary.toolRoutingEngine.kind === 'none' ? '—' : `${summary.toolRoutingEngine.kind}:${summary.toolRoutingEngine.ref ?? ''}`}
-            />
-            <SummaryRow
-              label={uiText('projects.behaviors.agentRuntime.summaryTools')}
-              value={
-                summary.toolFilter?.denied?.length
-                  ? uiText('projects.behaviors.agentRuntime.deniedCount', { count: summary.toolFilter.denied.length })
-                  : uiText('projects.behaviors.agentRuntime.inheritSuffix')
-              }
-            />
-          </div>
-        ) : null}
+        {summary ? <AgentRuntimeMatrix operations={summary.operations} effectivePolicyHash={summary.effectivePolicyHash} /> : null}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <Button variant="primary" size="sm" disabled={readOnly || !dirty || updateAgent.isPending || Boolean(saveBlocked)} onClick={save}>
@@ -233,11 +228,57 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operations: RuntimeOperation[]; effectivePolicyHash: string }) {
   return (
-    <div className={styles.runtimeSummaryRow} role="listitem">
-      <span className={styles.runtimeSummaryLabel}>{label}</span>
-      <span className={styles.runtimeSummaryValue}>{value}</span>
-    </div>
+    <section className={styles.runtimeMatrix} aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
+      <header className={styles.runtimeMatrixHeader}>
+        <strong>{uiText('agents.cognitive.operations')}</strong>
+        <code title={effectivePolicyHash}>{effectivePolicyHash.slice(0, 12)}</code>
+      </header>
+      <div className={styles.runtimeMatrixTable} role="table" aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
+        {operations.map((operation) => {
+          const scope = operation.capabilityScope.allowed.length
+            ? `${operation.capabilityScope.allowed.length} allowed`
+            : operation.capabilityScope.denied.length
+              ? `${operation.capabilityScope.denied.length} denied`
+              : 'dynamic catalog';
+          const limits = [
+            operation.limits.timeoutMs === null ? null : `${operation.limits.timeoutMs} ms`,
+            operation.limits.maxRetries === null ? null : `${operation.limits.maxRetries} retries`,
+            operation.limits.minConfidence === null ? null : `min ${operation.limits.minConfidence}`,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <div className={styles.runtimeMatrixRow} role="row" key={operation.operation} data-status={operation.status}>
+              <div className={styles.runtimeOperationIdentity} role="cell">
+                <strong>{operation.operation}</strong>
+                <span>{operation.controller}</span>
+              </div>
+              <div className={styles.runtimeOperationEngine} role="cell">
+                <span className={styles.runtimeOperationEngineName}>{operation.engine?.name ?? 'No engine'}</span>
+                <span className={styles.runtimeOperationBadges}>
+                  {operation.engine ? <span>{operation.engine.kind}</span> : null}
+                  {operation.questionKind ? <span>{operation.questionKind}</span> : null}
+                  <span>{operation.status}</span>
+                </span>
+              </div>
+              <dl className={styles.runtimeOperationDetails} role="cell">
+                <div><dt>Fallback</dt><dd>{operation.fallbackOn.join(', ') || operation.onUnsupported || '—'}</dd></div>
+                <div><dt>Source</dt><dd>{operation.source ?? '—'}</dd></div>
+                <div><dt>Scope</dt><dd>{scope}</dd></div>
+                <div><dt>Arguments</dt><dd>{operation.argumentCoverage.status === 'dynamic' ? `${operation.argumentCoverage.sources.length} sources` : '—'}</dd></div>
+                <div><dt>Limits</dt><dd>{limits || '—'}</dd></div>
+              </dl>
+              {operation.diagnostics.map((diagnostic) => (
+                <p className={styles.runtimeOperationDiagnostic} role="alert" key={`${operation.operation}:${diagnostic.code}`}>
+                  <strong>{operation.operation}</strong>: {diagnostic.message}
+                </p>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
