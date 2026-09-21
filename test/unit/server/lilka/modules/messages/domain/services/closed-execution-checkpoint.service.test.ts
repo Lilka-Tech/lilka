@@ -45,8 +45,12 @@ describe('ClosedExecutionCheckpointService', () => {
     const service = new ClosedExecutionCheckpointService(repo as any);
     await service.suspend(checkpointInput());
     await expect(service.resume({ runId: RUN_ID as any, ownerId: OWNER_ID as any, expectedVersion: 0, values: { folder: 'src' } })).rejects.toThrow('version');
-    await expect(service.resume({ runId: RUN_ID as any, ownerId: crypto.randomUUID() as any, expectedVersion: 1, values: { folder: 'src' } })).rejects.toThrow('owner');
-    await expect(service.resume({ runId: RUN_ID as any, ownerId: OWNER_ID as any, expectedVersion: 1, values: { folder: 'src', extra: true } })).rejects.toThrow('schema');
+    await expect(service.resume({ runId: RUN_ID as any, ownerId: crypto.randomUUID() as any, expectedVersion: 1, values: { folder: 'src' } })).rejects.toThrow(
+      'owner',
+    );
+    await expect(
+      service.resume({ runId: RUN_ID as any, ownerId: OWNER_ID as any, expectedVersion: 1, values: { folder: 'src', extra: true } }),
+    ).rejects.toThrow('schema');
     await expect(service.resume({ runId: RUN_ID as any, ownerId: OWNER_ID as any, expectedVersion: 1, values: { folder: '' } })).rejects.toThrow('schema');
     expect(repo.row.status).toBe('waiting_input');
   });
@@ -58,5 +62,15 @@ describe('ClosedExecutionCheckpointService', () => {
     const resumed = await service.resume({ runId: RUN_ID as any, ownerId: OWNER_ID as any, expectedVersion: 1, values: { folder: 'src' } });
     expect(resumed).toMatchObject({ version: 2, values: { folder: 'src' }, completedEffectFingerprints: ['effect-1'] });
     expect(repo.row).toMatchObject({ status: 'running', checkpointVersion: 2, waitingRequestId: null });
+  });
+
+  it('validates a persisted response without exposing its owner id or marking the run resumed before an executor exists', async () => {
+    const repo = repository();
+    const service = new ClosedExecutionCheckpointService(repo as any);
+    await service.suspend(checkpointInput());
+    const resumed = await service.resumeForRun({ runId: RUN_ID as any, expectedVersion: 1, values: { folder: 'src' } });
+    expect(resumed.values).toEqual({ folder: 'src' });
+    expect(resumed.version).toBe(2);
+    expect(repo.row).toMatchObject({ status: 'waiting_input', checkpointVersion: 1, waitingRequestId: 'request-1' });
   });
 });

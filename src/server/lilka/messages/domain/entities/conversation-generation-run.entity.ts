@@ -55,6 +55,9 @@ export class ConversationGenerationRunEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, z.record(z.string(), z.unknown()).nullable().optional())
   closedCheckpoint?: Record<string, unknown> | null;
 
+  @ZodColumn({ type: 'simple-json', default: '[]' }, z.array(z.record(z.string(), z.unknown())).default([]))
+  closedTrace!: Array<Record<string, unknown>>;
+
   @ZodColumn({ type: 'text' }, z.string())
   startedAt!: string;
 

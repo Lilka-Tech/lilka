@@ -86,6 +86,10 @@ export const ConversationStreamInputSchema = z
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'waiting_input', 'completed', 'error', 'cancelled']);
 export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
+export const ResumeClosedExecutionInputSchema = ConversationGenerationRunIdSchema.extend({
+  expectedVersion: z.number().int().nonnegative(),
+  values: z.record(z.string(), z.unknown()),
+});
 export const CancelConversationGenerationInputSchema = ConversationGenerationRunIdSchema.extend({
   conversationId: UuidSchema.optional(),
 });
@@ -125,6 +129,30 @@ export const ConversationGenerationRunSchema = z.object({
   checkpointId: z.string().optional(),
   stepCount: z.number().int().nonnegative().default(0),
   effectCount: z.number().int().nonnegative().default(0),
+  waitingInput: z
+    .object({
+      requestId: z.string(),
+      version: z.number().int().nonnegative(),
+      schema: z.record(z.string(), z.unknown()),
+      fields: z.array(z.string()),
+    })
+    .optional(),
+  activity: z.array(z.object({ kind: z.enum(['observation', 'effect']), ref: z.string() })).default([]),
+  closedTrace: z
+    .array(
+      z.object({
+        sequence: z.number().int().positive(),
+        kind: z.enum(['decision', 'effect', 'stop']),
+        questionKind: z.enum(['choice', 'score', 'noul']).optional(),
+        confidence: z.number().optional(),
+        probability: z.number().optional(),
+        argumentProvenance: z.record(z.string(), z.string()).optional(),
+        fallback: z.string().optional(),
+        durationMs: z.number().nonnegative(),
+        outcome: z.string(),
+      }),
+    )
+    .default([]),
 });
 export const ConversationGenerationRunHistorySchema = ConversationGenerationRunSchema.extend({
   conversationTitle: z.string().nullable(),
@@ -194,6 +222,7 @@ export type ConversationGenerationConversationInput = z.infer<typeof Conversatio
 export type CompactConversationContextInput = z.infer<typeof CompactConversationContextInputSchema>;
 export type ActiveConversationGenerationsInput = z.infer<typeof ActiveConversationGenerationsInputSchema>;
 export type ConversationGenerationRunResponse = z.infer<typeof ConversationGenerationRunSchema>;
+export type ResumeClosedExecutionInput = z.infer<typeof ResumeClosedExecutionInputSchema>;
 export type StartConversationGenerationResponse = z.infer<typeof StartConversationGenerationResponseSchema>;
 export type UpdateMessageInput = DeepPartial<MessageEntity> & { id: UUID };
 export type SubscriptionTaskMessageStream = z.infer<typeof SubscriptionTaskMessageStreamInput>;

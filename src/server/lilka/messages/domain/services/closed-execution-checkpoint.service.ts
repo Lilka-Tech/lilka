@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import Ajv from 'ajv';
+import type { ClosedExecutionResult } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 
@@ -12,6 +13,10 @@ export type ClosedExecutionCheckpoint = {
   pendingProposalId: string;
   observationReferences: string[];
   completedEffectFingerprints: string[];
+  observations?: ClosedExecutionResult['observations'];
+  trace?: ClosedExecutionResult['trace'];
+  steps?: number;
+  effects?: number;
   values?: Record<string, unknown>;
 };
 
@@ -59,5 +64,24 @@ export class ClosedExecutionCheckpointService {
       closedCheckpoint: resumed,
     });
     return resumed;
+  }
+
+  async resumeForRun(input: { runId: UUID; expectedVersion: number; values: Record<string, unknown> }): Promise<ClosedExecutionCheckpoint> {
+    const run = await this.runs.findById(input.runId);
+    const checkpoint = run?.closedCheckpoint as ClosedExecutionCheckpoint | null | undefined;
+    if (!checkpoint) throw new NotFoundException(`Closed execution checkpoint not found: ${input.runId}`);
+    if (run?.status !== 'waiting_input') throw new ConflictException('Closed execution run is not waiting for input');
+    return this.validateResume({ ...input, ownerId: checkpoint.ownerId }, checkpoint);
+  }
+
+  private async validateResume(
+    input: { runId: UUID; ownerId: UUID; expectedVersion: number; values: Record<string, unknown> },
+    checkpoint: ClosedExecutionCheckpoint,
+  ): Promise<ClosedExecutionCheckpoint> {
+    if (checkpoint.ownerId !== input.ownerId) throw new ForbiddenException('Checkpoint owner does not match the current principal');
+    if (checkpoint.version !== input.expectedVersion) throw new ConflictException('Checkpoint version is stale');
+    const validate = this.ajv.compile(checkpoint.schema);
+    if (!validate(input.values)) throw new UnprocessableEntityException(`Checkpoint input does not match schema: ${this.ajv.errorsText(validate.errors)}`);
+    return { ...checkpoint, version: checkpoint.version + 1, values: structuredClone(input.values) };
   }
 }

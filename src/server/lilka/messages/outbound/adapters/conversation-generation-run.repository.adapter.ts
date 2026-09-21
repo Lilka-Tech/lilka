@@ -72,6 +72,7 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
         | 'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion'
         | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'
         | 'closedCheckpoint'
+        | 'closedTrace'
       >
     >,
   ): Promise<ConversationGenerationRunEntity | null> {

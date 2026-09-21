@@ -39,6 +39,8 @@ import {
   type RespondAcpUserPromptInput,
   RespondAcpUserPromptInputSchema,
   RespondAcpUserPromptResponseSchema,
+  type ResumeClosedExecutionInput,
+  ResumeClosedExecutionInputSchema,
   StartConversationGenerationResponseSchema,
   SubscriptionConversationGenerationInput,
   SubscriptionConversationStreamInput,
@@ -213,6 +215,11 @@ export class MessageRouter {
   async queryConversationGenerationRunsByAgent(@Input() data: QueryConversationGenerationRunsByAgentInput) {
     this.logger.debug(`input=${JSON.stringify({ agentId: data.agentId, projectId: data.projectId, limit: data.limit })}`);
     return this.conversationGenerationRuns.queryRecentByAgentId(data);
+  }
+
+  @Mutation({ input: ResumeClosedExecutionInputSchema, output: ConversationGenerationRunSchema })
+  async resumeClosedExecution(@Input() data: ResumeClosedExecutionInput) {
+    return this.conversationGenerationRuns.resumeClosedExecution(data);
   }
 
   @Mutation({

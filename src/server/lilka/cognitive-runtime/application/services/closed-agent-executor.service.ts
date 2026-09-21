@@ -23,7 +23,20 @@ export type ClosedExecutionResult = {
   steps: number;
   effects: number;
   generativeInvocations: number;
-  inputRequest?: { requestId: string; schema: Record<string, unknown> };
+  inputRequest?: { requestId: string; schema: Record<string, unknown>; proposalId?: string };
+  trace: ClosedExecutionTraceEntry[];
+};
+
+export type ClosedExecutionTraceEntry = {
+  sequence: number;
+  kind: 'decision' | 'effect' | 'stop';
+  questionKind?: 'choice' | 'score' | 'noul';
+  confidence?: number;
+  probability?: number;
+  argumentProvenance?: Record<string, string>;
+  fallback?: string;
+  durationMs: number;
+  outcome: string;
 };
 
 type Decision = {
@@ -31,6 +44,7 @@ type Decision = {
   proposalId?: string;
   decision?: unknown;
   generativeInvocations?: number;
+  trace?: Pick<ClosedExecutionTraceEntry, 'questionKind' | 'confidence' | 'probability' | 'fallback'>;
 };
 
 export type ClosedExecutionInput = {
@@ -40,33 +54,55 @@ export type ClosedExecutionInput = {
   limits: { maxSteps: number; maxEffects: number; maxNoProgress: number; timeoutMs: number };
   buildStep(observations: ClosedObservation[]): Promise<{ proposals: CapabilityProposal[]; capabilitySetHash: string }>;
   decide(input: { proposals: CapabilityProposal[]; observations: ClosedObservation[]; signal: AbortSignal }): Promise<Decision>;
-  resolveArguments(proposal: CapabilityProposal, observations: ClosedObservation[]): Promise<{
+  resolveArguments(
+    proposal: CapabilityProposal,
+    observations: ClosedObservation[],
+  ): Promise<{
     arguments: Record<string, ResolvedArgument>;
     missingInput?: { requestId: string; schema: Record<string, unknown> };
   }>;
-  guardEffect(input: { proposal: CapabilityProposal; arguments: Record<string, ResolvedArgument>; completedEffectFingerprints: ReadonlySet<string> }): Promise<
-    { allowed: true; fingerprint: string } | { allowed: false; code: string }
-  >;
-  executeEffect(input: { proposal: CapabilityProposal; arguments: Record<string, unknown>; fingerprint: string }): Promise<
-    { ok: true; value: unknown; evidence?: string[] } | { ok: false; error: string; evidence?: string[] }
-  >;
+  guardEffect(input: {
+    proposal: CapabilityProposal;
+    arguments: Record<string, ResolvedArgument>;
+    completedEffectFingerprints: ReadonlySet<string>;
+  }): Promise<{ allowed: true; fingerprint: string } | { allowed: false; code: string }>;
+  executeEffect(input: {
+    proposal: CapabilityProposal;
+    arguments: Record<string, unknown>;
+    fingerprint: string;
+  }): Promise<{ ok: true; value: unknown; evidence?: string[] } | { ok: false; error: string; evidence?: string[] }>;
+  initialState?: Pick<ClosedExecutionResult, 'observations' | 'completedEffectFingerprints' | 'steps' | 'effects' | 'trace'>;
 };
 
 @Injectable()
 export class ClosedAgentExecutorService {
   async execute(input: ClosedExecutionInput): Promise<ClosedExecutionResult> {
     const started = Date.now();
-    const observations: ClosedObservation[] = [];
-    const completed = new Set<string>();
+    const observations: ClosedObservation[] = structuredClone(input.initialState?.observations ?? []);
+    const completed = new Set<string>(input.initialState?.completedEffectFingerprints ?? []);
+    const trace: ClosedExecutionTraceEntry[] = structuredClone(input.initialState?.trace ?? []);
     let capabilitySetHash = '';
-    let steps = 0;
-    let effects = 0;
+    let steps = input.initialState?.steps ?? 0;
+    let effects = input.initialState?.effects ?? 0;
     let generativeInvocations = 0;
     let lastFingerprint: string | undefined;
     let repeats = 0;
-    const finish = (status: ClosedExecutionResult['status'], stopReason: string, inputRequest?: ClosedExecutionResult['inputRequest']): ClosedExecutionResult => ({
-      status, stopReason, effectivePolicyHash: input.effectivePolicyHash, capabilitySetHash, observations, completedEffectFingerprints: [...completed],
-      steps, effects, generativeInvocations, ...(inputRequest ? { inputRequest } : {}),
+    const finish = (
+      status: ClosedExecutionResult['status'],
+      stopReason: string,
+      inputRequest?: ClosedExecutionResult['inputRequest'],
+    ): ClosedExecutionResult => ({
+      status,
+      stopReason,
+      effectivePolicyHash: input.effectivePolicyHash,
+      capabilitySetHash,
+      observations,
+      completedEffectFingerprints: [...completed],
+      steps,
+      effects,
+      generativeInvocations,
+      ...(inputRequest ? { inputRequest } : {}),
+      trace,
     });
 
     try {
@@ -75,8 +111,14 @@ export class ClosedAgentExecutorService {
         if (Date.now() - started >= input.limits.timeoutMs) return finish('partial', 'timeout');
         const step = await bounded(input.buildStep(observations), input.limits.timeoutMs - (Date.now() - started), input.signal);
         capabilitySetHash ||= step.capabilitySetHash;
-        const decision = await bounded(input.decide({ proposals: step.proposals, observations, signal: input.signal }), input.limits.timeoutMs - (Date.now() - started), input.signal);
+        const decisionStarted = Date.now();
+        const decision = await bounded(
+          input.decide({ proposals: step.proposals, observations, signal: input.signal }),
+          input.limits.timeoutMs - (Date.now() - started),
+          input.signal,
+        );
         steps += 1;
+        trace.push({ sequence: trace.length + 1, kind: 'decision', ...decision.trace, durationMs: Date.now() - decisionStarted, outcome: decision.action });
         generativeInvocations += decision.generativeInvocations ?? 0;
         if (generativeInvocations > 0) return finish('failed', 'generative_invocation_forbidden');
         if (decision.action === 'done') return finish('completed', 'done');
@@ -85,7 +127,7 @@ export class ClosedAgentExecutorService {
         const proposal = step.proposals.find(({ id }) => id === decision.proposalId);
         if (!proposal) return finish('failed', 'proposal_missing');
         const resolved = await input.resolveArguments(proposal, observations);
-        if (resolved.missingInput) return finish('waiting_input', 'input_required', resolved.missingInput);
+        if (resolved.missingInput) return finish('waiting_input', 'input_required', { ...resolved.missingInput, proposalId: proposal.id });
         if (effects >= input.limits.maxEffects) return finish('partial', 'effect_budget_exceeded');
         const guard = await input.guardEffect({ proposal, arguments: resolved.arguments, completedEffectFingerprints: completed });
         if (!guard.allowed) return finish('partial', guard.code);
@@ -93,10 +135,29 @@ export class ClosedAgentExecutorService {
         lastFingerprint = guard.fingerprint;
         if (repeats > input.limits.maxNoProgress) return finish('partial', 'no_progress');
         const values = Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.value]));
-        const effect = await bounded(input.executeEffect({ proposal, arguments: values, fingerprint: guard.fingerprint }), input.limits.timeoutMs - (Date.now() - started), input.signal);
+        const effectStarted = Date.now();
+        const effect = await bounded(
+          input.executeEffect({ proposal, arguments: values, fingerprint: guard.fingerprint }),
+          input.limits.timeoutMs - (Date.now() - started),
+          input.signal,
+        );
         effects += 1;
-        observations.push({ id: `observation:${observations.length + 1}`, proposalId: proposal.id, capability: proposal.capability, arguments: values,
-          ok: effect.ok, ...(effect.ok ? { value: effect.value } : { error: effect.error }), evidence: effect.evidence ?? [] });
+        trace.push({
+          sequence: trace.length + 1,
+          kind: 'effect',
+          argumentProvenance: Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.source])),
+          durationMs: Date.now() - effectStarted,
+          outcome: effect.ok ? 'completed' : 'failed',
+        });
+        observations.push({
+          id: `observation:${observations.length + 1}`,
+          proposalId: proposal.id,
+          capability: proposal.capability,
+          arguments: values,
+          ok: effect.ok,
+          ...(effect.ok ? { value: effect.value } : { error: effect.error }),
+          evidence: effect.evidence ?? [],
+        });
         if (effect.ok) completed.add(guard.fingerprint);
       }
       return finish('partial', 'step_budget_exceeded');
@@ -119,6 +180,10 @@ async function bounded<T>(work: Promise<T>, timeoutMs: number, signal: AbortSign
     abort = () => reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
     signal.addEventListener('abort', abort, { once: true });
   });
-  try { return await Promise.race([work, stopped]); }
-  finally { if (timer) clearTimeout(timer); if (abort) signal.removeEventListener('abort', abort); }
+  try {
+    return await Promise.race([work, stopped]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (abort) signal.removeEventListener('abort', abort);
+  }
 }

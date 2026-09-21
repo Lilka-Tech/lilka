@@ -158,6 +158,19 @@ export type ConversationContextCheckpoint = {
 
 export type ConversationStreamEvent =
   | { type: 'generation-progress'; phase: 'preparing' | 'waiting-provider' | 'finalizing' }
+  | {
+      type: 'closed-observation';
+      id: string;
+      proposalId: string;
+      capability: { kind: string; id: string; transport?: string };
+      arguments: Record<string, unknown>;
+      ok: boolean;
+      value?: unknown;
+      error?: string;
+      evidence: string[];
+    }
+  | { type: 'closed-input-request'; requestId: string; version: number; schema: Record<string, unknown> }
+  | { type: 'closed-execution-result'; result: unknown }
   | { type: 'conversation-created'; conversationId: string }
   | { type: 'context-compacted'; checkpoint: ConversationContextCheckpoint }
   | {

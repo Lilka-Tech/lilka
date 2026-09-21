@@ -436,6 +436,8 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: build
 **Commit**: `feat(cognitive-runtime): project structured observations`
 
+**Phase 3 repair evidence (2026-09-21)**: The shared conversation-run entry point now dispatches the closed executor, persists typed waiting checkpoints and ordered decision/effect traces, validates input before changing state, resumes the same live executor session, and keeps waiting state recoverable across restart. Focused integration-style unit coverage proves suspend → persisted wait → invalid-input rejection → validated resume → observation → completion with zero generative calls, plus waiting cancellation and restart behavior. The focused gate passed `33/33`; bounded cognitive/messages/integration reproduced the unchanged shared-process baseline (`1080` pass, `45` fail, `18` skip); TypeScript and production build passed.
+
 ### T16: Expose effective runtime inspection API ✅
 
 **What**: Extend the Agent runtime query with per-operation route, question kind, fallback, source, capability scope, argument coverage, limits, hashes and diagnostics.

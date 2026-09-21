@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import { ClosedAgentExecutorService } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { ClosedExecutionCheckpointService } from '@/server/lilka/messages/domain/services/closed-execution-checkpoint.service';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { ConversationGenerationRunSchema } from '@/server/lilka/messages/inbound/dtos/message.dto';
@@ -23,7 +26,10 @@ function createRunRepoMock() {
     },
     findById: async (id: string) => rows.get(id) ?? null,
     findActiveByConversationId: async (conversationId: string) =>
-      [...rows.values()].reverse().find((row) => row.conversationId === conversationId && (row.status === 'pending' || row.status === 'running')) ?? null,
+      [...rows.values()]
+        .reverse()
+        .find((row) => row.conversationId === conversationId && (row.status === 'pending' || row.status === 'running' || row.status === 'waiting_input')) ??
+      null,
     findLatestByConversationId: async (conversationId: string) => [...rows.values()].reverse().find((row) => row.conversationId === conversationId) ?? null,
     findByStatuses: async () => [],
   };
@@ -484,7 +490,9 @@ it('deserializes legacy runs with generative defaults for closed execution metad
     status: 'completed',
     startedAt: new Date().toISOString(),
   });
-  const service = createService(async function* () { return 'unused'; }, repo);
+  const service = createService(async function* () {
+    return 'unused';
+  }, repo);
   const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
   expect(latest?.executorKind).toBe('generative');
   expect(latest?.stepCount).toBe(0);
@@ -510,11 +518,278 @@ it('round-trips waiting closed execution metadata and cancels the persisted wait
     stepCount: 4,
     effectCount: 1,
   });
-  const service = createService(async function* () { return 'unused'; }, repo);
+  const service = createService(async function* () {
+    return 'unused';
+  }, repo);
   const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
-  expect(latest).toMatchObject({ executorKind: 'closed', effectivePolicyHash: 'policy-1', capabilitySetHash: 'caps-1', policySnapshotVersion: 3,
-    checkpointVersion: 2, waitingRequestId: 'request-1', checkpointId: 'checkpoint-1', stepCount: 4, effectCount: 1 });
+  expect(latest).toMatchObject({
+    executorKind: 'closed',
+    effectivePolicyHash: 'policy-1',
+    capabilitySetHash: 'caps-1',
+    policySnapshotVersion: 3,
+    checkpointVersion: 2,
+    waitingRequestId: 'request-1',
+    checkpointId: 'checkpoint-1',
+    stepCount: 4,
+    effectCount: 1,
+  });
   const cancelled = await service.cancel({ runId: runId as any, conversationId: CONVERSATION_ID as any });
   expect(cancelled.status).toBe('cancelled');
   expect((await repo.findById(runId))?.status).toBe('cancelled');
+});
+
+it('persists a closed execution checkpoint, validates input, resumes the same executor, and records an ordered zero-generative trace', async () => {
+  const repo = createRunRepoMock();
+  const checkpoints = new ClosedExecutionCheckpointService(repo as any);
+  const executor = new ClosedAgentExecutorService();
+  const service = new ConversationGenerationRunService(
+    {
+      execute: async function* () {
+        throw new Error('generative path must not execute');
+      },
+    } as any,
+    repo as any,
+    createLivenessMock() as any,
+    createAcpCoordinatorMock() as any,
+    createPinoLoggerMock() as any,
+    undefined,
+    checkpoints,
+    executor,
+  );
+  const proposal = {
+    id: 'proposal:filesystem:find',
+    capability: { kind: 'filesystem', id: 'filesystem:find', transport: 'fs' },
+    operation: 'find',
+    description: 'Find a folder',
+    inputSchemaHash: 'schema-1',
+    resolvedArguments: {},
+    unresolvedSlots: [],
+    effect: 'read',
+    requiresConfirmation: false,
+    provenance: { stateVersion: 'state-1', catalogKey: 'filesystem:find', schemaVersion: 'schema-1', origin: 'tool' },
+  } as const;
+  let suppliedPath: string | undefined;
+  const generativeCalls = 0;
+  let effects = 0;
+  const execution = {
+    runId: 'assigned-by-service',
+    effectivePolicyHash: 'policy-closed-1',
+    signal: new AbortController().signal,
+    limits: { maxSteps: 5, maxEffects: 2, maxNoProgress: 1, timeoutMs: 5_000 },
+    buildStep: async () => ({ proposals: [proposal], capabilitySetHash: 'capabilities-1' }),
+    decide: async ({ observations }: { observations: unknown[] }) => {
+      if (observations.length > 0)
+        return { action: 'done' as const, trace: { questionKind: 'noul' as const, confidence: 0.93, probability: 0.95, fallback: 'none' } };
+      return {
+        action: 'execute' as const,
+        proposalId: proposal.id,
+        trace: { questionKind: 'choice' as const, confidence: 0.91, probability: 0.88, fallback: 'none' },
+      };
+    },
+    resolveArguments: async () =>
+      suppliedPath
+        ? {
+            arguments: {
+              path: {
+                value: suppliedPath,
+                source: 'user_input' as const,
+                provenance: { sourceId: 'user_input:path' },
+                validatedAgainst: 'schema-1#/properties/path',
+              },
+            },
+          }
+        : {
+            arguments: {},
+            missingInput: {
+              requestId: 'request-path',
+              schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'], additionalProperties: false },
+            },
+          },
+    guardEffect: async () => ({ allowed: true as const, fingerprint: `find:${suppliedPath}` }),
+    executeEffect: async ({ arguments: args }: { arguments: Record<string, unknown> }) => {
+      effects += 1;
+      return { ok: true as const, value: { folder: args.path }, evidence: ['filesystem:/tmp/work'] };
+    },
+  };
+  const session = {
+    ownerId: AGENT_ID as any,
+    execution: execution as any,
+    resume(values: Record<string, unknown>, checkpoint: any) {
+      suppliedPath = String(values.path);
+      return {
+        ...execution,
+        initialState: {
+          observations: checkpoint.observations ?? [],
+          completedEffectFingerprints: checkpoint.completedEffectFingerprints,
+          steps: checkpoint.steps ?? 0,
+          effects: checkpoint.effects ?? 0,
+          trace: checkpoint.trace ?? [],
+        },
+      } as any;
+    },
+  };
+
+  try {
+    const started = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'find the folder' } as any, {
+      closedSession: session,
+    });
+    for (let attempt = 0; attempt < 40 && repo.rows.get(started.runId)?.status !== 'waiting_input'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const waiting = await service.queryRunById(started.runId);
+    expect(waiting).toMatchObject({
+      status: 'waiting_input',
+      executorKind: 'closed',
+      waitingInput: { requestId: 'request-path', version: 1, fields: ['path'] },
+      activity: [],
+    });
+    expect(repo.rows.get(started.runId)?.closedCheckpoint).toMatchObject({ pendingProposalId: proposal.id, steps: 1, effects: 0 });
+    await expect(service.resumeClosedExecution({ runId: started.runId, expectedVersion: 1, values: {} })).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(repo.rows.get(started.runId)?.status).toBe('waiting_input');
+
+    await service.resumeClosedExecution({ runId: started.runId, expectedVersion: 1, values: { path: '/tmp/work' } });
+    for (let attempt = 0; attempt < 40 && repo.rows.get(started.runId)?.status !== 'completed'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const completed = await service.queryRunById(started.runId);
+    expect(completed).toMatchObject({ status: 'completed', executorKind: 'closed', stepCount: 3, effectCount: 1 });
+    expect(
+      completed?.closedTrace?.map(({ sequence, kind, questionKind, argumentProvenance, fallback, outcome }) => ({
+        sequence,
+        kind,
+        questionKind,
+        argumentProvenance,
+        fallback,
+        outcome,
+      })),
+    ).toEqual([
+      { sequence: 1, kind: 'decision', questionKind: 'choice', argumentProvenance: undefined, fallback: 'none', outcome: 'execute' },
+      { sequence: 2, kind: 'decision', questionKind: 'choice', argumentProvenance: undefined, fallback: 'none', outcome: 'execute' },
+      { sequence: 3, kind: 'effect', questionKind: undefined, argumentProvenance: { path: 'user_input' }, fallback: undefined, outcome: 'completed' },
+      { sequence: 4, kind: 'decision', questionKind: 'noul', argumentProvenance: undefined, fallback: 'none', outcome: 'done' },
+    ]);
+    expect(completed?.closedTrace?.every(({ durationMs }) => durationMs >= 0)).toBe(true);
+    expect(generativeCalls).toBe(0);
+    expect(effects).toBe(1);
+    const events: Array<Record<string, unknown>> = [];
+    for await (const event of service.subscribe(started.runId)) events.push(event as Record<string, unknown>);
+    expect(events.map(({ type }) => type)).toEqual(['closed-input-request', 'closed-observation', 'closed-execution-result']);
+  } finally {
+    service.onModuleDestroy();
+  }
+});
+
+it('keeps a persisted waiting checkpoint recoverable after restart without falsely resuming it', async () => {
+  const repo = createRunRepoMock();
+  const runId = '019b96d2-8488-7c5f-9a91-7e39bb11d953';
+  await repo.upsert({
+    id: runId,
+    conversationId: CONVERSATION_ID,
+    agentId: AGENT_ID,
+    status: 'waiting_input',
+    startedAt: new Date().toISOString(),
+    executorKind: 'closed',
+    checkpointVersion: 1,
+    closedCheckpoint: {
+      runId,
+      ownerId: AGENT_ID,
+      requestId: 'request-path',
+      version: 1,
+      schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+      pendingProposalId: 'proposal:filesystem:find',
+      observationReferences: [],
+      completedEffectFingerprints: [],
+    },
+  });
+  const checkpoints = new ClosedExecutionCheckpointService(repo as any);
+  const restarted = new ConversationGenerationRunService(
+    {
+      execute: async function* () {
+        return 'unused';
+      },
+    } as any,
+    repo as any,
+    createLivenessMock() as any,
+    createAcpCoordinatorMock() as any,
+    createPinoLoggerMock() as any,
+    undefined,
+    checkpoints,
+    new ClosedAgentExecutorService(),
+  );
+  try {
+    expect(await restarted.queryActiveByConversationId(CONVERSATION_ID as any)).toMatchObject({
+      status: 'waiting_input',
+      waitingInput: { requestId: 'request-path' },
+    });
+    await expect(restarted.resumeClosedExecution({ runId: runId as any, expectedVersion: 1, values: { path: '/tmp/work' } })).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(repo.rows.get(runId)?.status).toBe('waiting_input');
+    expect(repo.rows.get(runId)?.checkpointVersion).toBe(1);
+  } finally {
+    restarted.onModuleDestroy();
+  }
+});
+
+it('cancels a live closed run while it is waiting without deadlocking or allowing a later resume', async () => {
+  const repo = createRunRepoMock();
+  const checkpoints = new ClosedExecutionCheckpointService(repo as any);
+  const service = new ConversationGenerationRunService(
+    {
+      execute: async function* () {
+        return 'unused';
+      },
+    } as any,
+    repo as any,
+    createLivenessMock() as any,
+    createAcpCoordinatorMock() as any,
+    createPinoLoggerMock() as any,
+    undefined,
+    checkpoints,
+    new ClosedAgentExecutorService(),
+  );
+  const proposal = {
+    id: 'proposal:tool:lookup',
+    capability: { kind: 'tool', id: 'lookup' },
+    operation: 'lookup',
+    description: 'Lookup',
+    inputSchemaHash: 'schema',
+    resolvedArguments: {},
+    unresolvedSlots: [],
+    effect: 'read',
+    requiresConfirmation: false,
+    provenance: { stateVersion: 'state', catalogKey: 'lookup', schemaVersion: 'schema', origin: 'tool' },
+  } as const;
+  try {
+    const run = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'lookup' } as any, {
+      closedSession: {
+        ownerId: AGENT_ID as any,
+        execution: {
+          runId: 'assigned',
+          effectivePolicyHash: 'policy',
+          signal: new AbortController().signal,
+          limits: { maxSteps: 2, maxEffects: 1, maxNoProgress: 1, timeoutMs: 1_000 },
+          buildStep: async () => ({ proposals: [proposal], capabilitySetHash: 'caps' }),
+          decide: async () => ({ action: 'execute', proposalId: proposal.id }),
+          resolveArguments: async () => ({
+            arguments: {},
+            missingInput: { requestId: 'request-lookup', schema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
+          }),
+          guardEffect: async () => ({ allowed: true, fingerprint: 'lookup' }),
+          executeEffect: async () => ({ ok: true, value: null }),
+        } as any,
+        resume: () => {
+          throw new Error('cancelled session must never resume');
+        },
+      },
+    });
+    for (let attempt = 0; attempt < 40 && repo.rows.get(run.runId)?.status !== 'waiting_input'; attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    const cancelled = await service.cancel({ runId: run.runId, conversationId: CONVERSATION_ID as any });
+    expect(cancelled.status).toBe('cancelled');
+    expect(repo.rows.get(run.runId)?.status).toBe('cancelled');
+    await expect(service.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { query: 'x' } })).rejects.toBeInstanceOf(ConflictException);
+  } finally {
+    service.onModuleDestroy();
+  }
 });

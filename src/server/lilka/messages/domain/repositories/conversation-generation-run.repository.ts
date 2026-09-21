@@ -24,6 +24,7 @@ export type ConversationGenerationRunUpsert = {
   stepCount?: number;
   effectCount?: number;
   closedCheckpoint?: Record<string, unknown> | null;
+  closedTrace?: Array<Record<string, unknown>>;
 };
 
 export abstract class ConversationGenerationRunRepository {
@@ -38,10 +39,25 @@ export abstract class ConversationGenerationRunRepository {
     data: Partial<
       Pick<
         ConversationGenerationRunUpsert,
-        | 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
-        | 'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion'
-        | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'
+        | 'conversationId'
+        | 'status'
+        | 'completedAt'
+        | 'error'
+        | 'errorCode'
+        | 'canResend'
+        | 'interruptedBackend'
+        | 'interruptionTimeoutMs'
+        | 'executorKind'
+        | 'effectivePolicyHash'
+        | 'capabilitySetHash'
+        | 'policySnapshotVersion'
+        | 'checkpointVersion'
+        | 'waitingRequestId'
+        | 'checkpointId'
+        | 'stepCount'
+        | 'effectCount'
         | 'closedCheckpoint'
+        | 'closedTrace'
       >
     >,
   ): Promise<ConversationGenerationRunEntity | null>;
