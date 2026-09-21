@@ -61,13 +61,13 @@ Laya was downloaded into LM Studio's model directory, but LM Studio does not rec
 
 | Requirement ID | Story | Phase | Status |
 | -------------- | ----- | ----- | ------ |
-| LAYA-01 | P1 | Execute | Implemented |
-| LAYA-02 | P1 | Execute | Implemented |
-| LAYA-03 | P1 | Execute | Implemented |
-| LAYA-04 | P1 | Execute | Implemented |
-| LAYA-05 | P1 | Execute | Implemented |
-| LAYA-06 | P1 | Execute | Implemented |
-| LAYA-07 | P1 | Execute | Implemented |
+| LAYA-01 | P1 | Execute | Verified |
+| LAYA-02 | P1 | Execute | Verified |
+| LAYA-03 | P1 | Execute | Verified |
+| LAYA-04 | P1 | Execute | Verified |
+| LAYA-05 | P1 | Execute | Verified |
+| LAYA-06 | P1 | Execute | Verified |
+| LAYA-07 | P1 | Execute | Verified |
 
 **Coverage:** 7 total, 7 mapped to the inline execution plan, 0 unmapped.
 
