@@ -4,6 +4,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { trpc } from '@/client/lilka/service';
 
 type Candidate = { id: string; description: string };
+type DecisionAnswer = { choice?: unknown; confidence?: unknown; probabilities?: unknown };
 
 const examples = {
   routing: {
@@ -59,6 +60,14 @@ export function LayaPlaygroundTab() {
   }, [state, questionId, instructions, candidates]);
   const current = status.data;
   const mutationError = start.error ?? stop.error ?? decide.error;
+  const duplicateIds = new Set(
+    candidates
+      .filter((candidate, index) => candidates.findIndex((other) => other.id.trim() === candidate.id.trim()) !== index)
+      .map((candidate) => candidate.id.trim()),
+  );
+  const result = decide.data as ({ answers?: Record<string, DecisionAnswer> } & Record<string, unknown>) | undefined;
+  const duration = result?.['duration_ms'];
+  const answer = result?.answers?.[questionId.trim()];
 
   const loadExample = (example: (typeof examples)[keyof typeof examples]) => {
     setState(example.state);
@@ -152,16 +161,22 @@ export function LayaPlaygroundTab() {
         <div style={{ display: 'grid', gap: 8 }}>
           <strong>Candidates</strong>
           {candidates.map((candidate, index) => (
-            <div key={`${index}-${candidate.id}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) 3fr auto', gap: 8 }}>
-              <input
-                aria-label={`Candidate ${index + 1} ID`}
-                value={candidate.id}
-                onChange={(event) =>
-                  setCandidates((items) => items.map((item, itemIndex) => (itemIndex === index ? { ...item, id: event.target.value } : item)))
-                }
-                placeholder="id"
-                style={fieldStyle}
-              />
+            <div key={`${candidate.id}-${candidate.description}`} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) 3fr auto', gap: 8 }}>
+              <div>
+                <input
+                  aria-label={`Candidate ${index + 1} ID`}
+                  aria-invalid={!candidate.id.trim() || duplicateIds.has(candidate.id.trim())}
+                  value={candidate.id}
+                  onChange={(event) =>
+                    setCandidates((items) => items.map((item, itemIndex) => (itemIndex === index ? { ...item, id: event.target.value } : item)))
+                  }
+                  placeholder="id"
+                  style={fieldStyle}
+                />
+                {!candidate.id.trim() || duplicateIds.has(candidate.id.trim()) ? (
+                  <small style={{ color: 'var(--lk-danger)' }}>{!candidate.id.trim() ? 'ID is required.' : 'ID must be unique.'}</small>
+                ) : null}
+              </div>
               <input
                 aria-label={`Candidate ${index + 1} description`}
                 value={candidate.description}
@@ -202,6 +217,20 @@ export function LayaPlaygroundTab() {
       {decide.data !== undefined ? (
         <div style={panelStyle}>
           <strong>Decision result</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+            <span>
+              <strong>Selected:</strong> {typeof answer?.choice === 'string' ? answer.choice : '—'}
+            </span>
+            <span>
+              <strong>Confidence:</strong> {typeof answer?.confidence === 'number' ? answer.confidence : '—'}
+            </span>
+            <span>
+              <strong>Duration:</strong> {typeof duration === 'number' ? `${duration} ms` : '—'}
+            </span>
+          </div>
+          <div>
+            <strong>Probabilities:</strong> {answer?.probabilities && typeof answer.probabilities === 'object' ? JSON.stringify(answer.probabilities) : '—'}
+          </div>
           <pre title="Laya decision result" style={{ margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontSize: 12 }}>
             {JSON.stringify(decide.data, null, 2)}
           </pre>

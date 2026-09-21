@@ -1,10 +1,74 @@
 import { describe, expect, it } from 'bun:test';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { LayaRuntimeService } from '@/server/lilka/cognitive-runtime/application/services/laya-runtime.service';
 import { DecisionInputSchema } from '@/server/lilka/cognitive-runtime/inbound/routers/laya-runtime.router';
 
 const healthResponse = () => new Response(JSON.stringify({ engine: 'laya', checkpoint: 'laya-typed-decisions-mlx' }), { status: 200 });
 
 describe('LayaRuntimeService', () => {
+  it('serializes concurrent starts, binds loopback, stops its child, and cleans up on shutdown', async () => {
+    let running = false;
+    let exitCode: number | null = null;
+    const child = new EventEmitter() as EventEmitter & { stderr: PassThrough; exitCode: number | null; pid: number; kill: (signal: string) => boolean };
+    child.stderr = new PassThrough();
+    child.pid = 4242;
+    Object.defineProperty(child, 'exitCode', { get: () => exitCode });
+    child.kill = () => {
+      exitCode = 0;
+      running = false;
+      queueMicrotask(() => child.emit('exit', 0));
+      return true;
+    };
+    const spawnCalls: unknown[][] = [];
+    const spawnProcess = (...args: unknown[]) => {
+      spawnCalls.push(args);
+      running = true;
+      exitCode = null;
+      return child;
+    };
+    const service = new LayaRuntimeService({
+      checkpointPath: '/usr/bin/true',
+      pythonPath: '/usr/bin/true',
+      serverPath: '/usr/bin/true',
+      spawnProcess: spawnProcess as never,
+      fetch: async () => {
+        if (!running) throw new Error('unavailable');
+        return healthResponse();
+      },
+      portOpen: async () => false,
+    });
+
+    const [first, second] = await Promise.all([service.start(), service.start()]);
+    expect(first).toMatchObject({ ownership: 'lilka', canStop: true, pid: 4242 });
+    expect(second).toMatchObject({ ownership: 'lilka' });
+    expect(spawnCalls).toHaveLength(1);
+    expect(spawnCalls[0]?.[1]).toEqual(['/usr/bin/true', '--model', '/usr/bin/true', '--host', '127.0.0.1', '--port', '1235']);
+    expect(await service.stop()).toMatchObject({ state: 'stopped', ownership: 'stopped' });
+
+    await service.start();
+    await service.onApplicationShutdown();
+    expect(running).toBe(false);
+  });
+
+  it('does not spawn when the configured checkpoint is missing', async () => {
+    let spawnCount = 0;
+    const service = new LayaRuntimeService({
+      checkpointPath: '/definitely/missing/laya-checkpoint',
+      spawnProcess: (() => {
+        spawnCount += 1;
+        throw new Error('must not spawn');
+      }) as never,
+      fetch: async () => {
+        throw new Error('unavailable');
+      },
+      portOpen: async () => false,
+    });
+
+    expect(service.start()).rejects.toThrow('Laya checkpoint not found');
+    expect(spawnCount).toBe(0);
+  });
+
   it('reports a healthy unowned runtime as external and refuses to stop it', async () => {
     const service = new LayaRuntimeService({ fetch: async () => healthResponse(), portOpen: async () => true });
 
@@ -55,6 +119,7 @@ describe('LayaRuntimeService', () => {
         },
       },
     });
+    expect(requests[1]?.url).toBe('http://127.0.0.1:1235/v1/systemone');
   });
 });
 
