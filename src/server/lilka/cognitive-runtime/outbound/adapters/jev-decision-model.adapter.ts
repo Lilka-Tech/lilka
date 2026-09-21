@@ -42,7 +42,11 @@ function transportError(backend: DecisionBackendKind, suffix: string): Error {
   return new Error(`${backend}_${suffix}`);
 }
 
-function resolveTransport(request: DecisionRequest): { backend: DecisionBackendKind; endpoint: string; apiKey?: string } {
+function resolveTransport(request: DecisionRequest): {
+  backend: DecisionBackendKind;
+  endpoint: string;
+  apiKey?: string;
+} {
   const backend = request.backendConfig?.backend === DecisionBackendKind.LAYA ? DecisionBackendKind.LAYA : DecisionBackendKind.JEV;
   const apiKey = request.apiKey ?? process.env.TYPESAFE_API_KEY;
   if (backend === DecisionBackendKind.JEV) {
@@ -132,10 +136,38 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
     const started = Date.now();
     const transport = resolveTransport(request);
 
+    const aliases = new Map<string, Map<string, string>>();
+    const questions = this.toJevQuestions(request.space.questions);
+    if (transport.backend === DecisionBackendKind.LAYA) {
+      for (const [id, question] of Object.entries(questions)) {
+        if (question.type !== 'choice') continue;
+        const criteria = question.criteria as Record<string, string>;
+        if (!Object.keys(criteria).some((key) => key.length > 40)) continue;
+        const mapping = new Map(Object.keys(criteria).map((key, index) => [`option_${index}`, key]));
+        aliases.set(id, mapping);
+        question.criteria = Object.fromEntries([...mapping].map(([alias, key]) => [alias, criteria[key]]));
+      }
+    }
     const body = {
       model: request.externalModelId ?? 'jev-latest',
-      state: request.state,
-      questions: this.toJevQuestions(request.space.questions),
+      // Laya's encoder retains the first context tokens. Put semantics before IDs and schemas.
+      state:
+        transport.backend === DecisionBackendKind.LAYA
+          ? {
+              goal: request.state.goal,
+              observations: (request.state.artifacts ?? []).map((artifact) =>
+                artifact.kind === 'observation' && 'ok' in artifact
+                  ? {
+                      result: artifact.output ?? artifact.error,
+                      ok: artifact.ok,
+                      source: artifact.source,
+                    }
+                  : artifact,
+              ),
+              constraints: request.state.constraints,
+            }
+          : request.state,
+      questions,
     };
 
     const controller = new AbortController();
@@ -176,7 +208,15 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         throw transportError(transport.backend, 'malformed_response');
       }
 
-      return this.normalizeResponse(request, payload as JevSystemOneResponse, transport.backend, Date.now() - started);
+      const responsePayload = payload as JevSystemOneResponse;
+      for (const [id, mapping] of aliases) {
+        const answer = responsePayload.answers?.[id];
+        if (!answer) continue;
+        if (answer.choice) answer.choice = mapping.get(answer.choice) ?? answer.choice;
+        if (answer.probabilities)
+          answer.probabilities = Object.fromEntries(Object.entries(answer.probabilities).map(([key, value]) => [mapping.get(key) ?? key, value]));
+      }
+      return this.normalizeResponse(request, responsePayload, transport.backend, Date.now() - started);
     } finally {
       clearTimeout(timeout);
       request.abortSignal?.removeEventListener('abort', abort);
@@ -188,8 +228,8 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
    * are runtime metadata and are deliberately not sent as invented protocol fields.
    * Wire contract: https://docs.typesafe.ai/api (Choice: instructions + criteria).
    */
-  private toJevQuestions(questions: DecisionQuestion[]): Record<string, unknown> {
-    const mapped: Record<string, unknown> = {};
+  private toJevQuestions(questions: DecisionQuestion[]): Record<string, { type: string; instructions: string; criteria?: unknown }> {
+    const mapped: Record<string, { type: string; instructions: string; criteria?: unknown }> = {};
     for (const question of questions) {
       if (question.kind === 'choice')
         mapped[question.id] = {
@@ -198,8 +238,17 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
           criteria: Object.fromEntries(question.options.map((option) => [option.id, renderCandidateCriterion(option)])),
         };
       else if (question.kind === 'score')
-        mapped[question.id] = { type: 'score', instructions: question.instruction, criteria: question.levels.map((level) => level.label) };
-      else mapped[question.id] = { type: 'noul', instructions: question.proposition, ...(question.criteria ? { criteria: question.criteria } : {}) };
+        mapped[question.id] = {
+          type: 'score',
+          instructions: question.instruction,
+          criteria: question.levels.map((level) => level.label),
+        };
+      else
+        mapped[question.id] = {
+          type: 'noul',
+          instructions: question.proposition,
+          ...(question.criteria ? { criteria: question.criteria } : {}),
+        };
     }
     return mapped;
   }
@@ -237,7 +286,12 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
 
       const answer = payload.answers?.[question.id];
       if (!answer) {
-        outcomes.push({ kind: 'conclusion', id: question.id, status: 'abstained', reason: 'missing_answer' });
+        outcomes.push({
+          kind: 'conclusion',
+          id: question.id,
+          status: 'abstained',
+          reason: 'missing_answer',
+        });
         continue;
       }
 
@@ -276,13 +330,23 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       }
 
       if (!answer.choice) {
-        outcomes.push({ kind: 'conclusion', id: question.id, status: 'abstained', reason: 'missing_answer' });
+        outcomes.push({
+          kind: 'conclusion',
+          id: question.id,
+          status: 'abstained',
+          reason: 'missing_answer',
+        });
         continue;
       }
 
       const option = question.options.find((item) => item.id === answer.choice);
       if (!option) {
-        outcomes.push({ kind: 'conclusion', id: question.id, status: 'invalid', reason: 'candidate_not_in_space' });
+        outcomes.push({
+          kind: 'conclusion',
+          id: question.id,
+          status: 'invalid',
+          reason: 'candidate_not_in_space',
+        });
         continue;
       }
       resolvedChoiceByQuestionId.set(question.id, answer.choice);
@@ -312,13 +376,29 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         id: question.id,
         evaluation: request.domain,
         selectedCandidateId: answer.choice,
-        candidates: choiceOptions(question).map(({ id, label }) => ({ id, description: label })),
+        candidates: choiceOptions(question).map(({ id, label }) => ({
+          id,
+          description: label,
+        })),
         criteria: question.instruction,
         measures: {
           ...(probability !== undefined
-            ? { probability: { value: probability, meaning: 'exclusive_candidate_probability', alternatives: answer.probabilities } }
+            ? {
+                probability: {
+                  value: probability,
+                  meaning: 'exclusive_candidate_probability',
+                  alternatives: answer.probabilities,
+                },
+              }
             : {}),
-          ...(answer.confidence !== undefined ? { confidence: { value: answer.confidence, meaning: 'engine_reported_confidence' } } : {}),
+          ...(answer.confidence !== undefined
+            ? {
+                confidence: {
+                  value: answer.confidence,
+                  meaning: 'engine_reported_confidence',
+                },
+              }
+            : {}),
         },
         evidence: [],
       });
@@ -355,7 +435,11 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       raw: payload as unknown as Record<string, unknown>,
       operationalResult: {
         version: 1,
-        engine: { kind: 'decision', provider: backend, model: payload.model ?? request.externalModelId ?? 'jev-latest' },
+        engine: {
+          kind: 'decision',
+          provider: backend,
+          model: payload.model ?? request.externalModelId ?? 'jev-latest',
+        },
         outcomes,
         durationMs,
       },

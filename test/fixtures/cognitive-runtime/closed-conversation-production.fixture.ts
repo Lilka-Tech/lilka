@@ -52,8 +52,15 @@ export function fixture(
   };
   const denyAll = () =>
     resolveEffectiveCognitivePolicy({
-      agent: CognitivePolicySchema.parse({ ...policy, toolFilter: { allowed: ['read_status'] } }),
-      project: CognitivePolicySchema.parse({ version: 1, controller: 'closed', toolFilter: { allowed: ['write_status'] } }),
+      agent: CognitivePolicySchema.parse({
+        ...policy,
+        toolFilter: { allowed: ['read_status'] },
+      }),
+      project: CognitivePolicySchema.parse({
+        version: 1,
+        controller: 'closed',
+        toolFilter: { allowed: ['write_status'] },
+      }),
     }).toolFilter;
   if (options.disjoint) policy.toolFilter = denyAll();
   const schema = {
@@ -105,6 +112,18 @@ export function fixture(
       if (options.revokeFilter) policy.toolFilter = denyAll();
       const answers = Object.fromEntries(
         Object.entries(wire.questions).map(([id, question]: [string, any]) => {
+          if (question.type === 'noul') {
+            const probability = effects.length >= (options.helper ? 2 : 1) ? 1 : 0;
+            return [
+              id,
+              {
+                type: 'noul',
+                noul: probability,
+                probabilities: { false: 1 - probability, true: probability },
+                confidence: 1,
+              },
+            ];
+          }
           const keys = Object.keys(question.criteria);
           const chosen = options.helper
             ? effects.length === 0
@@ -135,7 +154,13 @@ export function fixture(
     claimClosedCheckpoint: async (id: string, version: number, checkpoint: Record<string, unknown>) => {
       const row = rows.get(id);
       if (row?.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
-      rows.set(id, { ...row, status: 'running', checkpointVersion: version + 1, waitingRequestId: null, closedCheckpoint: checkpoint });
+      rows.set(id, {
+        ...row,
+        status: 'running',
+        checkpointVersion: version + 1,
+        waitingRequestId: null,
+        closedCheckpoint: checkpoint,
+      });
       return true;
     },
     findById: async (id: string) => rows.get(id) ?? null,

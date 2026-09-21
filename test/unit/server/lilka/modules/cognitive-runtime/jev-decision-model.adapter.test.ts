@@ -42,7 +42,10 @@ const space: DecisionSpace = {
           id: 'tool:grep',
           label: 'grep',
           kind: 'tool',
-          metadata: { toolName: 'grep', description: 'Search file contents without modifying them' },
+          metadata: {
+            toolName: 'grep',
+            description: 'Search file contents without modifying them',
+          },
         },
       ],
     },
@@ -56,6 +59,64 @@ describe('JevDecisionModelAdapter', () => {
     globalThis.fetch = originalFetch;
   });
 
+  test('Laya aliases opaque candidate IDs and puts semantic goal first without losing normalized identities', async () => {
+    const first = 'proposal:mcp:11111111-1111-4111-8111-111111111111:read_identity';
+    const second = 'proposal:mcp:11111111-1111-4111-8111-111111111111:read_tickets';
+    let wire: any;
+    globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+      wire = JSON.parse(String(init?.body));
+      return Response.json({
+        answers: {
+          select: {
+            type: 'choice',
+            choice: 'option_1',
+            probabilities: { option_0: 0.1, option_1: 0.9 },
+            confidence: 0.5,
+          },
+        },
+      });
+    }) as typeof fetch;
+    const result = await new JevDecisionModelAdapter({
+      warn() {},
+    } as never).decide({
+      domain: 'tool_routing',
+      state,
+      backendConfig: {
+        backend: 'laya',
+        endpoint: 'http://127.0.0.1:1235/v1/systemone',
+      },
+      space: {
+        domain: 'tool_routing',
+        candidateSetVersion: 'current',
+        questions: [
+          {
+            id: 'select',
+            kind: 'choice',
+            instruction: 'Select next action',
+            options: [
+              { id: first, kind: 'capability', label: 'Read current identity' },
+              { id: second, kind: 'capability', label: 'Read Jira tickets' },
+            ],
+          },
+        ],
+      },
+    });
+    expect(wire.state).toEqual({ goal: 'find file', observations: [] });
+    expect(wire.questions.select.criteria).toEqual({
+      option_0: 'Read current identity',
+      option_1: 'Read Jira tickets',
+    });
+    expect(result.answers).toEqual([
+      {
+        questionId: 'select',
+        kind: 'choice',
+        selectedId: second,
+        probabilities: { [first]: 0.1, [second]: 0.9 },
+        confidence: 0.5,
+      },
+    ]);
+  });
+
   test('preserves choice, score, and noul wire kinds and normalizes one typed batch', async () => {
     let body: Record<string, unknown> | undefined;
     globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
@@ -63,8 +124,19 @@ describe('JevDecisionModelAdapter', () => {
       return Response.json({
         model: 'laya-rl-agent',
         answers: {
-          choice: { type: 'choice', choice: 'a', probabilities: { a: 0.8, b: 0.2 }, confidence: 0.7 },
-          score: { type: 'score', score: 1.6, legend: { '0': 'Low', '1': 'Medium', '2': 'High' }, probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 }, confidence: 0.6 },
+          choice: {
+            type: 'choice',
+            choice: 'a',
+            probabilities: { a: 0.8, b: 0.2 },
+            confidence: 0.7,
+          },
+          score: {
+            type: 'score',
+            score: 1.6,
+            legend: { '0': 'Low', '1': 'Medium', '2': 'High' },
+            probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 },
+            confidence: 0.6,
+          },
           noul: { type: 'noul', noul: 0.75, confidence: 0.75 },
         },
       });
@@ -77,37 +149,134 @@ describe('JevDecisionModelAdapter', () => {
         domain: 'knowledge_gate',
         candidateSetVersion: 'typed',
         questions: [
-          { id: 'choice', kind: 'choice', instruction: 'Choose', options: [{ id: 'a', label: 'A', kind: 'item' }, { id: 'b', label: 'B', kind: 'item' }] },
-          { id: 'score', kind: 'score', instruction: 'Score', levels: [{ id: 'low', label: 'Low', value: 1 }, { id: 'medium', label: 'Medium', value: 2 }, { id: 'high', label: 'High', value: 3 }] },
-          { id: 'noul', kind: 'noul', instruction: 'Evaluate', proposition: 'Relevant', criteria: { false: 'No', true: 'Yes' } },
+          {
+            id: 'choice',
+            kind: 'choice',
+            instruction: 'Choose',
+            options: [
+              { id: 'a', label: 'A', kind: 'item' },
+              { id: 'b', label: 'B', kind: 'item' },
+            ],
+          },
+          {
+            id: 'score',
+            kind: 'score',
+            instruction: 'Score',
+            levels: [
+              { id: 'low', label: 'Low', value: 1 },
+              { id: 'medium', label: 'Medium', value: 2 },
+              { id: 'high', label: 'High', value: 3 },
+            ],
+          },
+          {
+            id: 'noul',
+            kind: 'noul',
+            instruction: 'Evaluate',
+            proposition: 'Relevant',
+            criteria: { false: 'No', true: 'Yes' },
+          },
         ],
       },
-      backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+      backendConfig: {
+        backend: 'laya',
+        endpoint: 'http://127.0.0.1:1235/v1/systemone',
+      },
     });
 
     expect((body?.questions as Record<string, { type: string }>).choice.type).toBe('choice');
     expect((body?.questions as Record<string, { type: string }>).score.type).toBe('score');
     expect((body?.questions as Record<string, { type: string }>).noul.type).toBe('noul');
     expect(result.answers).toEqual([
-      { questionId: 'choice', kind: 'choice', selectedId: 'a', probabilities: { a: 0.8, b: 0.2 }, confidence: 0.7 },
-      { questionId: 'score', kind: 'score', expected: 0.1 * 1 + 0.2 * 2 + 0.7 * 3, legend: [{ id: 'low', label: 'Low', value: 1 }, { id: 'medium', label: 'Medium', value: 2 }, { id: 'high', label: 'High', value: 3 }], probabilities: { low: 0.1, medium: 0.2, high: 0.7 }, confidence: 0.6 },
-      { questionId: 'noul', kind: 'noul', probabilityTrue: 0.75, confidence: 0.75 },
+      {
+        questionId: 'choice',
+        kind: 'choice',
+        selectedId: 'a',
+        probabilities: { a: 0.8, b: 0.2 },
+        confidence: 0.7,
+      },
+      {
+        questionId: 'score',
+        kind: 'score',
+        expected: 0.1 * 1 + 0.2 * 2 + 0.7 * 3,
+        legend: [
+          { id: 'low', label: 'Low', value: 1 },
+          { id: 'medium', label: 'Medium', value: 2 },
+          { id: 'high', label: 'High', value: 3 },
+        ],
+        probabilities: { low: 0.1, medium: 0.2, high: 0.7 },
+        confidence: 0.6,
+      },
+      {
+        questionId: 'noul',
+        kind: 'noul',
+        probabilityTrue: 0.75,
+        confidence: 0.75,
+      },
     ]);
   });
 
   test('rejects wrong kinds, invalid distributions, legends, and bounds', async () => {
     const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
-    const scoreSpace: DecisionSpace = { domain: 'knowledge_gate', candidateSetVersion: 'score', questions: [{ id: 'score', kind: 'score', instruction: 'Score', levels: [{ id: 'low', label: 'Low', value: 1 }, { id: 'high', label: 'High', value: 2 }] }] };
+    const scoreSpace: DecisionSpace = {
+      domain: 'knowledge_gate',
+      candidateSetVersion: 'score',
+      questions: [
+        {
+          id: 'score',
+          kind: 'score',
+          instruction: 'Score',
+          levels: [
+            { id: 'low', label: 'Low', value: 1 },
+            { id: 'high', label: 'High', value: 2 },
+          ],
+        },
+      ],
+    };
     const invalidAnswers = [
-      { type: 'choice', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
-      { type: 'score', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.8, '1': 0.8 } },
-      { type: 'score', score: 0.5, legend: { '0': 'Wrong', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
-      { type: 'score', score: 4, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
-      { type: 'score', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.1, '1': 0.9 } },
+      {
+        type: 'choice',
+        score: 0.5,
+        legend: { '0': 'Low', '1': 'High' },
+        probabilities: { '0': 0.5, '1': 0.5 },
+      },
+      {
+        type: 'score',
+        score: 0.5,
+        legend: { '0': 'Low', '1': 'High' },
+        probabilities: { '0': 0.8, '1': 0.8 },
+      },
+      {
+        type: 'score',
+        score: 0.5,
+        legend: { '0': 'Wrong', '1': 'High' },
+        probabilities: { '0': 0.5, '1': 0.5 },
+      },
+      {
+        type: 'score',
+        score: 4,
+        legend: { '0': 'Low', '1': 'High' },
+        probabilities: { '0': 0.5, '1': 0.5 },
+      },
+      {
+        type: 'score',
+        score: 0.5,
+        legend: { '0': 'Low', '1': 'High' },
+        probabilities: { '0': 0.1, '1': 0.9 },
+      },
     ];
     for (const invalid of invalidAnswers) {
       globalThis.fetch = mock(async () => Response.json({ answers: { score: invalid } })) as typeof fetch;
-      await expect(adapter.decide({ domain: 'knowledge_gate', state, space: scoreSpace, backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' } })).rejects.toThrow(/decision_/);
+      await expect(
+        adapter.decide({
+          domain: 'knowledge_gate',
+          state,
+          space: scoreSpace,
+          backendConfig: {
+            backend: 'laya',
+            endpoint: 'http://127.0.0.1:1235/v1/systemone',
+          },
+        }),
+      ).rejects.toThrow(/decision_/);
     }
   });
 
@@ -169,7 +338,12 @@ describe('JevDecisionModelAdapter', () => {
       capturedHeaders = init?.headers;
       return Response.json({
         model: 'laya-rl-agent',
-        answers: { routing_action: { choice: ROUTING_ACTION_SYSTEM_2, probabilities: { [ROUTING_ACTION_SYSTEM_2]: 0.74 } } },
+        answers: {
+          routing_action: {
+            choice: ROUTING_ACTION_SYSTEM_2,
+            probabilities: { [ROUTING_ACTION_SYSTEM_2]: 0.74 },
+          },
+        },
       });
     }) as typeof fetch;
 
@@ -178,14 +352,21 @@ describe('JevDecisionModelAdapter', () => {
       domain: DECISION_DOMAIN_TOOL_ROUTING,
       state,
       space,
-      backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+      backendConfig: {
+        backend: 'laya',
+        endpoint: 'http://127.0.0.1:1235/v1/systemone',
+      },
       externalModelId: 'laya-rl-agent',
     });
 
     expect(capturedUrl).toBe('http://127.0.0.1:1235/v1/systemone');
     expect(capturedHeaders).not.toHaveProperty('authorization');
     expect(result.backend).toBe('laya');
-    expect(result.operationalResult?.engine).toEqual({ kind: 'decision', provider: 'laya', model: 'laya-rl-agent' });
+    expect(result.operationalResult?.engine).toEqual({
+      kind: 'decision',
+      provider: 'laya',
+      model: 'laya-rl-agent',
+    });
   });
 
   test('rejects an unauthenticated non-loopback Laya endpoint before fetch', async () => {
@@ -198,7 +379,10 @@ describe('JevDecisionModelAdapter', () => {
         domain: DECISION_DOMAIN_TOOL_ROUTING,
         state,
         space,
-        backendConfig: { backend: 'laya', endpoint: 'https://example.com/v1/systemone' },
+        backendConfig: {
+          backend: 'laya',
+          endpoint: 'https://example.com/v1/systemone',
+        },
       }),
     ).rejects.toThrow('laya_endpoint_must_be_loopback');
     expect(request).not.toHaveBeenCalled();
@@ -212,7 +396,10 @@ describe('JevDecisionModelAdapter', () => {
         domain: DECISION_DOMAIN_TOOL_ROUTING,
         state,
         space,
-        backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+        backendConfig: {
+          backend: 'laya',
+          endpoint: 'http://127.0.0.1:1235/v1/systemone',
+        },
       }),
     ).rejects.toThrow('laya_http_503');
 
@@ -225,7 +412,10 @@ describe('JevDecisionModelAdapter', () => {
         state,
         space,
         timeoutMs: 10,
-        backendConfig: { backend: 'laya', endpoint: 'http://127.0.0.1:1235/v1/systemone' },
+        backendConfig: {
+          backend: 'laya',
+          endpoint: 'http://127.0.0.1:1235/v1/systemone',
+        },
       }),
     ).rejects.toThrow('laya_timeout');
   });
@@ -310,7 +500,9 @@ describe('JevDecisionModelAdapter', () => {
     expect(questions.tool_choice).toEqual({
       type: 'choice',
       instructions: speculativeSpace.questions[1].instruction,
-      criteria: { 'tool:grep': 'grep. description: Search file contents without modifying them' },
+      criteria: {
+        'tool:grep': 'grep. description: Search file contents without modifying them',
+      },
     });
   });
 
@@ -318,7 +510,9 @@ describe('JevDecisionModelAdapter', () => {
     let capturedBody: Record<string, unknown> = {};
     globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
       capturedBody = JSON.parse(init?.body as string);
-      return Response.json({ answers: { tool_choice: { choice: 'tool:read_log' } } });
+      return Response.json({
+        answers: { tool_choice: { choice: 'tool:read_log' } },
+      });
     }) as typeof fetch;
     const adapter = new JevDecisionModelAdapter({ warn() {} } as never);
     await adapter.decide({
@@ -330,8 +524,18 @@ describe('JevDecisionModelAdapter', () => {
           {
             ...space.questions[1],
             options: [
-              { id: 'tool:read_log', label: 'Read', kind: 'tool', metadata: { description: 'Read diagnostic logs' } },
-              { id: 'tool:read_file', label: 'Read', kind: 'tool', metadata: { description: 'Read a workspace file' } },
+              {
+                id: 'tool:read_log',
+                label: 'Read',
+                kind: 'tool',
+                metadata: { description: 'Read diagnostic logs' },
+              },
+              {
+                id: 'tool:read_file',
+                label: 'Read',
+                kind: 'tool',
+                metadata: { description: 'Read a workspace file' },
+              },
             ],
           },
         ],
@@ -577,9 +781,19 @@ describe('JevDecisionModelAdapter', () => {
 describe('COMP-03/04 Jev operational meaning', () => {
   test('probability is not invented confidence and exclusive alternatives remain one decision', async () => {
     globalThis.fetch = mock(async () =>
-      Response.json({ model: 'jev-latest', answers: { tool_choice: { choice: 'tool:grep', probabilities: { 'tool:grep': 0.55, other: 0.45 } } } }),
+      Response.json({
+        model: 'jev-latest',
+        answers: {
+          tool_choice: {
+            choice: 'tool:grep',
+            probabilities: { 'tool:grep': 0.55, other: 0.45 },
+          },
+        },
+      }),
     ) as typeof fetch;
-    const result = await new JevDecisionModelAdapter({ warn() {} } as never).decide({
+    const result = await new JevDecisionModelAdapter({
+      warn() {},
+    } as never).decide({
       domain: DECISION_DOMAIN_TOOL_ROUTING,
       state,
       space: { ...space, questions: [space.questions[1]] },
@@ -588,26 +802,58 @@ describe('COMP-03/04 Jev operational meaning', () => {
     expect(result.confidence).toBeUndefined();
     expect(result.selections).toHaveLength(1);
     expect(result.selections[0].probability).toBe(0.55);
-    expect(result.operationalResult?.engine).toEqual({ kind: 'decision', provider: 'jev', model: 'jev-latest' });
+    expect(result.operationalResult?.engine).toEqual({
+      kind: 'decision',
+      provider: 'jev',
+      model: 'jev-latest',
+    });
     expect(result.operationalResult?.outcomes[0]).toMatchObject({
       kind: 'decision',
       selectedCandidateId: 'tool:grep',
       criteria: space.questions[1].instruction,
       candidates: [{ id: 'tool:grep', description: 'grep' }],
-      measures: { probability: { value: 0.55, meaning: 'exclusive_candidate_probability' } },
+      measures: {
+        probability: {
+          value: 0.55,
+          meaning: 'exclusive_candidate_probability',
+        },
+      },
     });
     expect(result.operationalResult?.outcomes[0]).not.toHaveProperty('measures.confidence');
   });
 
   test('missing or invented decisions abstain instead of granting generation', async () => {
-    globalThis.fetch = mock(async () => Response.json({ answers: { tool_choice: { choice: 'run_privileged_command', confidence: 1 } } })) as typeof fetch;
-    const result = await new JevDecisionModelAdapter({ warn() {} } as never).decide({ domain: DECISION_DOMAIN_TOOL_ROUTING, state, space, apiKey: 'fixture' });
+    globalThis.fetch = mock(async () =>
+      Response.json({
+        answers: {
+          tool_choice: { choice: 'run_privileged_command', confidence: 1 },
+        },
+      }),
+    ) as typeof fetch;
+    const result = await new JevDecisionModelAdapter({
+      warn() {},
+    } as never).decide({
+      domain: DECISION_DOMAIN_TOOL_ROUTING,
+      state,
+      space,
+      apiKey: 'fixture',
+    });
     expect(result.routingAction).toBeUndefined();
     expect(result.selectedToolName).toBeUndefined();
     expect(result.selections).toEqual([]);
     expect(result.operationalResult?.outcomes).toEqual([
-      { kind: 'conclusion', id: 'routing_action', status: 'abstained', reason: 'missing_answer' },
-      { kind: 'conclusion', id: 'tool_choice', status: 'invalid', reason: 'candidate_not_in_space' },
+      {
+        kind: 'conclusion',
+        id: 'routing_action',
+        status: 'abstained',
+        reason: 'missing_answer',
+      },
+      {
+        kind: 'conclusion',
+        id: 'tool_choice',
+        status: 'invalid',
+        reason: 'candidate_not_in_space',
+      },
     ]);
   });
 });

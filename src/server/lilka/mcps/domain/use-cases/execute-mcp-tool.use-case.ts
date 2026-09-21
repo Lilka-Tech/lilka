@@ -15,7 +15,7 @@ export class ExecuteMcpToolUseCase {
   ) {}
 
   async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal, mcpId?: string): Promise<unknown> {
-    assertSystem2Allowed('opaque_mcp_tool');
+    if (!this.mcpConnection?.canExecuteWithoutGeneration) assertSystem2Allowed('opaque_mcp_tool');
     this.logger.info(`Executing MCP tool ${name}`);
 
     const tool = mcpId ? await this.mcpToolRepository.findByName(name, mcpId) : await this.mcpToolRepository.findByName(name);
@@ -23,6 +23,8 @@ export class ExecuteMcpToolUseCase {
       this.logger.info(`MCP tool ${name} not found`);
       return { error: `MCP tool "${name}" not found` };
     }
+
+    if (!this.mcpConnection.canExecuteWithoutGeneration?.(tool.mcpId, tool.sourceName)) assertSystem2Allowed('opaque_mcp_tool');
 
     if (!this.mcpConnection.isConnected(tool.mcpId)) {
       this.logger.info(`MCP ${tool.mcpId} is not connected`);

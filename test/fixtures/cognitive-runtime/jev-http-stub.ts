@@ -2,7 +2,7 @@ import type { Server } from 'bun';
 import type { RuntimeStateSnapshot } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 
 type JevHttpQuestion = {
-  type: 'choice';
+  type: 'choice' | 'noul';
   instructions: string;
   criteria: Record<string, string>;
 };
@@ -16,6 +16,8 @@ type JevHttpRequest = {
 export type JevStubOptions = {
   choose?: (id: string, question: JevHttpQuestion, request: JevHttpRequest) => string | undefined;
   confidence?: number;
+  completeDistribution?: boolean;
+  probabilityTrue?: (request: JevHttpRequest) => number;
   modelAdvisorCall?: boolean;
   modelAdvisorPreferredTool?: string;
   delayMs?: number;
@@ -28,10 +30,35 @@ export type JevStubOptions = {
 function answerJevQuestions(request: JevHttpRequest, options: JevStubOptions = {}) {
   return Object.fromEntries(
     Object.entries(request.questions).flatMap(([id, question]) => {
+      if (question.type === 'noul') {
+        const probability = options.probabilityTrue?.(request) ?? 1;
+        return [
+          [
+            id,
+            {
+              type: 'noul',
+              noul: probability,
+              confidence: 1,
+              probabilities: { false: 1 - probability, true: probability },
+            },
+          ],
+        ];
+      }
       const choice = options.choose?.(id, question, request) ?? Object.keys(question.criteria)[0];
       if (!choice) return [];
       const confidence = options.confidence ?? 0.99;
-      return [[id, { choice, confidence, probabilities: { [choice]: confidence } }]];
+      return [
+        [
+          id,
+          {
+            choice,
+            confidence,
+            probabilities: options.completeDistribution
+              ? Object.fromEntries(Object.keys(question.criteria).map((key) => [key, key === choice ? 1 : 0]))
+              : { [choice]: confidence },
+          },
+        ],
+      ];
     }),
   );
 }
@@ -60,7 +87,10 @@ async function jevResponse(body: JevHttpRequest, options: JevStubOptions): Promi
   if (options.delayMs) await Bun.sleep(options.delayMs);
   if (options.status && options.status !== 200) return new Response('fixture unavailable', { status: options.status });
   if (options.malformed) return Response.json({ answers: [] });
-  return Response.json({ model: body.model, answers: answerJevQuestions(body, options) });
+  return Response.json({
+    model: body.model,
+    answers: answerJevQuestions(body, options),
+  });
 }
 
 function selectedModelTool(body: LocalModelRequest, options: JevStubOptions): string | undefined {
@@ -96,7 +126,10 @@ function modelResponse(body: LocalModelRequest, sequence: number, options: JevSt
             index: 0,
             id: `local-tool-${sequence}`,
             type: 'function',
-            function: { name: toolName, arguments: JSON.stringify(generatedArguments(body, toolName)) },
+            function: {
+              name: toolName,
+              arguments: JSON.stringify(generatedArguments(body, toolName)),
+            },
           },
         ],
       }
@@ -105,9 +138,20 @@ function modelResponse(body: LocalModelRequest, sequence: number, options: JevSt
     `data: ${JSON.stringify({ id: `local-${sequence}`, object: 'chat.completion.chunk', model: body.model, choices, usage })}\n\n`;
   const response =
     chunk([{ index: 0, delta, finish_reason: null }]) +
-    chunk([{ index: 0, delta: {}, finish_reason: toolName ? 'tool_calls' : 'stop' }], { prompt_tokens: 8, completion_tokens: 4, total_tokens: 12 }) +
+    chunk(
+      [
+        {
+          index: 0,
+          delta: {},
+          finish_reason: toolName ? 'tool_calls' : 'stop',
+        },
+      ],
+      { prompt_tokens: 8, completion_tokens: 4, total_tokens: 12 },
+    ) +
     'data: [DONE]\n\n';
-  return new Response(response, { headers: { 'content-type': 'text/event-stream' } });
+  return new Response(response, {
+    headers: { 'content-type': 'text/event-stream' },
+  });
 }
 
 /** Only loopback sockets and synthetic keys; this implements both wire protocols. */
@@ -135,7 +179,14 @@ export function startJevHttpStub(options: JevStubOptions = {}): CognitiveHttpStu
       return new Response('fixture route not found', { status: 404 });
     },
   });
-  return { url: server.url.origin, requests, modelRequests, authorizationHeaders, options, stop: () => server.stop(true) };
+  return {
+    url: server.url.origin,
+    requests,
+    modelRequests,
+    authorizationHeaders,
+    options,
+    stop: () => server.stop(true),
+  };
 }
 
 /** Redirect only transport, never mock Jev's response/adapter. Block all accidental WAN calls. */

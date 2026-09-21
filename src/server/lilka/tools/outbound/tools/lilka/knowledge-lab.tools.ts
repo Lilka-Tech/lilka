@@ -17,6 +17,7 @@ import { registerTools } from '../register-tool';
 import { WorkspaceToolResultHelper } from '../tool-result';
 
 export const KNOWLEDGE_LAB_WORKSPACE_TOOL_NAMES = [
+  'search_project_knowledge',
   'query_knowledge_labs',
   'search_knowledge',
   'read_knowledge_source',
@@ -45,6 +46,52 @@ export class KnowledgeLabTools {
   registerAll(): void {
     registerTools(this.toolRegistry, [
       {
+        name: 'search_project_knowledge',
+        group: WORKSPACE_TOOL_GROUP,
+        readOnly: true,
+        description: 'Read relevant indexed guidance and source references from the active project knowledge labs using the user request.',
+        parametersSchema: {
+          type: 'object',
+          properties: {
+            projectId: { type: 'string' },
+            query: { type: 'string', minLength: 1 },
+          },
+          required: ['projectId', 'query'],
+          additionalProperties: false,
+        },
+        execute: async ({ projectId, query }: { projectId: UUID; query: string }) => {
+          const labs = await this.queryLabsUseCase.execute(projectId);
+          const results: Array<{
+            id: UUID;
+            sourceId: UUID;
+            content: string;
+            heading?: string | null;
+            labId: UUID;
+          }> = [];
+          for (const lab of labs.filter((item) => item.status === 'active')) {
+            const chunks = await this.searchKnowledgeUseCase.execute({
+              labId: lab.id,
+              query,
+              limit: 20,
+            });
+            results.push(
+              ...chunks.map(({ id, sourceId, content, heading }) => ({
+                id,
+                sourceId,
+                content,
+                heading,
+                labId: lab.id,
+              })),
+            );
+            if (results.length >= 50) break;
+          }
+          return {
+            results: results.slice(0, 50),
+            count: Math.min(results.length, 50),
+          };
+        },
+      },
+      {
         name: 'query_knowledge_labs',
         group: WORKSPACE_TOOL_GROUP,
         description:
@@ -54,7 +101,10 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            projectId: { type: 'string', description: 'Active project ID. Knowledge Labs never cross project boundaries.' },
+            projectId: {
+              type: 'string',
+              description: 'Active project ID. Knowledge Labs never cross project boundaries.',
+            },
           },
           required: ['projectId'],
         },
@@ -87,13 +137,25 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab to search within.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab to search within.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
-            query: { type: 'string', description: 'The search query — use descriptive keywords for best results.' },
-            limit: { type: 'number', description: 'Maximum number of results to return (1-50). Defaults to 10.' },
+            query: {
+              type: 'string',
+              description: 'The search query — use descriptive keywords for best results.',
+            },
+            limit: {
+              type: 'number',
+              description: 'Maximum number of results to return (1-50). Defaults to 10.',
+            },
             chunkTypes: {
               type: 'array',
-              items: { type: 'string', enum: ['text', 'code', 'heading', 'table', 'list', 'entity', 'relation'] },
+              items: {
+                type: 'string',
+                enum: ['text', 'code', 'heading', 'table', 'list', 'entity', 'relation'],
+              },
               description: 'Filter results by chunk type.',
             },
           },
@@ -132,7 +194,10 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab to read.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab to read.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
           },
           required: ['labId', 'projectId'],
@@ -171,13 +236,33 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab to add the note to.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab to add the note to.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
-            title: { type: 'string', description: 'A concise, descriptive title for the note.' },
-            content: { type: 'string', description: 'The full content of the note (insights, analysis, hypothesis).' },
-            sourceIds: { type: 'array', items: { type: 'string' }, description: 'UUIDs of sources that support this note.' },
-            tags: { type: 'array', items: { type: 'string' }, description: 'Tags for categorization.' },
-            proposedBy: { type: 'string', description: 'Identifier of the agent proposing this note.' },
+            title: {
+              type: 'string',
+              description: 'A concise, descriptive title for the note.',
+            },
+            content: {
+              type: 'string',
+              description: 'The full content of the note (insights, analysis, hypothesis).',
+            },
+            sourceIds: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'UUIDs of sources that support this note.',
+            },
+            tags: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Tags for categorization.',
+            },
+            proposedBy: {
+              type: 'string',
+              description: 'Identifier of the agent proposing this note.',
+            },
           },
           required: ['labId', 'projectId', 'title', 'content'],
         },
@@ -216,7 +301,10 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
             artifactType: {
               type: 'string',
@@ -224,10 +312,24 @@ export class KnowledgeLabTools {
               description: 'Type of artifact to generate.',
             },
             title: { type: 'string', description: 'Title of the artifact.' },
-            content: { type: 'string', description: 'The full content of the artifact (markdown supported).' },
-            sourceIds: { type: 'array', items: { type: 'string' }, description: 'Source IDs referenced in this artifact.' },
-            citations: { type: 'array', items: { type: 'string' }, description: 'Human-readable citation strings.' },
-            createdBy: { type: 'string', description: 'Identifier of the agent creating this artifact.' },
+            content: {
+              type: 'string',
+              description: 'The full content of the artifact (markdown supported).',
+            },
+            sourceIds: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Source IDs referenced in this artifact.',
+            },
+            citations: {
+              type: 'array',
+              items: { type: 'string' },
+              description: 'Human-readable citation strings.',
+            },
+            createdBy: {
+              type: 'string',
+              description: 'Identifier of the agent creating this artifact.',
+            },
           },
           required: ['labId', 'projectId', 'artifactType', 'title', 'content'],
         },
@@ -254,7 +356,10 @@ export class KnowledgeLabTools {
           return WorkspaceToolResultHelper.build('knowledge_artifact', 'generated', {
             id: artifact.id,
             name: artifact.title,
-            extra: { artifactType: artifact.artifactType, status: artifact.status },
+            extra: {
+              artifactType: artifact.artifactType,
+              status: artifact.status,
+            },
           });
         },
       },
@@ -267,15 +372,24 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
-            status: { type: 'string', enum: ['proposed', 'accepted', 'rejected'], description: 'Filter notes by status.' },
+            status: {
+              type: 'string',
+              enum: ['proposed', 'accepted', 'rejected'],
+              description: 'Filter notes by status.',
+            },
           },
           required: ['labId', 'projectId'],
         },
         execute: async ({ labId, projectId, status }: { labId: string; projectId: string; status?: string }) => {
           await this.accessPolicy.assertLabInProject(labId as UUID, projectId as UUID);
-          const notes = await this.noteRepository.findByLabId(labId as UUID, { status });
+          const notes = await this.noteRepository.findByLabId(labId as UUID, {
+            status,
+          });
           return WorkspaceToolResultHelper.build('knowledge_notes', 'listed', {
             extra: {
               count: notes.length,
@@ -298,7 +412,10 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
           },
           required: ['labId', 'projectId'],
@@ -330,17 +447,32 @@ export class KnowledgeLabTools {
         parametersSchema: {
           type: 'object',
           properties: {
-            labId: { type: 'string', description: 'The UUID of the Knowledge Lab.' },
+            labId: {
+              type: 'string',
+              description: 'The UUID of the Knowledge Lab.',
+            },
             projectId: { type: 'string', description: 'Active project ID.' },
             sourceType: {
               type: 'string',
               enum: Object.values(KnowledgeSourceType),
               description: 'Type of source being added.',
             },
-            name: { type: 'string', description: 'Display name for the source.' },
-            uri: { type: 'string', description: 'File path or URL (for file/url source types).' },
-            content: { type: 'string', description: 'Direct text content (for text/code source types).' },
-            mimeType: { type: 'string', description: 'MIME type of the source content.' },
+            name: {
+              type: 'string',
+              description: 'Display name for the source.',
+            },
+            uri: {
+              type: 'string',
+              description: 'File path or URL (for file/url source types).',
+            },
+            content: {
+              type: 'string',
+              description: 'Direct text content (for text/code source types).',
+            },
+            mimeType: {
+              type: 'string',
+              description: 'MIME type of the source content.',
+            },
             metadata: {
               type: 'object',
               description: 'Connector configuration: connectorId, read toolName, arguments, and optional bounded pagination.',

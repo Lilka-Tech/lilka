@@ -88,7 +88,11 @@ export class ClosedConversationSessionService {
         });
     if (conversation.projectId && projectId && conversation.projectId !== projectId)
       throw new BadRequestException('Conversation does not belong to the requested project');
-    const startInput = { ...input, conversationId: conversation.id as UUID, projectId };
+    const startInput = {
+      ...input,
+      conversationId: conversation.id as UUID,
+      projectId,
+    };
     const workspaceCwd =
       conversation.workspaceSelection?.members[0]?.worktreePath ??
       project?.workspaceSelection?.members[0]?.worktreePath ??
@@ -98,11 +102,14 @@ export class ClosedConversationSessionService {
     let catalog: CapabilityCatalogItem[] = [];
     let userValues = checkpoint?.values ?? {};
     let pendingProposalId = checkpoint?.pendingProposalId;
+    let contextTargetId: string | undefined;
     let latestObservations: ClosedObservation[] = checkpoint?.observations ?? [];
     let lastState: ReturnType<RuntimeStateBuilderService['build']>;
     const stateBuilder = new RuntimeStateBuilderService();
     const resolver = new ClosedArgumentResolverService();
-    const proposalBuilder = new CapabilityProposalBuilderService({ query: async () => catalog });
+    const proposalBuilder = new CapabilityProposalBuilderService({
+      query: async () => catalog,
+    });
     const refresh = async () => {
       const liveAgent = await this.agents.queryAgentById(input.agentId);
       const livePolicy = resolveCognitivePolicy(liveAgent).policy;
@@ -121,7 +128,10 @@ export class ClosedConversationSessionService {
         }),
       );
       tools = filterToolRecord(filterToolRecord(liveTools, policy), livePolicy);
-      const items = await this.catalog.query({ agentId: input.agentId, projectId });
+      const items = await this.catalog.query({
+        agentId: input.agentId,
+        projectId,
+      });
       // Live connected tool declarations are authoritative; cached MCP metadata alone cannot authorize an effect.
       catalog = Object.entries(tools)
         .filter(([, tool]) => Boolean(tool.execute))
@@ -153,13 +163,19 @@ export class ClosedConversationSessionService {
       stateBuilder.build({
         agent,
         goal: input.userPrompt,
-        availableTools: catalog.map((item) => ({ name: item.name, description: item.description })),
+        availableTools: catalog.map((item) => ({
+          name: item.name,
+          description: item.description,
+        })),
         toolArgumentSchemas: Object.fromEntries(catalog.map((item) => [item.name, item.parametersSchema!])),
         projectId,
         conversationId: conversation.id,
         toolPermissionCount: agent.toolCallPermissions?.length ?? 0,
         observations,
-        constraints: { allowSystem2: false, allowCompletion: observations.some((item) => item.ok) },
+        constraints: {
+          allowSystem2: false,
+          allowCompletion: observations.some((item) => item.ok),
+        },
       });
     const guard = new CapabilityEffectGuardService({
       resolve: async (ref) => {
@@ -183,7 +199,12 @@ export class ClosedConversationSessionService {
       runId: checkpoint?.runId ?? randomUUID(),
       effectivePolicyHash: effective.effectivePolicyHash,
       signal: new AbortController().signal,
-      limits: { maxSteps: 16, maxEffects: 8, maxNoProgress: 0, timeoutMs: loop.timeoutMs },
+      limits: {
+        maxSteps: 16,
+        maxEffects: 8,
+        maxNoProgress: 0,
+        timeoutMs: loop.timeoutMs,
+      },
       buildStep: async (observations) => {
         latestObservations = observations;
         await refresh();
@@ -198,19 +219,83 @@ export class ClosedConversationSessionService {
           return { action: 'execute', proposalId: id };
         }
         if (!proposals.length) return { action: 'abstain' };
+        if (contextTargetId && observations.some((observation) => observation.ok && observation.proposalId === contextTargetId)) contextTargetId = undefined;
+        if (!contextTargetId && observations.some((observation) => observation.ok) && capabilities.questionKinds.includes('noul')) {
+          const completionQuestions = planner.planBatch(
+            [
+              {
+                need: 'proposition',
+                id: 'goal_satisfied',
+                instruction: 'Evaluate task completion from actual observed results.',
+                proposition: 'The observed results contain the information requested by the user. The task is complete.',
+                criteria: {
+                  false: 'Missing requested data; a helper identity alone does not complete a data request.',
+                  true: 'The requested data has been retrieved successfully.',
+                },
+              },
+            ],
+            capabilities,
+          );
+          const completionResult = await engine.adapter.decide({
+            domain: 'tool_routing',
+            state: lastState,
+            space: {
+              domain: 'tool_routing',
+              candidateSetVersion: lastState.stateVersion,
+              questions: completionQuestions,
+            },
+            backendConfig: engine.backendConfig,
+            externalModelId: engine.externalModelId,
+            apiKey: engine.apiKey,
+            timeoutMs: loop.timeoutMs,
+            abortSignal: signal,
+          });
+          const completion = planner.normalizeBatch(completionQuestions, completionResult.answers ?? [], {
+            threshold: loop.minConfidence ?? 0,
+            lowConfidenceAction: 'abstain',
+          })[0]!;
+          if (completion.kind === 'noul' && completion.disposition === 'qualified' && completion.probabilityTrue >= 0.5)
+            return {
+              action: 'done',
+              decision: completion,
+              trace: {
+                questionKind: 'noul',
+                probability: completion.probabilityTrue,
+                confidence: completion.confidence,
+              },
+            };
+        }
         const questions = planner.planBatch(
           [
             {
               need: 'selection',
               id: 'next_action',
               instruction:
-                'Select the authorized action that advances the user goal. DONE only when observations satisfy it. ABSTAIN when no available action can help.',
+                `User request: ${input.userPrompt}\nSelect the authorized action that advances this request. ` +
+                `Observed results: ${JSON.stringify(lastState.artifacts ?? [])}\n` +
+                'Choose a helper when its output is needed before the requested action. DONE only when the requested data is present in observations; identity alone is not the requested data. ABSTAIN when no available action can help.',
               candidates: [
-                ...proposals.map((proposal) => ({ id: proposal.id, label: proposal.description, kind: 'capability' })),
+                ...proposals
+                  .filter((proposal) => !observations.some((observation) => observation.ok && observation.proposalId === proposal.id))
+                  .map((proposal) => ({
+                    id: proposal.id,
+                    label: proposal.description,
+                    kind: 'capability',
+                  })),
                 ...(observations.some((item) => item.ok)
-                  ? [{ id: 'DONE', label: 'The goal is satisfied by the observations. Return the useful result.', kind: 'control' }]
+                  ? [
+                      {
+                        id: 'DONE',
+                        label: 'The goal is satisfied by the observations. Return the useful result.',
+                        kind: 'control',
+                      },
+                    ]
                   : []),
-                { id: 'ABSTAIN', label: 'No authorized action can satisfy the goal.', kind: 'control' },
+                {
+                  id: 'ABSTAIN',
+                  label: 'No authorized action can satisfy the goal.',
+                  kind: 'control',
+                },
               ],
             },
           ],
@@ -219,21 +304,112 @@ export class ClosedConversationSessionService {
         const result = await engine.adapter.decide({
           domain: 'tool_routing',
           state: lastState,
-          space: { domain: 'tool_routing', candidateSetVersion: lastState.stateVersion, questions },
+          space: {
+            domain: 'tool_routing',
+            candidateSetVersion: lastState.stateVersion,
+            questions,
+          },
           backendConfig: engine.backendConfig,
           externalModelId: engine.externalModelId,
           apiKey: engine.apiKey,
           timeoutMs: loop.timeoutMs,
           abortSignal: signal,
         });
-        const answer = planner.normalizeBatch(questions, result.answers ?? [], { threshold: loop.minConfidence ?? 0, lowConfidenceAction: 'abstain' })[0]!;
+        let answer = planner.normalizeBatch(questions, result.answers ?? [], {
+          threshold: loop.minConfidence ?? 0,
+          lowConfidenceAction: 'abstain',
+        })[0]!;
         if (answer.kind !== 'choice' || answer.disposition !== 'qualified')
-          return { action: 'abstain', trace: { questionKind: answer.kind, confidence: answer.confidence } };
+          return {
+            action: 'abstain',
+            trace: { questionKind: answer.kind, confidence: answer.confidence },
+          };
+        const selected = proposals.find((proposal) => answer.kind === 'choice' && proposal.id === answer.selectedId);
+        const missingFields = (proposal: (typeof proposals)[number]) => {
+          const schema = catalog.find((item) => item.key === proposal.capability.id)?.parametersSchema;
+          return (Array.isArray(schema?.required) ? (schema.required as string[]) : []).filter((name) => {
+            const property = schema?.properties?.[name] as ToolParametersSchema | undefined;
+            return (
+              !Object.hasOwn(userValues, name) &&
+              property?.const === undefined &&
+              property?.default === undefined &&
+              !(
+                name === 'query' ||
+                (name === 'projectId' && projectId) ||
+                (name === 'cwd' && workspaceCwd) ||
+                (name === 'accountUserId' && input.accountUserId)
+              ) &&
+              !observations.some(
+                (observation) => observation.ok && observation.value && typeof observation.value === 'object' && Object.hasOwn(observation.value, name),
+              )
+            );
+          });
+        };
+        const missing = selected ? missingFields(selected) : [];
+        if (selected && missing.length) {
+          const helpers = proposals.filter(
+            (proposal) =>
+              proposal.id !== selected.id &&
+              missingFields(proposal).length === 0 &&
+              !observations.some((observation) => observation.ok && observation.proposalId === proposal.id),
+          );
+          if (helpers.length) {
+            const helperQuestions = planner.planBatch(
+              [
+                {
+                  need: 'selection',
+                  id: 'resolve_context',
+                  instruction: `Which tool provides ${missing.join(', ')} needed by ${selected.description}? Choose ASK_USER if none provides it.`,
+                  candidates: [
+                    ...helpers.map((proposal) => ({
+                      id: proposal.id,
+                      label: proposal.description,
+                      kind: 'capability',
+                    })),
+                    {
+                      id: 'ASK_USER',
+                      label: 'No tool provides the missing information. Ask the user.',
+                      kind: 'control',
+                    },
+                  ],
+                },
+              ],
+              capabilities,
+            );
+            const helperResult = await engine.adapter.decide({
+              domain: 'tool_routing',
+              state: lastState,
+              space: {
+                domain: 'tool_routing',
+                candidateSetVersion: lastState.stateVersion,
+                questions: helperQuestions,
+              },
+              backendConfig: engine.backendConfig,
+              externalModelId: engine.externalModelId,
+              apiKey: engine.apiKey,
+              timeoutMs: loop.timeoutMs,
+              abortSignal: signal,
+            });
+            const helper = planner.normalizeBatch(helperQuestions, helperResult.answers ?? [], {
+              threshold: loop.minConfidence ?? 0,
+              lowConfidenceAction: 'abstain',
+            })[0]!;
+            if (helper.kind === 'choice' && helper.disposition === 'qualified' && helper.selectedId !== 'ASK_USER') {
+              contextTargetId = selected.id;
+              answer = helper;
+            }
+          }
+        }
+        if (answer.kind !== 'choice') return { action: 'abstain' };
         return {
           action: answer.selectedId === 'DONE' ? 'done' : answer.selectedId === 'ABSTAIN' ? 'abstain' : 'execute',
           proposalId: answer.selectedId,
           decision: answer,
-          trace: { questionKind: 'choice', confidence: answer.confidence, probability: answer.probabilities[answer.selectedId] },
+          trace: {
+            questionKind: 'choice',
+            confidence: answer.confidence,
+            probability: answer.probabilities[answer.selectedId],
+          },
         };
       },
       resolveArguments: async (proposal, observations) => {
@@ -253,8 +429,18 @@ export class ClosedConversationSessionService {
             const prior = observations.findLast(
               (observation) => observation.ok && observation.value && typeof observation.value === 'object' && Object.hasOwn(observation.value, name),
             );
-            if (prior) bindings[name] = { kind: 'prior_result', observationId: prior.id, jsonPath: `$.${name}` };
-            else if (name === 'query') bindings[name] = { kind: 'message_slot', slot: 'request', validator: 'tool-schema' };
+            if (prior)
+              bindings[name] = {
+                kind: 'prior_result',
+                observationId: prior.id,
+                jsonPath: `$.${name}`,
+              };
+            else if (name === 'query')
+              bindings[name] = {
+                kind: 'message_slot',
+                slot: 'request',
+                validator: 'tool-schema',
+              };
           }
         }
         const resolved = resolver.resolve({
@@ -266,7 +452,12 @@ export class ClosedConversationSessionService {
             activeProject: { id: projectId },
             workspaceContext: { cwd: workspaceCwd },
             authenticatedIdentity: { id: input.accountUserId },
-            messageSlots: { request: { value: input.userPrompt, evidence: `conversation:${conversation.id}` } },
+            messageSlots: {
+              request: {
+                value: input.userPrompt,
+                evidence: `conversation:${conversation.id}`,
+              },
+            },
             priorResults: Object.fromEntries(observations.map((observation) => [observation.id, observation.value])),
             userInput: values,
           },
@@ -290,7 +481,12 @@ export class ClosedConversationSessionService {
             : {}),
         };
       },
-      guardEffect: (args) => guard.check({ ...args, runId: session.execution.runId, allowedArgumentSources: ARGUMENT_SOURCES }),
+      guardEffect: (args) =>
+        guard.check({
+          ...args,
+          runId: session.execution.runId,
+          allowedArgumentSources: ARGUMENT_SOURCES,
+        }),
       executeEffect: async ({ proposal, arguments: args }) => {
         const item = catalog.find((candidate) => candidate.key === proposal.capability.id);
         const tool = item && tools[item.name];
@@ -300,10 +496,18 @@ export class ClosedConversationSessionService {
           userValues = {};
           const failed = value && typeof value === 'object' && ('error' in value || ('success' in value && value.success === false));
           return failed
-            ? { ok: false, error: JSON.stringify(value), evidence: [proposal.capability.id] }
+            ? {
+                ok: false,
+                error: JSON.stringify(value),
+                evidence: [proposal.capability.id],
+              }
             : { ok: true, value, evidence: [proposal.capability.id] };
         } catch (error) {
-          return { ok: false, error: error instanceof Error ? error.message : String(error), evidence: [proposal.capability.id] };
+          return {
+            ok: false,
+            error: error instanceof Error ? error.message : String(error),
+            evidence: [proposal.capability.id],
+          };
         }
       },
     };
@@ -341,7 +545,12 @@ export class ClosedConversationSessionService {
   private async persistResult(
     input: StartConversationGenerationInput,
     result: ClosedExecutionResult,
-    engine: { kind: 'decision'; provider: string; model?: string; configuredEngineId: string },
+    engine: {
+      kind: 'decision';
+      provider: string;
+      model?: string;
+      configuredEngineId: string;
+    },
   ): Promise<void> {
     const operationalResult = OperationalResultSchema.parse({
       version: 2,
@@ -359,7 +568,15 @@ export class ClosedConversationSessionService {
           arguments: {},
           result: observation.value,
           evidence: observation.evidence.map((sourceId) => ({ sourceId })),
-          ...(!observation.ok ? { error: { code: 'tool_failed', message: observation.error, recoverable: true } } : {}),
+          ...(!observation.ok
+            ? {
+                error: {
+                  code: 'tool_failed',
+                  message: observation.error,
+                  recoverable: true,
+                },
+              }
+            : {}),
         })),
         {
           kind: 'conclusion',
@@ -367,7 +584,9 @@ export class ClosedConversationSessionService {
           status: result.status === 'waiting_input' ? 'partial' : result.status,
           stopReason: result.stopReason,
           result: result.observations.filter((observation) => observation.ok).map((observation) => observation.value),
-          recoverableAction: { kind: result.status === 'completed' ? 'none' : 'retry' },
+          recoverableAction: {
+            kind: result.status === 'completed' ? 'none' : 'retry',
+          },
         },
       ],
     });

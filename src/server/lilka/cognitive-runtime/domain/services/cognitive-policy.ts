@@ -102,10 +102,20 @@ export function createCognitivePreset(preset: ExecutionStrategy, engines: Cognit
   if (preset === ExecutionStrategy.SYSTEM_1_FIRST && routes.generation?.engines.length) {
     for (const operation of ['loop', 'tool_selection', 'tool_arguments'] as const) {
       const route = routes[operation];
-      if (route) routes[operation] = { ...route, onUnsupported: 'error', escalateTo: 'generation' };
+      if (route)
+        routes[operation] = {
+          ...route,
+          onUnsupported: 'error',
+          escalateTo: 'generation',
+        };
     }
   }
-  return CognitivePolicySchema.parse({ version: 1, preset, controller: closed ? 'closed' : 'generative', routes });
+  return CognitivePolicySchema.parse({
+    version: 1,
+    preset,
+    controller: closed ? 'closed' : 'generative',
+    routes,
+  });
 }
 
 function legacyGenerationEngines(agent: CognitivePolicyAgentConfig): EngineRef[] {
@@ -121,7 +131,13 @@ export function resolveCognitivePolicy(agent: CognitivePolicyAgentConfig): Resol
   if (agent.cognitivePolicy != null) {
     return {
       source: 'explicit',
-      policy: CognitivePolicySchema.parse(agent.cognitivePolicy),
+      policy: CognitivePolicySchema.parse(
+        Object.fromEntries(
+          Object.entries(agent.cognitivePolicy).filter(
+            ([key]) => !['provenance', 'confirmationRequirements', 'compatibilityDiagnostics', 'effectivePolicyHash'].includes(key),
+          ),
+        ),
+      ),
       decisionMode: agent.cognitivePolicy.decisionParticipation === 'shadow' ? DecisionMode.SHADOW : DecisionMode.AUTHORITY,
       diagnostics: [],
     };
@@ -130,7 +146,12 @@ export function resolveCognitivePolicy(agent: CognitivePolicyAgentConfig): Resol
   const decisionMode = agent.decisionMode ?? DecisionMode.NONE;
   const policy = createCognitivePreset(strategy, {
     generationEngines: legacyGenerationEngines(agent),
-    decisionEngine: agent.decisionModelId ? CognitiveEngineRefSchema.parse({ kind: 'decision', id: agent.decisionModelId }) : undefined,
+    decisionEngine: agent.decisionModelId
+      ? CognitiveEngineRefSchema.parse({
+          kind: 'decision',
+          id: agent.decisionModelId,
+        })
+      : undefined,
     decisionPolicy: agent.decisionPolicy,
   });
   const diagnostics: string[] = [];

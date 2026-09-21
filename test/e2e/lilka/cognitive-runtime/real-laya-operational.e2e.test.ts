@@ -1,85 +1,141 @@
-import { describe, expect, test } from 'bun:test';
-import { createSystemOneOperationalHarness, type OperationalScenarioId } from '../../../fixtures/cognitive-runtime/system-one-operational-harness';
+import { expect, test } from 'bun:test';
+import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
+import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
+import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
+import { createProductionOperationalHarness, operationalPrompts } from '../../../fixtures/cognitive-runtime/production-operational-harness';
 
 const enabled = process.env.LILKA_COGNITIVE_LAYA === '1';
-const realTest = enabled ? test : test.skip;
-const layaEndpoint = process.env.LILKA_COGNITIVE_LAYA_ENDPOINT ?? 'http://127.0.0.1:1235/v1/systemone';
-
-describe('S1OA-01/26..31 real Laya and authorized MCP gate', () => {
-  realTest('qualifies all typed questions, then passes four transports with no generative endpoint', async () => {
-    const rawEvidence = process.env.LILKA_AUTHORIZED_MCP_EVIDENCE;
-    if (!rawEvidence) throw new Error('REAL_MCP_AUTH_BLOCKED: LILKA_AUTHORIZED_MCP_EVIDENCE is required and fixture evidence is not accepted');
-    const authorizedMcpEvidence = parseAuthorizedMcpEvidence(rawEvidence);
-    const qualification = await callRealLaya({
-      choice: { type: 'choice', instructions: 'Choose the Jira reader', criteria: { jira: 'Read Jira tickets', folder: 'Find a folder' } },
-      score: { type: 'score', instructions: 'Rate suitability for Jira ticket reading', criteria: ['unsuitable', 'acceptable', 'ideal'] },
-      noul: { type: 'noul', instructions: 'The Jira reader is appropriate for Jira tickets' },
+if (enabled)
+  test('real Laya production adapter and public persisted four-transport gate', async () => {
+    const port = Number(process.env.LILKA_MCP_LIVE_RELAY_PORT);
+    if (!port) throw new Error('REAL_MCP_AUTH_BLOCKED: live broker relay port required; pre-supplied issue evidence is not accepted');
+    let pending: { nonce: string; startedAt: string } | null = null;
+    let deliver: ((value: Record<string, unknown>) => void) | undefined;
+    let brokerResult: Record<string, unknown> | undefined;
+    const relay = Bun.serve({
+      hostname: '127.0.0.1',
+      port,
+      async fetch(request) {
+        if (request.method === 'GET') return Response.json({ pending });
+        const payload = (await request.json()) as {
+          nonce: string;
+          result: Record<string, unknown>;
+        };
+        if (!pending || payload.nonce !== pending.nonce || !deliver) return new Response('No matching live request', { status: 409 });
+        brokerResult = payload.result;
+        deliver(payload.result);
+        deliver = undefined;
+        pending = null;
+        return Response.json({ accepted: true });
+      },
     });
-    expect(qualification.answers.choice.type).toBe('choice');
-    expect(qualification.answers.choice.choice).toBe('jira');
-    expect(qualification.answers.score.type).toBe('score');
-    expect(qualification.answers.score.score).toBeWithin(0, 2);
-    expect(qualification.answers.noul.type).toBe('noul');
-    expect(qualification.answers.noul.noul).toBeWithin(0, 1);
-
-    const harness = await createSystemOneOperationalHarness({ layaEndpoint, authorizedMcpEvidence });
-    const ids: OperationalScenarioId[] = ['jira-tickets', 'folder-lookup', 'git-status', 'project-knowledge'];
+    const h = await createProductionOperationalHarness({
+      layaEndpoint: process.env.LILKA_COGNITIVE_LAYA_ENDPOINT ?? 'http://127.0.0.1:1235/v1/systemone',
+      mcpRead: () => {
+        pending = {
+          nonce: crypto.randomUUID(),
+          startedAt: new Date().toISOString(),
+        };
+        return new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error('REAL_MCP_AUTH_BLOCKED: live broker result timed out')), 55_000);
+          deliver = (value) => {
+            clearTimeout(timeout);
+            resolve(value);
+          };
+        });
+      },
+    });
     try {
-      const configuration = structuredClone(harness.configuration);
+      const engine = (await h.app.get(DecisionModelRegistryService).resolveEngine({ kind: 'decision', id: h.decision.id }))!;
+      const planner = new TypedDecisionQuestionService();
+      const questions = [
+        {
+          id: 'choice',
+          kind: 'choice' as const,
+          instruction: 'Select the Jira reader',
+          options: [
+            { id: 'jira', label: 'Read Jira tickets', kind: 'tool' },
+            { id: 'folder', label: 'Find folders', kind: 'tool' },
+          ],
+        },
+        {
+          id: 'score',
+          kind: 'score' as const,
+          instruction: 'Rate Jira reader suitability for Jira tickets',
+          levels: [
+            { id: 'low', label: 'Unsuitable', value: 10 },
+            { id: 'high', label: 'Suitable', value: 100 },
+          ],
+        },
+        {
+          id: 'noul',
+          kind: 'noul' as const,
+          proposition: 'The Jira reader can read Jira tickets.',
+        },
+      ];
+      const state = new RuntimeStateBuilderService().build({
+        agent: h.agent,
+        goal: 'Qualify typed provider',
+        availableTools: [],
+      });
+      const answer = await engine.adapter.decide({
+        domain: 'tool_routing',
+        state,
+        space: {
+          domain: 'tool_routing',
+          candidateSetVersion: state.stateVersion,
+          questions,
+        },
+        backendConfig: engine.backendConfig,
+        externalModelId: engine.externalModelId,
+        timeoutMs: 60_000,
+      });
+      const normalized = planner.normalizeBatch(questions, answer.answers!, {
+        threshold: 0,
+        lowConfidenceAction: 'abstain',
+      });
+      expect(normalized.map((item) => item.kind)).toEqual(['choice', 'score', 'noul']);
+      expect(normalized[0]).toMatchObject({
+        selectedId: 'jira',
+        disposition: 'qualified',
+      });
+      expect(normalized[1]).toMatchObject({
+        kind: 'score',
+        disposition: 'qualified',
+        probabilities: { low: expect.any(Number), high: expect.any(Number) },
+      });
+      expect(normalized[2]).toMatchObject({
+        kind: 'noul',
+        probabilityTrue: expect.any(Number),
+        disposition: 'qualified',
+      });
       const results = [];
-      for (const id of ids) results.push(await harness.run(id));
-
-      expect(results.map(({ status }) => status)).toEqual(['completed', 'completed', 'completed', 'completed']);
-      expect(new Set(results.map(({ effectivePolicyHash }) => effectivePolicyHash))).toEqual(new Set([configuration.effectivePolicyHash]));
-      expect(new Set(results.map(({ capabilitySetHash }) => capabilitySetHash))).toEqual(new Set([configuration.capabilitySetHash]));
-      expect(harness.decisionRequests).toHaveLength(4);
-      expect(harness.decisionRequests.every(({ endpoint }) => new URL(endpoint).port === '1235')).toBe(true);
-      expect(harness.generativeRequests).toEqual([]);
-      const jira = results[0].observations[0]?.value as { provenance: { integration: string; tool: string }; issues: unknown[] };
-      expect(jira.provenance).toEqual({ integration: authorizedMcpEvidence.integration, tool: authorizedMcpEvidence.tool });
-      expect(jira.issues.length).toBeGreaterThan(0);
-      expect(results[2].gitBefore).toBe(results[2].gitAfter);
-      expect(harness.configuration).toEqual(configuration);
+      for (const prompt of operationalPrompts) {
+        const result = await h.run(prompt);
+        console.info('REAL_CLOSED_TRACE', prompt, result.persisted.closedTrace);
+        results.push(result);
+      }
+      expect(results.map(({ run }) => run?.status)).toEqual(['completed', 'completed', 'completed', 'completed']);
+      expect(new Set(results.map(({ persisted }) => persisted.effectivePolicyHash)).size).toBe(1);
+      expect(new Set(results.map(({ persisted }) => persisted.capabilitySetHash)).size).toBe(1);
+      const firstIssue = (brokerResult?.issues as Array<{ key: string }> | undefined)?.[0]?.key;
+      expect(firstIssue).toMatch(/^ECD-/);
+      expect(brokerResult?.integration).toBe('atlassian-dgo-jira');
+      expect(brokerResult?.tool).toBe('jira_get');
+      const outputs = results.map(({ assistant }) => JSON.stringify(assistant?.content));
+      expect(outputs[0]).toContain(firstIssue!);
+      expect(results.map(({ persisted }) => persisted.closedTrace.at(-1)?.outcome)).toEqual(['done', 'done', 'done', 'done']);
+      expect(outputs[1]).toContain('/nested/regression-target');
+      expect(outputs[2]).toContain('tracked.txt');
+      expect(results[2]!.gitAfter).toBe(results[2]!.gitBefore);
+      expect(outputs[3]).toContain(h.source.id);
+      expect(outputs[3]).not.toContain('Bananas');
+      expect(h.generativeCalls).toEqual([]);
+      expect(h.stub.modelRequests).toEqual([]);
+      expect(h.requests.filter((url) => /chat\/completions|responses|:1234\//.test(url))).toEqual([]);
+      expect(h.requests.every((url) => h.allowedRequestUrls.includes(url))).toBe(true);
     } finally {
-      await harness.close();
+      await h.close();
+      relay.stop(true);
     }
-  });
-});
-
-async function callRealLaya(questions: Record<string, unknown>) {
-  const url = new URL(layaEndpoint);
-  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) throw new Error('Real Laya gate requires loopback');
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'laya-typed-decisions', state: { gate: 'typed-qualification' }, questions }),
-  });
-  if (!response.ok) throw new Error(`REAL_LAYA_UNAVAILABLE: ${response.status}`);
-  return (await response.json()) as {
-    answers: {
-      choice: { type: string; choice: string };
-      score: { type: string; score: number };
-      noul: { type: string; noul: number };
-    };
-  };
-}
-
-function parseAuthorizedMcpEvidence(raw: string) {
-  const parsed = JSON.parse(raw) as Record<string, unknown>;
-  if (
-    parsed.authenticated !== true ||
-    typeof parsed.integration !== 'string' ||
-    typeof parsed.tool !== 'string' ||
-    !Array.isArray(parsed.issues) ||
-    parsed.issues.length === 0 ||
-    parsed.issues.some((issue) => !issue || typeof issue !== 'object' || typeof (issue as { key?: unknown }).key !== 'string')
-  ) {
-    throw new Error('REAL_MCP_AUTH_BLOCKED: invalid or empty authorized MCP evidence');
-  }
-  return parsed as {
-    integration: string;
-    tool: string;
-    authenticated: true;
-    issues: Array<{ key: string; summary?: string; status?: string }>;
-  };
-}
+  }, 240_000);

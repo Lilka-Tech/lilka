@@ -16,7 +16,10 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
   ) {}
 
   async findBySourceId(sourceId: UUID): Promise<KnowledgeChunkEntity[]> {
-    return this.repository.find({ where: { sourceId }, order: { position: 'ASC' } });
+    return this.repository.find({
+      where: { sourceId },
+      order: { position: 'ASC' },
+    });
   }
 
   async findByLabId(labId: UUID, options?: { limit?: number; offset?: number }): Promise<KnowledgeChunkEntity[]> {
@@ -76,7 +79,13 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
       );
       if (!active.length) throw new BadRequestException('Knowledge ingestion was cancelled or is no longer active');
       const repository = manager.getRepository(KnowledgeChunkEntity);
-      const existing = await repository.find({ where: { sourceId: input.sourceId, sourceVersionId: input.sourceVersionId }, order: { position: 'ASC' } });
+      const existing = await repository.find({
+        where: {
+          sourceId: input.sourceId,
+          sourceVersionId: input.sourceVersionId,
+        },
+        order: { position: 'ASC' },
+      });
       if (
         existing.length &&
         (existing.length !== input.chunks.length ||
@@ -84,7 +93,10 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
       ) {
         throw new BadRequestException('Published Knowledge chunk content cannot change inside the same source version');
       }
-      const rows = input.chunks.map((chunk, index) => ({ ...chunk, ...(existing[index] ? { id: existing[index].id } : {}) }));
+      const rows = input.chunks.map((chunk, index) => ({
+        ...chunk,
+        ...(existing[index] ? { id: existing[index].id } : {}),
+      }));
       // Keep historical versions addressable by their citation IDs. Only the FTS
       // projection below is replaced when a new version becomes current.
       const saved = rows.length > 0 ? await repository.save(repository.create(rows)) : [];
@@ -131,10 +143,7 @@ export class KnowledgeChunkRepositoryAdapter implements KnowledgeChunkRepository
       .andWhere('source.publishedVersionId = chunk.sourceVersionId');
 
     // Text-based search using LIKE for SQLite (no native vector search)
-    const terms = query
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((t) => t.length > 1);
+    const terms = (query.toLowerCase().match(/[\p{L}\p{N}_-]+/gu) ?? []).filter((t) => t.length > 1);
 
     if (terms.length > 0) {
       const conditions = terms.map((_, i) => `LOWER(chunk.content) LIKE :term${i}`);

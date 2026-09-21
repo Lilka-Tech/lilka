@@ -17,16 +17,25 @@ const loadMcpRuntime = lazyModule(async () => {
     import('@modelcontextprotocol/sdk/client/stdio.js'),
     import('@modelcontextprotocol/sdk/client/streamableHttp.js'),
   ]);
-  return { Client: client.Client, StdioClientTransport: stdio.StdioClientTransport, StreamableHTTPClientTransport: http.StreamableHTTPClientTransport };
+  return {
+    Client: client.Client,
+    StdioClientTransport: stdio.StdioClientTransport,
+    StreamableHTTPClientTransport: http.StreamableHTTPClientTransport,
+  };
 });
 type McpRuntime = Awaited<ReturnType<typeof loadMcpRuntime>>;
 type McpClient = InstanceType<McpRuntime['Client']>;
 type McpClientTransport = InstanceType<McpRuntime['StdioClientTransport']> | InstanceType<McpRuntime['StreamableHTTPClientTransport']>;
-type ConnectionAttempt = { cancelled: boolean; client?: McpClient; promise?: Promise<McpDiscoveredTool[]> };
+type ConnectionAttempt = {
+  cancelled: boolean;
+  client?: McpClient;
+  promise?: Promise<McpDiscoveredTool[]>;
+};
 
 @Injectable()
 export class McpConnectionAdapter implements McpConnectionContract, OnApplicationShutdown {
   private readonly clients = new Map<string, McpClient>();
+  private readonly nonGenerativeTools = new Map<string, Set<string>>();
   private shuttingDown = false;
   private readonly connecting = new Map<string, ConnectionAttempt>();
 
@@ -61,6 +70,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     }
     const clients = new Set([this.clients.get(mcpId), attempt?.client].filter((client): client is McpClient => Boolean(client)));
     this.clients.delete(mcpId);
+    this.nonGenerativeTools.delete(mcpId);
     await Promise.all([...clients].map((client) => client.close().catch(() => {})));
 
     this.logger.info({ mcpId }, 'MCP disconnected');
@@ -70,8 +80,12 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     return this.clients.has(mcpId);
   }
 
+  canExecuteWithoutGeneration(mcpId: UUID, sourceName: string): boolean {
+    return this.clients?.has(mcpId) === true && this.nonGenerativeTools?.get(mcpId)?.has(sourceName) === true;
+  }
+
   async callTool(mcpId: UUID, sourceName: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
-    assertSystem2Allowed('opaque_mcp_tool');
+    if (!this.canExecuteWithoutGeneration(mcpId, sourceName)) assertSystem2Allowed('opaque_mcp_tool');
     this.logger.info({ mcpId, sourceName }, 'Calling MCP tool');
 
     const client = this.clients.get(mcpId);
@@ -91,7 +105,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     this.logger.info({ mcpId, sourceName }, 'MCP tool call completed');
 
     if (result.isError) throw new BadRequestException('MCP tool reported an execution error');
-    return result.content;
+    return result.structuredContent ?? result.content;
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -129,7 +143,7 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
 
     try {
       await this.connectClientWithTimeout(client, transport);
-      const tools = await this.listTools(client);
+      const tools = await this.listTools(client, mcp.id);
 
       if (attempt.cancelled) throw new BadRequestException('MCP connection was cancelled.');
       if (closed) throw new InternalServerErrorException('MCP disconnected during tool discovery');
@@ -138,7 +152,13 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
 
       return tools;
     } catch (err) {
-      this.logger.error({ mcpId: mcp.id, error: err instanceof Error ? err.message : String(err) }, 'Failed to connect MCP');
+      this.logger.error(
+        {
+          mcpId: mcp.id,
+          error: err instanceof Error ? err.message : String(err),
+        },
+        'Failed to connect MCP',
+      );
       await client.close().catch(() => {});
       throw err;
     }
@@ -161,9 +181,13 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
     }
   }
 
-  private async listTools(client: McpClient): Promise<McpDiscoveredTool[]> {
+  private async listTools(client: McpClient, mcpId: UUID): Promise<McpDiscoveredTool[]> {
     const toolsResult = await client.listTools();
     const tools = toolsResult.tools ?? [];
+    this.nonGenerativeTools.set(
+      mcpId,
+      new Set(tools.filter((tool) => tool.annotations?.readOnlyHint === true && tool._meta?.['lilka/generative'] === false).map((tool) => tool.name)),
+    );
 
     return tools.map((tool) => ({
       sourceName: tool.name,
@@ -174,10 +198,10 @@ export class McpConnectionAdapter implements McpConnectionContract, OnApplicatio
 
   private async createTransport(mcp: McpEntity): Promise<McpClientTransport | null> {
     const { StdioClientTransport, StreamableHTTPClientTransport } = await loadMcpRuntime();
-    const config = (await this.securityPolicy.validateConfigWithResolvedHost({ ...mcp, envData: await this.pluginSecrets.resolve(mcp) })) as Pick<
-      McpEntity,
-      'transport' | 'command' | 'args' | 'url' | 'envData'
-    >;
+    const config = (await this.securityPolicy.validateConfigWithResolvedHost({
+      ...mcp,
+      envData: await this.pluginSecrets.resolve(mcp),
+    })) as Pick<McpEntity, 'transport' | 'command' | 'args' | 'url' | 'envData'>;
 
     if (config.transport === McpTransport.STDIO && config.command) {
       const args = config.args || [];

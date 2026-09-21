@@ -81,6 +81,12 @@ T20 → T21 → T22 → T23 → T24 → T25
 T25 → T26 → T27 → T28 → T29
 ```
 
+### Phase 7: Independent Verification Acceptance Repairs
+
+```text
+T29 → T30 → T31 → T32
+```
+
 ---
 
 ## Task Breakdown
@@ -750,13 +756,59 @@ T25 → T26 → T27 → T28 → T29
 **Gate**: build
 **Commit**: `fix(messages): resume persisted closed runs atomically`
 
+### T30: Execute the transport gate through production conversation services
+
+**What**: Replace synthetic acceptance callbacks with persisted public conversation execution over real MCP, filesystem, Git and knowledge transports.
+**Where**: `test/fixtures/cognitive-runtime/production-operational-harness.ts`, deterministic/real acceptance tests and production session integration where required.
+**Depends on**: T29
+**Requirement**: S1OA-01, S1OA-26–S1OA-31
+**Done when**:
+- [x] One persisted Agent, project, provider and authorized capability set execute all four requests through MessageRouter and production closed sessions.
+- [x] MCP is invoked during the run; filesystem searches the allowed boundary; Git stays unchanged; knowledge retrieval excludes persisted distractors.
+- [x] Persisted messages and trace contain actual policy/catalog hashes, results and observed zero generative calls.
+- [x] Real Laya qualification uses the production adapter and normalizer; deterministic and opt-in evidence remain distinct.
+**T30 evidence**: `acceptance-repair-evidence.md` records exact assertion mapping, actual live Broker timing, transport limits and tests-first failures. Focused gate: 32 pass, 123 assertions. Real Laya + live authorized Jira read: 1 pass, 21 assertions; four operational DONE outcomes. Typecheck passes. Aggregate gate retains exactly the same 45 shared-process failures as T29 (1091 pass, 18 skip); browser strategies 4 pass. Global gate is NOT promoted to PASS and remains a T32 obligation. No external writes occurred; verifier-owned validation.md remains FAIL.
+**Tests**: integration/e2e + real-provider opt-in
+**Gate**: full
+**Commit**: `test(cognitive-runtime): exercise production transport acceptance`
+
+### T31: Expose and render the exact closed runtime contract
+
+**What**: Share request planning with inspection, report live argument coverage and incompatible configurations, and render typed chat/trace outcomes.
+**Where**: closed session/planner, Agent router, runtime preview/editor, operational result and run UI, associated tests.
+**Depends on**: T30
+**Requirement**: S1OA-18–S1OA-25
+**Done when**:
+- [ ] Inspection returns live required-field resolution, deny-all state and exact redacted neutral/wire request, normalization and materialization mapping.
+- [ ] Unsupported source/kind, empty route, unbounded loop and unavailable executor are blocked with exact diagnostics.
+- [ ] Persisted trace carries engine and effect identity; native UI covers every outcome including score and noul.
+- [ ] Browser operational chat suspend/resume/result is exercised at wide and narrow viewports.
+**Tests**: unit + DOM + integration + browser
+**Gate**: full
+**Commit**: `fix(cognitive-runtime): expose exact operational contracts`
+
+### T32: Reconcile production compositions and global validation
+
+**What**: Verify all four seeded compositions through production dispatch, reconcile owned UI changes and refresh full validation evidence.
+**Where**: production composition tests, test manifest, feature specs and execution evidence; in-scope gate fixes.
+**Depends on**: T31
+**Requirement**: S1OA-01–S1OA-31
+**Done when**:
+- [ ] All four seeded compositions execute through production routes, including declared mixed fallbacks.
+- [ ] Focused, browser, typecheck, check, build and full-suite results are recorded after manifest regeneration.
+- [ ] Owned UI changes and requirement/task status match actual evidence; residuals remain explicit.
+- [ ] Verifier-owned validation remains FAIL until independent re-verification.
+**Tests**: all in-scope
+**Gate**: build
+**Commit**: `test(cognitive-runtime): reconcile production validation gates`
+
 ## Phase Execution Map
 
 ```text
-Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6
+Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7
 
 T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T11 → T12 → T13
-   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29
+   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29 → T30 → T31 → T32
 ```
 
 Execution is strictly sequential. At Execute, the 25 tasks pack by whole phase into five task-budgeted batches (5, 5, 5, 5, 5). Because this exceeds one batch, sub-agent batch execution must be offered and explicitly confirmed before dispatch; workers run batches sequentially, never concurrently against the shared checkout.
@@ -809,6 +861,9 @@ Test files are co-located obligations inside the implementation task and are not
 | T27 | T26 | T26 → T27 | ✅ Match |
 | T28 | T27 | T27 → T28 | ✅ Match |
 | T29 | T28 | T28 → T29 | ✅ Match |
+| T30 | T29 | T29 → T30 | ✅ Match |
+| T31 | T30 | T30 → T31 | ✅ Match |
+| T32 | T31 | T31 → T32 | ✅ Match |
 
 ## Test Co-location Validation
 

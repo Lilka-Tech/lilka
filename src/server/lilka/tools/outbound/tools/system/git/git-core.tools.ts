@@ -17,9 +17,13 @@ export class GitCoreToolsProvider {
     return {
       git_status: {
         name: 'git_status',
+        readOnly: true,
         description: 'Get current git repository status',
         group: 'git',
-        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        parametersSchema: {
+          type: 'object',
+          properties: { cwd: { type: 'string' } },
+        },
         async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
           return bashAdapter.runBashWithArgs('git', ['status'], undefined, abortSignal, cwd);
         },
@@ -30,7 +34,10 @@ export class GitCoreToolsProvider {
         group: 'git',
         parametersSchema: {
           type: 'object',
-          properties: { files: { type: 'array', items: { type: 'string' } }, cwd: { type: 'string' } },
+          properties: {
+            files: { type: 'array', items: { type: 'string' } },
+            cwd: { type: 'string' },
+          },
           required: ['files'],
         },
         async execute({ files, cwd }: { files: string[]; cwd?: string }, abortSignal?: AbortSignal) {
@@ -98,7 +105,10 @@ export class GitCoreToolsProvider {
         name: 'git_reset_hard',
         description: 'Reset repository to last commit (destructive)',
         group: 'git',
-        parametersSchema: { type: 'object', properties: { cwd: { type: 'string' } } },
+        parametersSchema: {
+          type: 'object',
+          properties: { cwd: { type: 'string' } },
+        },
         async execute({ cwd }: { cwd?: string } = {}, abortSignal?: AbortSignal) {
           return bashAdapter.runBashWithArgs('git', ['reset', '--hard'], undefined, abortSignal, cwd);
         },
