@@ -6,8 +6,8 @@ import { DecisionModelContract, type DecisionProviderCapabilities } from '../../
 import {
   choiceOptions,
   DECISION_DOMAIN_TOOL_ROUTING,
-  type DecisionCandidate,
   type DecisionAnswer,
+  type DecisionCandidate,
   type DecisionQuestion,
   type DecisionRequest,
   type DecisionResult,
@@ -98,7 +98,10 @@ function validateConfidence(confidence: unknown): asserts confidence is number |
 }
 
 function validateLegacyChoiceProbabilities(distribution: unknown): asserts distribution is Record<string, number> | undefined {
-  if (distribution !== undefined && (!distribution || typeof distribution !== 'object' || Array.isArray(distribution) || Object.values(distribution).some((value) => !validProbability(value))))
+  if (
+    distribution !== undefined &&
+    (!distribution || typeof distribution !== 'object' || Array.isArray(distribution) || Object.values(distribution).some((value) => !validProbability(value)))
+  )
     throw new Error('decision_distribution_invalid');
 }
 
@@ -283,7 +286,11 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         continue;
       }
       resolvedChoiceByQuestionId.set(question.id, answer.choice);
-      if (answer.type === 'choice') validateDistribution(answer.probabilities, question.options.map((item) => item.id));
+      if (answer.type === 'choice')
+        validateDistribution(
+          answer.probabilities,
+          question.options.map((item) => item.id),
+        );
       else validateLegacyChoiceProbabilities(answer.probabilities);
       answers.push({
         questionId: question.id,

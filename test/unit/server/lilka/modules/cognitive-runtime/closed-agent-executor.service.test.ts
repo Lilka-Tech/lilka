@@ -25,6 +25,7 @@ describe('ClosedAgentExecutorService', () => {
     expect(result.generativeInvocations).toBe(0);
     expect(result.steps).toBe(2);
     expect(result.effects).toBe(1);
+    expect(result.completedEffectFingerprints).toEqual(['fp-1']);
   });
 
   it('suspends with a typed input request before any effect', async () => {

@@ -12,12 +12,12 @@ import type { ConversationGenerationRunEntity } from '../entities/conversation-g
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
 import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service';
+import { ClosedConversationSessionService } from './closed-conversation-session.service';
 import { type ClosedExecutionCheckpoint, ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
-import { ClosedConversationSessionService } from './closed-conversation-session.service';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
 export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
@@ -252,22 +252,32 @@ export class ConversationGenerationRunService {
   async resumeClosedExecution(input: { runId: UUID; expectedVersion: number; values: Record<string, unknown> }): Promise<ConversationGenerationRunSnapshot> {
     if (!this.closedCheckpoints) throw new ConflictException('Closed execution runtime is unavailable');
     const checkpoint = await this.closedCheckpoints.resumeForRun(input);
-    const session = this.closedSessions.get(input.runId);
     const persisted = await this.runRepo.findById(input.runId);
+    let session = this.closedSessions.get(input.runId);
+    if (!session && checkpoint.startInput && this.closedSessionFactory) {
+      session = (await this.closedSessionFactory.create(checkpoint.startInput, checkpoint)) ?? undefined;
+      if (session && session.execution.effectivePolicyHash !== persisted?.effectivePolicyHash)
+        throw new ConflictException('Closed execution policy changed; retry the run');
+    }
     if (!session || !persisted?.conversationId) throw new ConflictException('Closed execution cannot resume after runtime restart; retry the run');
-    const run = this.runs.get(input.runId);
-    if (!run || run.status !== 'waiting_input') throw new ConflictException('Closed execution run is not waiting for input');
+    let run = this.runs.get(input.runId);
+    if (run && run.status !== 'waiting_input') throw new ConflictException('Closed execution run is not waiting for input');
+    await this.closedCheckpoints.claim(checkpoint, input.expectedVersion);
+    if (!run) {
+      let resolveSettlement!: () => void;
+      const settlement = new Promise<void>((resolve) => {
+        resolveSettlement = resolve;
+      });
+      run = { ...this.persistedToSnapshot(persisted), controller: new AbortController(), events: [], settlement, resolveSettlement, waiters: [] };
+      this.runs.set(input.runId, run);
+      this.activeByConversationId.set(persisted.conversationId, input.runId);
+    }
+    this.closedSessions.set(input.runId, session);
     session.execution = session.resume(input.values, checkpoint);
     session.execution = { ...session.execution, runId: input.runId, signal: run.controller.signal };
     run.closedCheckpoint = checkpoint;
     run.checkpointVersion = checkpoint.version;
     run.waitingRequestId = undefined;
-    await this.runRepo.update(input.runId, {
-      status: 'running',
-      checkpointVersion: checkpoint.version,
-      waitingRequestId: null,
-      closedCheckpoint: checkpoint,
-    });
     this.executeClosed(run, session);
     return this.toResponse(run);
   }
@@ -342,7 +352,10 @@ export class ConversationGenerationRunService {
 
   async queryRunById(runId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
     const live = this.runs.get(runId);
-    if (live?.conversationId) return this.toResponse(live);
+    if (live?.conversationId) {
+      if (!this.isActive(live)) await live.settlement;
+      return this.toResponse(live);
+    }
 
     const persisted = await this.runRepo.findById(runId);
     if (!persisted?.conversationId) return null;
@@ -542,6 +555,7 @@ export class ConversationGenerationRunService {
             trace: result.trace,
             steps: result.steps,
             effects: result.effects,
+            startInput: session.startInput,
           });
           run.status = 'waiting_input';
           run.checkpointVersion = checkpoint.version;
@@ -559,6 +573,28 @@ export class ConversationGenerationRunService {
           return;
         }
         run.status = result.status === 'completed' ? 'completed' : result.status === 'failed' ? 'error' : 'completed';
+        if (run.closedCheckpoint)
+          run.closedCheckpoint = {
+            ...run.closedCheckpoint,
+            observations: result.observations,
+            completedEffectFingerprints: result.completedEffectFingerprints,
+            observationReferences: result.observations.map((item) => item.id),
+            trace: result.trace,
+            steps: result.steps,
+            effects: result.effects,
+          };
+        await this.runRepo.update(run.runId, {
+          closedCheckpoint: {
+            ...(run.closedCheckpoint ?? {}),
+            observations: result.observations,
+            completedEffectFingerprints: result.completedEffectFingerprints,
+            observationReferences: result.observations.map((item) => item.id),
+            trace: result.trace,
+            steps: result.steps,
+            effects: result.effects,
+            startInput: session.startInput,
+          },
+        });
         if (result.status === 'failed') run.error = result.stopReason;
         this.publishChunk(run, { type: 'closed-execution-result', result });
       } catch (error) {

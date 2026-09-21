@@ -733,17 +733,19 @@ T25 → T26 → T27 → T28 → T29
 **Gate**: quick
 **Commit**: `fix(cognitive-runtime): compose laya score normalization`
 
-### T29: Resume persisted closed executions exactly once
+### T29: Resume persisted closed executions exactly once ✅
 
 **What**: Reconstruct production sessions after restart and atomically claim checkpoint versions before continuation.
 **Where**: conversation run/checkpoint service, run repository adapter and public persistence tests.
 **Depends on**: T28
 **Requirement**: S1OA-10, S1OA-15
 **Done when**:
-- [ ] Restarted service reconstructs a waiting session and resumes the same run with validated input.
-- [ ] Concurrent submissions atomically claim one version; stale/replayed inputs cannot repeat effects.
-- [ ] Successful effect fingerprints persist across suspend/restart/resume and mutant M5 is killed.
-- [ ] Focused, cognitive/messages integration, typecheck and build results are recorded without promoting unrelated failures to PASS.
+- [x] Restarted service reconstructs a waiting session and resumes the same run with validated input.
+- [x] Concurrent submissions atomically claim one version; stale/replayed inputs cannot repeat effects.
+- [x] Successful effect fingerprints persist across suspend/restart/resume and mutant M5 is killed.
+- [x] Focused, cognitive/messages integration, typecheck and build results are recorded without promoting unrelated failures to PASS.
+
+**T29 evidence**: Public router → real SQLite run repository → helper effect → persisted wait → two restarted service instances → competing resume is covered. One conditional SQL update claims the version; exactly one resumed effect occurs, successful fingerprints persist, invalid input does not change the version and completed replay is rejected. Focused gate: 40/40, 141 assertions. Broad gate: 1090 pass, 18 skip, 45 pre-existing shared-process failures. Direct typecheck and build pass. Full runner stops at stale manifest after native prerequisites; repository check remains blocked by unrelated lint. M5 is killed in isolated file copies (5 pass, 1 intended failure), then scratch files are removed. Original unchecked phase obligations remain open for final reconciliation; this repair does not change the verifier-owned FAIL.
 **Tests**: unit + integration
 **Gate**: build
 **Commit**: `fix(messages): resume persisted closed runs atomically`

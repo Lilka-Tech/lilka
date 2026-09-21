@@ -166,12 +166,12 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-07 | P1: dynamic closed execution | Execute | Complete (T6/T13-T15 dynamic proposal loop and shared state) |
 | S1OA-08 | P1: dynamic closed execution | Execute | Complete (T7/T11/T14-T16 resolver, lifecycle, observation projection and runtime bindings) |
 | S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
-| S1OA-10 | P1: dynamic closed execution | Execute | Complete (T7/T11/T12 persisted typed resume and T20 schema-derived form) |
+| S1OA-10 | P1: dynamic closed execution | Execute | Implemented (T7/T11/T12/T20, T29 public SQLite restart/resume); independent re-verification pending |
 | S1OA-11 | P1: dynamic closed execution | Execute | Complete (T7/T13/T14 closed boundary and shared dispatch) |
 | S1OA-12 | P1: dynamic closed execution | Execute | Complete (T9) |
 | S1OA-13 | P1: dynamic closed execution | Execute | Complete (T10/T13-T15 structured outcome loop and observation projection) |
 | S1OA-14 | P1: dynamic closed execution | Execute | Complete (T10/T13-T15 bounded recovery, dispatch and partial observations) |
-| S1OA-15 | P1: dynamic closed execution | Execute | Complete (T9/T11-T14 guarded bounded execution and shared cancellation) |
+| S1OA-15 | P1: dynamic closed execution | Execute | Implemented (T9/T11-T14, T29 atomic claim and persistent effect identity); independent re-verification pending |
 | S1OA-16 | P1: composition and inspection | Execute | Implemented (T4, T27 explicit deny-all); independent re-verification pending |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-18 | P1: composition and inspection | Execute | Complete (T5/T16 contract, T17 matrix and T18 operation preview) |

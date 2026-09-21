@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { effectiveRouteSource, resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
-import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import { filterToolNames, filterToolRecord, isToolNameAllowedByFilter } from '@/server/shared/helpers/cognitive-tool-filter.helper';
+import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 
 const id = (digit: string) => `${digit.repeat(8)}-${digit.repeat(4)}-4${digit.repeat(3)}-8${digit.repeat(3)}-${digit.repeat(12)}`;
 const policy = (routes: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) =>

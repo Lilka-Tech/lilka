@@ -21,6 +21,19 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     return this.repository.findOne({ where: { id } });
   }
 
+  async claimClosedCheckpoint(id: UUID, expectedVersion: number, checkpoint: Record<string, unknown>): Promise<boolean> {
+    const result = await runSerializedRepositoryWrite(this.repository, () =>
+      this.repository
+        .createQueryBuilder()
+        .update(ConversationGenerationRunEntity)
+        .set({ status: 'running', checkpointVersion: expectedVersion + 1, waitingRequestId: null, closedCheckpoint: () => ':checkpoint' })
+        .setParameter('checkpoint', JSON.stringify(checkpoint))
+        .where('id = :id AND status = :status AND checkpointVersion = :expectedVersion', { id, status: 'waiting_input', expectedVersion })
+        .execute(),
+    );
+    return result.affected === 1;
+  }
+
   async findActiveByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null> {
     return this.repository.findOne({
       where: { conversationId, status: In(['pending', 'running', 'waiting_input'] satisfies ConversationGenerationStatus[]) },
@@ -68,9 +81,23 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     data: Partial<
       Pick<
         ConversationGenerationRunUpsert,
-        | 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
-        | 'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion'
-        | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'
+        | 'conversationId'
+        | 'status'
+        | 'completedAt'
+        | 'error'
+        | 'errorCode'
+        | 'canResend'
+        | 'interruptedBackend'
+        | 'interruptionTimeoutMs'
+        | 'executorKind'
+        | 'effectivePolicyHash'
+        | 'capabilitySetHash'
+        | 'policySnapshotVersion'
+        | 'checkpointVersion'
+        | 'waitingRequestId'
+        | 'checkpointId'
+        | 'stepCount'
+        | 'effectCount'
         | 'closedCheckpoint'
         | 'closedTrace'
       >

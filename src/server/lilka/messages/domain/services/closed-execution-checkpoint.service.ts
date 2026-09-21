@@ -3,6 +3,7 @@ import Ajv from 'ajv';
 import type { ClosedExecutionResult } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
+import type { StartConversationGenerationInput } from './conversation-generation-run.service';
 
 export type ClosedExecutionCheckpoint = {
   runId: UUID;
@@ -18,6 +19,7 @@ export type ClosedExecutionCheckpoint = {
   steps?: number;
   effects?: number;
   values?: Record<string, unknown>;
+  startInput?: StartConversationGenerationInput;
 };
 
 export type SuspendClosedExecutionInput = Omit<ClosedExecutionCheckpoint, 'version' | 'values'>;
@@ -57,13 +59,13 @@ export class ClosedExecutionCheckpointService {
     const validate = this.ajv.compile(checkpoint.schema);
     if (!validate(input.values)) throw new UnprocessableEntityException(`Checkpoint input does not match schema: ${this.ajv.errorsText(validate.errors)}`);
     const resumed = { ...checkpoint, version: checkpoint.version + 1, values: structuredClone(input.values) };
-    await this.runs.update(input.runId, {
-      status: 'running',
-      checkpointVersion: resumed.version,
-      waitingRequestId: null,
-      closedCheckpoint: resumed,
-    });
+    await this.claim(resumed, input.expectedVersion);
     return resumed;
+  }
+
+  async claim(checkpoint: ClosedExecutionCheckpoint, expectedVersion: number): Promise<void> {
+    const claimed = await this.runs.claimClosedCheckpoint(checkpoint.runId, expectedVersion, checkpoint);
+    if (!claimed) throw new ConflictException('Checkpoint version is stale or the run is no longer waiting for input');
   }
 
   async resumeForRun(input: { runId: UUID; expectedVersion: number; values: Record<string, unknown> }): Promise<ClosedExecutionCheckpoint> {

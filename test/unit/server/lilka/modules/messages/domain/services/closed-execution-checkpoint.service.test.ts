@@ -10,6 +10,11 @@ function repository() {
     row,
     findById: async () => ({ ...row }),
     update: async (_id: string, data: Record<string, unknown>) => Object.assign(row, data),
+    claimClosedCheckpoint: async (_id: string, version: number, checkpoint: Record<string, unknown>) => {
+      if (row.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
+      Object.assign(row, { status: 'running', checkpointVersion: version + 1, waitingRequestId: null, closedCheckpoint: checkpoint });
+      return true;
+    },
   };
 }
 

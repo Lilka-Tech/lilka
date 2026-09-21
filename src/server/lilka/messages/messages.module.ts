@@ -50,11 +50,11 @@ import { AcpUserPromptCoordinator } from './domain/services/acp-user-prompt-coor
 import { AcpWarmSessionService } from './domain/services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
+import { ClosedConversationSessionService } from './domain/services/closed-conversation-session.service';
+import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
-import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
-import { ClosedConversationSessionService } from './domain/services/closed-conversation-session.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';

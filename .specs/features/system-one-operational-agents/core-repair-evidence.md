@@ -36,3 +36,22 @@ Reverse mapping: all seven policy assertions map to S1OA-16 and three public ass
 | Malformed scale/distribution cannot normalize | `test/unit/server/lilka/modules/cognitive-runtime/jev-decision-model.adapter.test.ts:110` `await expect(adapter.decide(...)).rejects.toThrow(/decision_/)` for five distinct malformed payloads | S1OA-06 | Yes |
 
 Tests-first composed codec threw `decision_distribution_candidates_mismatch:relevance`. Domain expectation now uses weighted configured values, not raw index expectation. Reverse mapping: one new exact payload assertion maps to S1OA-03; one added invalid payload maps to S1OA-06. The existing wrong wire-index expectation was corrected under the explicit verifier repair task, preserving all kinds/confidence assertions. Adequacy PASS; 26 tests/65 assertions and typecheck pass.
+
+## T29
+
+Tests-first: both restarted services rejected the persisted session. After reconstruction/claim was implemented, a persisted state assertion exposed terminal status becoming visible before its final write; queries now await settlement before reporting a terminal live run. No assertion was weakened.
+
+| Acceptance outcome | Assertion evidence | Spec outcome | Covered |
+| --- | --- | --- | --- |
+| Restart from durable waiting state | `test/integration/server/lilka/cognitive-runtime/closed-public-resume.integration.test.ts:21` waiting status; :24 persisted fingerprint count 1; :40 completed after constructing fresh services | S1OA-10 same execution resumes | Yes |
+| Atomic claim under competing submissions | same file :37 `expect(resumed.map(...).sort()).toEqual(['fulfilled','rejected'])`; :41 exact two-effect argument sequence | S1OA-10/15 one winner and no duplicated effect | Yes |
+| Invalid input cannot consume the version | same file :29 rejects schema; :32 version remains unchanged | S1OA-10 validated state transition | Yes |
+| Completed identity survives continuation | same file :43 fingerprint count 2; :44 retains original fingerprint; :45 effectCount 2; :46 version +1; :47 two live activity effects | S1OA-15 persistence and live view agree | Yes |
+| Completed replay does not execute again | same file :48 rejects repeated submit; :51 `expect(f.effects).toHaveLength(2)`; :52 zero generation | S1OA-11/15 | Yes |
+| Successful bookkeeping fault is detected | `test/unit/server/lilka/modules/cognitive-runtime/closed-agent-executor.service.test.ts:28` `expect(result.completedEffectFingerprints).toEqual(['fp-1'])` | S1OA-15, kills M5 | Yes |
+
+Reverse mapping: all 18 integration assertions map to S1OA-10/11/15, and the executor assertion maps to S1OA-15. Mocks gained the new repository CAS contract without changing existing expected results. Common fixture extraction preserves all T26/T27 assertions and enables actual SQLite persistence here. Adequacy PASS for core repairs; transport fixtures are still test tools, not real Jira/OS acceptance. The final production transport gate and independent report belong to the orchestrator/verifier.
+
+Current line map after fixture extraction: T26 public completion/result is at production test :41–48, helper chain at :27–32, revocation at :69–71, input schema at :81–89, compatibility at :100–108. T27 public deny-all assertions are :14–16. T28 composed exact score payload is `laya-score-composition.test.ts:34`. Earlier tables retain the per-commit line numbers.
+
+Gates: 40 focused tests/141 assertions pass; direct TypeScript and production build pass. Aggregate cognitive/messages/integration: 1090 pass, 18 skip, 45 existing shared-process failures, no new failures. Full `bun run test` exits at stale test manifest after native prerequisites. `bun run check` passes runtime-policy/typecheck then fails repository lint; no quality threshold or test was relaxed. M5 scratch: removing successful fingerprint recording yields 5 pass/1 fail with the exact expected `['fp-1']` versus `[]`; files and symlink were removed, no real-tree source was mutated.

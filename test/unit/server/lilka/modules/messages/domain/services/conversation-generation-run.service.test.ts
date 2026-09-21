@@ -14,6 +14,12 @@ function createRunRepoMock() {
   const rows = new Map<string, Record<string, unknown>>();
   return {
     rows,
+    claimClosedCheckpoint: async (id: string, version: number, checkpoint: Record<string, unknown>) => {
+      const row = rows.get(id);
+      if (row?.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
+      rows.set(id, { ...row, status: 'running', checkpointVersion: version + 1, waitingRequestId: null, closedCheckpoint: checkpoint });
+      return true;
+    },
     upsert: async (data: Record<string, unknown>) => {
       rows.set(String(data.id), { ...data });
       return data;

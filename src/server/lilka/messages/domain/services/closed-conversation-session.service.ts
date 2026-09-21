@@ -2,19 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
 import { CapabilityEffectGuardService } from '@/server/lilka/cognitive-runtime/application/services/capability-effect-guard.service';
 import type {
   ClosedExecutionInput,
   ClosedExecutionResult,
   ClosedObservation,
 } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
 import { decisionProviderCapabilities } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
-import {
-  CapabilityProposalBuilderService,
-  type CapabilityProposal,
-} from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
-import { ClosedArgumentResolverService, type ArgumentSource } from '@/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service';
+import { CapabilityProposalBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
+import { type ArgumentSource, ClosedArgumentResolverService } from '@/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service';
 import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
 import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
@@ -27,9 +24,9 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
+import { OperationalResultSchema } from '@/server/shared/types/operational-result';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { UUID } from '@/server/shared/types/uuid';
-import { OperationalResultSchema } from '@/server/shared/types/operational-result';
 import { AgentContract } from '../contracts/agent.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
