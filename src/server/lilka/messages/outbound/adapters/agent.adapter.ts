@@ -65,7 +65,8 @@ export class AgentAdapter implements AgentContract {
       const policyBacked = Boolean(agent.cognitivePolicy) && !agent.model && !this.usesExternalAcp(agent);
       const resolved = isDecisionOnly(agent) || policyBacked ? (agent as AgentEntity & { model: ModelEntity | null }) : await this.resolveExecutionAgent(agent);
       const projectId = resolved.scopeProjectId ?? null;
-      const projectPolicy = this.projectRuntimeContextPolicy && projectId ? await this.projectRuntimeContextPolicy.resolveEffectivePolicy(resolved, projectId) : null;
+      const projectPolicy =
+        this.projectRuntimeContextPolicy && projectId ? await this.projectRuntimeContextPolicy.resolveEffectivePolicy(resolved, projectId) : null;
       if (!projectPolicy) {
         if (!resolved.cognitivePolicy) return resolved;
         const resolvedCognitiveEngines = await this.hydrateProjectPolicyEngines(resolved, resolved.cognitivePolicy);
