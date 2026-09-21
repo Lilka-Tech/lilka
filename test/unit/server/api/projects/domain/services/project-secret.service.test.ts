@@ -125,4 +125,111 @@ describe('ProjectSecretService', () => {
     expect(downloaded).toEqual({ value: 'super-secret-value', version: 5 });
     expect(audit.saved[0]).toMatchObject({ action: 'secret.download', secretId: 'secret-1' });
   });
+
+  it('createScoped stores a user-scoped secret keyed on the user id (user scope)', async () => {
+    const metadata = makeMetadataRepo();
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    const result = await service.createScoped({ scope: 'user', ownerId: 'user-42' }, 'user-42', 'openai_key', 'sk-plaintext');
+
+    // The vault is keyed by the owner id (the user for user scope).
+    expect(vault.put).toHaveBeenCalledWith('user-42', expect.any(String), 1, 'sk-plaintext');
+    const persisted = metadata.save.mock.calls[0][0];
+    expect(persisted.scope).toBe('user');
+    expect(persisted.ownerId).toBe('user-42');
+    expect(persisted.projectId).toBe(''); // user scope does not mirror into projectId
+    expect(result.scope).toBe('user');
+    expect(result).not.toHaveProperty('vaultRef');
+  });
+
+  it('revealScoped returns the value for a user-scoped secret and audits with scope=user', async () => {
+    const metadata = makeMetadataRepo({ id: 'secret-9', scope: 'user', ownerId: 'user-42', name: 'OPENAI_KEY', version: 1, status: 'active', vaultRef: 'vault://ref' });
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    const revealed = await service.revealScoped({ scope: 'user', ownerId: 'user-42' }, 'user-42', 'secret-9');
+
+    expect(revealed.value).toBe('super-secret-value');
+    expect(audit.saved[0]).toMatchObject({ actorUserId: 'user-42', action: 'secret.reveal', secretId: 'secret-9' });
+    expect((audit.saved[0].details as Record<string, unknown>).scope).toBe('user');
+  });
+
+  it('revealById reveals a secret regardless of scope (shared-secret path) and flags it shared in audit', async () => {
+    const metadata = makeMetadataRepo({ id: 'secret-9', scope: 'user', ownerId: 'owner-1', name: 'OPENAI_KEY', version: 2, status: 'active', vaultRef: 'vault://ref' });
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    const revealed = await service.revealById('secret-9', 'grantee-7');
+
+    expect(revealed.value).toBe('super-secret-value');
+    expect(audit.saved[0]).toMatchObject({ actorUserId: 'grantee-7', action: 'secret.reveal', secretId: 'secret-9' });
+    expect((audit.saved[0].details as Record<string, unknown>).shared).toBe(true);
+  });
+
+  // Fase 3 — user_project scope (SEC-22, SEC-23, SEC-24, SEC-29)
+
+  it('createScoped stores a user_project secret keyed by user AND project (SEC-22)', async () => {
+    const metadata = makeMetadataRepo();
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    const result = await service.createScoped({ scope: 'user_project', ownerId: 'user-42', projectId: 'project-7' }, 'user-42', 'db_url', 'postgres://x');
+
+    const persisted = metadata.save.mock.calls[0][0];
+    expect(persisted.scope).toBe('user_project');
+    expect(persisted.ownerId).toBe('user-42');
+    expect(persisted.projectId).toBe('project-7'); // the scoping project is persisted
+    expect(result.scope).toBe('user_project');
+    expect(result).not.toHaveProperty('vaultRef');
+  });
+
+  it('createScoped rejects a user_project secret without a project (SEC-29)', async () => {
+    const metadata = makeMetadataRepo();
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    await expect(service.createScoped({ scope: 'user_project', ownerId: 'user-42' }, 'user-42', 'db_url', 'v')).rejects.toThrow(
+      'A project is required',
+    );
+    expect(metadata.save).not.toHaveBeenCalled();
+  });
+
+  it('listScoped filters user_project secrets by the (user, project) pair (SEC-22)', async () => {
+    const metadata = makeMetadataRepo({ id: 's1', scope: 'user_project', ownerId: 'user-42', projectId: 'project-7', name: 'DB_URL', version: 1, status: 'active', vaultRef: 'v' });
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    await service.listScoped({ scope: 'user_project', ownerId: 'user-42', projectId: 'project-7' });
+
+    expect(metadata.find).toHaveBeenCalledWith(expect.objectContaining({ where: { scope: 'user_project', ownerId: 'user-42', projectId: 'project-7' } }));
+  });
+
+  it('requireScoped keys reveal by (user, project) so a cross-user read finds nothing (SEC-23)', async () => {
+    // findOneBy returns null when the caller is a different user in the same project.
+    const metadata = makeMetadataRepo();
+    metadata.findOneBy = mock(async (where: Record<string, unknown>) =>
+      where.ownerId === 'owner-A' && where.projectId === 'project-7'
+        ? { id: 's1', scope: 'user_project', ownerId: 'owner-A', projectId: 'project-7', name: 'DB_URL', version: 1, status: 'active', vaultRef: 'v' }
+        : null,
+    );
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    // Owner reads their own — ok.
+    await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-A', projectId: 'project-7' }, 'owner-A', 's1')).resolves.toEqual({ value: 'super-secret-value' });
+    // A different user in the same project cannot read it.
+    await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-B', projectId: 'project-7' }, 'owner-B', 's1')).rejects.toThrow('Secret not found');
+  });
+
+  it('allows the same name for one user across two different projects (SEC-24)', async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const metadata = makeMetadataRepo();
+    metadata.existsBy = mock(async () => false); // uniqueness is per (scope, ownerId, projectId, name)
+    metadata.save = mock(async (input: Record<string, unknown>) => {
+      seen.push(input);
+      return input;
+    });
+    const service = new ProjectSecretService(vault, metadata, audit);
+
+    await service.createScoped({ scope: 'user_project', ownerId: 'user-1', projectId: 'proj-A' }, 'user-1', 'API_KEY', 'a');
+    await service.createScoped({ scope: 'user_project', ownerId: 'user-1', projectId: 'proj-B' }, 'user-1', 'API_KEY', 'b');
+
+    expect(seen).toHaveLength(2);
+    expect(seen[0].projectId).toBe('proj-A');
+    expect(seen[1].projectId).toBe('proj-B');
+  });
 });
