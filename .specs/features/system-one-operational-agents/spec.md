@@ -172,8 +172,8 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-13 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-14 | P1: dynamic closed execution | Tasks | Pending |
 | S1OA-15 | P1: dynamic closed execution | Tasks | Pending |
-| S1OA-16 | P1: composition and inspection | Tasks | Pending |
-| S1OA-17 | P1: composition and inspection | Tasks | Pending |
+| S1OA-16 | P1: composition and inspection | Execute | Complete (T4) |
+| S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-18 | P1: composition and inspection | Tasks | Pending |
 | S1OA-19 | P1: composition and inspection | Tasks | Pending |
 | S1OA-20 | P1: composition and inspection | Tasks | Pending |

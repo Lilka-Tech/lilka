@@ -160,16 +160,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: `merge-runtime-behavior-snapshots.ts`, `project-runtime-context-policy.ts` and Cognitive Policy schemas.
 **Requirement**: S1OA-16, S1OA-17
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Precedence matrix covers explicit/missing/disabled/empty project routes.
-- [ ] Denylists, capability filters, confirmations and limits are monotonic.
-- [ ] Each effective field reports its source and hashes canonically.
-- [ ] Unit tests reproduce and fix `operation_disabled` caused by empty project policy.
-- [ ] Focused tests and Quick gate pass.
+- [x] Precedence matrix covers explicit/missing/disabled/empty project routes.
+- [x] Denylists, capability filters, confirmations and limits are monotonic.
+- [x] Each effective field reports its source and hashes canonically.
+- [x] Unit tests reproduce and fix `operation_disabled` caused by empty project policy.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit
 **Gate**: quick
