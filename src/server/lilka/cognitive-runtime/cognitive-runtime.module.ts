@@ -8,6 +8,7 @@ import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-c
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
 import { CognitiveEngineCatalogService } from './application/services/cognitive-engine-catalog.service';
 import { CognitiveModelRouterService } from './application/services/cognitive-model-router.service';
+import { ClosedAgentExecutorService } from './application/services/closed-agent-executor.service';
 import { CognitiveRuntimeTurnCoordinator } from './application/services/cognitive-runtime-turn-coordinator.service';
 import { DecisionModelRegistryService } from './application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from './application/services/decision-telemetry.service';
@@ -45,8 +46,9 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     CognitiveRuntimeTurnCoordinator,
     CognitiveEngineCatalogService,
     CognitiveModelRouterService,
+    ClosedAgentExecutorService,
     FreeModelPoolService,
   ],
-  exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService, CognitiveModelRouterService, DecisionTelemetryService, FreeModelPoolService],
+  exports: [CognitiveRuntimeTurnCoordinator, CognitiveEngineCatalogService, CognitiveModelRouterService, ClosedAgentExecutorService, DecisionTelemetryService, FreeModelPoolService],
 })
 export class CognitiveRuntimeModule {}

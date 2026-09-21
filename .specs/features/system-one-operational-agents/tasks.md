@@ -369,7 +369,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: full
 **Commit**: `feat(messages): resume closed execution checkpoints`
 
-### T13: Coordinate the bounded closed-agent loop
+### T13: Coordinate the bounded closed-agent loop ✅
 
 **What**: Implement `ClosedAgentExecutor` over snapshot, proposals, argument resolution, typed decisions, effects, observations and terminal actions.
 **Where**: `src/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service.ts`
