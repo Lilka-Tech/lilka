@@ -5,7 +5,7 @@
 Implement these tasks with the `tlc-spec-driven` skill and its Execute flow, including one atomic commit per task and an independent verifier after the last task.
 
 **Design**: `.specs/features/laya-system-one-utility/design.md`
-**Status**: In Progress
+**Status**: Ready for validation
 
 ## Test Coverage Matrix
 
@@ -118,7 +118,7 @@ flowchart LR
 
 ### T6: Browser and operational validation
 
-**Status**: Pending
+**Status**: Done
 
 **What**: Document the qualified setup, run browser flows, and persist trace/report evidence.
 **Where**: local Laya docs, validation artifacts

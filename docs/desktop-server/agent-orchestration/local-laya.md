@@ -18,7 +18,7 @@ LM Studio model directory -> laya-mlx Python runtime -> http://127.0.0.1:1235/v1
 The default paths used on macOS are:
 
 ```text
-checkpoint: ~/.lmstudio/models/aac6fef/laya-mlx
+checkpoint: ~/.lmstudio/models/aac6fef/laya-typed-decisions-mlx
 runtime:    ~/.lilka/runtimes/laya-mlx
 endpoint:   http://127.0.0.1:1235/v1/systemone
 ```
@@ -27,7 +27,7 @@ LM Studio can flatten the `encoder/` and `tokenizer/` files while downloading.
 If those directories are absent, restore the layout before starting the server:
 
 ```bash
-cd ~/.lmstudio/models/aac6fef/laya-mlx
+cd ~/.lmstudio/models/aac6fef/laya-typed-decisions-mlx
 mkdir -p encoder tokenizer
 ln -sf ../config.json encoder/config.json
 ln -sf ../tokenizer.json tokenizer/tokenizer.json
@@ -47,7 +47,7 @@ Start the sidecar from the Lilka repository:
 
 ```bash
 ~/.lilka/runtimes/laya-mlx/bin/python scripts/laya-system-one/server.py \
-  --model ~/.lmstudio/models/aac6fef/laya-mlx \
+  --model ~/.lmstudio/models/aac6fef/laya-typed-decisions-mlx \
   --port 1235
 ```
 
@@ -57,14 +57,25 @@ Verify the process before opening Lilka:
 curl http://127.0.0.1:1235/health
 curl -X POST http://127.0.0.1:1235/v1/systemone \
   -H 'content-type: application/json' \
-  --data '{"model":"laya-rl-agent","state":"A deployment failed.","questions":[{"id":"action","question":"What next?","choices":["rollback","retry","investigate"]}]}'
+  --data '{"model":"laya-typed-decisions","state":"A deployment failed.","questions":{"action":{"type":"choice","instructions":"What next?","criteria":{"rollback":"Roll back the deployment","retry":"Retry it","investigate":"Inspect logs first"}}}}'
+```
+
+Run the versioned Lilka corpus before granting authority:
+
+```bash
+~/.lilka/runtimes/laya-mlx/bin/python scripts/laya-system-one/qualify.py \
+  --endpoint http://127.0.0.1:1235/v1/systemone \
+  --output /tmp/laya-qualification.json
 ```
 
 On application startup Lilka seeds `Laya (local MLX)`. Select that model in the
-agent controller, use a System One execution strategy, and tune the agent's
-confidence threshold against measured results. The base checkpoint can return
-very low confidence or poor choices; lowering the threshold proves transport and
-orchestration, but does not improve decision quality.
+agent controller and use a System One execution strategy. Lilka qualifies the
+typed-decisions checkpoint for `tool_routing`, `tool_args_closed`, and
+`subagent_routing`; memory, knowledge, and workflow decisions stay in
+fallback/shadow because the current corpus found unsafe choices in those domains.
+Laya confidence is normalized entropy rather than calibrated correctness
+probability, so the runtime uses the measured domain allowlist plus candidate
+revalidation instead of the generic `0.7` confidence threshold.
 
 ## Validation boundaries
 

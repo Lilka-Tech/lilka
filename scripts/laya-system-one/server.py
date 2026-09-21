@@ -57,6 +57,8 @@ def create_handler(agent: Any, model_path: Path) -> type[BaseHTTPRequestHandler]
                 started = time.perf_counter()
                 with inference_lock:
                     result = agent.predict(state, questions)
+                requested_model = payload.get("model")
+                result["model"] = requested_model if isinstance(requested_model, str) and requested_model else model_path.name
                 result["duration_ms"] = round((time.perf_counter() - started) * 1000, 3)
                 self._json(200, result)
             except (ValueError, json.JSONDecodeError) as error:

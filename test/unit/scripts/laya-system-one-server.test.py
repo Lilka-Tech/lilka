@@ -74,6 +74,7 @@ class LayaSystemOneServerTest(unittest.TestCase):
         status, body = self.request(
             "/v1/systemone",
             {
+                "model": "laya-typed-decisions",
                 "state": {"incident": "deployment failed"},
                 "questions": {
                     "action": {
@@ -85,6 +86,7 @@ class LayaSystemOneServerTest(unittest.TestCase):
             },
         )
         self.assertEqual(status, 200)
+        self.assertEqual(body["model"], "laya-typed-decisions")
         self.assertEqual(body["answers"]["action"]["choice"], "investigate")
         self.assertEqual(body["answers"]["action"]["probabilities"], {"investigate": 0.9, "finish": 0.1})
         self.assertGreaterEqual(body["duration_ms"], 0)

@@ -31,3 +31,13 @@ Both checkpoints made the same three unsafe mistakes: including explicitly unrel
 ## Closed/open flow validation
 
 The focused runtime suite passed `113` tests. Closed boolean, integer, null, constant, and enum arguments materialized with their JSON types intact. Required open arguments returned explicit `open_arguments` before tool materialization, and low-confidence, invalid, stale, backend-error, cancellation, and capability-revocation paths produced no invalid effect.
+
+## Product runtime evidence
+
+- Health on `127.0.0.1:1235` reported checkpoint `laya-typed-decisions-mlx`.
+- The final real-checkpoint corpus repeated the `15/18` overall result, with `3/3` correct and zero safety violations in each authority-qualified domain.
+- Harness showed the `Local Agent` controller as closed with `Laya (local MLX)` selected.
+- Browser conversation `8f7b191f-c3aa-4b90-a4ca-be6fc45f7105` displayed `Completed`; persisted trace `d064b5ff-272d-4007-bdb7-489178556218` completed with `backend=laya`, `model=laya-typed-decisions`, and `routingAction=DONE`.
+- The same trace rejected memory authority with `domain_unqualified` and completed its configured retrieval-order fallback.
+- Python sidecar tests passed `6/6`; the focused cognitive runtime suite passed `113/113`; TypeScript typecheck passed.
+- An unscoped `bun test` run passed `5,936` tests but is not a valid green gate: it also loaded Playwright suites under Bun and encountered `286` failures plus `90` errors, including unrelated dirty-worktree ACP, memory-runtime, sandbox, Git timeout, and UI failures. The feature-focused suites remained green.
