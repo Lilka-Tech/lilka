@@ -13,9 +13,16 @@ export class SafeStorageUnavailableError extends Error {
 }
 
 /**
- * Local desktop cache for project secret values. Values are stored only as ciphertext produced by
- * the OS keychain (SEC-07). When the keychain is unavailable the service refuses to cache rather
- * than falling back to plaintext (SEC-15).
+ * Local desktop cache for secret values. Values are stored only as ciphertext produced by the OS
+ * keychain (SEC-07). When the keychain is unavailable the service refuses to cache rather than
+ * falling back to plaintext (SEC-15).
+ *
+ * Entries are keyed by a `cacheKey` (stored in the `projectId` column for backward compatibility)
+ * plus the `secretId`. The cache key namespaces the scope so project, personal, and shared secrets
+ * never collide:
+ * - project scope: the project id
+ * - user scope: `user:<userId>`
+ * - shared scope: `shared:<userId>`
  */
 @Injectable()
 export class LocalSecretCacheService {
@@ -24,27 +31,39 @@ export class LocalSecretCacheService {
     @InjectRepository(LocalSecretCacheEntity) private readonly cache: Repository<LocalSecretCacheEntity>,
   ) {}
 
-  async store(projectId: string, secretId: string, value: string, version = 1): Promise<void> {
+  static userKey(userId: string): string {
+    return `user:${userId}`;
+  }
+
+  static sharedKey(userId: string): string {
+    return `shared:${userId}`;
+  }
+
+  static userProjectKey(userId: string, projectId: string): string {
+    return `userproject:${userId}:${projectId}`;
+  }
+
+  async store(cacheKey: string, secretId: string, value: string, version = 1): Promise<void> {
     if (!this.safeStorage.isEncryptionAvailable()) throw new SafeStorageUnavailableError();
     const ciphertext = this.safeStorage.encryptString(value);
-    const existing = await this.cache.findOneBy({ projectId, secretId });
+    const existing = await this.cache.findOneBy({ projectId: cacheKey, secretId });
     if (existing) {
       existing.ciphertext = ciphertext;
       existing.version = version;
       await this.cache.save(existing);
       return;
     }
-    await this.cache.save(this.cache.create({ projectId, secretId, ciphertext, version }));
+    await this.cache.save(this.cache.create({ projectId: cacheKey, secretId, ciphertext, version }));
   }
 
-  async read(projectId: string, secretId: string): Promise<string | null> {
+  async read(cacheKey: string, secretId: string): Promise<string | null> {
     if (!this.safeStorage.isEncryptionAvailable()) throw new SafeStorageUnavailableError();
-    const entry = await this.cache.findOneBy({ projectId, secretId });
+    const entry = await this.cache.findOneBy({ projectId: cacheKey, secretId });
     if (!entry) return null;
     return this.safeStorage.decryptString(entry.ciphertext);
   }
 
-  async evict(projectId: string, secretId?: string): Promise<void> {
-    await this.cache.delete(secretId ? { projectId, secretId } : { projectId });
+  async evict(cacheKey: string, secretId?: string): Promise<void> {
+    await this.cache.delete(secretId ? { projectId: cacheKey, secretId } : { projectId: cacheKey });
   }
 }

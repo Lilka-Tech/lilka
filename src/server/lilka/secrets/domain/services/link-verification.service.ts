@@ -66,4 +66,118 @@ export class LinkVerificationService {
   evict(projectId: string, secretId?: string): Promise<void> {
     return this.cache.evict(projectId, secretId);
   }
+
+  // --- User-scoped (personal) secrets ---
+
+  /**
+   * Downloads a personal secret into the local cache after verifying the user still holds Pro. On
+   * lost entitlement, evicts and denies. Falls back to a valid cache entry if the vault is briefly
+   * unavailable (SEC-14). Never logs the value (SEC-09).
+   */
+  async downloadAndCacheUserSecret(userId: string, secretId: string): Promise<string> {
+    const cacheKey = LocalSecretCacheService.userKey(userId);
+    const verification = await this.cloud.verifyUserAccess(userId);
+    if (!verification.allowed || !verification.entitled) {
+      await this.cache.evict(cacheKey, secretId);
+      throw new ForbiddenException('User secret access verification failed');
+    }
+    let value: string;
+    let version: number;
+    try {
+      ({ value, version } = await this.cloud.downloadUserSecret(userId, secretId));
+    } catch {
+      const cached = await this.cache.read(cacheKey, secretId);
+      if (cached !== null) return cached;
+      throw new ServiceUnavailableException('Secret value is currently unavailable');
+    }
+    await this.cache.store(cacheKey, secretId, value, version);
+    this.logger?.debug({ userId, secretId, version, scope: 'user' }, 'cached user secret for runtime');
+    return value;
+  }
+
+  /** Runtime read of a cached personal secret; value is never logged (SEC-08/09). */
+  readUserSecretForRuntime(userId: string, secretId: string): Promise<string | null> {
+    return this.cache.read(LocalSecretCacheService.userKey(userId), secretId);
+  }
+
+  /** Evicts a user's cached personal secrets (all, or one) — e.g. on downgrade or revoke (SEC-16). */
+  evictUserSecret(userId: string, secretId?: string): Promise<void> {
+    return this.cache.evict(LocalSecretCacheService.userKey(userId), secretId);
+  }
+
+  // --- Shared secrets ---
+
+  /**
+   * Downloads a secret shared with the user after verifying an active grant + entitlement. On lost
+   * grant or entitlement, evicts and denies (SEC-16). Falls back to a valid cache entry if the vault
+   * is briefly unavailable (SEC-14). Never logs the value (SEC-09).
+   */
+  async downloadAndCacheSharedSecret(userId: string, secretId: string): Promise<string> {
+    const cacheKey = LocalSecretCacheService.sharedKey(userId);
+    const verification = await this.cloud.verifySharedAccess(userId, secretId);
+    if (!verification.allowed || !verification.entitled || verification.shared === false) {
+      await this.cache.evict(cacheKey, secretId);
+      throw new ForbiddenException('Shared secret access verification failed');
+    }
+    let value: string;
+    let version: number;
+    try {
+      ({ value, version } = await this.cloud.downloadSharedSecret(userId, secretId));
+    } catch {
+      const cached = await this.cache.read(cacheKey, secretId);
+      if (cached !== null) return cached;
+      throw new ServiceUnavailableException('Secret value is currently unavailable');
+    }
+    await this.cache.store(cacheKey, secretId, value, version);
+    this.logger?.debug({ userId, secretId, version, scope: 'shared' }, 'cached shared secret for runtime');
+    return value;
+  }
+
+  /** Runtime read of a cached shared secret; value is never logged (SEC-08/09). */
+  readSharedSecretForRuntime(userId: string, secretId: string): Promise<string | null> {
+    return this.cache.read(LocalSecretCacheService.sharedKey(userId), secretId);
+  }
+
+  /** Evicts a user's cached shared secrets (all, or one) — e.g. when a share is revoked (SEC-16). */
+  evictSharedSecret(userId: string, secretId?: string): Promise<void> {
+    return this.cache.evict(LocalSecretCacheService.sharedKey(userId), secretId);
+  }
+
+  // --- User-in-project secrets (AD-022) ---
+
+  /**
+   * Downloads a user-in-project secret after verifying the user is still a project member and Pro.
+   * On lost membership or entitlement, evicts and denies (SEC-30). Falls back to a valid cache entry
+   * if the vault is briefly unavailable (SEC-14). Never logs the value (SEC-09, SEC-28).
+   */
+  async downloadAndCacheUserProjectSecret(userId: string, projectId: string, secretId: string): Promise<string> {
+    const cacheKey = LocalSecretCacheService.userProjectKey(userId, projectId);
+    const verification = await this.cloud.verifyUserProjectAccess(userId, projectId);
+    if (!verification.allowed || !verification.entitled) {
+      await this.cache.evict(cacheKey, secretId);
+      throw new ForbiddenException('User-in-project secret access verification failed');
+    }
+    let value: string;
+    let version: number;
+    try {
+      ({ value, version } = await this.cloud.downloadUserProjectSecret(userId, projectId, secretId));
+    } catch {
+      const cached = await this.cache.read(cacheKey, secretId);
+      if (cached !== null) return cached;
+      throw new ServiceUnavailableException('Secret value is currently unavailable');
+    }
+    await this.cache.store(cacheKey, secretId, value, version);
+    this.logger?.debug({ userId, projectId, secretId, version, scope: 'user_project' }, 'cached user_project secret for runtime');
+    return value;
+  }
+
+  /** Runtime read of a cached user-in-project secret; value is never logged (SEC-08/09). */
+  readUserProjectSecretForRuntime(userId: string, projectId: string, secretId: string): Promise<string | null> {
+    return this.cache.read(LocalSecretCacheService.userProjectKey(userId, projectId), secretId);
+  }
+
+  /** Evicts a user's cached user-in-project secrets — e.g. on membership loss or downgrade (SEC-30). */
+  evictUserProjectSecret(userId: string, projectId: string, secretId?: string): Promise<void> {
+    return this.cache.evict(LocalSecretCacheService.userProjectKey(userId, projectId), secretId);
+  }
 }

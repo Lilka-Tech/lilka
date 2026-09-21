@@ -14,6 +14,12 @@ function cloud(overrides: Partial<CloudSecretClientPort> = {}): CloudSecretClien
   return {
     verifyLink: mock(async () => ({ allowed: true, role: 'manager', entitled: true })),
     downloadSecret: mock(async () => ({ value: 'plaintext-value', version: 2 })),
+    verifyUserAccess: mock(async () => ({ allowed: true, entitled: true })),
+    downloadUserSecret: mock(async () => ({ value: 'user-plaintext', version: 1 })),
+    verifySharedAccess: mock(async () => ({ allowed: true, entitled: true, shared: true })),
+    downloadSharedSecret: mock(async () => ({ value: 'shared-plaintext', version: 1 })),
+    verifyUserProjectAccess: mock(async () => ({ allowed: true, entitled: true })),
+    downloadUserProjectSecret: mock(async () => ({ value: 'userproject-plaintext', version: 1 })),
     ...overrides,
   } as any;
 }
@@ -142,5 +148,75 @@ describe('LinkVerificationService', () => {
 
     await service.evict('p1');
     expect(cache.evict).toHaveBeenCalledWith('p1', undefined);
+  });
+
+  it('downloads and caches a user-scoped secret under a user: key after verifying entitlement', async () => {
+    const client = cloud();
+    const cache = cacheService();
+    const service = new LinkVerificationService(client, cache);
+
+    const value = await service.downloadAndCacheUserSecret('u1', 's1');
+
+    expect(client.verifyUserAccess).toHaveBeenCalledWith('u1');
+    expect(client.downloadUserSecret).toHaveBeenCalledWith('u1', 's1');
+    expect(cache.store).toHaveBeenCalledWith('user:u1', 's1', 'user-plaintext', 1);
+    expect(value).toBe('user-plaintext');
+  });
+
+  it('denies a user secret and evicts when the user is no longer entitled (SEC-16)', async () => {
+    const client = cloud({ verifyUserAccess: mock(async () => ({ allowed: true, entitled: false })) as any });
+    const cache = cacheService();
+    const service = new LinkVerificationService(client, cache);
+
+    await expect(service.downloadAndCacheUserSecret('u1', 's1')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(cache.evict).toHaveBeenCalledWith('user:u1', 's1');
+    expect(cache.store).not.toHaveBeenCalled();
+  });
+
+  it('downloads and caches a shared secret under a shared: key after verifying an active grant', async () => {
+    const client = cloud();
+    const cache = cacheService();
+    const service = new LinkVerificationService(client, cache);
+
+    const value = await service.downloadAndCacheSharedSecret('u2', 's9');
+
+    expect(client.verifySharedAccess).toHaveBeenCalledWith('u2', 's9');
+    expect(cache.store).toHaveBeenCalledWith('shared:u2', 's9', 'shared-plaintext', 1);
+    expect(value).toBe('shared-plaintext');
+  });
+
+  it('denies a shared secret and evicts when the grant is revoked (SEC-16)', async () => {
+    const client = cloud({ verifySharedAccess: mock(async () => ({ allowed: true, entitled: true, shared: false })) as any });
+    const cache = cacheService();
+    const service = new LinkVerificationService(client, cache);
+
+    await expect(service.downloadAndCacheSharedSecret('u2', 's9')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(cache.evict).toHaveBeenCalledWith('shared:u2', 's9');
+    expect(cache.store).not.toHaveBeenCalled();
+  });
+
+  it('downloads and caches a user_project secret under a userproject: key after verifying membership (SEC-28)', async () => {
+    const client = cloud();
+    const cache = cacheService();
+    const logger = loggerSpy();
+    const service = new LinkVerificationService(client, cache, logger);
+
+    const value = await service.downloadAndCacheUserProjectSecret('u3', 'p7', 's5');
+
+    expect(client.verifyUserProjectAccess).toHaveBeenCalledWith('u3', 'p7');
+    expect(cache.store).toHaveBeenCalledWith('userproject:u3:p7', 's5', 'userproject-plaintext', 1);
+    expect(value).toBe('userproject-plaintext');
+    // SEC-28: the value must never be handed to any logger call.
+    expect(JSON.stringify(logger.calls)).not.toContain('userproject-plaintext');
+  });
+
+  it('denies a user_project secret and evicts when membership/entitlement is lost (SEC-30)', async () => {
+    const client = cloud({ verifyUserProjectAccess: mock(async () => ({ allowed: false, entitled: false })) as any });
+    const cache = cacheService();
+    const service = new LinkVerificationService(client, cache);
+
+    await expect(service.downloadAndCacheUserProjectSecret('u3', 'p7', 's5')).rejects.toBeInstanceOf(ForbiddenException);
+    expect(cache.evict).toHaveBeenCalledWith('userproject:u3:p7', 's5');
+    expect(cache.store).not.toHaveBeenCalled();
   });
 });
