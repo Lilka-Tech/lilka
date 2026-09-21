@@ -259,16 +259,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: Typed contracts, provider capabilities and decision thresholds.
 **Requirement**: S1OA-02, S1OA-03, S1OA-04, S1OA-05, S1OA-06
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Selection, ranking and proposition evaluation choose the correct kind.
-- [ ] Batch answers remain correlated by question ID and kind.
-- [ ] Threshold, abstention, fallback and ask-user paths are explicit.
-- [ ] All typed and malformed branches have unit tests.
-- [ ] Focused tests and Quick gate pass.
+- [x] Selection, ranking and proposition evaluation choose the correct kind.
+- [x] Batch answers remain correlated by question ID and kind.
+- [x] Threshold, abstention, fallback and ask-user paths are explicit.
+- [x] All typed and malformed branches have unit tests.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit
 **Gate**: quick
