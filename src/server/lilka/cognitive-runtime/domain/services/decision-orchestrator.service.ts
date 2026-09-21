@@ -704,7 +704,7 @@ export class DecisionOrchestratorService {
       'you',
     ]);
     const recognized = words.filter((word) => englishSignals.has(word)).length;
-    return recognized >= 2 && recognized / words.length >= 0.5;
+    return recognized >= 2 && recognized === words.length;
   }
 
   private resolveBackendThreshold(

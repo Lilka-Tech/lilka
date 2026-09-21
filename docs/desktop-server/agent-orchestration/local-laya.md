@@ -79,9 +79,9 @@ probability, so the runtime uses the measured domain allowlist, a Laya-specific
 confidence threshold. Qualification currently covers English and at most `20`
 candidates per question; other languages or wider candidate sets fail closed to
 the configured fallback. English qualification is conservative: the runtime must
-observe an English signal and rejects non-ASCII letters or recognized non-English
-function words. Ambiguous short prompts therefore fall back instead of borrowing
-authority from the English-only corpus.
+recognize every alphabetic token in its inspectable English runtime vocabulary
+and rejects non-ASCII letters. Unknown or ambiguous prompts therefore fall back
+instead of borrowing authority from the English-only corpus.
 
 ## Validation boundaries
 
