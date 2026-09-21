@@ -308,16 +308,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: Existing operational evidence, measures and outcome union.
 **Requirement**: S1OA-13, S1OA-14, S1OA-22, S1OA-23, S1OA-24, S1OA-25
 
+**Status**: Complete; phase gate has unrelated checkout blockers recorded below
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] V2 represents every required outcome without JSON-in-text assumptions.
-- [ ] Collection hints are bounded and unknown shapes retain safe raw fallback.
-- [ ] V1 results remain valid/readable.
-- [ ] Schema tests cover valid and rejected payloads.
-- [ ] Phase 2 Build gate passes.
+- [x] V2 represents every required outcome without JSON-in-text assumptions.
+- [x] Collection hints are bounded and unknown shapes retain safe raw fallback.
+- [x] V1 results remain valid/readable.
+- [x] Schema tests cover valid and rejected payloads.
+- [ ] Phase 2 global Build gate: focused tests, typecheck, scoped lint and build pass; repository lint is blocked by 30 unrelated errors/483 warnings before the full suite runs.
 
 **Tests**: unit
 **Gate**: build

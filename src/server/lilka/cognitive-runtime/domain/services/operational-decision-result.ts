@@ -1,8 +1,8 @@
-import type { OperationalResult } from '@/server/shared/types/operational-result';
+import type { OperationalResultV1 } from '@/server/shared/types/operational-result';
 import { choiceOptions, type ShadowDecisionRecord } from '../types/decision.types';
 
 /** Describe accepted decisions and their source facts without authoring a natural-language answer. */
-export function operationalDecisionConclusion(records: ShadowDecisionRecord[]): OperationalResult | undefined {
+export function operationalDecisionConclusion(records: ShadowDecisionRecord[]): OperationalResultV1 | undefined {
   if (!records.length) return undefined;
   const last = records[records.length - 1];
   return {
@@ -13,7 +13,7 @@ export function operationalDecisionConclusion(records: ShadowDecisionRecord[]): 
       { kind: 'observation', id: 'runtime-context', interpretation: { goal: last.state.goal, artifacts: last.state.artifacts ?? [] }, evidence: [] },
       ...records.flatMap(
         ({ result, space, state }) =>
-          result.operationalResult?.outcomes ??
+          (result.operationalResult?.version === 1 ? result.operationalResult.outcomes : undefined) ??
           result.selections.map((selection) => {
             const question = space.questions.find((question) => question.id === selection.questionId);
             return {
