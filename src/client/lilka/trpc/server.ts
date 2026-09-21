@@ -26,7 +26,6 @@ import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSche
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
 import { AppleIntelligenceStatusResponseSchema } from "../../../server/lilka/apple-intelligence/inbound/routers/../dtos/apple-intelligence.dto";
-import { DecisionInputSchema, RuntimeStatusSchema } from "../../../server/lilka/cognitive-runtime/inbound/routers/laya-runtime.router";
 import { CommandListResponseSchema, CommandResponseSchema, CopyCommandToProjectSchema, CreateCommandSchema, DeleteCommandSchema, QueryCommandByIdSchema, QueryCommandsSchema, UpdateCommandSchema } from "../../../server/lilka/commands/inbound/routers/../dtos/command.dto";
 import { ConversationListResponseSchema, ConversationResponseSchema, CreateConversationSchema, CreateSideChatSchema, DeleteConversationResponseSchema, DeleteConversationSchema, QueryConversationByIdSchema, QueryConversationsSchema, QuerySideChildrenSchema, UpdateConversationSchema } from "../../../server/lilka/conversations/inbound/routers/../dtos/conversation.dto";
 import { ExecutionEventDetailInputSchema, ExecutionEventDetailSchema, ExecutionEventsExportSchema, ExecutionEventsPageSchema, ExecutionRunsSchema, ExecutionTraceDetailResponseSchema, ExportExecutionEventsInputSchema, ListExecutionEventsInputSchema, ListExecutionRunsInputSchema, QueryExecutionTraceInputSchema } from "../../../server/lilka/execution-traces/inbound/routers/../dtos/execution-trace.dto";
@@ -371,21 +370,6 @@ const appRouter = t.router({
     queryStatus: publicProcedure
       .output(AppleIntelligenceStatusResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
-    }),
-  layaRuntimeRouter: t.router({
-    status: publicProcedure
-      .output(RuntimeStatusSchema)
-      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    start: publicProcedure
-      .output(RuntimeStatusSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    stop: publicProcedure
-      .output(RuntimeStatusSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-    decide: publicProcedure
-      .input(DecisionInputSchema)
-      .output(z.unknown())
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   commandRouter: t.router({
     queryCommands: publicProcedure

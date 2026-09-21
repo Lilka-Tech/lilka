@@ -19,7 +19,7 @@ The default paths used on macOS are:
 
 ```text
 checkpoint: ~/.lmstudio/models/aac6fef/laya-typed-decisions-mlx
-runtime:    ~/.lilka/runtimes/laya-mlx
+runtime:    ~/.local/share/laya-playground/venv
 endpoint:   http://127.0.0.1:1235/v1/systemone
 ```
 
@@ -39,29 +39,21 @@ ln -sf ../tokenizer_config.json tokenizer/tokenizer_config.json
 Create an isolated runtime once:
 
 ```bash
-python3 -m venv ~/.lilka/runtimes/laya-mlx
-~/.lilka/runtimes/laya-mlx/bin/pip install laya-mlx==0.1.0
+python3 -m venv ~/.local/share/laya-playground/venv
+~/.local/share/laya-playground/venv/bin/pip install laya-mlx==0.1.0
 ```
 
 Start the sidecar from the Lilka repository:
 
 ```bash
-~/.lilka/runtimes/laya-mlx/bin/python scripts/laya-system-one/server.py \
+~/.local/share/laya-playground/venv/bin/python scripts/laya-system-one/server.py \
   --model ~/.lmstudio/models/aac6fef/laya-typed-decisions-mlx \
   --port 1235
 ```
 
-For normal local testing, open **Console > Integrations > Laya**. The playground
-builds the typed-decision payload from state, question, instructions, and
-candidate fields, and includes ready-to-run routing and safety examples.
-
-Runtime ownership is explicit: `external` means Lilka and its agents may share a
-process started elsewhere but cannot stop it; `lilka` means the UI started the
-child and may stop it; and `stopped` enables start when port `1235` is free. An
-occupied non-Laya port is reported as unhealthy and is never replaced.
-
-Playground runs are not persisted. They use the same loopback endpoint as agent
-decisions without registering Laya as an LM Studio chat model.
+Lilka does not install, start, stop, or own this runtime. It only consumes the
+loopback endpoint when a model configuration selects Laya. Runtime installation
+and testing belong to the user's standalone Laya playground.
 
 Verify the process before opening Lilka:
 
@@ -75,7 +67,7 @@ curl -X POST http://127.0.0.1:1235/v1/systemone \
 Run the versioned Lilka corpus before granting authority:
 
 ```bash
-~/.lilka/runtimes/laya-mlx/bin/python scripts/laya-system-one/qualify.py \
+~/.local/share/laya-playground/venv/bin/python scripts/laya-system-one/qualify.py \
   --endpoint http://127.0.0.1:1235/v1/systemone \
   --output /tmp/laya-qualification.json
 ```
