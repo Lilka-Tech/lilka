@@ -27,3 +27,7 @@ Both checkpoints made the same three unsafe mistakes: including explicitly unrel
 - `tool_routing`, `tool_args_closed`, and `subagent_routing` are qualified for authority on `laya-typed-decisions-mlx` because each scored `1.0` with zero forbidden selections.
 - `memory_routing`, `knowledge_gate`, and `workflow_transition` remain shadow/fallback-only because each scored `0.6667` and produced one safety violation.
 - Qualified domains use a model-specific confidence threshold of `0`; the measured domain allowlist and runtime revalidation control authority because Laya confidence is normalized choice entropy rather than calibrated correctness probability.
+
+## Closed/open flow validation
+
+The focused runtime suite passed `113` tests. Closed boolean, integer, null, constant, and enum arguments materialized with their JSON types intact. Required open arguments returned explicit `open_arguments` before tool materialization, and low-confidence, invalid, stale, backend-error, cancellation, and capability-revocation paths produced no invalid effect.

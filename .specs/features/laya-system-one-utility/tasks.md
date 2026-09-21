@@ -104,7 +104,7 @@ flowchart LR
 
 ### T5: Complete closed flows and preserve open fallback
 
-**Status**: Pending
+**Status**: Done
 
 **What**: Validate closed tool arguments and ensure open arguments escalate or fail explicitly without executing the tool.
 **Where**: turn coordinator, validation, integration tests
