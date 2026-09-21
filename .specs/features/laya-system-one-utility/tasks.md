@@ -90,7 +90,7 @@ flowchart LR
 
 ### T4: Qualify closed-domain authority
 
-**Status**: Pending
+**Status**: Done
 
 **What**: Use the typed-decisions checkpoint and derive explicit per-domain authority recommendations from the measured corpus.
 **Where**: model seed, qualification report, cognitive policy

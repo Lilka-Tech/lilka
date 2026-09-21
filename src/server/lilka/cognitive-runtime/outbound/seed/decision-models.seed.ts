@@ -10,6 +10,7 @@ export const FAKE_DECISION_MODEL_NAME = 'Fake Decision (deterministic)';
 export const JEV_DECISION_MODEL_NAME = 'Jev (TypeSafe System One)';
 export const LAYA_DECISION_MODEL_NAME = 'Laya (local MLX)';
 export const DEFAULT_LAYA_SYSTEM_ONE_URL = 'http://127.0.0.1:1235/v1/systemone';
+export const LAYA_AUTHORITY_QUALIFIED_DOMAINS = ['tool_routing', 'tool_args_closed', 'subagent_routing'] as const;
 
 @Injectable()
 export class DecisionModelsSeed {
@@ -69,15 +70,26 @@ export class DecisionModelsSeed {
 
   private async ensureLayaModel(): Promise<void> {
     const existing = await this.decisionModels.findOne({ where: { name: LAYA_DECISION_MODEL_NAME } });
-    if (existing) return;
-
     await this.decisionModels.save(
       this.decisionModels.create({
+        ...existing,
         name: LAYA_DECISION_MODEL_NAME,
         backendKind: DecisionBackendKind.LAYA,
-        externalModelId: 'laya-rl-agent',
+        externalModelId: 'laya-typed-decisions',
         supportsSpeculativeFanOut: true,
-        config: { backend: DecisionBackendKind.LAYA, endpoint: DEFAULT_LAYA_SYSTEM_ONE_URL },
+        config: {
+          ...(existing?.config ?? {}),
+          backend: DecisionBackendKind.LAYA,
+          endpoint: DEFAULT_LAYA_SYSTEM_ONE_URL,
+          checkpoint: 'laya-typed-decisions-mlx',
+          authorityQualifiedDomains: [...LAYA_AUTHORITY_QUALIFIED_DOMAINS],
+          confidenceThresholds: {
+            tool_routing: 0,
+            tool_args_closed: 0,
+            subagent_routing: 0,
+          },
+          confidenceSemantics: 'normalized_entropy',
+        },
       }),
     );
   }

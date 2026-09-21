@@ -175,7 +175,18 @@ export class DecisionOrchestratorService {
     let space = this.candidateBuilder.build(input.domain, state, input.context);
     const maxStaleRetries = input.agent.decisionPolicy?.maxStaleRetries ?? 1;
     const shadowOnly = input.agent.decisionMode === DecisionMode.SHADOW;
-    const threshold = this.resolveThreshold(input.agent, input.domain);
+    const threshold =
+      this.resolveBackendThreshold(resolved.entity.config, input.domain, this.resolveThreshold(input.agent, input.domain)) ?? this.defaultThreshold;
+
+    if (!shadowOnly && !this.isAuthorityQualified(resolved.entity.config, input.domain)) {
+      await this.telemetry.recordError({
+        traceId: input.traceId,
+        modelCallId: input.modelCallId,
+        code: 'decision_domain_unqualified',
+        message: `${input.domain} is not qualified for authority on ${resolved.entity.name}`,
+      });
+      return this.failedOutcome(input, state, 'decision_domain_unqualified');
+    }
 
     await this.telemetry.recordRequested({
       traceId: input.traceId,
@@ -463,7 +474,10 @@ export class DecisionOrchestratorService {
               if (!resolved) throw new CognitiveOperationUnsupportedError(operation, 'engine_unavailable', ref);
               engineName = resolved.name;
               if (!resolved.capabilities.includes('selection')) throw new CognitiveOperationUnsupportedError(operation, 'capability_unsupported', ref);
-              if (route.minConfidence !== undefined && !resolved.capabilities.includes('confidence'))
+              if (!this.isAuthorityQualified(resolved.backendConfig, input.domain) && decisionHasAuthority(input.agent))
+                throw new CognitiveOperationUnsupportedError(operation, 'domain_unqualified', ref);
+              const minConfidence = this.resolveBackendThreshold(resolved.backendConfig, input.domain, route.minConfidence);
+              if (minConfidence !== undefined && !resolved.capabilities.includes('confidence'))
                 throw new CognitiveOperationUnsupportedError(operation, 'confidence_unsupported', ref);
               if (!space.questions.length) throw new CognitiveOperationUnsupportedError(operation, 'no_candidates', ref);
               await this.telemetry.recordCognitiveOperation({
@@ -505,8 +519,8 @@ export class DecisionOrchestratorService {
                 throw new CognitiveOperationUnsupportedError(operation, 'stale', ref);
               this.validatePolicyQuestions(space, result, operation, ref);
               if (
-                route.minConfidence !== undefined &&
-                (result.confidence === undefined || !Number.isFinite(result.confidence) || result.confidence < route.minConfidence || result.confidence > 1)
+                minConfidence !== undefined &&
+                (result.confidence === undefined || !Number.isFinite(result.confidence) || result.confidence < minConfidence || result.confidence > 1)
               )
                 throw new CognitiveOperationUnsupportedError(operation, 'low_confidence', ref);
               if (
@@ -577,6 +591,22 @@ export class DecisionOrchestratorService {
         });
     }
     return this.finishPolicyFailure(input, operation, route, state, route.engines.at(-1), detailedReason, true, mandatory);
+  }
+
+  private isAuthorityQualified(config: Record<string, unknown> | null | undefined, domain: DecisionDomain): boolean {
+    const domains = config?.authorityQualifiedDomains;
+    return !Array.isArray(domains) || domains.includes(domain);
+  }
+
+  private resolveBackendThreshold(
+    config: Record<string, unknown> | null | undefined,
+    domain: DecisionDomain,
+    fallback: number | undefined,
+  ): number | undefined {
+    const thresholds = config?.confidenceThresholds;
+    if (!thresholds || typeof thresholds !== 'object' || Array.isArray(thresholds)) return fallback;
+    const threshold = (thresholds as Record<string, unknown>)[domain];
+    return typeof threshold === 'number' && Number.isFinite(threshold) && threshold >= 0 && threshold <= 1 ? threshold : fallback;
   }
 
   private operationContext(input: DomainCycleInput, operation: CognitiveOperation) {

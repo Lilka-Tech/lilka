@@ -223,6 +223,95 @@ describe('DecisionOrchestratorService', () => {
     expect(outcome?.materialized).toBe(false);
   });
 
+  test('qualified backend threshold overrides the generic policy threshold', async () => {
+    const adapter = new CountingDecisionModelAdapter(new FakeDecisionModelAdapter());
+    const registry = {
+      resolve: async () => ({
+        entity: {
+          id: 'dm-1',
+          name: 'qualified Laya',
+          backendKind: DecisionBackendKind.LAYA,
+          externalModelId: 'laya-typed-decisions',
+          supportsSpeculativeFanOut: true,
+          config: {
+            routingAction: ROUTING_ACTION_INVOKE_TOOL,
+            toolName: 'grep',
+            confidence: 0.1,
+            authorityQualifiedDomains: ['tool_routing'],
+            confidenceThresholds: { tool_routing: 0 },
+          },
+        },
+        adapter,
+      }),
+    } as unknown as DecisionModelRegistryService;
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      new DecisionTelemetryService(),
+      silentLogger,
+    );
+    const agent = baseAgent({
+      decisionMode: DecisionMode.AUTHORITY,
+      decisionModelId: 'dm-1' as never,
+      decisionPolicy: { thresholds: { default: 0.7 } },
+    });
+    const state = new RuntimeStateBuilderService().build({
+      agent,
+      availableTools: [{ name: 'grep', description: 'search' }],
+      toolPermissionCount: 1,
+    });
+
+    const outcome = await orchestrator.runDomainCycle({ agent, domain: 'tool_routing', state });
+
+    expect(outcome?.materialized).toBe(true);
+    expect(outcome?.fallbackSystem2).toBe(false);
+    expect(adapter.callCount).toBe(1);
+  });
+
+  test('unqualified domains cannot gain authority but remain available in shadow mode', async () => {
+    const adapter = new CountingDecisionModelAdapter(new FakeDecisionModelAdapter());
+    const registry = {
+      resolve: async () => ({
+        entity: {
+          id: 'dm-1',
+          name: 'qualified Laya',
+          backendKind: DecisionBackendKind.LAYA,
+          externalModelId: 'laya-typed-decisions',
+          supportsSpeculativeFanOut: true,
+          config: { authorityQualifiedDomains: ['tool_routing'] },
+        },
+        adapter,
+      }),
+    } as unknown as DecisionModelRegistryService;
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      new DecisionTelemetryService(),
+      silentLogger,
+    );
+    const authority = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
+    const shadow = baseAgent({ decisionMode: DecisionMode.SHADOW, decisionModelId: 'dm-1' as never });
+    const closedState = new RuntimeStateBuilderService().build({
+      agent: authority,
+      availableTools: [],
+      toolPermissionCount: 0,
+      memoryCandidates: [],
+      constraints: { allowSystem2: false },
+    });
+    const shadowState = new RuntimeStateBuilderService().build({ agent: shadow, availableTools: [], toolPermissionCount: 0, memoryCandidates: [] });
+
+    const rejected = await orchestrator.runDomainCycle({ agent: authority, domain: 'memory_routing', state: closedState });
+    expect(adapter.callCount).toBe(0);
+    const observed = await orchestrator.runDomainCycle({ agent: shadow, domain: 'memory_routing', state: shadowState });
+
+    expect(rejected?.fallbackSystem2).toBe(false);
+    expect(rejected?.unsupportedReason).toBe('decision_domain_unqualified');
+    expect(observed?.shadowOnly).toBe(true);
+    expect(adapter.callCount).toBeGreaterThan(0);
+  });
+
   test('runDomainCycle makes zero calls when decisionMode is none', async () => {
     let resolveCalls = 0;
     const registry = {
