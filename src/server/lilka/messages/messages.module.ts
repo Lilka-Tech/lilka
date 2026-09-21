@@ -54,6 +54,7 @@ import { ConversationCompactionService } from './domain/services/conversation-co
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
+import { ClosedConversationSessionService } from './domain/services/closed-conversation-session.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
@@ -142,6 +143,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FallbackContinuationService,
     ConversationGenerationRunService,
     ClosedExecutionCheckpointService,
+    ClosedConversationSessionService,
     ConversationGenerationBootstrapService,
     ConversationGenerationSubscribeGuardService,
     ConversationHistoryWindowService,

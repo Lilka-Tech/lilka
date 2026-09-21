@@ -75,6 +75,12 @@ T15 → T16 → T17 → T18 → T19 → T20
 T20 → T21 → T22 → T23 → T24 → T25
 ```
 
+### Phase 6: Independent Verification Core Repairs
+
+```text
+T25 → T26 → T27 → T28 → T29
+```
+
 ---
 
 ## Task Breakdown
@@ -678,13 +684,73 @@ T20 → T21 → T22 → T23 → T24 → T25
 
 ---
 
+### T26: Construct closed sessions from the public conversation entry ✅
+
+**What**: Wire persisted policy, authorized production catalog, proposal builder, trusted argument resolver, typed adapter and live guard into normal conversation start.
+**Where**: `src/server/lilka/messages/domain/services/closed-conversation-session.service.ts`, conversation run/module wiring and public entry tests.
+**Depends on**: T25
+**Requirement**: S1OA-07, S1OA-08, S1OA-09, S1OA-11, S1OA-12, S1OA-13, S1OA-14
+**Done when**:
+- [x] Public start builds and persists a closed run without caller-injected execution callbacks.
+- [x] Real catalog, resolver, typed provider and live authority execute selected permitted tools and publish structured observations.
+- [x] Missing input and missing capability produce typed states; generative/external routes remain unchanged.
+- [x] Focused public start tests assert payloads and zero generative calls; integration/typecheck/build results are recorded.
+
+**T26 gate evidence**: Public router suite 5/5 (24 assertions); tool-set suite 29/29. Direct typecheck and production build pass; Firefox strategies 4/4. Aggregate cognitive/messages/integration: 1087 pass, 18 skip, 45 fail, retaining the previously measured shared-process baseline. Native HTTP tests restore Bun's real transport per fixture so unrelated fetch mocks cannot fabricate their provider results. The full feature verdict remains FAIL pending remaining repair tasks and independent re-verification.
+**Tests**: unit + integration
+**Gate**: full
+**Commit**: `fix(messages): construct production closed agent sessions`
+
+### T27: Preserve explicit deny-all capability restrictions
+
+**What**: Preserve disjoint allowlist intersection through policy, filtering, catalog and execution authority.
+**Where**: effective cognitive policy, cognitive tool filter helper and production closed session tests.
+**Depends on**: T26
+**Requirement**: S1OA-12, S1OA-16
+**Done when**:
+- [ ] Disjoint nonempty allowlists yield an explicit empty permitted set, never unrestricted access.
+- [ ] Production catalog and effect boundary deny every tool after disjoint intersection.
+- [ ] Legacy omitted/empty unrestricted filters preserve their documented semantics.
+**Tests**: unit + integration
+**Gate**: full
+**Commit**: `fix(cognitive-runtime): preserve deny all tool restrictions`
+
+### T28: Normalize Laya scores onto the declared domain scale
+
+**What**: Translate wire score probability indexes and expectation onto configured level identities and numeric values.
+**Where**: `src/server/lilka/cognitive-runtime/outbound/adapters/jev-decision-model.adapter.ts` and adapter-to-normalizer contract tests.
+**Depends on**: T27
+**Requirement**: S1OA-03, S1OA-06
+**Done when**:
+- [ ] Domain distributions use declared level IDs and expectation uses declared numeric values.
+- [ ] Adapter output passes the real normalizer for nonidentity/nonuniform scales.
+- [ ] Malformed distributions and scale mismatches are rejected before effects.
+**Tests**: unit contract
+**Gate**: quick
+**Commit**: `fix(cognitive-runtime): compose laya score normalization`
+
+### T29: Resume persisted closed executions exactly once
+
+**What**: Reconstruct production sessions after restart and atomically claim checkpoint versions before continuation.
+**Where**: conversation run/checkpoint service, run repository adapter and public persistence tests.
+**Depends on**: T28
+**Requirement**: S1OA-10, S1OA-15
+**Done when**:
+- [ ] Restarted service reconstructs a waiting session and resumes the same run with validated input.
+- [ ] Concurrent submissions atomically claim one version; stale/replayed inputs cannot repeat effects.
+- [ ] Successful effect fingerprints persist across suspend/restart/resume and mutant M5 is killed.
+- [ ] Focused, cognitive/messages integration, typecheck and build results are recorded without promoting unrelated failures to PASS.
+**Tests**: unit + integration
+**Gate**: build
+**Commit**: `fix(messages): resume persisted closed runs atomically`
+
 ## Phase Execution Map
 
 ```text
-Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5
+Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6
 
 T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T11 → T12 → T13
-   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25
+   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29
 ```
 
 Execution is strictly sequential. At Execute, the 25 tasks pack by whole phase into five task-budgeted batches (5, 5, 5, 5, 5). Because this exceeds one batch, sub-agent batch execution must be offered and explicitly confirmed before dispatch; workers run batches sequentially, never concurrently against the shared checkout.
@@ -700,6 +766,7 @@ Execution is strictly sequential. At Execute, the 25 tasks pack by whole phase i
 | T11–T15 | One entity/service/bridge/state builder per task | ✅ Granular |
 | T16–T20 | One endpoint or UI component per task | ✅ Granular |
 | T21–T25 | One migration, fixture, gate file or validation artifact per task | ✅ Granular |
+| T26–T29 | One production orchestration, authority, codec or recovery repair per task | ✅ Granular |
 
 Test files are co-located obligations inside the implementation task and are not deferred tasks.
 
@@ -732,6 +799,10 @@ Test files are co-located obligations inside the implementation task and are not
 | T23 | T22 | T22 → T23 | ✅ Match |
 | T24 | T23 | T23 → T24 | ✅ Match |
 | T25 | T24 | T24 → T25 | ✅ Match |
+| T26 | T25 | T25 → T26 | ✅ Match |
+| T27 | T26 | T26 → T27 | ✅ Match |
+| T28 | T27 | T27 → T28 | ✅ Match |
+| T29 | T28 | T28 → T29 | ✅ Match |
 
 ## Test Co-location Validation
 
@@ -746,6 +817,8 @@ Test files are co-located obligations inside the implementation task and are not
 | T22–T23 | Persisted cross-layer runtime | integration/e2e | integration/e2e | ✅ OK |
 | T24 | Provider acceptance | real-provider opt-in e2e | real-provider opt-in e2e | ✅ OK |
 | T25 | Validation artifact | all in-scope | all in-scope | ✅ OK |
+| T26–T27, T29 | Public runtime and persistence | unit + integration | unit + integration | ✅ OK |
+| T28 | Provider codec composition | unit contract | unit contract | ✅ OK |
 
 ---
 

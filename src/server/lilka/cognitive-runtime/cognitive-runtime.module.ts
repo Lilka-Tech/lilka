@@ -57,6 +57,7 @@ import { DecisionModelsSeed } from "./outbound/seed/decision-models.seed";
 		FreeModelPoolService,
 	],
 	exports: [
+		DecisionModelRegistryService,
 		CognitiveRuntimeTurnCoordinator,
 		CognitiveEngineCatalogService,
 		CognitiveModelRouterService,

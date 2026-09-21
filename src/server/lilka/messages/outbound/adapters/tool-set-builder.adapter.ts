@@ -67,6 +67,7 @@ const OPEN_EXECUTION_TOOL_NAMES = new Set([
   'schedule_sleep',
 ]);
 const OPEN_EXECUTION_TOOL_GROUPS = new Set(['git', 'debug', 'code_mode']);
+const CLOSED_READ_ONLY_GIT_TOOLS = new Set(['git_status', 'git_diff', 'git_log', 'git_show', 'git_branch_list']);
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -97,6 +98,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const explicitClosed = options?.cognitivePolicy?.controller === 'closed';
       permissions = permissions.filter(
         (permission) =>
+          (explicitClosed && permission.kind === ToolCallPermissionKind.MCP && Boolean(permission.mcp)) ||
           (explicitClosed && permission.kind === ToolCallPermissionKind.ADVISOR && Boolean(permission.advisorAgentId)) ||
           ((!permission.kind || permission.kind === ToolCallPermissionKind.TOOL) && Boolean(permission.tool) && permission.tool?.kind !== 'custom'),
       );
@@ -451,7 +453,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         isSystem2Forbidden() &&
         ((isStreamInterceptedToolName(name) && !(name === 'spawn_subagent' && options?.cognitivePolicy?.controller === 'closed')) ||
           OPEN_EXECUTION_TOOL_NAMES.has(name) ||
-          OPEN_EXECUTION_TOOL_GROUPS.has(definition.group))
+          (OPEN_EXECUTION_TOOL_GROUPS.has(definition.group) && !(options?.cognitivePolicy?.controller === 'closed' && CLOSED_READ_ONLY_GIT_TOOLS.has(name))))
       )
         continue;
 

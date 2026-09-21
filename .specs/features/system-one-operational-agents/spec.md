@@ -189,7 +189,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-30 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
 | S1OA-31 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24 zero generative requests) |
 
-**Coverage:** 31 total, 0 mapped to implementation tasks, 31 ready for task decomposition after design approval.
+**Coverage:** 31 requirements mapped to implementation tasks. Independent verification is FAIL; implementation labels above are not acceptance verdicts. T26 connects public conversation start to production closed-session construction and proves dynamic helper/result materialization, native output persistence and live revocation. Remaining ranked repairs, full gates and independent re-verification remain open.
 
 ---
 

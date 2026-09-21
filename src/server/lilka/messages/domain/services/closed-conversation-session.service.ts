@@ -1,0 +1,392 @@
+import { randomUUID } from 'node:crypto';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
+import { CapabilityEffectGuardService } from '@/server/lilka/cognitive-runtime/application/services/capability-effect-guard.service';
+import type {
+  ClosedExecutionInput,
+  ClosedExecutionResult,
+  ClosedObservation,
+} from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { decisionProviderCapabilities } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
+import {
+  CapabilityProposalBuilderService,
+  type CapabilityProposal,
+} from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
+import { ClosedArgumentResolverService, type ArgumentSource } from '@/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service';
+import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
+import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
+import type { CapabilityCatalogItem } from '@/server/lilka/tools/domain/types/capability-catalog.types';
+import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
+import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
+import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
+import type { UUID } from '@/server/shared/types/uuid';
+import { OperationalResultSchema } from '@/server/shared/types/operational-result';
+import { AgentContract } from '../contracts/agent.contract';
+import { ConversationContract } from '../contracts/conversation.contract';
+import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
+import { MessagesRepository } from '../repositories/messages.repository';
+import type { ClosedExecutionCheckpoint } from './closed-execution-checkpoint.service';
+import type { ClosedConversationExecutionSession, StartConversationGenerationInput } from './conversation-generation-run.service';
+
+const ARGUMENT_SOURCES: ArgumentSource['kind'][] = [
+  'constant',
+  'schema_default',
+  'authenticated_identity',
+  'active_project',
+  'workspace_context',
+  'message_slot',
+  'finite_choice',
+  'prior_result',
+  'user_input',
+];
+
+/** Composition root for the closed runtime. All callbacks are created from live product services. */
+@Injectable()
+export class ClosedConversationSessionService {
+  constructor(
+    private readonly agents: AgentContract,
+    private readonly toolSets: ToolSetBuilderContract,
+    private readonly catalog: CapabilityCatalogService,
+    private readonly engines: DecisionModelRegistryService,
+    private readonly conversations: ConversationContract,
+    private readonly messages: MessagesRepository,
+    @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+  ) {}
+
+  async create(input: StartConversationGenerationInput, checkpoint?: ClosedExecutionCheckpoint): Promise<ClosedConversationExecutionSession | null> {
+    const agent = await this.agents.queryAgentById(input.agentId);
+    if (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || agent.acpCommand) return null;
+    const policy = resolveCognitivePolicy(agent).policy;
+    if (policy.controller !== 'closed') return null;
+    const effective = resolveEffectiveCognitivePolicy({ agent: policy });
+    const loop = policy.routes.loop;
+    if (!loop?.engines.length) throw new BadRequestException('loop: operation_disabled');
+    if (loop.engines.some((ref) => ref.kind !== 'decision')) throw new BadRequestException('loop: generative_invocation_forbidden');
+    const engine = await this.engines.resolveEngine(loop.engines[0]!);
+    if (!engine) throw new BadRequestException('loop: decision_executor_unavailable');
+    const planner = new TypedDecisionQuestionService();
+    const capabilities = decisionProviderCapabilities(engine.adapter);
+    if (!capabilities.questionKinds.includes('choice')) throw new BadRequestException('loop: decision_question_kind_unsupported:choice');
+    const projectId = input.projectId ?? agent.scopeProjectId ?? undefined;
+    if (agent.scopeProjectId && projectId !== agent.scopeProjectId) throw new BadRequestException('Agent does not belong to the requested project');
+    const project = projectId ? await this.projects.findOne({ where: { id: projectId } }) : null;
+    const conversation = input.conversationId
+      ? await this.conversations.queryById(input.conversationId)
+      : await this.conversations.create({
+          title: input.title ?? input.userPrompt.slice(0, 100),
+          kind: input.kind ?? ConversationKind.AGENT,
+          surface: input.surface,
+          projectId,
+          targetId: agent.id,
+          targetName: agent.name,
+        });
+    if (conversation.projectId && projectId && conversation.projectId !== projectId)
+      throw new BadRequestException('Conversation does not belong to the requested project');
+    const startInput = { ...input, conversationId: conversation.id as UUID, projectId };
+    const workspaceCwd =
+      conversation.workspaceSelection?.members[0]?.worktreePath ??
+      project?.workspaceSelection?.members[0]?.worktreePath ??
+      project?.localFolderPath ??
+      undefined;
+    let tools: DomainToolSet = {};
+    let catalog: CapabilityCatalogItem[] = [];
+    let userValues = checkpoint?.values ?? {};
+    let pendingProposalId = checkpoint?.pendingProposalId;
+    let latestObservations: ClosedObservation[] = checkpoint?.observations ?? [];
+    let lastState: ReturnType<RuntimeStateBuilderService['build']>;
+    const stateBuilder = new RuntimeStateBuilderService();
+    const resolver = new ClosedArgumentResolverService();
+    const proposalBuilder = new CapabilityProposalBuilderService({ query: async () => catalog });
+    const refresh = async () => {
+      const liveAgent = await this.agents.queryAgentById(input.agentId);
+      const livePolicy = resolveCognitivePolicy(liveAgent).policy;
+      const liveTools = await withoutSystem2(() =>
+        this.toolSets.buildToolSet(liveAgent.toolCallPermissions ?? [], {
+          cognitivePolicy: livePolicy,
+          projectId,
+          agentId: input.agentId,
+          conversationId: conversation.id,
+          workspaceCwd,
+          abortSignal: session.execution.signal,
+          generationRunId: session.execution.runId,
+          toolUseMode: liveAgent.toolUseMode,
+          mcpUseMode: liveAgent.mcpUseMode,
+          skillUseMode: liveAgent.skillUseMode,
+        }),
+      );
+      tools = filterToolRecord(filterToolRecord(liveTools, policy), livePolicy);
+      const items = await this.catalog.query({ agentId: input.agentId, projectId });
+      // Live connected tool declarations are authoritative; cached MCP metadata alone cannot authorize an effect.
+      catalog = Object.entries(tools)
+        .filter(([, tool]) => Boolean(tool.execute))
+        .map(([name, tool]) => {
+          const declared = items.find((item) => item.name === name || item.runtimeName === name || (item.origin === 'mcp' && name.endsWith(`_${item.name}`)));
+          const schema = toolSchema(tool);
+          return {
+            ...declared,
+            key: declared?.key ?? `runtime:${name}`,
+            name,
+            description: tool.description ?? declared?.description ?? name,
+            parametersSchema: schema,
+            effective: true,
+            origin: declared?.origin ?? 'registry',
+            kind: declared?.kind ?? 'tool',
+            group: declared?.group ?? { key: 'runtime', name: 'Runtime' },
+            owner: declared?.owner ?? { type: 'runtime' },
+            scopes: declared?.scopes ?? ['agent'],
+            selectable: false,
+            selected: true,
+            automatic: false,
+            availability: 'available',
+            reasonCode: 'LIVE_EXECUTOR_AUTHORIZED',
+            reason: 'Authorized by the current tool set',
+          } as CapabilityCatalogItem;
+        });
+    };
+    const snapshot = (observations: ClosedObservation[]) =>
+      stateBuilder.build({
+        agent,
+        goal: input.userPrompt,
+        availableTools: catalog.map((item) => ({ name: item.name, description: item.description })),
+        toolArgumentSchemas: Object.fromEntries(catalog.map((item) => [item.name, item.parametersSchema!])),
+        projectId,
+        conversationId: conversation.id,
+        toolPermissionCount: agent.toolCallPermissions?.length ?? 0,
+        observations,
+        constraints: { allowSystem2: false, allowCompletion: observations.some((item) => item.ok) },
+      });
+    const guard = new CapabilityEffectGuardService({
+      resolve: async (ref) => {
+        await refresh();
+        const set = await proposalBuilder.build(snapshot(latestObservations));
+        const proposal = set.proposals.find((candidate) => candidate.capability.id === ref.id);
+        const item = catalog.find((candidate) => candidate.key === ref.id);
+        return proposal && item
+          ? {
+              id: ref.id,
+              authorized: true,
+              schemaHash: proposal.inputSchemaHash,
+              inputSchema: item.parametersSchema!,
+              effect: proposal.effect,
+              requiresConfirmation: proposal.requiresConfirmation,
+            }
+          : null;
+      },
+    });
+    const execution: ClosedExecutionInput = {
+      runId: checkpoint?.runId ?? randomUUID(),
+      effectivePolicyHash: effective.effectivePolicyHash,
+      signal: new AbortController().signal,
+      limits: { maxSteps: 16, maxEffects: 8, maxNoProgress: 0, timeoutMs: loop.timeoutMs },
+      buildStep: async (observations) => {
+        latestObservations = observations;
+        await refresh();
+        lastState = snapshot(observations);
+        return proposalBuilder.build(lastState);
+      },
+      decide: async ({ proposals, observations, signal }) => {
+        // A validated input resumes the exact pending proposal; it cannot select a different effect.
+        if (pendingProposalId) {
+          const id = pendingProposalId;
+          pendingProposalId = undefined;
+          return { action: 'execute', proposalId: id };
+        }
+        if (!proposals.length) return { action: 'abstain' };
+        const questions = planner.planBatch(
+          [
+            {
+              need: 'selection',
+              id: 'next_action',
+              instruction:
+                'Select the authorized action that advances the user goal. DONE only when observations satisfy it. ABSTAIN when no available action can help.',
+              candidates: [
+                ...proposals.map((proposal) => ({ id: proposal.id, label: proposal.description, kind: 'capability' })),
+                ...(observations.some((item) => item.ok)
+                  ? [{ id: 'DONE', label: 'The goal is satisfied by the observations. Return the useful result.', kind: 'control' }]
+                  : []),
+                { id: 'ABSTAIN', label: 'No authorized action can satisfy the goal.', kind: 'control' },
+              ],
+            },
+          ],
+          capabilities,
+        );
+        const result = await engine.adapter.decide({
+          domain: 'tool_routing',
+          state: lastState,
+          space: { domain: 'tool_routing', candidateSetVersion: lastState.stateVersion, questions },
+          backendConfig: engine.backendConfig,
+          externalModelId: engine.externalModelId,
+          apiKey: engine.apiKey,
+          timeoutMs: loop.timeoutMs,
+          abortSignal: signal,
+        });
+        const answer = planner.normalizeBatch(questions, result.answers ?? [], { threshold: loop.minConfidence ?? 0, lowConfidenceAction: 'abstain' })[0]!;
+        if (answer.kind !== 'choice' || answer.disposition !== 'qualified')
+          return { action: 'abstain', trace: { questionKind: answer.kind, confidence: answer.confidence } };
+        return {
+          action: answer.selectedId === 'DONE' ? 'done' : answer.selectedId === 'ABSTAIN' ? 'abstain' : 'execute',
+          proposalId: answer.selectedId,
+          decision: answer,
+          trace: { questionKind: 'choice', confidence: answer.confidence, probability: answer.probabilities[answer.selectedId] },
+        };
+      },
+      resolveArguments: async (proposal, observations) => {
+        const schema = catalog.find((item) => item.key === proposal.capability.id)?.parametersSchema;
+        if (!schema) throw new Error('capability_schema_missing');
+        const bindings: Record<string, ArgumentSource> = {};
+        const values = userValues;
+        for (const [name, raw] of Object.entries(schema.properties ?? {})) {
+          const property = raw as ToolParametersSchema;
+          if (Object.hasOwn(values, name)) bindings[name] = { kind: 'user_input', schema: property };
+          else if (property.const !== undefined) bindings[name] = { kind: 'constant', value: property.const };
+          else if (property.default !== undefined) bindings[name] = { kind: 'schema_default' };
+          else if (name === 'projectId' && projectId) bindings[name] = { kind: 'active_project', field: 'id' };
+          else if (name === 'cwd' && workspaceCwd) bindings[name] = { kind: 'workspace_context', field: 'cwd' };
+          else if (name === 'accountUserId' && input.accountUserId) bindings[name] = { kind: 'authenticated_identity', claim: 'id' };
+          else {
+            const prior = observations.findLast(
+              (observation) => observation.ok && observation.value && typeof observation.value === 'object' && Object.hasOwn(observation.value, name),
+            );
+            if (prior) bindings[name] = { kind: 'prior_result', observationId: prior.id, jsonPath: `$.${name}` };
+            else if (name === 'query') bindings[name] = { kind: 'message_slot', slot: 'request', validator: 'tool-schema' };
+          }
+        }
+        const resolved = resolver.resolve({
+          schema,
+          schemaVersion: proposal.inputSchemaHash,
+          system1Only: true,
+          bindings,
+          context: {
+            activeProject: { id: projectId },
+            workspaceContext: { cwd: workspaceCwd },
+            authenticatedIdentity: { id: input.accountUserId },
+            messageSlots: { request: { value: input.userPrompt, evidence: `conversation:${conversation.id}` } },
+            priorResults: Object.fromEntries(observations.map((observation) => [observation.id, observation.value])),
+            userInput: values,
+          },
+        });
+        if (resolved.errors.length) throw new BadRequestException(resolved.errors.map((error) => `${error.field}:${error.code}`).join(', '));
+        const missing = resolved.inputRequests;
+        return {
+          arguments: resolved.resolvedArguments,
+          ...(missing.length
+            ? {
+                missingInput: {
+                  requestId: randomUUID(),
+                  schema: {
+                    type: 'object',
+                    properties: Object.fromEntries(missing.map((field) => [field.name, field.schema])),
+                    required: missing.map((field) => field.name),
+                    additionalProperties: false,
+                  },
+                },
+              }
+            : {}),
+        };
+      },
+      guardEffect: (args) => guard.check({ ...args, runId: session.execution.runId, allowedArgumentSources: ARGUMENT_SOURCES }),
+      executeEffect: async ({ proposal, arguments: args }) => {
+        const item = catalog.find((candidate) => candidate.key === proposal.capability.id);
+        const tool = item && tools[item.name];
+        if (!tool?.execute) return { ok: false, error: 'capability_executor_missing' };
+        try {
+          const value = await withoutSystem2(() => tool.execute!(args, session.execution.signal));
+          userValues = {};
+          const failed = value && typeof value === 'object' && ('error' in value || ('success' in value && value.success === false));
+          return failed
+            ? { ok: false, error: JSON.stringify(value), evidence: [proposal.capability.id] }
+            : { ok: true, value, evidence: [proposal.capability.id] };
+        } catch (error) {
+          return { ok: false, error: error instanceof Error ? error.message : String(error), evidence: [proposal.capability.id] };
+        }
+      },
+    };
+    const session: ClosedConversationExecutionSession = {
+      ownerId: input.accountUserId ?? agent.id,
+      startInput,
+      execution,
+      resume: (values, saved) => {
+        userValues = values;
+        pendingProposalId = saved.pendingProposalId;
+        return {
+          ...session.execution,
+          initialState: {
+            observations: saved.observations ?? [],
+            completedEffectFingerprints: saved.completedEffectFingerprints,
+            steps: saved.steps ?? 0,
+            effects: saved.effects ?? 0,
+            trace: saved.trace ?? [],
+          },
+        };
+      },
+      persistResult: (result) =>
+        this.persistResult(startInput, result, {
+          kind: 'decision',
+          provider: engine.backend ?? 'decision',
+          model: engine.externalModelId,
+          configuredEngineId: engine.ref.id,
+        }),
+    };
+    if (!checkpoint)
+      await this.messages.createUserConversationMessage(conversation.id as UUID, [{ type: 'text', text: input.userPrompt }], input.accountUserId);
+    return session;
+  }
+
+  private async persistResult(
+    input: StartConversationGenerationInput,
+    result: ClosedExecutionResult,
+    engine: { kind: 'decision'; provider: string; model?: string; configuredEngineId: string },
+  ): Promise<void> {
+    const operationalResult = OperationalResultSchema.parse({
+      version: 2,
+      engine,
+      durationMs: result.trace.reduce((sum, entry) => sum + entry.durationMs, 0),
+      traceRefs: [],
+      effectivePolicyHash: result.effectivePolicyHash,
+      capabilitySetHash: result.capabilitySetHash,
+      outcomes: [
+        ...result.observations.map((observation) => ({
+          kind: 'observation',
+          id: observation.id,
+          proposalId: observation.proposalId,
+          capability: observation.capability,
+          arguments: {},
+          result: observation.value,
+          evidence: observation.evidence.map((sourceId) => ({ sourceId })),
+          ...(!observation.ok ? { error: { code: 'tool_failed', message: observation.error, recoverable: true } } : {}),
+        })),
+        {
+          kind: 'conclusion',
+          id: 'conclusion',
+          status: result.status === 'waiting_input' ? 'partial' : result.status,
+          stopReason: result.stopReason,
+          result: result.observations.filter((observation) => observation.ok).map((observation) => observation.value),
+          recoverableAction: { kind: result.status === 'completed' ? 'none' : 'retry' },
+        },
+      ],
+    });
+    await this.messages.createAssistantConversationMessage(
+      input.conversationId!,
+      {
+        text: JSON.stringify(operationalResult),
+        streamParts: [{ type: 'closed-execution-result', result }],
+        finishReason: result.stopReason,
+      },
+      input.accountUserId,
+    );
+  }
+}
+
+function toolSchema(tool: DomainToolSet[string]): ToolParametersSchema {
+  const schema = tool.inputSchema as { jsonSchema?: ToolParametersSchema };
+  return schema?.jsonSchema ?? (tool.inputSchema as ToolParametersSchema);
+}

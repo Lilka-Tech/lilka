@@ -17,6 +17,7 @@ import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationAc
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
+import { ClosedConversationSessionService } from './closed-conversation-session.service';
 
 export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
 export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
@@ -50,6 +51,8 @@ export type ConversationGenerationRunSnapshot = {
 
 export type ClosedConversationExecutionSession = {
   ownerId: UUID;
+  startInput?: StartConversationGenerationInput;
+  persistResult?(result: ClosedExecutionResult): Promise<void>;
   execution: ClosedExecutionInput;
   resume(values: Record<string, unknown>, checkpoint: ClosedExecutionCheckpoint): ClosedExecutionInput;
 };
@@ -101,6 +104,7 @@ export class ConversationGenerationRunService {
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly closedCheckpoints?: ClosedExecutionCheckpointService,
     @Optional() private readonly closedExecutor?: ClosedAgentExecutorService,
+    @Optional() private readonly closedSessionFactory?: ClosedConversationSessionService,
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
@@ -147,6 +151,8 @@ export class ConversationGenerationRunService {
     options: { closedSession?: ClosedConversationExecutionSession } = {},
   ): Promise<ConversationGenerationRunSnapshot> {
     if (options.closedSession) return this.startClosed(input, options.closedSession);
+    const session = await this.closedSessionFactory?.create(input);
+    if (session) return this.startClosed(session.startInput ?? input, session);
     this.logger.debug(`input=${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length })}`);
     if (!input.agentId) throw new BadRequestException('agentId is required to start conversation generation');
     const agentId = input.agentId;
@@ -518,6 +524,7 @@ export class ConversationGenerationRunService {
           next = await dispatched.next();
         }
         const result = next.value as ClosedExecutionResult;
+        await session.persistResult?.(result);
         run.stepCount = result.steps;
         run.effectCount = result.effects;
         run.capabilitySetHash = result.capabilitySetHash;
