@@ -19,7 +19,7 @@ import { AuthSessionResponseSchema, RefreshAuthSessionInputSchema, SignInWithGoo
 import { CheckoutInputSchema, EntitlementOutputSchema, PortalInputSchema, QuotaStatusOutputSchema, ReplayBillingEventInputSchema, StripeWebhookInputSchema, StripeWebhookOutputSchema, SuccessOutputSchema, UrlOutputSchema, UsageInputSchema, UsageOutputSchema } from "../../../server/api/billing/inbound/routers/../dtos/billing.dto";
 import { DeleteProjectFilesInputSchema, DeleteProjectFilesOutputSchema, PublishProjectFilesInputSchema, PublishProjectFilesOutputSchema, PullProjectFilesInputSchema, PullProjectFilesOutputSchema, PushProjectFileInputSchema, PushProjectFileOutputSchema } from "../../../server/api/cloud/inbound/dtos/cloud-project-files.dto";
 import { CloudTaskCommentListResponseSchema, CloudTaskListResponseSchema, CloudTaskLiveEventSchema, QueryCloudTaskCommentsInput, QueryCloudTasksByAgencyInput, SubscriptionAgencyCloudTasksInput } from "../../../server/api/cloud-tasks/inbound/routers/../dtos/cloud-task.dto";
-import { CreatedProjectSecretOutputSchema, CreateProjectSecretInputSchema, ListProjectSecretsInputSchema, ProjectSecretIdInputSchema, ProjectSecretMetadataOutputSchema, ProjectSecretMutationSuccessSchema, RevealProjectSecretOutputSchema } from "../../../server/api/projects/inbound/routers/../dtos/project-secret.dto";
+import { CreatedProjectSecretOutputSchema, CreateProjectSecretInputSchema, CreateUserProjectSecretInputSchema, CreateUserSecretInputSchema, ListProjectSecretsInputSchema, ListSecretSharesInputSchema, ListUserProjectSecretsInputSchema, ProjectSecretIdInputSchema, ProjectSecretMetadataOutputSchema, ProjectSecretMutationSuccessSchema, RevealProjectSecretOutputSchema, RevealSharedSecretInputSchema, SecretShareOutputSchema, SharedSecretOutputSchema, ShareSecretInputSchema, UserProjectSecretIdInputSchema, UserSecretIdInputSchema, UserSecretMetadataOutputSchema } from "../../../server/api/projects/inbound/routers/../dtos/project-secret.dto";
 import { CreatedProjectInviteOutputSchema, CreateProjectInputSchema, DeleteProjectInputSchema, JoinByInviteInputSchema, ManageProjectMemberInputSchema, MutationSuccessResponseSchema, ProjectIdInputSchema, ProjectInviteOutputSchema, ProjectMemberOutputSchema, ProjectOutputSchema, QueryProjectByIdInputSchema, RemoveProjectMemberInputSchema, RevokeProjectInviteInputSchema, RotateProjectInviteInputSchema, SyncProjectInputSchema, SyncResultSchema } from "../../../server/api/projects/inbound/routers/../dtos/project.dto";
 import { DownloadSkillInputSchema, PublishSkillInputSchema, SearchSkillsInputSchema, SkillCatalogEntryOutputSchema, SkillCatalogListingOutputSchema } from "../../../server/api/skill-catalog/inbound/routers/../dtos/skill-catalog.dto";
 import { AcceptTenantInviteSchema, ChangeTenantMemberRoleSchema, InviteTenantMemberOutputSchema, InviteTenantMemberSchema, RemoveTenantMemberSchema, SuccessSchema, TenantOutputSchema, TransferTenantOwnershipSchema } from "../../../server/api/tenancy/inbound/routers/../dtos/tenant.dto";
@@ -156,6 +156,56 @@ const appRouter = t.router({
     revokeProjectSecret: publicProcedure
       .input(ProjectSecretIdInputSchema)
       .output(ProjectSecretMutationSuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createUserSecret: publicProcedure
+      .input(CreateUserSecretInputSchema)
+      .output(CreatedProjectSecretOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listUserSecrets: publicProcedure
+      .output(UserSecretMetadataOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revealUserSecret: publicProcedure
+      .input(UserSecretIdInputSchema)
+      .output(RevealProjectSecretOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revokeUserSecret: publicProcedure
+      .input(UserSecretIdInputSchema)
+      .output(ProjectSecretMutationSuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createUserProjectSecret: publicProcedure
+      .input(CreateUserProjectSecretInputSchema)
+      .output(CreatedProjectSecretOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listUserProjectSecrets: publicProcedure
+      .input(ListUserProjectSecretsInputSchema)
+      .output(UserSecretMetadataOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revealUserProjectSecret: publicProcedure
+      .input(UserProjectSecretIdInputSchema)
+      .output(RevealProjectSecretOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revokeUserProjectSecret: publicProcedure
+      .input(UserProjectSecretIdInputSchema)
+      .output(ProjectSecretMutationSuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    shareSecret: publicProcedure
+      .input(ShareSecretInputSchema)
+      .output(SecretShareOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    unshareSecret: publicProcedure
+      .input(ShareSecretInputSchema)
+      .output(ProjectSecretMutationSuccessSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listSecretShares: publicProcedure
+      .input(ListSecretSharesInputSchema)
+      .output(SecretShareOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    listSecretsSharedWithMe: publicProcedure
+      .output(SharedSecretOutputSchema.array())
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revealSharedSecret: publicProcedure
+      .input(RevealSharedSecretInputSchema)
+      .output(RevealProjectSecretOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   projectRouter: t.router({
