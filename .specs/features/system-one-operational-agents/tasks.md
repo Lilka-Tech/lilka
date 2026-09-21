@@ -284,15 +284,17 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: Existing decision validation/materialization, permission and tool execution services.
 **Requirement**: S1OA-12, S1OA-15
 
+**Status**: Complete
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Stale/revoked/schema-changed proposals fail before execution.
-- [ ] Confirmation policy is rechecked and effect fingerprints prevent duplicates.
-- [ ] Read/write/delegation/transition boundaries are covered by unit tests.
-- [ ] Focused tests and Quick gate pass.
+- [x] Stale/revoked/schema-changed proposals fail before execution.
+- [x] Confirmation policy is rechecked and effect fingerprints prevent duplicates.
+- [x] Read/write/delegation/transition boundaries are covered by unit tests.
+- [x] Focused tests and Quick gate pass.
 
 **Tests**: unit
 **Gate**: quick
