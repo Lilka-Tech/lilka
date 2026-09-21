@@ -474,3 +474,47 @@ it('serializes completed persisted runs with nullable error fields through the p
   expect(latest?.errorCode).toBeUndefined();
   expect(latest?.status).toBe('completed');
 });
+
+it('deserializes legacy runs with generative defaults for closed execution metadata', async () => {
+  const repo = createRunRepoMock();
+  await repo.upsert({
+    id: '019b96d2-8488-7c5f-9a91-7e39bb11d953',
+    conversationId: CONVERSATION_ID,
+    agentId: AGENT_ID,
+    status: 'completed',
+    startedAt: new Date().toISOString(),
+  });
+  const service = createService(async function* () { return 'unused'; }, repo);
+  const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
+  expect(latest?.executorKind).toBe('generative');
+  expect(latest?.stepCount).toBe(0);
+  expect(latest?.effectCount).toBe(0);
+});
+
+it('round-trips waiting closed execution metadata and cancels the persisted waiting run', async () => {
+  const repo = createRunRepoMock();
+  const runId = '019b96d2-8488-7c5f-9a91-7e39bb11d953';
+  await repo.upsert({
+    id: runId,
+    conversationId: CONVERSATION_ID,
+    agentId: AGENT_ID,
+    status: 'waiting_input',
+    startedAt: new Date().toISOString(),
+    executorKind: 'closed',
+    effectivePolicyHash: 'policy-1',
+    capabilitySetHash: 'caps-1',
+    policySnapshotVersion: 3,
+    checkpointVersion: 2,
+    waitingRequestId: 'request-1',
+    checkpointId: 'checkpoint-1',
+    stepCount: 4,
+    effectCount: 1,
+  });
+  const service = createService(async function* () { return 'unused'; }, repo);
+  const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
+  expect(latest).toMatchObject({ executorKind: 'closed', effectivePolicyHash: 'policy-1', capabilitySetHash: 'caps-1', policySnapshotVersion: 3,
+    checkpointVersion: 2, waitingRequestId: 'request-1', checkpointId: 'checkpoint-1', stepCount: 4, effectCount: 1 });
+  const cancelled = await service.cancel({ runId: runId as any, conversationId: CONVERSATION_ID as any });
+  expect(cancelled.status).toBe('cancelled');
+  expect((await repo.findById(runId))?.status).toBe('cancelled');
+});

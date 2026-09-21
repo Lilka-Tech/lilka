@@ -166,12 +166,12 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-07 | P1: dynamic closed execution | Execute | In Progress (T6 proposal catalog; T11-T15 execution pending) |
 | S1OA-08 | P1: dynamic closed execution | Execute | In Progress (T7 resolver; T11/T14/T16 integration pending) |
 | S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
-| S1OA-10 | P1: dynamic closed execution | Execute | In Progress (T7 provenance; T11/T12/T24 trace pending) |
+| S1OA-10 | P1: dynamic closed execution | Execute | In Progress (T7/T11 persistence; T12/T24 resume trace pending) |
 | S1OA-11 | P1: dynamic closed execution | Execute | In Progress (T7 input boundary; T11/T13 execution pending) |
 | S1OA-12 | P1: dynamic closed execution | Execute | Complete (T9) |
 | S1OA-13 | P1: dynamic closed execution | Execute | In Progress (T10 outcome contract; T11-T15 execution pending) |
 | S1OA-14 | P1: dynamic closed execution | Execute | In Progress (T10 result contract; T11-T15 loop/recovery pending) |
-| S1OA-15 | P1: dynamic closed execution | Execute | In Progress (T9 effect guard; T11-T14 executor/recovery pending) |
+| S1OA-15 | P1: dynamic closed execution | Execute | In Progress (T9/T11 guard and lifecycle; T12-T14 executor/recovery pending) |
 | S1OA-16 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-18 | P1: composition and inspection | Execute | In Progress (T5 runtime contract; T16-T18 UI pending) |
@@ -181,7 +181,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-22 | P1: native chat outcomes | Execute | In Progress (T10 V2 schema; T19 renderer pending) |
 | S1OA-23 | P1: native chat outcomes | Execute | In Progress (T10 bounded collections; T19 renderer pending) |
 | S1OA-24 | P1: native chat outcomes | Execute | In Progress (T10 conclusion contract; T13/T19/T20 pending) |
-| S1OA-25 | P1: native chat outcomes | Execute | In Progress (T10 hashes/trace contract; T11/T20 pending) |
+| S1OA-25 | P1: native chat outcomes | Execute | In Progress (T10/T11 trace contract and run metadata; T20 pending) |
 | S1OA-26 | P1: transport-neutral real gate | Tasks | Pending |
 | S1OA-27 | P1: transport-neutral real gate | Tasks | Pending |
 | S1OA-28 | P1: transport-neutral real gate | Tasks | Pending |

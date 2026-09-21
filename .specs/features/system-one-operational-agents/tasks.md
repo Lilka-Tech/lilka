@@ -325,7 +325,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: build
 **Commit**: `feat(cognitive-runtime): version operational result contract`
 
-### T11: Persist closed-run lifecycle metadata
+### T11: Persist closed-run lifecycle metadata ✅
 
 **What**: Extend conversation generation runs with `waiting_input`, executor kind, hashes, counts and checkpoint linkage.
 **Where**: `src/server/lilka/messages/domain/entities/conversation-generation-run.entity.ts`

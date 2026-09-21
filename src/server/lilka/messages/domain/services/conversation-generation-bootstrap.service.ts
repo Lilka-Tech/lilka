@@ -53,6 +53,15 @@ export class ConversationGenerationBootstrapService  {
       ['canResend', 'boolean NOT NULL DEFAULT 0'],
       ['interruptedBackend', 'varchar'],
       ['interruptionTimeoutMs', 'integer'],
+      ['executorKind', "text NOT NULL DEFAULT 'generative'"],
+      ['effectivePolicyHash', 'text'],
+      ['capabilitySetHash', 'text'],
+      ['policySnapshotVersion', 'integer'],
+      ['checkpointVersion', 'integer'],
+      ['waitingRequestId', 'text'],
+      ['checkpointId', 'text'],
+      ['stepCount', 'integer NOT NULL DEFAULT 0'],
+      ['effectCount', 'integer NOT NULL DEFAULT 0'],
     ];
     for (const [name, definition] of additions) {
       if (!columns.has(name)) await this.dataSource.query(`ALTER TABLE "conversation_generation_run_entity" ADD COLUMN "${name}" ${definition}`);

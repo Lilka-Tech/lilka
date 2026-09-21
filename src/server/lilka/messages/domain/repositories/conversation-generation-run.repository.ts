@@ -1,6 +1,6 @@
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
-import type { ConversationGenerationStatus } from '../types/conversation-generation.types';
+import type { ConversationExecutorKind, ConversationGenerationStatus } from '../types/conversation-generation.types';
 
 export type ConversationGenerationRunUpsert = {
   id: UUID;
@@ -14,6 +14,15 @@ export type ConversationGenerationRunUpsert = {
   canResend?: boolean;
   interruptedBackend?: string | null;
   interruptionTimeoutMs?: number | null;
+  executorKind?: ConversationExecutorKind;
+  effectivePolicyHash?: string | null;
+  capabilitySetHash?: string | null;
+  policySnapshotVersion?: number | null;
+  checkpointVersion?: number | null;
+  waitingRequestId?: string | null;
+  checkpointId?: string | null;
+  stepCount?: number;
+  effectCount?: number;
 };
 
 export abstract class ConversationGenerationRunRepository {
@@ -28,7 +37,9 @@ export abstract class ConversationGenerationRunRepository {
     data: Partial<
       Pick<
         ConversationGenerationRunUpsert,
-        'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+        | 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+        | 'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion'
+        | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'
       >
     >,
   ): Promise<ConversationGenerationRunEntity | null>;

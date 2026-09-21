@@ -18,6 +18,7 @@ export type StartConversationGenerationInput = Parameters<GenerateConversationSt
 export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
 
 import type { ConversationGenerationStatus } from '../types/conversation-generation.types';
+import type { ConversationExecutorKind } from '../types/conversation-generation.types';
 export type ConversationGenerationRunSnapshot = {
   runId: UUID;
   conversationId: UUID;
@@ -30,6 +31,15 @@ export type ConversationGenerationRunSnapshot = {
   canResend?: boolean;
   interruptedBackend?: string;
   interruptionTimeoutMs?: number;
+  executorKind: ConversationExecutorKind;
+  effectivePolicyHash?: string;
+  capabilitySetHash?: string;
+  policySnapshotVersion?: number;
+  checkpointVersion?: number;
+  waitingRequestId?: string;
+  checkpointId?: string;
+  stepCount: number;
+  effectCount: number;
 };
 
 type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conversationId'> & {
@@ -135,6 +145,9 @@ export class ConversationGenerationRunService {
       ...(input.conversationId ? { conversationId: input.conversationId } : {}),
       agentId,
       status: 'pending',
+      executorKind: 'generative',
+      stepCount: 0,
+      effectCount: 0,
       startedAt,
       controller: new AbortController(),
       events: [],
@@ -151,6 +164,9 @@ export class ConversationGenerationRunService {
       agentId,
       status: 'pending',
       startedAt,
+      executorKind: 'generative',
+      stepCount: 0,
+      effectCount: 0,
     });
 
     this.execute(run, input);
@@ -242,6 +258,7 @@ export class ConversationGenerationRunService {
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
       interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
+      ...this.persistedClosedMetadata(persisted),
     };
   }
 
@@ -262,6 +279,7 @@ export class ConversationGenerationRunService {
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
       interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
+      ...this.persistedClosedMetadata(persisted),
     };
   }
 
@@ -302,6 +320,7 @@ export class ConversationGenerationRunService {
         canResend: run.canResend,
         interruptedBackend: run.interruptedBackend ?? undefined,
         interruptionTimeoutMs: run.interruptionTimeoutMs ?? undefined,
+        ...this.persistedClosedMetadata(run),
         conversationTitle: run.conversation?.title ?? null,
         projectId: run.conversation?.projectId ?? null,
       }));
@@ -507,6 +526,7 @@ export class ConversationGenerationRunService {
       canResend: persisted.canResend,
       interruptedBackend: persisted.interruptedBackend ?? undefined,
       interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
+      ...this.persistedClosedMetadata(persisted),
     };
   }
 
@@ -534,6 +554,30 @@ export class ConversationGenerationRunService {
       canResend: run.canResend,
       interruptedBackend: run.interruptedBackend,
       interruptionTimeoutMs: run.interruptionTimeoutMs,
+      executorKind: run.executorKind,
+      effectivePolicyHash: run.effectivePolicyHash,
+      capabilitySetHash: run.capabilitySetHash,
+      policySnapshotVersion: run.policySnapshotVersion,
+      checkpointVersion: run.checkpointVersion,
+      waitingRequestId: run.waitingRequestId,
+      checkpointId: run.checkpointId,
+      stepCount: run.stepCount,
+      effectCount: run.effectCount,
+    };
+  }
+
+  private persistedClosedMetadata(persisted: Partial<ConversationGenerationRunEntity>): Pick<ConversationGenerationRunSnapshot,
+    'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion' | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'> {
+    return {
+      executorKind: persisted.executorKind ?? 'generative',
+      effectivePolicyHash: persisted.effectivePolicyHash ?? undefined,
+      capabilitySetHash: persisted.capabilitySetHash ?? undefined,
+      policySnapshotVersion: persisted.policySnapshotVersion ?? undefined,
+      checkpointVersion: persisted.checkpointVersion ?? undefined,
+      waitingRequestId: persisted.waitingRequestId ?? undefined,
+      checkpointId: persisted.checkpointId ?? undefined,
+      stepCount: persisted.stepCount ?? 0,
+      effectCount: persisted.effectCount ?? 0,
     };
   }
 

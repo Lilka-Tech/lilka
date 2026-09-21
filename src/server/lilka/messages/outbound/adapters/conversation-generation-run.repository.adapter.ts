@@ -23,7 +23,7 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
 
   async findActiveByConversationId(conversationId: UUID): Promise<ConversationGenerationRunEntity | null> {
     return this.repository.findOne({
-      where: { conversationId, status: In(['pending', 'running'] satisfies ConversationGenerationStatus[]) },
+      where: { conversationId, status: In(['pending', 'running', 'waiting_input'] satisfies ConversationGenerationStatus[]) },
       order: { startedAt: 'DESC' },
     });
   }
@@ -68,7 +68,9 @@ export class ConversationGenerationRunRepositoryAdapter implements ConversationG
     data: Partial<
       Pick<
         ConversationGenerationRunUpsert,
-        'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+        | 'conversationId' | 'status' | 'completedAt' | 'error' | 'errorCode' | 'canResend' | 'interruptedBackend' | 'interruptionTimeoutMs'
+        | 'executorKind' | 'effectivePolicyHash' | 'capabilitySetHash' | 'policySnapshotVersion' | 'checkpointVersion'
+        | 'waitingRequestId' | 'checkpointId' | 'stepCount' | 'effectCount'
       >
     >,
   ): Promise<ConversationGenerationRunEntity | null> {

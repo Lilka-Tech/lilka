@@ -84,7 +84,7 @@ export const ConversationStreamInputSchema = z
     path: ['userPrompt'],
   });
 
-export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'completed', 'error', 'cancelled']);
+export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'waiting_input', 'completed', 'error', 'cancelled']);
 export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
 export const CancelConversationGenerationInputSchema = ConversationGenerationRunIdSchema.extend({
   conversationId: UuidSchema.optional(),
@@ -116,6 +116,15 @@ export const ConversationGenerationRunSchema = z.object({
   canResend: z.boolean().optional(),
   interruptedBackend: z.string().optional(),
   interruptionTimeoutMs: z.number().int().positive().optional(),
+  executorKind: z.enum(['closed', 'generative', 'external']).default('generative'),
+  effectivePolicyHash: z.string().optional(),
+  capabilitySetHash: z.string().optional(),
+  policySnapshotVersion: z.number().int().nonnegative().optional(),
+  checkpointVersion: z.number().int().nonnegative().optional(),
+  waitingRequestId: z.string().optional(),
+  checkpointId: z.string().optional(),
+  stepCount: z.number().int().nonnegative().default(0),
+  effectCount: z.number().int().nonnegative().default(0),
 });
 export const ConversationGenerationRunHistorySchema = ConversationGenerationRunSchema.extend({
   conversationTitle: z.string().nullable(),
