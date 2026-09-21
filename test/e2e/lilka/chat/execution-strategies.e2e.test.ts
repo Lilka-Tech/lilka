@@ -17,8 +17,9 @@ async function mutate<T>(name: string, input: unknown): Promise<T> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  expect(response.ok, await response.text()).toBe(true);
-  return ((await response.json()) as { result: { data: T } }).result.data;
+  const body = await response.text();
+  expect(response.ok, body).toBe(true);
+  return (JSON.parse(body) as { result: { data: T } }).result.data;
 }
 
 test.describe('Project runtime behaviors (v0)', () => {
@@ -47,7 +48,7 @@ test.describe('Project runtime behaviors (v0)', () => {
       prompts: { executorKind: 'model', modelId: generative.id },
     });
 
-    await page.goto(`/projects/${project.id}/harness/behaviors/agent-controller`);
+    await page.goto(`/projects/${project.id}/harness/settings/behaviors`);
     await expect(page.getByLabel('Decision engine', { exact: true })).toHaveValue(decision.id);
     await expect(page.getByLabel('Open-work escalation', { exact: true })).toHaveValue('generation');
 

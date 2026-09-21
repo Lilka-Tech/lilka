@@ -12,6 +12,8 @@ import { DataSource } from 'typeorm';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
+import { AgentSeed } from '@/server/lilka/agents/outbound/seed/agents.seed';
+import { DecisionModelsSeed } from '@/server/lilka/cognitive-runtime/outbound/seed/decision-models.seed';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
@@ -115,6 +117,12 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   });
 
   await app.init();
+  // Production invokes post-listen seeds through the bootstrap orchestrator.
+  // This isolated server bypasses that orchestrator, so seed only the catalog
+  // entries exercised by the browser contract before configuring the fixture.
+  await app.get(EnsureDefaultProjectUseCase).execute();
+  await app.get(DecisionModelsSeed).runPostListenBootstrap();
+  await app.get(AgentSeed).runPostListenBootstrap();
   await configureDefaultAgentModel(app);
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };

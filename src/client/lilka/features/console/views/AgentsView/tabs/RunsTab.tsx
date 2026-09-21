@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Card } from '@/client/lilka/components/molecules/Card';
@@ -19,12 +19,31 @@ export interface RunsTabProps {
 type ConversationRun = {
   runId: string;
   conversationId: string;
-  status: 'pending' | 'running' | 'completed' | 'error' | 'cancelled';
+  status: 'pending' | 'running' | 'waiting_input' | 'completed' | 'error' | 'cancelled';
   startedAt: string;
   completedAt?: string;
   error?: string;
   conversationTitle: string | null;
   projectId: string | null;
+  executorKind?: 'closed' | 'generative' | 'external';
+  effectivePolicyHash?: string;
+  capabilitySetHash?: string;
+  checkpointVersion?: number;
+  stepCount?: number;
+  effectCount?: number;
+  waitingInput?: { requestId: string; version: number; schema: Record<string, unknown>; fields: string[] };
+  activity?: Array<{ kind: 'observation' | 'effect'; ref: string }>;
+  closedTrace?: Array<{
+    sequence: number;
+    kind: 'decision' | 'effect' | 'stop';
+    questionKind?: 'choice' | 'score' | 'noul';
+    confidence?: number;
+    probability?: number;
+    argumentProvenance?: Record<string, string>;
+    fallback?: string;
+    durationMs: number;
+    outcome: string;
+  }>;
 };
 
 type RunRow =
@@ -48,6 +67,7 @@ type RunRow =
       title: string | null;
       durationMs: number | null;
       error?: string;
+      run: ConversationRun;
     };
 
 const rootStyle: CSSProperties = {
@@ -121,6 +141,7 @@ const runTableResponsiveCss = `
 function mapRunStatus(s: TaskResponse['status'] | ConversationRun['status']): StatusKind {
   if (s === 'pending') return 'queued';
   if (s === 'running') return 'running';
+  if (s === 'waiting_input') return 'queued';
   if (s === 'completed') return 'done';
   return 'error';
 }
@@ -200,6 +221,7 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
       title: run.conversationTitle,
       durationMs: durationBetween(run.startedAt, run.completedAt),
       error: run.error,
+      run,
     }));
     const tasks = taskRuns.map((task) => ({
       source: 'task' as const,
@@ -314,13 +336,12 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                         </td>
                         <td data-label={uiText('common.details')} style={{ ...cellStyle, color: 'var(--lk-fg-2)' }}>
                           {r.source === 'conversation' ? (
-                            (projectId ?? r.projectId) ? (
-                              <Link to={`/projects/${projectId ?? r.projectId}/work?conversation=${r.conversationId}`}>
-                                {r.title ?? r.error ?? uiText('components.untitled.conversation.2c1f01')}
-                              </Link>
-                            ) : (
-                              (r.title ?? r.error ?? uiText('components.untitled.conversation.2c1f01'))
-                            )
+                            <ConversationRunDetails
+                              run={r.run}
+                              title={r.title ?? r.error ?? uiText('components.untitled.conversation.2c1f01')}
+                              href={(projectId ?? r.projectId) ? `/projects/${projectId ?? r.projectId}/work?conversation=${r.conversationId}` : null}
+                              onChanged={() => conversationRunsQuery.refetch()}
+                            />
                           ) : (
                             formatTokens(tokensTotal > 0 ? tokensTotal : null)
                           )}
@@ -337,6 +358,156 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
           </div>
         )}
       </Card>
+    </div>
+  );
+}
+
+export function ConversationRunDetails({
+  run,
+  title,
+  href,
+  onChanged,
+}: {
+  run: ConversationRun;
+  title: string;
+  href: string | null;
+  onChanged: () => unknown;
+}) {
+  const resume = trpc.messageRouter.resumeClosedExecution.useMutation({ onSuccess: () => void onChanged() });
+  const cancel = trpc.messageRouter.cancelConversationGeneration.useMutation({ onSuccess: () => void onChanged() });
+  const [values, setValues] = useState<Record<string, unknown>>({});
+  const waitingInput = run.waitingInput;
+  const properties = (waitingInput?.schema.properties ?? {}) as Record<string, { type?: string; title?: string; enum?: unknown[] }>;
+  const closedTrace = [...(run.closedTrace ?? [])].sort((left, right) => left.sequence - right.sequence);
+  return (
+    <div style={{ minWidth: 0, display: 'grid', gap: 6 }}>
+      {href ? <Link to={href}>{title}</Link> : <span>{title}</span>}
+      {run.executorKind === 'closed' ? (
+        <details>
+          <summary>Closed runtime activity</summary>
+          <dl style={{ margin: '6px 0', overflowWrap: 'anywhere' }}>
+            <dt>Effective policy hash</dt>
+            <dd>{run.effectivePolicyHash ?? '—'}</dd>
+            <dt>Capability set hash</dt>
+            <dd>{run.capabilitySetHash ?? '—'}</dd>
+            <dt>Progress</dt>
+            <dd>
+              {run.stepCount ?? 0} decisions/steps · {run.effectCount ?? 0} effects
+            </dd>
+          </dl>
+          {closedTrace.length ? (
+            <ol aria-label="Ordered closed runtime trace">
+              {closedTrace.map((event) => (
+                <li key={event.sequence}>
+                  <strong>
+                    {event.sequence}. {event.kind}
+                  </strong>
+                  {event.questionKind ? ` · ${event.questionKind}` : ''}
+                  {event.confidence != null ? ` · confidence ${event.confidence}` : ''}
+                  {event.probability != null ? ` · probability ${event.probability}` : ''}
+                  {event.argumentProvenance
+                    ? ` · provenance ${Object.entries(event.argumentProvenance)
+                        .map(([argument, provenance]) => `${argument}=${provenance}`)
+                        .join(', ')}`
+                    : ''}
+                  {event.fallback ? ` · fallback ${event.fallback}` : ''}
+                  {` · ${event.outcome} · ${formatDuration(event.durationMs)}`}
+                </li>
+              ))}
+            </ol>
+          ) : run.activity?.length ? (
+            <ol aria-label="Ordered runtime activity">
+              {run.activity.map((event) => (
+                <li key={`${event.kind}:${event.ref}`}>
+                  <strong>{event.kind}</strong>: {event.ref}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>No persisted detailed activity for this run.</p>
+          )}
+        </details>
+      ) : null}
+      {run.status === 'waiting_input' && waitingInput ? (
+        <form
+          aria-label={`Resume run ${run.runId}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            resume.mutate({ runId: run.runId, expectedVersion: waitingInput.version, values });
+          }}
+          style={{ minWidth: 0, display: 'grid', gap: 6 }}
+        >
+          {waitingInput.fields.map((field) => {
+            const definition = properties[field] ?? {};
+            const id = `${run.runId}-${field}`;
+            if (definition.enum?.length)
+              return (
+                <label key={field} htmlFor={id}>
+                  {definition.title ?? field}
+                  <select
+                    id={id}
+                    value={String(values[field] ?? '')}
+                    onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.value }))}
+                  >
+                    <option value="" />
+                    {definition.enum.map((option) => (
+                      <option key={String(option)} value={String(option)}>
+                        {String(option)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            if (definition.type === 'boolean')
+              return (
+                <label key={field} htmlFor={id}>
+                  <input
+                    id={id}
+                    type="checkbox"
+                    checked={values[field] === true}
+                    onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.checked }))}
+                  />
+                  {definition.title ?? field}
+                </label>
+              );
+            return (
+              <label key={field} htmlFor={id}>
+                {definition.title ?? field}
+                <input
+                  id={id}
+                  type={definition.type === 'number' || definition.type === 'integer' ? 'number' : 'text'}
+                  value={String(values[field] ?? '')}
+                  onInput={(event) =>
+                    setValues((current) => ({
+                      ...current,
+                      [field]: definition.type === 'number' || definition.type === 'integer' ? event.currentTarget.valueAsNumber : event.currentTarget.value,
+                    }))
+                  }
+                />
+              </label>
+            );
+          })}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            <Button type="submit" size="sm" disabled={resume.isPending}>
+              {resume.isPending ? 'Resuming…' : 'Resume run'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={cancel.isPending}
+              onClick={() => cancel.mutate({ runId: run.runId, conversationId: run.conversationId })}
+            >
+              Cancel run
+            </Button>
+          </div>
+          {resume.error ? (
+            <InlineStatus tone="error" compact>
+              {resume.error.message.includes('stale') ? 'This form is stale. Reload the run and try again.' : resume.error.message}
+            </InlineStatus>
+          ) : null}
+        </form>
+      ) : null}
     </div>
   );
 }

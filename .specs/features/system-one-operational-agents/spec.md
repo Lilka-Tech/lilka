@@ -166,7 +166,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-07 | P1: dynamic closed execution | Execute | Complete (T6/T13-T15 dynamic proposal loop and shared state) |
 | S1OA-08 | P1: dynamic closed execution | Execute | In Progress (T7/T11/T14/T15 resolver, lifecycle and observation projection; T16 bindings pending) |
 | S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
-| S1OA-10 | P1: dynamic closed execution | Execute | In Progress (T7/T11/T12 persistence and typed resume; T24 trace pending) |
+| S1OA-10 | P1: dynamic closed execution | Execute | Complete (T7/T11/T12 persisted typed resume and T20 schema-derived form) |
 | S1OA-11 | P1: dynamic closed execution | Execute | Complete (T7/T13/T14 closed boundary and shared dispatch) |
 | S1OA-12 | P1: dynamic closed execution | Execute | Complete (T9) |
 | S1OA-13 | P1: dynamic closed execution | Execute | Complete (T10/T13-T15 structured outcome loop and observation projection) |
@@ -180,8 +180,8 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-21 | P1: composition and inspection | Execute | Complete (T6/T16 dynamic catalog surfaced by T17/T18) |
 | S1OA-22 | P1: native chat outcomes | Execute | Complete (T10 schema and T19 native renderer) |
 | S1OA-23 | P1: native chat outcomes | Execute | Complete (T10 bounded collections and T19 declared-field/raw renderers) |
-| S1OA-24 | P1: native chat outcomes | Execute | In Progress (T10/T13/T19 structured recovery; T20 run activity pending) |
-| S1OA-25 | P1: native chat outcomes | Execute | In Progress (T10/T11 trace contract and run metadata; T20 pending) |
+| S1OA-24 | P1: native chat outcomes | Execute | Complete (T10/T13/T19 structured recovery and T20 resumable run UI) |
+| S1OA-25 | P1: native chat outcomes | Execute | Complete (T10/T11 persisted trace contract and T20 ordered semantic inspection) |
 | S1OA-26 | P1: transport-neutral real gate | Tasks | Pending |
 | S1OA-27 | P1: transport-neutral real gate | Tasks | Pending |
 | S1OA-28 | P1: transport-neutral real gate | Tasks | Pending |

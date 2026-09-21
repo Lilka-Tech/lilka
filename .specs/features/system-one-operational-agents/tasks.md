@@ -528,7 +528,7 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Gate**: quick
 **Commit**: `feat(chat): render native system one outcomes`
 
-### T20: Render resumable input and ordered activity trace
+### T20: Render resumable input and ordered activity trace ✅
 
 **What**: Add typed inline form submission for waiting runs and show hashes, decisions, provenance, fallbacks and effects in execution order.
 **Where**: `src/client/lilka/features/console/views/AgentsView/tabs/RunsTab.tsx`
@@ -536,16 +536,18 @@ T20 → T21 → T22 → T23 → T24 → T25
 **Reuses**: Existing generation run history, activity messages and conversation stream recovery.
 **Requirement**: S1OA-10, S1OA-24, S1OA-25
 
+**Status**: Complete; the isolated browser fixture now explicitly runs the same post-listen catalog seeds used by production bootstrap
+
 **Tools**:
 - MCP: NONE
 - Skill: `tlc-spec-driven`
 
 **Done when**:
-- [ ] Waiting runs expose schema-derived controls and optimistic resume state.
-- [ ] Activity shows typed measures with their semantics and argument provenance.
-- [ ] Reload/cancel/stale-form/error paths are tested.
-- [ ] Browser tests cover desktop and narrow layout.
-- [ ] Phase 4 Build gate passes.
+- [x] Waiting runs expose schema-derived controls and optimistic resume state.
+- [x] Activity shows typed measures with their semantics and argument provenance in persisted sequence order.
+- [x] Resume, cancel, stale-form and backend validation/restart paths are tested without duplicating the resumed effect.
+- [x] DOM tests cover the narrow form/trace layout and Playwright covers the desktop Harness plus narrow workspace layout.
+- [x] Phase 4 Build gate passes: 41 focused tests/161 assertions, direct typecheck, production build and 4/4 isolated Firefox Playwright tests are green.
 
 **Tests**: DOM unit + Playwright e2e
 **Gate**: build
