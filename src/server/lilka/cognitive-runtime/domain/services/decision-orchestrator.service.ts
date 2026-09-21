@@ -178,14 +178,15 @@ export class DecisionOrchestratorService {
     const threshold =
       this.resolveBackendThreshold(resolved.entity.config, input.domain, this.resolveThreshold(input.agent, input.domain)) ?? this.defaultThreshold;
 
-    if (!shadowOnly && !this.isAuthorityQualified(resolved.entity.config, input.domain)) {
+    const authorityRestriction = shadowOnly ? undefined : this.authorityRestriction(resolved.entity.config, input.domain, state, space);
+    if (authorityRestriction) {
       await this.telemetry.recordError({
         traceId: input.traceId,
         modelCallId: input.modelCallId,
         code: 'decision_domain_unqualified',
-        message: `${input.domain} is not qualified for authority on ${resolved.entity.name}`,
+        message: `${input.domain} is not qualified for authority on ${resolved.entity.name}: ${authorityRestriction}`,
       });
-      return this.failedOutcome(input, state, 'decision_domain_unqualified');
+      return this.failedOutcome(input, state, authorityRestriction);
     }
 
     await this.telemetry.recordRequested({
@@ -474,8 +475,8 @@ export class DecisionOrchestratorService {
               if (!resolved) throw new CognitiveOperationUnsupportedError(operation, 'engine_unavailable', ref);
               engineName = resolved.name;
               if (!resolved.capabilities.includes('selection')) throw new CognitiveOperationUnsupportedError(operation, 'capability_unsupported', ref);
-              if (!this.isAuthorityQualified(resolved.backendConfig, input.domain) && decisionHasAuthority(input.agent))
-                throw new CognitiveOperationUnsupportedError(operation, 'domain_unqualified', ref);
+              const restriction = decisionHasAuthority(input.agent) ? this.authorityRestriction(resolved.backendConfig, input.domain, state, space) : undefined;
+              if (restriction) throw new CognitiveOperationUnsupportedError(operation, restriction, ref);
               const minConfidence = this.resolveBackendThreshold(resolved.backendConfig, input.domain, route.minConfidence);
               if (minConfidence !== undefined && !resolved.capabilities.includes('confidence'))
                 throw new CognitiveOperationUnsupportedError(operation, 'confidence_unsupported', ref);
@@ -593,9 +594,31 @@ export class DecisionOrchestratorService {
     return this.finishPolicyFailure(input, operation, route, state, route.engines.at(-1), detailedReason, true, mandatory);
   }
 
-  private isAuthorityQualified(config: Record<string, unknown> | null | undefined, domain: DecisionDomain): boolean {
+  private authorityRestriction(
+    config: Record<string, unknown> | null | undefined,
+    domain: DecisionDomain,
+    state: RuntimeStateSnapshot,
+    space: DecisionSpace,
+  ): string | undefined {
     const domains = config?.authorityQualifiedDomains;
-    return !Array.isArray(domains) || domains.includes(domain);
+    if (Array.isArray(domains) && !domains.includes(domain)) return 'domain_unqualified';
+    const maxCandidates = config?.maxCandidatesPerQuestion;
+    if (
+      typeof maxCandidates === 'number' &&
+      Number.isInteger(maxCandidates) &&
+      maxCandidates > 0 &&
+      space.questions.some((question) => question.options.length > maxCandidates)
+    )
+      return 'candidate_head_budget_exceeded';
+    if (config?.authorityQualificationLanguage === 'en' && this.isLikelyNonEnglish(state.goal)) return 'language_unqualified';
+    return undefined;
+  }
+
+  private isLikelyNonEnglish(goal: string | undefined): boolean {
+    if (!goal?.trim()) return false;
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: detect non-ASCII goals for English-only authority qualification
+    if (/[^\x00-\x7F]/u.test(goal)) return true;
+    return /\b(?:tarefa|agora|arquivo|finalize|concluida|concluido|faca|tarea|ahora|archivo|termine|bonjour|fichier)\b/iu.test(goal);
   }
 
   private resolveBackendThreshold(

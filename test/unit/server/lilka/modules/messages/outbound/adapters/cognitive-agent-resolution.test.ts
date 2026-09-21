@@ -21,3 +21,34 @@ test('CRU-01 legacy Agent still requires its configured model', async () => {
   );
   await expect(adapter.queryAgentById('legacy')).rejects.toThrow('no model configured');
 });
+
+test('project Harness policy replaces an explicit legacy agent policy', async () => {
+  const legacyPolicy = CognitivePolicySchema.parse({ version: 1, controller: 'closed', routes: {} });
+  const projectPolicy = CognitivePolicySchema.parse({
+    version: 1,
+    controller: 'closed',
+    routes: {
+      loop: {
+        engines: [{ kind: 'decision', id: '11111111-1111-4111-8111-111111111111' }],
+        fallbackOn: ['low_confidence'],
+        onUnsupported: 'error',
+        escalateTo: 'generation',
+      },
+      generation: {
+        engines: [{ kind: 'model', id: '22222222-2222-4222-8222-222222222222' }],
+        fallbackOn: ['error'],
+        onUnsupported: 'error',
+      },
+    },
+  });
+  const agent = { id: 'agent', scopeProjectId: 'project', model: null, cognitivePolicy: legacyPolicy, resolvedCognitiveEngines: [] };
+  const adapter = new AgentAdapter(
+    { info() {}, debug() {}, error() {} } as never,
+    { execute: async () => agent } as never,
+    { resolveAgent: async () => agent } as never,
+    { resolveEffectivePolicy: async () => projectPolicy } as never,
+    { execute: async () => [] } as never,
+  );
+
+  expect((await adapter.queryAgentById('agent')).cognitivePolicy).toEqual(projectPolicy);
+});

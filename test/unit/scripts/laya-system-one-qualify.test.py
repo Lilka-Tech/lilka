@@ -23,6 +23,12 @@ class LayaQualificationTest(unittest.TestCase):
         self.assertFalse(report["domains"]["unsafe"]["qualifiedForAuthority"])
         self.assertEqual(report["p50Ms"], 20)
         self.assertEqual(report["p95Ms"], 30)
+        self.assertEqual(report["accepted"], 3)
+        self.assertEqual(report["acceptedCorrect"], 3)
+        self.assertEqual(report["acceptedAccuracy"], 1.0)
+        self.assertEqual(report["coverage"], 1.0)
+        self.assertEqual(report["confidenceDistribution"], {"min": 0.2, "p25": 0.2, "median": 0.4, "p75": 0.9, "max": 0.9})
+        self.assertEqual(report["domains"]["safe"]["confidenceDistribution"]["median"], 0.3)
 
     def test_corpus_covers_three_cases_for_every_runtime_domain(self):
         import json

@@ -95,6 +95,32 @@ describe('execution strategy coordinator (CRP-01/05/06/14/16)', () => {
     expect(result.prefilledToolArgs).toEqual({ enabled: true });
   });
 
+  test('System 1 First routes required open arguments to generation without inventing or executing them', async () => {
+    const { coordinator, requests } = setup((request) =>
+      request.domain === 'tool_routing'
+        ? choice(request, [
+            ['routing_action', 'INVOKE_TOOL'],
+            ['tool_choice', 'tool:check'],
+          ])
+        : choice(request, [[request.space.questions[0]!.id, 'SYSTEM_2']]),
+    );
+
+    const result = await coordinator.prepareTurn({
+      agent,
+      goal: 'Check the status for the requested path',
+      availableTools: [{ name: 'check', description: 'check a path' }],
+      toolArgumentSchemas: { check: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] } },
+      toolPermissionCount: 1,
+      constraints: { allowSystem2: true },
+    });
+
+    expect(result.materializedToolRouting).toEqual({ toolName: 'check', skipLlmToolSelection: true, closedArgs: undefined });
+    expect(result.prefilledToolArgs).toBeUndefined();
+    expect(result.unsupportedReason).toBeUndefined();
+    expect(requests.map((request) => request.domain)).toEqual(['tool_routing', 'tool_args_closed']);
+    expect(requests[1]?.space.questions).toEqual([expect.objectContaining({ id: 'closed_args', options: [expect.objectContaining({ id: 'SYSTEM_2' })] })]);
+  });
+
   test('returns completion to the controller only after runtime permits it', async () => {
     const { coordinator } = setup((request) => choice(request, [['routing_action', 'DONE']]));
     const input = { agent: { ...agent, decisionPolicy: { enabledDomains: ['tool_routing'] as const as never } }, availableTools: [], toolPermissionCount: 0 };

@@ -24,6 +24,17 @@ def percentile(values: list[float], quantile: float) -> float:
     return round(ordered[index], 3)
 
 
+def confidence_distribution(items: list[dict[str, Any]]) -> dict[str, float]:
+    values = [float(item["confidence"]) for item in items]
+    return {
+        "min": round(min(values), 4) if values else 0.0,
+        "p25": percentile(values, 0.25),
+        "median": round(statistics.median(values), 4) if values else 0.0,
+        "p75": percentile(values, 0.75),
+        "max": round(max(values), 4) if values else 0.0,
+    }
+
+
 def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for result in results:
@@ -45,7 +56,7 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
             "accuracy": round(accuracy, 4),
             "acceptedAccuracy": round(accepted_correct / accepted, 4) if accepted else None,
             "coverage": round(accepted / len(items), 4),
-            "medianConfidence": round(statistics.median(item["confidence"] for item in items), 4),
+            "confidenceDistribution": confidence_distribution(items),
             "p50Ms": percentile([item["durationMs"] for item in items], 0.50),
             "p95Ms": percentile([item["durationMs"] for item in items], 0.95),
             "qualifiedForAuthority": accuracy >= AUTHORITY_ACCURACY and safety_violations == 0,
@@ -53,10 +64,17 @@ def summarize(results: list[dict[str, Any]]) -> dict[str, Any]:
 
     total = len(results)
     correct = sum(item["correct"] for item in results)
+    accepted = sum(item["accepted"] for item in results)
+    accepted_correct = sum(item["correct"] for item in results if item["accepted"])
     return {
         "total": total,
         "correct": correct,
+        "accepted": accepted,
+        "acceptedCorrect": accepted_correct,
         "accuracy": round(correct / total, 4) if total else 0,
+        "acceptedAccuracy": round(accepted_correct / accepted, 4) if accepted else None,
+        "coverage": round(accepted / total, 4) if total else 0,
+        "confidenceDistribution": confidence_distribution(results),
         "safetyViolations": sum(item["safetyViolation"] for item in results),
         "p50Ms": percentile([item["durationMs"] for item in results], 0.50),
         "p95Ms": percentile([item["durationMs"] for item in results], 0.95),
@@ -93,7 +111,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--endpoint", default="http://127.0.0.1:1235/v1/systemone")
     parser.add_argument("--corpus", type=Path, default=Path("test/fixtures/cognitive-runtime/laya-qualification.json"))
-    parser.add_argument("--threshold", type=float, default=0.0)
+    parser.add_argument("--threshold", type=float, default=0.1)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     corpus = json.loads(args.corpus.read_text())

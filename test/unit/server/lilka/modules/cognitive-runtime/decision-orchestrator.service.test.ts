@@ -307,9 +307,82 @@ describe('DecisionOrchestratorService', () => {
     const observed = await orchestrator.runDomainCycle({ agent: shadow, domain: 'memory_routing', state: shadowState });
 
     expect(rejected?.fallbackSystem2).toBe(false);
-    expect(rejected?.unsupportedReason).toBe('decision_domain_unqualified');
+    expect(rejected?.unsupportedReason).toBe('domain_unqualified');
     expect(observed?.shadowOnly).toBe(true);
     expect(adapter.callCount).toBeGreaterThan(0);
+  });
+
+  test('qualified authority fails closed above the configured candidate head budget', async () => {
+    const adapter = new CountingDecisionModelAdapter(new FakeDecisionModelAdapter());
+    const registry = {
+      resolve: async () => ({
+        entity: {
+          id: 'dm-1',
+          name: 'qualified Laya',
+          backendKind: DecisionBackendKind.LAYA,
+          externalModelId: 'laya-typed-decisions',
+          supportsSpeculativeFanOut: true,
+          config: { authorityQualifiedDomains: ['tool_routing'], maxCandidatesPerQuestion: 20 },
+        },
+        adapter,
+      }),
+    } as unknown as DecisionModelRegistryService;
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      new DecisionTelemetryService(),
+      silentLogger,
+    );
+    const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
+    const state = new RuntimeStateBuilderService().build({
+      agent,
+      availableTools: Array.from({ length: 21 }, (_, index) => ({ name: `tool_${index}`, description: `Tool ${index}` })),
+      toolPermissionCount: 21,
+      constraints: { allowSystem2: false },
+    });
+
+    const outcome = await orchestrator.runDomainCycle({ agent, domain: 'tool_routing', state });
+
+    expect(outcome?.unsupportedReason).toBe('candidate_head_budget_exceeded');
+    expect(adapter.callCount).toBe(0);
+  });
+
+  test('English-only qualification rejects a non-English authority goal before inference', async () => {
+    const adapter = new CountingDecisionModelAdapter(new FakeDecisionModelAdapter());
+    const registry = {
+      resolve: async () => ({
+        entity: {
+          id: 'dm-1',
+          name: 'qualified Laya',
+          backendKind: DecisionBackendKind.LAYA,
+          externalModelId: 'laya-typed-decisions',
+          supportsSpeculativeFanOut: true,
+          config: { authorityQualifiedDomains: ['tool_routing'], authorityQualificationLanguage: 'en' },
+        },
+        adapter,
+      }),
+    } as unknown as DecisionModelRegistryService;
+    const orchestrator = new DecisionOrchestratorService(
+      new RuntimeStateBuilderService(),
+      new DecisionCandidateBuilderService(),
+      registry,
+      new DecisionTelemetryService(),
+      silentLogger,
+    );
+    const agent = baseAgent({ decisionMode: DecisionMode.AUTHORITY, decisionModelId: 'dm-1' as never });
+    const state = new RuntimeStateBuilderService().build({
+      agent,
+      goal: 'A tarefa está concluída. Finalize agora.',
+      availableTools: [],
+      toolPermissionCount: 0,
+      constraints: { allowSystem2: false, allowCompletion: true },
+    });
+
+    const outcome = await orchestrator.runDomainCycle({ agent, domain: 'tool_routing', state });
+
+    expect(outcome?.unsupportedReason).toBe('language_unqualified');
+    expect(adapter.callCount).toBe(0);
   });
 
   test('runDomainCycle makes zero calls when decisionMode is none', async () => {

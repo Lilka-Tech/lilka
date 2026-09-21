@@ -74,8 +74,11 @@ typed-decisions checkpoint for `tool_routing`, `tool_args_closed`, and
 `subagent_routing`; memory, knowledge, and workflow decisions stay in
 fallback/shadow because the current corpus found unsafe choices in those domains.
 Laya confidence is normalized entropy rather than calibrated correctness
-probability, so the runtime uses the measured domain allowlist plus candidate
-revalidation instead of the generic `0.7` confidence threshold.
+probability, so the runtime uses the measured domain allowlist, a Laya-specific
+`0.1` confidence floor, and candidate revalidation instead of the generic `0.7`
+confidence threshold. Qualification currently covers English and at most `20`
+candidates per question; other languages or wider candidate sets fail closed to
+the configured fallback.
 
 ## Validation boundaries
 
