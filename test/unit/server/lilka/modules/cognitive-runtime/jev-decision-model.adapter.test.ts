@@ -90,7 +90,7 @@ describe('JevDecisionModelAdapter', () => {
     expect((body?.questions as Record<string, { type: string }>).noul.type).toBe('noul');
     expect(result.answers).toEqual([
       { questionId: 'choice', kind: 'choice', selectedId: 'a', probabilities: { a: 0.8, b: 0.2 }, confidence: 0.7 },
-      { questionId: 'score', kind: 'score', expected: 1.6, legend: [{ id: 'low', label: 'Low', value: 1 }, { id: 'medium', label: 'Medium', value: 2 }, { id: 'high', label: 'High', value: 3 }], probabilities: { '0': 0.1, '1': 0.2, '2': 0.7 }, confidence: 0.6 },
+      { questionId: 'score', kind: 'score', expected: 0.1 * 1 + 0.2 * 2 + 0.7 * 3, legend: [{ id: 'low', label: 'Low', value: 1 }, { id: 'medium', label: 'Medium', value: 2 }, { id: 'high', label: 'High', value: 3 }], probabilities: { low: 0.1, medium: 0.2, high: 0.7 }, confidence: 0.6 },
       { questionId: 'noul', kind: 'noul', probabilityTrue: 0.75, confidence: 0.75 },
     ]);
   });
@@ -103,6 +103,7 @@ describe('JevDecisionModelAdapter', () => {
       { type: 'score', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.8, '1': 0.8 } },
       { type: 'score', score: 0.5, legend: { '0': 'Wrong', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
       { type: 'score', score: 4, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.5, '1': 0.5 } },
+      { type: 'score', score: 0.5, legend: { '0': 'Low', '1': 'High' }, probabilities: { '0': 0.1, '1': 0.9 } },
     ];
     for (const invalid of invalidAnswers) {
       globalThis.fetch = mock(async () => Response.json({ answers: { score: invalid } })) as typeof fetch;

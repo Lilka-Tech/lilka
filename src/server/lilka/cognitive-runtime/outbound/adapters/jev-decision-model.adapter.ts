@@ -245,14 +245,16 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
         validateDistribution(answer.probabilities, keys);
         if (typeof answer.score !== 'number' || !Number.isFinite(answer.score) || answer.score < 0 || answer.score > question.levels.length - 1)
           throw new Error(`decision_score_out_of_bounds:${question.id}`);
+        const expectedIndex = question.levels.reduce((sum, _level, index) => sum + index * answer.probabilities![String(index)]!, 0);
+        if (Math.abs(expectedIndex - answer.score) > 0.02) throw new Error(`decision_score_distribution_mismatch:${question.id}`);
         const expectedLegend = Object.fromEntries(question.levels.map((level, index) => [String(index), level.label]));
         if (JSON.stringify(answer.legend) !== JSON.stringify(expectedLegend)) throw new Error(`decision_score_legend_mismatch:${question.id}`);
         answers.push({
           questionId: question.id,
           kind: 'score',
-          expected: answer.score,
+          expected: question.levels.reduce((sum, level, index) => sum + level.value * answer.probabilities![String(index)]!, 0),
           legend: question.levels,
-          probabilities: answer.probabilities,
+          probabilities: Object.fromEntries(question.levels.map((level, index) => [level.id, answer.probabilities![String(index)]!])),
           ...(answer.confidence !== undefined ? { confidence: answer.confidence } : {}),
         });
         if (answer.confidence !== undefined) confidence = Math.min(confidence ?? 1, answer.confidence);

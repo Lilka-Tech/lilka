@@ -159,7 +159,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | --- | --- | --- | --- |
 | S1OA-01 | P1: typed provider contract | Execute | Complete (T2, T3) |
 | S1OA-02 | P1: typed provider contract | Execute | Complete (T1, T8) |
-| S1OA-03 | P1: typed provider contract | Execute | Complete (T1, T8) |
+| S1OA-03 | P1: typed provider contract | Execute | Implemented (T1, T8, T28 composed score codec); independent re-verification pending |
 | S1OA-04 | P1: typed provider contract | Execute | Complete (T1, T8) |
 | S1OA-05 | P1: typed provider contract | Execute | Complete (T2, T8) |
 | S1OA-06 | P1: typed provider contract | Execute | Complete (T3, T8) |

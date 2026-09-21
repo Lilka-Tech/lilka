@@ -717,16 +717,18 @@ T25 → T26 → T27 → T28 → T29
 **Gate**: full
 **Commit**: `fix(cognitive-runtime): preserve deny all tool restrictions`
 
-### T28: Normalize Laya scores onto the declared domain scale
+### T28: Normalize Laya scores onto the declared domain scale ✅
 
 **What**: Translate wire score probability indexes and expectation onto configured level identities and numeric values.
 **Where**: `src/server/lilka/cognitive-runtime/outbound/adapters/jev-decision-model.adapter.ts` and adapter-to-normalizer contract tests.
 **Depends on**: T27
 **Requirement**: S1OA-03, S1OA-06
 **Done when**:
-- [ ] Domain distributions use declared level IDs and expectation uses declared numeric values.
-- [ ] Adapter output passes the real normalizer for nonidentity/nonuniform scales.
-- [ ] Malformed distributions and scale mismatches are rejected before effects.
+- [x] Domain distributions use declared level IDs and expectation uses declared numeric values.
+- [x] Adapter output passes the real normalizer for nonidentity/nonuniform scales.
+- [x] Malformed distributions and scale mismatches are rejected before effects.
+
+**T28 evidence**: 26/26 tests, 65 assertions; direct typecheck passes. The new adapter-to-normalizer test initially failed with `decision_distribution_candidates_mismatch:relevance`; it now preserves the named nonuniform scale and expected value 71. Corrected the pre-existing codec expectation identified by the verifier: numeric wire indexes are not domain level identities.
 **Tests**: unit contract
 **Gate**: quick
 **Commit**: `fix(cognitive-runtime): compose laya score normalization`

@@ -27,3 +27,12 @@ Tests-first: disjoint intersection produced `{allowed:[],denied:[]}` and failed 
 | Production catalog and live effect deny-all | `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:237` zero effects; :239 exact `abstained`/`capability_missing` | S1OA-12/16 | Yes |
 
 Reverse mapping: all seven policy assertions map to S1OA-16 and three public assertions map to S1OA-12/16; no extras. Existing Bun conventions retained. Adequacy PASS; independent feature verdict remains FAIL.
+
+## T28
+
+| Acceptance outcome | Assertion evidence | Spec outcome | Covered |
+| --- | --- | --- | --- |
+| Adapter/domain composition preserves nonuniform scale | `test/unit/server/lilka/modules/cognitive-runtime/laya-score-composition.test.ts:13` `expect(normalized).toEqual(...)` includes expected 71, legend IDs/values, `{low:0.1,mid:0.2,high:0.7}`, confidence 0.8 and qualified disposition | S1OA-03 | Yes |
+| Malformed scale/distribution cannot normalize | `test/unit/server/lilka/modules/cognitive-runtime/jev-decision-model.adapter.test.ts:110` `await expect(adapter.decide(...)).rejects.toThrow(/decision_/)` for five distinct malformed payloads | S1OA-06 | Yes |
+
+Tests-first composed codec threw `decision_distribution_candidates_mismatch:relevance`. Domain expectation now uses weighted configured values, not raw index expectation. Reverse mapping: one new exact payload assertion maps to S1OA-03; one added invalid payload maps to S1OA-06. The existing wrong wire-index expectation was corrected under the explicit verifier repair task, preserving all kinds/confidence assertions. Adequacy PASS; 26 tests/65 assertions and typecheck pass.
