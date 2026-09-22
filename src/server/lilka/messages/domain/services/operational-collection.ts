@@ -27,29 +27,48 @@ export function projectOperationalCollection(
   const record = value && typeof value === 'object' ? (value as Record<string, unknown>) : undefined;
   const metadata = record?._meta as Record<string, unknown> | undefined;
   const parsed = Declaration.safeParse(declaration ?? metadata?.['lilka/presentation']);
-  if (parsed.success) {
-    let rows: unknown = value;
-    for (const key of parsed.data.path.split('.').filter(Boolean))
-      rows = rows && typeof rows === 'object' && Object.hasOwn(rows, key) ? (rows as Record<string, unknown>)[key] : undefined;
-    if (Array.isArray(rows) && rows.every((row) => row && typeof row === 'object' && !Array.isArray(row))) {
-      const presentation = parsed.data.presentation;
-      const fields = [...new Set(presentation.kind === 'table' ? presentation.columns.map(({ key }) => key) : presentation.fields)];
-      return {
-        kind: 'collection',
-        id: `collection:${observationId}`,
-        sourceObservationId: observationId,
-        presentation,
-        rows: rows.slice(0, 200).map((row) => Object.fromEntries(fields.filter((key) => Object.hasOwn(row, key)).map((key) => [key, row[key]]))),
-      };
-    }
+  const declared = parsed.success ? declaredCollection(observationId, value, parsed.data) : null;
+  return declared ?? rawCollection(observationId, value, record);
+}
+
+function declaredCollection(
+  observationId: string,
+  value: unknown,
+  declaration: z.infer<typeof Declaration>,
+): Extract<OperationalOutcomeV2, { kind: 'collection' }> | null {
+  const rows = readPath(value, declaration.path);
+  if (!isRecordArray(rows)) return null;
+  const presentation = declaration.presentation;
+  const fields = [...new Set(presentation.kind === 'table' ? presentation.columns.map(({ key }) => key) : presentation.fields)];
+  return {
+    kind: 'collection',
+    id: `collection:${observationId}`,
+    sourceObservationId: observationId,
+    presentation,
+    rows: rows.slice(0, 200).map((row) => Object.fromEntries(fields.filter((key) => Object.hasOwn(row, key)).map((key) => [key, row[key]]))),
+  };
+}
+
+function readPath(value: unknown, path: string): unknown {
+  let current = value;
+  for (const key of path.split('.').filter(Boolean)) {
+    if (!current || typeof current !== 'object' || !Object.hasOwn(current, key)) return undefined;
+    current = (current as Record<string, unknown>)[key];
   }
-  if (Array.isArray(value) || (record && Object.values(record).some(Array.isArray)))
-    return {
-      kind: 'collection',
-      id: `collection:${observationId}`,
-      sourceObservationId: observationId,
-      presentation: { kind: 'raw' },
-      raw: value,
-    };
-  return null;
+  return current;
+}
+
+function isRecordArray(value: unknown): value is Record<string, unknown>[] {
+  return Array.isArray(value) && value.every((row) => Boolean(row) && typeof row === 'object' && !Array.isArray(row));
+}
+
+function rawCollection(observationId: string, value: unknown, record?: Record<string, unknown>): Extract<OperationalOutcomeV2, { kind: 'collection' }> | null {
+  if (!Array.isArray(value) && !Object.values(record ?? {}).some(Array.isArray)) return null;
+  return {
+    kind: 'collection',
+    id: `collection:${observationId}`,
+    sourceObservationId: observationId,
+    presentation: { kind: 'raw' },
+    raw: value,
+  };
 }
