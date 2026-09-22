@@ -1,0 +1,257 @@
+import { randomUUID } from 'node:crypto';
+import { type ActionFailurePolicy, type HookEffect, HookEffectForEventSchema, type HookEvent } from '@/server/shared/hooks';
+
+type JsonObject = Record<string, unknown>;
+
+export interface RuntimeAction {
+  id: string;
+  applicable: boolean;
+  expression: string;
+  config: Record<string, unknown>;
+  failurePolicy: ActionFailurePolicy | Record<string, unknown>;
+}
+
+export interface RuntimePlan {
+  event: HookEvent;
+  revision: string;
+  definitions: Array<{ id: string; actions: RuntimeAction[] }>;
+}
+
+export interface ActionExecutionResult {
+  effects?: HookEffect[];
+  identity?: { agentId?: string; engineId?: string; toolId?: string };
+}
+
+export interface HookRuntimeEvent {
+  hookExecutionId: string;
+  actionExecutionId: string | null;
+  actionId: string | null;
+  planRevision: string;
+  event: HookEvent;
+  status: 'started' | 'skipped' | 'completed' | 'failed' | 'cancelled' | 'reaction_failed';
+  attempt: number;
+  condition: { expression: string; matched: boolean } | null;
+  effectTypes: string[];
+  identity: { agentId?: string; engineId?: string; toolId?: string };
+  errorCode: string | null;
+  cancellationReason: string | null;
+}
+
+export class HookRuntimeError extends Error {
+  constructor(
+    readonly code: string,
+    readonly actionExecutionId: string,
+    message = code,
+  ) {
+    super(message);
+  }
+}
+
+interface ExecuteInput {
+  plan: RuntimePlan;
+  state: JsonObject;
+  executeAction: (action: RuntimeAction, context: { attempt: number; signal?: AbortSignal }) => Promise<ActionExecutionResult>;
+  signal?: AbortSignal;
+  cancellationReason?: () => string | undefined;
+  onEvent?: (event: HookRuntimeEvent) => void | Promise<void>;
+  sleep?: (milliseconds: number) => Promise<void>;
+  asynchronousReaction?: boolean;
+}
+
+export class HookRuntimeCoordinator {
+  async execute(input: ExecuteInput): Promise<{ state: JsonObject; events: HookRuntimeEvent[] }> {
+    const state = structuredClone(input.state);
+    const events: HookRuntimeEvent[] = [];
+    const hookExecutionId = randomUUID();
+    const planRevision = input.plan.revision;
+    const actions = input.plan.definitions.flatMap((definition) => definition.actions);
+    const byId = new Map(actions.map((action) => [action.id, action]));
+    const consumedFallbacks = new Set<string>();
+    const emit = async (event: HookRuntimeEvent) => {
+      events.push(event);
+      await input.onEvent?.(event);
+    };
+
+    for (const action of actions) {
+      if (consumedFallbacks.has(action.id)) continue;
+      if (!action.applicable) {
+        await emit(this.event(input.plan, hookExecutionId, action, null, 'skipped', 0, [], null, null, {}));
+        continue;
+      }
+      await this.executeWithPolicy(action, byId, state, input, hookExecutionId, planRevision, emit, new Set(), consumedFallbacks);
+    }
+    return { state, events };
+  }
+
+  private async executeWithPolicy(
+    action: RuntimeAction,
+    actions: Map<string, RuntimeAction>,
+    state: JsonObject,
+    input: ExecuteInput,
+    hookExecutionId: string,
+    planRevision: string,
+    emit: (event: HookRuntimeEvent) => Promise<void>,
+    visited: Set<string>,
+    consumedFallbacks: Set<string>,
+  ): Promise<void> {
+    if (visited.has(action.id)) throw new Error('HOOK_FALLBACK_CYCLE');
+    const actionExecutionId = randomUUID();
+    const policy = action.failurePolicy as ActionFailurePolicy;
+    const attempts = policy.kind === 'retry' ? policy.maxAttempts : 1;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      const cancellationReason = this.cancellation(input);
+      if (cancellationReason) {
+        await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'cancelled', attempt, [], null, cancellationReason, {}, planRevision));
+        throw new HookRuntimeError('HOOK_EXECUTION_CANCELLED', actionExecutionId, cancellationReason);
+      }
+      await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'started', attempt, [], null, null, {}, planRevision));
+      try {
+        const result = await input.executeAction(action, { attempt, signal: input.signal });
+        const nextState = this.applyEffectsAtomically(input.plan.event, state, result.effects ?? []);
+        replaceObject(state, nextState);
+        await emit(
+          this.event(
+            input.plan,
+            hookExecutionId,
+            action,
+            actionExecutionId,
+            'completed',
+            attempt,
+            result.effects ?? [],
+            null,
+            null,
+            result.identity ?? {},
+            planRevision,
+          ),
+        );
+        return;
+      } catch (error) {
+        const code = stableErrorCode(error);
+        if (input.asynchronousReaction) {
+          await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'reaction_failed', attempt, [], code, null, {}, planRevision));
+          return;
+        }
+        await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'failed', attempt, [], code, null, {}, planRevision));
+        if (policy.kind === 'continue') return;
+        if (policy.kind === 'fallback') {
+          const fallback = actions.get(policy.actionId);
+          if (!fallback) throw new HookRuntimeError('HOOK_FALLBACK_NOT_FOUND', actionExecutionId);
+          consumedFallbacks.add(fallback.id);
+          await this.executeWithPolicy(
+            fallback,
+            actions,
+            state,
+            input,
+            hookExecutionId,
+            planRevision,
+            emit,
+            new Set([...visited, action.id]),
+            consumedFallbacks,
+          );
+          return;
+        }
+        if (policy.kind === 'retry' && attempt < attempts) {
+          if (policy.delayMs > 0) await (input.sleep ?? defaultSleep)(policy.delayMs);
+          continue;
+        }
+        throw new HookRuntimeError(code, actionExecutionId);
+      }
+    }
+  }
+
+  private applyEffectsAtomically(event: HookEvent, state: JsonObject, effects: HookEffect[]): JsonObject {
+    for (const effect of effects) HookEffectForEventSchema.parse({ event, effect });
+    const next = structuredClone(state);
+    for (const effect of effects) applyEffect(next, effect);
+    return next;
+  }
+
+  private cancellation(input: ExecuteInput): string | null {
+    if (!input.signal?.aborted) return null;
+    return input.cancellationReason?.() ?? (typeof input.signal.reason === 'string' ? input.signal.reason : 'cancelled');
+  }
+
+  private event(
+    plan: RuntimePlan,
+    hookExecutionId: string,
+    action: RuntimeAction,
+    actionExecutionId: string | null,
+    status: HookRuntimeEvent['status'],
+    attempt: number,
+    effects: HookEffect[],
+    errorCode: string | null,
+    cancellationReason: string | null,
+    identity: HookRuntimeEvent['identity'],
+    planRevision = plan.revision,
+  ): HookRuntimeEvent {
+    return {
+      hookExecutionId,
+      actionExecutionId,
+      actionId: action.id,
+      planRevision,
+      event: { ...plan.event },
+      status,
+      attempt,
+      condition: { expression: action.expression, matched: action.applicable },
+      effectTypes: effects.map((effect) => effect.type),
+      identity: { ...identity },
+      errorCode,
+      cancellationReason,
+    };
+  }
+}
+
+function applyEffect(state: JsonObject, effect: HookEffect): void {
+  if (effect.type === 'context.append') {
+    const context = objectAt(state, 'context');
+    const sections = objectAt(context, 'sections');
+    const values = Array.isArray(sections[effect.section]) ? (sections[effect.section] as unknown[]) : [];
+    sections[effect.section] = [...values, effect.contentRef];
+    return;
+  }
+  if (effect.type === 'context.replace') objectAt(state, 'context')[effect.target] = effect.contentRef;
+  else if (effect.type === 'reaction.dispatch') objectAt(state, 'reaction').dispatchId = effect.dispatchId;
+  else
+    applyPatch(
+      objectAt(state, effect.type.startsWith('tool.input') ? 'toolInput' : effect.type.startsWith('tool.output') ? 'toolOutput' : 'runMetadata'),
+      effect.patch,
+    );
+}
+
+function objectAt(parent: JsonObject, key: string): JsonObject {
+  const value = parent[key];
+  if (value && typeof value === 'object' && !Array.isArray(value)) return value as JsonObject;
+  const created = {};
+  parent[key] = created;
+  return created;
+}
+
+function applyPatch(target: JsonObject, patch: Array<{ op: 'add' | 'replace' | 'remove'; path: string; value?: unknown }>): void {
+  for (const operation of patch) {
+    const keys = operation.path
+      .slice(1)
+      .split('/')
+      .map((key) => key.replaceAll('~1', '/').replaceAll('~0', '~'));
+    let owner = target;
+    for (const key of keys.slice(0, -1)) owner = objectAt(owner, key);
+    const key = keys.at(-1);
+    if (!key) throw new Error('HOOK_EFFECT_INVALID_PATH');
+    if (operation.op === 'remove') delete owner[key];
+    else owner[key] = structuredClone(operation.value);
+  }
+}
+
+function replaceObject(target: JsonObject, source: JsonObject): void {
+  for (const key of Object.keys(target)) delete target[key];
+  Object.assign(target, source);
+}
+
+function stableErrorCode(error: unknown): string {
+  if (error instanceof HookRuntimeError) return error.code;
+  if (error instanceof Error && /^[A-Z][A-Z0-9_]+$/.test(error.message)) return error.message;
+  return 'HOOK_ACTION_FAILED';
+}
+
+function defaultSleep(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}

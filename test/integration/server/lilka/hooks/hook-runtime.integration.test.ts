@@ -1,0 +1,245 @@
+import { describe, expect, it } from 'bun:test';
+import { HookRuntimeCoordinator, HookRuntimeError, type RuntimeAction, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
+
+const id = (suffix: number) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`;
+const action = (overrides: Partial<RuntimeAction> = {}): RuntimeAction => ({
+  id: id(1),
+  applicable: true,
+  expression: 'always',
+  config: { kind: 'transform', secret: 'never-trace' },
+  failurePolicy: { kind: 'stop' },
+  ...overrides,
+});
+const plan = (actions: RuntimeAction[], event: RuntimePlan['event'] = { boundary: 'tool', phase: 'after' }): RuntimePlan => ({
+  event,
+  revision: 'captured-revision',
+  definitions: [{ id: 'hook-1', actions }],
+});
+const runtime = new HookRuntimeCoordinator();
+
+describe('Hook runtime coordinator', () => {
+  it('applies a valid effect atomically', async () => {
+    const result = await runtime.execute({
+      plan: plan([action()]),
+      state: { toolOutput: { raw: true } },
+      executeAction: async () => ({ effects: [{ type: 'tool.output.patch', patch: [{ op: 'replace', path: '/raw', value: false }] }] }),
+    });
+    expect(result.state).toEqual({ toolOutput: { raw: false } });
+  });
+  it('rejects an effect outside the lifecycle boundary without partial mutation', async () => {
+    const state = { toolOutput: { raw: true } };
+    await expect(
+      runtime.execute({
+        plan: plan([action()]),
+        state,
+        executeAction: async () => ({
+          effects: [
+            { type: 'tool.output.patch', patch: [{ op: 'replace', path: '/raw', value: false }] },
+            { type: 'context.append', section: 'memory', contentRef: 'secure:1' },
+          ],
+        }),
+      }),
+    ).rejects.toMatchObject({ code: 'HOOK_ACTION_FAILED' });
+    expect(state).toEqual({ toolOutput: { raw: true } });
+  });
+  it('continues to the next Action after a continue failure', async () => {
+    const calls: string[] = [];
+    await runtime.execute({
+      plan: plan([action({ failurePolicy: { kind: 'continue' } }), action({ id: id(2) })]),
+      state: {},
+      executeAction: async (item) => {
+        calls.push(item.id);
+        if (item.id === id(1)) throw new Error('boom');
+        return {};
+      },
+    });
+    expect(calls).toEqual([id(1), id(2)]);
+  });
+  it('stops with the Action execution id and stable code', async () => {
+    const error = await runtime
+      .execute({
+        plan: plan([action()]),
+        state: {},
+        executeAction: async () => {
+          throw new Error('PERMISSION_DENIED');
+        },
+      })
+      .catch((caught) => caught as HookRuntimeError);
+    expect({ code: error.code, hasExecutionId: error.actionExecutionId.length > 0 }).toEqual({ code: 'PERMISSION_DENIED', hasExecutionId: true });
+  });
+  it('retries no more than the configured finite count', async () => {
+    let attempts = 0;
+    await expect(
+      runtime.execute({
+        plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 0 } })]),
+        state: {},
+        executeAction: async () => {
+          attempts += 1;
+          throw new Error('UNAVAILABLE');
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+    expect(attempts).toBe(3);
+  });
+  it('records every retry attempt', async () => {
+    let attempts = 0;
+    const result = await runtime.execute({
+      plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 0 } })]),
+      state: {},
+      executeAction: async () => {
+        attempts += 1;
+        if (attempts < 3) throw new Error('UNAVAILABLE');
+        return {};
+      },
+    });
+    expect(result.events.map((event) => [event.status, event.attempt])).toEqual([
+      ['started', 1],
+      ['failed', 1],
+      ['started', 2],
+      ['failed', 2],
+      ['started', 3],
+      ['completed', 3],
+    ]);
+  });
+  it('honors cancellation between retry attempts with its exact reason', async () => {
+    const controller = new AbortController();
+    const events: unknown[] = [];
+    const error = await runtime
+      .execute({
+        plan: plan([action({ failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 1 } })]),
+        state: {},
+        signal: controller.signal,
+        cancellationReason: () => 'user stopped turn',
+        sleep: async () => controller.abort(),
+        onEvent: (event) => events.push(event),
+        executeAction: async () => {
+          throw new Error('UNAVAILABLE');
+        },
+      })
+      .catch((caught) => caught as HookRuntimeError);
+    expect(error.message).toBe('user stopped turn');
+    expect(events.at(-1)).toMatchObject({ status: 'cancelled', cancellationReason: 'user stopped turn', attempt: 2 });
+  });
+  it('executes the declared fallback once', async () => {
+    const calls: string[] = [];
+    await runtime.execute({
+      plan: plan([action({ failurePolicy: { kind: 'fallback', actionId: id(2) } }), action({ id: id(2) })]),
+      state: {},
+      executeAction: async (item) => {
+        calls.push(item.id);
+        if (item.id === id(1)) throw new Error('failed');
+        return {};
+      },
+    });
+    expect(calls).toEqual([id(1), id(2)]);
+  });
+  it('rejects a missing fallback with a stable code', async () => {
+    await expect(
+      runtime.execute({
+        plan: plan([action({ failurePolicy: { kind: 'fallback', actionId: id(9) } })]),
+        state: {},
+        executeAction: async () => {
+          throw new Error('failed');
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'HOOK_FALLBACK_NOT_FOUND' });
+  });
+  it('skips an inapplicable Action without applying effects', async () => {
+    let called = false;
+    const result = await runtime.execute({
+      plan: plan([action({ applicable: false, expression: 'tool.name eq' })]),
+      state: { stable: true },
+      executeAction: async () => {
+        called = true;
+        return {};
+      },
+    });
+    expect({ called, state: result.state, event: result.events[0] }).toMatchObject({
+      called: false,
+      state: { stable: true },
+      event: { status: 'skipped', condition: { expression: 'tool.name eq', matched: false } },
+    });
+  });
+  it('continues the core lifecycle for an empty plan', async () => {
+    const result = await runtime.execute({
+      plan: plan([]),
+      state: { stable: true },
+      executeAction: async () => {
+        throw new Error('not called');
+      },
+    });
+    expect(result).toEqual({ state: { stable: true }, events: [] });
+  });
+  it('isolates asynchronous reaction failure from completed state', async () => {
+    const result = await runtime.execute({
+      plan: plan([action()], { boundary: 'run', phase: 'after' }),
+      state: { outcome: 'completed' },
+      asynchronousReaction: true,
+      executeAction: async () => {
+        throw new Error('DOWNSTREAM_FAILED');
+      },
+    });
+    expect({ state: result.state, event: result.events.at(-1) }).toMatchObject({
+      state: { outcome: 'completed' },
+      event: { status: 'reaction_failed', errorCode: 'DOWNSTREAM_FAILED' },
+    });
+  });
+  it('records safe trace fields with correlated ids and identity', async () => {
+    const result = await runtime.execute({
+      plan: plan([action()]),
+      state: {},
+      executeAction: async () => ({ identity: { engineId: 'engine-1', toolId: 'tool-1' } }),
+    });
+    expect(result.events[1]).toMatchObject({
+      actionId: id(1),
+      planRevision: 'captured-revision',
+      event: { boundary: 'tool', phase: 'after' },
+      status: 'completed',
+      attempt: 1,
+      identity: { engineId: 'engine-1', toolId: 'tool-1' },
+    });
+    expect(result.events[0]?.hookExecutionId).toBe(result.events[1]?.hookExecutionId);
+  });
+  it('does not expose Action configuration or protected content in trace', async () => {
+    const result = await runtime.execute({
+      plan: plan([action()]),
+      state: {},
+      executeAction: async () => ({ effects: [{ type: 'tool.output.patch', patch: [{ op: 'add', path: '/content', value: 'protected-memory' }] }] }),
+    });
+    expect(JSON.stringify(result.events)).not.toContain('protected-memory');
+    expect(JSON.stringify(result.events)).not.toContain('never-trace');
+  });
+  it('records only effect types in trace', async () => {
+    const result = await runtime.execute({
+      plan: plan([action()]),
+      state: {},
+      executeAction: async () => ({ effects: [{ type: 'tool.output.patch', patch: [{ op: 'add', path: '/safe', value: true }] }] }),
+    });
+    expect(result.events.at(-1)?.effectTypes).toEqual(['tool.output.patch']);
+  });
+  it('uses the captured plan revision even when external configuration changes', async () => {
+    const captured = plan([action()]);
+    const result = await runtime.execute({
+      plan: captured,
+      state: {},
+      executeAction: async () => {
+        captured.revision = 'mutated-after-capture';
+        return {};
+      },
+    });
+    expect(result.events.map((event) => event.planRevision)).toEqual(['captured-revision', 'captured-revision']);
+  });
+  it('applies multiple valid effects as one resulting state', async () => {
+    const result = await runtime.execute({
+      plan: plan([action()], { boundary: 'context', phase: 'before' }),
+      state: {},
+      executeAction: async () => ({
+        effects: [
+          { type: 'context.append', section: 'memory', contentRef: 'secure:1' },
+          { type: 'context.replace', target: 'instructions', contentRef: 'secure:2' },
+        ],
+      }),
+    });
+    expect(result.state).toEqual({ context: { sections: { memory: ['secure:1'] }, instructions: 'secure:2' } });
+  });
+});

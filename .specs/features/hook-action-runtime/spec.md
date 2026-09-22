@@ -254,13 +254,13 @@ Every ambiguity is resolved or recorded here.
 | HAR-09 | Execute reusable Actions | T1 | In Progress |
 | HAR-10 | Execute reusable Actions | T1 | In Progress |
 | HAR-11 | Execute reusable Actions | T1 | In Progress |
-| HAR-12 | Execute reusable Actions | Design | Pending |
+| HAR-12 | Execute reusable Actions | T4 | Complete |
 | HAR-13 | Failure policy | T1 | In Progress |
 | HAR-14 | Failure policy | T1 | In Progress |
 | HAR-15 | Failure policy | T1 | In Progress |
 | HAR-16 | Failure policy | T1 | In Progress |
 | HAR-17 | Failure policy | T1 | In Progress |
-| HAR-18 | Failure policy | Design | Pending |
+| HAR-18 | Failure policy | T4 | Complete |
 | HAR-19 | Memory and context | Design | Pending |
 | HAR-20 | Memory and context | T3 | In Progress |
 | HAR-21 | Memory and context | Design | Pending |
@@ -284,7 +284,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-39 | UI and transparency | Design | Pending |
 | HAR-40 | UI and transparency | Design | Pending |
 | HAR-41 | UI and transparency | T3 | In Progress |
-| HAR-42 | UI and transparency | Design | Pending |
+| HAR-42 | UI and transparency | T4 | In Progress |
 | HAR-43 | UI and transparency | Design | Pending |
 | HAR-44 | Post-event reactions | Design | Pending |
 | HAR-45 | Post-event reactions | T2 | In Progress |

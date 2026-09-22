@@ -126,9 +126,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-04–05, HAR-12–18, HAR-42, HAR-48–51
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove atomic valid effects, rejected invalid effects, continue/stop/retry/fallback, exact cancellation reason, async outcome isolation, safe trace fields, and no protected content.
-- [ ] At least 16 task-owned integration cases pass and every payload field named by the spec is value-asserted.
-- [ ] Build gate passes; commit is `feat(hooks): execute validated hook plans`.
+- [x] Tests prove atomic valid effects, rejected invalid effects, continue/stop/retry/fallback, exact cancellation reason, async outcome isolation, safe trace fields, and no protected content.
+- [x] At least 16 task-owned integration cases pass and every payload field named by the spec is value-asserted.
+- [x] Build gate passes; commit is `feat(hooks): execute validated hook plans`.
 **Tests**: integration
 **Gate**: build
 
