@@ -491,10 +491,10 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–28, HAR-31–36, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Cognitive topology module, decision-model registry/seeds/adapters, System 1/System 2 enums/types, legacy composition, and topology-only fixtures/tests are deleted; generic guards/contracts have capability-owned homes.
-- [ ] Static search and dependency checks find no cognitive-runtime import, persisted topology value, System 1/System 2 lifecycle branch, or bootstrap/module registration.
-- [ ] Preserved generic safety, effect, recovery, Engine fallback, and Agent-as-Tool regressions pass without weakened assertions.
-- [ ] Build gate passes; commit is `refactor(runtime): remove cognitive topology`.
+- [x] Cognitive topology module, decision-model registry/seeds/adapters, System 1/System 2 enums/types, legacy composition, and topology-only fixtures/tests are deleted; generic guards/contracts have capability-owned homes.
+- [x] Static search and dependency checks find no cognitive-runtime import, persisted topology value, System 1/System 2 lifecycle branch, or bootstrap/module registration.
+- [x] Preserved generic safety, effect, recovery, Engine fallback, and Agent-as-Tool regressions pass without weakened assertions.
+- [x] Build gate passes; commit is `refactor(runtime): remove cognitive topology`.
 **Tests**: integration
 **Gate**: build
 

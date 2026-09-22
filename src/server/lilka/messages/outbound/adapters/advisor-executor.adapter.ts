@@ -8,7 +8,7 @@ import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -21,7 +21,7 @@ import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-import { withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/system2-execution-policy';
+import { withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/generation-execution-policy';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type {
@@ -338,9 +338,9 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     policy: AdvisorPolicy,
     params: ConsultAdvisorParams,
   ): AsyncGenerator<TextStreamPart<ToolSet>, void, unknown> {
-    if (policy.permissions.toolNames.length) throw new CognitiveOperationUnsupportedError('subagent_selection', 'external_advisor_tools_unsupported');
+    if (policy.permissions.toolNames.length) throw new EngineOperationUnsupportedError('subagent_selection', 'external_advisor_tools_unsupported');
     const runtime = this.moduleRef?.get(AcpStreamAdapter, { strict: false });
-    if (!runtime) throw new CognitiveOperationUnsupportedError('subagent_selection', 'acp_runtime_unavailable');
+    if (!runtime) throw new EngineOperationUnsupportedError('subagent_selection', 'acp_runtime_unavailable');
     const workspace = await mkdtemp(join(tmpdir(), 'lilka-advisor-'));
     const controller = new AbortController();
     const signal = params.abortSignal ? AbortSignal.any([params.abortSignal, controller.signal]) : controller.signal;
@@ -465,9 +465,9 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
 
     if (childExecution) {
       const moduleRef = this.moduleRef;
-      if (!moduleRef) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      if (!moduleRef) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const runtime = moduleRef.get(AiContract, { strict: false });
-      if (!runtime) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      if (!runtime) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const context = await prepareChildContext(moduleRef, advisor, prompt, executionContext, abortSignal);
       return {
         fullStream: childRuntimeTextStream(

@@ -31,7 +31,7 @@ export function AgentRuntimeControllerBlock({
   state: ControllerBlockState;
   onChange: (next: ControllerBlockState) => void;
 }) {
-  const decisionsQuery = trpc.agentRouter.queryDecisionModels.useQuery(undefined);
+  const decisionsQuery = { data: [] as Array<{ id: string; name: string }> };
   const closed = state.controllerMode === 'closed';
   const set = (patch: Partial<ControllerBlockState>) => onChange({ ...state, ...patch });
 
@@ -120,7 +120,7 @@ export function AgentRuntimeToolsBlock({
   state: ToolsBlockState;
   onChange: (next: ToolsBlockState) => void;
 }) {
-  const decisionsQuery = trpc.agentRouter.queryDecisionModels.useQuery(undefined);
+  const decisionsQuery = { data: [] as Array<{ id: string; name: string }> };
   const set = (patch: Partial<ToolsBlockState>) => onChange({ ...state, ...patch });
 
   return (

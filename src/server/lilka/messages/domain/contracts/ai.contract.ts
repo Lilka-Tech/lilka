@@ -4,7 +4,7 @@ import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.ty
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
+import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type { AssistantGenerationResult, MessageStreamChunk, ParsedUserPrompt, WorkspaceContext } from '@/server/shared/types/message-generation.type';
 import type { MessageEntity } from '../entities/message.entity';
 
@@ -22,7 +22,7 @@ export type ChildExecutionOptions = {
   delegation: 'caller' | 'runtime';
   /** Rebuilds granted tools, including depth-specific child controls, before each refresh. */
   buildTools: () => Promise<ToolSet>;
-  ancestorDeniedEngines: CognitiveEngineRef[];
+  ancestorDeniedEngines: EngineRef[];
 };
 
 export abstract class AiContract {
@@ -90,7 +90,7 @@ export abstract class AiContract {
       toolChoice?: 'auto' | 'none' | 'required' | { type: 'tool'; toolName: string };
       activeTools?: string[];
     };
-    /** Execution trace for cognitive-runtime shadow telemetry. */
+    /** Stable execution trace propagated across runtime boundaries. */
     traceId?: string;
     childExecution?: ChildExecutionOptions;
   }): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;

@@ -1,9 +1,6 @@
 import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { z } from 'zod';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
-import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
-import type { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -12,9 +9,6 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import type { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import type { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
-import type { AgentRuntimeBehaviorOverrides, AgentRuntimeProfileId } from '@/server/shared/types/agent-runtime-behavior';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -131,17 +125,6 @@ export class AgentEntity {
 
   /** Hydrated at query time by the repository — not persisted. */
   resolvedExecutionSequence?: ResolvedExecutionEntry[];
-
-  /** Transitional in-memory fields read only by the legacy topology removed in T34. */
-  resolvedCognitiveEngines?: ResolvedExecutionEntry[];
-  cognitivePolicy?: CognitivePolicy | null;
-  runtimeProfile?: AgentRuntimeProfileId | null;
-  runtimeBehaviorOverrides?: AgentRuntimeBehaviorOverrides | null;
-  executionStrategy?: ExecutionStrategy | null;
-  decisionModelId?: UUID | null;
-  decisionMode?: DecisionMode;
-  decisionPolicy?: z.infer<typeof DecisionPolicySchema> | null;
-  decisionModel?: Relation<DecisionModelEntity> | null;
 
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;

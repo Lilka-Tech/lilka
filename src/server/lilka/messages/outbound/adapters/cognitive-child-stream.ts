@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, TextStreamPart, ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
+import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type {
   AdvisorStreamEvent,
   AssistantGenerationResult,
@@ -18,12 +18,12 @@ import { MemoryContextContract } from '../../domain/contracts/memory-context.con
 import type { SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 
-export function childDeniedEngines(_parent: AgentEntity, inherited: CognitiveEngineRef[] = []): CognitiveEngineRef[] {
+export function childDeniedEngines(_parent: AgentEntity, inherited: EngineRef[] = []): EngineRef[] {
   return [...new Map(inherited.map((ref) => [`${ref.kind}:${ref.id}`, { ...ref }])).values()];
 }
 
 /** Freezes the selected Agent while retaining hydrated runtime entities. */
-export function snapshotChildAgent(child: AgentEntity, denied: CognitiveEngineRef[]): AgentEntity {
+export function snapshotChildAgent(child: AgentEntity, denied: EngineRef[]): AgentEntity {
   const result = {
     ...child,
     resolvedExecutionSequence: (child.resolvedExecutionSequence ?? []).map((entry) => ({ ...entry })),
@@ -33,16 +33,16 @@ export function snapshotChildAgent(child: AgentEntity, denied: CognitiveEngineRe
     id: entry.id,
   }));
   const blocked = refs.find((ref) => denied.some((item) => item.kind === ref.kind && item.id === ref.id));
-  if (blocked) throw new CognitiveOperationUnsupportedError('subagent_selection', 'ancestor_engine_denied', blocked as CognitiveEngineRef);
+  if (blocked) throw new EngineOperationUnsupportedError('subagent_selection', 'ancestor_engine_denied', blocked);
   return result;
 }
 
 export function childRuntimeModel(agent: AgentEntity, fallback?: ModelEntity): ModelEntity {
   const first = resolveAgentExecutionEntries(agent)[0];
   if (first?.type === 'model') return first.entity as ModelEntity;
-  if (first?.type === 'acp') throw new CognitiveOperationUnsupportedError('subagent_selection', 'external_loop_unsupported', { kind: 'acp', id: first.id });
+  if (first?.type === 'acp') throw new EngineOperationUnsupportedError('subagent_selection', 'external_loop_unsupported', { kind: 'acp', id: first.id });
   if (fallback) return fallback;
-  throw new CognitiveOperationUnsupportedError('loop', 'engine_unavailable');
+  throw new EngineOperationUnsupportedError('loop', 'engine_unavailable');
 }
 
 function sdkUsage(usage?: DomainLanguageModelUsage): LanguageModelUsage {

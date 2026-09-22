@@ -8,35 +8,35 @@ import {
   Optional,
 } from "@nestjs/common";
 import { InjectPinoLogger, type PinoLogger } from "nestjs-pino";
-import type {
+import {
   ClosedAgentExecutorService,
-  ClosedExecutionResult,
+  type ClosedExecutionResult,
 } from "@/server/lilka/messages/domain/services/resumable-agent-executor.service";
-import type { RuntimeLivenessService } from "@/server/shared/modules/runtime/runtime-liveness.service";
+import { RuntimeLivenessService } from "@/server/shared/modules/runtime/runtime-liveness.service";
 import type {
   GenerationInterruptionCode,
   MessageStreamChunk,
 } from "@/server/shared/types/message-generation.type";
 import type { UUID } from "@/server/shared/types/uuid";
 import type { ConversationGenerationRunEntity } from "../entities/conversation-generation-run.entity";
-import type { ConversationGenerationRunRepository } from "../repositories/conversation-generation-run.repository";
+import { ConversationGenerationRunRepository } from "../repositories/conversation-generation-run.repository";
 import type {
   ClosedConversationExecutionSession,
   ClosedExecutionCheckpoint,
   StartConversationGenerationInput,
 } from "../types/closed-conversation-execution.types";
-import type { GenerateConversationStreamUseCase } from "../use-cases/generate-conversation-stream.use-case";
-import type { AcpUserPromptCoordinator } from "./acp-user-prompt-coordinator.service";
+import { GenerateConversationStreamUseCase } from "../use-cases/generate-conversation-stream.use-case";
+import { AcpUserPromptCoordinator } from "./acp-user-prompt-coordinator.service";
 import { dispatchAgentExecution } from "./agent-execution-dispatch";
-import type { ClosedConversationSessionService } from "./closed-conversation-session.service";
-import type { ClosedExecutionCheckpointService } from "./closed-execution-checkpoint.service";
+import { ClosedConversationSessionService } from "./closed-conversation-session.service";
+import { ClosedExecutionCheckpointService } from "./closed-execution-checkpoint.service";
 import {
   CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE,
   isConversationGenerationActiveStatus,
 } from "./conversation-orphan.helper";
 import { isInternalPersistenceError } from "./internal-persistence-error";
 import { StreamIdleTimeoutError } from "./stream-idle-timeout";
-import type { SubagentDialogueCoordinator } from "./subagent-dialogue-coordinator.service";
+import { SubagentDialogueCoordinator } from "./subagent-dialogue-coordinator.service";
 
 export type {
   ClosedConversationExecutionSession,

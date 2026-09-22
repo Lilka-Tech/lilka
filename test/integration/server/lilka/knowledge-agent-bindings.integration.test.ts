@@ -6,7 +6,6 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { AgentRepositoryAdapter } from '@/server/lilka/agents/outbound/adapters/agent.repository.adapter';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { KnowledgeLabEntity } from '@/server/lilka/knowledge-labs/domain/entities/knowledge-lab.entity';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
@@ -33,7 +32,6 @@ beforeAll(async () => {
     db.getRepository(ToolCallPermissionEntity),
     db.getRepository(ModelEntity),
     db.getRepository(AcpProviderEntity),
-    db.getRepository(DecisionModelEntity),
     logger,
   );
   const bindings = new AgentKnowledgeLabBindingService(db.getRepository(AgentKnowledgeLabBindingEntity), db.getRepository(KnowledgeLabEntity));

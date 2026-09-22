@@ -4,7 +4,7 @@ import { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
+import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -438,9 +438,9 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
 
     {
       const moduleRef = this.moduleRef;
-      if (!moduleRef) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      if (!moduleRef) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const runtime = moduleRef.get(AiContract, { strict: false });
-      if (!runtime) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
+      if (!runtime) throw new EngineOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const child = { ...parentAgent, systemPrompt } as AgentEntity;
       const context = await prepareChildContext(moduleRef, child, prompt, executionContext, abortSignal);
       const turns = [{ role: 'user' as const, content: prompt }, ...(priorTurns ?? [])];

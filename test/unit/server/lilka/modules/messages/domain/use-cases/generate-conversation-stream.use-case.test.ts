@@ -5,11 +5,10 @@ import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
+import { GenerationUnsupportedError } from '@/server/shared/modules/ai/generation-execution-policy';
 
 function createLogger() {
   return { setContext: () => {}, info: () => {}, warn: () => {}, error: () => {}, debug: () => {}, trace: () => {} } as any;
@@ -957,12 +956,12 @@ it('persists a failed conversation message when closed knowledge selection is un
   let modelCalls = 0;
   const controller = new AbortController();
   let knowledgeSignal: AbortSignal | undefined;
-  const failure = new System1OnlyUnsupportedError('confidence');
+  const failure = new GenerationUnsupportedError('confidence');
   const useCase = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
     logger: createLogger(),
     fallbackContinuation: createFallbackContinuation(),
     moduleRef: createModuleRef(),
-    agentService: { queryAgentById: async () => ({ id: 'agent-1', executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY }) },
+    agentService: { queryAgentById: async () => ({ id: 'agent-1' }) },
     conversationService: {
       queryById: async () => ({ id: 'conversation-1', projectId: null }),
       touch: async () => ({ id: 'conversation-1', projectId: null, kind: ConversationKind.AGENT }),
@@ -1016,7 +1015,7 @@ it('persists a failed conversation message when closed knowledge selection is un
   expect(messages[1]).toMatchObject({
     lifecycleStatus: 'failed',
     completedAt: null,
-    text: 'SYSTEM_1_ONLY_UNSUPPORTED: confidence',
+    text: 'GENERATION_UNSUPPORTED: confidence',
   });
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);

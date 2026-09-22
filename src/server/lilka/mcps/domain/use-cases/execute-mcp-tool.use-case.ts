@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
-import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
+import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-execution-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpToolRepository } from '../repositories/mcp-tool.repository';
@@ -16,7 +16,7 @@ export class ExecuteMcpToolUseCase {
   ) {}
 
   async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal, mcpId?: string): Promise<unknown> {
-    if (!this.mcpConnection?.canExecuteWithoutGeneration) assertSystem2Allowed('opaque_mcp_tool');
+    if (!this.mcpConnection?.canExecuteWithoutGeneration) assertGenerationAllowed('opaque_mcp_tool');
     this.logger.info(`Executing MCP tool ${name}`);
     const tool = mcpId ? await this.mcpToolRepository.findByName(name, mcpId) : await this.mcpToolRepository.findByName(name);
     if (!tool) {
@@ -30,7 +30,7 @@ export class ExecuteMcpToolUseCase {
   }
 
   private unavailableReason(name: string, mcpId: UUID, sourceName: string): { error: string } | null {
-    if (!this.mcpConnection.canExecuteWithoutGeneration?.(mcpId, sourceName)) assertSystem2Allowed('opaque_mcp_tool');
+    if (!this.mcpConnection.canExecuteWithoutGeneration?.(mcpId, sourceName)) assertGenerationAllowed('opaque_mcp_tool');
     if (this.mcpConnection.isConnected(mcpId)) return null;
     this.logger.info(`MCP ${mcpId} is not connected`);
     return { error: `MCP server for tool "${name}" is not connected` };

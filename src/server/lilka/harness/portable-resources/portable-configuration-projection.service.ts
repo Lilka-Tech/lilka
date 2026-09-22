@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { portableBackendId } from '@/server/shared/portable/cognitive-policy.schema';
+import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableConfigurationStore } from './portable-configuration-store.service';
 

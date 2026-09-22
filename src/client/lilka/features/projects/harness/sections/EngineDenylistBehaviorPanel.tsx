@@ -19,7 +19,7 @@ function parseDenied(prompts: Record<string, string>): Set<string> {
 
 export function EngineDenylistBehaviorPanel({ prompts, projectId, onChange }: EngineDenylistBehaviorPanelProps) {
   const modelsQuery = trpc.modelRouter.queryModels.useQuery(undefined, { enabled: Boolean(projectId) });
-  const decisionsQuery = trpc.agentRouter.queryDecisionModels.useQuery(undefined, { enabled: Boolean(projectId) });
+  const decisionsQuery = { data: [] as Array<{ id: string; name: string }> };
   const denied = parseDenied(prompts);
   const engines = [
     ...((modelsQuery.data ?? []) as Array<{ id: string; name: string }>).map((model) => ({

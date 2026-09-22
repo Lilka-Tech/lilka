@@ -1,7 +1,21 @@
 import { Fragment } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
-import { COGNITIVE_OPERATIONS } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { collectPresentationSecrets, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
+
+const COGNITIVE_OPERATIONS = [
+  'loop',
+  'reasoning',
+  'generation',
+  'coding',
+  'tool_selection',
+  'tool_arguments',
+  'memory_selection',
+  'memory_write',
+  'knowledge_selection',
+  'context_selection',
+  'subagent_selection',
+  'workflow_transition',
+] as const;
 
 type CognitiveEvent = {
   type: string;

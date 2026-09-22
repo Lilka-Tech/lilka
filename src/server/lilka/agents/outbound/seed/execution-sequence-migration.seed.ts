@@ -16,6 +16,29 @@ export type AgentRuntimeMigrationPlan = {
   changed: boolean;
 };
 
+type LegacyAgentRuntimeMigrationInput = Pick<
+  AgentEntity,
+  | 'executionSequence'
+  | 'model'
+  | 'fallbackModelIds'
+  | 'acpProvider'
+  | 'fallbackAcpProviderIds'
+  | 'acpCommand'
+  | 'type'
+  | 'toolUseMode'
+  | 'skillUseMode'
+  | 'mcpUseMode'
+  | 'toolExecutionMode'
+> & {
+  cognitivePolicy?: {
+    routes: { loop?: { engines: Array<{ kind: 'decision' | 'model' | 'acp'; id: UUID }> } };
+  } | null;
+  executionStrategy?: string | null;
+  decisionModelId?: UUID | null;
+  runtimeProfile?: string | null;
+  runtimeBehaviorOverrides?: Record<string, unknown> | null;
+};
+
 /**
  * One-time boot migration that populates the `executionSequence` field from the
  * legacy separate fields (`model`, `fallbackModelIds`, `acpProvider`,
@@ -44,7 +67,7 @@ export class ExecutionSequenceMigrationSeed {
     const reports: Array<{ agentId: string; plan: AgentRuntimeMigrationPlan }> = [];
 
     for (const agent of agents) {
-      const plan = planAgentRuntimeMigration(agent, { modelIds, acpIds });
+      const plan = planAgentRuntimeMigration(agent as LegacyAgentRuntimeMigrationInput, { modelIds, acpIds });
       reports.push({ agentId: agent.id, plan });
       if (plan.changed)
         if (
@@ -79,25 +102,7 @@ export class ExecutionSequenceMigrationSeed {
 }
 
 export function planAgentRuntimeMigration(
-  agent: Pick<
-    AgentEntity,
-    | 'executionSequence'
-    | 'model'
-    | 'fallbackModelIds'
-    | 'acpProvider'
-    | 'fallbackAcpProviderIds'
-    | 'acpCommand'
-    | 'type'
-    | 'toolUseMode'
-    | 'skillUseMode'
-    | 'mcpUseMode'
-    | 'toolExecutionMode'
-    | 'cognitivePolicy'
-    | 'executionStrategy'
-    | 'decisionModelId'
-    | 'runtimeProfile'
-    | 'runtimeBehaviorOverrides'
-  >,
+  agent: LegacyAgentRuntimeMigrationInput,
   available: { modelIds: ReadonlySet<string>; acpIds: ReadonlySet<string> },
 ): AgentRuntimeMigrationPlan {
   const current = agent.executionSequence ?? [];

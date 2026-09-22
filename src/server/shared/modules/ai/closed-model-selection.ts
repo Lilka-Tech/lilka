@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { assertSystem2Allowed } from './system2-execution-policy';
+import { assertGenerationAllowed } from './generation-execution-policy';
 
 const closedModelSelection = new AsyncLocalStorage<true>();
 
@@ -11,5 +11,5 @@ export function withClosedModelSelection<T>(operation: () => T): T {
 /** Provider access can serve a closed selection without authorizing any other generative service. */
 export function assertModelInvocationAllowed(operation = 'provider_generation'): void {
   if (closedModelSelection.getStore()) return;
-  assertSystem2Allowed(operation);
+  assertGenerationAllowed(operation);
 }

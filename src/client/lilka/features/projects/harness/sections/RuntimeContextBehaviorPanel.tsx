@@ -30,9 +30,7 @@ function SelectionFallbackField({ label, value, onChange }: { label: string; val
 }
 
 export function RuntimeContextBehaviorPanel({ behaviorKey, projectId, prompts, onChange }: RuntimeContextBehaviorPanelProps) {
-  const decisionsQuery = trpc.agentRouter.queryDecisionModels.useQuery(undefined, {
-    enabled: behaviorKey === 'agent-controller' || behaviorKey === 'workflow-transition' || behaviorKey === 'tool-routing',
-  });
+  const decisionsQuery = { data: [] as Array<{ id: string; name: string }> };
   const set = (key: string, value: string) => onChange({ ...prompts, [key]: value });
   const toggle = (key: string, on: boolean) => set(key, on ? 'true' : 'false');
   const closed = prompts.controllerMode === 'closed';

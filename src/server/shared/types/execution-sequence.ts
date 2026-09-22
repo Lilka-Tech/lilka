@@ -10,6 +10,7 @@ export type ExecutionBackendEntry = {
   id: UUID;
   registryId?: string;
 };
+export type EngineRef = { kind: ExecutionBackendType; id: UUID };
 
 export const ExecutionBackendEntrySchema = z.object({
   type: z.enum(ExecutionBackendType),

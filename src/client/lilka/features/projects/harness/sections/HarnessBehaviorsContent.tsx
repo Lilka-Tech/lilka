@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
-import { HarnessAgentRuntimeContent } from '@/client/lilka/features/projects/harness/sections/HarnessAgentRuntimeContent';
 import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { COGNITIVE_RUNTIME_TOOL_BEHAVIOR_KEYS } from '@/server/shared/types/runtime-context-behavior';
@@ -41,7 +40,7 @@ type BehaviorKey =
 type SystemBehaviorPanelKey = Exclude<BehaviorKey, 'turn-enrichment-hooks'>;
 
 type BehaviorsLocationState = {
-  tab?: 'project' | 'agents';
+  tab?: 'project';
   selected?: BehaviorKey;
 };
 
@@ -86,13 +85,11 @@ export function HarnessBehaviorsContent({ headerActionsTarget = null }: HarnessB
   const location = useLocation();
   const navigate = useNavigate();
   const routeState = (location.state ?? {}) as BehaviorsLocationState;
-  const [topTab, setTopTab] = useState<'project' | 'agents'>(routeState.tab ?? 'project');
   const [selected, setSelected] = useState<BehaviorKey>(routeState.selected ?? 'agent-controller');
 
   useEffect(() => {
-    if (routeState.tab) setTopTab(routeState.tab);
     if (routeState.selected) setSelected(routeState.selected);
-  }, [routeState.tab, routeState.selected]);
+  }, [routeState.selected]);
 
   const selectBehavior = (key: BehaviorKey) => {
     setSelected(key);
@@ -126,27 +123,7 @@ export function HarnessBehaviorsContent({ headerActionsTarget = null }: HarnessB
 
   return (
     <div className={styles.shell}>
-      <div className={styles.tabBar} role="tablist" aria-label={uiText('projects.behaviors.tabs.label')}>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={topTab === 'project'}
-          className={`${styles.tab} ${topTab === 'project' ? styles.tabActive : ''}`}
-          onClick={() => setTopTab('project')}
-        >
-          {uiText('projects.behaviors.tabs.project')}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={topTab === 'agents'}
-          className={`${styles.tab} ${topTab === 'agents' ? styles.tabActive : ''}`}
-          onClick={() => setTopTab('agents')}
-        >
-          {uiText('projects.behaviors.tabs.agents')}
-        </button>
-      </div>
-      {topTab === 'project' ? projectPanel : <HarnessAgentRuntimeContent />}
+      {projectPanel}
     </div>
   );
 }

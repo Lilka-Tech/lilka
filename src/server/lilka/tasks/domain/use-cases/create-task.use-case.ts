@@ -6,7 +6,7 @@ import type { Repository } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
-import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
+import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-execution-policy';
 import { AgencyContract } from '../contracts/agency.contract';
 import type { TaskEntity } from '../entities/task.entity';
 import { TaskRepository } from '../repositories/task.repository';
@@ -45,7 +45,7 @@ export class CreateTaskUseCase {
   ) {}
 
   async execute(data: CreateTaskInput): Promise<CreateTaskResult> {
-    assertSystem2Allowed('queued_task_creation');
+    assertGenerationAllowed('queued_task_creation');
     this.logger.debug(`input=${JSON.stringify({ type: data.type })}`);
     try {
       if (data.type === TaskType.AGENCY && data.agencyId) {

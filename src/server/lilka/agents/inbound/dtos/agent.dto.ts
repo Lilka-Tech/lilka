@@ -1,12 +1,10 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { COGNITIVE_CAPABILITIES, CognitiveEngineRefSchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
@@ -144,22 +142,6 @@ const AcpProviderRefSchema = z
   })
   .nullable()
   .optional();
-
-const DecisionModelListItemSchema = z.object({ id: UuidSchema, name: z.string(), backendKind: z.enum(DecisionBackendKind) });
-export const CognitiveEngineListResponseSchema = z.array(
-  z
-    .object({
-      ref: CognitiveEngineRefSchema,
-      questionKinds: z.array(z.enum(['choice', 'score', 'noul'])).optional(),
-      name: z.string(),
-      capabilities: z.array(z.enum(COGNITIVE_CAPABILITIES)),
-      unavailableReason: z.string().optional(),
-    })
-    .passthrough(),
-);
-export type CognitiveEngineListResponse = z.infer<typeof CognitiveEngineListResponseSchema>;
-export const DecisionModelListResponseSchema = z.array(DecisionModelListItemSchema);
-export type DecisionModelListResponse = z.infer<typeof DecisionModelListResponseSchema>;
 
 export const AgentResponseSchema = z.object({
   id: UuidSchema,

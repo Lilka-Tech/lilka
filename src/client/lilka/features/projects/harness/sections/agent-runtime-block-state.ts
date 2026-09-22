@@ -1,4 +1,4 @@
-import { materializeRuntimeProfileOverrides } from '@/server/shared/cognitive/runtime-behavior-profiles';
+import { materializeRuntimeProfileOverrides } from '@/server/shared/runtime/runtime-behavior-profiles';
 import type { AgentRuntimeBehaviorOverrides, AgentRuntimeProfileId } from '@/server/shared/types/agent-runtime-behavior';
 
 export type InheritMode = 'inherit' | 'explicit';

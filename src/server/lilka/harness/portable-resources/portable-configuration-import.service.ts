@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type z } from 'zod';
-import { portableBackendId } from '@/server/shared/portable/cognitive-policy.schema';
+import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import {

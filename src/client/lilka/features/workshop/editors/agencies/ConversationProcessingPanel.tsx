@@ -6,7 +6,6 @@ import { projectHarnessPath, projectHarnessWorkshopPath } from '@/client/lilka/f
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgencyResponse } from '@/server/lilka/agencies/inbound/dtos/agency.dto';
-import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import type { ConversationProcessingPolicy, ConversationProcessingRun } from '@/server/shared/types/conversation-processing';
 import { ConversationProcessingPolicyEditor } from './ConversationProcessingPolicyEditor';
 
@@ -79,7 +78,6 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
   const [conversationId, setConversationId] = useState('');
   const projectId = agency.projectId ?? '';
   const agents = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId });
-  const engines = trpc.agentRouter.cognitiveEngines.useQuery();
   const labs = trpc.knowledgeLabsRouter.queryLabs.useQuery({ projectId });
   const conversations = trpc.conversationRouter.queryConversations.useQuery({ projectId });
   const runs = trpc.conversationProcessingRouter.runs.useQuery({ agencyId: agency.id });
@@ -97,17 +95,7 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
     if (!id || !agents.data) return [];
     const participant = agents.data.find((item) => item.id === id);
     if (!participant) return [{ id, name: id, reason: copy('missing') }];
-    try {
-      const primary = resolveCognitivePolicy({
-        ...participant,
-        model: typeof participant.model?.id === 'string' ? { id: participant.model.id } : null,
-      }).policy.routes.loop?.engines[0];
-      if (!primary) return [{ id, name: participant.name, reason: copy('participantEngineMissing') }];
-      const descriptor = engines.data?.find((item) => item.ref.kind === primary.kind && item.ref.id === primary.id);
-      return descriptor?.unavailableReason ? [{ id, name: participant.name, reason: descriptor.unavailableReason }] : [];
-    } catch (error) {
-      return [{ id, name: participant.name, reason: error instanceof Error ? error.message : copy('participantEngineMissing') }];
-    }
+    return participant.executionSequence.length > 0 ? [] : [{ id, name: participant.name, reason: copy('participantEngineMissing') }];
   });
   return (
     <div style={{ display: 'grid', gap: 20 }}>

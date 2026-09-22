@@ -3,7 +3,7 @@ import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.ty
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
+import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type { SubagentGenerationResult, SubagentStreamEvent } from '@/server/shared/types/message-generation.type';
 
 export type SubagentExecutionContext = {
@@ -21,7 +21,7 @@ export type SubagentExecutionContext = {
   /** Persisted Agent identities already present in the normal Agent-as-Tool call chain. */
   agentPath?: string[];
   policySource?: 'own' | 'inherit_snapshot';
-  ancestorDeniedEngines?: CognitiveEngineRef[];
+  ancestorDeniedEngines?: EngineRef[];
 };
 
 export abstract class SubagentExecutorContract {

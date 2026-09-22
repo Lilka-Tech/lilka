@@ -27,9 +27,6 @@ describe('portable configuration codecs', () => {
         toolExecutionMode: 'require-approval',
         executionSequence: [{ kind: 'model', ref: 'model:primary' }],
         generation: { temperature: 0.2 },
-        decisionModelRef: null,
-        decisionMode: 'none',
-        decisionPolicy: null,
       },
     };
     const markdown = PortableAgentCodec.serialize(value);
