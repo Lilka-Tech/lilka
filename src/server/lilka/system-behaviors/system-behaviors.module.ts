@@ -80,7 +80,6 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
   exports: [
     SystemBehaviorService,
     ProjectRuntimeContextPolicyService,
-    SystemBehaviorMigrationSeed,
     BehaviorBindingService,
     LifecycleHookDispatcher,
     LifecycleHookEmitter,
