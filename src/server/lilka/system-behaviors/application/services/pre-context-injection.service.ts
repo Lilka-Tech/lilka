@@ -1,7 +1,6 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
-import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { type LifecycleHookPayload, PRE_CONTEXT_HOOK_BEHAVIOR_KEYS } from '@/server/shared/types/lifecycle-hook';
 import { BehaviorHookService } from './behavior-hook.service';
 import { LifecycleHookExecutorService } from './lifecycle-hook-executor.service';
@@ -17,7 +16,7 @@ export class PreContextInjectionService {
   ) {}
 
   async collectUserPromptContext(payload: LifecycleHookPayload): Promise<string | null> {
-    if (isSystem2Forbidden() || payload.hookEvent !== 'UserPromptSubmit' || !this.behaviorHooks || !this.executor) return null;
+    if (payload.hookEvent !== 'UserPromptSubmit' || !this.behaviorHooks || !this.executor) return null;
     const chunks: string[] = [];
     for (const behaviorKey of PRE_CONTEXT_HOOK_BEHAVIOR_KEYS) {
       const bindings = await this.behaviorHooks.findEnabled(payload.projectId, behaviorKey, 'UserPromptSubmit');

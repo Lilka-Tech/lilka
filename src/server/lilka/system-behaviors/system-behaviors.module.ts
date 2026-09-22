@@ -2,7 +2,6 @@ import { forwardRef, Global, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
@@ -28,7 +27,6 @@ import { LifecycleHookDispatcher } from './application/services/lifecycle-hook-d
 import { LifecycleHookEmitter } from './application/services/lifecycle-hook-emitter.service';
 import { LifecycleHookExecutorService } from './application/services/lifecycle-hook-executor.service';
 import { PreContextInjectionService } from './application/services/pre-context-injection.service';
-import { ProjectRuntimeContextPolicyService } from './application/services/project-runtime-context-policy.service';
 import { SessionContextService } from './application/services/session-context.service';
 import { BehaviorHookBindingEntity } from './domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from './domain/entities/system-behavior-setting.entity';
@@ -47,7 +45,6 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
       McpEntity,
       ConversationEntity,
       ProjectEntity,
-      DecisionModelEntity,
     ]),
     forwardRef(() => StepsModule),
     forwardRef(() => MessagesModule),
@@ -60,7 +57,6 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
     ActivityMessageService,
     SystemBehaviorMigrationSeed,
     SystemBehaviorService,
-    ProjectRuntimeContextPolicyService,
     BehaviorBindingService,
     BehaviorHookService,
     BehaviorHookCronService,
@@ -79,7 +75,6 @@ import { SystemBehaviorMigrationSeed } from './outbound/seed/system-behavior-mig
   ],
   exports: [
     SystemBehaviorService,
-    ProjectRuntimeContextPolicyService,
     BehaviorBindingService,
     LifecycleHookDispatcher,
     LifecycleHookEmitter,

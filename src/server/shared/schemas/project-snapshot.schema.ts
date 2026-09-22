@@ -183,18 +183,6 @@ export const AcpProviderRequirementSchema = z
   })
   .strict();
 
-export const DecisionModelRequirementSchema = z
-  .object({
-    ref: RefSchema.refine(
-      (ref) => ref.startsWith('decision-model:') && z.uuid().safeParse(ref.slice('decision-model:'.length)).success,
-      'Invalid decision model requirement ref',
-    ),
-    name: z.string().min(1).max(200),
-    backendKind: z.string().min(1).max(100),
-    externalModelId: z.string().min(1).max(500),
-  })
-  .strict();
-
 export const SafeMcpSnapshotSchema = z.object({
   ref: RefSchema,
   name: z.string().min(1).max(200),

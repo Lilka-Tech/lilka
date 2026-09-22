@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
-import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import { type PortableInvestigativeMemory, PortableInvestigativeMemoryCodec } from './portable-investigative-memory.codec';
 import { parsePortableMarkdown, serializePortableMarkdown } from './portable-markdown';
@@ -126,7 +125,6 @@ export class PortableConfigurationStore {
             ...document.config.skillRefs,
             ...document.config.mcpRefs,
             ...document.config.toolRefs,
-            ...portableCognitiveEngines(document.config.cognitivePolicy).map((engine) => engine.ref),
           ]
         : document.config.steps.flatMap((step) => [step.agentRef, step.subAgencyRef].filter((value): value is string => Boolean(value)));
     return [...new Set(refs.filter((ref) => !installed.has(ref)))].sort();

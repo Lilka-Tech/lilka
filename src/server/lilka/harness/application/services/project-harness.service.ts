@@ -231,7 +231,6 @@ export class ProjectHarnessService {
       const status = await this.gitStatus.inspect(portable.root, portable.mode === 'workspace' ? 'project' : 'dedicated');
       let manifest: PortableManifest | undefined;
       let sync: PortableSyncState | undefined;
-      let decisionBindings: Awaited<ReturnType<ApplyProjectSnapshotUseCase['describeDecisionBindings']>> = [];
       try {
         manifest = await this.portableManifests?.read(portable.root);
         const localResources = this.portableConfigurationReconciliation
@@ -245,12 +244,6 @@ export class ProjectHarnessService {
         sync = await this.portableSyncState?.inspect(portable.project, Boolean(portable.project.harnessSharingEnabled), localResources);
         // An invalid filesystem has already produced a useful diagnostic. Do
         // not inspect it again outside that diagnostic boundary and throw 500.
-        if (!sync?.error) {
-          const requirements = this.portableConfigurationReconciliation?.inspectDecisionRequirements
-            ? await this.portableConfigurationReconciliation.inspectDecisionRequirements(portable.root)
-            : [];
-          decisionBindings = requirements.length && this.applySnapshot ? await this.applySnapshot.describeDecisionBindings(projectId, requirements) : [];
-        }
       } catch (error) {
         if (!this.isPortableInspectionError(error)) throw error;
         sync = {
@@ -279,7 +272,7 @@ export class ProjectHarnessService {
         manifestVersion: manifest?.schemaVersion ?? 1,
         resourceCounts: counts,
         reconciliation:
-          sync || decisionBindings.length
+          sync
             ? {
                 created: [],
                 updated: [],
@@ -287,7 +280,6 @@ export class ProjectHarnessService {
                 conflicts: [],
                 pendingReview: [],
                 rejected: [],
-                ...(decisionBindings.length ? { decisionBindings } : {}),
                 pendingLocalChanges: sync?.pendingLocalChanges,
                 pendingFilesystemChanges: sync?.pendingFilesystemChanges,
               }
@@ -346,7 +338,7 @@ export class ProjectHarnessService {
     };
   }
 
-  async reconcile(projectId: string, acpBindings?: Record<string, string>, decisionBindings?: Record<string, string>) {
+  async reconcile(projectId: string, acpBindings?: Record<string, string>) {
     await this.assertSharingEnabled(projectId);
     const portable = typeof this.location.resolvePortable === 'function' ? await this.location.resolvePortable(projectId).catch(() => null) : null;
     if (portable && portableRootIsReady(portable.migrationState)) {
@@ -367,7 +359,6 @@ export class ProjectHarnessService {
             await this.applySnapshot.execute(projectId, snapshot, {
               reviewedHarness: false,
               acpBindings,
-              decisionBindings,
               portableDeletions: removedResources,
             });
           },
@@ -388,7 +379,7 @@ export class ProjectHarnessService {
       });
     }
     const { harnessRoot } = await this.location.resolve(projectId);
-    const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings, decisionBindings);
+    const result = await this.reconciliation.apply(projectId, harnessRoot, acpBindings);
     const adopted = result.conflicts.length === 0 && result.rejected.length === 0 && result.pendingReview.length === 0;
     await this.projects.update(projectId, {
       harnessAdoptionStatus: adopted ? 'adopted' : 'pending_review',

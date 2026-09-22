@@ -16,7 +16,7 @@ export const ToolResponseSchema = z
     projectId: z.string().nullable().optional(),
     ref: z.string().nullable().optional(),
     runtimeName: z.string().nullable().optional(),
-    executorType: z.enum(['http', 'mcp', 'composition', 'script', 'cognitive-runtime']).nullable().optional(),
+    executorType: z.enum(['http', 'mcp', 'composition', 'script']).nullable().optional(),
     executor: z.record(z.string(), z.unknown()).nullable().optional(),
     outputSchema: z.record(z.string(), z.unknown()).nullable().optional(),
     status: z.string().optional(),

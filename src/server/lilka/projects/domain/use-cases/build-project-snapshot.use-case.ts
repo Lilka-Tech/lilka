@@ -153,10 +153,10 @@ export class BuildProjectSnapshotUseCase {
     const projectBehaviorSettings = (await this.behaviorSettings?.find({ where: { projectId } })) ?? [];
     const parsePortableEngineRef = (entry: string) => {
       const [kind, id] = entry.split(':');
-      if ((kind === 'model' || kind === 'decision' || kind === 'acp') && id?.trim()) return { kind, id: id.trim() } as const;
+      if ((kind === 'model' || kind === 'acp') && id?.trim()) return { kind, id: id.trim() } as const;
       return null;
     };
-    const policyEngineMap = new Map<string, { kind: 'model' | 'decision' | 'acp'; id: string }>();
+    const policyEngineMap = new Map<string, { kind: 'model' | 'acp'; id: string }>();
     // A behavior's `prompts.agentId` under `executorKind: 'acp'` is semantically overloaded by key:
     // - 'agent-controller' resolves it as a cognitive ACP *provider* (engine {kind:'acp'}); it is
     //   portable as `acp-provider:<id>` and requires an ACP requirement + local binding on import.
@@ -166,9 +166,8 @@ export class BuildProjectSnapshotUseCase {
     const behaviorAgentIdReferences = new Set<string>();
     for (const setting of projectBehaviorSettings) {
       const prompts = setting.prompts ?? {};
-      const add = (engine: { kind: 'model' | 'decision' | 'acp'; id: string }) => policyEngineMap.set(`${engine.kind}:${engine.id}`, engine);
+      const add = (engine: { kind: 'model' | 'acp'; id: string }) => policyEngineMap.set(`${engine.kind}:${engine.id}`, engine);
       if (prompts.modelId?.trim()) add({ kind: 'model', id: prompts.modelId.trim() });
-      if (prompts.decisionModelId?.trim()) add({ kind: 'decision', id: prompts.decisionModelId.trim() });
       if (prompts.executorKind === 'acp' && prompts.agentId?.trim()) {
         if (setting.behaviorKey === 'agent-controller') add({ kind: 'acp', id: prompts.agentId.trim() });
         else behaviorAgentIdReferences.add(prompts.agentId.trim());

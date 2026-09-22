@@ -1,6 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { type BehaviorHookKey, HOOKABLE_BEHAVIOR_KEYS, type LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { BehaviorHookService } from './behavior-hook.service';
@@ -27,7 +26,7 @@ export class LifecycleHookDispatcher {
   }
 
   async dispatchAndWait(payload: LifecycleHookPayload): Promise<void> {
-    if (isSystem2Forbidden() || !this.behaviorHooks || !this.behaviors || !this.executor) return;
+    if (!this.behaviorHooks || !this.behaviors || !this.executor) return;
     if (payload.hookEvent === 'ComputerHistoryBatch') return;
     const behaviorKeys = payload.behaviorKeys ?? HOOKABLE_BEHAVIOR_KEYS;
     await this.dispatchAsync(payload, behaviorKeys);

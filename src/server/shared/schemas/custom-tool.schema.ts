@@ -106,26 +106,6 @@ export const CompositionNodeSchema = z
   .strict();
 export const CompositionToolExecutorSchema = z.object({ type: z.literal('composition'), nodes: z.array(CompositionNodeSchema).min(1).max(128) }).strict();
 
-export const CognitiveRuntimeToolExecutorSchema = z
-  .object({
-    type: z.literal('cognitive-runtime'),
-    behaviorKey: z.enum([
-      'agent-controller',
-      'memory-context',
-      'knowledge-context',
-      'context-filter',
-      'tool-routing',
-      'reasoning-auxiliary',
-      'generation-auxiliary',
-      'coding-auxiliary',
-      'memory-write-tool',
-      'subagent-delegation',
-      'workflow-transition',
-    ]),
-    modelId: z.string().uuid().optional(),
-  })
-  .strict();
-
 export const ScriptToolExecutorSchema = z
   .object({
     type: z.literal('script'),
@@ -143,7 +123,6 @@ export const CustomToolExecutorSchema = z.discriminatedUnion('type', [
   HttpToolExecutorSchema,
   McpToolExecutorSchema,
   CompositionToolExecutorSchema,
-  CognitiveRuntimeToolExecutorSchema,
   ScriptToolExecutorSchema,
 ]);
 

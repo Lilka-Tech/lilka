@@ -54,9 +54,7 @@ export class SystemBehaviorService {
           executorKind: config.executorKind,
           ...(config.executorKind === 'acp'
             ? { agentId: config.agentId ?? '' }
-            : config.executorKind === 'decision'
-              ? { decisionModelId: config.decisionModelId ?? '' }
-              : { modelId: config.modelId ?? '' }),
+            : { modelId: config.modelId ?? '' }),
         }),
       );
       // Backwards-compatible mirror for the legacy `prompt` field and the compression variant keys.
@@ -188,7 +186,7 @@ export class SystemBehaviorService {
           customized: true,
         }),
       );
-      if (definition.kind === 'agency-backed' && ['executorKind', 'modelId', 'agentId', 'decisionModelId'].some((key) => incoming[key] !== undefined)) {
+      if (definition.kind === 'agency-backed' && ['executorKind', 'modelId', 'agentId'].some((key) => incoming[key] !== undefined)) {
         await this.applyAgencyExecutor(input.behaviorKey, projectId, pickExecutorPromptFields({ ...prompts, ...incoming }));
       }
     });

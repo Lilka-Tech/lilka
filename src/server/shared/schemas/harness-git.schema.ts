@@ -148,9 +148,6 @@ export const HarnessLockV1Schema = z
   .strict();
 
 export const HarnessReconciliationResultSchema = z.object({
-  decisionBindings: z
-    .array(z.object({ ref: z.string(), name: z.string(), backendKind: z.string(), externalModelId: z.string(), localId: z.uuid().nullable() }))
-    .optional(),
   acpBindings: z.array(z.object({ ref: z.string(), name: z.string(), localId: z.uuid().nullable() })).optional(),
   created: z.array(z.string()),
   updated: z.array(z.string()),

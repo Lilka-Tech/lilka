@@ -537,9 +537,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–36, HAR-44, HAR-48–53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Runtime Project/Harness/Behavior/Tool/model/shared consumers use only generic authority; legacy topology decoding is isolated to explicit migration input and cannot influence live execution.
-- [ ] Focused tests preserve snapshot round-trip, portable reconciliation, model reference validation, Tool DTO behavior, provider fetching, activity messages, and migration diagnostics.
-- [ ] Build gate passes; commit is `refactor(shared): remove cognitive topology consumers`.
+- [x] Runtime Project/Harness/Behavior/Tool/model/shared consumers use only generic authority; legacy topology decoding is isolated to explicit migration input and cannot influence live execution.
+- [x] Focused tests preserve snapshot round-trip, portable reconciliation, model reference validation, Tool DTO behavior, provider fetching, activity messages, and migration diagnostics.
+- [x] Build gate passes; commit is `refactor(shared): remove cognitive topology consumers`.
 **Tests**: integration
 **Gate**: build
 

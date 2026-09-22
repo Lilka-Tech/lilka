@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { canonicalizePortableCognitivePolicy, portableBackendId } from '@/server/shared/portable/cognitive-policy.schema';
+import { portableBackendId } from '@/server/shared/portable/cognitive-policy.schema';
 import { type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableConfigurationStore } from './portable-configuration-store.service';
 
@@ -72,7 +72,6 @@ export class PortableConfigurationProjectionService {
 
     for (const agent of snapshot.harness.agents) {
       const toolRefs = agent.toolPermissionRefs.filter((ref) => ref.startsWith('tool:'));
-      const decisionRequirements = snapshot.harness.decisionModels?.length ? snapshot.harness.decisionModels : undefined;
       const configuredSequence = (agent.executionSequence ?? []).map((entry) => {
         const ref = snapshotExecutionBackendRef(entry);
         return { ...entry, ref, id: portableBackendId(ref) };
@@ -135,12 +134,6 @@ export class PortableConfigurationProjectionService {
             frequencyPenalty: agent.frequencyPenalty,
             reasoningEffort: agent.reasoningEffort,
           },
-          executionStrategy: agent.executionStrategy ?? null,
-          decisionModelRef: agent.decisionModelRef ?? null,
-          decisionMode: agent.decisionMode,
-          decisionPolicy: agent.decisionPolicy ?? null,
-          ...(decisionRequirements?.length ? { decisionRequirements } : {}),
-          ...(agent.cognitivePolicy ? { cognitivePolicy: canonicalizePortableCognitivePolicy(agent.cognitivePolicy) } : {}),
         },
       });
     }

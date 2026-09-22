@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { redactSecrets, summarizeCommand, summarizeCommandWithArgs } from '@/server/shared/helpers/log-redaction.helper';
-import { assertSystem2Allowed, isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { ExecHelper } from '../../../../shared/helpers/exec.helper';
 
 interface CommandParseResult {
@@ -32,7 +31,6 @@ export class BashAdapter {
   ) {}
 
   async runBash(command: string, timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal, cwd?: string): Promise<string> {
-    assertSystem2Allowed('opaque_process_execution');
     this.logger.info(`command=${summarizeCommand(command)} timeout=${timeout}`);
     try {
       this.validateCommand(command);
@@ -58,11 +56,7 @@ export class BashAdapter {
   }
 
   async runBashWithArgs(command: string, args: string[], timeout = BashAdapter.DEFAULT_TIMEOUT, abortSignal?: AbortSignal, cwd?: string): Promise<string> {
-    // Fixed Git status has no hooks, external diff drivers, pager or configurable arguments.
-    const readOnlyStatus = command === 'git' && args.length === 1 && args[0] === 'status';
-    if (!readOnlyStatus) assertSystem2Allowed('opaque_process_execution');
-    const processArgs = readOnlyStatus && isSystem2Forbidden() ? ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args] : args;
-    return await this.executeWithArgs(command, processArgs, timeout, abortSignal, cwd, summarizeCommandWithArgs(command, args));
+    return await this.executeWithArgs(command, args, timeout, abortSignal, cwd, summarizeCommandWithArgs(command, args));
   }
 
   private async executeWithArgs(

@@ -2,7 +2,6 @@ import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { CustomToolResolution } from '@/server/shared/types/custom-tool-resolution';
 import type { AgentCapabilityMode } from '../enums/agents/agent-capability-mode.enum';
 import type { ToolExecutionMode } from '../enums/agents/tool-execution-mode.enum';
-import type { CognitiveOperationChunk } from './cognitive-operation-event';
 
 export type MessageContentPart =
   | { type: 'text'; text: string }
@@ -52,7 +51,6 @@ export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
   engineCapabilities?: import('./agent-harness-engine-capabilities').AgentHarnessEngineCapabilities;
-  cognitivePolicy?: import('./cognitive-policy').CognitivePolicy | null;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;
   skillUseMode?: AgentCapabilityMode;
@@ -228,7 +226,6 @@ export type StoredStreamPart = {
 };
 
 export type AssistantDomainStreamChunk =
-  | CognitiveOperationChunk
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning-delta'; text: string }
   | { type: 'tool-call'; toolCallId?: string; toolName: string; input: unknown; inputReplaced?: boolean; acpKind?: string | null }

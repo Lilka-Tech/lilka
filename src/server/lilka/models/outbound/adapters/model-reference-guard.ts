@@ -2,7 +2,6 @@ import { EntityManager, In } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
-import { cognitivePolicyEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import { ModelEntity } from '../../domain/entities/model.entity';
 
 /** Run in the same transaction as deletion so catalog refresh cannot sever local identities. */
@@ -26,11 +25,10 @@ export async function referencedModelIds(manager: EntityManager, ids: string[], 
   if (manager.connection.hasMetadata(AgentEntity)) {
     const agents = await manager
       .getRepository(AgentEntity)
-      .find({ select: { id: true, executionSequence: true, fallbackModelIds: true, cognitivePolicy: true } });
+      .find({ select: { id: true, executionSequence: true, fallbackModelIds: true } });
     for (const agent of agents) {
       for (const entry of agent.executionSequence ?? []) if (entry.type === 'model' && candidates.has(entry.id)) referenced.add(entry.id);
       for (const id of agent.fallbackModelIds ?? []) if (candidates.has(id)) referenced.add(id);
-      for (const engine of cognitivePolicyEngines(agent.cognitivePolicy)) if (engine.kind === 'model' && candidates.has(engine.id)) referenced.add(engine.id);
     }
   }
   if (manager.connection.hasMetadata(ProjectSyncMappingEntity)) {

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { type z } from 'zod';
-import { canonicalizePortableCognitivePolicy, portableBackendId, portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
+import { portableBackendId } from '@/server/shared/portable/cognitive-policy.schema';
 import { SkillSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
 import {
@@ -106,9 +106,6 @@ export class PortableConfigurationImportService {
         ...document.config.mcpRefs,
         ...document.config.toolRefs,
         ...(document.config.advisorBindings ?? []).map((binding) => binding.agentRef),
-        ...(document.config.decisionModelRef ? [document.config.decisionModelRef] : []),
-        ...portableCognitiveEngines(document.config.cognitivePolicy).map((engine) => engine.ref),
-        ...(document.config.decisionRequirements ?? []).map((requirement) => requirement.ref),
       ];
       add({
         kind: 'agent',
@@ -175,7 +172,6 @@ export class PortableConfigurationImportService {
             ? { ...entry, id: portableBackendId(entry.ref) }
             : entry,
         ),
-        ...(config.cognitivePolicy ? { cognitivePolicy: canonicalizePortableCognitivePolicy(config.cognitivePolicy) } : {}),
       },
     });
   }

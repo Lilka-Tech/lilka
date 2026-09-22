@@ -10,7 +10,6 @@ import { AgencyVersionRepository } from '@/server/lilka/agency-versions/applicat
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -50,7 +49,6 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
 import { type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
-import { COGNITIVE_REF_TYPES, portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
@@ -67,7 +65,6 @@ import { HarnessRefResolverService } from '../services/harness-ref-resolver.serv
 export type ProjectSnapshotApplyOptions = {
   reviewedHarness?: boolean;
   acpBindings?: Record<string, string>;
-  decisionBindings?: Record<string, string>;
   portableDeletions?: Array<{ kind: string; ref: string }>;
 };
 
@@ -114,7 +111,6 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
     @Optional() private readonly guides?: GuideService,
     @Optional() private readonly skillMutations?: SkillMutationService,
-    @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
     @Optional() private readonly deleteAgent?: DeleteAgentUseCase,
     @Optional() private readonly deleteAgency?: DeleteAgencyUseCase,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
@@ -161,13 +157,12 @@ export class ApplyProjectSnapshotUseCase {
     preparedSkillNames: Map<string, string>,
   ): Promise<ProjectEntity> {
     const acpBindings = await this.resolveAcpBindings(projectId, snapshot, options.acpBindings ?? {});
-    const decisionBindings = await this.resolveCognitiveDecisionBindings(projectId, snapshot, options.decisionBindings ?? {});
     await this.projects.update(projectId, {
       lastSyncStatus: ProjectSyncStatus.SYNCING,
       lastSyncError: null,
     });
     const ids = new Map<string, string>();
-    for (const [ref, id] of [...acpBindings, ...decisionBindings]) ids.set(ref, id);
+    for (const [ref, id] of acpBindings) ids.set(ref, id);
     if (snapshot.harness.modelRequirements?.length) {
       const localModels = (await this.models?.findAll()) ?? [];
       for (const requirement of snapshot.harness.modelRequirements) {
@@ -230,14 +225,6 @@ export class ApplyProjectSnapshotUseCase {
       await this.refs.registerMapping({
         projectId,
         entityType: 'acp-provider',
-        harnessRef: ref,
-        localId,
-        remoteRef: ref,
-      });
-    for (const [ref, localId] of decisionBindings)
-      await this.refs.registerMapping({
-        projectId,
-        entityType: 'decision-model',
         harnessRef: ref,
         localId,
         remoteRef: ref,
@@ -1401,46 +1388,9 @@ export class ApplyProjectSnapshotUseCase {
     );
   }
 
-  async describeDecisionBindings(projectId: string, requirements: NonNullable<ProjectSnapshot['harness']['decisionModels']>) {
-    const local = (await this.decisionModels?.find()) ?? [];
-    return Promise.all(
-      requirements.map(async (requirement) => {
-        const id = (await this.refs.resolveMappedLocalId(projectId, requirement.ref)) ?? parseHarnessRef(requirement.ref).id;
-        return {
-          ...requirement,
-          localId: local.find((model) => model.id === id)?.id ?? null,
-        };
-      }),
-    );
-  }
-
-  private async resolveCognitiveDecisionBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
-    const requirements = snapshot.harness.decisionModels ?? [];
-    const refs = new Set(requirements.map((requirement) => requirement.ref));
-    for (const ref of Object.keys(selected))
-      if (!refs.has(ref)) throw new BadRequestException(`Decision engine binding is not referenced by this import: ${ref}`);
-    if (refs.size === 0) return new Map<string, string>();
-    const local = (await this.decisionModels?.find()) ?? [];
-    const bindings = new Map<string, string>();
-    for (const requirement of requirements) {
-      const id = selected[requirement.ref] ?? (await this.refs.resolveMappedLocalId(projectId, requirement.ref)) ?? parseHarnessRef(requirement.ref).id;
-      const model = local.find((candidate) => candidate.id === id);
-      if (!model) throw new BadRequestException(`Cognitive decision engine requires a local binding: ${requirement.ref}`);
-      if ([...bindings.values()].includes(model.id))
-        throw new BadRequestException(`Distinct cognitive decision engines cannot share a local binding: ${requirement.ref}`);
-      bindings.set(requirement.ref, model.id);
-    }
-    return bindings;
-  }
-
   private async resolveAcpBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
     const refs = new Set([
       ...(snapshot.harness.acpProviders ?? []).map((item) => item.ref),
-      ...snapshot.harness.agents.flatMap((agent) =>
-        portableCognitiveEngines(agent.cognitivePolicy)
-          .filter((engine) => engine.kind === 'acp')
-          .map((engine) => engine.ref),
-      ),
       ...snapshot.harness.behaviors.flatMap((behavior) => this.runtimeBehaviorEngineHarnessRefs(behavior).filter((ref) => ref.startsWith('acp-provider:'))),
       ...snapshot.harness.agents.flatMap((agent) => (agent.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef)),
     ]);
@@ -1477,7 +1427,6 @@ export class ApplyProjectSnapshotUseCase {
         ...snapshot.harness.providers,
         ...snapshot.harness.models,
         ...(snapshot.harness.acpProviders ?? []),
-        ...(snapshot.harness.decisionModels ?? []),
         ...snapshot.harness.agents,
         ...snapshot.harness.agencies,
         ...snapshot.harness.commands,
@@ -1528,12 +1477,11 @@ export class ApplyProjectSnapshotUseCase {
     const providers = new Set(snapshot.harness.providers.map((item) => item.ref));
     const models = new Set([...snapshot.harness.models, ...(snapshot.harness.modelRequirements ?? [])].map((item) => item.ref));
     const acpProviders = snapshot.harness.acpProviders ? new Set(snapshot.harness.acpProviders.map((item) => item.ref)) : null;
-    const decisions = new Set((snapshot.harness.decisionModels ?? []).map((item) => item.ref));
     for (const behavior of snapshot.harness.behaviors) {
       for (const ref of this.runtimeBehaviorEngineHarnessRefs(behavior)) {
-        const kind = ref.startsWith('model:') ? 'model' : ref.startsWith('acp-provider:') ? 'acp' : ref.startsWith('decision-model:') ? 'decision' : null;
-        const available = kind === 'model' ? models : kind === 'acp' ? acpProviders : kind === 'decision' ? decisions : null;
-        if (available && !available.has(ref)) throw new NotFoundException(`Snapshot cognitive ${kind} engine ref is missing: ${ref}`);
+        const kind = ref.startsWith('model:') ? 'model' : ref.startsWith('acp-provider:') ? 'acp' : null;
+        const available = kind === 'model' ? models : kind === 'acp' ? acpProviders : null;
+        if (available && !available.has(ref)) throw new NotFoundException(`Snapshot ${kind} Engine ref is missing: ${ref}`);
       }
     }
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
@@ -1551,10 +1499,6 @@ export class ApplyProjectSnapshotUseCase {
       for (const binding of agent.advisorBindings ?? []) {
         if (!agents.has(binding.agentRef) || binding.agentRef === agent.ref)
           throw new BadRequestException(`Snapshot advisor reference is missing or self-referencing: ${binding.agentRef}`);
-      }
-      for (const engine of portableCognitiveEngines(agent.cognitivePolicy)) {
-        const available = engine.kind === 'model' ? models : engine.kind === 'acp' ? acpProviders : decisions;
-        if (!available?.has(engine.ref)) throw new NotFoundException(`Snapshot cognitive ${engine.kind} engine ref is missing: ${engine.ref}`);
       }
       if (agent.modelRef && !models.has(agent.modelRef)) throw new NotFoundException(`Snapshot agent model ref is missing: ${agent.modelRef}`);
       for (const entry of agent.executionSequence ?? []) {
@@ -1729,7 +1673,7 @@ export class ApplyProjectSnapshotUseCase {
 
   private parseRuntimeBehaviorEngineToken(token: string) {
     const [kind, id] = token.split(':');
-    if ((kind === 'model' || kind === 'decision' || kind === 'acp') && id?.trim()) return { kind, id: id.trim() } as const;
+    if ((kind === 'model' || kind === 'acp') && id?.trim()) return { kind, id: id.trim() } as const;
     return null;
   }
 
@@ -1741,7 +1685,6 @@ export class ApplyProjectSnapshotUseCase {
     const refs: string[] = [];
     const prompts = behavior.prompts;
     if (prompts.modelId?.trim()) refs.push(`model:${prompts.modelId.trim()}`);
-    if (prompts.decisionModelId?.trim()) refs.push(`decision-model:${prompts.decisionModelId.trim()}`);
     // Only 'agent-controller' resolves `agentId` as a cognitive ACP *provider* engine. Every other
     // behavior carries `agentId` as a portable *agent* reference (validated separately), so it must
     // not be surfaced here as an ACP provider requirement/binding.
@@ -1753,7 +1696,7 @@ export class ApplyProjectSnapshotUseCase {
     const refs: string[] = [];
     for (const raw of `${prompts.engineRefs ?? ''},${prompts.deniedRefs ?? ''}`.split(',')) {
       const parsed = this.parseRuntimeBehaviorEngineToken(raw.trim());
-      if (parsed) refs.push(`${COGNITIVE_REF_TYPES[parsed.kind]}:${parsed.id}`);
+      if (parsed) refs.push(`${parsed.kind === 'model' ? 'model' : 'acp-provider'}:${parsed.id}`);
     }
     return refs;
   }
@@ -1765,15 +1708,6 @@ export class ApplyProjectSnapshotUseCase {
     behaviorKey?: ProjectSnapshot['harness']['behaviors'][number]['key'],
   ): Record<string, string> {
     const next = { ...prompts };
-    const decisionSourceIdToRef = new Map(
-      ((snapshot.harness.decisionModels ?? []) as Array<{ ref: string }>).map((requirement) => [parseHarnessRef(requirement.ref).id, requirement.ref]),
-    );
-    if (next.decisionModelId?.trim()) {
-      const raw = next.decisionModelId.trim();
-      const ref = decisionSourceIdToRef.get(raw) ?? `decision-model:${raw}`;
-      const mapped = ids.get(ref);
-      if (mapped) next.decisionModelId = mapped;
-    }
     if (next.modelId?.trim()) {
       const mapped = ids.get(`model:${next.modelId.trim()}`);
       if (mapped) next.modelId = mapped;
@@ -1799,7 +1733,7 @@ export class ApplyProjectSnapshotUseCase {
           if (!token) return '';
           const parsed = this.parseRuntimeBehaviorEngineToken(token);
           if (!parsed) return token;
-          const harnessRef = `${COGNITIVE_REF_TYPES[parsed.kind]}:${parsed.id}`;
+          const harnessRef = `${parsed.kind === 'model' ? 'model' : 'acp-provider'}:${parsed.id}`;
           const mapped = ids.get(harnessRef);
           return mapped ? `${parsed.kind}:${mapped}` : token;
         })

@@ -4,7 +4,6 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { parseHookCommandOutput } from '@/server/shared/helpers/hook-command-output.helper';
-import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { HookHandler, LifecycleHookPayload } from '@/server/shared/types/lifecycle-hook';
 
 export type HookCommandResult = { stdout: string; exitCode: number };
@@ -17,7 +16,6 @@ export class HookCommandExecutorService {
   ) {}
 
   async executeWithOutput(binding: BehaviorHookBindingEntity, handler: HookHandler, payload: LifecycleHookPayload): Promise<HookCommandResult> {
-    assertSystem2Allowed('opaque_hook_command');
     const command = (platform() === 'win32' ? handler.commandWindows : handler.command)?.trim() ?? handler.command?.trim();
     if (!command) return { stdout: '', exitCode: 0 };
 

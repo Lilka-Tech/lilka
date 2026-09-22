@@ -5,7 +5,6 @@ import { join, resolve } from 'node:path';
 import { Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { portableCognitiveEngines } from '@/server/shared/portable/cognitive-policy.schema';
 import type { ProjectSnapshot } from '@/server/shared/schemas/project-snapshot.schema';
 import { ProjectSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { PortableFilesystem } from '../portable/portable-filesystem.service';
@@ -126,26 +125,6 @@ export class PortableConfigurationReconciliationService {
       'checkpoint.json',
       `${JSON.stringify({ resources: manifest.resources, localResources: manifest.resources })}\n`,
     );
-  }
-
-  async inspectDecisionRequirements(root: string): Promise<NonNullable<ProjectSnapshot['harness']['decisionModels']>> {
-    const requirements = new Map<string, NonNullable<ProjectSnapshot['harness']['decisionModels']>[number]>();
-    for (const document of await this.imports.inspect(root)) {
-      if (document.kind !== 'agent') continue;
-      const refs = new Set(
-        portableCognitiveEngines(document.document.config.cognitivePolicy)
-          .filter((engine) => engine.kind === 'decision')
-          .map((engine) => engine.ref),
-      );
-      for (const requirement of document.document.config.decisionRequirements ?? []) {
-        if (refs.size > 0 && !refs.has(requirement.ref)) continue;
-        const existing = requirements.get(requirement.ref);
-        if (existing && (existing.backendKind !== requirement.backendKind || existing.externalModelId !== requirement.externalModelId))
-          throw new Error(`Conflicting cognitive decision requirement: ${requirement.ref}`);
-        requirements.set(requirement.ref, requirement);
-      }
-    }
-    return [...requirements.values()];
   }
 
   async previewSnapshot(snapshot: ProjectSnapshot): Promise<
@@ -446,23 +425,6 @@ export class PortableConfigurationReconciliationService {
         if (!next.harness.acpProviders) next.harness.acpProviders = [];
         if (!next.harness.acpProviders.some((item) => item.ref === requirement.ref)) next.harness.acpProviders.push(requirement);
       }
-      if (config.decisionRequirements?.length) {
-        const requirements = new Map(
-          ((next.harness.decisionModels ?? []) as Array<{ ref: string; backendKind: string; externalModelId?: string }>).map((item) => [item.ref, item]),
-        );
-        const decisionRefs = new Set(
-          portableCognitiveEngines(config.cognitivePolicy)
-            .filter((engine) => engine.kind === 'decision')
-            .map((engine) => engine.ref),
-        );
-        for (const incoming of config.decisionRequirements.filter((requirement) => decisionRefs.size === 0 || decisionRefs.has(requirement.ref))) {
-          const existing = requirements.get(incoming.ref);
-          if (existing && (existing.backendKind !== incoming.backendKind || existing.externalModelId !== incoming.externalModelId))
-            throw new Error(`Conflicting cognitive decision requirement: ${incoming.ref}`);
-          requirements.set(incoming.ref, incoming);
-        }
-        next.harness.decisionModels = [...requirements.values()];
-      }
       const replacement = {
         ref: ref('agent', value.id),
         name: value.document.metadata.name,
@@ -484,20 +446,14 @@ export class PortableConfigurationReconciliationService {
         frequencyPenalty: config.generation.frequencyPenalty,
         reasoningEffort: config.generation.reasoningEffort,
         executionSequence: config.executionSequence as never[],
-        executionStrategy: config.executionStrategy ?? null,
-        decisionModelRef: config.decisionModelRef,
-        decisionMode: config.decisionMode,
-        decisionPolicy: config.decisionPolicy,
         toolPermissionRefs: config.toolRefs,
         advisorBindings: config.advisorBindings,
         mcpRefs: config.mcpRefs,
         skillRefs: config.skillRefs,
       };
-      const cognitivePolicy = config.cognitivePolicy ?? null;
       if (current) {
         Object.assign(current, replacement);
-        current.cognitivePolicy = cognitivePolicy;
-      } else next.harness.agents.push({ ...replacement, cognitivePolicy } as never);
+      } else next.harness.agents.push(replacement as never);
       if (!next.meta.linkedAgentRefs.includes(replacement.ref)) next.meta.linkedAgentRefs.push(replacement.ref);
     } else if (value.kind === 'agency') {
       const current = next.harness.agencies.find((item) => stableId(item.ref) === value.id.toLocaleLowerCase());
