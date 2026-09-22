@@ -295,7 +295,9 @@ describe('production closed conversation entry', () => {
     const empty = await settle(closed.service, a.runId);
     expect(closed.effects).toEqual([]);
     expect(closed.requests).toEqual([]);
-    expect(empty.closedTrace).toEqual([{ sequence: 1, kind: 'catalog', proposalCount: 0, durationMs: expect.any(Number), outcome: 'no_authorized_capabilities' }]);
+    expect(empty.closedTrace).toEqual([
+      { sequence: 1, kind: 'catalog', proposalCount: 0, durationMs: expect.any(Number), outcome: 'no_authorized_capabilities' },
+    ]);
     const emptyResult = JSON.parse(closed.messages.at(-1).text);
     expect(emptyResult.engine).toEqual({ kind: 'decision', provider: 'not_invoked' });
     expect(emptyResult.outcomes.at(-1)).toMatchObject({

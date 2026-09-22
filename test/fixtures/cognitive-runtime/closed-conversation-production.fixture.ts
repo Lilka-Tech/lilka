@@ -221,9 +221,7 @@ export function fixture(
           ...(authorized && !options.noTools
             ? [
                 catalogItem,
-                ...(options.helper
-                  ? [{ ...catalogItem, key: 'registry:read_identity', name: 'read_identity', parametersSchema: helperTool.inputSchema }]
-                  : []),
+                ...(options.helper ? [{ ...catalogItem, key: 'registry:read_identity', name: 'read_identity', parametersSchema: helperTool.inputSchema }] : []),
               ]
             : []),
           ...(options.advisor
@@ -281,6 +279,13 @@ export function fixture(
       {
         async *consultAdvisorStream(input: any) {
           effects.push({ advisorId: input.advisorRef.id, question: input.question });
+          yield {
+            type: 'advisor-start',
+            advisorSessionId: input.advisorRef.id,
+            advisorId: input.advisorRef.id,
+            advisorName: advisorAgent.name,
+            depth: input.depth,
+          };
           return { text: 'B', advisorId: input.advisorRef.id, advisorName: advisorAgent.name };
         },
       } as any,
@@ -345,7 +350,11 @@ function chooseFixtureAnswer(id: string, keys: string[], effectCount: number, op
     if (effectCount === 0) return 'proposal:registry:read_identity';
     return effectCount === 1 ? 'proposal:registry:read_status' : 'DONE';
   }
-  return effectCount ? (keys.includes('DONE') ? 'DONE' : (keys.at(-1) ?? 'ABSTAIN')) : (keys.find((key) => key.startsWith('proposal:')) ?? keys[0] ?? 'ABSTAIN');
+  return effectCount
+    ? keys.includes('DONE')
+      ? 'DONE'
+      : (keys.at(-1) ?? 'ABSTAIN')
+    : (keys.find((key) => key.startsWith('proposal:')) ?? keys[0] ?? 'ABSTAIN');
 }
 
 export async function settle(service: ConversationGenerationRunService, runId: any) {
