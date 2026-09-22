@@ -9,11 +9,10 @@ import {
 } from '@/server/lilka/messages/domain/services/advisor-boundary';
 import { hasSuccessfulAdvisorTransfer } from '@/server/lilka/messages/domain/services/task-control-tool-result';
 import { resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import { CognitivePolicySchema, resolveChildExecutionLimits } from '@/server/shared/types/cognitive-policy';
 
 function agent(overrides: Partial<AgentEntity> = {}): AgentEntity {
   return {
-    cognitivePolicy: CognitivePolicySchema.parse({ version: 1, controller: 'closed' }),
+    injectKnowledgeContext: true,
     knowledgeLabIds: ['shared', 'secret'],
     ...overrides,
   } as AgentEntity;
@@ -26,7 +25,7 @@ describe('COMP-05/06/16 explicit auxiliary boundaries', () => {
     expect(policy.permissions.toolNames).toEqual([]);
     expect(policy.control).toBe('consult');
     expect(policy.limits).toEqual({ maxCalls: 1, maxDepth: 3, timeoutMs: 60000, maxOutputTokens: 2048 });
-    expect(narrowAdvisorContext(agent(), agent(), policy).cognitivePolicy?.memory.retrieval).toBe(false);
+    expect(narrowAdvisorContext(agent(), agent(), policy).injectKnowledgeContext).toBe(false);
     expect(narrowAdvisorContext(agent(), agent(), policy).knowledgeLabIds).toEqual([]);
   });
 
@@ -47,14 +46,11 @@ describe('COMP-05/06/16 explicit auxiliary boundaries', () => {
   test('opted-in retrieval is intersected with caller scopes and knowledge sources', () => {
     const child = agent();
     const caller = agent({ knowledgeLabIds: ['shared'] });
-    caller.cognitivePolicy!.memory.scopes = [];
-    caller.cognitivePolicy!.memory.maxResults = 2;
     const policy = resolveAdvisorPolicy();
     policy.context.includeMemory = true;
     policy.context.includeKnowledge = true;
     const result = narrowAdvisorContext(child, caller, policy);
-    expect(result.cognitivePolicy!.memory.scopes).toEqual([]);
-    expect(result.cognitivePolicy!.memory.maxResults).toBe(2);
+    expect(result.injectKnowledgeContext).toBe(true);
     expect(result.knowledgeLabIds).toEqual(['shared']);
     expect(child.knowledgeLabIds).toEqual(['shared', 'secret']);
   });
@@ -101,19 +97,16 @@ describe('COMP-05/06/16 explicit auxiliary boundaries', () => {
   });
 
   test('configured aggregate limits permit more than three deliberate consultations and release concurrency after errors or cancellation', () => {
-    const policy = CognitivePolicySchema.parse({ version: 1, controller: 'generative', children: { maxCalls: 5, maxConcurrent: 1, maxDepth: 6 } });
-    expect(resolveChildExecutionLimits(policy)).toEqual({ maxCalls: 5, maxConcurrent: 1, maxDepth: 6 });
-    expect(resolveChildExecutionLimits()).toEqual({ maxCalls: 3, maxConcurrent: 3, maxDepth: 3 });
+    const limits = { maxCalls: 5, maxConcurrent: 1 };
     const budget = createAdvisorRunBudget();
-    const release = reserveAdvisorRun(budget, policy);
-    expect(() => reserveAdvisorRun(budget, policy)).toThrow('advisor_concurrency_limit');
+    const release = reserveAdvisorRun(budget, limits);
+    expect(() => reserveAdvisorRun(budget, limits)).toThrow('advisor_concurrency_limit');
     release();
     release();
-    for (let index = 0; index < 4; index++) reserveAdvisorRun(budget, policy)();
+    for (let index = 0; index < 4; index++) reserveAdvisorRun(budget, limits)();
     expect(budget).toEqual({ attempts: 5, active: 0 });
-    expect(() => reserveAdvisorRun(budget, policy)).toThrow('advisor_total_call_limit');
-    policy.children.maxCalls = 0;
-    expect(() => reserveAdvisorRun(createAdvisorRunBudget(), policy)).toThrow('advisor_total_call_limit');
+    expect(() => reserveAdvisorRun(budget, limits)).toThrow('advisor_total_call_limit');
+    expect(() => reserveAdvisorRun(createAdvisorRunBudget(), { ...limits, maxCalls: 0 })).toThrow('advisor_total_call_limit');
   });
 
   test('only a successful correlated transfer returns task control to the recipient', () => {
