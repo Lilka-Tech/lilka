@@ -25,7 +25,6 @@ import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/dom
 import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
 import type { DecisionRequest } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
 import type { CapabilityCatalogItem } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
@@ -41,6 +40,7 @@ import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../contracts/agent.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
+import { ConversationProjectLookupContract } from '../contracts/conversation-project-lookup.contract';
 import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import type {
@@ -85,7 +85,7 @@ export class ClosedConversationSessionService {
     private readonly engines: DecisionModelRegistryService,
     private readonly conversations: ConversationContract,
     private readonly messages: MessagesRepository,
-    private readonly projects: ProjectRepository,
+    private readonly projects: ConversationProjectLookupContract,
     @Optional() private readonly generativeRouter?: CognitiveModelRouterService,
   ) {}
 

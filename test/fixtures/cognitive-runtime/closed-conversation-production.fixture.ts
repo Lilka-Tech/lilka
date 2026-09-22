@@ -248,7 +248,7 @@ export function fixture(
           return { id: 'message' };
         },
       } as any,
-      { findOne: async () => (options.allSources ? { localFolderPath: '/workspace' } : null) } as any,
+      { findById: async () => (options.allSources ? { localFolderPath: '/workspace' } : null) } as any,
       options.generativeRouter,
     );
   const createService = () =>

@@ -1,5 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
@@ -33,6 +34,7 @@ import { AiContract } from './domain/contracts/ai.contract';
 import { CognitiveContextSelectionContract } from './domain/contracts/cognitive-context-selection.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
+import { ConversationProjectLookupContract } from './domain/contracts/conversation-project-lookup.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
 import { KnowledgeContextContract } from './domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from './domain/contracts/memory-context.contract';
@@ -147,6 +149,11 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ConversationGenerationRunService,
     ClosedExecutionCheckpointService,
     ClosedConversationSessionService,
+    {
+      provide: ConversationProjectLookupContract,
+      useFactory: (projects: Repository<ProjectEntity>) => ({ findById: (id: string) => projects.findOne({ where: { id } }) }),
+      inject: [getRepositoryToken(ProjectEntity)],
+    },
     RuntimeInspectionAdapter,
     { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     ConversationGenerationBootstrapService,
