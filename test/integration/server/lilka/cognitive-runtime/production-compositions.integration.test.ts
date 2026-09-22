@@ -58,36 +58,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
       expect(h.stub.modelRequests).toEqual([]);
       expect(inspectionEffects).toBe(0);
       expect(view.capabilitySetHashStatus).toBe('available');
-      for (const operation of view.operations) {
-        if (operation.engine?.kind !== 'decision') {
-          expect(operation.contractStatus).toBe('not_applicable');
-          expect(operation.contract).toBeUndefined();
-          if (operation.engine) expect(operation.contractReason).toBe('generative_operation_has_no_system1_contract');
-          continue;
-        }
-        expect({ key, operation: operation.operation, status: operation.contractStatus }).toEqual({ key, operation: operation.operation, status: 'available' });
-        expect(operation.contract).toHaveProperty('providerNeutral.space.questions');
-        expect(operation.contract).toHaveProperty('wire.questions');
-        expect(operation.contract).toHaveProperty('normalization');
-        expect(operation.argumentCoverage.sources).toEqual(key === 'system1First' ? ['message_slot', 'constant'] : ['constant']);
-        const covered = operation.argumentCoverage.capabilities as any[];
-        expect(covered).toHaveLength(key === 'system1First' ? 2 : 1);
-        const runtimeCapability = covered.find((item) => item.capability.id === 'runtime:record_status');
-        expect(runtimeCapability.requiredFields).toEqual([
-          { name: 'enabled', status: 'resolved', source: 'constant' },
-          { name: 'count', status: 'resolved', source: 'constant' },
-        ]);
-        expect(runtimeCapability.requiredInput).toEqual([]);
-        expect(runtimeCapability.arguments.enabled.value).toBe(true);
-        expect(runtimeCapability.arguments.count.value).toBe(2);
-        if (key === 'system1First') {
-          const advisorCapability = covered.find((item) => item.capability.kind === 'agent');
-          expect(advisorCapability.capability.id).toStartWith('advisor:');
-          expect(advisorCapability.requiredFields).toEqual([{ name: 'question', status: 'resolved', source: 'message_slot' }]);
-          expect(advisorCapability.requiredInput).toEqual([]);
-          expect(advisorCapability.arguments.question.value).toBe('Record the project status.');
-        }
-      }
+      for (const operation of view.operations) assertInspectedOperation(key, operation);
       if (key === 'system2Only') continue;
       const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
       const expectedToolChoices = [
@@ -101,7 +72,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
             ...(key.startsWith('system1') ? { openArgumentNames: [] } : {}),
           },
         },
-        ...(key === 'system1First'
+        ...(key.endsWith('First')
           ? [
               {
                 questionId: 'tool_choice',
@@ -134,7 +105,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         confidence: 'provider_reported_0_to_1',
         selectedId: 'answers[questionId].choice',
         probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
-        candidates: ['tool:record_status', ...(key === 'system1First' ? ['tool:ask_advisor_system_2_only'] : [])],
+        candidates: ['tool:record_status', ...(key.endsWith('First') ? ['tool:ask_advisor_system_2_only'] : [])],
         aliases: {},
       });
       await orchestrator.runDomainCycle({ agent: persisted, domain: 'tool_routing', state: selectionContract.providerNeutral.state });
@@ -164,6 +135,39 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
     await h.close();
   }
 }, 30000);
+
+function assertInspectedOperation(key: string, operation: any): void {
+  if (operation.engine?.kind !== 'decision') {
+    expect(operation.contractStatus).toBe('not_applicable');
+    expect(operation.contract).toBeUndefined();
+    if (operation.engine) expect(operation.contractReason).toBe('generative_operation_has_no_system1_contract');
+    return;
+  }
+  expect({ key, operation: operation.operation, status: operation.contractStatus }).toEqual({ key, operation: operation.operation, status: 'available' });
+  expect(operation.contract).toHaveProperty('providerNeutral.space.questions');
+  expect(operation.contract).toHaveProperty('wire.questions');
+  expect(operation.contract).toHaveProperty('normalization');
+  expect(operation.argumentCoverage.sources).toEqual(key.endsWith('First') ? ['message_slot', 'constant'] : ['constant']);
+  const covered = operation.argumentCoverage.capabilities as any[];
+  expect(covered).toHaveLength(key.endsWith('First') ? 2 : 1);
+  const runtimeCapability = covered.find((item) => item.capability.id === 'runtime:record_status');
+  expect(runtimeCapability.requiredFields).toEqual([
+    { name: 'enabled', status: 'resolved', source: 'constant' },
+    { name: 'count', status: 'resolved', source: 'constant' },
+  ]);
+  expect(runtimeCapability.requiredInput).toEqual([]);
+  expect(runtimeCapability.arguments.enabled.value).toBe(true);
+  expect(runtimeCapability.arguments.count.value).toBe(2);
+  if (key.endsWith('First')) assertAdvisorCoverage(covered);
+}
+
+function assertAdvisorCoverage(covered: any[]): void {
+  const advisorCapability = covered.find((item) => item.capability.kind === 'agent');
+  expect(advisorCapability.capability.id).toStartWith('advisor:');
+  expect(advisorCapability.requiredFields).toEqual([{ name: 'question', status: 'resolved', source: 'message_slot' }]);
+  expect(advisorCapability.requiredInput).toEqual([]);
+  expect(advisorCapability.arguments.question.value).toBe('Record the project status.');
+}
 
 test('four persisted composition seeds execute through the public conversation route with their declared controllers', async () => {
   const h = await createPersistedRuntimeHarness();
