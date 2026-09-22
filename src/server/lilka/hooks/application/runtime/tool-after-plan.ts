@@ -1,4 +1,3 @@
-import type { ModuleRef } from '@nestjs/core';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 
@@ -8,10 +7,9 @@ export function includesToolAfterTransform(plan: ResolvedToolAfterPlan | undefin
   return plan?.transforms.includes(transform) ?? false;
 }
 
-export async function resolveProjectToolAfterPlan(moduleRef: ModuleRef | undefined, projectId?: string): Promise<ResolvedToolAfterPlan> {
-  if (!moduleRef || !projectId) return EMPTY_TOOL_AFTER_PLAN;
+export async function resolveProjectToolAfterPlan(repository: HookConfigurationRepository | undefined, projectId?: string): Promise<ResolvedToolAfterPlan> {
+  if (!repository || !projectId) return EMPTY_TOOL_AFTER_PLAN;
   try {
-    const repository = moduleRef.get(HookConfigurationRepository, { strict: false });
     const definitions = await repository.listForOwner('project', projectId);
     const transforms = definitions
       .filter((definition) => definition.enabled && definition.boundary === 'tool' && definition.phase === 'after')

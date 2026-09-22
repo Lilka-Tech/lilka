@@ -23,6 +23,7 @@ import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain
 import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { EMPTY_TOOL_AFTER_PLAN, includesToolAfterTransform, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import {
@@ -120,6 +121,28 @@ const ACP_DISCOVERY_TIMEOUT_MS = 45_000;
 
 function escapeSandboxLiteral(value: string): string {
   return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+}
+
+function requireTerminalCommand(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('terminal/create requires a "command" string');
+  return value;
+}
+
+function requireWorkspaceCwd(value: string | undefined): string {
+  if (!value) throw new Error('terminal/create requires a workspace cwd');
+  return value;
+}
+
+function stringArguments(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function environmentEntries(value: unknown): Array<{ name?: unknown; value?: unknown }> {
+  return Array.isArray(value) ? value : [];
+}
+
+function numericLimit(value: unknown): number {
+  return typeof value === 'number' ? value : Number.POSITIVE_INFINITY;
 }
 
 /**
@@ -239,6 +262,7 @@ export class AcpStreamAdapter {
     @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
     @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
     @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
+    @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {}
 
   async *generateStream(params: AcpStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -374,7 +398,7 @@ export class AcpStreamAdapter {
     }
     const keepAlive = privateCuration ? false : requestedKeepAlive;
     const [toolAfterPlan, activeProject, resolvedCapabilities] = await Promise.all([
-      resolveProjectToolAfterPlan(this.moduleRef, params.projectId),
+      resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId),
       this.resolveActiveProject(params.projectId),
       this.agentCapabilityResolver?.resolve(agent.id, params.projectId as UUID).catch(() => undefined),
     ]);
@@ -983,7 +1007,7 @@ export class AcpStreamAdapter {
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
     const permittedMcps = curationAllowed ? [] : (params.permittedMcps ?? []);
-    const toolAfterPlan = params.toolAfterPlan ?? (await resolveProjectToolAfterPlan(this.moduleRef, params.projectId));
+    const toolAfterPlan = params.toolAfterPlan ?? (await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId));
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
@@ -1608,20 +1632,37 @@ export class AcpStreamAdapter {
   // ----- terminal/* handlers -----
 
   private async handleCreateTerminal(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<{ terminalId: string }> {
-    const command = params?.command;
-    if (typeof command !== 'string') throw new Error('terminal/create requires a "command" string');
-
-    const args = Array.isArray(params?.args) ? params.args.filter((arg): arg is string => typeof arg === 'string') : [];
+    const { command, args, requestedCwd, workspaceCwd, envEntries, outputByteLimit } = this.parseTerminalRequest(params, context);
     this.workspaceCommandSafety.assertExecutableAllowed(command, args);
-    const requestedCwd = typeof params?.cwd === 'string' ? params.cwd : context.workspaceCwd;
-    if (!requestedCwd || !context.workspaceCwd) throw new Error('terminal/create requires a workspace cwd');
-    const cwd = await this.fileValidator.validatePath(requestedCwd, context.workspaceCwd);
-    const envEntries = Array.isArray(params?.env) ? (params.env as Array<{ name?: unknown; value?: unknown }>) : [];
-    const sandboxTmp = resolve(context.workspaceCwd, '.lilka-tmp');
+    const cwd = await this.fileValidator.validatePath(requestedCwd, workspaceCwd);
+    const env = await this.createTerminalEnvironment(workspaceCwd, envEntries);
+    const sandboxed = createSandboxedTerminalCommand(command, args, workspaceCwd);
+    const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const terminalId = randomUUID();
+    const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
+    this.attachTerminalListeners(terminalId, handle);
+    context.terminals.set(terminalId, handle);
+    return { terminalId };
+  }
+
+  private parseTerminalRequest(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext) {
+    const workspaceCwd = requireWorkspaceCwd(context.workspaceCwd);
+    return {
+      command: requireTerminalCommand(params?.command),
+      requestedCwd: typeof params?.cwd === 'string' ? params.cwd : workspaceCwd,
+      workspaceCwd,
+      args: stringArguments(params?.args),
+      envEntries: environmentEntries(params?.env),
+      outputByteLimit: numericLimit(params?.outputByteLimit),
+    };
+  }
+
+  private async createTerminalEnvironment(workspaceCwd: string, envEntries: Array<{ name?: unknown; value?: unknown }>): Promise<NodeJS.ProcessEnv> {
+    const sandboxTmp = resolve(workspaceCwd, '.lilka-tmp');
     await mkdir(sandboxTmp, { recursive: true });
     const env: NodeJS.ProcessEnv = {
       // biome-ignore lint/style/useNamingConvention: environment variable name
-      HOME: context.workspaceCwd,
+      HOME: workspaceCwd,
       // biome-ignore lint/style/useNamingConvention: environment variable name
       TMPDIR: sandboxTmp,
       // biome-ignore lint/style/useNamingConvention: environment variable name
@@ -1631,31 +1672,24 @@ export class AcpStreamAdapter {
       // biome-ignore lint/style/useNamingConvention: environment variable name
       TERM: process.env.TERM ?? 'xterm-256color',
     };
-    for (const entry of envEntries) {
+    for (const entry of envEntries)
       if (entry && typeof entry.name === 'string' && !['HOME', 'TMPDIR', 'PATH'].includes(entry.name)) env[entry.name] = String(entry.value ?? '');
-    }
-    const outputByteLimit = typeof params?.outputByteLimit === 'number' ? params.outputByteLimit : Number.POSITIVE_INFINITY;
+    return env;
+  }
 
-    const sandboxed = createSandboxedTerminalCommand(command, args, context.workspaceCwd);
-    const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
-    const terminalId = randomUUID();
-    const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
-
+  private attachTerminalListeners(terminalId: string, handle: AcpTerminalHandle): void {
     const appendOutput = (chunk: Buffer) => {
       handle.output.push(chunk.toString('utf-8'));
       this.truncateTerminalOutput(handle);
     };
-    child.stdout?.on('data', appendOutput);
-    child.stderr?.on('data', appendOutput);
-    child.on('exit', (code, signal) => {
+    handle.child.stdout?.on('data', appendOutput);
+    handle.child.stderr?.on('data', appendOutput);
+    handle.child.on('exit', (code, signal) => {
       handle.exitStatus = { exitCode: code, signal: signal ?? null };
     });
-    child.on('error', (err) => {
+    handle.child.on('error', (err) => {
       this.logger.warn(`ACP terminal "${terminalId}" process error: ${err.message}`);
     });
-
-    context.terminals.set(terminalId, handle);
-    return { terminalId };
   }
 
   private handleTerminalOutput(

@@ -32,6 +32,7 @@ import { ExecutionJournalService } from '@/server/lilka/execution-traces/applica
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -148,6 +149,7 @@ export class AiAdapter implements AiContract {
     @Optional() private readonly agents?: AgentContract,
     @Optional() private readonly stepContexts?: StepContextContract,
     @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
+    @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {}
 
   generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
@@ -193,7 +195,7 @@ export class AiAdapter implements AiContract {
         : undefined;
     const compressionEnabled = !params.childExecution && !agent.cognitivePolicy && !decisionOnly && compressionBehavior?.enabled !== false;
     let resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
-    const toolAfterPlan = await resolveProjectToolAfterPlan(this.moduleRef, params.projectId);
+    const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
     // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.

@@ -36,67 +36,63 @@ async function runThroughLifecycle(plan: { readonly transforms: readonly string[
 
 describe('RTK tool.after transform', () => {
   it('resolves enabled Project transforms from Hook configuration', async () => {
-    const moduleRef = {
-      get: () => ({
-        listForOwner: async () => [
-          {
-            enabled: true,
-            boundary: 'tool',
-            phase: 'after',
-            actions: [
-              {
-                enabled: true,
-                kind: 'transform',
-                config: { transform: { id: 'rtk' } },
-              },
-            ],
-          },
-        ],
-      }),
+    const repository = {
+      listForOwner: async () => [
+        {
+          enabled: true,
+          boundary: 'tool',
+          phase: 'after',
+          actions: [
+            {
+              enabled: true,
+              kind: 'transform',
+              config: { transform: { id: 'rtk' } },
+            },
+          ],
+        },
+      ],
     } as any;
-    expect(await resolveProjectToolAfterPlan(moduleRef, 'project-1')).toEqual({
+    expect(await resolveProjectToolAfterPlan(repository, 'project-1')).toEqual({
       transforms: ['rtk'],
     });
   });
 
   it('excludes disabled Hook definitions and Actions', async () => {
-    const moduleRef = {
-      get: () => ({
-        listForOwner: async () => [
-          {
-            enabled: false,
-            boundary: 'tool',
-            phase: 'after',
-            actions: [
-              {
-                enabled: true,
-                kind: 'transform',
-                config: { transform: { id: 'rtk' } },
-              },
-            ],
-          },
-          {
-            enabled: true,
-            boundary: 'tool',
-            phase: 'after',
-            actions: [
-              {
-                enabled: false,
-                kind: 'transform',
-                config: { transform: { id: 'other' } },
-              },
-            ],
-          },
-        ],
-      }),
+    const repository = {
+      listForOwner: async () => [
+        {
+          enabled: false,
+          boundary: 'tool',
+          phase: 'after',
+          actions: [
+            {
+              enabled: true,
+              kind: 'transform',
+              config: { transform: { id: 'rtk' } },
+            },
+          ],
+        },
+        {
+          enabled: true,
+          boundary: 'tool',
+          phase: 'after',
+          actions: [
+            {
+              enabled: false,
+              kind: 'transform',
+              config: { transform: { id: 'other' } },
+            },
+          ],
+        },
+      ],
     } as any;
-    expect(await resolveProjectToolAfterPlan(moduleRef, 'project-1')).toEqual(EMPTY_TOOL_AFTER_PLAN);
+    expect(await resolveProjectToolAfterPlan(repository, 'project-1')).toEqual(EMPTY_TOOL_AFTER_PLAN);
   });
 
   it('returns an empty immutable plan when Hook storage is unavailable', async () => {
     const plan = await resolveProjectToolAfterPlan(
       {
-        get: () => {
+        listForOwner: () => {
           throw new Error('unavailable');
         },
       } as any,

@@ -99,64 +99,152 @@ export class HookRuntimeCoordinator {
     const policy = action.failurePolicy as ActionFailurePolicy;
     const attempts = policy.kind === 'retry' ? policy.maxAttempts : 1;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
-      const cancellationReason = this.cancellation(input);
-      if (cancellationReason) {
-        await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'cancelled', attempt, [], null, cancellationReason, {}, planRevision));
-        throw new HookRuntimeError('HOOK_EXECUTION_CANCELLED', actionExecutionId, cancellationReason);
-      }
-      await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'started', attempt, [], null, null, {}, planRevision));
+      await this.assertNotCancelled(action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
       try {
-        const result = await input.executeAction(action, { attempt, signal: input.signal });
-        const nextState = this.applyEffectsAtomically(input.plan.event, state, result.effects ?? []);
-        replaceObject(state, nextState);
-        await emit(
-          this.event(
-            input.plan,
-            hookExecutionId,
-            action,
-            actionExecutionId,
-            'completed',
-            attempt,
-            result.effects ?? [],
-            null,
-            null,
-            result.identity ?? {},
-            planRevision,
-          ),
-        );
+        await this.executeAttempt(action, state, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
         return;
       } catch (error) {
-        const code = stableErrorCode(error);
-        if (input.asynchronousReaction) {
-          await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'reaction_failed', attempt, [], code, null, {}, planRevision));
-          return;
-        }
-        await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'failed', attempt, [], code, null, {}, planRevision));
-        if (policy.kind === 'continue') return;
-        if (policy.kind === 'fallback') {
-          const fallback = actions.get(policy.actionId);
-          if (!fallback) throw new HookRuntimeError('HOOK_FALLBACK_NOT_FOUND', actionExecutionId);
-          consumedFallbacks.add(fallback.id);
-          await this.executeWithPolicy(
-            fallback,
-            actions,
-            state,
-            input,
-            hookExecutionId,
-            planRevision,
-            emit,
-            new Set([...visited, action.id]),
-            consumedFallbacks,
-          );
-          return;
-        }
-        if (policy.kind === 'retry' && attempt < attempts) {
-          if (policy.delayMs > 0) await (input.sleep ?? defaultSleep)(policy.delayMs);
-          continue;
-        }
-        throw new HookRuntimeError(code, actionExecutionId);
+        const outcome = await this.handleAttemptError({
+          error,
+          action,
+          actions,
+          state,
+          input,
+          hookExecutionId,
+          actionExecutionId,
+          planRevision,
+          attempt,
+          attempts,
+          emit,
+          visited,
+          consumedFallbacks,
+        });
+        if (outcome === 'return') return;
       }
     }
+  }
+
+  private async assertNotCancelled(
+    action: RuntimeAction,
+    input: ExecuteInput,
+    hookExecutionId: string,
+    actionExecutionId: string,
+    planRevision: string,
+    attempt: number,
+    emit: (event: HookRuntimeEvent) => Promise<void>,
+  ): Promise<void> {
+    const reason = this.cancellation(input);
+    if (!reason) return;
+    await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'cancelled', attempt, [], null, reason, {}, planRevision));
+    throw new HookRuntimeError('HOOK_EXECUTION_CANCELLED', actionExecutionId, reason);
+  }
+
+  private async handleAttemptError(context: {
+    error: unknown;
+    action: RuntimeAction;
+    actions: Map<string, RuntimeAction>;
+    state: JsonObject;
+    input: ExecuteInput;
+    hookExecutionId: string;
+    actionExecutionId: string;
+    planRevision: string;
+    attempt: number;
+    attempts: number;
+    emit: (event: HookRuntimeEvent) => Promise<void>;
+    visited: Set<string>;
+    consumedFallbacks: Set<string>;
+  }): Promise<'retry' | 'return'> {
+    const { action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit } = context;
+    const outcome = await this.handleFailure(context.error, action, input, hookExecutionId, actionExecutionId, planRevision, attempt, emit);
+    if (outcome === 'return') return 'return';
+    const policy = action.failurePolicy as ActionFailurePolicy;
+    if (policy.kind === 'fallback') {
+      await this.executeFallback(
+        policy,
+        action,
+        context.actions,
+        context.state,
+        input,
+        hookExecutionId,
+        planRevision,
+        emit,
+        context.visited,
+        context.consumedFallbacks,
+        actionExecutionId,
+      );
+      return 'return';
+    }
+    if (policy.kind === 'retry' && attempt < context.attempts) {
+      if (policy.delayMs > 0) await (input.sleep ?? defaultSleep)(policy.delayMs);
+      return 'retry';
+    }
+    throw new HookRuntimeError(stableErrorCode(context.error), actionExecutionId);
+  }
+
+  private async executeAttempt(
+    action: RuntimeAction,
+    state: JsonObject,
+    input: ExecuteInput,
+    hookExecutionId: string,
+    actionExecutionId: string,
+    planRevision: string,
+    attempt: number,
+    emit: (event: HookRuntimeEvent) => Promise<void>,
+  ): Promise<void> {
+    await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'started', attempt, [], null, null, {}, planRevision));
+    const result = await input.executeAction(action, { attempt, signal: input.signal });
+    replaceObject(state, this.applyEffectsAtomically(input.plan.event, state, result.effects ?? []));
+    await emit(
+      this.event(
+        input.plan,
+        hookExecutionId,
+        action,
+        actionExecutionId,
+        'completed',
+        attempt,
+        result.effects ?? [],
+        null,
+        null,
+        result.identity ?? {},
+        planRevision,
+      ),
+    );
+  }
+
+  private async handleFailure(
+    error: unknown,
+    action: RuntimeAction,
+    input: ExecuteInput,
+    hookExecutionId: string,
+    actionExecutionId: string,
+    planRevision: string,
+    attempt: number,
+    emit: (event: HookRuntimeEvent) => Promise<void>,
+  ): Promise<'continue' | 'return'> {
+    const code = stableErrorCode(error);
+    const status = input.asynchronousReaction ? 'reaction_failed' : 'failed';
+    await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, status, attempt, [], code, null, {}, planRevision));
+    if (input.asynchronousReaction || (action.failurePolicy as ActionFailurePolicy).kind === 'continue') return 'return';
+    return 'continue';
+  }
+
+  private async executeFallback(
+    policy: Extract<ActionFailurePolicy, { kind: 'fallback' }>,
+    action: RuntimeAction,
+    actions: Map<string, RuntimeAction>,
+    state: JsonObject,
+    input: ExecuteInput,
+    hookExecutionId: string,
+    planRevision: string,
+    emit: (event: HookRuntimeEvent) => Promise<void>,
+    visited: Set<string>,
+    consumedFallbacks: Set<string>,
+    actionExecutionId: string,
+  ): Promise<void> {
+    const fallback = actions.get(policy.actionId);
+    if (!fallback) throw new HookRuntimeError('HOOK_FALLBACK_NOT_FOUND', actionExecutionId);
+    consumedFallbacks.add(fallback.id);
+    await this.executeWithPolicy(fallback, actions, state, input, hookExecutionId, planRevision, emit, new Set([...visited, action.id]), consumedFallbacks);
   }
 
   private applyEffectsAtomically(event: HookEvent, state: JsonObject, effects: HookEffect[]): JsonObject {

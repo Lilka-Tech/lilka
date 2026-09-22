@@ -5,6 +5,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { EMPTY_TOOL_AFTER_PLAN, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
@@ -72,6 +73,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     private readonly logger: PinoLogger,
     private readonly targetScope: ConversationTargetScopeService,
     @Optional() @Inject(ModuleRef) private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {
     this.cleanupTimer = setInterval(() => void this.pruneIdleSessions(), 30_000);
   }
@@ -87,7 +89,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     await this.targetScope.assertAgentPrewarm(input);
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
-    const toolAfterPlan = await resolveProjectToolAfterPlan(this.moduleRef, input.projectId);
+    const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, input.projectId);
     const conversationAcpOptions = await this.resolveConversationAcpOptions(input.conversationId);
     const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId, conversationAcpOptions);
 
@@ -166,7 +168,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         throw new CognitiveOperationUnsupportedError('loop', 'acp_warm_engine_mismatch', invocation?.engine);
       }
     }
-    const toolAfterPlan = await resolveProjectToolAfterPlan(this.moduleRef, scope.projectId);
+    const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, scope.projectId);
     const conversationAcpOptions = await this.resolveConversationAcpOptions(scope.conversationId);
     if (
       entry.fingerprint !== (await this.buildFingerprint(agent, toolAfterPlan, scope.projectId, conversationAcpOptions)) ||

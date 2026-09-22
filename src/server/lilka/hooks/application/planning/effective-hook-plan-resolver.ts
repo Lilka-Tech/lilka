@@ -45,41 +45,10 @@ const COMPOSE_SCOPE_ORDER: OwnerType[] = ['user', 'project', 'agent'];
 
 export class EffectiveHookPlanResolver {
   resolve(input: ResolveInput) {
-    const candidates = input.definitions.filter(
-      (definition) =>
-        definition.boundary === input.event.boundary && definition.phase === input.event.phase && definition.ownerId === input.owners[definition.ownerType],
-    );
+    const candidates = matchingDefinitions(input);
     const mode = candidates.some((definition) => definition.resolution === 'override') ? 'override' : candidates.length > 0 ? 'compose' : 'empty';
-    const evaluations: Array<ConditionEvaluation & { definitionId: string }> = [];
-    const selected: HookPlanDefinition[] = [];
-    let winnerId: string | null = null;
-    let disabled = false;
-
-    if (mode === 'override') {
-      for (const scope of OVERRIDE_SCOPE_ORDER) {
-        const scoped = candidates.filter((definition) => definition.resolution === 'override' && definition.ownerType === scope).sort(compareOrdered);
-        for (const definition of scoped) {
-          const evaluation = evaluateCondition(definition.condition, input.metadata);
-          evaluations.push({ definitionId: definition.id, ...evaluation });
-          if (!evaluation.matched) continue;
-          winnerId = definition.id;
-          disabled = !definition.enabled;
-          if (definition.enabled) selected.push(definition);
-          break;
-        }
-        if (winnerId) break;
-      }
-    } else if (mode === 'compose') {
-      for (const scope of COMPOSE_SCOPE_ORDER) {
-        for (const definition of candidates.filter((item) => item.resolution === 'compose' && item.ownerType === scope).sort(compareOrdered)) {
-          const evaluation = evaluateCondition(definition.condition, input.metadata);
-          evaluations.push({ definitionId: definition.id, ...evaluation });
-          if (definition.enabled && evaluation.matched) selected.push(definition);
-        }
-      }
-    }
-
-    const definitions = selected.map((definition) => ({
+    const selection = selectDefinitions(mode, candidates, input.metadata);
+    const definitions = selection.selected.map((definition) => ({
       id: definition.id,
       ownerType: definition.ownerType,
       ownerId: definition.ownerId,
@@ -105,8 +74,54 @@ export class EffectiveHookPlanResolver {
     const revision = createHash('sha256')
       .update(stableJson({ event: input.event, definitions }))
       .digest('hex');
-    return deepFreeze({ event: { ...input.event }, revision, resolution: { mode, winnerId, disabled }, definitions, evaluations });
+    return deepFreeze({
+      event: { ...input.event },
+      revision,
+      resolution: { mode, winnerId: selection.winnerId, disabled: selection.disabled },
+      definitions,
+      evaluations: selection.evaluations,
+    });
   }
+}
+
+function matchingDefinitions(input: ResolveInput): HookPlanDefinition[] {
+  return input.definitions.filter(
+    (definition) =>
+      definition.boundary === input.event.boundary && definition.phase === input.event.phase && definition.ownerId === input.owners[definition.ownerType],
+  );
+}
+
+function selectDefinitions(mode: 'override' | 'compose' | 'empty', candidates: HookPlanDefinition[], metadata: Metadata) {
+  if (mode === 'override') return selectOverride(candidates, metadata);
+  if (mode === 'compose') return selectComposed(candidates, metadata);
+  return { selected: [], evaluations: [], winnerId: null, disabled: false };
+}
+
+function selectOverride(candidates: HookPlanDefinition[], metadata: Metadata) {
+  const evaluations: Array<ConditionEvaluation & { definitionId: string }> = [];
+  for (const scope of OVERRIDE_SCOPE_ORDER) {
+    const scoped = candidates.filter((definition) => definition.resolution === 'override' && definition.ownerType === scope).sort(compareOrdered);
+    for (const definition of scoped) {
+      const evaluation = evaluateCondition(definition.condition, metadata);
+      evaluations.push({ definitionId: definition.id, ...evaluation });
+      if (!evaluation.matched) continue;
+      return { selected: definition.enabled ? [definition] : [], evaluations, winnerId: definition.id, disabled: !definition.enabled };
+    }
+  }
+  return { selected: [], evaluations, winnerId: null, disabled: false };
+}
+
+function selectComposed(candidates: HookPlanDefinition[], metadata: Metadata) {
+  const selected: HookPlanDefinition[] = [];
+  const evaluations: Array<ConditionEvaluation & { definitionId: string }> = [];
+  for (const scope of COMPOSE_SCOPE_ORDER) {
+    for (const definition of candidates.filter((item) => item.resolution === 'compose' && item.ownerType === scope).sort(compareOrdered)) {
+      const evaluation = evaluateCondition(definition.condition, metadata);
+      evaluations.push({ definitionId: definition.id, ...evaluation });
+      if (definition.enabled && evaluation.matched) selected.push(definition);
+    }
+  }
+  return { selected, evaluations, winnerId: null, disabled: false };
 }
 
 function compareOrdered(left: { order: number; id: string }, right: { order: number; id: string }): number {
@@ -115,11 +130,17 @@ function compareOrdered(left: { order: number; id: string }, right: { order: num
 
 function evaluateCondition(condition: HookCondition | null, metadata: Metadata): ConditionEvaluation {
   if (!condition) return { matched: true, expression: 'always' };
-  if ('conditions' in condition) {
-    const results = condition.conditions.map((item) => evaluateCondition(item, metadata).matched);
-    return { matched: condition.op === 'all' ? results.every(Boolean) : results.some(Boolean), expression: condition.op };
-  }
+  if ('conditions' in condition) return evaluateConditionGroup(condition, metadata);
   if (condition.op === 'not') return { matched: !evaluateCondition(condition.condition, metadata).matched, expression: 'not' };
+  return evaluateLeafCondition(condition, metadata);
+}
+
+function evaluateConditionGroup(condition: Extract<HookCondition, { conditions: unknown }>, metadata: Metadata): ConditionEvaluation {
+  const results = condition.conditions.map((item) => evaluateCondition(item, metadata).matched);
+  return { matched: condition.op === 'all' ? results.every(Boolean) : results.some(Boolean), expression: condition.op };
+}
+
+function evaluateLeafCondition(condition: Exclude<HookCondition, { conditions: unknown } | { op: 'not' }>, metadata: Metadata): ConditionEvaluation {
   const actual = readPath(metadata, condition.path);
   if (condition.op === 'exists') return { matched: actual !== undefined, expression: `${condition.path} exists` };
   const expected = condition.value;
