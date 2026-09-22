@@ -627,9 +627,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-38–43
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] DOM tests edit every field and Action kind, reorder deterministically, retain an invalid draft, render field diagnostics, and never expose protected values.
-- [ ] At least 12 task-owned DOM cases pass at desktop widths.
-- [ ] Quick gate passes; commit is `feat(ui): add hook action editor`.
+- [x] DOM tests edit every field and Action kind, reorder deterministically, retain an invalid draft, render field diagnostics, and never expose protected values.
+- [x] At least 12 task-owned DOM cases pass at desktop widths.
+- [x] Quick gate passes; commit is `feat(ui): add hook action editor`.
 **Tests**: unit
 **Gate**: quick
 

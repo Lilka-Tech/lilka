@@ -280,12 +280,12 @@ Every ambiguity is resolved or recorded here.
 | HAR-35 | Migration | T9, T21-T24 | Complete |
 | HAR-36 | Migration | T12, T20, T22, T24, T33-T39 | In Progress |
 | HAR-37 | Migration | T22-T23, T33 | Complete |
-| HAR-38 | UI and transparency | Design | Pending |
-| HAR-39 | UI and transparency | Design | Pending |
-| HAR-40 | UI and transparency | Design | Pending |
-| HAR-41 | UI and transparency | T3 | In Progress |
+| HAR-38 | UI and transparency | T25-T31 | In Progress |
+| HAR-39 | UI and transparency | T25-T31 | In Progress |
+| HAR-40 | UI and transparency | T25-T31 | In Progress |
+| HAR-41 | UI and transparency | T3, T25-T31 | In Progress |
 | HAR-42 | UI and transparency | T4, T16 | Complete |
-| HAR-43 | UI and transparency | Design | Pending |
+| HAR-43 | UI and transparency | T25-T31 | In Progress |
 | HAR-44 | Post-event reactions | T15-T16, T24 | Complete |
 | HAR-45 | Post-event reactions | T2, T14 | Complete |
 | HAR-46 | Post-event reactions | T15-T16 | Complete |
