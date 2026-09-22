@@ -247,3 +247,34 @@ it('renders only declared collection fields and preserves a safe raw fallback (S
   expect(rawHtml).toContain('Raw collection');
   expect(rawHtml).toContain('kept');
 });
+
+it('S1OA-34/35/36 renders an actionable empty-authority result without duplicate empty arrays', () => {
+  const parsed = parseOperationalResult(
+    JSON.stringify({
+      version: 2,
+      engine: { kind: 'decision', provider: 'not_invoked' },
+      effectivePolicyHash: 'policy',
+      capabilitySetHash: 'empty',
+      traceRefs: [],
+      durationMs: 4,
+      outcomes: [
+        {
+          kind: 'conclusion',
+          id: 'conclusion',
+          status: 'partial',
+          stopReason: 'no_authorized_capabilities',
+          failedOperation: { operation: 'loop' },
+          partialResult: [],
+          result: [],
+          recoverableAction: { kind: 'none' },
+        },
+      ],
+    }),
+  );
+  const html = renderToStaticMarkup(<OperationalResultView result={parsed!} />);
+  expect(html).toContain('No decision engine invoked');
+  expect(html).toContain('No capability authorized for this request.');
+  expect(html).toContain('Recovery: none');
+  expect(html).not.toContain('Partial result</span><pre>[]</pre>');
+  expect(html).not.toContain('<pre>[]</pre>');
+});

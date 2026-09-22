@@ -259,8 +259,8 @@ function assertControllerTrace(h: any, key: string, run: any, output: string, ca
     expect(h.stub.modelRequests).toEqual([]);
     expect(calls).toEqual(['decision', 'decision']);
   } else if (key === 'system1First') {
-    expect(calls).toEqual(['decision', 'model', 'decision', 'decision', 'decision']);
-    expect(h.stub.modelRequests.map((request: any) => request.model)).toEqual([h.model.name]);
+    expect(calls).toEqual(['decision', 'model', 'decision', 'decision', 'decision', 'decision', 'model', 'decision']);
+    expect(h.stub.modelRequests.map((request: any) => request.model)).toEqual([h.model.name, h.model.name]);
     expect(output).toContain('Local model completed the task.');
     expect(run?.closedTrace?.filter((entry: any) => entry.kind === 'generation').map((entry: any) => entry.outcome)).toEqual(['requested', 'completed']);
   } else if (key === 'system2Only') {

@@ -193,6 +193,7 @@ function CompletionView({
   latestOperation?: Extract<OperationalOutcomeV2, { kind: 'action_proposal' }>;
   hasCollection: boolean;
 }) {
+  const noAuthorizedCapabilities = outcome.stopReason === 'no_authorized_capabilities';
   return (
     <section role={outcome.status === 'completed' ? 'status' : 'alert'}>
       <strong>
@@ -202,6 +203,7 @@ function CompletionView({
         {uiText('operational.operationLabel')} {outcome.failedOperation?.operation ?? latestOperation?.operation ?? 'loop'}
         {outcome.failedOperation?.capability ? ` · ${outcome.failedOperation.capability.id}` : ''}
       </p>
+      {noAuthorizedCapabilities ? <p style={{ margin: '4px 0' }}>{uiText('operational.noAuthorizedCapabilities')}</p> : null}
       <PartialResult value={outcome.partialResult} />
       <FinalResult value={outcome.result} hidden={hasCollection} />
       <p style={{ margin: 0 }}>
@@ -213,7 +215,7 @@ function CompletionView({
 }
 
 function PartialResult({ value }: { value: unknown }) {
-  if (value === undefined) return null;
+  if (emptyResult(value)) return null;
   return (
     <>
       <span>{uiText('operational.partialResult')}</span>
@@ -223,8 +225,12 @@ function PartialResult({ value }: { value: unknown }) {
 }
 
 function FinalResult({ value, hidden }: { value: unknown; hidden: boolean }) {
-  if (value === undefined || hidden) return null;
+  if (emptyResult(value) || hidden) return null;
   return <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(value)}</pre>;
+}
+
+function emptyResult(value: unknown): boolean {
+  return value === undefined || (Array.isArray(value) && value.length === 0);
 }
 
 function OperationalOutcomeV2View({
@@ -319,7 +325,7 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
       <header>
         <strong>{uiText('processing.decisionResult')}</strong>
         <div style={{ color: 'var(--lk-fg-3)', fontSize: 12 }}>
-          {result.engine.provider}
+          {result.engine.provider === 'not_invoked' ? uiText('operational.engineNotInvoked') : result.engine.provider}
           {result.engine.model ? ` · ${result.engine.model}` : ''} · {result.durationMs} ms
         </div>
       </header>

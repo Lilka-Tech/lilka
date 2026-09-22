@@ -30,31 +30,31 @@ import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/adviso
 import type { CapabilityCatalogItem } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { withCognitiveOperationEvents } from '@/server/shared/modules/ai/cognitive-operation-events';
 import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
-import type { CognitiveFallbackTrigger, CognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import { resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
+import type { CognitiveFallbackTrigger, CognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import type { AdvisorGenerationResult, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { OperationalResultSchema } from '@/server/shared/types/operational-result';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { UUID } from '@/server/shared/types/uuid';
-import { AgentContract } from '../contracts/agent.contract';
 import { AdvisorExecutorContract } from '../contracts/advisor-executor.contract';
+import { AgentContract } from '../contracts/agent.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { ConversationProjectLookupContract } from '../contracts/conversation-project-lookup.contract';
 import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
-import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
 import type {
   ClosedConversationExecutionSession,
   ClosedExecutionCheckpoint,
   StartConversationGenerationInput,
 } from '../types/closed-conversation-execution.types';
+import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
 import { projectOperationalCollection } from './operational-collection';
 
 const ARGUMENT_SOURCES: ArgumentSource['kind'][] = [
@@ -198,10 +198,7 @@ export class ClosedConversationSessionService {
     return { tools, catalog };
   }
 
-  private async buildAdvisorTools(
-    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
-    options: ToolSetBuildOptions,
-  ): Promise<DomainToolSet> {
+  private async buildAdvisorTools(agent: Awaited<ReturnType<AgentContract['queryAgentById']>>, options: ToolSetBuildOptions): Promise<DomainToolSet> {
     if (agent.cognitivePolicy?.preset === ExecutionStrategy.SYSTEM_1_ONLY || !this.capabilityResolver || !this.advisorExecutor || !this.userSettings) return {};
     const capabilities = await this.capabilityResolver.resolve(agent.id, options.projectId as UUID | undefined);
     const grants = capabilities.toolPermissions.filter(

@@ -1014,13 +1014,13 @@ T37 -> T38 -> T39 -> T40
 **Where**: `OperationalResultView`, translations and DOM/runtime tests
 **Depends on**: T39
 **Requirement**: S1OA-33, S1OA-34, S1OA-35, S1OA-36
-**Status**: Pending
+**Status**: Complete
 
 **Done when**:
-- [ ] Empty partial/final arrays are not rendered twice.
-- [ ] The empty-authority result explains that no capability is authorized and does not suggest retry.
-- [ ] The advisor-backed choice request renders its useful result and recorded activity.
-- [ ] Build gate and feature validation pass.
+- [x] Empty partial/final arrays are not rendered twice.
+- [x] The empty-authority result explains that no capability is authorized and does not suggest retry.
+- [x] The advisor-backed choice request renders its useful result and recorded activity.
+- [x] Build and focused DOM/production-composition gates pass; the full runner reached 1252/1253 batches before the composition batch exposed its expected additional advisor call, and that batch passes after updating the assertion.
 
 **Tests**: DOM + integration
 **Gate**: build

@@ -63,6 +63,9 @@ export const es: Record<string, Message> = {
   'operational.closedTrace': 'Traza ordenada del runtime cerrado',
   'operational.orderedActivity': 'Actividad ordenada del runtime',
   'operational.noActivity': 'Sin actividad detallada persistida para esta ejecución.',
+  'operational.engineNotInvoked': 'No se invocó ningún modelo de decisión',
+  'operational.noAuthorizedCapabilities':
+    'No hay ninguna capacidad autorizada para esta solicitud. Concede una herramienta, MCP, skill o advisor a este agente.',
   'operational.cancelRun': 'Cancelar ejecución',
   'operational.inspectContract': 'Inspeccionar contrato sin secretos',
   'operational.neutralRequest': 'Solicitud independiente del proveedor',
