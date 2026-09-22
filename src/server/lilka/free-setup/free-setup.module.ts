@@ -8,7 +8,7 @@ import { FreeSetupRouter } from './inbound/routers/free-setup.router';
 /**
  * Composes the existing provider/OAuth/ACP capabilities into the single
  * "Configurar Lilka Free" wizard surface. It is a leaf module: nothing imports
- * it back, so pulling in AcpsModule (which reaches Messages -> CognitiveRuntime)
+ * it back, so pulling in AcpsModule (which reaches Messages)
  * introduces no dependency cycle.
  */
 @Module({

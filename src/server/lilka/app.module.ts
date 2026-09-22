@@ -23,7 +23,6 @@ import { AppleIntelligenceModule } from './apple-intelligence/apple-intelligence
 import { LilkaBootstrapOrchestrator } from './bootstrap/lilka-bootstrap.orchestrator';
 import { LilkaDeferredBootstrapLauncher } from './bootstrap/lilka-deferred-bootstrap.launcher';
 import { PostListenBootstrapRunner } from './bootstrap/post-listen-bootstrap.runner';
-import { CognitiveRuntimeModule } from './cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from './commands/commands.module';
 import { ConnectorsModule } from './connectors/connectors.module';
 import { ConversationTemplatesModule } from './conversation-templates/conversation-templates.module';
@@ -117,7 +116,6 @@ const DomainModules = [
   AppearanceIconsModule,
   AppearanceThemesModule,
   CommandsModule,
-  CognitiveRuntimeModule,
   ConversationsModule,
   ConversationTemplatesModule,
   FilesystemModule,

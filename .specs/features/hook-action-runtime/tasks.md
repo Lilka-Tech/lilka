@@ -552,9 +552,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–28, HAR-31–37, HAR-44, HAR-50, HAR-52–54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Root/free-setup/model/project/messages modules, bootstrap runner, entity catalogs, routers, and seeds no longer register or call cognitive runtime or decision-model infrastructure.
-- [ ] Focused tests preserve application bootstrap, module resolution, Engine availability, migration ordering, existing database startup, and idempotent second startup.
-- [ ] Build gate passes; commit is `refactor(runtime): remove cognitive module wiring`.
+- [x] Root/free-setup/model/project/messages modules, bootstrap runner, entity catalogs, routers, and seeds no longer register or call cognitive runtime or decision-model infrastructure.
+- [x] Focused tests preserve application bootstrap, module resolution, Engine availability, migration ordering, existing database startup, and idempotent second startup.
+- [x] Build gate passes; commit is `refactor(runtime): remove cognitive module wiring`.
 **Tests**: integration
 **Gate**: build
 

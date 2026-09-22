@@ -162,10 +162,10 @@ export class CreateAgentUseCase {
       return {
         ...data,
         type: data.type === AgentType.SYSTEM ? AgentType.SYSTEM : derivedType,
-        modelId: modelEntries[0]?.id ?? null,
-        fallbackModelIds: modelEntries.slice(1).map((e) => e.id),
-        acpProviderId: acpEntries[0]?.id ?? null,
-        fallbackAcpProviderIds: acpEntries.slice(1).map((e) => e.id),
+        modelId: (modelEntries[0]?.id as UUID | undefined) ?? null,
+        fallbackModelIds: modelEntries.slice(1).map((entry) => entry.id as UUID),
+        acpProviderId: (acpEntries[0]?.id as UUID | undefined) ?? null,
+        fallbackAcpProviderIds: acpEntries.slice(1).map((entry) => entry.id as UUID),
       };
     }
 

@@ -7,7 +7,6 @@ import { ExecutionSequenceMigrationSeed } from '../agents/outbound/seed/executio
 import { VideoEditorAgentSeed } from '../agents/outbound/seed/video-editor-agent.seed';
 import { AppearanceIconSeed } from '../appearance-icons/outbound/seed/appearance-icon.seed';
 import { AppearanceThemeSeed } from '../appearance-themes/outbound/seed/appearance-theme.seed';
-import { DecisionModelsSeed } from '../cognitive-runtime/outbound/seed/decision-models.seed';
 import { ExecutionJournalMigrationSeed } from '../execution-traces/outbound/seed/execution-journal-migration.seed';
 import { ImprovementProposalSourceMigrationSeed } from '../improvements/outbound/seed/improvement-proposal-source-migration.seed';
 import { HistoryCaptureCredentialService } from '../memories/domain/services/history-capture-credential.service';
@@ -58,7 +57,6 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'taskCommentTypeRemovalMigration', token: TaskCommentTypeRemovalMigrationSeed },
   { name: 'taskCommentExecutionScopeMigration', token: TaskCommentExecutionScopeMigrationSeed },
   { name: 'improvementProposalSourceMigration', token: ImprovementProposalSourceMigrationSeed },
-  { name: 'decisionModels', token: DecisionModelsSeed },
   { name: 'modelPreference', token: ModelPreferenceSeed },
   { name: 'appearanceTheme', token: AppearanceThemeSeed },
   { name: 'appearanceIcon', token: AppearanceIconSeed },
