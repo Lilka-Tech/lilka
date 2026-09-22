@@ -249,7 +249,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-04 | Configure and resolve lifecycle behavior | T3 | In Progress |
 | HAR-05 | Configure and resolve lifecycle behavior | T3 | In Progress |
 | HAR-06 | Configure and resolve lifecycle behavior | T3 | In Progress |
-| HAR-07 | Execute reusable Actions | T1 | In Progress |
+| HAR-07 | Execute reusable Actions | T1, T13 | Complete |
 | HAR-08 | Execute reusable Actions | T1 | In Progress |
 | HAR-09 | Execute reusable Actions | T1 | In Progress |
 | HAR-10 | Execute reusable Actions | T1, T9 | Complete |
@@ -273,7 +273,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-28 | Agent loop and tools | T8 | Complete |
 | HAR-29 | Agent loop and tools | T5, T7 | Complete |
 | HAR-30 | Agent loop and tools | T7 | Complete |
-| HAR-31 | Agent loop and tools | Design | Pending |
+| HAR-31 | Agent loop and tools | T13 | Complete |
 | HAR-32 | Agent loop and tools | T12 | In Progress |
 | HAR-33 | Migration | T12 | In Progress |
 | HAR-34 | Migration | T12 | In Progress |
@@ -291,11 +291,11 @@ Every ambiguity is resolved or recorded here.
 | HAR-46 | Post-event reactions | Design | Pending |
 | HAR-47 | Edge cases | T1-T3 | In Progress |
 | HAR-48 | Edge cases | T1, T11 | Complete |
-| HAR-49 | Edge cases | T1 | In Progress |
+| HAR-49 | Edge cases | T1, T13 | Complete |
 | HAR-50 | Edge cases | T2-T3 | In Progress |
 | HAR-51 | Edge cases | T2 | In Progress |
 | HAR-52 | Edge cases | Design | Pending |
-| HAR-53 | Edge cases | T8 | Complete |
+| HAR-53 | Edge cases | T8, T13 | Complete |
 | HAR-54 | Edge cases | T2 | In Progress |
 
 **Coverage:** 54 total, 28 mapped to implementation tasks, 26 pending implementation.

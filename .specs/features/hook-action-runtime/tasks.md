@@ -263,9 +263,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-07, HAR-31, HAR-49, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove normal Agent configuration, child plan ownership, parent correlation, missing Agent, cancellation, capability failure, and recursion cycle path.
-- [ ] At least 9 task-owned cases pass; no System1Action or AgencyAction exists.
-- [ ] Quick gate passes; commit is `feat(hooks): execute normal agents as actions`.
+- [x] Tests prove normal Agent configuration, child plan ownership, parent correlation, missing Agent, cancellation, capability failure, and recursion cycle path.
+- [x] At least 9 task-owned cases pass; no System1Action or AgencyAction exists.
+- [x] Quick gate passes; commit is `feat(hooks): execute normal agents as actions`.
 **Tests**: integration
 **Gate**: full
 
