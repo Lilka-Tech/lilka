@@ -65,72 +65,105 @@ export function resolveEffectiveCognitivePolicy(input: {
   const agent = parseRuntimeCognitivePolicy(input.agent);
   const project = input.projectEnabled === false || !input.project ? null : parseRuntimeCognitivePolicy(input.project);
   const provenance: EffectiveCognitivePolicy['provenance'] = {};
-  const routes: CognitivePolicy['routes'] = {};
-
-  for (const operation of COGNITIVE_OPERATIONS) {
-    const agentRoute = agent.routes[operation];
-    const projectRoute = project?.routes[operation];
-    if (agentRoute) {
-      routes[operation] = projectRoute ? restrictRoute(agentRoute, projectRoute) : agentRoute;
-      provenance[`routes.${operation}`] = { source: 'agent' };
-      if (projectRoute) provenance[`routes.${operation}.limits`] = { source: 'project_restriction' };
-    } else if (projectRoute) {
-      routes[operation] = projectRoute;
-      provenance[`routes.${operation}`] = { source: 'project_default' };
-    }
-  }
-
-  const deniedEngines = unique([...(agent.deniedEngines ?? []), ...(project?.deniedEngines ?? [])], (entry) => `${entry.kind}:${entry.id}`);
-  const deniedTools = unique([...(agent.toolFilter?.denied ?? []), ...(project?.toolFilter?.denied ?? [])], (entry) => entry);
-  const allowedTools = intersectAllowlist(agent.toolFilter?.allowed ?? [], project?.toolFilter?.allowed ?? []);
-  const denyAll =
-    agent.toolFilter.denyAll ||
-    project?.toolFilter.denyAll ||
-    (agent.toolFilter.allowed.length > 0 && (project?.toolFilter.allowed.length ?? 0) > 0 && allowedTools.length === 0);
-  if (project) {
-    provenance.deniedEngines = { source: 'project_restriction' };
-    provenance.toolFilter = { source: 'project_restriction' };
-  }
+  const routes = resolveRoutes(agent, project, provenance);
+  const restrictions = resolveRestrictions(agent, project, provenance);
 
   const policy = CognitivePolicySchema.parse({
     ...agent,
     controller: Object.keys(agent.routes).length ? agent.controller : (project?.controller ?? agent.controller),
     routes,
-    deniedEngines,
-    toolFilter: { denied: deniedTools, allowed: allowedTools, ...(denyAll ? { denyAll: true } : {}) },
-    memory: project
-      ? {
-          ...agent.memory,
-          retrieval: agent.memory.retrieval && project.memory.retrieval,
-          scopes: agent.memory.scopes.filter((scope) => project.memory.scopes.includes(scope)),
-          maxResults: Math.min(agent.memory.maxResults, project.memory.maxResults),
-          writeMode: agent.memory.writeMode === 'disabled' || project.memory.writeMode === 'disabled' ? 'disabled' : 'tools',
-        }
-      : agent.memory,
-    knowledge: project ? { ...agent.knowledge, retrieval: agent.knowledge.retrieval && project.knowledge.retrieval } : agent.knowledge,
-    children: project
-      ? {
-          ...agent.children,
-          maxCalls: minimumDefined(agent.children.maxCalls, project.children.maxCalls),
-          maxConcurrent: minimumDefined(agent.children.maxConcurrent, project.children.maxConcurrent),
-          maxDepth: minimumDefined(agent.children.maxDepth, project.children.maxDepth),
-        }
-      : agent.children,
+    ...restrictions,
+    memory: restrictMemory(agent, project),
+    knowledge: restrictKnowledge(agent, project),
+    children: restrictChildren(agent, project),
   });
   const confirmationRequirements = unique(
     [...(input.agentConfirmationRequirements ?? []), ...(project ? (input.projectConfirmationRequirements ?? []) : [])],
     (entry) => entry,
   );
   if (project && input.projectConfirmationRequirements?.length) provenance.confirmationRequirements = { source: 'project_restriction' };
-  const compatibilityDiagnostics: CognitiveCompatibilityDiagnostic[] = [];
-  for (const operation of COGNITIVE_OPERATIONS) {
-    if (policy.routes[operation] && !policy.routes[operation]?.engines.length)
-      compatibilityDiagnostics.push({ code: 'empty_route', operation, message: `${operation} has no configured engine` });
-  }
-  if (!policy.routes.loop?.engines.length)
-    compatibilityDiagnostics.push({ code: 'operation_disabled', operation: 'loop', message: 'loop has no effective engine' });
+  const compatibilityDiagnostics = collectCompatibilityDiagnostics(policy);
   const effectivePolicyHash = createHash('sha256').update(canonical({ policy, confirmationRequirements })).digest('hex');
   return { ...policy, provenance, confirmationRequirements, compatibilityDiagnostics, effectivePolicyHash };
+}
+
+function resolveRoutes(
+  agent: CognitivePolicy,
+  project: CognitivePolicy | null,
+  provenance: EffectiveCognitivePolicy['provenance'],
+): CognitivePolicy['routes'] {
+  const routes: CognitivePolicy['routes'] = {};
+  for (const operation of COGNITIVE_OPERATIONS) {
+    const agentRoute = agent.routes[operation];
+    const projectRoute = project?.routes[operation];
+    if (!agentRoute && projectRoute) {
+      routes[operation] = projectRoute;
+      provenance[`routes.${operation}`] = { source: 'project_default' };
+      continue;
+    }
+    if (!agentRoute) continue;
+    routes[operation] = projectRoute ? restrictRoute(agentRoute, projectRoute) : agentRoute;
+    provenance[`routes.${operation}`] = { source: 'agent' };
+    if (projectRoute) provenance[`routes.${operation}.limits`] = { source: 'project_restriction' };
+  }
+  return routes;
+}
+
+function resolveRestrictions(
+  agent: CognitivePolicy,
+  project: CognitivePolicy | null,
+  provenance: EffectiveCognitivePolicy['provenance'],
+): Pick<CognitivePolicy, 'deniedEngines' | 'toolFilter'> {
+  const deniedEngines = unique([...(agent.deniedEngines ?? []), ...(project?.deniedEngines ?? [])], (entry) => `${entry.kind}:${entry.id}`);
+  if (project) {
+    provenance.deniedEngines = { source: 'project_restriction' };
+    provenance.toolFilter = { source: 'project_restriction' };
+  }
+  return { deniedEngines, toolFilter: restrictTools(agent.toolFilter, project?.toolFilter) };
+}
+
+function restrictTools(agent: CognitivePolicy['toolFilter'], project: CognitivePolicy['toolFilter'] | undefined): CognitivePolicy['toolFilter'] {
+  const denied = unique([...agent.denied, ...(project?.denied ?? [])], (entry) => entry);
+  const allowed = intersectAllowlist(agent.allowed, project?.allowed ?? []);
+  const disjointAllowlists = agent.allowed.length > 0 && (project?.allowed.length ?? 0) > 0 && allowed.length === 0;
+  const denyAll = agent.denyAll || project?.denyAll || disjointAllowlists;
+  return { denied, allowed, ...(denyAll ? { denyAll: true } : {}) };
+}
+
+function restrictMemory(agent: CognitivePolicy, project: CognitivePolicy | null): CognitivePolicy['memory'] {
+  if (!project) return agent.memory;
+  return {
+    ...agent.memory,
+    retrieval: agent.memory.retrieval && project.memory.retrieval,
+    scopes: agent.memory.scopes.filter((scope) => project.memory.scopes.includes(scope)),
+    maxResults: Math.min(agent.memory.maxResults, project.memory.maxResults),
+    writeMode: agent.memory.writeMode === 'disabled' || project.memory.writeMode === 'disabled' ? 'disabled' : 'tools',
+  };
+}
+
+function restrictKnowledge(agent: CognitivePolicy, project: CognitivePolicy | null): CognitivePolicy['knowledge'] {
+  return project ? { ...agent.knowledge, retrieval: agent.knowledge.retrieval && project.knowledge.retrieval } : agent.knowledge;
+}
+
+function restrictChildren(agent: CognitivePolicy, project: CognitivePolicy | null): CognitivePolicy['children'] {
+  if (!project) return agent.children;
+  return {
+    ...agent.children,
+    maxCalls: minimumDefined(agent.children.maxCalls, project.children.maxCalls),
+    maxConcurrent: minimumDefined(agent.children.maxConcurrent, project.children.maxConcurrent),
+    maxDepth: minimumDefined(agent.children.maxDepth, project.children.maxDepth),
+  };
+}
+
+function collectCompatibilityDiagnostics(policy: CognitivePolicy): CognitiveCompatibilityDiagnostic[] {
+  const diagnostics = COGNITIVE_OPERATIONS.flatMap((operation) =>
+    policy.routes[operation] && !policy.routes[operation]?.engines.length
+      ? [{ code: 'empty_route', operation, message: `${operation} has no configured engine` }]
+      : [],
+  );
+  if (!policy.routes.loop?.engines.length)
+    diagnostics.push({ code: 'operation_disabled', operation: 'loop', message: 'loop has no effective engine' });
+  return diagnostics;
 }
 
 export function effectiveRouteSource(policy: EffectiveCognitivePolicy, operation: CognitiveOperation): EffectivePolicySource | undefined {
