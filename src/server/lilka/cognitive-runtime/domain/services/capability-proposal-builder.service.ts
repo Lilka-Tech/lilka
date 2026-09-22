@@ -1,7 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
-import type { CapabilityCatalogItem } from '@/server/lilka/tools/domain/types/capability-catalog.types';
-import type { ToolParametersSchema } from '@/server/lilka/tools/domain/types/tool.types';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { RuntimeStateSnapshot } from '../types/decision.types';
 
 export type CapabilityRef = {
@@ -36,7 +34,21 @@ export type CapabilityProposalSet = {
   reduction: { strategy: 'stable_id'; total: number; included: number; omitted: number; limit: number };
 };
 
-type CatalogReader = Pick<CapabilityCatalogService, 'query'>;
+type CapabilityCatalogItem = {
+  key: string;
+  name: string;
+  description: string;
+  parametersSchema?: ToolParametersSchema;
+  origin: string;
+  effective: boolean;
+  reasonCode: string;
+  reason: string;
+  protocolEffect?: 'native-tool' | 'fs' | 'terminal' | 'mcp' | 'ignored';
+};
+
+type CatalogReader = {
+  query(input: { agentId: string; projectId?: string }): Promise<CapabilityCatalogItem[]>;
+};
 
 const EMPTY_SCHEMA: ToolParametersSchema = { type: 'object', properties: {} };
 

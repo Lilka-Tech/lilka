@@ -1,28 +1,10 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import Ajv from 'ajv';
-import type { ClosedExecutionResult } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
-import type { StartConversationGenerationInput } from './conversation-generation-run.service';
+import type { ClosedExecutionCheckpoint, SuspendClosedExecutionInput } from '../types/closed-conversation-execution.types';
 
-export type ClosedExecutionCheckpoint = {
-  runId: UUID;
-  ownerId: UUID;
-  requestId: string;
-  version: number;
-  schema: Record<string, unknown>;
-  pendingProposalId: string;
-  observationReferences: string[];
-  completedEffectFingerprints: string[];
-  observations?: ClosedExecutionResult['observations'];
-  trace?: ClosedExecutionResult['trace'];
-  steps?: number;
-  effects?: number;
-  values?: Record<string, unknown>;
-  startInput?: StartConversationGenerationInput;
-};
-
-export type SuspendClosedExecutionInput = Omit<ClosedExecutionCheckpoint, 'version' | 'values'>;
+export type { ClosedExecutionCheckpoint, SuspendClosedExecutionInput } from '../types/closed-conversation-execution.types';
 
 @Injectable()
 export class ClosedExecutionCheckpointService {

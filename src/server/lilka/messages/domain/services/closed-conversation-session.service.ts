@@ -44,8 +44,11 @@ import { AgentContract } from '../contracts/agent.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
-import type { ClosedExecutionCheckpoint } from './closed-execution-checkpoint.service';
-import type { ClosedConversationExecutionSession, StartConversationGenerationInput } from './conversation-generation-run.service';
+import type {
+  ClosedConversationExecutionSession,
+  ClosedExecutionCheckpoint,
+  StartConversationGenerationInput,
+} from '../types/closed-conversation-execution.types';
 import { projectOperationalCollection } from './operational-collection';
 
 const ARGUMENT_SOURCES: ArgumentSource['kind'][] = [

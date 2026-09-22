@@ -2,24 +2,29 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, on } from 'node:events';
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import type { ClosedExecutionInput, ClosedExecutionResult } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import type { ClosedExecutionResult } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
 import { ClosedAgentExecutorService } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
 import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { dispatchCognitiveExecution } from '../../outbound/adapters/cognitive-execution-model';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
+import type {
+  ClosedConversationExecutionSession,
+  ClosedExecutionCheckpoint,
+  StartConversationGenerationInput,
+} from '../types/closed-conversation-execution.types';
 import { GenerateConversationStreamUseCase } from '../use-cases/generate-conversation-stream.use-case';
 import { AcpUserPromptCoordinator } from './acp-user-prompt-coordinator.service';
 import { ClosedConversationSessionService } from './closed-conversation-session.service';
-import { type ClosedExecutionCheckpoint, ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
+import { ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
+import { dispatchCognitiveExecution } from './cognitive-execution-dispatch';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
 
-export type StartConversationGenerationInput = Parameters<GenerateConversationStreamUseCase['execute']>[0];
+export type { ClosedConversationExecutionSession, StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
 export type { ConversationGenerationStatus } from '../types/conversation-generation.types';
 
 import type { ConversationExecutorKind, ConversationGenerationStatus } from '../types/conversation-generation.types';
@@ -47,14 +52,6 @@ export type ConversationGenerationRunSnapshot = {
   waitingInput?: { requestId: string; version: number; schema: Record<string, unknown>; fields: string[] };
   activity?: Array<{ kind: 'observation' | 'effect'; ref: string }>;
   closedTrace?: ClosedExecutionResult['trace'];
-};
-
-export type ClosedConversationExecutionSession = {
-  ownerId: UUID;
-  startInput?: StartConversationGenerationInput;
-  persistResult?(result: ClosedExecutionResult): Promise<void>;
-  execution: ClosedExecutionInput;
-  resume(values: Record<string, unknown>, checkpoint: ClosedExecutionCheckpoint): ClosedExecutionInput;
 };
 
 type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conversationId'> & {

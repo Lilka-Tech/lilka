@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ClosedAgentExecutorService } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
-import { dispatchCognitiveExecution } from '@/server/lilka/messages/outbound/adapters/cognitive-execution-model';
+import { dispatchCognitiveExecution } from '@/server/lilka/messages/domain/services/cognitive-execution-dispatch';
 
 async function collect(stream: AsyncGenerator<unknown, unknown>) {
   const events: unknown[] = [];
