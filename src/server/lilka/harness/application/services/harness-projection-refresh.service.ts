@@ -282,7 +282,12 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     if (!this.isProjectInScope(project, context.projectIds)) return false;
     const harnessRoot = this.projectHarnessRoot(project);
     if (!harnessRoot) return false;
-    const attempt = { backoff: this.failureBackoff.get(project.id), mutationVersion: this.projectMutationVersion(project.id), now: context.now, epoch: context.epoch };
+    const attempt = {
+      backoff: this.failureBackoff.get(project.id),
+      mutationVersion: this.projectMutationVersion(project.id),
+      now: context.now,
+      epoch: context.epoch,
+    };
     const portable = await this.resolvePortableRoot(project);
     if (portable && this.isPortableProjection(portable)) {
       return this.refreshPortableProject(project, portable, { ...attempt, projectIds: context.projectIds, localInvalidation: context.localInvalidation });
@@ -401,8 +406,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
             await this.applySnapshot.execute(project.id, snapshot, { reviewedHarness: false, portableDeletions: removedResources });
           },
         );
-        if (reconciliation.conflicts.length)
-          throw new Error(`Portable configuration conflicts require review: ${JSON.stringify(reconciliation.conflicts)}`);
+        if (reconciliation.conflicts.length) throw new Error(`Portable configuration conflicts require review: ${JSON.stringify(reconciliation.conflicts)}`);
         await this.projectPortableHistory(project, portable);
         this.portableFingerprints.set(project.id, await this.portableFingerprint(portable.root));
       }),

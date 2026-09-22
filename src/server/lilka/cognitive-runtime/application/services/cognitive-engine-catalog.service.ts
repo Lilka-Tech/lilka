@@ -117,7 +117,12 @@ function inspectEngine(
   if (denied.has(key)) return { operation, engine, code: 'COGNITIVE_ENGINE_DENIED', message: `Engine ${key} is denied for operation ${operation}` };
   if (!descriptor) return { operation, engine, code: 'COGNITIVE_ENGINE_NOT_FOUND', message: `Engine ${key} configured for ${operation} was not found` };
   if (descriptor.unavailableReason)
-    return { operation, engine, code: 'COGNITIVE_ENGINE_UNAVAILABLE', message: `Engine ${key} configured for ${operation} is unavailable: ${descriptor.unavailableReason}` };
+    return {
+      operation,
+      engine,
+      code: 'COGNITIVE_ENGINE_UNAVAILABLE',
+      message: `Engine ${key} configured for ${operation} is unavailable: ${descriptor.unavailableReason}`,
+    };
   return inspectEngineCapability(operation, engine, minConfidence, controller, descriptor);
 }
 
@@ -149,7 +154,8 @@ function describeDecisionContract(contract: ReturnType<typeof decisionProviderCa
     protocolVersion: contract.protocolVersion,
     questionKinds: contract.questionKinds,
     maxBatchSize: contract.maxBatchSize,
-    contextLimit: contract.maxContextTokens == null ? { status: 'unknown' as const, tokens: null } : { status: 'known' as const, tokens: contract.maxContextTokens },
+    contextLimit:
+      contract.maxContextTokens == null ? { status: 'unknown' as const, tokens: null } : { status: 'known' as const, tokens: contract.maxContextTokens },
     confidence: { supported: contract.confidence.supported, semantics: contract.confidence.semantics ?? 'unspecified' },
     availability: unavailableReason ? ('unavailable' as const) : ('available' as const),
   };

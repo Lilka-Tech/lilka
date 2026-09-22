@@ -116,15 +116,19 @@ export class ClosedArgumentResolverService {
     return (
       this.resolveTrustedBinding(binding, context) ??
       resolveDeclaredBinding(name, binding, propertySchema) ??
-      resolveObservedBinding(name, binding, context) ??
-      { found: false, code: 'generative_source_unavailable', message: 'Generative resolution belongs to the generative executor' }
+      resolveObservedBinding(name, binding, context) ?? {
+        found: false,
+        code: 'generative_source_unavailable',
+        message: 'Generative resolution belongs to the generative executor',
+      }
     );
   }
 
   private resolveTrustedBinding(binding: ArgumentSource, context: ArgumentResolutionInput['context']): ResolutionValue | null {
     if (binding.kind === 'authenticated_identity')
       return this.fromRecord(context.authenticatedIdentity, binding.claim, 'identity_claim_missing', `identity:${binding.claim}`);
-    if (binding.kind === 'active_project') return this.fromRecord(context.activeProject, binding.field, 'active_project_field_missing', `project:${binding.field}`);
+    if (binding.kind === 'active_project')
+      return this.fromRecord(context.activeProject, binding.field, 'active_project_field_missing', `project:${binding.field}`);
     if (binding.kind === 'workspace_context')
       return this.fromRecord(context.workspaceContext, binding.field, 'workspace_field_missing', `workspace:${binding.field}`);
     return null;

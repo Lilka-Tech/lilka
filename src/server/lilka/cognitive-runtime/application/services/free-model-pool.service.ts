@@ -5,7 +5,7 @@ import { FREE_ACP_REGISTRY_IDS, isFreeModel, isFreeOAuthAccountProvider } from '
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
-import { FreeAcpCatalogRepository, FreeModelCatalogRepository, type FreeModelCatalogEntry } from '../../domain/repositories/free-model-catalog.repository';
+import { FreeAcpCatalogRepository, type FreeModelCatalogEntry, FreeModelCatalogRepository } from '../../domain/repositories/free-model-catalog.repository';
 
 /** A resolved member of the free pool, tagged so callers can build routes per operation. */
 export type FreePoolEngine = {

@@ -37,11 +37,7 @@ export class ProjectRuntimeContextPolicyService {
     return effective;
   }
 
-  private projectPolicy(
-    agent: AgentEntity,
-    listed: Awaited<ReturnType<SystemBehaviorService['list']>>,
-    jevDecisionModelId: string | null,
-  ) {
+  private projectPolicy(agent: AgentEntity, listed: Awaited<ReturnType<SystemBehaviorService['list']>>, jevDecisionModelId: string | null) {
     const engineDenylist = listed.find((item) => item.key === 'engine-denylist');
     const mergedSnapshots = mergeRuntimeBehaviorSnapshots(
       this.snapshotsFromListed(listed, jevDecisionModelId),

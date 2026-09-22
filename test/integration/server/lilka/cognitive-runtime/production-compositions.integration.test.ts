@@ -194,7 +194,15 @@ test('four persisted composition seeds execute through the public conversation r
   }
 }, 30000);
 
-async function runCompositionCase(h: any, key: string, agent: any, router: MessageRouter, service: ConversationGenerationRunService, effects: unknown[], calls: string[]) {
+async function runCompositionCase(
+  h: any,
+  key: string,
+  agent: any,
+  router: MessageRouter,
+  service: ConversationGenerationRunService,
+  effects: unknown[],
+  calls: string[],
+) {
   if (key === 'system2First') await configureFallback(h, agent);
   const preview = await h.app.get(AgentRouter).queryAgentEffectiveRuntime({ agentId: agent.id, projectId: h.projectId });
   h.stub.requests.length = 0;
@@ -218,7 +226,11 @@ async function configureFallback(h: any, agent: any): Promise<void> {
       ...agent.cognitivePolicy,
       routes: {
         ...agent.cognitivePolicy.routes,
-        loop: { ...agent.cognitivePolicy.routes.loop, engines: [...agent.cognitivePolicy.routes.loop.engines, { kind: 'model', id: alternative.id }], fallbackOn: ['error'] },
+        loop: {
+          ...agent.cognitivePolicy.routes.loop,
+          engines: [...agent.cognitivePolicy.routes.loop.engines, { kind: 'model', id: alternative.id }],
+          fallbackOn: ['error'],
+        },
       },
     },
   });

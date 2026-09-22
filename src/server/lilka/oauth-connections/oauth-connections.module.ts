@@ -32,6 +32,13 @@ import { OAuthConnectionSchemaMigrationSeed } from './outbound/seed/oauth-connec
     GitHubCopilotRuntimeService,
     OAuthConnectionSchemaMigrationSeed,
   ],
-  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthTokenRefreshService, OAuthModelDiscoveryService, GitHubCopilotRuntimeService, ConnectOAuthUseCase],
+  exports: [
+    OAuthProviderAdapter,
+    OAuthConnectionsRepository,
+    OAuthTokenRefreshService,
+    OAuthModelDiscoveryService,
+    GitHubCopilotRuntimeService,
+    ConnectOAuthUseCase,
+  ],
 })
 export class OAuthConnectionsModule {}

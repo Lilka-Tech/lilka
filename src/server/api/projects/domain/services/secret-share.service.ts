@@ -24,7 +24,10 @@ export interface SharedSecretView {
  * construction.
  */
 export class SecretShareService {
-  constructor(private readonly shares: SecretShareRepository, private readonly secrets: ProjectSecretService) {}
+  constructor(
+    private readonly shares: SecretShareRepository,
+    private readonly secrets: ProjectSecretService,
+  ) {}
 
   /** Owner shares one of their user-scoped secrets with another tenant member. Idempotent. */
   async share(tenantId: string, ownerUserId: string, secretId: string, granteeUserId: string): Promise<SecretShareView> {

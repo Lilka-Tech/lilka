@@ -42,8 +42,7 @@ function createRunRepoMock() {
 }
 
 async function waitForRepoStatus(repo: ReturnType<typeof createRunRepoMock>, runId: string, status: string): Promise<void> {
-  for (let attempt = 0; attempt < 40 && repo.rows.get(runId)?.status !== status; attempt += 1)
-    await new Promise((resolve) => setTimeout(resolve, 5));
+  for (let attempt = 0; attempt < 40 && repo.rows.get(runId)?.status !== status; attempt += 1) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 
 function createLivenessMock() {

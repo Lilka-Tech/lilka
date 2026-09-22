@@ -343,7 +343,11 @@ function chooseOperationalAnswer(_id: string, question: { criteria: Record<strin
   if (_id === 'resolve_context') return find(/authenticated.*identity/i) ?? ids.find((id) => question.criteria[id]?.includes('Ask the user'));
   if (/jira/i.test(request.state.goal)) return jiraAnswer(observations, find);
   if (ids.includes('DONE')) return 'DONE';
-  const pattern = /pasta/i.test(request.state.goal) ? /Find directories/ : /git/i.test(request.state.goal) ? /git repository status/ : /Read relevant indexed guidance/;
+  const pattern = /pasta/i.test(request.state.goal)
+    ? /Find directories/
+    : /git/i.test(request.state.goal)
+      ? /git repository status/
+      : /Read relevant indexed guidance/;
   return find(pattern);
 }
 

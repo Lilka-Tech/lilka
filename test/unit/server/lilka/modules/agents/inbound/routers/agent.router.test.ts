@@ -137,13 +137,22 @@ describe('AgentRouter', () => {
       effectivePolicyHash: 'policy-hash',
     };
     const catalog = {
-      list: async () => [{ ref: { kind: 'decision', id: '00000000-0000-4000-8000-000000000402' }, name: 'Laya local', capabilities: ['selection', 'confidence'] }],
+      list: async () => [
+        { ref: { kind: 'decision', id: '00000000-0000-4000-8000-000000000402' }, name: 'Laya local', capabilities: ['selection', 'confidence'] },
+      ],
       inspect: async () => [],
     } as any;
     const policyService = {
       resolveEffectivePolicy: async () => policy,
-      resolveEffectivePolicySummary: async () => ({ controller: 'closed', memoryRetrieval: true, knowledgeRetrieval: true, toolFilter: policy.toolFilter,
-        hasSubagentRoute: false, loopEngine: { kind: 'decision', ref: '00000000-0000-4000-8000-000000000402' }, toolRoutingEngine: { kind: 'none', ref: null } }),
+      resolveEffectivePolicySummary: async () => ({
+        controller: 'closed',
+        memoryRetrieval: true,
+        knowledgeRetrieval: true,
+        toolFilter: policy.toolFilter,
+        hasSubagentRoute: false,
+        loopEngine: { kind: 'decision', ref: '00000000-0000-4000-8000-000000000402' },
+        toolRoutingEngine: { kind: 'none', ref: null },
+      }),
     } as any;
     const router = new AgentRouter(
       createPinoLoggerMock() as any,
@@ -235,8 +244,15 @@ describe('AgentRouter', () => {
     } as any;
     const policyService = {
       resolveEffectivePolicy: async () => policy,
-      resolveEffectivePolicySummary: async () => ({ controller: 'closed', memoryRetrieval: false, knowledgeRetrieval: false, toolFilter: policy.toolFilter,
-        hasSubagentRoute: false, loopEngine: { kind: 'decision', ref: engineId }, toolRoutingEngine: { kind: 'none', ref: null } }),
+      resolveEffectivePolicySummary: async () => ({
+        controller: 'closed',
+        memoryRetrieval: false,
+        knowledgeRetrieval: false,
+        toolFilter: policy.toolFilter,
+        hasSubagentRoute: false,
+        loopEngine: { kind: 'decision', ref: engineId },
+        toolRoutingEngine: { kind: 'none', ref: null },
+      }),
     } as any;
     const router = new AgentRouter(
       createPinoLoggerMock() as any,

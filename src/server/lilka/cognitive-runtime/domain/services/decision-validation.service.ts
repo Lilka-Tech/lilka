@@ -476,9 +476,7 @@ export class DecisionValidationService {
     }
 
     const routingAction = routingCandidate.id as RoutingAction;
-    return routingAction === ROUTING_ACTION_INVOKE_TOOL
-      ? this.validateInvokedTool(space, result, routingAction)
-      : { valid: true, stale: false, routingAction };
+    return routingAction === ROUTING_ACTION_INVOKE_TOOL ? this.validateInvokedTool(space, result, routingAction) : { valid: true, stale: false, routingAction };
   }
 
   private validateInvokedTool(space: DecisionSpace, result: DecisionResult, routingAction: RoutingAction): DecisionValidationOutcome {

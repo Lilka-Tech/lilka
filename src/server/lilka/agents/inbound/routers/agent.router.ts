@@ -5,11 +5,11 @@ import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
 import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
+import { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
 import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
-import { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
 import { AgentRuntimeInspector, RuntimeInspectionSchema } from '../../application/services/agent-runtime-inspection.service';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
@@ -183,7 +183,12 @@ export class AgentRouter {
   }
 
   @Query({
-    input: z.object({ agentId: UuidSchema, projectId: UuidSchema, userPrompt: z.string().max(20000).optional(), selectedToolName: z.string().max(200).optional() }),
+    input: z.object({
+      agentId: UuidSchema,
+      projectId: UuidSchema,
+      userPrompt: z.string().max(20000).optional(),
+      selectedToolName: z.string().max(200).optional(),
+    }),
     output: RuntimeInspectionSchema,
   })
   async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string; userPrompt?: string; selectedToolName?: string }) {

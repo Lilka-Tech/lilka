@@ -78,10 +78,7 @@ function validateEffectExecution(
     : { allowed: true, fingerprint };
 }
 
-function validateLiveCapability(
-  live: LiveCapability,
-  proposal: CapabilityProposal,
-): Extract<CapabilityEffectGuardResult, { allowed: false }> | null {
+function validateLiveCapability(live: LiveCapability, proposal: CapabilityProposal): Extract<CapabilityEffectGuardResult, { allowed: false }> | null {
   if (live.id !== proposal.capability.id) return { allowed: false, code: 'capability_identity_changed' };
   if (!live.authorized) return { allowed: false, code: 'capability_revoked' };
   if (live.schemaHash !== proposal.inputSchemaHash) return { allowed: false, code: 'capability_schema_changed' };
@@ -90,10 +87,7 @@ function validateLiveCapability(
   return null;
 }
 
-function validateArguments(
-  input: CapabilityEffectGuardInput,
-  schemaHash: string,
-): Extract<CapabilityEffectGuardResult, { allowed: false }> | null {
+function validateArguments(input: CapabilityEffectGuardInput, schemaHash: string): Extract<CapabilityEffectGuardResult, { allowed: false }> | null {
   const allowedSources = new Set(input.allowedArgumentSources);
   for (const [field, argument] of Object.entries(input.arguments)) {
     if (!allowedSources.has(argument.source)) return { allowed: false, code: 'argument_source_forbidden', field };

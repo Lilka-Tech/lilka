@@ -87,11 +87,7 @@ export function resolveEffectiveCognitivePolicy(input: {
   return { ...policy, provenance, confirmationRequirements, compatibilityDiagnostics, effectivePolicyHash };
 }
 
-function resolveRoutes(
-  agent: CognitivePolicy,
-  project: CognitivePolicy | null,
-  provenance: EffectiveCognitivePolicy['provenance'],
-): CognitivePolicy['routes'] {
+function resolveRoutes(agent: CognitivePolicy, project: CognitivePolicy | null, provenance: EffectiveCognitivePolicy['provenance']): CognitivePolicy['routes'] {
   const routes: CognitivePolicy['routes'] = {};
   for (const operation of COGNITIVE_OPERATIONS) {
     const agentRoute = agent.routes[operation];
@@ -131,11 +127,7 @@ function restrictTools(agent: CognitivePolicy['toolFilter'], project: CognitiveP
   return { denied, allowed, ...(denyAll ? { denyAll: true } : {}) };
 }
 
-function shouldDenyAllTools(
-  agent: CognitivePolicy['toolFilter'],
-  project: CognitivePolicy['toolFilter'] | undefined,
-  allowed: string[],
-): boolean {
+function shouldDenyAllTools(agent: CognitivePolicy['toolFilter'], project: CognitivePolicy['toolFilter'] | undefined, allowed: string[]): boolean {
   if (agent.denyAll || project?.denyAll) return true;
   return agent.allowed.length > 0 && Boolean(project?.allowed.length) && allowed.length === 0;
 }
@@ -171,8 +163,7 @@ function collectCompatibilityDiagnostics(policy: CognitivePolicy): CognitiveComp
       ? [{ code: 'empty_route', operation, message: `${operation} has no configured engine` }]
       : [],
   );
-  if (!policy.routes.loop?.engines.length)
-    diagnostics.push({ code: 'operation_disabled', operation: 'loop', message: 'loop has no effective engine' });
+  if (!policy.routes.loop?.engines.length) diagnostics.push({ code: 'operation_disabled', operation: 'loop', message: 'loop has no effective engine' });
   return diagnostics;
 }
 

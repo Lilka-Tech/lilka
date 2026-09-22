@@ -89,7 +89,8 @@ export class TypedDecisionQuestionService {
   }
 
   private validateChoice(question: Extract<DecisionQuestion, { kind: 'choice' }>, answer: Extract<DecisionAnswer, { kind: 'choice' }>): void {
-    if (!question.options.some((candidate) => candidate.id === answer.selectedId)) throw new Error(`decision_choice_unknown:${question.id}:${answer.selectedId}`);
+    if (!question.options.some((candidate) => candidate.id === answer.selectedId))
+      throw new Error(`decision_choice_unknown:${question.id}:${answer.selectedId}`);
     this.validateDistribution(
       question.id,
       answer.probabilities,

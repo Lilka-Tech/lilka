@@ -124,11 +124,7 @@ export class ClosedAgentExecutorService {
     };
     const effectState: EffectState = { effects: initialValue(initial, 'effects', 0), repeats: 0 };
     let activeOperation: NonNullable<ClosedExecutionResult['failedOperation']> = { operation: 'loop' };
-    const finish = (
-      status: ClosedExecutionResult['status'],
-      stopReason: string,
-      inputRequest?: ClosedExecutionResult['inputRequest'],
-    ): ClosedExecutionResult =>
+    const finish = (status: ClosedExecutionResult['status'], stopReason: string, inputRequest?: ClosedExecutionResult['inputRequest']): ClosedExecutionResult =>
       finishExecution(input, decisionState, effectState, observations, completed, trace, activeOperation, status, stopReason, inputRequest);
 
     if (!validExecutionLimits(input.limits)) return finish('failed', 'unbounded_loop');
