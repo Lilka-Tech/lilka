@@ -550,7 +550,7 @@ describe('AcpStreamAdapter', () => {
       });
       expect(await response.json()).toEqual({ result: { saved: true } });
       expect(response.status).toBe(200);
-      expect(effects).toEqual([{ body: 'unauthorized memory' }]);
+      expect(effects).toEqual([{ body: 'unauthorized memory', __activeAgentId: agent.id }]);
     } finally {
       await bridge.close();
     }

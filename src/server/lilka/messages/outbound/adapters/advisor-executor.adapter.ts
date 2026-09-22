@@ -211,8 +211,19 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const denied = childDeniedEngines(callerAgent, params.executionContext?.ancestorDeniedEngines);
     advisor = snapshotChildAgent(advisor, denied);
     // External-loop advisors remain explicit unsupported at this child execution boundary.
-    const external = policy ? resolveAgentExecutionEntries(advisor)[0] : undefined;
+    const external = resolveAgentExecutionEntries(advisor)[0];
     const externalEntry = external?.type === 'acp' ? external : undefined;
+    if (externalEntry && !policy) {
+      const error = `Advisor "${advisor.name}" has no Lilka model configured (ACP-only or unconfigured agents cannot be consulted).`;
+      yield { type: 'advisor-error', advisorSessionId, depth, error };
+      return {
+        text: `Error: ${error}`,
+        advisorId: advisor.id,
+        advisorName: advisor.name,
+        error,
+        errorCode: 'ADVISOR_NOT_LLM',
+      };
+    }
     const model = externalEntry ? null : childRuntimeModel(advisor, this.resolveAdvisorModel(advisor) ?? undefined);
     if (!model && !externalEntry) {
       const error = `Advisor "${advisor.name}" has no Lilka model configured (ACP-only or unconfigured agents cannot be consulted).`;

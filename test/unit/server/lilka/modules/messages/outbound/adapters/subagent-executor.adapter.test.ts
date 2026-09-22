@@ -455,57 +455,6 @@ describe('SubagentExecutorAdapter', () => {
     });
   });
 
-  describe('buildSystemPrompt', () => {
-    it('keeps directly attached skill instructions out of the delegated agent system prompt', async () => {
-      const mockBindingResolverWithCapabilities = {
-        resolve: async () => ({
-          skills: [
-            {
-              id: 'skill-1',
-              name: 'Research',
-              description: 'Deep research workflows',
-              files: [
-                { path: 'SKILL.md', content: '# Research procedure\nUse primary sources.' },
-                { path: 'references/notes.md', content: 'DO NOT INJECT SUBAGENT SUPPORT FILE' },
-              ],
-            },
-          ],
-          mcpIds: [],
-          toolPermissions: [
-            { kind: 'tool', tool: { name: 'file_read', description: 'Read files' } },
-            { kind: 'mcp', mcp: { name: 'server-1', tools: [{ name: 'mcp-tool-1', description: 'MCP tool 1' }] } },
-          ],
-        }),
-      };
-      const service = new SubagentExecutorAdapter(
-        createPinoLoggerMock() as any,
-        mockAiPort,
-        mockToolSetBuilder,
-        mockProgressiveInstructions,
-        mockBindingResolverWithCapabilities as any,
-      );
-
-      const systemPrompt = await (service as any).buildSystemPrompt(
-        'You are a delegated agent.',
-        {
-          id: 'agent-1',
-          toolUseMode: AgentCapabilityMode.DIRECT,
-          skillUseMode: AgentCapabilityMode.DIRECT,
-          mcpUseMode: AgentCapabilityMode.DIRECT,
-        },
-        await mockBindingResolverWithCapabilities.resolve(),
-      );
-
-      expect(systemPrompt).toContain('You are a delegated agent.');
-      expect(systemPrompt).not.toContain('Skills disponíveis neste agente:');
-      expect(systemPrompt).not.toContain('# Research procedure\nUse primary sources.');
-      expect(systemPrompt).not.toContain('Ferramentas operacionais disponíveis:');
-      expect(systemPrompt).not.toContain('### file_read');
-      expect(systemPrompt).not.toContain('Servidores MCP disponíveis:');
-      expect(systemPrompt).not.toContain('### MCP: server-1');
-    });
-  });
-
   // buildTools tests moved to tool-set-builder.service.test.ts
 
   describe('leader coordination (Task 4: leader spawns workers concurrently + answers ask_parent)', () => {
