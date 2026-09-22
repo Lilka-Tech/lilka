@@ -49,6 +49,25 @@ import {
   UpdateAgentSchema,
 } from '../dtos/agent.dto';
 
+function changesRuntime(data: UpdateAgentInput) {
+  return 'runtimeProfile' in data || 'runtimeBehaviorOverrides' in data || 'cognitivePolicy' in data;
+}
+
+async function validateRuntimeUpdate(
+  existing: any,
+  data: UpdateAgentInput,
+  policyService: ProjectRuntimeContextPolicyService | undefined,
+  catalog: CognitiveEngineCatalogService,
+) {
+  if (!existing || !policyService || !changesRuntime(data)) return;
+  const candidate = { ...existing, ...data } as typeof existing;
+  const policy = await policyService.resolveEffectivePolicy(candidate, candidate.scopeProjectId);
+  if (policy.controller !== 'closed') return;
+  const diagnostics = [...policy.compatibilityDiagnostics, ...(await catalog.inspect(policy))];
+  if (!diagnostics.length) return;
+  throw new TRPCError({ code: 'BAD_REQUEST', message: diagnostics.map((item) => `${item.operation}: ${item.code}: ${item.message}`).join('; ') });
+}
+
 @Router()
 export class AgentRouter {
   constructor(
@@ -186,23 +205,11 @@ export class AgentRouter {
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'This agent is managed in the Behaviors hub' });
     }
 
-    await this.validateRuntimeUpdate(existing, data);
+    await validateRuntimeUpdate(existing, data, this.projectRuntimeContextPolicy, this.cognitiveCatalog);
 
     const agent = await this.updateAgentUseCase.execute(data.id, data).catch(throwAgentMutationError);
 
     return toAgentResponse(agent);
-  }
-
-  private async validateRuntimeUpdate(existing: any, data: UpdateAgentInput) {
-    if (existing && this.projectRuntimeContextPolicy && ('runtimeProfile' in data || 'runtimeBehaviorOverrides' in data || 'cognitivePolicy' in data)) {
-      const candidate = { ...existing, ...data } as typeof existing;
-      const policy = await this.projectRuntimeContextPolicy.resolveEffectivePolicy(candidate, candidate.scopeProjectId);
-      if (policy.controller === 'closed') {
-        const diagnostics = [...policy.compatibilityDiagnostics, ...(await this.cognitiveCatalog.inspect(policy))];
-        if (diagnostics.length)
-          throw new TRPCError({ code: 'BAD_REQUEST', message: diagnostics.map((item) => `${item.operation}: ${item.code}: ${item.message}`).join('; ') });
-      }
-    }
   }
 
   @Mutation({
