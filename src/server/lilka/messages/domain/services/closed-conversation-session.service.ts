@@ -26,23 +26,30 @@ import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/d
 import type { DecisionRequest } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
+import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { CapabilityCatalogItem } from '@/server/lilka/tools/domain/types/capability-catalog.types';
 import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { withCognitiveOperationEvents } from '@/server/shared/modules/ai/cognitive-operation-events';
 import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { CognitiveFallbackTrigger, CognitivePolicy } from '@/server/shared/types/cognitive-policy';
-import type { DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
+import { resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
+import type { AdvisorGenerationResult, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { OperationalResultSchema } from '@/server/shared/types/operational-result';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { UUID } from '@/server/shared/types/uuid';
 import { AgentContract } from '../contracts/agent.contract';
+import { AdvisorExecutorContract } from '../contracts/advisor-executor.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { ConversationProjectLookupContract } from '../contracts/conversation-project-lookup.contract';
 import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
+import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
+import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
 import type {
   ClosedConversationExecutionSession,
   ClosedExecutionCheckpoint,
@@ -87,6 +94,9 @@ export class ClosedConversationSessionService {
     private readonly messages: MessagesRepository,
     private readonly projects: ConversationProjectLookupContract,
     @Optional() private readonly generativeRouter?: CognitiveModelRouterService,
+    @Optional() private readonly capabilityResolver?: AgentCapabilityResolverService,
+    @Optional() private readonly advisorExecutor?: AdvisorExecutorContract,
+    @Optional() private readonly userSettings?: UserSettingsContract,
   ) {}
 
   async effectivePolicyHash(agentId: UUID): Promise<string> {
@@ -168,6 +178,7 @@ export class ClosedConversationSessionService {
 
   private async authorizedCatalog(agent: Awaited<ReturnType<AgentContract['queryAgentById']>>, frozenPolicy: CognitivePolicy, options: ToolSetBuildOptions) {
     const policy = resolveCognitivePolicy(agent).policy;
+    const advisorTools = await this.buildAdvisorTools(agent, options);
     const liveTools = await withoutSystem2(() =>
       this.toolSets.buildToolSet(agent.toolCallPermissions ?? [], {
         ...options,
@@ -177,6 +188,7 @@ export class ClosedConversationSessionService {
         skillUseMode: agent.skillUseMode,
       }),
     );
+    Object.assign(liveTools, advisorTools);
     const tools = filterToolRecord(filterToolRecord(liveTools, frozenPolicy), policy);
     const items = await this.catalog.query({ agentId: agent.id, projectId: options.projectId });
     // Connected executors, not cached metadata, define the authorized capability set.
@@ -184,6 +196,70 @@ export class ClosedConversationSessionService {
       .filter(([, tool]) => Boolean(tool.execute))
       .map(([name, tool]) => liveCatalogItem(name, tool, items));
     return { tools, catalog };
+  }
+
+  private async buildAdvisorTools(
+    agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
+    options: ToolSetBuildOptions,
+  ): Promise<DomainToolSet> {
+    if (agent.cognitivePolicy?.preset === ExecutionStrategy.SYSTEM_1_ONLY || !this.capabilityResolver || !this.advisorExecutor || !this.userSettings) return {};
+    const capabilities = await this.capabilityResolver.resolve(agent.id, options.projectId as UUID | undefined);
+    const grants = capabilities.toolPermissions.filter(
+      (permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId && permission.advisorAgent,
+    );
+    const names = advisorToolNamesFor(grants.map((permission) => permission.advisorAgent!));
+    const settings = await this.userSettings.getOrCreateDefault();
+    const calls = new Map<string, number>();
+    return Object.fromEntries(
+      grants.flatMap((grant) => {
+        const advisor = grant.advisorAgent!;
+        const name = names.get(advisor.id);
+        if (!name) return [];
+        const policy = resolveAdvisorPolicy(grant.advisorPolicy);
+        return [
+          [
+            name,
+            {
+              description: `Delegate the exact current request to ${advisor.name}. ${policy.purpose}`,
+              inputSchema: {
+                jsonSchema: {
+                  type: 'object',
+                  properties: {
+                    question: {
+                      type: 'string',
+                      'x-argument-source': { kind: 'message_slot', slot: 'request', validator: 'tool-schema' },
+                    },
+                  },
+                  required: ['question'],
+                  additionalProperties: false,
+                },
+              },
+              execute: async (args: { question?: string }, signal: AbortSignal) => {
+                const live = await this.capabilityResolver!.resolve(agent.id, options.projectId as UUID | undefined);
+                const stillGranted = live.toolPermissions.some(
+                  (permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId === advisor.id,
+                );
+                if (!stillGranted) throw new Error('child_permission_revoked');
+                const used = calls.get(advisor.id) ?? 0;
+                if (used >= policy.limits.maxCalls) throw new Error('advisor_call_limit');
+                calls.set(advisor.id, used + 1);
+                return drainAdvisor(
+                  this.advisorExecutor!.consultAdvisorStream({
+                    callerAgent: agent,
+                    advisorRef: { id: advisor.id },
+                    question: args.question ?? '',
+                    depth: 1,
+                    userSettings: settings,
+                    executionContext: { projectId: options.projectId, conversationId: options.conversationId },
+                    abortSignal: signal,
+                  }),
+                );
+              },
+            },
+          ],
+        ];
+      }),
+    );
   }
 
   async create(
@@ -748,7 +824,7 @@ async function executeClosedEffect(
   const tool = item ? tools[item.name] : undefined;
   if (!item || !tool?.execute) return { executorInvoked: false, observation: { ok: false as const, error: 'capability_executor_missing' } };
   try {
-    const value = await withoutSystem2(() => tool.execute!(args, signal));
+    const value = item.origin === 'advisor' ? await tool.execute(args, signal) : await withoutSystem2(() => tool.execute!(args, signal));
     return { executorInvoked: true, observation: effectObservation(proposal, item, value) };
   } catch (error) {
     return {
@@ -756,6 +832,13 @@ async function executeClosedEffect(
       observation: { ok: false as const, error: error instanceof Error ? error.message : String(error), evidence: [proposal.capability.id] },
     };
   }
+}
+
+async function drainAdvisor(stream: AsyncGenerator<unknown, AdvisorGenerationResult, unknown>): Promise<AdvisorGenerationResult> {
+  let next = await stream.next();
+  while (!next.done) next = await stream.next();
+  if (next.value.error) throw new Error(next.value.errorCode ?? next.value.error);
+  return next.value;
 }
 
 function effectObservation(proposal: CapabilityProposal, item: CapabilityCatalogItem, value: unknown) {

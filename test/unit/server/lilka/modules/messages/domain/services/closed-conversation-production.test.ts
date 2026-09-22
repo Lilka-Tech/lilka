@@ -9,6 +9,31 @@ afterEach(() => {
 });
 
 describe('production closed conversation entry', () => {
+  it('S1OA-32/33 materializes and executes the live granted advisor for open output', async () => {
+    const f = fixture({ advisor: true, noTools: true });
+    const prompt = 'Choose B and return a short justification.';
+    const started = await f.router.startConversationGeneration({ agentId, conversationId, userPrompt: prompt } as any);
+    const completed = await settle(f.service, started.runId);
+    expect(completed.status).toBe('completed');
+    expect(f.effects).toEqual([{ advisorId: '77777777-7777-4777-8777-777777777777', question: prompt }]);
+    const result = JSON.parse(f.messages.at(-1).text);
+    expect(result.outcomes.find((outcome: any) => outcome.kind === 'observation')).toMatchObject({
+      capability: { kind: 'agent', id: 'advisor:77777777-7777-4777-8777-777777777777' },
+      result: { text: 'B', advisorName: 'System 2 advisor' },
+    });
+  });
+
+  it('S1OA-32 revalidates the advisor grant immediately before execution', async () => {
+    const f = fixture({ advisor: true, noTools: true, revokeAdvisorAfterDecision: true });
+    const started = await f.router.startConversationGeneration({ agentId, conversationId, userPrompt: 'Choose B.' } as any);
+    await settle(f.service, started.runId);
+    expect(f.effects).toEqual([]);
+    expect(JSON.parse(f.messages.at(-1).text).outcomes.at(-1)).toMatchObject({
+      status: 'partial',
+      stopReason: 'capability_missing',
+    });
+  });
+
   it('S1OA-09 persists the complete argument provenance tuple for every source after guarded execution', async () => {
     const f = fixture({ missing: true, helper: true, allSources: true });
     const projectId = '44444444-4444-4444-8444-444444444444';

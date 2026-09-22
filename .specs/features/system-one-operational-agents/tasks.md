@@ -963,3 +963,65 @@ Test files are co-located obligations inside the implementation task and are not
 - Corporate/remote MCP evidence in T24 only: registered `access-broker`, read-only, discovered at execution time.
 - Skills: `tlc-spec-driven` for every task; `mcp-first-operations` only for T24's actual authorized MCP gate.
 - No external comments, messages, tickets or production writes are part of this plan.
+
+---
+
+## Regression Closure Execution Plan
+
+```text
+T37 -> T38 -> T39 -> T40
+```
+
+### T38: Materialize granted advisors in the production closed loop
+
+**What**: Resolve the agent's live capability snapshot in the closed session, expose granted advisors as executable finite capabilities and revalidate the grant before the advisor runs.
+**Where**: `src/server/lilka/messages/domain/services/closed-conversation-session.service.ts`, production closed-session fixtures/tests
+**Depends on**: T37
+**Requirement**: S1OA-32, S1OA-33
+**Status**: Complete
+
+**Done when**:
+- [x] The seeded System 1 First advisor is present in the first closed proposal set.
+- [x] Selecting it executes the bound advisor with the exact user mission and persists its text as an observation.
+- [x] Revoking or replacing the grant before execution prevents the advisor call.
+- [x] Focused tests and Quick gate pass: 13 tests / 86 assertions plus TypeScript.
+
+**Tests**: unit + integration
+**Gate**: quick
+**Commit**: `fix(cognitive-runtime): restore closed advisor capabilities`
+
+### T39: Persist truthful empty-catalog and engine activity
+
+**What**: Distinguish an empty authorized catalog from a model abstention, record proposal diagnostics and derive the operational engine summary from the invocation trace.
+**Where**: closed executor/session result mapping and focused persistence tests
+**Depends on**: T38
+**Requirement**: S1OA-34, S1OA-35, S1OA-37
+**Status**: Pending
+
+**Done when**:
+- [ ] Empty authority stops as `no_authorized_capabilities` before model inference.
+- [ ] The trace records proposal count zero and the terminal catalog diagnosis.
+- [ ] The persisted engine is marked not invoked and recovery is `none`.
+- [ ] Focused tests and Quick gate pass.
+
+**Tests**: unit + integration
+**Gate**: quick
+**Commit**: `fix(cognitive-runtime): report closed authority failures`
+
+### T40: Render concise closed outcomes and prove the reported regressions
+
+**What**: Remove duplicate empty results, localize the actionable empty-authority explanation and exercise both reported conversations through the production result surface.
+**Where**: `OperationalResultView`, translations and DOM/runtime tests
+**Depends on**: T39
+**Requirement**: S1OA-33, S1OA-34, S1OA-35, S1OA-36
+**Status**: Pending
+
+**Done when**:
+- [ ] Empty partial/final arrays are not rendered twice.
+- [ ] The empty-authority result explains that no capability is authorized and does not suggest retry.
+- [ ] The advisor-backed choice request renders its useful result and recorded activity.
+- [ ] Build gate and feature validation pass.
+
+**Tests**: DOM + integration
+**Gate**: build
+**Commit**: `fix(chat): clarify closed execution outcomes`

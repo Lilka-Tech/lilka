@@ -10,6 +10,7 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 - [ ] Execute dynamic, multi-step tool and MCP flows in System 1 Only without per-task recipes or generative calls.
 - [ ] Let users compose agents from engines, authorized capabilities, argument sources, limits and renderers while seeing the effective runtime contract.
 - [ ] Return useful structured chat results and recoverable input requests instead of generative errors or raw JSON.
+- [ ] Preserve granted advisor and progressive capabilities in the production closed loop and explain empty authority without attributing an invocation to an unused engine.
 
 ## Out of Scope
 
@@ -37,6 +38,23 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | Validation authority | Schema, permission and freshness are checked immediately before every effect | A model decision never grants authority | Existing project decision AD-016/AD-018 |
 
 **Open questions:** none. The accepted defaults remain overridable during design review before implementation.
+
+---
+
+## P1 Regression Closure: Production Harness and Honest Results
+
+**User Story**: As a user of a System 1 controlled agent, I want the production conversation harness to expose every capability I granted, record only work that actually happened and present an actionable result so that a missing capability is distinguishable from a model abstention.
+
+**Acceptance Criteria**:
+
+1. WHEN a closed controller has a granted advisor THEN the production closed session SHALL materialize that advisor as an executable, schema-bound capability and SHALL revalidate the live grant before execution. <!-- S1OA-32 -->
+2. WHEN a `System 1 First` request requires open text THEN the closed controller SHALL be able to select the granted generative advisor, consume its result as an observation and complete without inventing text in the decision engine. <!-- S1OA-33 -->
+3. WHEN the authorized capability catalog is empty THEN the run SHALL stop with `no_authorized_capabilities`, zero decision-engine invocations, zero effects and a non-retry recovery action. <!-- S1OA-34 -->
+4. WHEN the runtime persists an operational result THEN its engine summary and decision outcomes SHALL describe only engines that were actually invoked; a configured but unused engine SHALL be labeled as not invoked. <!-- S1OA-35 -->
+5. WHEN an incomplete outcome has neither observations nor collections THEN the chat SHALL show one concise empty-state explanation and SHALL NOT render duplicate empty arrays. <!-- S1OA-36 -->
+6. WHEN a closed run builds its first step THEN its trace SHALL record the authorized proposal count and terminal catalog diagnosis so the activity surface can explain why no action occurred. <!-- S1OA-37 -->
+
+**Independent Test**: Run the seeded `System 1 First` composition with only its granted `System 2 Only` advisor for a request requiring a short justification, then run a controller with no granted tools for an MCP-list request. Verify advisor execution and result persistence in the first run, and exact empty-authority diagnostics with no Laya invocation in the second.
 
 ---
 

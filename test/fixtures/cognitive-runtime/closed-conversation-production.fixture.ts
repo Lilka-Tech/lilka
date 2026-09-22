@@ -40,6 +40,8 @@ export function fixture(
     generativeRouter?: CognitiveModelRouterService;
     engineCalls?: string[];
     runRepository?: ConversationGenerationRunRepository;
+    advisor?: boolean;
+    revokeAdvisorAfterDecision?: boolean;
   } = {},
 ) {
   const previousFetch = globalThis.fetch;
@@ -56,14 +58,31 @@ export function fixture(
     options.policy ??
     CognitivePolicySchema.parse({
       version: 1,
+      ...(options.advisor ? { preset: 'system_1_first' } : {}),
       controller: options.generative ? 'generative' : 'closed',
       routes: { loop: { engines: [{ kind: 'decision', id: engineId }] } },
     });
+  const advisorAgent = {
+    id: '77777777-7777-4777-8777-777777777777',
+    name: 'System 2 advisor',
+    type: AgentType.LLM,
+    cognitivePolicy: CognitivePolicySchema.parse({
+      version: 1,
+      controller: 'generative',
+      routes: { loop: { engines: [{ kind: 'model', id: '88888888-8888-4888-8888-888888888888' }] } },
+    }),
+  };
+  const advisorPermission = {
+    kind: 'advisor',
+    advisorAgentId: advisorAgent.id,
+    advisorAgent,
+    advisorPolicy: { purpose: 'Answer open requests.' },
+  };
   const agent = {
     id: agentId,
     type: AgentType.LLM,
     cognitivePolicy: policy,
-    toolCallPermissions: [],
+    toolCallPermissions: options.advisor ? [advisorPermission] : [],
     toolUseMode: 'direct',
   };
   const denyAll = () =>
@@ -104,6 +123,7 @@ export function fixture(
     additionalProperties: false,
   };
   let authorized = true;
+  let advisorAuthorized = true;
   const tool = {
     description: 'Read project status using the supplied query',
     inputSchema: { jsonSchema: schema },
@@ -142,6 +162,7 @@ export function fixture(
       requests.push(wire);
       if (options.failDecisionOnce && requests.length === 1) return new Response('temporarily unavailable', { status: 503 });
       if (options.missingAnswerOnce && requests.length === 1) return Response.json({ answers: {} });
+      if (options.revokeAdvisorAfterDecision) advisorAuthorized = false;
       if (options.revoke) authorized = false;
       if (options.revokeFilter) policy.toolFilter = denyAll();
       const answers = buildAnswers(wire.questions, effects.length, options);
@@ -158,7 +179,7 @@ export function fixture(
       confidence: { supported: true },
       speculativeFanOut: false,
     });
-  const agents = { queryAgentById: async () => agent };
+  const agents = { queryAgentById: async (id: string) => (id === advisorAgent.id ? advisorAgent : agent) };
   const runs = options.runRepository ?? {
     claimClosedCheckpoint: async (id: string, version: number, checkpoint: Record<string, unknown>) => {
       const row = rows.get(id);
@@ -196,22 +217,26 @@ export function fixture(
             : {},
       } as any,
       {
-        query: async () =>
-          authorized && !options.noTools
+        query: async () => [
+          ...(authorized && !options.noTools
             ? [
                 catalogItem,
                 ...(options.helper
-                  ? [
-                      {
-                        ...catalogItem,
-                        key: 'registry:read_identity',
-                        name: 'read_identity',
-                        parametersSchema: helperTool.inputSchema,
-                      },
-                    ]
+                  ? [{ ...catalogItem, key: 'registry:read_identity', name: 'read_identity', parametersSchema: helperTool.inputSchema }]
                   : []),
               ]
-            : [],
+            : []),
+          ...(options.advisor
+            ? [
+                {
+                  ...catalogItem,
+                  key: `advisor:${advisorAgent.id}`,
+                  name: 'ask_advisor_system_2_advisor',
+                  origin: 'advisor',
+                },
+              ]
+            : []),
+        ],
       } as any,
       {
         resolveEngine: async (ref: any) =>
@@ -250,6 +275,16 @@ export function fixture(
       } as any,
       { findById: async () => (options.allSources ? { localFolderPath: '/workspace' } : null) } as any,
       options.generativeRouter,
+      {
+        resolve: async () => ({ toolPermissions: options.advisor && advisorAuthorized ? [advisorPermission] : [], skills: [] }),
+      } as any,
+      {
+        async *consultAdvisorStream(input: any) {
+          effects.push({ advisorId: input.advisorRef.id, question: input.question });
+          return { text: 'B', advisorId: input.advisorRef.id, advisorName: advisorAgent.name };
+        },
+      } as any,
+      { getOrCreateDefault: async () => ({ defaultTimeout: 120_000 }) } as any,
     );
   const createService = () =>
     new ConversationGenerationRunService(
@@ -310,7 +345,7 @@ function chooseFixtureAnswer(id: string, keys: string[], effectCount: number, op
     if (effectCount === 0) return 'proposal:registry:read_identity';
     return effectCount === 1 ? 'proposal:registry:read_status' : 'DONE';
   }
-  return effectCount ? 'DONE' : (keys.find((key) => key.startsWith('proposal:')) ?? 'ABSTAIN');
+  return effectCount ? (keys.includes('DONE') ? 'DONE' : (keys.at(-1) ?? 'ABSTAIN')) : (keys.find((key) => key.startsWith('proposal:')) ?? keys[0] ?? 'ABSTAIN');
 }
 
 export async function settle(service: ConversationGenerationRunService, runId: any) {
