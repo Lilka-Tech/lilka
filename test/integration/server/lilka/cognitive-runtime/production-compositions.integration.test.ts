@@ -90,7 +90,21 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
       }
       if (key === 'system2Only') continue;
       const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
-      expect((selected.materialization as any[]).filter((item) => item.questionId === 'tool_choice')).toEqual([
+      const expectedToolChoices = [
+        ...(key === 'system1First'
+          ? [
+              {
+                questionId: 'tool_choice',
+                candidateId: 'tool:ask_advisor_system_2_only',
+                kind: 'tool',
+                target: {
+                  toolName: 'ask_advisor_system_2_only',
+                  description: 'Delegate the exact request to System 2 Only.',
+                  openArgumentNames: ['question'],
+                },
+              },
+            ]
+          : []),
         {
           questionId: 'tool_choice',
           candidateId: 'tool:record_status',
@@ -101,7 +115,8 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
             ...(key.startsWith('system1') ? { openArgumentNames: [] } : {}),
           },
         },
-      ]);
+      ];
+      expect((selected.materialization as any[]).filter((item) => item.questionId === 'tool_choice')).toEqual(expectedToolChoices);
       const argumentContract = view.operations.find((item) => item.operation === 'tool_arguments')!;
       expect((argumentContract.materialization as any[]).filter((item) => item.kind === 'arg_value')).toEqual([
         { questionId: 'arg:enabled', candidateId: 'value:true', kind: 'arg_value', target: { value: true } },
