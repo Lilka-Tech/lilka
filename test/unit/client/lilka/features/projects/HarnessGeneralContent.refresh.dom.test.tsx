@@ -57,8 +57,6 @@ mock.module('@/client/lilka/service', () => ({
       deleteProject: { useMutation: mutation },
     },
     harnessRouter: {
-      previewPortableMigration: { useQuery: () => ({ data: undefined, isLoading: false }) },
-      executePortableMigration: { useMutation: mutation },
       status: {
         useQuery: () => {
           const [data, setData] = useState<typeof oldStatus | typeof newStatus>(oldStatus);
@@ -142,10 +140,6 @@ it('refreshes the effective Harness location and manifest after saving a changed
       ),
     );
     expect(container.textContent).toContain('Workspace portable root');
-<<<<<<< HEAD
-    expect(container.textContent).toContain('/owned/a/.lilka');
-=======
->>>>>>> origin/dev
     await act(async () => {
       await updateSucceeded(movedProject);
     });

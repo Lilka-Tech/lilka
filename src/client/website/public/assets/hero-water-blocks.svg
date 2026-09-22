@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 360" width="840" height="720" role="img" aria-label="Translucent blocks resting on calm water">
+  <defs>
+    <linearGradient id="scene" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0d1626"/>
+      <stop offset="58%" stop-color="#0a1120"/>
+      <stop offset="100%" stop-color="#0a0f1a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="60%" cy="12%" r="70%">
+      <stop offset="0%" stop-color="#0070f3" stop-opacity="0.14"/>
+      <stop offset="70%" stop-color="#0070f3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b9eff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0070f3" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="glass-top" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7cc0ff" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#3b9eff" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="reflection" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b9eff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0070f3" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="420" height="360" rx="14" fill="url(#scene)"/>
+  <rect width="420" height="360" rx="14" fill="url(#glow)"/>
+
+  <!-- still water: faint horizontal ripple lines below the waterline (y=250) -->
+  <g stroke="#3b9eff" stroke-opacity="0.14" stroke-width="1">
+    <line x1="0" y1="266" x2="420" y2="266"/>
+    <line x1="0" y1="282" x2="420" y2="282"/>
+    <line x1="0" y1="298" x2="420" y2="298"/>
+    <line x1="0" y1="314" x2="420" y2="314"/>
+    <line x1="0" y1="330" x2="420" y2="330"/>
+  </g>
+  <line x1="0" y1="250" x2="420" y2="250" stroke="#3b9eff" stroke-opacity="0.4" stroke-width="1"/>
+
+  <!-- block 1 -->
+  <g>
+    <rect x="96" y="250" width="92" height="75" fill="url(#reflection)" rx="3"/>
+    <polygon points="188,100 202,91.6 202,241.6 188,250" fill="#0a1f38" fill-opacity="0.55"/>
+    <polygon points="96,100 110,91.6 202,91.6 188,100" fill="url(#glass-top)"/>
+    <rect x="96" y="100" width="92" height="150" fill="url(#glass)" stroke="#3b9eff" stroke-opacity="0.35" stroke-width="1" rx="3"/>
+  </g>
+  <!-- block 2 (tallest) -->
+  <g>
+    <rect x="176" y="250" width="116" height="105" fill="url(#reflection)" rx="3"/>
+    <polygon points="292,40 306,31.6 306,241.6 292,250" fill="#0a1f38" fill-opacity="0.55"/>
+    <polygon points="176,40 190,31.6 306,31.6 292,40" fill="url(#glass-top)"/>
+    <rect x="176" y="40" width="116" height="210" fill="url(#glass)" stroke="#3b9eff" stroke-opacity="0.35" stroke-width="1" rx="3"/>
+  </g>
+  <!-- block 3 -->
+  <g>
+    <rect x="268" y="250" width="80" height="58" fill="url(#reflection)" rx="3"/>
+    <polygon points="348,134 362,125.6 362,241.6 348,250" fill="#0a1f38" fill-opacity="0.55"/>
+    <polygon points="268,134 282,125.6 362,125.6 348,134" fill="url(#glass-top)"/>
+    <rect x="268" y="134" width="80" height="116" fill="url(#glass)" stroke="#3b9eff" stroke-opacity="0.35" stroke-width="1" rx="3"/>
+  </g>
+</svg>

@@ -44,6 +44,7 @@ export class ScreencastRecorder {
 
   async stop() {
     this.endedAt = Date.now() / 1000;
+    if (!this.session) return this.frames;
     await this.session.send('Page.stopScreencast').catch(() => undefined);
     await this.session.detach().catch(() => undefined);
     return this.frames;

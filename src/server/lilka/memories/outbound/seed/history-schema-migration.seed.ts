@@ -10,7 +10,7 @@ export const REASSESSMENT_DECISION_MIGRATION_ID = '202609070009-reassessment-dec
 export const REASSESSMENT_APPLICATION_MIGRATION_ID = '202609070010-reassessment-application';
 
 @Injectable()
-export class HistorySchemaMigrationSeed  {
+export class HistorySchemaMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async runPostListenBootstrap(): Promise<void> {

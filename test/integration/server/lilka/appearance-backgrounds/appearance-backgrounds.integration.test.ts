@@ -31,11 +31,11 @@ describe('appearance backgrounds integration', () => {
     const queryAll = app.get(QueryAppearanceBackgroundsUseCase);
     const queryActive = app.get(QueryActiveAppearanceBackgroundUseCase);
     const seed = app.get(AppearanceBackgroundSeed);
-    expect((await queryAll.execute()).length).toBe(9);
+    expect((await queryAll.execute()).length).toBe(18);
     expect((await queryActive.execute()).definition.effect).toBe('none');
 
     await seed.onModuleInit();
-    expect((await queryAll.execute()).length).toBe(9);
+    expect((await queryAll.execute()).length).toBe(18);
   });
 
   it('saves independently, activates transactionally, and protects the active item', async () => {
@@ -78,7 +78,7 @@ describe('appearance backgrounds integration', () => {
       await seed.onModuleInit();
       await seed.onModuleInit();
 
-      expect((await repository.list()).length).toBe(9);
+      expect((await repository.list()).length).toBe(18);
       expect((await repository.findActive()).definition.effect).toBe('none');
     } finally {
       if (dataSource.isInitialized) await dataSource.destroy();

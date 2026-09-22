@@ -19,9 +19,7 @@ export const TIER_CONCURRENCY = {
 };
 
 /** Shared in-memory DB + filesystem fixtures; must not run cases in parallel within the file. */
-const SQLITE_FILE_CONCURRENCY_OVERRIDES = new Map([
-  ['test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts', 1],
-]);
+const SQLITE_FILE_CONCURRENCY_OVERRIDES = new Map([['test/integration/server/lilka/projects/project-snapshot-comprehensive.integration.test.ts', 1]]);
 
 /**
  * @param {TestTier} tier

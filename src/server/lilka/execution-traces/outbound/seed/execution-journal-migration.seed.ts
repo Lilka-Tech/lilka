@@ -16,7 +16,7 @@ const INTERRUPTION_TIMEOUT_MIGRATION_ID = '202609040001-conversation-generation-
 
 /** Versioned, transactional data migration. Schema changes are owned by the database bootstrap. */
 @Injectable()
-export class ExecutionJournalMigrationSeed  {
+export class ExecutionJournalMigrationSeed {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ExecutionJournalMigrationSeed.name) private readonly logger: PinoLogger,

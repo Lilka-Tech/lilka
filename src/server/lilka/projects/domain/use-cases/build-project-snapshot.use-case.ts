@@ -159,18 +159,39 @@ export class BuildProjectSnapshotUseCase {
       return null;
     };
     const policyEngineMap = new Map<string, { kind: 'model' | 'decision' | 'acp'; id: string }>();
+    // A behavior's `prompts.agentId` under `executorKind: 'acp'` is semantically overloaded by key:
+    // - 'agent-controller' resolves it as a cognitive ACP *provider* (engine {kind:'acp'}); it is
+    //   portable as `acp-provider:<id>` and requires an ACP requirement + local binding on import.
+    // - Every other behavior (context-compression, streaming-status, conversation-title, memory-*,
+    //   self-improvement, chronicle, ...) resolves it as an *agent* id (AgentEntity), executed via
+    //   the ACP stream. It is portable as an agent reference and must not become an ACP provider ref.
+    const behaviorAgentIdReferences = new Set<string>();
     for (const setting of projectBehaviorSettings) {
       const prompts = setting.prompts ?? {};
       const add = (engine: { kind: 'model' | 'decision' | 'acp'; id: string }) => policyEngineMap.set(`${engine.kind}:${engine.id}`, engine);
       if (prompts.modelId?.trim()) add({ kind: 'model', id: prompts.modelId.trim() });
       if (prompts.decisionModelId?.trim()) add({ kind: 'decision', id: prompts.decisionModelId.trim() });
-      if (prompts.executorKind === 'acp' && prompts.agentId?.trim()) add({ kind: 'acp', id: prompts.agentId.trim() });
+      if (prompts.executorKind === 'acp' && prompts.agentId?.trim()) {
+        if (setting.behaviorKey === 'agent-controller') add({ kind: 'acp', id: prompts.agentId.trim() });
+        else behaviorAgentIdReferences.add(prompts.agentId.trim());
+      }
       for (const raw of `${prompts.engineRefs ?? ''},${prompts.deniedRefs ?? ''}`.split(',')) {
         const parsed = parsePortableEngineRef(raw.trim());
         if (parsed) add(parsed);
       }
     }
     const policyEngines = [...policyEngineMap.values()];
+    // Agents referenced by an ACP-executor behavior (non-controller) travel as portable agents so
+    // the recipient's behavior can rebind to the imported agent. They must be project-scoped and
+    // conversable (not behavior-owned), matching the agent closure rules above.
+    for (const behaviorAgentId of behaviorAgentIdReferences) {
+      if (includedAgents.has(behaviorAgentId as UUID)) continue;
+      const referenced = await this.agentRepository.findAgentById(behaviorAgentId as UUID).catch(() => null);
+      if (!referenced || referenced.behaviorKey || referenced.scopeProjectId !== projectId)
+        throw new BadRequestException('Behavior ACP executor references an agent that is missing or outside the exported project scope');
+      includedAgents.set(referenced.id, referenced);
+      agents.push(referenced);
+    }
     const modelIds = unique(
       agents.flatMap((agent) => [
         ...(agent.model?.id ? [agent.model.id] : []),
@@ -611,6 +632,16 @@ export class BuildProjectSnapshotUseCase {
                   (key !== 'context-compression' || !['conversation', 'preflight', 'toolCalls'].includes(promptKey)),
               ),
             );
+            // For every ACP-executor behavior except 'agent-controller', `prompts.agentId` is an
+            // agent id (resolved at runtime via AgentEntity), not an ACP provider id. Emit it as the
+            // portable agent reference so the import rebinds it to the recipient's local agent.
+            // 'agent-controller' keeps its raw agentId: it is a cognitive ACP provider carried as an
+            // `acp-provider:` requirement/binding instead.
+            if (key !== 'agent-controller' && prompts.executorKind === 'acp' && typeof prompts.agentId === 'string' && prompts.agentId.trim()) {
+              const agentRef = agentRefs.get(prompts.agentId.trim());
+              if (!agentRef) throw new BadRequestException('Behavior ACP executor agent was not included in the snapshot');
+              prompts.agentId = agentRef;
+            }
             // Agency-backed behaviors carry their full portable structure (shared prompt, ordered
             // steps, trigger schedule) resolved from the behavior-owned agency/agent/trigger.
             const ownedAgency = behaviorAgencies.find((agency) => agency.behaviorKey === key);

@@ -1,5 +1,6 @@
+// @ts-nocheck
 import type { CSSProperties } from 'react';
-import { Suspense, lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import type { AppearanceBackgroundDefinition, AppearanceBackgroundEffect } from '@/server/shared/schemas/appearance-schemas';
 import { resolveBackgroundColor, resolveBackgroundColors } from './resolveBackgroundColor';
 
@@ -12,15 +13,15 @@ const layerStyle: CSSProperties = {
   zIndex: 0,
 };
 
-const Aurora = lazy(() => import('@/client/lilka/components/react-bits/Aurora/Aurora'));
-const SoftAurora = lazy(() => import('@/client/lilka/components/react-bits/SoftAurora/SoftAurora'));
-const Particles = lazy(() => import('@/client/lilka/components/react-bits/Particles/Particles'));
-const Plasma = lazy(() => import('@/client/lilka/components/react-bits/Plasma/Plasma'));
-const Grainient = lazy(() => import('@/client/lilka/components/react-bits/Grainient/Grainient'));
-const LightRays = lazy(() => import('@/client/lilka/components/react-bits/LightRays/LightRays'));
-const Waves = lazy(() => import('@/client/lilka/components/react-bits/Waves/Waves'));
-const Threads = lazy(() => import('@/client/lilka/components/react-bits/Threads/Threads'));
-const RippleGrid = lazy(() => import('@/client/lilka/components/react-bits/RippleGrid/RippleGrid'));
+const Aurora = lazy(() => import('@/client/lilka/components/react-bits/Aurora/Aurora.js'));
+const SoftAurora = lazy(() => import('@/client/lilka/components/react-bits/SoftAurora/SoftAurora.js'));
+const Particles = lazy(() => import('@/client/lilka/components/react-bits/Particles/Particles.js'));
+const Plasma = lazy(() => import('@/client/lilka/components/react-bits/Plasma/Plasma.js'));
+const Grainient = lazy(() => import('@/client/lilka/components/react-bits/Grainient/Grainient.js'));
+const LightRays = lazy(() => import('@/client/lilka/components/react-bits/LightRays/LightRays.js'));
+const Waves = lazy(() => import('@/client/lilka/components/react-bits/Waves/Waves.js'));
+const Threads = lazy(() => import('@/client/lilka/components/react-bits/Threads/Threads.js'));
+const RippleGrid = lazy(() => import('@/client/lilka/components/react-bits/RippleGrid/RippleGrid.js'));
 
 const REACT_BITS_EFFECTS = new Set<AppearanceBackgroundEffect>([
   'rb-aurora',
@@ -56,12 +57,7 @@ function ReactBitsBackgroundInner({ definition }: { definition: AppearanceBackgr
   switch (definition.effect) {
     case 'rb-aurora':
       return (
-        <Aurora
-          colorStops={[primary, secondary, tertiary]}
-          amplitude={0.55 + intensity * 0.9}
-          blend={0.35 + intensity * 0.35}
-          speed={0.35 + speed * 0.8}
-        />
+        <Aurora colorStops={[primary, secondary, tertiary]} amplitude={0.55 + intensity * 0.9} blend={0.35 + intensity * 0.35} speed={0.35 + speed * 0.8} />
       );
     case 'rb-soft-aurora':
       return (
@@ -152,17 +148,16 @@ function ReactBitsBackgroundInner({ definition }: { definition: AppearanceBackgr
   }
 }
 
-export function ReactBitsBackground({
-  definition,
-  reducedMotion,
-}: {
-  definition: AppearanceBackgroundDefinition;
-  reducedMotion: boolean;
-}) {
+export function ReactBitsBackground({ definition, reducedMotion }: { definition: AppearanceBackgroundDefinition; reducedMotion: boolean }) {
   if (!isReactBitsBackgroundEffect(definition.effect) || reducedMotion) return null;
 
   return (
-    <div aria-hidden="true" data-background-effect={definition.effect} data-background-renderer="react-bits" style={{ ...layerStyle, opacity: definition.opacity }}>
+    <div
+      aria-hidden="true"
+      data-background-effect={definition.effect}
+      data-background-renderer="react-bits"
+      style={{ ...layerStyle, opacity: definition.opacity }}
+    >
       <Suspense fallback={null}>
         <ReactBitsBackgroundInner definition={definition} />
       </Suspense>

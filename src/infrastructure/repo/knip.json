@@ -26,7 +26,6 @@
     "test/e2e/**/*.browser.mjs",
     "src/client/web-harness/main.tsx",
     "src/client/web-harness/vite.config.ts",
-    "src/client/website/copy/run-ledger.generated.ts",
     "src/infrastructure/repo/playwright*.config.ts",
     "test/e2e/lilka/cognitive-runtime/smoke.ts",
     "test/e2e/lilka/cognitive-runtime/real-browser-server.ts",
@@ -43,8 +42,8 @@
     "src/client/lilka/electron/desktop-server.ts",
     "src/client/lilka/features/projects/components/ProjectSyncConflictDialog.tsx",
     "src/client/lilka/features/projects/harness/sections/HarnessOverviewContent.tsx",
-    "src/client/website/copy/run-ledger.generated.ts",
     "src/server/api/skill-catalog/outbound/helpers/skill-markdown.helper.ts",
+    "src/client/website/copy/run-ledger.generated.ts",
     "test/e2e/**/fixtures/**"
   ],
   "ignoreMembers": ["VIDEO", "INSTALLING", "STARTING", "FAILED", "UPGRADING", "DEGRADED"],

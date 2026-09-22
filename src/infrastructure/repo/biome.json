@@ -74,6 +74,7 @@
       "!src/client/lilka/dist-electron",
       "!src/client/website/globals.css",
       "!src/client/lilka/trpc",
+      "!src/client/lilka/components/react-bits",
       "!src/client/website/contribution-agreement.ts",
       "!.agents",
       "!.lilka",

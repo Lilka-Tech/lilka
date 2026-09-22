@@ -6,7 +6,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export const TASK_ARCHIVED_AT_MIGRATION_ID = '202609020001-task-archived-at';
 
 @Injectable()
-export class TaskArchivedAtMigrationSeed  {
+export class TaskArchivedAtMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async runPostListenBootstrap(): Promise<void> {

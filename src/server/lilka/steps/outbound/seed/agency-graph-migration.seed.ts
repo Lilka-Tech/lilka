@@ -21,7 +21,7 @@ type LegacyStep = {
 };
 
 @Injectable()
-export class AgencyGraphMigrationSeed  {
+export class AgencyGraphMigrationSeed {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(AgencyGraphMigrationSeed.name) private readonly logger: PinoLogger,

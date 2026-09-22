@@ -8,57 +8,61 @@ import { sleep } from './lib/stage.mjs';
  * `ids` comes from the demo seed (scripts/website/demo/seed.mjs).
  */
 export const scenes = {
-  /** Section "Transparency": what is loaded for an agent, then what actually got called in a run. */
+  /** Section "Inspect": what is loaded for an agent, then what actually got called in a run. */
   transparency: {
     entry: (ids) => `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentIds.reviewer}/capabilities`,
     storage: {},
     poster: 10,
-    async run(stage) {
+    async run(stage, ids) {
       const { page } = stage;
-      // What is loaded: skills and MCP servers are plain lists, not a black box.
-      await stage.click(page.getByRole('button', { name: 'Expand section Skills' }), { after: 900 });
-      await stage.hover(page.getByText('api-review-checklist').first(), { duration: 600, rest: 900 });
+      // What is loaded: skills are a plain list, not a black box.
+      const skills = page.getByRole('button', { name: /Expand section Skills/ }).first();
+      if (await skills.count()) await stage.click(skills, { after: 900 });
+      const skillItem = page.getByText('api-review-checklist').first();
+      if (await skillItem.count()) await stage.hover(skillItem, { duration: 600, rest: 900 });
 
-      // What got called: the last run keeps every tool call in the conversation.
-      await stage.click(
-        page
-          .getByRole('link', { name: 'Work', exact: true })
-          .or(page.getByRole('button', { name: 'Work', exact: true }))
-          .first(),
-        { after: 200 },
-      );
-      await stage.settle(600);
-      await stage.click(page.getByRole('button', { name: /Where do invoice totals/ }).first(), { after: 200 });
-      await stage.settle(800);
+      // What got called: open the conversation directly (there is no "Work" nav link) and show its trail.
+      await stage.goto(`/projects/${ids.projectId}/work?conversation=${ids.conversationId}`, { settle: 1200 });
       const trail = page.locator('[data-tool-call-id]').first();
-      await stage.scroll(-1_000_000, { duration: 1100, within: trail });
-      await sleep(500);
-      await stage.scroll(380, { duration: 1300, within: trail });
-      const readRange = page.locator('[data-tool-call-id]', { hasText: 'file_read_range' }).first();
-      await stage.click(readRange, { duration: 650, offset: { x: 0.3, y: 0.3 }, after: 1500 });
-      await stage.scroll(240, { duration: 1100, within: readRange });
+      if (await trail.count()) {
+        await stage.scroll(-1_000_000, { duration: 1100, within: trail });
+        await sleep(500);
+        await stage.scroll(380, { duration: 1300, within: trail });
+        const readRange = page.locator('[data-tool-call-id]', { hasText: 'file_read_range' }).first();
+        if (await readRange.count()) {
+          await stage.click(readRange, { duration: 650, offset: { x: 0.3, y: 0.3 }, after: 1500 });
+          await stage.scroll(240, { duration: 1100, within: readRange });
+        }
+      }
       await sleep(1300);
     },
   },
 
-  /** Section "Context": the conversation is the record — attachment, reasoning, evidence. */
+  /** Section "Teach by doing": the conversation is the record — attachment, reasoning, evidence. */
   context: {
     entry: (ids) => `/projects/${ids.projectId}/work?conversation=${ids.conversationId}`,
     storage: {},
     poster: 9,
     async prepare(stage) {
-      await stage.scrollToTop({ within: stage.page.locator('[data-tool-call-id]').first() });
+      const trail = stage.page.locator('[data-tool-call-id]').first();
+      if (await trail.count()) await stage.scrollToTop({ within: trail });
       await sleep(400);
     },
     async run(stage) {
       const { page } = stage;
       const trail = page.locator('[data-tool-call-id]').first();
-      await stage.hover(page.getByText('rounding.md', { exact: true }).first(), { duration: 700, rest: 900 });
-      await stage.click(page.getByText('Reasoning', { exact: true }).first(), { duration: 550, after: 1400 });
-      await stage.scroll(420, { duration: 1400, within: trail });
-      await sleep(400);
-      await stage.scroll(1_000_000, { duration: 2400, within: trail });
-      await stage.hover(page.getByText('Evidence', { exact: true }).last(), { duration: 700, rest: 1600 });
+      const file = page.getByText('rounding.md', { exact: true }).first();
+      if (await file.count()) await stage.hover(file, { duration: 700, rest: 900 });
+      const reasoning = page.getByText('Reasoning', { exact: true }).first();
+      if (await reasoning.count()) await stage.click(reasoning, { duration: 550, after: 1400 });
+      if (await trail.count()) {
+        await stage.scroll(420, { duration: 1400, within: trail });
+        await sleep(400);
+        await stage.scroll(1_000_000, { duration: 2400, within: trail });
+      }
+      const evidence = page.getByText('Evidence', { exact: true }).last();
+      if (await evidence.count()) await stage.hover(evidence, { duration: 700, rest: 1600 });
+      await sleep(600);
     },
   },
 

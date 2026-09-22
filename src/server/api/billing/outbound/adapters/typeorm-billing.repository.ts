@@ -18,11 +18,21 @@ const FREE_PLAN = {
   limits: { webhookEndpoints: 0, monthlyTriggers: 0, concurrentRuns: 0, monthlyComputeMs: 0, monthlyBudgetCents: 0 },
   active: true,
 };
+// Plus tier: cloud execution only. Superseded by Pro, which also manages secrets and sharing.
+const PLUS_PLAN = {
+  code: 'plus',
+  version: 1,
+  name: 'Plus',
+  capabilities: ['cloud_runs', 'webhooks'],
+  limits: { webhookEndpoints: 10, monthlyTriggers: 5_000, concurrentRuns: 3, monthlyComputeMs: 18_000_000, monthlyBudgetCents: 5_000 },
+  active: true,
+};
+// Pro tier is a superset of Plus: cloud execution PLUS managed project secrets and in-tenant sharing.
 const PRO_PLAN = {
   code: 'pro',
   version: 1,
   name: 'Pro',
-  capabilities: ['cloud_runs', 'webhooks', 'project_secrets'],
+  capabilities: ['cloud_runs', 'webhooks', 'project_secrets', 'cloud_sharing'],
   limits: { webhookEndpoints: 20, monthlyTriggers: 10_000, concurrentRuns: 5, monthlyComputeMs: 36_000_000, monthlyBudgetCents: 10_000 },
   active: true,
 };
@@ -226,7 +236,7 @@ export class TypeOrmBillingRepository extends BillingRepository {
     }
   }
   private async ensurePlans() {
-    for (const plan of [FREE_PLAN, PRO_PLAN]) {
+    for (const plan of [FREE_PLAN, PLUS_PLAN, PRO_PLAN]) {
       await this.plans.createQueryBuilder().insert().into(BillingPlanEntity).values(plan).orIgnore().execute();
     }
   }

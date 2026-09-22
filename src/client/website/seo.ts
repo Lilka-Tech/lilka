@@ -1,5 +1,5 @@
 export const SITE_ORIGIN = 'https://lilka.tech';
-export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/motion/section-01-hero.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/assets/tours/transparency.jpg`;
 const STRUCTURED_DATA_ID = 'lilka-structured-data';
 
 export type PageSeo = {
@@ -10,6 +10,9 @@ export type PageSeo = {
   noindex?: boolean;
   structuredData?: Record<string, unknown> | Record<string, unknown>[];
 };
+
+const HOME_DESCRIPTION =
+  'Tell Lilka how you want something to work. Lilka turns it into an agentic system and runs it — no magic, everything you can see, control, and refine.';
 
 const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
   {
@@ -27,8 +30,7 @@ const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
     url: SITE_ORIGIN,
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'macOS, Windows',
-    description:
-      'Design, run, and improve AI agents with full visibility — transparent tools and skills, shared harnesses, real context, and deliberate agencies.',
+    description: HOME_DESCRIPTION,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   },
   {
@@ -41,12 +43,17 @@ const HOME_STRUCTURED_DATA: Record<string, unknown>[] = [
 
 const pageSeoByPath: Record<string, PageSeo> = {
   '/': {
-    title: 'Lilka — See what your agents actually do',
-    description:
-      'Design, run, and improve AI agents with full visibility — transparent tools and skills, shared harnesses, real context, and deliberate agencies.',
+    title: 'Lilka — Turn intent into systems that run',
+    description: HOME_DESCRIPTION,
     lang: 'en',
     canonicalPath: '/',
     structuredData: HOME_STRUCTURED_DATA,
+  },
+  '/security': {
+    title: 'Security and trust — Lilka',
+    description: 'How Lilka runs locally, what leaves your machine, how per-agent permissions are enforced, and how to report a security issue.',
+    lang: 'en',
+    canonicalPath: '/security',
   },
   '/privacy': {
     title: 'Privacy policy — Lilka',

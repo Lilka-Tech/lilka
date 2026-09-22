@@ -5,7 +5,7 @@ import { AppearanceIconRepository } from '../../domain/repositories/appearance-i
 import { DefaultAppearanceIconData } from './default-appearance-icon.data';
 
 @Injectable()
-export class AppearanceIconSeed  {
+export class AppearanceIconSeed {
   constructor(
     private readonly iconRepository: AppearanceIconRepository,
     private readonly defaultIconData: DefaultAppearanceIconData,

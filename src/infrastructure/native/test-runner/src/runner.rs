@@ -29,6 +29,17 @@ fn bun_executable() -> String {
     std::env::var("LILKA_TEST_BUN").unwrap_or_else(|_| "bun".to_string())
 }
 
+/// SQLite entity metadata is chosen when modules load; keep PostgreSQL batches connected without leaking the URL elsewhere.
+fn should_remove_database_url(tier: &str) -> bool {
+    tier != "postgres"
+}
+
+fn apply_batch_environment(command: &mut Command, tier: &str) {
+    if should_remove_database_url(tier) {
+        command.env_remove("DATABASE_URL");
+    }
+}
+
 async fn read_stream(mut reader: impl tokio::io::AsyncRead + Unpin, label: &str, sink: &mut String) -> Result<(), String> {
     let mut buffer = [0u8; 8192];
     loop {
@@ -66,6 +77,7 @@ async fn run_batch_once(batch: &Batch, repo_root: &Path) -> Result<(i32, String)
         command.arg(path);
     }
 
+    apply_batch_environment(&mut command, &batch.tier);
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
 
     let mut child = command.spawn().map_err(|error| format!("failed to spawn batch {}: {error}", batch.id))?;
@@ -175,6 +187,14 @@ pub fn start_batch_index_from_env() -> usize {
 mod tests {
     use super::*;
     use tokio::io::AsyncWriteExt;
+
+    #[test]
+    fn removes_database_url_for_non_postgres_batches_only() {
+        for tier in ["pure", "sqlite", "native-history", "e2e", "unknown"] {
+            assert!(should_remove_database_url(tier));
+        }
+        assert!(!should_remove_database_url("postgres"));
+    }
 
     #[tokio::test]
     async fn drains_both_pipes_while_a_writer_exceeds_pipe_capacity() {

@@ -41,12 +41,16 @@ describe('package.json Electron scripts', () => {
   });
 
   it('keeps repetitive framework logs out of embedded terminals without raising the application log level', () => {
-    expect(scripts['start:dev'].match(/LILKA_COMPACT_LOGS=true/g)).toHaveLength(3);
+    expect(scripts['start:dev'].match(/LILKA_COMPACT_LOGS=true/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(readFileSync(resolve(projectRoot, 'test/scripts/dev-preflight.mjs'), 'utf-8')).toContain('LILKA_COMPACT_LOGS');
     expect(scripts['start:dev']).not.toContain('LILKA_LOG_LEVEL=warn');
   });
 
   it('releases dependency-optimization memory before starting the persistent stack', () => {
-    expect(scripts['start:dev']).toMatch(/generate && bun run dev:optimize && concurrently/);
+    const preflight = readFileSync(resolve(projectRoot, 'test/scripts/dev-preflight.mjs'), 'utf-8');
+    expect(preflight).toMatch(/runBunScript\('generate'/);
+    expect(preflight).toMatch(/runBunScript\('dev:optimize'/);
+    expect(scripts['start:dev']).toContain('dev-preflight.mjs');
     expect(scripts['dev:optimize']).toContain('vite optimize');
     expect(scripts['start:dev']).toContain('bun run dev:electron');
     expect(scripts['dev:diagnose']).toContain('diagnose-dev-memory.mjs');

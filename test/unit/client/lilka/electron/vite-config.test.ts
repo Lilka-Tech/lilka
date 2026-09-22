@@ -30,7 +30,8 @@ async function loadViteConfig(): Promise<UserConfig> {
   }
 
   const mod = await import('@/client/lilka/vite.config.js');
-  return mod.default as UserConfig;
+  const exported = mod.default as UserConfig | ((env: { mode: string; command: string }) => UserConfig);
+  return typeof exported === 'function' ? exported({ mode: 'development', command: 'serve' }) : exported;
 }
 
 describe('Vite + Electron configuration smoke tests', () => {

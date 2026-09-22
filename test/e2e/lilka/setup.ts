@@ -54,7 +54,9 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
       DatabaseModule,
       ProjectsModule,
       LoggerModule.forRoot({
-        pinoHttp: { transport: { target: 'pino-pretty', options: { singleLine: true } } },
+        pinoHttp: {
+          transport: { target: 'pino-pretty', options: { singleLine: true } },
+        },
       }),
       ...modules,
     ],
@@ -79,6 +81,9 @@ export async function createE2EApp(modules: any[] = [], options: E2EAppOptions =
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
   await app.init();
+  if (options.runToolBootstrap) {
+    await moduleRef.get(ToolBootstrapService).runBootstrap();
+  }
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };
   const baseUrl = `http://127.0.0.1:${address.port}`;

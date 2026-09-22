@@ -12,8 +12,8 @@ import { resolveProjectsNavTarget } from '@/client/lilka/features/projects/proje
 import { WorkspaceChangesBar } from '@/client/lilka/features/projects/views/WorkspaceChangesBar';
 import { harnessHasLeftSidebar, projectWorkspaceContextFromPath } from '@/client/lilka/features/projects/workspacePathContext';
 import { t as uiText } from '@/client/lilka/i18n';
-import { isWorkSidebarRail } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 import { appModePath, PROFILE_MENU_SURFACE_ITEMS } from '@/client/lilka/layouts/AppModeRail/app-mode-nav';
+import { isWorkSidebarRail } from '@/client/lilka/layouts/WorkspaceSidebar/WorkspaceSidebar';
 
 export { OPEN_RECORDING_MODAL_EVENT } from '@/client/lilka/lib/events';
 

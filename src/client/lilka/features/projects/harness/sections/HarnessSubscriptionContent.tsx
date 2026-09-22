@@ -104,11 +104,19 @@ interface PaidFeature {
 
 function proBenefits(): string[] {
   return [
+    uiText('subscription.benefit.everything.in.plus.a1f206'),
+    uiText('subscription.benefit.managed.secrets.a1f207'),
+    uiText('subscription.benefit.secret.sharing.a1f208'),
+    uiText('subscription.benefit.priority.support.a1f205'),
+  ];
+}
+
+function plusBenefits(): string[] {
+  return [
     uiText('subscription.benefit.webhook.triggers.a1f201'),
     uiText('subscription.benefit.cloud.agencies.a1f202'),
     uiText('subscription.benefit.cloud.indicator.a1f203'),
     uiText('subscription.benefit.higher.quotas.a1f204'),
-    uiText('subscription.benefit.priority.support.a1f205'),
   ];
 }
 
@@ -133,9 +141,9 @@ function paidFeatures(): PaidFeature[] {
       description: uiText('subscription.feature.cloud.agencies.desc.a1f223'),
     },
     {
-      icon: 'Bolt',
-      title: uiText('subscription.feature.advanced.config.title.a1f224'),
-      description: uiText('subscription.feature.advanced.config.desc.a1f225'),
+      icon: 'Lock',
+      title: uiText('subscription.feature.secrets.title.a1f226'),
+      description: uiText('subscription.feature.secrets.desc.a1f227'),
     },
   ];
 }
@@ -157,7 +165,13 @@ export function HarnessSubscriptionContent() {
     }
   };
 
-  const { isPaid, isLoading, isError, plan } = subscription;
+  const { isPaid, isLoading, isError, plan, capabilities } = subscription;
+  // Resolve the active tier precisely so the correct card is highlighted. A paid plan that isn't
+  // recognized still counts as "pro-level" for the highlight fallback.
+  const isPlus = plan === 'plus';
+  const isPro = plan === 'pro' || (isPaid && !isPlus);
+  // Pro is the tier that manages secrets and sharing.
+  const hasSecrets = capabilities.includes('project_secrets');
 
   return (
     <div style={rootStyle}>
@@ -171,9 +185,15 @@ export function HarnessSubscriptionContent() {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)' }}>{uiText('subscription.current.plan.a1f231')}</span>
         <Chip tone={isPaid ? 'accent' : 'default'}>
-          {isLoading ? uiText('components.loading.bca482') : isPaid ? uiText('subscription.plan.pro.a1f232') : uiText('subscription.plan.free.a1f233')}
+          {isLoading
+            ? uiText('components.loading.bca482')
+            : isPlus
+              ? uiText('subscription.plan.plus.a1f260')
+              : isPro
+                ? uiText('subscription.plan.pro.a1f232')
+                : uiText('subscription.plan.free.a1f233')}
         </Chip>
-        {plan && plan !== 'free' && plan !== 'pro' ? <Chip tone="info">{plan}</Chip> : null}
+        {plan && plan !== 'free' && plan !== 'pro' && plan !== 'plus' ? <Chip tone="info">{plan}</Chip> : null}
       </div>
 
       {/* Plans */}
@@ -197,11 +217,32 @@ export function HarnessSubscriptionContent() {
           </ul>
         </article>
 
-        {/* Pro plan */}
-        <article style={isPaid ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.pro.a1f232')}>
+        {/* Plus plan — cloud execution */}
+        <article style={isPlus ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.plus.a1f260')}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.plus.a1f260')}</strong>
+            {isPlus ? <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip> : null}
+          </div>
+          <div>
+            <span style={priceStyle}>{uiText('subscription.price.plus.a1f261')}</span>{' '}
+            <span style={priceCaptionStyle}>{uiText('subscription.price.per.month.a1f238')}</span>
+          </div>
+          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.plus.tagline.a1f262')}</p>
+          <ul style={benefitListStyle}>
+            {plusBenefits().map((benefit) => (
+              <li key={benefit} style={benefitRowStyle}>
+                <Icon name="Check" size="sm" style={{ marginTop: 2, color: 'var(--lk-fg-3)' }} />
+                <span>{benefit}</span>
+              </li>
+            ))}
+          </ul>
+        </article>
+
+        {/* Pro plan — cloud execution + managed secrets & sharing */}
+        <article style={isPro ? planCardActiveStyle : planCardStyle} aria-label={uiText('subscription.plan.pro.a1f232')}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <strong style={{ fontSize: 14 }}>{uiText('subscription.plan.pro.a1f232')}</strong>
-            {isPaid ? (
+            {isPro ? (
               <Chip tone="ok">{uiText('subscription.current.badge.a1f234')}</Chip>
             ) : (
               <Chip tone="accent">{uiText('subscription.recommended.a1f236')}</Chip>
@@ -211,6 +252,7 @@ export function HarnessSubscriptionContent() {
             <span style={priceStyle}>{uiText('subscription.price.pro.a1f237')}</span>{' '}
             <span style={priceCaptionStyle}>{uiText('subscription.price.per.month.a1f238')}</span>
           </div>
+          <p style={{ margin: 0, fontSize: 11.5, color: 'var(--lk-fg-3)' }}>{uiText('subscription.plan.pro.tagline.a1f263')}</p>
           <ul style={benefitListStyle}>
             {proBenefits().map((benefit) => (
               <li key={benefit} style={benefitRowStyle}>
@@ -252,18 +294,22 @@ export function HarnessSubscriptionContent() {
           <p style={sectionHintStyle}>{isPaid ? uiText('subscription.paid.features.unlocked.a1f242') : uiText('subscription.paid.features.locked.a1f243')}</p>
         </div>
         <div style={gatedGridStyle}>
-          {paidFeatures().map((feature) => (
-            <div key={feature.title} style={gatedCardStyle}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Icon name={feature.icon} size="sm" style={{ color: isPaid ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{feature.title}</span>
-                <Chip tone={isPaid ? 'ok' : 'default'}>
-                  {isPaid ? uiText('subscription.status.enabled.a1f244') : uiText('subscription.status.locked.a1f245')}
-                </Chip>
+          {paidFeatures().map((feature) => {
+            // Secrets/sharing require the Pro capability specifically; other paid features unlock on any paid plan.
+            const enabled = feature.icon === 'Lock' ? hasSecrets : isPaid;
+            return (
+              <div key={feature.title} style={gatedCardStyle}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name={feature.icon} size="sm" style={{ color: enabled ? 'var(--lk-accent)' : 'var(--lk-fg-3)' }} />
+                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg)' }}>{feature.title}</span>
+                  <Chip tone={enabled ? 'ok' : 'default'}>
+                    {enabled ? uiText('subscription.status.enabled.a1f244') : uiText('subscription.status.locked.a1f245')}
+                  </Chip>
+                </div>
+                <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>{feature.description}</p>
               </div>
-              <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>{feature.description}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

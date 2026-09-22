@@ -1,54 +1,49 @@
-/* IBM Plex (OFL), subset woff2 — see public/assets/fonts/IBMPlex-OFL.txt */
+/* Inter (OFL) — see public/assets/fonts/Inter-OFL.txt. Variable weight range. */
 @font-face {
-	font-family: "IBM Plex Sans";
-	src: url("/assets/fonts/IBMPlexSans.woff2") format("woff2");
-	font-weight: 400 700;
+	font-family: "Inter";
+	src: url("/assets/fonts/Inter.ttf") format("truetype");
+	font-weight: 100 900;
 	font-style: normal;
 	font-display: swap;
 }
+/* DM Mono (OFL) — machine data only (ledger, paths, harness tree). */
 @font-face {
-	font-family: "IBM Plex Mono";
-	src: url("/assets/fonts/IBMPlexMono-Regular.woff2") format("woff2");
+	font-family: "DM Mono";
+	src: url("/assets/fonts/DMMono-Regular.ttf") format("truetype");
 	font-weight: 400;
-	font-style: normal;
-	font-display: swap;
-}
-@font-face {
-	font-family: "IBM Plex Mono";
-	src: url("/assets/fonts/IBMPlexMono-Medium.woff2") format("woff2");
-	font-weight: 500;
 	font-style: normal;
 	font-display: swap;
 }
 
 
 /* ============================================================
-   Design tokens
+   Design tokens — matched 1:1 to the Lilka app dark theme
+   (src/client/lilka/globals.css .dark)
    ============================================================ */
 :root {
 	color-scheme: dark;
 	font-family:
-		"IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+		"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
 		"Segoe UI", sans-serif;
 	color: #f4f4f5;
 	background: #121214;
 	font-synthesis: none;
 	text-rendering: optimizeLegibility;
 
-	/* Surfaces */
+	/* Surfaces — app dark neutrals */
 	--lk-bg: #121214;
-	--lk-bg-alt: #151517;
+	--lk-bg-alt: #18181b;
 	--lk-panel: #18181b;
 	--lk-raised: #222226;
 	--lk-border: #333338;
 	--lk-border-strong: #4a4a50;
 
-	/* Text */
-	--lk-text: #f4f4f5;
-	--lk-muted: #b4b4b8;
-	--lk-dim: #88888f;
+	/* Text — app foreground ramp (oklch, hue 240) */
+	--lk-text: oklch(0.97 0.002 240);
+	--lk-muted: oklch(0.78 0.004 240);
+	--lk-dim: oklch(0.62 0.004 240);
 
-	/* Accent */
+	/* Accent — app blue */
 	--lk-accent: #0070f3;
 	--lk-accent-soft: #3b9eff;
 	--lk-accent-border: #214f7e;
@@ -66,7 +61,7 @@
 	--lk-block-gap: 30px;
 
 	/* Type */
-	--lk-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--lk-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 * {
 	box-sizing: border-box;

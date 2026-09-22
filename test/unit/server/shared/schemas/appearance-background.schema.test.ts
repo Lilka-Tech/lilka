@@ -32,9 +32,7 @@ describe('AppearanceBackgroundDefinitionSchema', () => {
   });
 
   it('accepts React Bits ambient and reactive contracts', () => {
-    expect(
-      AppearanceBackgroundDefinitionSchema.safeParse({ ...base, effect: 'rb-aurora', kind: 'ambient', renderer: 'react-bits' }).success,
-    ).toBe(true);
+    expect(AppearanceBackgroundDefinitionSchema.safeParse({ ...base, effect: 'rb-aurora', kind: 'ambient', renderer: 'react-bits' }).success).toBe(true);
     expect(
       AppearanceBackgroundDefinitionSchema.safeParse({
         ...base,

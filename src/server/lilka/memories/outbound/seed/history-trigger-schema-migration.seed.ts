@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
-export class HistoryTriggerSchemaMigrationSeed  {
+export class HistoryTriggerSchemaMigrationSeed {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
   async runPostListenBootstrap(): Promise<void> {
     await runSerializedTransaction(this.db, async (manager) => {

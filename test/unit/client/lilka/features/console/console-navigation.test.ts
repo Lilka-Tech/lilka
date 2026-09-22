@@ -15,6 +15,7 @@ describe('Console navigation v2', () => {
       ['computer-use', 'device'],
       ['transcription', 'device'],
       ['execution', 'device'],
+      ['secrets', 'runtime'],
       ['updates', 'device'],
     ]);
   });

@@ -40,15 +40,15 @@ const EFFECT_LABELS: Record<AppearanceBackgroundEffect, string> = {
   aurora: 'Aurora',
   particles: uiText('console.particles.a51cf1'),
   orb: uiText('components.living.sphere.3b501d'),
-  'rb-aurora': 'React Bits · Aurora',
-  'rb-soft-aurora': 'React Bits · Soft Aurora',
-  'rb-particles': 'React Bits · Particles',
-  'rb-plasma': 'React Bits · Plasma',
-  'rb-grainient': 'React Bits · Grainient',
-  'rb-light-rays': 'React Bits · Light Rays',
-  'rb-waves': 'React Bits · Waves',
-  'rb-threads': 'React Bits · Threads',
-  'rb-ripple-grid': 'React Bits · Ripple Grid',
+  'rb-aurora': uiText('appearance.react.bits.aurora.a1b2c1'),
+  'rb-soft-aurora': uiText('appearance.react.bits.soft-aurora.a1b2c2'),
+  'rb-particles': uiText('appearance.react.bits.particles.a1b2c3'),
+  'rb-plasma': uiText('appearance.react.bits.plasma.a1b2c4'),
+  'rb-grainient': uiText('appearance.react.bits.grainient.a1b2c5'),
+  'rb-light-rays': uiText('appearance.react.bits.light-rays.a1b2c6'),
+  'rb-waves': uiText('appearance.react.bits.waves.a1b2c7'),
+  'rb-threads': uiText('appearance.react.bits.threads.a1b2c8'),
+  'rb-ripple-grid': uiText('appearance.react.bits.ripple-grid.a1b2c9'),
 };
 
 function makeDefinition(
@@ -260,7 +260,13 @@ export function BackgroundManager() {
     badges: (
       <>
         {activeId === item.id ? <Chip tone="ok">{uiText('components.active.4d5335')}</Chip> : null}
-        {item.definition.renderer === 'react-bits' ? <Chip tone="info">React Bits</Chip> : item.isBuiltin ? <Chip>{uiText('components.native.fc6624')}</Chip> : <Chip>custom</Chip>}
+        {item.definition.renderer === 'react-bits' ? (
+          <Chip tone="info">{uiText('appearance.react.bits.badge.9c5d43')}</Chip>
+        ) : item.isBuiltin ? (
+          <Chip>{uiText('components.native.fc6624')}</Chip>
+        ) : (
+          <Chip>custom</Chip>
+        )}
       </>
     ),
     footer: (

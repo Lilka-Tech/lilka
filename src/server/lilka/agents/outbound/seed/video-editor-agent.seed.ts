@@ -13,7 +13,7 @@ export const VIDEO_EDITOR_AGENT_DESCRIPTION =
   'Unified editorial agent for automated video production: understands raw material, decides cuts/visuals/audio in structured artifacts, compiles VideoIR, and reviews rendered output.';
 
 @Injectable()
-export class VideoEditorAgentSeed  {
+export class VideoEditorAgentSeed {
   constructor(
     @InjectPinoLogger(VideoEditorAgentSeed.name)
     private readonly logger: PinoLogger,

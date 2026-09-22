@@ -6,7 +6,7 @@ import { ConversationGenerationRunRepository } from '../repositories/conversatio
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE } from './conversation-orphan.helper';
 
 @Injectable()
-export class ConversationGenerationBootstrapService  {
+export class ConversationGenerationBootstrapService {
   constructor(
     @InjectPinoLogger(ConversationGenerationBootstrapService.name)
     private readonly logger: PinoLogger,

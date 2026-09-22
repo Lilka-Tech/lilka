@@ -183,17 +183,13 @@ export class SystemAgenciesSeed {
     const [allAgencies, allAgents] = await Promise.all([this.queryAgenciesUseCase.execute(), this.queryAgentsUseCase.execute()]);
     const agenciesByProject = new Map<string, typeof allAgencies>();
     for (const agency of allAgencies) {
+      if (!agency.projectId) continue;
       const bucket = agenciesByProject.get(agency.projectId) ?? [];
       bucket.push(agency);
       agenciesByProject.set(agency.projectId, bucket);
     }
     for (const project of ordered) {
-      await this.seedForProject(
-        project.id,
-        project.id === defaultProject.id,
-        agenciesByProject.get(project.id) ?? [],
-        allAgents,
-      );
+      await this.seedForProject(project.id, project.id === defaultProject.id, agenciesByProject.get(project.id) ?? [], allAgents);
     }
     const defaultAgencies = allAgencies.filter((agency) => agency.projectId === defaultProject.id);
     await this.repairTaskDevelopmentRoutes(defaultAgencies);
@@ -220,9 +216,7 @@ export class SystemAgenciesSeed {
     projectAgencies?: Awaited<ReturnType<QueryAgenciesUseCase['execute']>>,
     allAgents?: Awaited<ReturnType<QueryAgentsUseCase['execute']>>,
   ) {
-    const agencies =
-      projectAgencies ??
-      (await this.queryAgenciesUseCase.execute()).filter((agency) => agency.projectId === projectId);
+    const agencies = projectAgencies ?? (await this.queryAgenciesUseCase.execute()).filter((agency) => agency.projectId === projectId);
     const agents = allAgents ?? (await this.queryAgentsUseCase.execute());
 
     for (const definition of SYSTEM_AGENCIES) {

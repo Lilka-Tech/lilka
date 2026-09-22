@@ -6,7 +6,7 @@ import { DataSource } from 'typeorm';
 const MIGRATION_ID = '202608250001-project-git-origins';
 
 @Injectable()
-export class ProjectGitOriginsMigrationSeed  {
+export class ProjectGitOriginsMigrationSeed {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ProjectGitOriginsMigrationSeed.name) private readonly logger: PinoLogger,

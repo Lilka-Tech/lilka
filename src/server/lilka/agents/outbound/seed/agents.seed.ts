@@ -12,7 +12,7 @@ export const ORCH_AGENT_DESCRIPTION =
   'Delegation orchestrator that decomposes complex requests, spawns focused subagents, compares their outputs, iterates on gaps, and returns a consolidated result.';
 
 @Injectable()
-export class AgentSeed  {
+export class AgentSeed {
   private readonly defaultAgentName = 'Assistente Geral';
   private readonly legacyDefaultAgentNames = ['Lilka', 'General Assistant'];
   private readonly orchAgentName = 'Orch';

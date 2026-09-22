@@ -38,7 +38,7 @@ describe('website App links', () => {
     expect(html).toContain('href="https://downloads.lilka.test/lilka.exe"');
   });
 
-  it('follows the narrative section order with product tours and cloud coming soon', () => {
+  it('follows the narrative section order with product tours', () => {
     const html = renderHome();
     const positions = landingSectionOrder.map((id) => html.indexOf(`id="${id}"`));
     expect(positions.every((position) => position >= 0)).toBe(true);
@@ -51,20 +51,20 @@ describe('website App links', () => {
     expect(html).toContain('type="video/webm"');
     expect(html).toContain('playsInline=""');
     expect(html).toContain(landingCopy.tourNote);
-    expect(html).toContain(landingCopy.transparency.plugins.emphasis);
+    expect(html).toContain(landingCopy.hero.trustCue);
     expect(html).toContain('Your agent doesn');
-    expect(html).toContain('need a group chat');
-    expect(html).toContain(landingCopy.cloud.badge);
+    expect(html).toContain('need a room full of other agents');
+    expect(html).toContain(landingCopy.share.marketplaceNote);
     expect(html).not.toContain('assets/motion/');
     expect(html).not.toContain('id="remotion"');
   });
 
-  it('keeps the hero focused on the product story without a run ledger', () => {
+  it('shows the calm water scene in the hero, with no run ledger anywhere on the page', () => {
     const html = renderHome();
     expect(html).toContain(landingCopy.hero.title);
-    expect(html).not.toContain('class="ledger"');
+    expect(html).toContain('water-scene');
+    expect(html).not.toContain('hero-ledger');
     expect(html).not.toContain('Where do invoice totals get rounded?');
-    expect(html).not.toContain('tool calls in');
   });
 
   it('bundles provenance metadata for every product tour', async () => {
@@ -77,12 +77,13 @@ describe('website App links', () => {
     }
   });
 
-  it('provides narrative navigation and a cloud notify link', () => {
+  it('provides narrative navigation and a security link', () => {
     const html = renderHome();
-    expect(html).toContain(`href="#${landingCopy.transparency.id}"`);
-    expect(html).toContain(`href="#${landingCopy.agencies.id}"`);
+    expect(html).toContain(`href="#${landingCopy.product.id}"`);
+    expect(html).toContain(`href="#${landingCopy.inspect.id}"`);
+    expect(html).toContain(`href="#${landingCopy.intent.id}"`);
     expect(html).toContain('href="https://github.com/Lilka-Tech/lilka#readme"');
-    expect(html).toContain('href="mailto:contact@lilka.tech?subject=Lilka%20Cloud"');
+    expect(html).toContain('href="/security"');
     expect(html).toContain(landingCopy.download.button);
   });
 
@@ -137,9 +138,9 @@ describe('website App links', () => {
     const document = await Bun.file(new URL('../../../../src/client/website/index.html', import.meta.url)).text();
 
     expect(document).toContain('<html lang="en">');
-    expect(document).toContain('<title>Lilka — See what your agents actually do</title>');
-    expect(document).toContain('name="description" content="Design, run, and improve AI agents with full visibility');
-    expect(document).toContain('property="og:title" content="Lilka — See what your agents actually do"');
+    expect(document).toContain('<title>Lilka — Turn intent into systems that run</title>');
+    expect(document).toContain('name="description" content="Tell Lilka how you want something to work.');
+    expect(document).toContain('property="og:title" content="Lilka — Turn intent into systems that run"');
     expect(document).toContain('property="og:image" content="https://lilka.tech/assets/tours/transparency.jpg"');
     expect(document).toContain('rel="canonical" href="https://lilka.tech/"');
     expect(document).toContain('name="twitter:card" content="summary_large_image"');

@@ -10,16 +10,7 @@ export interface FormSelectProps extends React.SelectHTMLAttributes<HTMLSelectEl
   children: React.ReactNode;
 }
 
-export const FormSelect: React.FC<FormSelectProps> = ({
-  label,
-  helperText,
-  errorText,
-  id,
-  fullWidth = true,
-  className,
-  children,
-  ...selectProps
-}) => {
+export const FormSelect: React.FC<FormSelectProps> = ({ label, helperText, errorText, id, fullWidth = true, className, children, ...selectProps }) => {
   const generatedId = React.useId().replace(/:/g, '');
   const fieldId = id ?? `form-select-${generatedId}`;
   const isError = Boolean(errorText);

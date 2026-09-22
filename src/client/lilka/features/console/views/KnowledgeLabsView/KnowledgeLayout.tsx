@@ -57,12 +57,7 @@ export function KnowledgeLayout({ readOnly = false }: { projectId?: string; read
 
   return (
     <WorkspaceShell>
-      <ContentShell
-        breadcrumbs={['Console', 'Knowledge']}
-        title="Knowledge"
-        description={uiText('console.manage.your.knowledge.labs.e57fea')}
-        icon="Sparkles"
-      >
+      <ContentShell breadcrumbs={['Console', 'Knowledge']} title="Knowledge" description={uiText('console.manage.your.knowledge.labs.e57fea')} icon="Sparkles">
         <ConsoleCatalogGrid
           items={gridItems}
           isLoading={labsQuery.isLoading}
@@ -70,7 +65,7 @@ export function KnowledgeLayout({ readOnly = false }: { projectId?: string; read
           emptyTitle={uiText('console.no.knowledge.labs.ed5c9f')}
           emptyDescription={uiText('console.select.a.knowledge.lab.to.inspect.it.and.open.9bdb40')}
           searchPlaceholder={uiText('console.search.knowledge.labs.449b78')}
-          ariaLabel="Knowledge Labs"
+          ariaLabel={uiText('components.knowledge.labs.title.7f3a21')}
           toolbar={
             <select
               className="lk-select lk-control-compact"

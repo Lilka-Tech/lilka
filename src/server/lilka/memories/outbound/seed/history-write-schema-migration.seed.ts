@@ -5,7 +5,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 import { MemoryCurationSchemaMigrationSeed } from './memory-curation-schema-migration.seed';
 
 @Injectable()
-export class HistoryWriteSchemaMigrationSeed  {
+export class HistoryWriteSchemaMigrationSeed {
   constructor(
     @InjectDataSource() private readonly db: DataSource,
     private readonly prior: MemoryCurationSchemaMigrationSeed,

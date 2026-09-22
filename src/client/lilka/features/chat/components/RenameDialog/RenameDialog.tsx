@@ -1,8 +1,8 @@
 import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
-import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 
 export interface RenameDialogProps {

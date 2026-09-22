@@ -4,7 +4,7 @@ import type { DataSource } from 'typeorm';
 import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 
 @Injectable()
-export class ProjectWorkspaceSnapshotMigrationSeed  {
+export class ProjectWorkspaceSnapshotMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async runPostListenBootstrap(): Promise<void> {

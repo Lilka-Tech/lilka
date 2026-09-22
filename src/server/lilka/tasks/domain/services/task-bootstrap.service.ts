@@ -15,7 +15,7 @@ import { ExecuteTaskUseCase } from '../use-cases/execute-task.use-case';
  * atomic reclaim. That prevents a new process from double-running fresh work.
  */
 @Injectable()
-export class TaskBootstrapService  {
+export class TaskBootstrapService {
   constructor(
     @InjectPinoLogger(TaskBootstrapService.name)
     private readonly logger: PinoLogger,

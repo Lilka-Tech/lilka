@@ -112,8 +112,7 @@ export function SidebarSlide({ hidden, side = 'left', fluidWidth = false, childr
   // to 0 on close (and from 0 on open). Until measured, fall back to `auto` so
   // the first paint is correct even before the ResizeObserver reports.
   const openWidth = contentWidth !== null ? `${contentWidth}px` : 'auto';
-  const wrapperWidthStyle =
-    !open ? ({ width: 0 } as const) : fluidWidth ? undefined : ({ width: openWidth } as const);
+  const wrapperWidthStyle = !open ? ({ width: 0 } as const) : fluidWidth ? undefined : ({ width: openWidth } as const);
 
   return (
     <div

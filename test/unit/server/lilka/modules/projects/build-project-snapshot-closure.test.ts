@@ -533,4 +533,68 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     expect(snapshot.harness.agents[0]?.skillRefs).toEqual([`skill:${permittedSkillId}`]);
     expect(snapshot.harness.agents[0]?.toolPermissionRefs).toEqual([]);
   });
+
+  it('exports a non-controller ACP behavior agentId as a portable agent ref, never as an ACP provider requirement', async () => {
+    const useCase = createUseCase();
+    // The linked agent (agentId) is the behavior executor. context-compression resolves agentId as
+    // an AGENT at runtime, so it must travel as `agent:<id>`, not `acp-provider:<id>`.
+    useCase.behaviorSettings = {
+      find: async () => [
+        {
+          projectId,
+          behaviorKey: 'context-compression',
+          enabled: true,
+          prompts: { executorKind: 'acp', agentId, systemPrompt: 'compact', taskPrompt: 'summarize' },
+        },
+      ],
+    };
+    const snapshot = await useCase.execute(projectId);
+    const behavior = snapshot.harness.behaviors.find((item: { key: string }) => item.key === 'context-compression');
+    expect(behavior.prompts.agentId).toBe(`agent:${agentId}`);
+    expect(behavior.prompts.executorKind).toBe('acp');
+    // No ACP provider requirement is emitted for an agent-backed behavior executor.
+    expect((snapshot.harness.acpProviders ?? []).some((item: { ref: string }) => item.ref === `acp-provider:${agentId}`)).toBe(false);
+    // The referenced agent is carried in the portable agent closure.
+    expect(snapshot.harness.agents.some((item: { ref: string }) => item.ref === `agent:${agentId}`)).toBe(true);
+  });
+
+  it('keeps agent-controller ACP agentId as a raw provider id bound through an acp-provider requirement', async () => {
+    const useCase = createUseCase();
+    const providerId = '00000000-0000-4000-8000-0000000000c1';
+    useCase.behaviorSettings = {
+      find: async () => [
+        {
+          projectId,
+          behaviorKey: 'agent-controller',
+          enabled: true,
+          prompts: { executorKind: 'acp', agentId: providerId },
+        },
+      ],
+    };
+    useCase.cognitiveAcpProviders = { findOneBy: async ({ id }: { id: string }) => (id === providerId ? { id: providerId, name: 'Cursor CLI' } : null) };
+    const snapshot = await useCase.execute(projectId);
+    const behavior = snapshot.harness.behaviors.find((item: { key: string }) => item.key === 'agent-controller');
+    // agent-controller keeps the raw provider id; it is bound via the acp-provider requirement below.
+    expect(behavior.prompts.agentId).toBe(providerId);
+    expect((snapshot.harness.acpProviders ?? []).some((item: { ref: string }) => item.ref === `acp-provider:${providerId}`)).toBe(true);
+  });
+
+  it('rejects a non-controller ACP behavior whose agent is missing or outside the project scope', async () => {
+    const useCase = createUseCase();
+    const foreignAgentId = '00000000-0000-4000-8000-0000000000f1';
+    useCase.behaviorSettings = {
+      find: async () => [
+        {
+          projectId,
+          behaviorKey: 'context-compression',
+          enabled: true,
+          prompts: { executorKind: 'acp', agentId: foreignAgentId },
+        },
+      ],
+    };
+    useCase.agentRepository.findAgentById = async () => {
+      throw new Error('not found');
+    };
+    await expect(useCase.execute(projectId)).rejects.toThrow('outside the exported project scope');
+  });
 });

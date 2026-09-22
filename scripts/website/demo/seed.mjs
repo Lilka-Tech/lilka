@@ -263,7 +263,7 @@ export async function seedDemo({ trpc, root, log = () => {} }) {
 
   const skills = {};
   for (const blueprint of skillBlueprints) {
-    const skill = await trpc.mutate('skillRouter.createSkill', blueprint);
+    const skill = await trpc.mutate('skillRouter.createSkill', { ...blueprint, projectId: project.id });
     skills[blueprint.name] = skill;
   }
   log(`skills: ${Object.keys(skills).length}`);

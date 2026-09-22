@@ -2,17 +2,17 @@
   "scene": "agencies",
   "source": "real UI screencast",
   "generator": "scripts/website/tours/record.mjs",
-  "recordedAt": "2026-09-15T10:52:36.843Z",
-  "durationSeconds": 10.1,
-  "frames": 373,
+  "recordedAt": "2026-09-21T15:39:34.064Z",
+  "durationSeconds": 10.07,
+  "frames": 371,
   "sha256": {
-    "mp4": "77d49626f22ba2c533300a2d7484b07e9168c53c1991e7dd72362fa2e3854d15",
-    "webm": "90374139a7b0745c59a28737c0ba7587172de622a0a4b1d338728b72519c8b7f",
-    "poster": "d99d9b351d278a3cc5ab201d92448f7a3b273b9d639cb1360e1abe5631a4ca08"
+    "mp4": "7c6f5a271dbb1a307e0416ca5845c5ae4bb7f08dc71a2017d88aaa24ad110391",
+    "webm": "3c3ef5cc65f58c205d2be1a32fdc1d35a24e4c4dffc85753a9846c04e47445d8",
+    "poster": "9b0597b605f3f73ddcdc07291a06706db8edbaebb2e6651c96ccc386e1508665"
   },
   "bytes": {
-    "mp4": 1170053,
-    "webm": 840431,
-    "poster": 201085
+    "mp4": 1100331,
+    "webm": 869761,
+    "poster": 175494
   }
 }

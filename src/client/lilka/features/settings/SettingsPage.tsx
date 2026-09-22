@@ -4,12 +4,12 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { FormField } from '@/client/lilka/components/molecules/FormField/FormField';
 import { FormSelect } from '@/client/lilka/components/molecules/FormField/FormSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
-import { AccountSignInSection, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { ContentShell } from '@/client/lilka/components/shells/ContentShell';
 import { ContextNav } from '@/client/lilka/components/shells/ContextNav';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { useAuth } from '@/client/lilka/contexts/AuthContext';
+import { AccountSignInSection, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
@@ -127,13 +127,7 @@ function LocalUsernameField({ signedIn, accountName }: { signedIn: boolean; acco
 
   if (signedIn) {
     return (
-      <FormField
-        label={uiText('settings.username.label')}
-        helperText={uiText('settings.username.account.help')}
-        value={accountName ?? ''}
-        readOnly
-        disabled
-      />
+      <FormField label={uiText('settings.username.label')} helperText={uiText('settings.username.account.help')} value={accountName ?? ''} readOnly disabled />
     );
   }
 

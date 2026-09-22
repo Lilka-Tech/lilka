@@ -15,7 +15,7 @@ import { AgentEntity } from '../../domain/entities/agent.entity';
  * that have at least one legacy backend configured.
  */
 @Injectable()
-export class ExecutionSequenceMigrationSeed  {
+export class ExecutionSequenceMigrationSeed {
   constructor(
     @InjectPinoLogger(ExecutionSequenceMigrationSeed.name)
     private readonly logger: PinoLogger,

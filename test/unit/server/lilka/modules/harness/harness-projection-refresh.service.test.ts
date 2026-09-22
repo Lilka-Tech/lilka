@@ -345,4 +345,77 @@ describe('HarnessProjectionRefreshService', () => {
     capture('native_plugin_secret', { projectId: 'project-a' });
     expect(invalidate).not.toHaveBeenCalled();
   });
+
+  it('drains an in-flight refresh before shutdown so it cannot query a closed handle', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-drain-'));
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
+    let release!: () => void;
+    const gate = new Promise<void>((resolveGate) => {
+      release = resolveGate;
+    });
+    let finished = false;
+    const projectProject = mock(async () => {
+      await gate;
+      finished = true;
+    });
+    const service = new HarnessProjectionRefreshService(
+      { findAll: async () => [project], findById: async () => project } as never,
+      {} as never,
+      {} as never,
+      { resolveForProject: () => ({ harnessRoot: root }), resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) } as never,
+      {} as never,
+      { subscribers: [], isInitialized: true } as never,
+      createPinoLoggerMock() as never,
+      undefined,
+      { projectProject } as never,
+      { synchronize: async () => ({ conflicts: [] }) } as never,
+      {} as never,
+    );
+    try {
+      await writeFile(join(root, 'lilka.json'), '{}');
+      const inFlight = service.refresh();
+      // Let the refresh reach the blocked projector before shutting down.
+      await new Promise((r) => setTimeout(r, 20));
+      expect(projectProject).toHaveBeenCalledTimes(1);
+      const shutdown = service.beforeApplicationShutdown();
+      expect(finished).toBe(false);
+      release();
+      await shutdown;
+      // beforeApplicationShutdown must not resolve until the projection settled.
+      expect(finished).toBe(true);
+      await inFlight;
+    } finally {
+      service.onApplicationShutdown();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('aborts a refresh scheduled after the DataSource was destroyed', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'lilka-refresh-closed-'));
+    const project = { id: 'local', localFolderPath: root, harnessSharingEnabled: true, harnessAdoptionStatus: 'adopted' };
+    const projectProject = mock(async () => undefined);
+    const dataSource = { subscribers: [], isInitialized: true };
+    const service = new HarnessProjectionRefreshService(
+      { findAll: async () => [project], findById: async () => project } as never,
+      {} as never,
+      {} as never,
+      { resolveForProject: () => ({ harnessRoot: root }), resolvePortableForProject: async () => ({ root, migrationState: 'migrated' }) } as never,
+      {} as never,
+      dataSource as never,
+      createPinoLoggerMock() as never,
+      undefined,
+      { projectProject } as never,
+      { synchronize: async () => ({ conflicts: [] }) } as never,
+      {} as never,
+    );
+    try {
+      await writeFile(join(root, 'lilka.json'), '{}');
+      dataSource.isInitialized = false;
+      await service.refresh();
+      expect(projectProject).not.toHaveBeenCalled();
+    } finally {
+      service.onApplicationShutdown();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
 });

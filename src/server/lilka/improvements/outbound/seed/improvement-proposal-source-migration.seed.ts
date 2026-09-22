@@ -7,7 +7,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export const IMPROVEMENT_PROPOSAL_SOURCE_MIGRATION_ID = '202608290001-improvement-proposal-source';
 
 @Injectable()
-export class ImprovementProposalSourceMigrationSeed  {
+export class ImprovementProposalSourceMigrationSeed {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ImprovementProposalSourceMigrationSeed.name) private readonly logger: PinoLogger,

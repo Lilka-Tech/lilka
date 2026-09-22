@@ -13,7 +13,7 @@ type SeededThemeData = {
 };
 
 @Injectable()
-export class AppearanceThemeSeed  {
+export class AppearanceThemeSeed {
   constructor(
     private readonly themeRepository: AppearanceThemeRepository,
     private readonly defaultThemeData: DefaultAppearanceThemeData,

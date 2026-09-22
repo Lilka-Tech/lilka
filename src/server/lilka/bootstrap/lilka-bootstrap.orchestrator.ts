@@ -7,8 +7,8 @@ import { MemoryManagerAgentSeed } from '../agents/outbound/seed/memory-manager-a
 import { LocalBootstrapState } from '../database/local-bootstrap-state.service';
 import { HistoryTriggerService } from '../memories/domain/services/history-trigger.service';
 import { AssignOrphansToDefaultProjectSeed } from '../projects/outbound/seed/assign-orphans-to-default-project.seed';
-import { CoreSkillsSeed } from '../skills/outbound/seed/core-skills.seed';
 import { SkillsRegistry } from '../skills/outbound/adapters/skill.registry';
+import { CoreSkillsSeed } from '../skills/outbound/seed/core-skills.seed';
 import { ToolBootstrapService } from '../tools/outbound/bootstrap/tool-bootstrap.service';
 import { TriggerRuntimeRegistrationAdapter } from '../triggers/outbound/adapters/trigger-runtime-registration.adapter';
 import { PostListenBootstrapRunner } from './post-listen-bootstrap.runner';

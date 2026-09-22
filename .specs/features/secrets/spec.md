@@ -157,3 +157,153 @@ Projetos precisam guardar credenciais escopadas (API keys, tokens de MCP, chaves
 - [ ] Cache local sempre cifrado via keychain do OS.
 - [ ] Downgrade preserva secrets em read-only.
 - [ ] Toda revelação de valor gera evento de auditoria.
+
+---
+
+## Addendum: escopo de usuário, compartilhamento, tiers e UI (reconciliação)
+
+Esta feature foi estendida além do escopo original (project-only). O modelo agora cobre:
+
+### Escopo de usuário (user-scoped secrets)
+
+Secrets deixam de ser exclusivamente por projeto: um secret pode ter `scope = 'project' | 'user'`
+(`ProjectSecretMetadataEntity.scope`, default `project` para compatibilidade). Secrets de escopo
+`user` são pessoais e utilizáveis por qualquer agente/script do usuário. A autorização de escopo
+`user` usa `CurrentTenantContract` (membership do tenant) em vez do papel de projeto; escrita
+(create/revoke) exige o entitlement `project_secrets`, leitura (list/reveal) exige apenas membership.
+
+### Tiers Plus e Pro
+
+O billing passa a semear dois planos pagos:
+- **Plus** (`cloud_runs`) — execução na nuvem.
+- **Pro** (`cloud_runs`, `webhooks`, `project_secrets`, `cloud_sharing`) — superset do Plus que
+  gerencia secrets e habilita compartilhamento.
+
+### Compartilhamento no tenant (resolve SEC-SPIKE-01)
+
+`SecretShareEntity` + `SecretShareService` implementam compartilhamento **dentro do tenant**: só o
+dono de um secret `user` compartilha com outro membro; o donatário revela pelo caminho auditado
+(`revealById`, `shared: true`). Compartilhar/descompartilhar exigem `cloud_sharing`. Isso substitui a
+investigação registrada como SEC-SPIKE-01 (compartilhamento sem git) pelo compartilhamento in-tenant.
+
+### Injeção em runtime (reutilizável)
+
+`SecretRuntimeResolverService` (desktop) resolve `${NOME}` no ambiente de execução na ordem
+project → user → shared, puxando valores do cache local via `LinkVerificationService` sem logar. É o
+análogo, para secrets Lilka, do `PluginMcpSecretResolverService` que já resolvia secrets de plugin.
+
+### UI
+
+Aba **Secrets** no Console (`SecretsTab`): lista mascarada, criar, revelar sob demanda, revogar,
+lista "compartilhados comigo" e diálogo de compartilhamento — tier-gated por `useSubscription`.
+
+### Novos requisitos rastreáveis
+
+| Requirement ID | Descrição | Status |
+| -------------- | --------- | ------ |
+| SEC-17 | Secrets de escopo `user` são criáveis/reveláveis/revogáveis pelo dono, gated como o project scope | Done |
+| SEC-18 | Plus concede `cloud_runs`; Pro é superset com `project_secrets` + `cloud_sharing` | Done |
+| SEC-19 | Compartilhamento in-tenant: só o dono compartilha; donatário revela por caminho auditado; gated por `cloud_sharing` | Done |
+| SEC-20 | Runtime injeta `${NOME}` (project→user→shared) sem renderizar/logar o valor | Done |
+| SEC-21 | UI de gestão + compartilhamento, tier-gated, com lista mascarada e reveal sob demanda | Done |
+
+---
+
+## Fase 3: escopo `user-in-project` e precedência de resolução
+
+### Contexto
+
+Hoje existem `project` (equipe) e `user` (pessoal global). Falta um escopo intermediário: secrets
+pessoais escopados a um projeto — cada usuário mantém um conjunto próprio de secrets **por projeto**
+que participa. Além disso, a resolução em runtime precisa de uma precedência determinística entre os
+três escopos.
+
+### Decisões (confirmadas pelo usuário)
+
+| Assumption / decisão | Escolha | Racional | Confirmado? |
+| --------------------- | ------- | -------- | ----------- |
+| Manter o escopo `user` global | Sim, os três coexistem | Usuário pediu 1=b (ambos) | y |
+| Chave do `user_project` | `(scope, ownerId=userId, projectId, name)` reusando a coluna `projectId` | Evita migração de coluna nova; unicidade por usuário+projeto+nome | y |
+| Precedência de runtime | project → user_project → user | Governança da equipe vence; pessoal-no-projeto acima do global | y |
+| Sobrescrita de nome | Secret de projeto sobrescreve o pessoal de mesmo nome | Governança da equipe prevalece (decisão registrada) | y |
+| Autorização de escrita `user_project` | O próprio usuário (qualquer membro do projeto), não exige Manager | Usuário pediu 3=a | y |
+| Autorização de leitura de membership | Ser membro do projeto basta para gerenciar os próprios secrets nele | Consistente com AD-001/AD-002 | y |
+
+**Open questions:** none.
+
+### User Stories
+
+#### P1: Usuário mantém secrets pessoais por projeto ⭐ MVP
+
+**User Story**: As a membro de um projeto, I want manter meus próprios secrets dentro daquele
+projeto so that eu use credenciais pessoais isoladas por projeto sem misturá-las com as globais nem
+com as da equipe.
+
+**Acceptance Criteria**:
+
+1. WHERE o usuário é membro do projeto, WHEN ele cria um secret de escopo `user_project` THEN the system SHALL armazená-lo chaveado por `(userId, projectId, name)` no vault cloud.  <!-- optional-feature + event -->
+2. WHEN um usuário lista seus secrets `user_project` de um projeto THEN the system SHALL retornar apenas os secrets daquele par (usuário, projeto), mascarados.  <!-- event-driven -->
+3. IF um usuário tenta ler um secret `user_project` de outro usuário no mesmo projeto THEN the system SHALL negar e não retornar o plaintext.  <!-- unwanted-behavior -->
+4. WHEN o mesmo nome de secret `user_project` é criado por um usuário em dois projetos distintos THEN the system SHALL manter os dois secrets independentes.  <!-- event-driven -->
+
+**Independent Test**: dois membros do mesmo projeto criam secrets `user_project` de mesmo nome; cada um só vê o seu; um mesmo usuário cria o mesmo nome em dois projetos e ambos coexistem.
+
+#### P1: Autorização por membership, não por papel ⭐ MVP
+
+**User Story**: As a Non-Manager membro de um projeto, I want gerenciar meus próprios secrets
+`user_project` so that eu não dependa de um Manager para minhas credenciais pessoais.
+
+**Acceptance Criteria**:
+
+1. WHERE o chamador é membro do projeto, WHEN ele cria/revoga um secret `user_project` próprio THEN the system SHALL autorizar pela membership do projeto sem exigir o papel de Manager.  <!-- optional-feature + event -->
+2. IF um não-membro solicita qualquer operação de secret `user_project` naquele projeto THEN the system SHALL negar.  <!-- unwanted-behavior -->
+3. WHERE o tenant não possui o entitlement `project_secrets` the system SHALL bloquear a escrita (create/revoke) mas preservar a leitura (list/reveal).  <!-- optional-feature / state -->
+
+**Independent Test**: um Non-Manager cria/revela/revoga o seu `user_project`; um não-membro é negado; num tenant sem `project_secrets` a escrita é bloqueada e a leitura preservada.
+
+#### P1: Precedência de resolução em runtime ⭐ MVP
+
+**User Story**: As an agent/script rodando num projeto, I want que `${NOME}` resolva na ordem
+project → user_project → user so that a governança da equipe prevaleça e o pessoal preencha o que a
+equipe não define.
+
+**Acceptance Criteria**:
+
+1. WHERE existe um secret de projeto e um `user_project` com o mesmo nome, WHEN o runtime resolve `${NOME}` THEN the system SHALL injetar o valor do secret de projeto.  <!-- optional-feature + event -->
+2. WHERE não existe secret de projeto com o nome mas existe um `user_project`, WHEN o runtime resolve `${NOME}` THEN the system SHALL injetar o valor do `user_project`.  <!-- optional-feature + event -->
+3. WHERE não existe project nem `user_project` com o nome mas existe um `user` global, WHEN o runtime resolve `${NOME}` THEN the system SHALL injetar o valor do `user` global.  <!-- optional-feature + event -->
+4. WHEN o runtime injeta qualquer valor resolvido THEN the system SHALL não renderizá-lo na UI nem gravá-lo em log.  <!-- event-driven -->
+
+**Independent Test**: com o mesmo `${NOME}` definido nos três escopos, o runtime injeta o do projeto; removendo-o, injeta o `user_project`; removendo esse, injeta o `user` global; nenhum valor aparece em log.
+
+#### P2: UI de secrets pessoais por projeto
+
+**User Story**: As a membro, I want ver e gerenciar meus secrets pessoais do projeto atual na UI
+so that eu os administre separados dos globais e dos da equipe.
+
+**Acceptance Criteria**:
+
+1. WHERE há um projeto ativo no contexto, WHEN a aba Secrets é exibida THEN the system SHALL apresentar uma seção "Pessoais neste projeto" além das seções de projeto e pessoais globais.  <!-- optional-feature + event -->
+2. WHEN o usuário cria/revela/revoga um secret na seção "Pessoais neste projeto" THEN the system SHALL operar sobre o escopo `user_project` daquele projeto.  <!-- event-driven -->
+
+**Independent Test**: dentro de um projeto, a aba mostra as três seções e as ações da seção pessoal-no-projeto chamam as procedures de `user_project`.
+
+### Edge Cases
+
+- IF o `projectId` de contexto está ausente para uma operação `user_project` THEN the system SHALL rejeitar a operação (o escopo exige um projeto).  <!-- unwanted-behavior -->
+- WHEN o usuário perde a membership do projeto THEN the system SHALL negar o acesso aos seus secrets `user_project` daquele projeto no próximo request e fazer evict do cache local.  <!-- event-driven -->
+
+### Novos requisitos rastreáveis
+
+| Requirement ID | Story | Status |
+| -------------- | ----- | ------ |
+| SEC-22 | P1: mantém secrets por projeto (chave composta userId+projectId+name) | Done |
+| SEC-23 | P1: isolamento entre usuários no mesmo projeto (sem plaintext cruzado) | Done |
+| SEC-24 | P1: independência do mesmo nome entre projetos | Done |
+| SEC-25 | P1: autorização por membership, sem exigir Manager | Done |
+| SEC-26 | P1: gating de escrita por `project_secrets`, leitura preservada | Done |
+| SEC-27 | P1: precedência de resolução project → user_project → user | Done |
+| SEC-28 | P1: injeção sem renderizar/logar valor (reafirma SEC-20 no novo escopo) | Done |
+| SEC-29 | Edge: `projectId` ausente rejeita operação `user_project` | Done |
+| SEC-30 | Edge: perda de membership nega e faz evict do cache | Done |
+| SEC-31 | P2: UI com seção "Pessoais neste projeto" tier-gated | Done |

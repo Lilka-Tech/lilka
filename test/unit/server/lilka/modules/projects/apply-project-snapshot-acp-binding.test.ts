@@ -137,3 +137,70 @@ it('captures one profile resolver for every ACP requirement in an import', async
   expect(captures).toBe(1);
   expect(resolves).toBe(2);
 });
+
+it('rebinds a non-controller ACP behavior agentId to the local imported agent without requiring an ACP binding', async () => {
+  const f = fixture();
+  const behaviorSettings = new Map<string, any>();
+  // Behavior repository stub: the import saves the remapped settings row here.
+  f.useCase.behaviorSettings = {
+    findOne: async () => null,
+    create: (value: any) => value,
+    save: async (value: any) => {
+      behaviorSettings.set(value.behaviorKey, value);
+      return value;
+    },
+  };
+  // A plain conversable agent (no ACP requirement) carried by the snapshot.
+  f.snapshot.harness.acpProviders = [];
+  f.snapshot.meta.linkedAgentRefs = ['agent:portable'];
+  f.snapshot.harness.agents = [
+    {
+      ref: 'agent:portable',
+      name: 'Compaction Agent',
+      description: 'owned',
+      type: 'acp',
+      executionSequence: [],
+      toolPermissionRefs: [],
+      mcpRefs: [],
+      skillRefs: [],
+    },
+  ];
+  // context-compression resolves agentId as an AGENT ref, not an acp-provider requirement.
+  f.snapshot.harness.behaviors = [
+    {
+      ref: 'behavior:context-compression',
+      key: 'context-compression',
+      enabled: true,
+      prompts: { executorKind: 'acp', agentId: 'agent:portable' },
+      agentRef: null,
+      steps: [],
+      triggerActive: false,
+      hooks: [],
+    },
+  ];
+  await f.useCase.execute(projectId, f.snapshot);
+  // The imported agent id is 'owned-agent' (see fixture createAgent). The behavior agentId is rebound to it.
+  expect(behaviorSettings.get('context-compression').prompts.agentId).toBe('owned-agent');
+  expect(behaviorSettings.get('context-compression').prompts.executorKind).toBe('acp');
+});
+
+it('rejects a non-controller ACP behavior whose agent ref is absent from the snapshot', async () => {
+  const f = fixture();
+  f.snapshot.harness.acpProviders = [];
+  f.snapshot.meta.linkedAgentRefs = [];
+  f.snapshot.harness.agents = [];
+  f.snapshot.harness.behaviors = [
+    {
+      ref: 'behavior:context-compression',
+      key: 'context-compression',
+      enabled: true,
+      prompts: { executorKind: 'acp', agentId: 'agent:missing' },
+      agentRef: null,
+      steps: [],
+      triggerActive: false,
+      hooks: [],
+    },
+  ];
+  await expect(f.useCase.execute(projectId, f.snapshot)).rejects.toThrow(/behavior ACP agent ref is missing/i);
+  expect(f.writes).toEqual([]);
+});

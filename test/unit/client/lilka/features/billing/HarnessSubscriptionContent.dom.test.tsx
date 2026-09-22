@@ -89,7 +89,7 @@ it('renders the PAID state with Manage billing and enabled paid features', async
   currentState = makeState({
     plan: 'pro',
     isPaid: true,
-    capabilities: ['webhooks', 'cloud_runs'],
+    capabilities: ['webhooks', 'cloud_runs', 'project_secrets', 'cloud_sharing'],
     canUseWebhooks: true,
     canRunInCloud: true,
   });
@@ -161,6 +161,46 @@ it('invokes manageBilling() when clicking the PAID manage button', async () => {
     });
     expect(manageCalls).toBe(1);
     expect(subscribeCalls).toBe(0);
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('renders all three tiers (Free, Plus, Pro) so the distinction is visible', async () => {
+  currentState = makeState({ plan: 'free', isPaid: false });
+  const browser = bootDom();
+  const { HarnessSubscriptionContent } = await import('@/client/lilka/features/projects/harness/sections/HarnessSubscriptionContent');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<HarnessSubscriptionContent />));
+    const labels = Array.from(container.querySelectorAll('article')).map((a) => a.getAttribute('aria-label'));
+    expect(labels).toContain('Free');
+    expect(labels).toContain('Plus');
+    expect(labels).toContain('Pro');
+    // Pro tagline advertises the secrets/sharing distinction over Plus.
+    expect(container.textContent).toContain('managed secrets');
+  } finally {
+    await act(async () => root.unmount());
+    browser.happyDOM.abort();
+  }
+});
+
+it('on Plus, cloud execution is enabled but secrets remain locked (tier distinction)', async () => {
+  currentState = makeState({ plan: 'plus', isPaid: true, capabilities: ['cloud_runs', 'webhooks'], canRunInCloud: true, canUseWebhooks: true });
+  const browser = bootDom();
+  const { HarnessSubscriptionContent } = await import('@/client/lilka/features/projects/harness/sections/HarnessSubscriptionContent');
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<HarnessSubscriptionContent />));
+    // The Plus card is the active one.
+    const plusCard = Array.from(container.querySelectorAll('article')).find((a) => a.getAttribute('aria-label') === 'Plus');
+    expect(plusCard?.textContent).toContain('Current');
+    // Secrets & sharing is a Pro-only feature, so it stays Locked on Plus.
+    expect(container.textContent).toContain('Secrets & sharing');
+    expect(container.textContent).toContain('Locked');
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();

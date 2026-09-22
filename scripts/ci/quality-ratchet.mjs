@@ -19,17 +19,49 @@ export function qualitySnapshot(react, nest, fallow) {
   const diagnostics = [...react.diagnostics, ...nest.diagnostics, ...fallow.findings].map((f) => diagnosticKey(f)).sort();
   return { scores, diagnostics };
 }
+const SEVERITY_RANK = { info: 0, warning: 1, moderate: 2, high: 3, critical: 4 };
+const DIMENSION_RANK = { cognitive: 1, crap: 1, cognitive_crap: 1, both: 2, all: 3 };
+
+function parseComplexKey(key) {
+  const parts = key.split('|');
+  if (parts.length !== 4) return null;
+  return { file: parts[0], name: parts[1], severity: parts[2], dimension: parts[3] };
+}
+
+function complexityImproved(baseline, current) {
+  if (baseline.file !== current.file || baseline.name !== current.name) return false;
+  const baselineSeverity = SEVERITY_RANK[baseline.severity] ?? Number.MAX_SAFE_INTEGER;
+  const currentSeverity = SEVERITY_RANK[current.severity] ?? Number.MAX_SAFE_INTEGER;
+  if (currentSeverity > baselineSeverity) return false;
+  const baselineDimension = DIMENSION_RANK[baseline.dimension] ?? Number.MAX_SAFE_INTEGER;
+  const currentDimension = DIMENSION_RANK[current.dimension] ?? Number.MAX_SAFE_INTEGER;
+  return currentDimension <= baselineDimension;
+}
+
 export function assertQualityBaseline(current, baseline) {
   for (const [tool, score] of Object.entries(current.scores))
     if (!Number.isFinite(baseline.scores?.[tool]) || score < baseline.scores[tool])
       throw new Error(`${tool} score regressed: ${score} < ${baseline.scores?.[tool]}`);
-  const remaining = new Map();
-  for (const key of baseline.diagnostics) remaining.set(key, (remaining.get(key) ?? 0) + 1);
+  const remaining = [];
+  for (const key of baseline.diagnostics) remaining.push(key);
   const added = [];
   for (const key of current.diagnostics) {
-    const count = remaining.get(key) ?? 0;
-    if (!count) added.push(key);
-    else remaining.set(key, count - 1);
+    const exact = remaining.indexOf(key);
+    if (exact >= 0) {
+      remaining.splice(exact, 1);
+      continue;
+    }
+    const currentComplex = parseComplexKey(key);
+    if (!currentComplex) {
+      added.push(key);
+      continue;
+    }
+    const improvedIndex = remaining.findIndex((candidate) => {
+      const baselineComplex = parseComplexKey(candidate);
+      return baselineComplex && complexityImproved(baselineComplex, currentComplex);
+    });
+    if (improvedIndex >= 0) remaining.splice(improvedIndex, 1);
+    else added.push(key);
   }
   if (added.length) throw new Error(`New quality violations:\n${added.join('\n')}`);
 }

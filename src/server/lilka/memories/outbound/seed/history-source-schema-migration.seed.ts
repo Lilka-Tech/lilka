@@ -5,7 +5,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 import { HISTORY_CAPTURE_STATUS_TABLE } from '../../domain/services/history-capture-status';
 
 @Injectable()
-export class HistorySourceSchemaMigrationSeed  {
+export class HistorySourceSchemaMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
   async runPostListenBootstrap(): Promise<void> {
     await runSerializedTransaction(this.dataSource, async (manager) => {

@@ -6,7 +6,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export const MEMORY_CURATION_SCHEMA_MIGRATION_ID = '202609050002-dual-memory-curation';
 
 @Injectable()
-export class MemoryCurationSchemaMigrationSeed  {
+export class MemoryCurationSchemaMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
   async runPostListenBootstrap(): Promise<void> {
     await this.dataSource.query(

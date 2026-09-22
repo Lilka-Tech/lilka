@@ -745,6 +745,7 @@ export class ApplyProjectSnapshotUseCase {
         },
         snapshot,
         ids,
+        item.key,
       );
       await this.behaviorSettings!.save(
         this.behaviorSettings!.create({
@@ -1530,6 +1531,12 @@ export class ApplyProjectSnapshotUseCase {
     for (const behavior of snapshot.harness.behaviors) {
       if (behavior.agentRef && !agents.has(behavior.agentRef)) throw new BadRequestException('Behavior references a missing agent');
       if (behavior.modelRef && !behaviorModels.has(behavior.modelRef)) throw new BadRequestException('Behavior references a missing model');
+      // Non-controller ACP behaviors carry `prompts.agentId` as a portable agent reference; it must
+      // resolve to an agent included in the snapshot. 'agent-controller' instead carries a provider
+      // id validated below via the cognitive engine refs.
+      if (behavior.key !== 'agent-controller' && behavior.prompts.executorKind === 'acp' && behavior.prompts.agentId?.trim()) {
+        if (!agents.has(behavior.prompts.agentId.trim())) throw new NotFoundException(`Snapshot behavior ACP agent ref is missing: ${behavior.prompts.agentId.trim()}`);
+      }
       if ('__agentId' in behavior.prompts || 'prompt' in behavior.prompts)
         throw new BadRequestException('Behavior snapshot contains local or duplicate agent prompt data');
     }
@@ -1749,7 +1756,10 @@ export class ApplyProjectSnapshotUseCase {
     const prompts = behavior.prompts;
     if (prompts.modelId?.trim()) refs.push(`model:${prompts.modelId.trim()}`);
     if (prompts.decisionModelId?.trim()) refs.push(`decision-model:${prompts.decisionModelId.trim()}`);
-    if (prompts.executorKind === 'acp' && prompts.agentId?.trim()) refs.push(`acp-provider:${prompts.agentId.trim()}`);
+    // Only 'agent-controller' resolves `agentId` as a cognitive ACP *provider* engine. Every other
+    // behavior carries `agentId` as a portable *agent* reference (validated separately), so it must
+    // not be surfaced here as an ACP provider requirement/binding.
+    if (behavior.key === 'agent-controller' && prompts.executorKind === 'acp' && prompts.agentId?.trim()) refs.push(`acp-provider:${prompts.agentId.trim()}`);
     for (const raw of `${prompts.engineRefs ?? ''},${prompts.deniedRefs ?? ''}`.split(',')) {
       const parsed = this.parseRuntimeBehaviorEngineToken(raw.trim());
       if (parsed) refs.push(`${COGNITIVE_REF_TYPES[parsed.kind]}:${parsed.id}`);
@@ -1757,7 +1767,12 @@ export class ApplyProjectSnapshotUseCase {
     return refs;
   }
 
-  private remapRuntimeBehaviorPrompts(prompts: Record<string, string>, snapshot: ProjectSnapshot, ids: Map<string, string>): Record<string, string> {
+  private remapRuntimeBehaviorPrompts(
+    prompts: Record<string, string>,
+    snapshot: ProjectSnapshot,
+    ids: Map<string, string>,
+    behaviorKey?: ProjectSnapshot['harness']['behaviors'][number]['key'],
+  ): Record<string, string> {
     const next = { ...prompts };
     const decisionSourceIdToRef = new Map((snapshot.harness.decisionModels ?? []).map((requirement) => [parseHarnessRef(requirement.ref).id, requirement.ref]));
     if (next.decisionModelId?.trim()) {
@@ -1771,8 +1786,16 @@ export class ApplyProjectSnapshotUseCase {
       if (mapped) next.modelId = mapped;
     }
     if (next.agentId?.trim()) {
-      const mapped = ids.get(`acp-provider:${next.agentId.trim()}`);
-      if (mapped) next.agentId = mapped;
+      const raw = next.agentId.trim();
+      if (behaviorKey === 'agent-controller') {
+        // agentId is a cognitive ACP provider id, bound to the local provider by acp-provider ref.
+        const mapped = ids.get(`acp-provider:${raw}`);
+        if (mapped) next.agentId = mapped;
+      } else {
+        // agentId is a portable agent reference (`agent:<uuid>`); rebind to the local agent id.
+        const mapped = ids.get(raw);
+        if (mapped) next.agentId = mapped;
+      }
     }
     for (const key of ['engineRefs', 'deniedRefs'] as const) {
       if (!next[key]?.trim()) continue;

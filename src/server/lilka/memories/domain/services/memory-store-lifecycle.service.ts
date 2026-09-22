@@ -10,7 +10,7 @@ export type StoreLifecycleState = 'new' | 'unverified' | 'write-started' | 'read
 
 /** Internal observations only. No model tool may assert initialization or emptiness. */
 @Injectable()
-export class MemoryStoreLifecycleService  {
+export class MemoryStoreLifecycleService {
   constructor(@InjectDataSource() private readonly db: DataSource) {}
 
   async runPostListenBootstrap(): Promise<void> {

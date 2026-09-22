@@ -1,17 +1,21 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '@/client/lilka/hooks/useReducedMotion';
+import { ModuleField } from './components/ModuleField';
+import { WaterBlocks } from './components/WaterBlocks';
+import { WebsiteBackground } from './components/WebsiteBackground';
 import { getWebsiteConfig } from './config';
 import { landingCopy } from './copy/landing.en';
 import './landing.css';
 import { type TourScene, tourAsset, tourFrame } from './landing-media';
 
 const docs = 'https://github.com/Lilka-Tech/lilka#readme';
+const github = 'https://github.com/Lilka-Tech/lilka';
 const copy = landingCopy;
 
 /**
  * Text with an entrance animation. The full string stays in a single element so screen readers
- * read it normally; only a decorative CSS class drives the reveal. When motion is reduced the
- * class is dropped and the text renders plain and legible.
+ * read it normally; a decorative CSS class drives the reveal. Under reduced motion the class is
+ * dropped and the text renders plain and legible.
  */
 function AnimatedText({
   as: Tag = 'span',
@@ -26,21 +30,6 @@ function AnimatedText({
 }) {
   const classes = ['anim-text', reduced ? '' : 'is-animated', className].filter(Boolean).join(' ');
   return <Tag className={classes}>{children}</Tag>;
-}
-
-/**
- * Decorative animated backdrop for the landing. Pure CSS gradients drift behind the content
- * (no 3D/canvas dependency, safe for every browser). Marked aria-hidden so it never enters the
- * accessibility tree. When motion is reduced the drift is dropped and a single static wash remains.
- */
-function LandingBackground({ reduced }: { reduced: boolean }) {
-  return (
-    <div className={`landing-backdrop${reduced ? '' : ' is-animated'}`} aria-hidden="true">
-      <span className="landing-backdrop-orb landing-backdrop-orb-a" />
-      <span className="landing-backdrop-orb landing-backdrop-orb-b" />
-      <span className="landing-backdrop-grid" />
-    </div>
-  );
 }
 
 /** True while the element is near the viewport; used to play tours only when they can be seen. */
@@ -106,42 +95,53 @@ function Tour({ scene, caption, alt }: { scene: TourScene; caption: string; alt:
   );
 }
 
-/** A chapter of the argument: a running label in the margin, the statement and its evidence beside it. */
-function Chapter({
+/**
+ * An editorial section. The heading and prose sit in a reading column; the media (a real product
+ * tour, screenshots, or a diagram) sits beside it and alternates sides down the page. The imagery
+ * and the generous spacing do the dividing — no margin labels, no hairline rules. `kicker` is a
+ * small, quiet lead-in (not a tracked-out margin tag).
+ */
+function Section({
   id,
-  label,
+  kicker,
   title,
   reduced,
+  media,
+  side = 'right',
+  wide = false,
   children,
-  evidence,
 }: {
   id: string;
-  label: string;
+  kicker: string;
   title: string;
   reduced: boolean;
+  media?: ReactNode;
+  side?: 'left' | 'right';
+  wide?: boolean;
   children: ReactNode;
-  evidence?: ReactNode;
 }) {
   return (
-    <section id={id} className="chapter">
-      <div className="measure chapter-grid">
-        <a className="chapter-label" href={`#${id}`}>
-          {label}
-        </a>
-        <div className="chapter-body">
-          <AnimatedText as="h2" reduced={reduced}>
-            {title}
-          </AnimatedText>
-          {children}
+    <section id={id} className={`editorial${media ? '' : ' is-textonly'}${wide ? ' is-wide' : ''} side-${side}`}>
+      <div className="measure-wide editorial-grid">
+        <div className="editorial-text">
+          <p className="editorial-kicker">{kicker}</p>
+          {/* keep .chapter-body wrapper so the animated h2 keeps its hook and rhythm */}
+          <div className="chapter-body">
+            <AnimatedText as="h2" reduced={reduced}>
+              {title}
+            </AnimatedText>
+            {children}
+          </div>
         </div>
+        {media && <div className="editorial-media">{media}</div>}
       </div>
-      {evidence && <div className="measure chapter-evidence">{evidence}</div>}
     </section>
   );
 }
 
-function SharingDiagram() {
-  const { folder, entries, excluded, branch, caption } = copy.sharing.diagram;
+/** The versioned project harness in git, and what stays on the machine. Typographic, not a card kit. */
+function HarnessDiagram() {
+  const { folder, entries, excluded, branch, caption } = copy.share.diagram;
   return (
     <figure className="diagram diagram-sharing">
       <div className="diagram-tree" aria-hidden="true">
@@ -178,32 +178,6 @@ function SharingDiagram() {
   );
 }
 
-function CloudDiagram() {
-  const { local, localDetail, cloud, cloudDetail, flow, caption } = copy.cloud.diagram;
-  return (
-    <figure className="diagram diagram-cloud">
-      <div className="diagram-node">
-        <span className="diagram-node-name">{local}</span>
-        <span className="diagram-node-detail">{localDetail}</span>
-      </div>
-      <svg className="diagram-arrow" viewBox="0 0 120 24" aria-hidden="true" focusable="false">
-        <path d="M0 12 H108" />
-        <path d="M100 4 L110 12 L100 20" />
-      </svg>
-      <div className="diagram-node is-soon">
-        <span className="diagram-node-name">{cloud}</span>
-        <span className="diagram-node-detail">{cloudDetail}</span>
-        <ol className="diagram-flow">
-          {flow.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
-      </div>
-      <figcaption>{caption}</figcaption>
-    </figure>
-  );
-}
-
 export function LandingPage() {
   const downloads = getWebsiteConfig();
   const reduced = useReducedMotion();
@@ -216,17 +190,18 @@ export function LandingPage() {
 
   return (
     <div className={`site-shell landing${reduced ? ' is-reduced' : ''}`}>
-      <LandingBackground reduced={reduced} />
+      <WebsiteBackground reduced={reduced} />
       <header className="landing-header">
         <nav className="measure landing-nav" aria-label="Main navigation">
           <a className="landing-brand" href="#top" aria-label="Lilka home">
             <span className="landing-wordmark" />
           </a>
           <div className="landing-nav-links">
-            <a href={`#${copy.transparency.id}`}>{copy.nav.transparency}</a>
-            <a href={`#${copy.sharing.id}`}>{copy.nav.sharing}</a>
-            <a href={`#${copy.context.id}`}>{copy.nav.context}</a>
-            <a href={`#${copy.agencies.id}`}>{copy.nav.agencies}</a>
+            <a href={`#${copy.product.id}`}>{copy.nav.product}</a>
+            <a href={`#${copy.intent.id}`}>{copy.nav.howItWorks}</a>
+            <a href={`#${copy.inspect.id}`}>{copy.nav.inspect}</a>
+            <a href={`#${copy.compose.id}`}>{copy.nav.compose}</a>
+            <a href="/security">{copy.nav.security}</a>
           </div>
           {cta}
         </nav>
@@ -234,96 +209,146 @@ export function LandingPage() {
 
       <main>
         <section id="top" className="measure hero">
-          <div className="hero-statement">
-            <AnimatedText as="h1" reduced={reduced}>
-              {copy.hero.title}
-            </AnimatedText>
-            <p className="hero-lede">{copy.hero.subtitle}</p>
-            <div className="hero-actions">
-              {cta}
-              <a className="landing-link" href={`#${copy.transparency.id}`}>
-                {copy.hero.ctaSecondary}
-              </a>
+          <div className="hero-grid">
+            <div className="hero-statement">
+              <AnimatedText as="h1" reduced={reduced}>
+                {copy.hero.title}
+              </AnimatedText>
+              <p className="hero-lede">{copy.hero.subtitle}</p>
+              <div className="hero-actions">
+                {cta}
+                <a className="landing-link" href={`#${copy.intent.id}`}>
+                  {copy.hero.ctaSecondary}
+                </a>
+              </div>
+              <p className="hero-trust">{copy.hero.trustCue}</p>
+            </div>
+            <div className="hero-figure">
+              <WaterBlocks reduced={reduced} />
+              <p className="hero-figure-caption">{copy.hero.stageCaption}</p>
             </div>
           </div>
         </section>
 
-        <Chapter
-          id={copy.transparency.id}
-          label={copy.transparency.label}
-          title={copy.transparency.title}
+        <Section id={copy.intent.id} kicker={copy.intent.label} title={copy.intent.title} reduced={reduced}>
+          {copy.intent.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </Section>
+
+        <Section
+          id={copy.product.id}
+          kicker={copy.product.label}
+          title={copy.product.title}
           reduced={reduced}
-          evidence={<Tour scene="transparency" caption={copy.transparency.tour.caption} alt={copy.transparency.tour.alt} />}
+          wide
+          side="right"
+          media={
+            <div className="shot-stack">
+              {copy.product.shots.map((shot) => (
+                <figure key={shot.src} className="shot">
+                  <img src={shot.src} alt={shot.alt} loading="lazy" />
+                  <figcaption>{shot.caption}</figcaption>
+                </figure>
+              ))}
+            </div>
+          }
         >
-          {copy.transparency.paragraphs.map((paragraph) => (
+          {copy.product.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
-          <p>
-            <strong>{copy.transparency.plugins.lead}</strong> {copy.transparency.plugins.emphasis}
-          </p>
-          <p>{copy.transparency.plugins.body}</p>
-        </Chapter>
+        </Section>
 
-        <Chapter id={copy.sharing.id} label={copy.sharing.label} title={copy.sharing.title} reduced={reduced} evidence={<SharingDiagram />}>
-          {copy.sharing.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </Chapter>
-
-        <Chapter
-          id={copy.context.id}
-          label={copy.context.label}
-          title={copy.context.title}
+        <Section
+          id={copy.agency.id}
+          kicker={copy.agency.label}
+          title={copy.agency.title}
           reduced={reduced}
-          evidence={<Tour scene="context" caption={copy.context.tour.caption} alt={copy.context.tour.alt} />}
-        >
-          {copy.context.paragraphs.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </Chapter>
-
-        <Chapter
-          id={copy.agencies.id}
-          label={copy.agencies.label}
-          title={copy.agencies.title}
-          reduced={reduced}
-          evidence={<Tour scene="agencies" caption={copy.agencies.tour.caption} alt={copy.agencies.tour.alt} />}
+          side="left"
+          media={<Tour scene="agencies" caption={copy.agency.tour.caption} alt={copy.agency.tour.alt} />}
         >
           <p className="punchline">
-            {copy.agencies.punchline} {copy.agencies.punchlineEmphasis}
+            {copy.agency.punchline} {copy.agency.punchlineEmphasis}
           </p>
-          {copy.agencies.paragraphs.map((paragraph) => (
+          {copy.agency.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
-          <a className="landing-link" href={docs}>
-            {copy.agencies.docsLink}
-          </a>
-        </Chapter>
+          <figure className="agency-figure">
+            <ModuleField reduced={reduced} />
+            <figcaption>{copy.agency.figureCaption}</figcaption>
+          </figure>
+        </Section>
 
-        <Chapter
-          id={copy.permissions.id}
-          label={copy.permissions.label}
-          title={copy.permissions.title}
+        <Section
+          id={copy.teach.id}
+          kicker={copy.teach.label}
+          title={copy.teach.title}
           reduced={reduced}
-          evidence={<Tour scene="permissions" caption={copy.permissions.tour.caption} alt={copy.permissions.tour.alt} />}
+          side="right"
+          media={<Tour scene="context" caption={copy.teach.tour.caption} alt={copy.teach.tour.alt} />}
         >
-          <p>{copy.permissions.body}</p>
-        </Chapter>
-
-        <Chapter id={copy.cloud.id} label={copy.cloud.label} title={copy.cloud.title} reduced={reduced} evidence={<CloudDiagram />}>
-          {copy.cloud.paragraphs.map((paragraph) => (
+          {copy.teach.paragraphs.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
-          <p className="soon">{copy.cloud.badge}</p>
-          <a className="landing-link" href="mailto:contact@lilka.tech?subject=Lilka%20Cloud">
-            {copy.cloud.notifyLink}
+        </Section>
+
+        <Section
+          id={copy.inspect.id}
+          kicker={copy.inspect.label}
+          title={copy.inspect.title}
+          reduced={reduced}
+          side="left"
+          media={<Tour scene="transparency" caption={copy.inspect.tour.caption} alt={copy.inspect.tour.alt} />}
+        >
+          {copy.inspect.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <dl className="facets">
+            {copy.inspect.facets.map((facet) => (
+              <div key={facet.name} className="facet">
+                <dt>{facet.name}</dt>
+                <dd>{facet.body}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="permission-line">{copy.inspect.permissionLine}</p>
+          <div className="editorial-media-inline">
+            <Tour scene="permissions" caption={copy.inspect.permissionTour.caption} alt={copy.inspect.permissionTour.alt} />
+          </div>
+        </Section>
+
+        <Section id={copy.compose.id} kicker={copy.compose.label} title={copy.compose.title} reduced={reduced}>
+          {copy.compose.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <ul className="pieces">
+            {copy.compose.pieces.map((piece) => (
+              <li key={piece}>{piece}</li>
+            ))}
+          </ul>
+        </Section>
+
+        <Section id={copy.share.id} kicker={copy.share.label} title={copy.share.title} reduced={reduced} side="right" media={<HarnessDiagram />}>
+          {copy.share.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <p className="soon">{copy.share.marketplaceNote}</p>
+        </Section>
+
+        <Section id={copy.trust.id} kicker={copy.trust.label} title={copy.trust.title} reduced={reduced}>
+          {copy.trust.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <a className="landing-link" href={copy.trust.linkHref}>
+            {copy.trust.link}
           </a>
-        </Chapter>
+        </Section>
 
         <section id={copy.download.id} className="measure closing">
           <h2>
             {copy.download.title} {copy.download.titleEmphasis}
           </h2>
+          <p className="closing-note">{copy.download.body}</p>
           {cta}
         </section>
       </main>
@@ -331,8 +356,10 @@ export function LandingPage() {
       <footer className="measure landing-footer">
         <span>{copy.footer.copyright}</span>
         <a href={docs}>{copy.footer.documentation}</a>
+        <a href={github}>GitHub</a>
         <a href={downloads.lilkaDownloadUrl}>macOS</a>
         <a href={downloads.lilkaWindowsDownloadUrl}>Windows</a>
+        <a href="/security">{copy.footer.security}</a>
         <a href="/privacy">{copy.footer.privacy}</a>
         <a href="/retention">{copy.footer.retention}</a>
         <a href="/terms">{copy.footer.terms}</a>

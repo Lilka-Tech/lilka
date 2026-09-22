@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown, Optional } from '@nestjs/common';
+import { type BeforeApplicationShutdown, Inject, Injectable, type OnApplicationBootstrap, type OnApplicationShutdown, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
@@ -74,13 +74,14 @@ const PROJECTED_TABLES = new Set([
 
 /** Keeps configured Git-owned Harness projections and their incremental journal current. */
 @Injectable()
-export class HarnessProjectionRefreshService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class HarnessProjectionRefreshService implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown {
   private timer?: ReturnType<typeof setInterval>;
   private pollTimer?: ReturnType<typeof setInterval>;
   private readonly portableFingerprints = new Map<string, string>();
   private running = false;
   private stopped = false;
   private rerun = false;
+  private activeRefresh?: Promise<void>;
   private readonly dirtyProjects = new Set<string>();
   private readonly failureBackoff = new Map<string, { until: number; failures: number; fingerprint?: string; mutationVersion: number }>();
   private readonly projectionContext = new AsyncLocalStorage<boolean>();
@@ -136,6 +137,28 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       void this.refresh().catch((error) => this.logger.warn(`Portable filesystem refresh failed: ${this.message(error)}`));
     }, 1_000);
     this.pollTimer.unref?.();
+  }
+
+  /**
+   * Runs before the TypeORM DataSource is torn down. Stop scheduling new work
+   * and drain any refresh already in flight so a long async projection does not
+   * issue queries against a handle the shutdown is about to close, which would
+   * surface as SQLITE_MISUSE: Database handle is closed.
+   */
+  async beforeApplicationShutdown(): Promise<void> {
+    this.stopped = true;
+    this.rerun = false;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = undefined;
+    if (this.pollTimer) clearInterval(this.pollTimer);
+    this.pollTimer = undefined;
+    if (this.backoffTimer) clearTimeout(this.backoffTimer);
+    this.backoffTimer = undefined;
+    try {
+      await this.activeRefresh;
+    } catch {
+      // A failing in-flight refresh already logs its own warning; shutdown must proceed regardless.
+    }
   }
 
   onApplicationShutdown(): void {
@@ -210,7 +233,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   }
 
   async refresh(projectIds?: Set<string>, localInvalidation = false): Promise<void> {
-    if (this.stopped || (this.bootstrapState && !this.bootstrapState.isComplete())) return;
+    if (this.shouldAbort() || (this.bootstrapState && !this.bootstrapState.isComplete())) return;
     if (this.activeTransactions.size > 0) {
       this.rerun = true;
       return;
@@ -219,13 +242,23 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       this.rerun = true;
       return;
     }
+    // Track the in-flight run so shutdown can await it before the DataSource is
+    // torn down, preventing queries against a closed SQLite handle.
+    const run = this.runRefresh(projectIds, localInvalidation);
+    this.activeRefresh = run.finally(() => {
+      if (this.activeRefresh === run) this.activeRefresh = undefined;
+    });
+    await run;
+  }
+
+  private async runRefresh(projectIds?: Set<string>, localInvalidation = false): Promise<void> {
     this.running = true;
     const epoch = this.transactionEpoch;
     const now = Date.now();
     try {
       const projects = await this.projects.findAll();
       for (const project of projects) {
-        if (this.stopped) return;
+        if (this.shouldAbort()) return;
         if (projectIds && !projectIds.has(project.id)) continue;
         // The home/Default project is not Git-backed and has no repository to project into.
         if (isHomeProjectPath(project.localFolderPath)) continue;
@@ -254,7 +287,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
             if (!backoff && !locallyDirty && this.portableFingerprints.get(project.id) === fingerprint) continue;
             const current = await this.projects.findById(project.id);
             if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
-            if (this.stopped) return;
+            if (this.shouldAbort()) return;
             if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {
               this.rerun = true;
               continue;
@@ -312,7 +345,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
           if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
           await this.filesystem.readManifest(harnessRoot);
           const snapshot = await this.snapshots.execute(project.id);
-          if (this.stopped) return;
+          if (this.shouldAbort()) return;
           if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {
             this.rerun = true;
             continue;
@@ -362,6 +395,13 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   private message(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  /** A refresh must not touch the database once shutdown began or the handle was closed. */
+  private shouldAbort(): boolean {
+    // A real DataSource reports isInitialized === false once destroyed. Test doubles
+    // omit the flag entirely, so only an explicit false aborts an in-flight refresh.
+    return this.stopped || this.dataSource.isInitialized === false;
   }
 
   private async portableFingerprint(root: string): Promise<string> {

@@ -1,7 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
 
 const force = process.env.LILKA_DEV_FORCE_PREFLIGHT === 'true';
 const cachePath = resolve('.lilka/cache/dev-preflight.json');
@@ -49,11 +49,7 @@ function logDebug(message, data) {
   // #endregion
 }
 
-const generateInputs = [
-  resolve('scripts/ci/prepare-trpc.mjs'),
-  resolve('src/server/lilka/app.module.ts'),
-  resolve('src/server/api/app.module.ts'),
-];
+const generateInputs = [resolve('scripts/ci/prepare-trpc.mjs'), resolve('src/server/lilka/app.module.ts'), resolve('src/server/api/app.module.ts')];
 const generateOutputs = [resolve('src/client/lilka/trpc/server.ts'), resolve('src/client/lilka/trpc/api.ts')];
 
 runBunScript('build:harness-fs', 'build:harness-fs');

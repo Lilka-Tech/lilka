@@ -6,7 +6,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export const TASK_COMMENT_TYPE_REMOVAL_MIGRATION_ID = '202609020001-task-comment-type-removal';
 
 @Injectable()
-export class TaskCommentTypeRemovalMigrationSeed  {
+export class TaskCommentTypeRemovalMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async runPostListenBootstrap(): Promise<void> {

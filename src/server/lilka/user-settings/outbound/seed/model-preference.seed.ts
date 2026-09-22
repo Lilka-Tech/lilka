@@ -5,7 +5,7 @@ import { ModelPreferenceEntity } from '../../domain/entities/model-preference.en
 import { UserSettingsRepository } from '../../domain/repositories/user-settings.repository';
 
 @Injectable()
-export class ModelPreferenceSeed  {
+export class ModelPreferenceSeed {
   constructor(
     @InjectPinoLogger(ModelPreferenceSeed.name)
     private readonly logger: PinoLogger,

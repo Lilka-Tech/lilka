@@ -21,7 +21,7 @@
 }
 
 .card::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
@@ -108,7 +108,7 @@
 }
 
 .searchSkeleton::after {
-  content: '';
+  content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(

@@ -97,7 +97,7 @@ it('preserves heading semantics and copy in both modes', async () => {
   expect(h1s[0]?.textContent).toBe(landingCopy.hero.title);
   // Chapter title text is preserved verbatim.
   const chapterTitles = [...view.container.querySelectorAll('.chapter-body h2')].map((h) => h.textContent);
-  expect(chapterTitles).toContain(landingCopy.transparency.title);
-  expect(chapterTitles).toContain(landingCopy.agencies.title);
+  expect(chapterTitles).toContain(landingCopy.intent.title);
+  expect(chapterTitles).toContain(landingCopy.agency.title);
   await view.unmount();
 });

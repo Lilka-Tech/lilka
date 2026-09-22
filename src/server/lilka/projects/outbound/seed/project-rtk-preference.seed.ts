@@ -6,7 +6,7 @@ import { DataSource } from 'typeorm';
 const MIGRATION_ID = '202608290001-project-rtk-preference';
 
 @Injectable()
-export class ProjectRtkPreferenceSeed  {
+export class ProjectRtkPreferenceSeed {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ProjectRtkPreferenceSeed.name) private readonly logger: PinoLogger,

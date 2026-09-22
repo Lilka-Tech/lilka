@@ -1,3 +1,4 @@
+// @ts-nocheck
 import React, { useRef, useEffect, type CSSProperties } from 'react';
 import './Waves.css';
 

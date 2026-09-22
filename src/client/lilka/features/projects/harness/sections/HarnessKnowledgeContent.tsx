@@ -95,7 +95,12 @@ export function HarnessKnowledgeContent() {
 
   if (!projectId) {
     return (
-      <EmptyState icon="Sparkles" title={uiText('console.no.knowledge.labs.ed5c9f')} description={uiText('console.no.projects.available.16a002')} density="panel" />
+      <EmptyState
+        icon="Sparkles"
+        title={uiText('console.no.knowledge.labs.ed5c9f')}
+        description={uiText('console.no.projects.available.16a002')}
+        density="panel"
+      />
     );
   }
 
@@ -104,54 +109,59 @@ export function HarnessKnowledgeContent() {
       <div style={splitStyle}>
         <div style={listPaneStyle}>
           <ResourceExplorer
-          variant="editorial"
-          title="Knowledge Labs"
-          icon="Sparkles"
-          count={filteredLabs.length}
-          search={search}
-          onSearchChange={setSearch}
-          searchPlaceholder={uiText('console.search.knowledge.labs.449b78')}
-          onCreateClick={openCreate}
-          createLabel={uiText('console.new.knowledge.lab.8e3c63')}
-        >
-          {labsQuery.isLoading ? (
-            <EmptyState icon="Refresh" title={uiText('components.loading.9e0a40')} description={uiText('components.searching.knowledge.labs.345f16')} density="panel" />
-          ) : null}
-          {labsQuery.isError ? (
-            <EmptyState
-              icon="X"
-              title={uiText('connectors.error.8dba36')}
-              description={uiText('console.failed.to.load.knowledge.labs.fa8dda')}
-              density="panel"
-              tone="error"
-              actions={[{ label: uiText('components.try.again.04fc24'), variant: 'default', onClick: () => void labsQuery.refetch() }]}
-            />
-          ) : null}
-          {!labsQuery.isLoading && !labsQuery.isError
-            ? filteredLabs.map((lab) => (
-                <ResourceListItem
-                  key={lab.id}
-                  id={lab.id}
-                  name={lab.name}
-                  description={uiText('console.sources.artifacts.3c2933', { value0: lab.sourceCount, value1: lab.artifactCount })}
-                  isActive={lab.id === selectedLabId}
-                  onSelect={setSelectedLabId}
-                  badges={[lab.status === 'active' ? uiText('components.active.8263fd') : uiText('components.archived.8d036b')]}
-                />
-              ))
-            : null}
-          {!labsQuery.isLoading && !labsQuery.isError && filteredLabs.length === 0 ? (
-            <EmptyState
-              icon="Sparkles"
-              title={search ? uiText('code.no.results.44deb7') : uiText('console.no.knowledge.labs.ed5c9f')}
-              description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('console.create.a.knowledge.lab.to.get.started.b3bc52')}
-              density="panel"
-            />
-          ) : null}
+            variant="editorial"
+            title={uiText('components.knowledge.labs.title.7f3a21')}
+            icon="Sparkles"
+            count={filteredLabs.length}
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder={uiText('console.search.knowledge.labs.449b78')}
+            onCreateClick={openCreate}
+            createLabel={uiText('console.new.knowledge.lab.8e3c63')}
+          >
+            {labsQuery.isLoading ? (
+              <EmptyState
+                icon="Refresh"
+                title={uiText('components.loading.9e0a40')}
+                description={uiText('components.searching.knowledge.labs.345f16')}
+                density="panel"
+              />
+            ) : null}
+            {labsQuery.isError ? (
+              <EmptyState
+                icon="X"
+                title={uiText('connectors.error.8dba36')}
+                description={uiText('console.failed.to.load.knowledge.labs.fa8dda')}
+                density="panel"
+                tone="error"
+                actions={[{ label: uiText('components.try.again.04fc24'), variant: 'secondary', onClick: () => void labsQuery.refetch() }]}
+              />
+            ) : null}
+            {!labsQuery.isLoading && !labsQuery.isError
+              ? filteredLabs.map((lab) => (
+                  <ResourceListItem
+                    key={lab.id}
+                    id={lab.id}
+                    name={lab.name}
+                    description={uiText('console.sources.artifacts.3c2933', { value0: lab.sourceCount, value1: lab.artifactCount })}
+                    isActive={lab.id === selectedLabId}
+                    onSelect={setSelectedLabId}
+                    badges={[lab.status === 'active' ? uiText('components.active.8263fd') : uiText('components.archived.8d036b')]}
+                  />
+                ))
+              : null}
+            {!labsQuery.isLoading && !labsQuery.isError && filteredLabs.length === 0 ? (
+              <EmptyState
+                icon="Sparkles"
+                title={search ? uiText('code.no.results.44deb7') : uiText('console.no.knowledge.labs.ed5c9f')}
+                description={search ? uiText('components.adjust.your.search.70fbbd') : uiText('console.create.a.knowledge.lab.to.get.started.b3bc52')}
+                density="panel"
+              />
+            ) : null}
           </ResourceExplorer>
         </div>
 
-        <section style={{ ...detailPaneOuterStyle, ...detailPaneStyle }} aria-label="Knowledge lab detail">
+        <section style={{ ...detailPaneOuterStyle, ...detailPaneStyle }} aria-label={uiText('components.knowledge.lab.detail.aria.8a4b32')}>
           {selectedLab ? (
             <>
               <div style={{ marginBottom: 12 }}>

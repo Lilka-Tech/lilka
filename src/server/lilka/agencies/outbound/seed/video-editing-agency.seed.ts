@@ -64,7 +64,7 @@ const VIDEO_EDITING_STEPS: VideoEditingAgencyStepDefinition[] = [
 ];
 
 @Injectable()
-export class VideoEditingAgencySeed  {
+export class VideoEditingAgencySeed {
   constructor(
     @InjectPinoLogger(VideoEditingAgencySeed.name)
     private readonly logger: PinoLogger,

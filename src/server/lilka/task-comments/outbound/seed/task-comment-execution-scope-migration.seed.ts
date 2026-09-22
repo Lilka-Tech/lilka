@@ -6,7 +6,7 @@ import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-c
 export const TASK_COMMENT_EXECUTION_SCOPE_MIGRATION_ID = '202609010001-task-comment-execution-scope';
 
 @Injectable()
-export class TaskCommentExecutionScopeMigrationSeed  {
+export class TaskCommentExecutionScopeMigrationSeed {
   constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
 
   async runPostListenBootstrap(): Promise<void> {

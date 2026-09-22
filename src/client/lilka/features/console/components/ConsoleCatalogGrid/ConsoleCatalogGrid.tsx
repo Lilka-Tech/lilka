@@ -4,7 +4,6 @@ import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon, type IconName } from '@/client/lilka/components/atoms/Icon';
 import { inputStyle } from '@/client/lilka/components/molecules/inputStyle';
 import { Stagger } from '@/client/lilka/components/motion';
-import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import {
@@ -21,6 +20,7 @@ import {
   consoleCatalogToolbarStyle,
 } from '@/client/lilka/features/console/consoleViewLayout';
 import { t as uiText } from '@/client/lilka/i18n';
+import { ConsoleCatalogGridSkeleton } from './ConsoleCatalogGridSkeleton';
 
 export type ConsoleCatalogGridItem = {
   id: string;

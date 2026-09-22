@@ -6,7 +6,7 @@ import { DataSource } from 'typeorm';
 const MIGRATION_ID = '202609140003-project-inject-memory-context';
 
 @Injectable()
-export class ProjectMemoryInjectionSeed  {
+export class ProjectMemoryInjectionSeed {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     @InjectPinoLogger(ProjectMemoryInjectionSeed.name) private readonly logger: PinoLogger,
