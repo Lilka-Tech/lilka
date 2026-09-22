@@ -61,6 +61,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
       for (const operation of view.operations) assertInspectedOperation(key, operation);
       if (key === 'system2Only') continue;
       const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
+      const advisorToolName = key === 'system1First' ? 'ask_advisor_system_2_only' : 'ask_advisor_system_1_only';
       const expectedToolChoices = [
         {
           questionId: 'tool_choice',
@@ -76,13 +77,15 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
           ? [
               {
                 questionId: 'tool_choice',
-                candidateId: 'tool:ask_advisor_system_2_only',
+                candidateId: `tool:${advisorToolName}`,
                 kind: 'tool',
                 target: {
-                  toolName: 'ask_advisor_system_2_only',
+                  toolName: advisorToolName,
                   description:
-                    'Delegate the exact current request to System 2 only. Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.',
-                  openArgumentNames: ['question'],
+                    key === 'system1First'
+                      ? 'Delegate the exact current request to System 2 only. Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.'
+                      : 'Delegate the exact current request to System 1 only. Evaluate a bounded decision using only the supplied evidence and authorized candidates. Return structured findings and uncertainty, then return control to the principal.',
+                  ...(key === 'system1First' ? { openArgumentNames: ['question'] } : {}),
                 },
               },
             ]
@@ -105,7 +108,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         confidence: 'provider_reported_0_to_1',
         selectedId: 'answers[questionId].choice',
         probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
-        candidates: ['tool:record_status', ...(key.endsWith('First') ? ['tool:ask_advisor_system_2_only'] : [])],
+        candidates: ['tool:record_status', ...(key.endsWith('First') ? [`tool:${advisorToolName}`] : [])],
         aliases: {},
       });
       await orchestrator.runDomainCycle({ agent: persisted, domain: 'tool_routing', state: selectionContract.providerNeutral.state });
