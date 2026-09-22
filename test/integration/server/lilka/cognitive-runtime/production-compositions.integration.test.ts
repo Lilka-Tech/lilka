@@ -134,7 +134,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         confidence: 'provider_reported_0_to_1',
         selectedId: 'answers[questionId].choice',
         probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
-        candidates: ['tool:record_status'],
+        candidates: ['tool:record_status', ...(key === 'system1First' ? ['tool:ask_advisor_system_2_only'] : [])],
         aliases: {},
       });
       await orchestrator.runDomainCycle({ agent: persisted, domain: 'tool_routing', state: selectionContract.providerNeutral.state });
