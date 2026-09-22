@@ -414,9 +414,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-12, HAR-25–28, HAR-32, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Provider selection uses the requested Engine only; explicit ordered fallback stays in the owning use case and no decision-only model or System 2 allow/deny wrapper exists.
-- [ ] Traditional, local/fast, GitHub Copilot, unsupported capability, cancellation, partial output, provider error, and stream result tests retain exact outputs and lifecycle evidence.
-- [ ] Full gate passes; commit is `refactor(runtime): genericize provider streaming`.
+- [x] Provider selection uses the requested Engine only; explicit ordered fallback stays in the owning use case and no decision-only model or System 2 allow/deny wrapper exists.
+- [x] Traditional, local/fast, GitHub Copilot, unsupported capability, cancellation, partial output, provider error, and stream result tests retain exact outputs and lifecycle evidence.
+- [x] Full gate passes; commit is `refactor(runtime): genericize provider streaming`.
 **Tests**: integration
 **Gate**: full
 

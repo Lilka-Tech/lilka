@@ -1,7 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
 import { GitHubCopilotStreamAdapter } from '@/server/lilka/messages/outbound/adapters/github-copilot-stream.adapter';
-import { withCognitivePolicy } from '@/server/shared/modules/ai/cognitive-execution-policy';
-import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 
 describe('GitHubCopilotStreamAdapter', () => {
   it('streams through the official runtime with Lilka-only tools and no Copilot memory', async () => {
@@ -88,23 +86,4 @@ describe('GitHubCopilotStreamAdapter', () => {
     }
     expect(session.abort).toHaveBeenCalledTimes(1);
   });
-});
-
-it('CRU-05/22 Copilot verifies exact configured identity before creating an external runtime', async () => {
-  const own = { kind: 'model' as const, id: '11111111-1111-4111-8111-111111111111' };
-  const other = { kind: 'model' as const, id: '22222222-2222-4222-8222-222222222222' };
-  const createClient = mock(() => {
-    throw new Error('Must not create a client');
-  });
-  const adapter = new GitHubCopilotStreamAdapter({ createClient } as never, {} as never);
-  const policy = CognitivePolicySchema.parse({ version: 1, controller: 'generative', routes: { loop: { engines: [own] } }, deniedEngines: [other] });
-  const input = { model: 'same-name', messages: [], systemPrompt: '', instructionBlocks: [], tools: {} };
-  await withCognitivePolicy(policy, async () => {
-    await expect(Array.fromAsync(adapter.stream(input))).rejects.toThrow('unconfigured_invocation');
-    await expect(Array.fromAsync(adapter.stream({ ...input, configuredInvocation: { engine: other, operation: 'loop' } }))).rejects.toThrow('engine_denied');
-    await expect(Array.fromAsync(adapter.stream({ ...input, configuredInvocation: { engine: own, operation: 'generation' } }))).rejects.toThrow(
-      'engine_not_configured',
-    );
-  });
-  expect(createClient).not.toHaveBeenCalled();
 });

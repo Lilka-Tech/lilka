@@ -4,9 +4,6 @@ import type { ModelMessage, TextStreamPart, ToolSet } from 'ai';
 import { asSchema } from 'ai';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { GitHubCopilotRuntimeService } from '@/server/lilka/oauth-connections/domain/services/github-copilot-runtime.service';
-import { assertConfiguredInvocation, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
-import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
-import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import type { InstructionBlock } from '../../domain/services/instruction-context';
 
 type StreamChunk = TextStreamPart<ToolSet>;
@@ -51,12 +48,7 @@ export class GitHubCopilotStreamAdapter {
     workingDirectory?: string;
     abortSignal?: AbortSignal;
     onProviderRequest?: () => Promise<void> | void;
-    configuredInvocation?: { engine: CognitiveEngineRef; operation: 'loop' | 'generation'; onInvoke?: () => Promise<void> };
   }): AsyncGenerator<StreamChunk> {
-    assertSystem2Allowed('copilot_transport');
-    const invocation = input.configuredInvocation;
-    if (invocation) withConfiguredInvocation(invocation.engine, invocation.operation, assertConfiguredInvocation);
-    else assertConfiguredInvocation();
     const client = this.runtime.createClient(input.workingDirectory);
     let session: CopilotSession | undefined;
     const queue = new AsyncChunkQueue();
@@ -164,13 +156,6 @@ export class GitHubCopilotStreamAdapter {
       const abort = () => void session?.abort().catch(() => undefined);
       input.abortSignal?.addEventListener('abort', abort, { once: true });
       try {
-        // Authorize this request without lending model authority to SDK tool handlers.
-        if (invocation)
-          await withConfiguredInvocation(invocation.engine, invocation.operation, async () => {
-            assertConfiguredInvocation();
-            await invocation.onInvoke?.();
-          });
-        else assertConfiguredInvocation();
         await input.onProviderRequest?.();
         await session.send({ prompt: this.serializeMessages(input.messages) });
         while (true) {
