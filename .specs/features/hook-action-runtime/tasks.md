@@ -141,9 +141,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-09, HAR-29, HAR-32, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Integration tests prove exactly-once phases for success, denial, error, and cancellation and preserve authorization before side effects.
-- [ ] At least 8 task-owned cases pass with correlated IDs and exact phase order.
-- [ ] Quick gate passes; commit is `feat(tools): expose common hook lifecycle`.
+- [x] Integration tests prove exactly-once phases for success, denial, error, and cancellation and preserve authorization before side effects.
+- [x] At least 8 task-owned cases pass with correlated IDs and exact phase order.
+- [x] Quick gate passes; commit is `feat(tools): expose common hook lifecycle`.
 **Tests**: integration
 **Gate**: full
 
