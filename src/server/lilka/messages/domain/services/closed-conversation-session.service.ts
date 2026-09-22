@@ -385,13 +385,14 @@ export class ClosedConversationSessionService {
   private async persistResult(
     input: StartConversationGenerationInput,
     result: ClosedExecutionResult,
-    engine: {
+    _engine: {
       kind: 'decision';
       provider: string;
       model?: string;
       configuredEngineId: string;
     },
   ): Promise<void> {
+    const invokedEngine = result.trace.find((entry) => entry.kind === 'decision' && entry.engine)?.engine;
     const collections = result.observations.flatMap((observation) => {
       const collection = observation.ok ? projectOperationalCollection(observation.id, observation.value, observation.presentation) : null;
       return collection ? [collection] : [];
@@ -402,7 +403,14 @@ export class ClosedConversationSessionService {
     };
     const operationalResult = OperationalResultSchema.parse({
       version: 2,
-      engine,
+      engine: invokedEngine
+        ? {
+            kind: 'decision',
+            provider: invokedEngine.provider,
+            model: invokedEngine.model,
+            configuredEngineId: invokedEngine.configuredEngineId,
+          }
+        : { kind: 'decision', provider: 'not_invoked' },
       durationMs: result.trace.reduce((sum, entry) => sum + entry.durationMs, 0),
       traceRefs: [],
       effectivePolicyHash: result.effectivePolicyHash,
@@ -469,7 +477,12 @@ export class ClosedConversationSessionService {
           ...(result.status !== 'completed' ? { partialResult: result.observations.filter((observation) => observation.ok).map(displayValue) } : {}),
           result: result.observations.filter((observation) => observation.ok).map(displayValue),
           recoverableAction: {
-            kind: result.status === 'completed' ? 'none' : result.status === 'waiting_input' ? 'resume' : 'retry',
+            kind:
+              result.status === 'completed' || result.stopReason === 'no_authorized_capabilities'
+                ? 'none'
+                : result.status === 'waiting_input'
+                  ? 'resume'
+                  : 'retry',
           },
         },
       ],

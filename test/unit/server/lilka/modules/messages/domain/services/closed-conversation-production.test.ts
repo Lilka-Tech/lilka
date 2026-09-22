@@ -163,7 +163,7 @@ describe('production closed conversation entry', () => {
       await settle(f.service, started.runId);
       expect(f.effects).toEqual([]);
       expect(f.generativeCalls()).toBe(0);
-      expect(JSON.parse(f.messages.at(-1).text).outcomes.at(-1).stopReason).toBe(option.disjoint ? 'abstained' : 'capability_missing');
+      expect(JSON.parse(f.messages.at(-1).text).outcomes.at(-1).stopReason).toBe(option.disjoint ? 'no_authorized_capabilities' : 'capability_missing');
     }
   });
   it('uses an authorized helper observation as an argument of the next selected effect', async () => {
@@ -285,16 +285,23 @@ describe('production closed conversation entry', () => {
     expect(f.effects).toEqual([]);
     expect(f.generativeCalls()).toBe(0);
   });
-  it('returns missing-capability abstention and preserves the generative dispatcher', async () => {
+  it('S1OA-34/35/37 reports empty authority without attributing an engine invocation or suggesting retry', async () => {
     const closed = fixture({ noTools: true });
     const a = await closed.router.startConversationGeneration({
       conversationId,
       agentId,
       userPrompt: 'read status',
     } as any);
-    await settle(closed.service, a.runId);
+    const empty = await settle(closed.service, a.runId);
     expect(closed.effects).toEqual([]);
-    expect(JSON.parse(closed.messages.at(-1).text).outcomes.at(-1).stopReason).toBe('abstained');
+    expect(closed.requests).toEqual([]);
+    expect(empty.closedTrace).toEqual([{ sequence: 1, kind: 'catalog', proposalCount: 0, durationMs: expect.any(Number), outcome: 'no_authorized_capabilities' }]);
+    const emptyResult = JSON.parse(closed.messages.at(-1).text);
+    expect(emptyResult.engine).toEqual({ kind: 'decision', provider: 'not_invoked' });
+    expect(emptyResult.outcomes.at(-1)).toMatchObject({
+      stopReason: 'no_authorized_capabilities',
+      recoverableAction: { kind: 'none' },
+    });
     const open = fixture({ generative: true });
     const b = await open.router.startConversationGeneration({
       conversationId,

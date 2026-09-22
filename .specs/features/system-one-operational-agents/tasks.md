@@ -996,13 +996,13 @@ T37 -> T38 -> T39 -> T40
 **Where**: closed executor/session result mapping and focused persistence tests
 **Depends on**: T38
 **Requirement**: S1OA-34, S1OA-35, S1OA-37
-**Status**: Pending
+**Status**: Complete
 
 **Done when**:
-- [ ] Empty authority stops as `no_authorized_capabilities` before model inference.
-- [ ] The trace records proposal count zero and the terminal catalog diagnosis.
-- [ ] The persisted engine is marked not invoked and recovery is `none`.
-- [ ] Focused tests and Quick gate pass.
+- [x] Empty authority stops as `no_authorized_capabilities` before model inference.
+- [x] The trace records proposal count zero and the terminal catalog diagnosis.
+- [x] The persisted engine is marked not invoked and recovery is `none`.
+- [x] Focused tests and Quick gate pass: 25 tests / 132 assertions plus TypeScript.
 
 **Tests**: unit + integration
 **Gate**: quick

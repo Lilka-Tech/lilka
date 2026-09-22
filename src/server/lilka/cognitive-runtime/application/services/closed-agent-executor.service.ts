@@ -36,7 +36,8 @@ export type ClosedExecutionResult = {
 
 export type ClosedExecutionTraceEntry = {
   sequence: number;
-  kind: 'decision' | 'effect' | 'stop' | 'generation';
+  kind: 'catalog' | 'decision' | 'effect' | 'stop' | 'generation';
+  proposalCount?: number;
   questionKind?: 'choice' | 'score' | 'noul';
   confidence?: number;
   probability?: number;
@@ -239,6 +240,10 @@ async function performDecision(
   if (Date.now() - started >= input.limits.timeoutMs) return { stop: { status: 'partial', reason: 'timeout' } };
   const step = await bounded(input.buildStep(observations), input.limits.timeoutMs - (Date.now() - started), input.signal);
   state.capabilitySetHash ||= step.capabilitySetHash;
+  if (!step.proposals.length) {
+    trace.push({ sequence: trace.length + 1, kind: 'catalog', proposalCount: 0, durationMs: Date.now() - started, outcome: 'no_authorized_capabilities' });
+    return { stop: { status: 'partial', reason: 'no_authorized_capabilities' } };
+  }
   const decisionStarted = Date.now();
   const decision = await bounded(
     input.decide({ proposals: step.proposals, observations, signal: input.signal }),
