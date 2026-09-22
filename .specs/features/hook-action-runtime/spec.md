@@ -243,7 +243,7 @@ Every ambiguity is resolved or recorded here.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| HAR-01 | Configure and resolve lifecycle behavior | T1 | In Progress |
+| HAR-01 | Configure and resolve lifecycle behavior | T1-T2 | In Progress |
 | HAR-02 | Configure and resolve lifecycle behavior | Design | Pending |
 | HAR-03 | Configure and resolve lifecycle behavior | Design | Pending |
 | HAR-04 | Configure and resolve lifecycle behavior | Design | Pending |
@@ -287,18 +287,18 @@ Every ambiguity is resolved or recorded here.
 | HAR-42 | UI and transparency | Design | Pending |
 | HAR-43 | UI and transparency | Design | Pending |
 | HAR-44 | Post-event reactions | Design | Pending |
-| HAR-45 | Post-event reactions | Design | Pending |
+| HAR-45 | Post-event reactions | T2 | In Progress |
 | HAR-46 | Post-event reactions | Design | Pending |
 | HAR-47 | Edge cases | T1 | In Progress |
 | HAR-48 | Edge cases | T1 | In Progress |
 | HAR-49 | Edge cases | T1 | In Progress |
-| HAR-50 | Edge cases | Design | Pending |
-| HAR-51 | Edge cases | Design | Pending |
+| HAR-50 | Edge cases | T2 | In Progress |
+| HAR-51 | Edge cases | T2 | In Progress |
 | HAR-52 | Edge cases | Design | Pending |
 | HAR-53 | Edge cases | T1 | In Progress |
-| HAR-54 | Edge cases | Design | Pending |
+| HAR-54 | Edge cases | T2 | In Progress |
 
-**Coverage:** 54 total, 17 mapped to implementation tasks, 37 pending implementation.
+**Coverage:** 54 total, 21 mapped to implementation tasks, 33 pending implementation.
 
 ## Success Criteria
 

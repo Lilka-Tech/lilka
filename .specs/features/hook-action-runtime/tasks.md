@@ -96,9 +96,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-01, HAR-45, HAR-50, HAR-51, HAR-54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] SQLite persistence proves ownership, revision conflicts, cascading owner deletion, unique dispatch identity, and one-winner atomic claim.
-- [ ] Integration assertions cover success and database failure/rollback paths, with at least 10 task-owned cases.
-- [ ] Build gate passes; commit is `feat(hooks): persist scoped hook configuration`.
+- [x] SQLite persistence proves ownership, revision conflicts, cascading owner deletion, unique dispatch identity, and one-winner atomic claim.
+- [x] Integration assertions cover success and database failure/rollback paths, with at least 10 task-owned cases.
+- [x] Build gate passes; commit is `feat(hooks): persist scoped hook configuration`.
 **Tests**: integration
 **Gate**: build
 

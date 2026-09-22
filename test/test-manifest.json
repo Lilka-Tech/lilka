@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-22T01:16:39.720Z",
-  "totalFiles": 1354,
-  "totalBatches": 1253,
+  "generatedAt": "2026-09-22T13:29:54.897Z",
+  "totalFiles": 1356,
+  "totalBatches": 1255,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -5730,6 +5730,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/hooks/hook-persistence.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/hooks/hook-persistence.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/hooks/hook-persistence.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/improvements/memory-proposals-real.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -8907,6 +8919,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/harness/project-harness-sharing.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/hook-contracts.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/hook-contracts.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/hook-contracts.test.ts"
       ]
     },
     {
