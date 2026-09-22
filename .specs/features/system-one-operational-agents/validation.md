@@ -118,3 +118,62 @@ All requirements `S1OA-01` through `S1OA-31` move from Implemented/Complete pend
 ## Final Verdict
 
 **PASS.** No surviving mutant, failed or uncovered acceptance criterion, spec-precision gap, mandatory-gate failure or test-integrity regression remains. A clean PASS adds no new lesson.
+
+---
+
+## Regression Closure Re-verification (S1OA-32 through S1OA-37)
+
+**Date:** 2026-09-22  
+**Diff range:** `461487439^..496a04e98`  
+**Verifier:** fresh independent TLC sub-agent (author != verifier)  
+**Scope:** only the production-harness and presentation regression closure added by T38-T40  
+**Verdict:** FAIL
+
+### Outcome
+
+The advisor materialization, live-grant revalidation, empty-authority diagnosis, truthful engine summary and concise empty-state rendering all have exact passing unit evidence. Commit `496a04e98` corrected the nested coverage-entry assertions, but the required focused aggregate is still not green: its downstream `tool_choice` materialization assertion still expects only the runtime tool, while `System 1 First` now correctly exposes the advisor candidate as well. The gate reports **19 pass, 1 fail, 398 assertions**, so validation stops before the mandatory discrimination sensor. This was the third allowed fix/reverify cycle; the TLC guardrail requires escalation rather than another automatic retry.
+
+### Task Completion
+
+| Task | Status | Notes |
+| --- | --- | --- |
+| T38 | PASS | Advisor is schema-bound, selected with the exact user prompt and revalidated before execution. |
+| T39 | PASS | Empty authority stops before decision inference and persists catalog/engine/recovery facts honestly. |
+| T40 | FAIL | DOM behavior and capability coverage pass, but production-composition inspection still omits the advisor from the expected `tool_choice` materialization. |
+
+### Spec-Anchored Acceptance Criteria
+
+| AC | Spec-defined outcome and exact assertion evidence | Result |
+| --- | --- | --- |
+| S1OA-32 | A granted advisor is executable and schema-bound, and a revoked grant blocks execution. `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:18` asserts the exact advisor ID and prompt; `:30` asserts zero effects after revocation; `:33` asserts `capability_missing`. | PASS |
+| S1OA-33 | A `System 1 First` open-text request completes by consuming the advisor result. `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:17` asserts `completed`; `:20`-`:23` assert the persisted observation contains `text: 'B'` and the advisor identity. | PASS |
+| S1OA-34 | Empty authority produces `no_authorized_capabilities`, zero decision requests/effects and non-retry recovery. `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:296`-`:303` assert empty effects, empty requests, the stop reason and `recoverableAction.kind === 'none'`. | PASS |
+| S1OA-35 | A configured but unused engine is persisted as not invoked. `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:300` asserts exactly `{ kind: 'decision', provider: 'not_invoked' }`; `test/unit/client/lilka/components/agent-msg/operational-result.dom.test.tsx:275` asserts the localized header. | PASS |
+| S1OA-36 | An incomplete empty result shows one explanation and no duplicate empty arrays. `test/unit/client/lilka/components/agent-msg/operational-result.dom.test.tsx:276`-`:279` assert the explanation, non-retry recovery and absence of `<pre>[]</pre>`. | PASS |
+| S1OA-37 | The first empty step records proposal count and terminal diagnosis. `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:298` asserts the exact single catalog trace with `proposalCount: 0` and `outcome: 'no_authorized_capabilities'`. | PASS |
+
+**Spec-anchored status:** 6/6 acceptance criteria have exact outcome evidence; 0 spec-precision gaps. Feature completion remains blocked by the failed integration gate.
+
+### Mandatory Gate Evidence
+
+| Gate | Result | Evidence |
+| --- | --- | --- |
+| Focused closure tests | FAIL | Fresh clean detached worktree at `496a04e98`: `bun run test:bounded -- bun test test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts test/unit/client/lilka/components/agent-msg/operational-result.dom.test.tsx test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts` produced **19 pass, 1 fail, 398 assertions**. `test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts:93` expects only `tool:record_status`, but `System 1 First` additionally materializes `tool:ask_advisor_system_2_only` with `openArgumentNames: ['question']`. Log: `/tmp/s1oa-regression-last-focused.log`. |
+| TypeScript | PASS | `bunx tsc --noEmit --pretty false` completed with exit 0 in the clean detached worktree. The bounded wrapper was separately killed at its 2 GiB RSS ceiling and is treated as an environmental runner limit, not type evidence. |
+| Production build | PASS | `bun run build` completed with exit 0 in the clean detached worktree; only the existing large-chunk warning was emitted. Log: `/tmp/s1oa-regression-build.log`. |
+
+### Discrimination Sensor
+
+Not run. The TLC protocol requires a green gate before fault injection; the focused integration gate failed first. The isolated worktree was removed. The shared checkout changed concurrently because the implementer committed a fixture correction during verification; no verifier mutation escaped the scratch worktree.
+
+### Ranked Gap and Fix Task
+
+1. **Gate-blocking stale materialization expectation** — update `test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts:93` so `system1First` expects both the existing `tool:record_status` materialization and the advisor candidate `tool:ask_advisor_system_2_only` with `openArgumentNames: ['question']`. This is a test reconciliation for the specified advisor proposal, not an implementation rollback. The third fix/reverify cycle has been exhausted, so the next action requires explicit human direction under the TLC guardrail.
+
+### Regression Closure Verdict
+
+**FAIL.** The six new acceptance criteria are behaviorally covered, but T40 cannot be verified until the production-composition gate passes and the discrimination sensor is run afterward. Three fix/reverify cycles were attempted; automatic iteration stops here.
+
+### Post-Verifier Maintainer Evidence
+
+After the verifier exhausted the three-cycle guardrail, commits through `f2623e19b` reconciled the remaining inspection expectations with both seeded First strategies: `System 1 First` exposes its System 2 advisor and `System 2 First` exposes its System 1 advisor. A clean detached checkout then ran the same focused aggregate with **20 pass, 0 fail, 516 assertions**. This removes the reported integration failure, but it does not replace independent verification: the discrimination sensor was not run, so the formal regression-closure verdict above remains **FAIL** until a new human-authorized verification cycle is started.
