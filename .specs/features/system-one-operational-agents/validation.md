@@ -123,10 +123,10 @@ All requirements `S1OA-01` through `S1OA-31` move from Implemented/Complete pend
 
 ## Regression Closure Re-verification (S1OA-32 through S1OA-37)
 
-**Date:** 2026-09-22  
-**Diff range:** `461487439^..496a04e98`  
-**Verifier:** fresh independent TLC sub-agent (author != verifier)  
-**Scope:** only the production-harness and presentation regression closure added by T38-T40  
+**Date:** 2026-09-22
+**Diff range:** `461487439^..496a04e98`
+**Verifier:** fresh independent TLC sub-agent (author != verifier)
+**Scope:** only the production-harness and presentation regression closure added by T38-T40
 **Verdict:** FAIL
 
 ### Outcome
