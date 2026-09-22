@@ -112,163 +112,238 @@ export type ClosedExecutionInput = {
 export class ClosedAgentExecutorService {
   async execute(input: ClosedExecutionInput): Promise<ClosedExecutionResult> {
     const started = Date.now();
-    const observations: ClosedObservation[] = structuredClone(input.initialState?.observations ?? []);
-    const completed = new Set<string>(input.initialState?.completedEffectFingerprints ?? []);
-    const trace: ClosedExecutionTraceEntry[] = structuredClone(input.initialState?.trace ?? []);
-    let capabilitySetHash = '';
-    let steps = input.initialState?.steps ?? 0;
-    let effects = input.initialState?.effects ?? 0;
-    let generativeInvocations = 0;
-    let lastFingerprint: string | undefined;
-    let repeats = 0;
-    let decisionRecorded = false;
+    const initial = input.initialState;
+    const observations: ClosedObservation[] = structuredClone(initialValue(initial, 'observations', []));
+    const completed = new Set<string>(initialValue(initial, 'completedEffectFingerprints', []));
+    const trace: ClosedExecutionTraceEntry[] = structuredClone(initialValue(initial, 'trace', []));
+    const decisionState: DecisionState = {
+      capabilitySetHash: '',
+      steps: initialValue(initial, 'steps', 0),
+      generativeInvocations: 0,
+      decisionRecorded: false,
+    };
+    const effectState: EffectState = { effects: initialValue(initial, 'effects', 0), repeats: 0 };
     let activeOperation: NonNullable<ClosedExecutionResult['failedOperation']> = { operation: 'loop' };
     const finish = (
       status: ClosedExecutionResult['status'],
       stopReason: string,
       inputRequest?: ClosedExecutionResult['inputRequest'],
-    ): ClosedExecutionResult => ({
-      status,
-      stopReason,
-      ...(status !== 'completed' ? { failedOperation: activeOperation } : {}),
-      effectivePolicyHash: input.effectivePolicyHash,
-      capabilitySetHash,
-      observations,
-      completedEffectFingerprints: [...completed],
-      steps,
-      effects,
-      generativeInvocations: Math.max(generativeInvocations, trace.filter((entry) => entry.kind === 'generation' && entry.outcome === 'requested').length),
-      ...(inputRequest ? { inputRequest } : {}),
-      trace,
-    });
+    ): ClosedExecutionResult =>
+      finishExecution(input, decisionState, effectState, observations, completed, trace, activeOperation, status, stopReason, inputRequest);
 
-    if (
-      !Number.isSafeInteger(input.limits.maxSteps) ||
-      input.limits.maxSteps < 1 ||
-      !Number.isSafeInteger(input.limits.maxEffects) ||
-      input.limits.maxEffects < 0 ||
-      !Number.isSafeInteger(input.limits.maxNoProgress) ||
-      input.limits.maxNoProgress < 0 ||
-      !Number.isFinite(input.limits.timeoutMs) ||
-      input.limits.timeoutMs <= 0
-    )
-      return finish('failed', 'unbounded_loop');
+    if (!validExecutionLimits(input.limits)) return finish('failed', 'unbounded_loop');
 
     try {
-      while (steps < input.limits.maxSteps) {
+      while (decisionState.steps < input.limits.maxSteps) {
         activeOperation = { operation: 'loop' };
-        decisionRecorded = false;
-        input.signal.throwIfAborted();
-        if (Date.now() - started >= input.limits.timeoutMs) return finish('partial', 'timeout');
-        const step = await bounded(input.buildStep(observations), input.limits.timeoutMs - (Date.now() - started), input.signal);
-        capabilitySetHash ||= step.capabilitySetHash;
-        const decisionStarted = Date.now();
-        const decision = await bounded(
-          input.decide({
-            proposals: step.proposals,
-            observations,
-            signal: input.signal,
-          }),
-          input.limits.timeoutMs - (Date.now() - started),
-          input.signal,
-        );
-        steps += 1;
-        if (decision.invocations?.length) {
-          for (const invocation of decision.invocations) trace.push({ ...invocation, sequence: trace.length + 1 });
-        } else
-          trace.push({
-            sequence: trace.length + 1,
-            kind: 'decision',
-            ...decision.trace,
-            durationMs: Date.now() - decisionStarted,
-            outcome: decision.action,
-          });
-        decisionRecorded = true;
-        generativeInvocations += decision.generativeInvocations ?? 0;
-        if (generativeInvocations > 0 && !input.allowsConfiguredGeneration) return finish('failed', 'generative_invocation_forbidden');
-        if (decision.action === 'observe' && decision.observation) {
-          observations.push(decision.observation);
-          continue;
-        }
-        if (decision.action === 'done') return finish('completed', 'done');
-        if (decision.action === 'abstain') return finish('partial', 'abstained');
-        if (decision.action === 'ask_user') return finish('waiting_input', 'input_required');
-        const proposal = step.proposals.find(({ id }) => id === decision.proposalId);
-        if (!proposal) return finish('failed', 'proposal_missing');
-        activeOperation = { operation: proposal.operation, capability: proposal.capability };
-        const resolved = await input.resolveArguments(proposal, observations);
-        if (resolved.missingInput)
-          return finish('waiting_input', 'input_required', {
-            ...resolved.missingInput,
-            proposalId: proposal.id,
-          });
-        if (effects >= input.limits.maxEffects) return finish('partial', 'effect_budget_exceeded');
-        const guard = await input.guardEffect({
-          proposal,
-          arguments: resolved.arguments,
-          completedEffectFingerprints: completed,
-        });
-        if (!guard.allowed) return finish('partial', guard.code);
-        repeats = guard.fingerprint === lastFingerprint ? repeats + 1 : 0;
-        lastFingerprint = guard.fingerprint;
-        if (repeats > input.limits.maxNoProgress) return finish('partial', 'no_progress');
-        const values = Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.value]));
-        const effectStarted = Date.now();
-        const effect = await bounded(
-          input.executeEffect({
-            proposal,
-            arguments: values,
-            fingerprint: guard.fingerprint,
-          }),
-          input.limits.timeoutMs - (Date.now() - started),
-          input.signal,
-        );
-        effects += 1;
-        trace.push({
-          sequence: trace.length + 1,
-          kind: 'effect',
-          effectIdentity: {
-            proposalId: proposal.id,
-            capabilityId: proposal.capability.id,
-            fingerprint: guard.fingerprint,
-          },
-          argumentProvenance: Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.source])),
-          durationMs: Date.now() - effectStarted,
-          outcome: effect.ok ? 'completed' : 'failed',
-        });
-        observations.push({
-          id: `observation:${observations.length + 1}`,
-          proposalId: proposal.id,
-          capability: proposal.capability,
-          arguments: values,
-          resolvedArguments: resolved.arguments,
-          ok: effect.ok,
-          ...(effect.ok
-            ? {
-                value: effect.value,
-                ...(effect.presentation ? { presentation: effect.presentation } : {}),
-              }
-            : { error: effect.error }),
-          evidence: effect.evidence ?? [],
-        });
-        if (effect.ok) completed.add(guard.fingerprint);
-        else return finish('partial', effect.error);
+        const iteration = await performDecision(input, observations, trace, decisionState, started);
+        if ('stop' in iteration) return finish(iteration.stop.status, iteration.stop.reason);
+        const outcome = await processDecision(input, iteration, observations, completed, trace, effectState, started);
+        if ('continue' in outcome) continue;
+        if (outcome.activeOperation) activeOperation = outcome.activeOperation;
+        return finish(outcome.stop.status, outcome.stop.reason, outcome.stop.inputRequest);
       }
       return finish('partial', 'step_budget_exceeded');
     } catch (error) {
-      if (!decisionRecorded) for (const invocation of input.failedInvocationTrace?.() ?? []) trace.push({ ...invocation, sequence: trace.length + 1 });
-      if (input.signal.aborted) return finish('partial', 'cancelled');
-      if (error instanceof ClosedExecutionTimeoutError) return finish('partial', 'timeout');
-      const reason = error instanceof Error ? error.message : 'closed_execution_failed';
-      trace.push({
-        sequence: trace.length + 1,
-        kind: 'stop',
-        durationMs: Date.now() - started,
-        outcome: reason,
-      });
-      return finish('failed', reason);
+      return handleExecutionFailure(input, decisionState, trace, started, error, finish);
     }
   }
+}
+
+function initialValue<K extends keyof NonNullable<ClosedExecutionInput['initialState']>>(
+  initial: ClosedExecutionInput['initialState'],
+  key: K,
+  fallback: NonNullable<ClosedExecutionInput['initialState']>[K],
+): NonNullable<ClosedExecutionInput['initialState']>[K] {
+  return initial ? initial[key] : fallback;
+}
+
+function handleExecutionFailure(
+  input: ClosedExecutionInput,
+  state: DecisionState,
+  trace: ClosedExecutionTraceEntry[],
+  started: number,
+  error: unknown,
+  finish: (status: ClosedExecutionResult['status'], reason: string) => ClosedExecutionResult,
+): ClosedExecutionResult {
+  if (!state.decisionRecorded) for (const invocation of input.failedInvocationTrace?.() ?? []) trace.push({ ...invocation, sequence: trace.length + 1 });
+  if (input.signal.aborted) return finish('partial', 'cancelled');
+  if (error instanceof ClosedExecutionTimeoutError) return finish('partial', 'timeout');
+  const reason = error instanceof Error ? error.message : 'closed_execution_failed';
+  trace.push({ sequence: trace.length + 1, kind: 'stop', durationMs: Date.now() - started, outcome: reason });
+  return finish('failed', reason);
+}
+
+type EffectState = { effects: number; repeats: number; lastFingerprint?: string };
+type DecisionState = { capabilitySetHash: string; steps: number; generativeInvocations: number; decisionRecorded: boolean };
+type ProposalStop = { status: ClosedExecutionResult['status']; reason: string; inputRequest?: ClosedExecutionResult['inputRequest'] };
+
+async function processDecision(
+  input: ClosedExecutionInput,
+  iteration: { decision: Decision; proposals: CapabilityProposal[] },
+  observations: ClosedObservation[],
+  completed: Set<string>,
+  trace: ClosedExecutionTraceEntry[],
+  state: EffectState,
+  started: number,
+): Promise<{ continue: true } | { stop: ProposalStop; activeOperation?: NonNullable<ClosedExecutionResult['failedOperation']> }> {
+  const { decision, proposals } = iteration;
+  if (decision.action === 'observe' && decision.observation) {
+    observations.push(decision.observation);
+    return { continue: true };
+  }
+  const terminal = terminalDecision(decision.action);
+  if (terminal) return { stop: { status: terminal.status, reason: terminal.reason } };
+  const proposal = proposals.find(({ id }) => id === decision.proposalId);
+  if (!proposal) return { stop: { status: 'failed', reason: 'proposal_missing' } };
+  const activeOperation = { operation: proposal.operation, capability: proposal.capability };
+  const stop = await executeProposal(input, proposal, observations, completed, trace, state, started);
+  return stop ? { stop, activeOperation } : { continue: true };
+}
+
+function finishExecution(
+  input: ClosedExecutionInput,
+  decision: DecisionState,
+  effect: EffectState,
+  observations: ClosedObservation[],
+  completed: Set<string>,
+  trace: ClosedExecutionTraceEntry[],
+  activeOperation: NonNullable<ClosedExecutionResult['failedOperation']>,
+  status: ClosedExecutionResult['status'],
+  stopReason: string,
+  inputRequest?: ClosedExecutionResult['inputRequest'],
+): ClosedExecutionResult {
+  const generativeTrace = trace.filter((entry) => entry.kind === 'generation' && entry.outcome === 'requested').length;
+  const result: ClosedExecutionResult = {
+    status,
+    stopReason,
+    effectivePolicyHash: input.effectivePolicyHash,
+    capabilitySetHash: decision.capabilitySetHash,
+    observations,
+    completedEffectFingerprints: [...completed],
+    steps: decision.steps,
+    effects: effect.effects,
+    generativeInvocations: Math.max(decision.generativeInvocations, generativeTrace),
+    trace,
+  };
+  if (status !== 'completed') result.failedOperation = activeOperation;
+  if (inputRequest) result.inputRequest = inputRequest;
+  return result;
+}
+
+async function performDecision(
+  input: ClosedExecutionInput,
+  observations: ClosedObservation[],
+  trace: ClosedExecutionTraceEntry[],
+  state: DecisionState,
+  started: number,
+): Promise<{ decision: Decision; proposals: CapabilityProposal[] } | { stop: ProposalStop }> {
+  state.decisionRecorded = false;
+  input.signal.throwIfAborted();
+  if (Date.now() - started >= input.limits.timeoutMs) return { stop: { status: 'partial', reason: 'timeout' } };
+  const step = await bounded(input.buildStep(observations), input.limits.timeoutMs - (Date.now() - started), input.signal);
+  state.capabilitySetHash ||= step.capabilitySetHash;
+  const decisionStarted = Date.now();
+  const decision = await bounded(
+    input.decide({ proposals: step.proposals, observations, signal: input.signal }),
+    input.limits.timeoutMs - (Date.now() - started),
+    input.signal,
+  );
+  state.steps += 1;
+  recordDecisionTrace(trace, decision, decisionStarted);
+  state.decisionRecorded = true;
+  state.generativeInvocations += decision.generativeInvocations ?? 0;
+  return state.generativeInvocations > 0 && !input.allowsConfiguredGeneration
+    ? { stop: { status: 'failed', reason: 'generative_invocation_forbidden' } }
+    : { decision, proposals: step.proposals };
+}
+
+async function executeProposal(
+  input: ClosedExecutionInput,
+  proposal: CapabilityProposal,
+  observations: ClosedObservation[],
+  completed: Set<string>,
+  trace: ClosedExecutionTraceEntry[],
+  state: EffectState,
+  started: number,
+): Promise<ProposalStop | null> {
+  const resolved = await input.resolveArguments(proposal, observations);
+  if (resolved.missingInput) return { status: 'waiting_input', reason: 'input_required', inputRequest: { ...resolved.missingInput, proposalId: proposal.id } };
+  if (state.effects >= input.limits.maxEffects) return { status: 'partial', reason: 'effect_budget_exceeded' };
+  const guard = await input.guardEffect({ proposal, arguments: resolved.arguments, completedEffectFingerprints: completed });
+  if (!guard.allowed) return { status: 'partial', reason: guard.code };
+  state.repeats = guard.fingerprint === state.lastFingerprint ? state.repeats + 1 : 0;
+  state.lastFingerprint = guard.fingerprint;
+  if (state.repeats > input.limits.maxNoProgress) return { status: 'partial', reason: 'no_progress' };
+  const values = Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.value]));
+  const effectStarted = Date.now();
+  const effect = await bounded(
+    input.executeEffect({ proposal, arguments: values, fingerprint: guard.fingerprint }),
+    input.limits.timeoutMs - (Date.now() - started),
+    input.signal,
+  );
+  state.effects += 1;
+  recordEffect(trace, observations, proposal, resolved.arguments, values, guard.fingerprint, effect, effectStarted);
+  if (!effect.ok) return { status: 'partial', reason: effect.error };
+  completed.add(guard.fingerprint);
+  return null;
+}
+
+function validExecutionLimits(limits: ClosedExecutionInput['limits']): boolean {
+  return (
+    Number.isSafeInteger(limits.maxSteps) &&
+    limits.maxSteps >= 1 &&
+    Number.isSafeInteger(limits.maxEffects) &&
+    limits.maxEffects >= 0 &&
+    Number.isSafeInteger(limits.maxNoProgress) &&
+    limits.maxNoProgress >= 0 &&
+    Number.isFinite(limits.timeoutMs) &&
+    limits.timeoutMs > 0
+  );
+}
+
+function recordDecisionTrace(trace: ClosedExecutionTraceEntry[], decision: Decision, started: number): void {
+  if (decision.invocations?.length) {
+    for (const invocation of decision.invocations) trace.push({ ...invocation, sequence: trace.length + 1 });
+    return;
+  }
+  trace.push({ sequence: trace.length + 1, kind: 'decision', ...decision.trace, durationMs: Date.now() - started, outcome: decision.action });
+}
+
+function terminalDecision(action: Decision['action']): { status: ClosedExecutionResult['status']; reason: string } | null {
+  if (action === 'done') return { status: 'completed', reason: 'done' };
+  if (action === 'abstain') return { status: 'partial', reason: 'abstained' };
+  return action === 'ask_user' ? { status: 'waiting_input', reason: 'input_required' } : null;
+}
+
+function recordEffect(
+  trace: ClosedExecutionTraceEntry[],
+  observations: ClosedObservation[],
+  proposal: CapabilityProposal,
+  resolved: Record<string, ResolvedArgument>,
+  values: Record<string, unknown>,
+  fingerprint: string,
+  effect: Awaited<ReturnType<ClosedExecutionInput['executeEffect']>>,
+  started: number,
+): void {
+  trace.push({
+    sequence: trace.length + 1,
+    kind: 'effect',
+    effectIdentity: { proposalId: proposal.id, capabilityId: proposal.capability.id, fingerprint },
+    argumentProvenance: Object.fromEntries(Object.entries(resolved).map(([key, value]) => [key, value.source])),
+    durationMs: Date.now() - started,
+    outcome: effect.ok ? 'completed' : 'failed',
+  });
+  observations.push({
+    id: `observation:${observations.length + 1}`,
+    proposalId: proposal.id,
+    capability: proposal.capability,
+    arguments: values,
+    resolvedArguments: resolved,
+    ok: effect.ok,
+    ...(effect.ok ? { value: effect.value, ...(effect.presentation ? { presentation: effect.presentation } : {}) } : { error: effect.error }),
+    evidence: effect.evidence ?? [],
+  });
 }
 
 class ClosedExecutionTimeoutError extends Error {}
