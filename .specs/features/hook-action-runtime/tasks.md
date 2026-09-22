@@ -156,9 +156,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-08–09, HAR-13–17, HAR-35, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests cover each Action kind, project cwd, timeout, cancellation, missing reference, permission denial, non-zero exit, bounded output, and stable errors.
-- [ ] At least 14 task-owned integration cases pass; no adapter directly reads process secrets.
-- [ ] Quick gate passes; commit is `feat(hooks): add operational action adapters`.
+- [x] Tests cover each Action kind, project cwd, timeout, cancellation, missing reference, permission denial, non-zero exit, bounded output, and stable errors.
+- [x] At least 14 task-owned integration cases pass; no adapter directly reads process secrets.
+- [x] Quick gate passes; commit is `feat(hooks): add operational action adapters`.
 **Tests**: integration
 **Gate**: full
 
