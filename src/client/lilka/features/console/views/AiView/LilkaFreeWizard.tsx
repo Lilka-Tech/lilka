@@ -6,6 +6,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { ConfirmDialog } from '@/client/lilka/components/molecules/ConfirmDialog';
 import { INPUT_CLASS } from '@/client/lilka/components/molecules/inputStyle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { t as uiText } from '@/client/lilka/i18n';
 import { openExternalUrl } from '@/client/lilka/lib/electron';
 import { trpc } from '@/client/lilka/service';
 
@@ -74,13 +75,11 @@ export function LilkaFreeWizard() {
       >
         <Icon name="Model" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: 13, fontWeight: 650 }}>Lilka Free</div>
-          <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>
-            Configure uma vez e use modelos gratuitos automaticamente — chaves de tiers grátis, contas de assinatura e agentes ACP, com roteamento automático.
-          </div>
+          <div style={{ fontSize: 13, fontWeight: 650 }}>{uiText('lilkaFree.name')}</div>
+          <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--lk-fg-3)' }}>{uiText('lilkaFree.intro')}</div>
         </div>
         <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={() => setOpen(true)}>
-          Configurar Lilka Free
+          {uiText('lilkaFree.setup')}
         </Button>
       </div>
       {open ? <LilkaFreeWizardDialog onClose={() => setOpen(false)} /> : null}
@@ -111,7 +110,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
 
   const applyApiKey = trpc.freeSetupRouter.applyFreeApiKey.useMutation({
     onSuccess: () => {
-      setNotice('Chave salva e modelos atualizados.');
+      setNotice(uiText('lilkaFree.keySaved'));
       setError(null);
       invalidateAll();
     },
@@ -120,7 +119,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   const initOAuth = trpc.freeSetupRouter.initFreeOAuth.useMutation();
   const completeOAuth = trpc.freeSetupRouter.completeFreeOAuth.useMutation({
     onSuccess: () => {
-      setNotice('Conta conectada.');
+      setNotice(uiText('lilkaFree.accountConnected'));
       setError(null);
       invalidateAll();
     },
@@ -128,7 +127,9 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   });
   const installAcp = trpc.freeSetupRouter.installFreeAcp.useMutation({
     onSuccess: (result) => {
-      setNotice(result.healthy ? 'Agente ACP instalado e conectado.' : `Agente instalado, mas o teste falhou: ${result.error ?? 'erro desconhecido'}.`);
+      setNotice(
+        result.healthy ? uiText('lilkaFree.agentConnected') : uiText('lilkaFree.agentFailed', { error: result.error ?? uiText('lilkaFree.unknownError') }),
+      );
       setError(null);
       invalidateAll();
     },
@@ -168,7 +169,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
   // pending API-key site, and connect GitHub Copilot OAuth. Runs behind consent.
   const handleLoginAll = async () => {
     setError(null);
-    setNotice('Instalando agentes e abrindo logins…');
+    setNotice(uiText('lilkaFree.loginStarting'));
     try {
       const report = await loginAll.mutateAsync();
       // Open each pending API-key site so the user can grab the tokens.
@@ -181,9 +182,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
       }
       const installed = report.acps.filter((a) => a.installed).length;
       const loggedIn = report.acps.filter((a) => a.loginStarted).length;
-      setNotice(
-        `Pronto: ${installed}/${report.acps.length} agentes instalados, ${loggedIn} logins iniciados, ${report.apiKeySites.length} site(s) de chave aberto(s).`,
-      );
+      setNotice(uiText('lilkaFree.loginReport', { installed, total: report.acps.length, logins: loggedIn, sites: report.apiKeySites.length }));
       invalidateAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -198,7 +197,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
     <div style={overlayStyle}>
       <button
         type="button"
-        aria-label="Fechar"
+        aria-label={uiText('common.close')}
         tabIndex={-1}
         onClick={onClose}
         style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
@@ -207,9 +206,9 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 16px', borderBottom: '1px solid var(--lk-divider)', flexShrink: 0 }}>
           <Icon name="Model" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
           <h2 id={titleId} style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 15, fontWeight: 650 }}>
-            Configurar Lilka Free
+            {uiText('lilkaFree.setup')}
           </h2>
-          <Button variant="ghost" size="sm" iconOnly aria-label="Fechar" onClick={onClose}>
+          <Button variant="ghost" size="sm" iconOnly aria-label={uiText('common.close')} onClick={onClose}>
             <Icon name="X" size="sm" />
           </Button>
         </div>
@@ -227,10 +226,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
             }}
           >
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 650 }}>Fazer login em todos</div>
-              <div style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>
-                Instala todos os agentes ACP e abre seus logins, conecta o GitHub Copilot e abre os sites das chaves de API gratuitas.
-              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 650 }}>{uiText('lilkaFree.loginAll')}</div>
+              <div style={{ fontSize: 11, lineHeight: 1.4, color: 'var(--lk-fg-3)' }}>{uiText('lilkaFree.loginDescription')}</div>
             </div>
             <Button
               variant="primary"
@@ -239,9 +236,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
               leftIcon={<Icon name="LogIn" size="sm" />}
               onClick={() =>
                 setConsent({
-                  title: 'Fazer login em todos',
-                  message:
-                    'Isso vai instalar todos os agentes ACP gratuitos e iniciar o login de cada um no navegador, conectar o GitHub Copilot e abrir os sites das chaves de API gratuitas. Continuar?',
+                  title: uiText('lilkaFree.loginAll'),
+                  message: uiText('lilkaFree.loginConsent'),
                   onConfirm: () => {
                     setConsent(null);
                     void handleLoginAll();
@@ -249,7 +245,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                 })
               }
             >
-              {loginAll.isPending ? 'Configurando…' : 'Fazer login em todos'}
+              {loginAll.isPending ? uiText('lilkaFree.settingUp') : uiText('lilkaFree.loginAll')}
             </Button>
           </div>
           {notice ? (
@@ -258,8 +254,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
             </InlineStatus>
           ) : null}
           {error ? <InlineStatus tone="error">{error}</InlineStatus> : null}
-          {setup.isLoading ? <InlineStatus compact>Carregando recursos gratuitos…</InlineStatus> : null}
-          {setup.isError ? <InlineStatus tone="error">{setup.error?.message ?? 'Não foi possível carregar a configuração.'}</InlineStatus> : null}
+          {setup.isLoading ? <InlineStatus compact>{uiText('lilkaFree.loading')}</InlineStatus> : null}
+          {setup.isError ? <InlineStatus tone="error">{setup.error?.message ?? uiText('lilkaFree.loadFailed')}</InlineStatus> : null}
 
           {data ? (
             <>
@@ -268,8 +264,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                 isSaving={applyApiKey.isPending}
                 onOpenSite={(url, name) =>
                   setConsent({
-                    title: 'Abrir site externo',
-                    message: `Abrir a página de criação de chave de ${name} no navegador?`,
+                    title: uiText('lilkaFree.externalSite'),
+                    message: uiText('lilkaFree.externalSiteConsent', { name }),
                     onConfirm: () => {
                       openExternalUrl(url);
                       setConsent(null);
@@ -284,8 +280,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                 isConnecting={initOAuth.isPending || completeOAuth.isPending}
                 onConnect={(provider, displayName) =>
                   setConsent({
-                    title: 'Conectar conta',
-                    message: `Iniciar o login de ${displayName}? Uma janela do navegador será aberta para autenticação.`,
+                    title: uiText('lilkaFree.connectAccount'),
+                    message: uiText('lilkaFree.connectConsent', { name: displayName }),
                     onConfirm: () => {
                       setConsent(null);
                       void handleConnectOAuth(provider);
@@ -299,8 +295,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
                 installingRegistryId={installAcp.isPending ? (installAcp.variables?.registryId ?? null) : null}
                 onInstall={(registryId, name) =>
                   setConsent({
-                    title: 'Instalar agente ACP',
-                    message: `Instalar e conectar o agente "${name}"? Isso baixa e executa o agente localmente.`,
+                    title: uiText('lilkaFree.installAgent'),
+                    message: uiText('lilkaFree.installConsent', { name }),
                     onConfirm: () => {
                       setConsent(null);
                       installAcp.mutate({ registryId });
@@ -314,7 +310,7 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
 
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 16px', borderTop: '1px solid var(--lk-divider)', flexShrink: 0 }}>
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Concluir
+            {uiText('components.done.431092')}
           </Button>
         </div>
       </section>
@@ -323,8 +319,8 @@ function LilkaFreeWizardDialog({ onClose }: { onClose: () => void }) {
         isOpen={Boolean(consent)}
         title={consent?.title ?? ''}
         message={consent?.message ?? ''}
-        confirmLabel="Continuar"
-        cancelLabel="Cancelar"
+        confirmLabel={uiText('lilkaFree.continue')}
+        cancelLabel={uiText('common.cancel')}
         variant="primary"
         onConfirm={() => consent?.onConfirm()}
         onCancel={() => setConsent(null)}
@@ -352,28 +348,25 @@ function ApiKeysSection({
 
   return (
     <div style={sectionStyle}>
-      <SectionHeader
-        title="Chaves de API (tiers gratuitos)"
-        subtitle="Abra o site, crie a chave e cole aqui. Salvar atualiza os modelos gratuitos disponíveis."
-      />
+      <SectionHeader title={uiText('lilkaFree.apiKeys')} subtitle={uiText('lilkaFree.apiKeysHelp')} />
       {steps.map((step) => (
         <div key={step.provider} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 160px) 1fr auto', gap: 8, alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={{ fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{step.displayName}</span>
-            {step.configured ? <Chip tone="ok">ok</Chip> : null}
+            {step.configured ? <Chip tone="ok">{uiText('lilkaFree.configured')}</Chip> : null}
           </div>
           <input
             className={INPUT_CLASS}
             type="password"
-            aria-label={`Chave de API de ${step.displayName}`}
-            placeholder={step.configured ? 'Chave configurada — cole para substituir' : 'Cole a chave aqui'}
+            aria-label={uiText('lilkaFree.apiKeyLabel', { name: step.displayName })}
+            placeholder={step.configured ? uiText('lilkaFree.replaceKey') : uiText('lilkaFree.pasteKey')}
             value={keys[step.provider] ?? ''}
             onChange={(e) => setKeys((current) => ({ ...current, [step.provider]: e.target.value }))}
             style={{ width: '100%', minWidth: 0 }}
           />
           <div style={{ display: 'flex', gap: 6 }}>
             <Button variant="ghost" size="sm" leftIcon={<Icon name="Link" size="sm" />} onClick={() => onOpenSite(step.keyCreationUrl, step.displayName)}>
-              Abrir site
+              {uiText('lilkaFree.openSite')}
             </Button>
             <Button
               variant="primary"
@@ -384,7 +377,7 @@ function ApiKeysSection({
                 setKeys((current) => ({ ...current, [step.provider]: '' }));
               }}
             >
-              Salvar
+              {uiText('chat.save.93bf2d')}
             </Button>
           </div>
         </div>
@@ -406,12 +399,12 @@ function OAuthSection({
 }) {
   return (
     <div style={sectionStyle}>
-      <SectionHeader title="Contas de assinatura" subtitle="Conecte contas que incluem uso de modelos no plano (GitHub Copilot, ChatGPT)." />
+      <SectionHeader title={uiText('lilkaFree.subscriptions')} subtitle={uiText('lilkaFree.subscriptionsHelp')} />
       {steps.map((step) => (
         <div key={step.provider} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={{ fontSize: 12, fontWeight: 600 }}>{step.displayName}</span>
-            {step.connected ? <Chip tone="ok">conectado</Chip> : null}
+            {step.connected ? <Chip tone="ok">{uiText('components.connected.ef40db')}</Chip> : null}
           </div>
           <Button
             variant={step.connected ? 'ghost' : 'primary'}
@@ -420,7 +413,7 @@ function OAuthSection({
             leftIcon={<Icon name="LogIn" size="sm" />}
             onClick={() => onConnect(step.provider, step.displayName)}
           >
-            {step.connected ? 'Conectado' : 'Conectar'}
+            {step.connected ? uiText('components.connected.ef40db') : uiText('connectors.connect.7765ef')}
           </Button>
         </div>
       ))}
@@ -441,13 +434,15 @@ function AcpSection({
 }) {
   return (
     <div style={sectionStyle}>
-      <SectionHeader title="Agentes ACP" subtitle="Instale agentes gratuitos (Kilo Code, Grok, Gemini CLI, Qwen, etc.). Alguns pedem login pelo próprio CLI." />
+      <SectionHeader title={uiText('lilkaFree.acpAgents')} subtitle={uiText('lilkaFree.acpHelp')} />
       {steps.map((step) => (
         <div key={step.registryId} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             <span style={{ fontSize: 12, fontWeight: 600 }}>{step.name}</span>
-            {step.installed ? <Chip tone={step.healthy ? 'ok' : 'default'}>{step.healthy ? 'conectado' : 'instalado'}</Chip> : null}
-            {step.distributionType === 'unsupported' ? <Chip tone="default">indisponível</Chip> : null}
+            {step.installed ? (
+              <Chip tone={step.healthy ? 'ok' : 'default'}>{step.healthy ? uiText('components.connected.ef40db') : uiText('components.installed.256806')}</Chip>
+            ) : null}
+            {step.distributionType === 'unsupported' ? <Chip tone="default">{uiText('common.unavailable')}</Chip> : null}
           </div>
           <Button
             variant={step.installed ? 'ghost' : 'primary'}
@@ -456,7 +451,11 @@ function AcpSection({
             leftIcon={<Icon name="Plus" size="sm" />}
             onClick={() => onInstall(step.registryId, step.name)}
           >
-            {installingRegistryId === step.registryId ? 'Instalando…' : step.installed ? 'Reinstalar' : 'Instalar e conectar'}
+            {installingRegistryId === step.registryId
+              ? uiText('processing.installing')
+              : step.installed
+                ? uiText('lilkaFree.reinstall')
+                : uiText('lilkaFree.installConnect')}
           </Button>
         </div>
       ))}

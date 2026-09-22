@@ -196,13 +196,13 @@ export function ProvidersTab() {
       return {
         id: p.id,
         name: providerDisplayName(p.name),
-        description: 'Agrega todos os recursos gratuitos e roteia automaticamente entre eles.',
+        description: uiText('lilkaFree.providerDescription'),
         icon: 'Model',
-        badges: <Chip tone="ok">grátis</Chip>,
+        badges: <Chip tone="ok">{uiText('lilkaFree.free')}</Chip>,
         footer: (
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={() => setFreeWizardOpen(true)}>
-              Configurar Lilka Free
+              {uiText('lilkaFree.setup')}
             </Button>
           </div>
         ),
