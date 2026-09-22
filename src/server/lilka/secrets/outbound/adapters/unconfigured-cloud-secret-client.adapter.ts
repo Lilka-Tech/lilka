@@ -8,35 +8,35 @@ import { CloudSecretClientPort, type ProjectLinkVerification, type UserSecretAcc
  */
 @Injectable()
 export class UnconfiguredCloudSecretClient extends CloudSecretClientPort {
-  async verifyLink(_projectId: string): Promise<ProjectLinkVerification> {
-    return { allowed: false, role: null, entitled: false };
+  verifyLink(_projectId: string): Promise<ProjectLinkVerification> {
+    return Promise.resolve({ allowed: false, role: null, entitled: false });
   }
 
-  async downloadSecret(_projectId: string, _secretId: string): Promise<{ value: string; version: number }> {
-    throw new ServiceUnavailableException('Cloud secret client is not configured');
+  downloadSecret(_projectId: string, _secretId: string): Promise<{ value: string; version: number }> {
+    return Promise.reject(new ServiceUnavailableException('Cloud secret client is not configured'));
   }
 
-  async verifyUserAccess(_userId: string): Promise<UserSecretAccessVerification> {
-    return { allowed: false, entitled: false };
+  verifyUserAccess(_userId: string): Promise<UserSecretAccessVerification> {
+    return Promise.resolve({ allowed: false, entitled: false });
   }
 
-  async downloadUserSecret(_userId: string, _secretId: string): Promise<{ value: string; version: number }> {
-    throw new ServiceUnavailableException('Cloud secret client is not configured');
+  downloadUserSecret(_userId: string, _secretId: string): Promise<{ value: string; version: number }> {
+    return Promise.reject(new ServiceUnavailableException('Cloud secret client is not configured'));
   }
 
-  async verifySharedAccess(_userId: string, _secretId: string): Promise<UserSecretAccessVerification> {
-    return { allowed: false, entitled: false, shared: false };
+  verifySharedAccess(_userId: string, _secretId: string): Promise<UserSecretAccessVerification> {
+    return Promise.resolve({ allowed: false, entitled: false, shared: false });
   }
 
-  async downloadSharedSecret(_userId: string, _secretId: string): Promise<{ value: string; version: number }> {
-    throw new ServiceUnavailableException('Cloud secret client is not configured');
+  downloadSharedSecret(_userId: string, _secretId: string): Promise<{ value: string; version: number }> {
+    return Promise.reject(new ServiceUnavailableException('Cloud secret client is not configured'));
   }
 
-  async verifyUserProjectAccess(_userId: string, _projectId: string): Promise<UserSecretAccessVerification> {
-    return { allowed: false, entitled: false };
+  verifyUserProjectAccess(_userId: string, _projectId: string): Promise<UserSecretAccessVerification> {
+    return Promise.resolve({ allowed: false, entitled: false });
   }
 
-  async downloadUserProjectSecret(_userId: string, _projectId: string, _secretId: string): Promise<{ value: string; version: number }> {
-    throw new ServiceUnavailableException('Cloud secret client is not configured');
+  downloadUserProjectSecret(_userId: string, _projectId: string, _secretId: string): Promise<{ value: string; version: number }> {
+    return Promise.reject(new ServiceUnavailableException('Cloud secret client is not configured'));
   }
 }

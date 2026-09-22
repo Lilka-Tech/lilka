@@ -58,8 +58,6 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     CognitiveModelRouterService,
     ClosedAgentExecutorService,
     DecisionTelemetryService,
-    FreeModelPoolService,
-    OperationalCognitiveRuntimeMigrationSeed,
   ],
 })
 export class CognitiveRuntimeModule {}

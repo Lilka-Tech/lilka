@@ -144,7 +144,7 @@ export class FreeSetupOrchestrator {
   }
 
   /** Triggers the Console login for an ACP agent that supports it (Cursor). */
-  async loginAcp(id: UUID): Promise<{ started: true }> {
+  loginAcp(id: UUID): Promise<{ started: true }> {
     return this.loginAcpUseCase.execute(id);
   }
 

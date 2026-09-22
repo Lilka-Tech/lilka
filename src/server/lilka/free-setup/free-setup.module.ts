@@ -14,6 +14,5 @@ import { FreeSetupRouter } from './inbound/routers/free-setup.router';
 @Module({
   imports: [ProvidersModule, OAuthConnectionsModule, AcpsModule],
   providers: [FreeSetupOrchestrator, FreeSetupRouter],
-  exports: [FreeSetupOrchestrator],
 })
 export class FreeSetupModule {}

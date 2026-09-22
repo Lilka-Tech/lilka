@@ -8,19 +8,19 @@ import { SecretDirectoryPort } from '../../domain/services/secret-runtime-resolv
  */
 @Injectable()
 export class UnconfiguredSecretDirectory extends SecretDirectoryPort {
-  async findUserSecretId(_userId: string, _name: string): Promise<string | null> {
-    return null;
+  findUserSecretId(_userId: string, _name: string): Promise<string | null> {
+    return Promise.resolve(null);
   }
 
-  async findSharedSecretId(_userId: string, _name: string): Promise<string | null> {
-    return null;
+  findSharedSecretId(_userId: string, _name: string): Promise<string | null> {
+    return Promise.resolve(null);
   }
 
-  async findProjectSecretId(_projectId: string, _name: string): Promise<string | null> {
-    return null;
+  findProjectSecretId(_projectId: string, _name: string): Promise<string | null> {
+    return Promise.resolve(null);
   }
 
-  async findUserProjectSecretId(_userId: string, _projectId: string, _name: string): Promise<string | null> {
-    return null;
+  findUserProjectSecretId(_userId: string, _projectId: string, _name: string): Promise<string | null> {
+    return Promise.resolve(null);
   }
 }

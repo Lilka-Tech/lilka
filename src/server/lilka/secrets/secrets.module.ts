@@ -22,6 +22,5 @@ import { LocalSecretCacheMigrationSeed } from './outbound/seed/local-secret-cach
     { provide: CloudSecretClientPort, useClass: UnconfiguredCloudSecretClient },
     { provide: SecretDirectoryPort, useClass: UnconfiguredSecretDirectory },
   ],
-  exports: [LocalSecretCacheMigrationSeed, LocalSecretCacheService, LinkVerificationService, SecretRuntimeResolverService],
 })
 export class SecretsModule {}

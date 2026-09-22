@@ -118,7 +118,7 @@ export class ProjectSecretService {
   }
 
   /** Loads an active secret by id regardless of scope — used to resolve shared-secret reveals. */
-  async loadById(secretId: string): Promise<ProjectSecretMetadataEntity | null> {
+  loadById(secretId: string): Promise<ProjectSecretMetadataEntity | null> {
     return this.metadata.findOneBy({ id: secretId });
   }
 
