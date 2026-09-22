@@ -54,7 +54,6 @@ import { AcpUserPromptCoordinator } from './domain/services/acp-user-prompt-coor
 import { AcpWarmSessionService } from './domain/services/acp-warm-session.service';
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
-import { ClosedConversationSessionService } from './domain/services/closed-conversation-session.service';
 import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
 import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
@@ -94,7 +93,6 @@ import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.a
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
-import { RuntimeInspectionAdapter } from './outbound/adapters/runtime-inspection.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
@@ -166,7 +164,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FallbackContinuationService,
     ConversationGenerationRunService,
     ClosedExecutionCheckpointService,
-    ClosedConversationSessionService,
     {
       provide: ConversationProjectLookupContract,
       useFactory: (projects: Repository<ProjectEntity>) => ({
@@ -174,7 +171,6 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
       }),
       inject: [getRepositoryToken(ProjectEntity)],
     },
-    RuntimeInspectionAdapter,
     { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     ConversationGenerationBootstrapService,
     ConversationGenerationSubscribeGuardService,

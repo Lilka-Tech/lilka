@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import type { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
+import { BuildMemoryContextUseCase } from '@/server/lilka/memories/domain/use-cases/build-memory-context.use-case';
 import type { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
 
 @Injectable()
