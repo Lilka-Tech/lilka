@@ -123,11 +123,21 @@ function resolveRestrictions(
 }
 
 function restrictTools(agent: CognitivePolicy['toolFilter'], project: CognitivePolicy['toolFilter'] | undefined): CognitivePolicy['toolFilter'] {
-  const denied = unique([...agent.denied, ...(project?.denied ?? [])], (entry) => entry);
-  const allowed = intersectAllowlist(agent.allowed, project?.allowed ?? []);
-  const disjointAllowlists = agent.allowed.length > 0 && (project?.allowed.length ?? 0) > 0 && allowed.length === 0;
-  const denyAll = agent.denyAll || project?.denyAll || disjointAllowlists;
+  const projectDenied = project ? project.denied : [];
+  const projectAllowed = project ? project.allowed : [];
+  const denied = unique([...agent.denied, ...projectDenied], (entry) => entry);
+  const allowed = intersectAllowlist(agent.allowed, projectAllowed);
+  const denyAll = shouldDenyAllTools(agent, project, allowed);
   return { denied, allowed, ...(denyAll ? { denyAll: true } : {}) };
+}
+
+function shouldDenyAllTools(
+  agent: CognitivePolicy['toolFilter'],
+  project: CognitivePolicy['toolFilter'] | undefined,
+  allowed: string[],
+): boolean {
+  if (agent.denyAll || project?.denyAll) return true;
+  return agent.allowed.length > 0 && Boolean(project?.allowed.length) && allowed.length === 0;
 }
 
 function restrictMemory(agent: CognitivePolicy, project: CognitivePolicy | null): CognitivePolicy['memory'] {
