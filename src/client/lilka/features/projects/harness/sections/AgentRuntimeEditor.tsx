@@ -401,7 +401,7 @@ function ArgumentCoverage({ coverage }: { coverage: RuntimeOperation['argumentCo
   const capabilities = (coverage.capabilities ?? []) as CapabilityCoverage[];
   return (
     <>
-      {capabilities.length} capabilities · {coverage.sources.join(', ') || 'no resolved arguments'}
+      {capabilities.length} {uiText('components.capabilities.a4a9d4')} · {coverage.sources.join(', ') || 'no resolved arguments'}
       {capabilities.length ? (
         <details>
           <summary>{uiText('operational.argumentCoverage')}</summary>
