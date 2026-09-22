@@ -5,6 +5,9 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
+import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
+import { DECISION_OPERATION } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import type { DecisionDomain } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ClosedConversationSessionService } from '@/server/lilka/messages/domain/services/closed-conversation-session.service';
 import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
@@ -270,10 +273,15 @@ export class AgentRouter {
   }
 
   @Query({
-    input: z.object({ agentId: UuidSchema, projectId: UuidSchema, userPrompt: z.string().max(20000).optional() }),
+    input: z.object({
+      agentId: UuidSchema,
+      projectId: UuidSchema,
+      userPrompt: z.string().max(20000).optional(),
+      selectedToolName: z.string().max(200).optional(),
+    }),
     output: RuntimeInspectionSchema,
   })
-  async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string; userPrompt?: string }) {
+  async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string; userPrompt?: string; selectedToolName?: string }) {
     if (!this.projectRuntimeContextPolicy) throw new Error('Runtime policy service unavailable');
     const agent = await this.queryAgentByIdUseCase.execute(input.agentId as never);
     if (!agent || agent.scopeProjectId !== input.projectId) {
@@ -306,61 +314,92 @@ export class AgentRouter {
         });
       }
     }
-    const operations = COGNITIVE_OPERATIONS.map((operation) => {
-      const route = policy.routes[operation];
-      const engineRef = route?.engines[0];
-      const descriptor = engineRef ? descriptors.get(`${engineRef.kind}:${engineRef.id}`) : undefined;
-      const diagnostics = compatibilityDiagnostics.filter((entry) => entry.operation === operation);
-      const status = !route?.engines.length
-        ? 'unconfigured'
-        : diagnostics.length
-          ? descriptor?.unavailableReason
-            ? 'unavailable'
-            : 'incompatible'
-          : 'compatible';
-      return {
-        operation,
-        controller: policy.controller,
-        engine: engineRef
-          ? {
-              kind: engineRef.kind,
-              ref: engineRef.id,
-              name: descriptor?.name ?? engineRef.id,
-              capabilities: descriptor?.capabilities ?? [],
-            }
-          : null,
-        questionKind: questionKindFor(operation, policy.controller),
-        fallbackOn: route?.fallbackOn ?? [],
-        onUnsupported: route?.onUnsupported ?? null,
-        source: policy.provenance[`routes.${operation}`]?.source ?? null,
-        capabilityScope: {
-          ...(policy.toolFilter?.denyAll ? { denyAll: true } : {}),
-          allowed: policy.toolFilter?.allowed ?? [],
-          denied: policy.toolFilter?.denied ?? [],
-          dynamicCatalog: true as const,
-        },
-        argumentCoverage: {
-          status: route?.engines.length ? ('dynamic' as const) : ('not_applicable' as const),
-          sources: [...new Set(inspection?.materialization.flatMap((item) => Object.values(item.arguments).map((argument) => argument.source)) ?? [])],
-          capabilities: inspection?.materialization ?? [],
-        },
-        ...(operation === 'loop' && inspection
-          ? {
-              contract: inspection.contract,
-              materialization: inspection.materialization,
-              executionLimits: inspection.limits,
-              completionProbabilityThreshold: inspection.completionProbabilityThreshold,
-            }
-          : {}),
-        limits: {
-          timeoutMs: route?.timeoutMs ?? null,
-          maxRetries: route?.maxRetries ?? null,
-          minConfidence: route?.minConfidence ?? null,
-        },
-        status,
-        diagnostics: diagnostics.map(({ code, message }) => ({ code, message })),
-      };
-    });
+    const operations = await Promise.all(
+      COGNITIVE_OPERATIONS.map(async (operation) => {
+        const route = policy.routes[operation];
+        const engineRef = route?.engines[0];
+        const descriptor = engineRef ? descriptors.get(`${engineRef.kind}:${engineRef.id}`) : undefined;
+        let operationInspection: { contract: unknown; materialization: unknown[] } | null = operation === 'loop' ? inspection : null;
+        const domain =
+          operation === 'context_selection'
+            ? 'knowledge_gate'
+            : (Object.entries(DECISION_OPERATION).find(([, value]) => value === operation)?.[0] as DecisionDomain | undefined);
+        if (operation !== 'loop' && engineRef?.kind === 'decision' && domain && inspection?.state && this.moduleRef) {
+          try {
+            operationInspection = await this.moduleRef
+              .get(DecisionOrchestratorService, { strict: false })
+              .inspectOperation(
+                {
+                  agent: { ...agent, cognitivePolicy: policy } as never,
+                  domain,
+                  state: inspection.state,
+                  context: { selectedToolName: input.selectedToolName },
+                },
+                operation,
+              );
+          } catch (error) {
+            compatibilityDiagnostics.push({
+              code: 'operation_contract_unavailable',
+              operation,
+              message: error instanceof Error ? error.message : String(error),
+            });
+          }
+        }
+        const diagnostics = compatibilityDiagnostics.filter((entry) => entry.operation === operation);
+        const status = !route?.engines.length
+          ? 'unconfigured'
+          : diagnostics.length
+            ? descriptor?.unavailableReason
+              ? 'unavailable'
+              : 'incompatible'
+            : 'compatible';
+        return {
+          operation,
+          controller: policy.controller,
+          engine: engineRef
+            ? {
+                kind: engineRef.kind,
+                ref: engineRef.id,
+                name: descriptor?.name ?? engineRef.id,
+                capabilities: descriptor?.capabilities ?? [],
+              }
+            : null,
+          questionKind: operationInspection
+            ? ((operationInspection.contract as { providerNeutral?: { space?: { questions?: Array<{ kind: 'choice' | 'score' | 'noul' }> } } })?.providerNeutral
+                ?.space?.questions?.[0]?.kind ?? questionKindFor(operation, policy.controller))
+            : questionKindFor(operation, policy.controller),
+          fallbackOn: route?.fallbackOn ?? [],
+          onUnsupported: route?.onUnsupported ?? null,
+          source: policy.provenance[`routes.${operation}`]?.source ?? null,
+          capabilityScope: {
+            ...(policy.toolFilter?.denyAll ? { denyAll: true } : {}),
+            allowed: policy.toolFilter?.allowed ?? [],
+            denied: policy.toolFilter?.denied ?? [],
+            dynamicCatalog: true as const,
+          },
+          argumentCoverage: {
+            status: route?.engines.length ? ('dynamic' as const) : ('not_applicable' as const),
+            sources: [...new Set(inspection?.materialization.flatMap((item) => Object.values(item.arguments).map((argument) => argument.source)) ?? [])],
+            capabilities: inspection?.materialization ?? [],
+          },
+          ...(operationInspection
+            ? {
+                contract: operationInspection.contract,
+                materialization: operationInspection.materialization,
+                executionLimits: inspection?.limits,
+                completionProbabilityThreshold: operation === 'loop' ? inspection?.completionProbabilityThreshold : undefined,
+              }
+            : {}),
+          limits: {
+            timeoutMs: route?.timeoutMs ?? null,
+            maxRetries: route?.maxRetries ?? null,
+            minConfidence: route?.minConfidence ?? null,
+          },
+          status,
+          diagnostics: diagnostics.map(({ code, message }) => ({ code, message })),
+        };
+      }),
+    );
     return RuntimeInspectionSchema.parse({
       ...summary,
       effectivePolicyHash: policy.effectivePolicyHash,

@@ -58,6 +58,26 @@ function catalog(
 }
 
 describe('engine catalog capabilities and policy diagnostics (CRU-04/05/06)', () => {
+  it('S1OA-01 exposes a known provider context limit without losing confidence semantics', async () => {
+    const adapter = new FakeDecisionModelAdapter();
+    adapter.capabilities = () => ({
+      protocolVersion: 'declared-v1',
+      questionKinds: ['choice'],
+      maxBatchSize: 4,
+      maxContextTokens: 4096,
+      confidence: { supported: true, semantics: 'calibrated' },
+      speculativeFanOut: false,
+    });
+    const [descriptor] = await catalog({ models: [], acps: [], adapter }).list();
+    expect(descriptor.decisionContract).toEqual({
+      protocolVersion: 'declared-v1',
+      questionKinds: ['choice'],
+      maxBatchSize: 4,
+      contextLimit: { status: 'known', tokens: 4096 },
+      confidence: { supported: true, semantics: 'calibrated' },
+      availability: 'available',
+    });
+  });
   it('projects exact model capabilities from adapter support and modality flags without provider secrets', async () => {
     const descriptors = await catalog().list();
     expect(descriptors.find((engine) => engine.ref.kind === 'model')).toEqual({

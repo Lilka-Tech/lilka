@@ -76,8 +76,10 @@ export class ClosedConversationSessionService {
 
   async inspect(input: StartConversationGenerationInput) {
     let contract: unknown;
+    let state: DecisionRequest['state'] | undefined;
     const captured = new Error('inspection_complete');
     const session = await this.create(input, undefined, (request, codec) => {
+      state = request.state;
       contract = redactContract({
         providerNeutral: neutralRequest(request),
         ...codec,
@@ -121,6 +123,7 @@ export class ClosedConversationSessionService {
       capabilitySetHash: step.capabilitySetHash,
       limits: session.execution.limits,
       completionProbabilityThreshold: 0.5,
+      state,
     };
   }
 

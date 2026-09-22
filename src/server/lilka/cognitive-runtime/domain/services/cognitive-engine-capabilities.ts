@@ -15,6 +15,14 @@ export type CognitiveEngineDescriptor = {
   capabilities: CognitiveCapability[];
   unavailableReason?: string;
   questionKinds?: Array<'choice' | 'score' | 'noul'>;
+  decisionContract?: {
+    protocolVersion: string;
+    questionKinds: Array<'choice' | 'score' | 'noul'>;
+    maxBatchSize: number;
+    contextLimit: { status: 'known'; tokens: number } | { status: 'unknown'; tokens: null };
+    confidence: { supported: boolean; semantics: string };
+    availability: 'available' | 'unavailable';
+  };
 };
 
 export type CognitivePolicyDiagnostic = {

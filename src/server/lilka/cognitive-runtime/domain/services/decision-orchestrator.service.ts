@@ -129,6 +129,48 @@ export class DecisionOrchestratorService {
     return this.runtimeStateBuilder.build(input satisfies RuntimeStateInput);
   }
 
+  /** Inspection and inference share candidates, state projection, credentials and deadlines. */
+  private policyRequest(
+    input: DomainCycleInput,
+    state: RuntimeStateSnapshot,
+    space: DecisionSpace,
+    resolved: { backendConfig?: DecisionRequest['backendConfig']; externalModelId?: string; apiKey?: string },
+    timeoutMs: number,
+  ): DecisionRequest {
+    return {
+      domain: input.domain,
+      state: projectRuntimeDecisionState(state, input.domain),
+      space,
+      backendConfig: resolved.backendConfig,
+      externalModelId: resolved.externalModelId,
+      apiKey: resolved.apiKey,
+      timeoutMs,
+    };
+  }
+
+  async inspectOperation(input: DomainCycleInput, operation: CognitiveOperation) {
+    const route = input.agent.cognitivePolicy?.routes[operation];
+    if (!route?.engines.length) return null;
+    const resolved = await this.registry.resolveEngine(route.engines[0]!);
+    if (!resolved?.adapter.inspectRequest) throw new CognitiveOperationUnsupportedError(operation, 'contract_unavailable');
+    const fullSpace = this.candidateBuilder.build(input.domain, input.state, input.context);
+    const space =
+      operation === 'tool_selection' && input.agent.cognitivePolicy?.controller === 'closed'
+        ? { ...fullSpace, questions: fullSpace.questions.filter((question) => question.id === 'tool_choice') }
+        : fullSpace;
+    const request = this.policyRequest(input, input.state, space, resolved, route.timeoutMs);
+    const { backendConfig: _config, apiKey: _key, ...providerNeutral } = request;
+    return JSON.parse(
+      JSON.stringify(
+        {
+          contract: { providerNeutral, ...resolved.adapter.inspectRequest(request) },
+          materialization: this.materialization.inspect(space),
+        },
+        (key, value) => (/api[-_]?key|authorization|secret|token|password/i.test(key) ? '<redacted>' : value),
+      ),
+    ) as { contract: unknown; materialization: unknown[] };
+  }
+
   orderedDomains(agent: AgentEntity): DecisionDomain[] {
     const order: DecisionDomain[] = agent.cognitivePolicy
       ? ['knowledge_gate', 'memory_routing', 'tool_routing', 'workflow_transition', 'tool_args_closed', 'subagent_routing']
@@ -499,16 +541,7 @@ export class DecisionOrchestratorService {
                       supportsSpeculativeFanOut: resolved.supportsSpeculativeFanOut,
                     },
                   },
-                  {
-                    domain: input.domain,
-                    state: projectRuntimeDecisionState(state, input.domain),
-                    space,
-                    backendConfig: resolved.backendConfig,
-                    externalModelId: resolved.externalModelId,
-                    apiKey: resolved.apiKey,
-                    timeoutMs: route.timeoutMs,
-                    abortSignal: signal,
-                  },
+                  { ...this.policyRequest(input, state, space, resolved, route.timeoutMs), abortSignal: signal },
                   route.preferSpeculativeFanOut,
                   true,
                 ),

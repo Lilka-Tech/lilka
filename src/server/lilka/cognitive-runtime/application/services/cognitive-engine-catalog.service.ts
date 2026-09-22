@@ -121,13 +121,22 @@ export class CognitiveEngineCatalogService {
       const resolved = await this.decisionRegistry.resolve(model.id);
       if (!resolved) return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };
       const adapter = resolved.adapter;
-      descriptor.questionKinds = decisionProviderCapabilities(adapter).questionKinds;
+      const contract = decisionProviderCapabilities(adapter);
+      descriptor.questionKinds = contract.questionKinds;
       descriptor.capabilities = decisionCognitiveCapabilities({
         confidence: adapter.capabilities?.().confidence.supported === true,
         speculativeFanOut: model.supportsSpeculativeFanOut !== false && adapter.supportsSpeculativeFanOut(),
       });
       if (model.backendKind === DecisionBackendKind.JEV && !(resolved.apiKey ?? process.env.TYPESAFE_API_KEY)?.trim())
         descriptor.unavailableReason = 'Add your TypeSafe API key in Console → Providers (typesafe), or set TYPESAFE_API_KEY on the server.';
+      descriptor.decisionContract = {
+        protocolVersion: contract.protocolVersion,
+        questionKinds: contract.questionKinds,
+        maxBatchSize: contract.maxBatchSize,
+        contextLimit: contract.maxContextTokens == null ? { status: 'unknown', tokens: null } : { status: 'known', tokens: contract.maxContextTokens },
+        confidence: { supported: contract.confidence.supported, semantics: contract.confidence.semantics ?? 'unspecified' },
+        availability: descriptor.unavailableReason ? 'unavailable' : 'available',
+      };
       return descriptor;
     } catch {
       return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };

@@ -116,6 +116,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       protocolVersion: 'systemone-v1',
       questionKinds: ['choice', 'score', 'noul'],
       maxBatchSize: 100,
+      maxContextTokens: null,
       confidence: { supported: true, semantics: 'provider_reported' },
       speculativeFanOut: true,
     };

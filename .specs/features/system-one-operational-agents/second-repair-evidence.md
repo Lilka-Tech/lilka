@@ -25,3 +25,16 @@ Assumption: an effect failure concludes with preserved successful observations a
 | Production rendering | same test `expect(markup).toContain(operation)`, `expect(markup).not.toContain('Operation: runtime')`, `expect(markup).toContain('status_backend_unavailable')` | Persisted conclusion renders identity/reason/partial helper |
 
 Reverse mapping: every new assertion belongs to S1OA-24. Adequacy A/B/C/D PASS: persisted payload and renderer values asserted; no test weakened/skipped; existing domain/DOM conventions followed. Gate: 22 pass, 0 fail, 126 assertions (`/tmp/s1oa-t34.log`).
+
+## T35
+
+Assumption: non-loop selection operations use the existing DecisionOrchestrator candidate planner. Their declared question kind must match that planner (currently choice), rather than an invented score preview. Tool-argument previews accept selectedToolName because argument choices depend on the selected tool. Files: provider capabilities/catalog/API DTO, shared orchestrator request builder/materializer inspection, session state, Agent inspection API and public tests.
+
+| Criterion | Exact assertion | Outcome |
+| --- | --- | --- |
+| S1OA-01 full provider catalog | `test/integration/server/lilka/cognitive-runtime/operational-contract-api.integration.test.ts:16` `expect(...decisionContract).toEqual(...)` | Protocol/kinds/batch/unknown context/confidence/availability from installed registered provider |
+| S1OA-01 known context | `test/unit/server/lilka/modules/cognitive-runtime/cognitive-engine-catalog.service.test.ts:72` `expect(descriptor.decisionContract).toEqual(...)` | Declared 4096-token limit and calibrated semantics |
+| S1OA-19 non-loop contracts | API test `expect(item.contract).toHaveProperty('wire.questions')`, `expect(item.contract).toHaveProperty('normalization')` | Actual planner/codec mappings for six configured decision operations |
+| Shared production wire | API test `expect(h.stub.requests.find(...)).toEqual(toolPreview.wire)` | Production DecisionOrchestrator HTTP request equals public preview |
+
+Reverse mapping: catalog assertions are S1OA-01; side-effect-free exact contract assertions are S1OA-19. Adequacy A/B/C/D PASS for decision-operation scope; generative-only operations do not have a System 1 wire contract. No test weakened/skipped. `/tmp/s1oa-t35.log` records provider catalog, public integration and existing orchestration regressions.

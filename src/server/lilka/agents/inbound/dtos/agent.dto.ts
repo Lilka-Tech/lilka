@@ -146,6 +146,20 @@ const DecisionModelRefSchema = DecisionModelListItemSchema.nullable().optional()
 export const CognitiveEngineListResponseSchema = z.array(
   z.object({
     ref: CognitiveEngineRefSchema,
+    questionKinds: z.array(z.enum(['choice', 'score', 'noul'])).optional(),
+    decisionContract: z
+      .object({
+        protocolVersion: z.string(),
+        questionKinds: z.array(z.enum(['choice', 'score', 'noul'])),
+        maxBatchSize: z.number(),
+        contextLimit: z.discriminatedUnion('status', [
+          z.object({ status: z.literal('known'), tokens: z.number() }),
+          z.object({ status: z.literal('unknown'), tokens: z.null() }),
+        ]),
+        confidence: z.object({ supported: z.boolean(), semantics: z.string() }),
+        availability: z.enum(['available', 'unavailable']),
+      })
+      .optional(),
     name: z.string(),
     capabilities: z.array(z.enum(COGNITIVE_CAPABILITIES)),
     unavailableReason: z.string().optional(),

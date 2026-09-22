@@ -6,6 +6,7 @@ import {
   DECISION_DOMAIN_TOOL_ROUTING,
   DECISION_DOMAIN_WORKFLOW_TRANSITION,
   type DecisionResult,
+  type DecisionSpace,
   type MaterializedToolRouting,
   MEMORY_ACTION_IGNORE,
   type MemoryRoutingPlan,
@@ -19,6 +20,18 @@ import {
 } from '../types/decision.types';
 
 export class DecisionMaterializationService {
+  inspect(space: DecisionSpace) {
+    return space.questions.flatMap((question) =>
+      question.kind === 'choice'
+        ? question.options.map((option) => ({
+            questionId: question.id,
+            candidateId: option.id,
+            kind: option.kind,
+            target: option.metadata ?? {},
+          }))
+        : [],
+    );
+  }
   applyToolRouting(result: DecisionResult): MaterializedToolRouting | null {
     if (result.domain !== DECISION_DOMAIN_TOOL_ROUTING) return null;
     if (result.routingAction !== ROUTING_ACTION_INVOKE_TOOL || !result.selectedToolName) return null;

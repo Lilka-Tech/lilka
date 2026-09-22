@@ -837,7 +837,7 @@ T29 → T30 → T31 → T32
 **Depends on**: T34
 **Requirement**: S1OA-01, S1OA-19
 **Done when**:
-- [ ] Catalog API exposes protocol, kinds, batch/context limit, confidence semantics and availability; configured operation previews use production planner/codec/materialization.
+- [x] Catalog API exposes protocol, kinds, batch/context limit, confidence semantics and availability; configured decision-operation previews use production planner/codec/materialization.
 **Tests**: catalog + public operation previews
 **Gate**: full
 **Commit**: `fix(cognitive-runtime): expose complete operational contracts`

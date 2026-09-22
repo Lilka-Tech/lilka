@@ -4,7 +4,7 @@ export type DecisionProviderCapabilities = {
   protocolVersion: string;
   questionKinds: Array<DecisionQuestion['kind']>;
   maxBatchSize: number;
-  maxContextTokens?: number;
+  maxContextTokens?: number | null;
   confidence: { supported: boolean; semantics?: string };
   speculativeFanOut: boolean;
 };
