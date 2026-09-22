@@ -1,10 +1,21 @@
 import { createHash } from 'node:crypto';
-import type { DecisionQuestion, DecisionResult } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import type { ConversationProcessingPolicy, ProcessingEvaluation } from '@/server/shared/types/conversation-processing';
 
+export type ProcessingQuestion = {
+  id: string;
+  instruction: string;
+  kind: 'choice';
+  options: Array<{ id: string; label: string; kind: string }>;
+};
+
+export type ProcessingDecision = {
+  selections: Array<{ questionId: string; candidateId: string; probability?: number }>;
+  durationMs?: number;
+};
+
 export const processingHash = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
-export function processingQuestions(policy: ConversationProcessingPolicy): DecisionQuestion[] {
-  const question = (id: string, instruction: string): DecisionQuestion => ({
+export function processingQuestions(policy: ConversationProcessingPolicy): ProcessingQuestion[] {
+  const question = (id: string, instruction: string): ProcessingQuestion => ({
     id,
     instruction,
     kind: 'choice',
@@ -49,10 +60,9 @@ export function processingQuestions(policy: ConversationProcessingPolicy): Decis
   ];
 }
 
-export function processingEvaluations(policy: ConversationProcessingPolicy, result: DecisionResult) {
+export function processingEvaluations(policy: ConversationProcessingPolicy, result: ProcessingDecision) {
   const questions = processingQuestions(policy);
-  if (result.domain !== 'knowledge_gate' || result.selections.length !== questions.length)
-    throw new Error('Invalid decision: every independent question needs exactly one answer');
+  if (result.selections.length !== questions.length) throw new Error('Invalid decision: every independent question needs exactly one answer');
   const seen = new Set<string>();
   const values = result.selections.map((selection): ProcessingEvaluation & { questionId: string } => {
     const question = questions.find((item) => item.id === selection.questionId);

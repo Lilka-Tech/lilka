@@ -4,13 +4,11 @@ import {
   processingEvidenceText,
   processingQuestions,
   processingRouteEligibility,
+  type ProcessingDecision,
 } from '@/server/lilka/agencies/domain/conversation-processing';
-import type { DecisionResult } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ConversationProcessingPolicySchema, conversationProcessingSeedPolicy } from '@/server/shared/types/conversation-processing';
 
-const result = (policy: ReturnType<typeof conversationProcessingSeedPolicy>, choices: Record<string, string>, probability?: number): DecisionResult => ({
-  domain: 'knowledge_gate',
-  backend: 'test',
+const result = (policy: ReturnType<typeof conversationProcessingSeedPolicy>, choices: Record<string, string>, probability?: number): ProcessingDecision => ({
   durationMs: 1,
   selections: processingQuestions(policy).map((question) => ({
     questionId: question.id,

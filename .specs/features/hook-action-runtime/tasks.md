@@ -56,7 +56,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 ### Phase 5: One Agent and Engine lifecycle
 
-`T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T34`
+`T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T41 → T42 → T43 → T44 → T34`
 
 ### Phase 6: Configuration, migration, and portability
 
@@ -486,7 +486,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 **What**: Delete cognitive runtime modules, decision-model seeds/adapters, topology enums/types, and remaining fixtures after every caller uses generic Engine/Hook contracts.
 **Where**: `src/server/lilka/cognitive-runtime/` and remaining topology-only shared/runtime wiring
-**Depends on**: T33
+**Depends on**: T44
 **Reuses**: Generic capability effect guard, execution journal/recovery, Engine adapters, Hook actions, and T20 unified regressions.
 **Requirement**: HAR-25–28, HAR-31–36, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
@@ -495,6 +495,66 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 - [ ] Static search and dependency checks find no cognitive-runtime import, persisted topology value, System 1/System 2 lifecycle branch, or bootstrap/module registration.
 - [ ] Preserved generic safety, effect, recovery, Engine fallback, and Agent-as-Tool regressions pass without weakened assertions.
 - [ ] Build gate passes; commit is `refactor(runtime): remove cognitive topology`.
+**Tests**: integration
+**Gate**: build
+
+### T41: Cut agency conversation processing over to generic execution contracts
+
+**What**: Replace agency conversation-processing topology decisions, persisted cognitive carriers, and seed assumptions with the Agent's ordered Engine, Tool, Hook, and Harness contracts.
+**Where**: `src/server/lilka/agencies/`
+**Depends on**: T33
+**Reuses**: StableAgentLifecycle, Agent execution sequence, generic Tool results, execution journal, and existing agency recovery semantics.
+**Requirement**: HAR-25–29, HAR-31–36, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [x] Agency conversation processing and its seed contain no cognitive-runtime import, topology value, decision carrier, or System 1/System 2 branch and use only generic Engine/Tool/Hook/Harness authority.
+- [x] Focused tests preserve conversation persistence, cancellation, recovery, structured Tool results, correlation, and writer failure outcomes with exact assertions.
+- [x] Build/typecheck and task-owned gates pass; the full-suite runner is separately blocked by the concurrently modified manifest baseline. Commit is `refactor(agencies): genericize conversation processing`.
+**Tests**: integration
+**Gate**: build
+
+### T42: Cut closed sessions and runtime inspection over to generic execution contracts
+
+**What**: Replace closed-conversation execution and Agent runtime-inspection topology dependencies with the ordered Engine plan, common Tool lifecycle, Hook effects, and generic execution evidence.
+**Where**: `src/server/lilka/agents/` and closed-conversation execution seams in `src/server/lilka/messages/`
+**Depends on**: T41
+**Reuses**: ClosedConversationSession, StableAgentLifecycle, execution journal/recovery, generic Engine capabilities, and redacted Hook traces.
+**Requirement**: HAR-12, HAR-25–29, HAR-31–36, HAR-41–42, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Closed session, closed executor, runtime inspection, and their contracts contain no cognitive-runtime import, topology-only carrier, decision-model query, or System 1/System 2 lifecycle branch.
+- [ ] Focused tests preserve closed resume/recovery, fallback, cancellation, Tool execution, inspection redaction, correlation, and exact terminal outcomes.
+- [ ] Build gate passes; commit is `refactor(runtime): genericize closed agent execution`.
+**Tests**: integration
+**Gate**: build
+
+### T43: Cut Project, Behavior, and shared contract consumers over to generic authority
+
+**What**: Replace remaining Project snapshot/Harness, System Behaviors, Tool DTO, shared AI/portable/schema, model guard, and provider consumers of cognitive topology with generic Engine, Tool, Hook, and Harness contracts.
+**Where**: Project, Harness, System Behaviors, Tool, model, and shared contract consumer seams
+**Depends on**: T42
+**Reuses**: Portable Engine references, Hook snapshots, Harness modes, common Tool schemas, provider streaming, and migration-only legacy decoding.
+**Requirement**: HAR-24–36, HAR-44, HAR-48–53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Runtime Project/Harness/Behavior/Tool/model/shared consumers use only generic authority; legacy topology decoding is isolated to explicit migration input and cannot influence live execution.
+- [ ] Focused tests preserve snapshot round-trip, portable reconciliation, model reference validation, Tool DTO behavior, provider fetching, activity messages, and migration diagnostics.
+- [ ] Build gate passes; commit is `refactor(shared): remove cognitive topology consumers`.
+**Tests**: integration
+**Gate**: build
+
+### T44: Cut bootstrap, module, entity, and remaining wiring over to generic authority
+
+**What**: Remove cognitive module registrations, decision-model entity/seeds, query routes, free-setup wiring, and all remaining live bootstrap dependencies after every consumer has generic authority.
+**Where**: Server bootstrap, root/module registration, entity catalogs, seeds, and remaining wiring
+**Depends on**: T43
+**Reuses**: Hook and Messages modules, generic Engine registry, TypeORM entity discovery, migration provenance, and post-listen bootstrap ordering.
+**Requirement**: HAR-25–28, HAR-31–37, HAR-44, HAR-50, HAR-52–54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Root/free-setup/model/project/messages modules, bootstrap runner, entity catalogs, routers, and seeds no longer register or call cognitive runtime or decision-model infrastructure.
+- [ ] Focused tests preserve application bootstrap, module resolution, Engine availability, migration ordering, existing database startup, and idempotent second startup.
+- [ ] Build gate passes; commit is `refactor(runtime): remove cognitive module wiring`.
 **Tests**: integration
 **Gate**: build
 
@@ -686,7 +746,7 @@ Phase 1: T1 → T2 → T3 → T4
 Phase 2: T4 → T5 → T6 → T7 → T8
 Phase 3: T8 → T9 → T10 → T11 → T12
 Phase 4: T12 → T13 → T14 → T15 → T16
-Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T34
+Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T41 → T42 → T43 → T44 → T34
 Phase 6: T34 → T21 → T22 → T23 → T24
 Phase 7: T24 → T25 → T26 → T27 → T28
 Phase 8: T28 → T29 → T30 → T31 → T32
@@ -705,7 +765,8 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | T35, T38–T39 | One AI Tool-construction, provider-stream, or decision-finalization seam per task | ✅ Granular |
 | T36–T37 | One child-Agent or ACP/context/module cutover seam per task | ✅ Granular |
 | T33 | Agent persistence, DTO, repository, and shared-schema removal with one schema migration | ✅ Cohesive aggregate |
-| T34 | Cognitive module deletion after all callers and persistence are cut over | ✅ Cohesive aggregate |
+| T41–T44 | One agency, closed-runtime, shared-consumer, or bootstrap/module caller cutover per task | ✅ Granular |
+| T34 | Final cognitive module/fixture deletion and global zero proof after all callers are cut over | ✅ Granular |
 | T21–T24 | One API, portability, copy, or migration aggregate per task | ✅ Granular |
 | T25–T28 | One shared UI component/integration/inspection/removal deliverable per task | ✅ Granular |
 | T29–T32 | One legacy removal, docs/generation, UI acceptance, or runtime acceptance deliverable per task | ✅ Granular |
@@ -723,7 +784,11 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | T35 | T39 | T39 → T35 | ✅ Match |
 | T38 | T35 | T35 → T38 | ✅ Match |
 | T33 | T38 | T38 → T33 | ✅ Match |
-| T34 | T33 | T33 → T34 | ✅ Match |
+| T41 | T33 | T33 → T41 | ✅ Match |
+| T42 | T41 | T41 → T42 | ✅ Match |
+| T43 | T42 | T42 → T43 | ✅ Match |
+| T44 | T43 | T43 → T44 | ✅ Match |
+| T34 | T44 | T44 → T34 | ✅ Match |
 | T21 | T34 | T34 → T21 | ✅ Match |
 | T22–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
 
@@ -734,18 +799,18 @@ No task depends on a later phase. Every phase boundary is represented by the sam
 | Tasks | Layer | Matrix Requires | Task Says | Status |
 | --- | --- | --- | --- | --- |
 | T1, T3, T23, T25–T27, T30 | Pure domain or client/docs contract | unit | unit | ✅ OK |
-| T2, T4–T24, T29, T33–T40 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
+| T2, T4–T24, T29, T33–T44 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
 | T28, T31–T32 | User-visible or real runtime acceptance | e2e | e2e | ✅ OK |
 
 No implementation task defers required tests to another task. Entity/config wiring in T2 is exercised by its co-located integration tests rather than marked `Tests: none`.
 
 ## Planned Batch Packing
 
-The 40 tasks form four sequential phase-aligned batches:
+The 44 tasks form four sequential phase-aligned batches:
 
 1. Batch 1: Phases 1–2, T1–T8.
 2. Batch 2: Phases 3–4, T9–T16.
-3. Batch 3: Phases 5–6, T17–T24 plus the T33–T40 topology-removal split and validation prerequisite between T20 and T21.
+3. Batch 3: Phases 5–6, T17–T24 plus the T33–T44 topology-removal split and validation prerequisite between T20 and T21.
 4. Batch 4: Phases 7–8, T25–T32.
 
 Each batch worker executes its eight tasks in order and never spawns sub-agents. A fresh independent Verifier runs after T32 regardless of the batching choice.

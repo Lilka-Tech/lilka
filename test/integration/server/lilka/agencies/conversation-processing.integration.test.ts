@@ -9,7 +9,6 @@ import { ConversationProcessingSeedService } from '@/server/lilka/agencies/outbo
 import { ConversationProcessingMigrationSeed } from '@/server/lilka/agencies/outbound/seed/conversation-processing-migration.seed';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
-import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { ImprovementProposalRepository } from '@/server/lilka/improvements/domain/repositories/improvement-proposal.repository';
@@ -47,37 +46,13 @@ async function setup(
     id: randomUUID(),
     name: 'Decider',
     scopeProjectId: project.id,
-    cognitivePolicy: {
-      version: 1,
-      controller: 'closed',
-      routes: {
-        loop: {
-          engines: [{ kind: 'decision', id: randomUUID() }],
-          fallbackOn: [],
-          onUnsupported: 'error',
-          timeoutMs: 1000,
-          maxRetries: 0,
-        },
-      },
-    } as any,
+    executionSequence: [{ kind: 'model', id: randomUUID() }],
   });
   const writer = await db.getRepository(AgentEntity).save({
     id: randomUUID(),
     name: 'Writer',
     scopeProjectId: project.id,
-    cognitivePolicy: {
-      version: 1,
-      controller: 'generative',
-      routes: {
-        loop: {
-          engines: [{ kind: 'model', id: randomUUID() }],
-          fallbackOn: [],
-          onUnsupported: 'error',
-          timeoutMs: 1000,
-          maxRetries: 0,
-        },
-      },
-    } as any,
+    executionSequence: [{ kind: 'model', id: randomUUID() }],
   });
   const target = await db.getRepository(AgentEntity).save({
     id: randomUUID(),
@@ -116,40 +91,6 @@ async function setup(
   const dependencies = new Map<any, any>([
     [QueryAgentsUseCase, { execute: async () => [agent, writer, target] }],
     [
-      DecisionModelRegistryService,
-      {
-        resolveEngine: async () => ({
-          adapter: {
-            decide: async (request: any) => {
-              captured.push(request);
-              return {
-                domain: 'knowledge_gate',
-                backend: 'test-double',
-                durationMs: 1,
-                selections: request.space.questions.map((question: any) => ({
-                  questionId: question.id,
-                  candidateId:
-                    options.additionalMessagesHaveNoEvent &&
-                    question.id !== 'novelty' &&
-                    JSON.parse(request.state.goal.slice(request.state.goal.indexOf('{'))).focalMessageId !== sourceMessage.id
-                      ? 'no'
-                      : question.id === 'novelty'
-                        ? (options.novelty ?? 'yes')
-                        : question.id.startsWith('route_')
-                          ? (options.scopedConsequences?.[question.id] ?? (question.id.endsWith('_subject_a') ? 'yes' : 'no'))
-                          : yes.includes(question.id)
-                            ? 'yes'
-                            : 'no',
-                  label: '',
-                  probability: 0.9,
-                })),
-              };
-            },
-          },
-        }),
-      },
-    ],
-    [
       CreateImprovementProposalUseCase,
       new CreateImprovementProposalUseCase(repository, undefined, undefined, undefined, undefined, undefined, { assertAllowed: async () => {} } as any),
     ],
@@ -165,6 +106,30 @@ async function setup(
       AdvisorExecutorContract,
       {
         async *consultAdvisorStream(params: any): AsyncGenerator<any, any> {
+          if (params.question.startsWith('AGENCY_STRUCTURED_DECISION')) {
+            const payload = JSON.parse(params.question.slice(params.question.indexOf('{"questions"')));
+            const request = { space: { questions: payload.questions }, state: { goal: JSON.stringify(payload.evidence) } };
+            captured.push(request);
+            const focalMessageId = payload.evidence?.focalMessageId;
+            return {
+              text: JSON.stringify({
+                selections: payload.questions.map((question: any) => ({
+                  questionId: question.id,
+                  candidateId:
+                    options.additionalMessagesHaveNoEvent && question.id !== 'novelty' && focalMessageId !== sourceMessage.id
+                      ? 'no'
+                      : question.id === 'novelty'
+                        ? (options.novelty ?? 'yes')
+                        : question.id.startsWith('route_')
+                          ? (options.scopedConsequences?.[question.id] ?? (question.id.endsWith('_subject_a') ? 'yes' : 'no'))
+                          : yes.includes(question.id)
+                            ? 'yes'
+                            : 'no',
+                  probability: 0.9,
+                })),
+              }),
+            };
+          }
           draftCalls++;
           const input = JSON.parse(params.question.slice(params.question.indexOf('{')).split('\nOutput contract:')[0]);
           if (options.failInstruction && input.target.type === 'instruction') throw new Error('draft temporarily unavailable');
