@@ -1,7 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveRuntimeTurnCoordinator } from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
 import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
@@ -23,7 +21,6 @@ import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.ty
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { UpdateStepUseCase } from '@/server/lilka/steps/domain/use-cases/update-step.use-case';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
@@ -127,20 +124,12 @@ export class GenerateTaskStepMessageUseCase {
     @Optional() private readonly taskComments?: TaskCommentService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly guideResolver?: GuideResolverService,
-    @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
+    @Optional() private readonly contextHookPlanSlot?: never,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
     @Optional() private readonly cognitiveContextSelection?: CognitiveContextSelectionContract,
     @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
   ) {}
-
-  private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
-
-  private async shouldInjectMemoryContext(projectId?: string | null): Promise<boolean> {
-    if (!projectId || !this.projects) return true;
-    const project = await this.projects.findOne({ where: { id: projectId as never }, select: { injectMemoryContext: true } });
-    return project?.injectMemoryContext ?? true;
-  }
 
   /**
    * Builds the `workflow_transition` decision candidates strictly from the step's
@@ -411,10 +400,8 @@ export class GenerateTaskStepMessageUseCase {
     };
 
     try {
-      const injectMemory = await this.shouldInjectMemoryContext(taskProjectId);
       let [memoryContext, preparedKnowledge] = await Promise.all([
-        injectMemory
-          ? this.memoryContext.buildContext({
+        this.memoryContext.buildContext({
               userProfileId: privateMemoryPrincipal ?? undefined,
               projectId: taskProjectId,
               conversationId: null,
@@ -422,8 +409,7 @@ export class GenerateTaskStepMessageUseCase {
               agent,
               abortSignal: input.abortSignal,
               traceId: taskTrace?.id,
-            })
-          : Promise.resolve(GenerateTaskStepMessageUseCase.EMPTY_MEMORY_CONTEXT),
+            }),
         prepareKnowledgeContext(this.knowledgeContext, {
           agentId: step.agentId as UUID,
           projectId: (input.projectId ?? null) as UUID | null,
@@ -456,7 +442,7 @@ export class GenerateTaskStepMessageUseCase {
             availableTools: [],
             availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities.toolPermissions }),
             memoryCandidates: resolveMemoryCandidates({
-              injectMemory,
+              injectMemory: true,
               projectId: taskProjectId,
               memoryContext,
               agencyId: step.agencyId ?? undefined,

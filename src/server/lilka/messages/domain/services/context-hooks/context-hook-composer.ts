@@ -7,7 +7,7 @@ export class ContextHookComposer {
   constructor(private readonly actions: Readonly<Record<string, ContextActionPort>>, private readonly fallback?: ContextActionPort) {}
 
   async compose(initial: ContextSnapshot, plan: readonly ContextActionSpec[], signal?: AbortSignal) {
-    let working = { ...initial, sections: [...initial.sections], metadata: Object.freeze({ ...(initial.metadata ?? {}) }) };
+    let working: ContextSnapshot = { ...initial, sections: [...initial.sections], metadata: Object.freeze({ ...(initial.metadata ?? {}) }) };
     const trace: Array<{ id: string; status: 'applied' | 'skipped' | 'fallback' }> = [];
     for (const spec of plan) {
       if (signal?.aborted) throw new Error('HOOK_CONTEXT_CANCELLED');

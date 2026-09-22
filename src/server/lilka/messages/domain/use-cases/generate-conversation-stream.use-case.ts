@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
@@ -27,11 +25,8 @@ import type { MemoryContextBundle } from '@/server/lilka/memories/domain/service
 import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ActivityMessageService } from '@/server/lilka/system-behaviors/application/services/activity-message.service';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
-import { PreContextInjectionService } from '@/server/lilka/system-behaviors/application/services/pre-context-injection.service';
-import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
@@ -61,6 +56,7 @@ import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
+import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
 import { CognitiveContextSelectionContract } from '../contracts/cognitive-context-selection.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { KnowledgeContextContract, prepareKnowledgeContext } from '../contracts/knowledge-context.contract';
@@ -113,26 +109,18 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
-    @Optional() private readonly sessionContextService?: SessionContextService,
-    @Optional() private readonly preContextInjection?: PreContextInjectionService,
+    @Optional() private readonly contextHooks?: ConversationContextHookContract,
+    @Optional() private readonly contextHookCompatibilitySlot?: never,
     @Optional() private readonly guideResolver?: GuideResolverService,
-    @Optional() @InjectRepository(ProjectEntity) private readonly projects?: Repository<ProjectEntity>,
+    @Optional() private readonly contextHookPlanSlot?: never,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly cognitiveContextSelection?: CognitiveContextSelectionContract,
     @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
   ) {}
 
-  private static readonly EMPTY_MEMORY_CONTEXT: MemoryContextBundle = {};
-
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
     const merged = mergeHookContexts([base ?? '', turnHook ?? ''].filter(Boolean));
     return merged || undefined;
-  }
-
-  private async shouldInjectMemoryContext(projectId?: string | null): Promise<boolean> {
-    if (!projectId || !this.projects) return true;
-    const project = await this.projects.findOne({ where: { id: projectId as never }, select: { injectMemoryContext: true } });
-    return project?.injectMemoryContext ?? true;
   }
 
   async *execute(input: {
@@ -305,23 +293,20 @@ export class GenerateConversationStreamUseCase {
     let turnHookContext: string | null = null;
     let sessionContext: string | null = null;
     let guideContext: ResolvedGuideContext | undefined;
+    const capturedContextPlan = projectId && conversation.kind !== ConversationKind.AGENCY
+      ? await this.contextHooks?.capture({
+          projectId,
+          agentId: input.agentId,
+          conversationId,
+          cwd: workspacePath ?? undefined,
+          prompt: input.userPrompt,
+          signal: input.abortSignal,
+        })
+      : undefined;
     if (projectId && conversation.kind !== ConversationKind.AGENCY) {
       const sessionStartSource = input.conversationId ? 'resume' : 'startup';
       const isFirstMessage = activeContextHistory.length === 0;
-      sessionContext =
-        (await this.sessionContextService?.resolveForConversation({
-          projectId,
-          conversationId,
-          isFirstMessage,
-          payload: {
-            hookEvent: 'SessionStart',
-            projectId,
-            conversationId,
-            sessionId: conversationId,
-            sessionStartSource,
-            cwd: workspacePath ?? undefined,
-          },
-        })) ?? null;
+      sessionContext = capturedContextPlan?.instructions ?? null;
       if (isFirstMessage) {
         this.fireLifecycleHook({
           hookEvent: 'SessionStart',
@@ -413,17 +398,7 @@ export class GenerateConversationStreamUseCase {
       return journalState.call;
     };
     if (projectId && conversation.kind !== ConversationKind.AGENCY) {
-      turnHookContext =
-        (await this.preContextInjection?.collectUserPromptContext({
-          hookEvent: 'UserPromptSubmit',
-          projectId,
-          agentId: input.agentId,
-          conversationId,
-          messageId: userMessage.id,
-          sessionId: conversationId,
-          userPrompt: input.userPrompt,
-          cwd: workspacePath ?? undefined,
-        })) ?? null;
+      turnHookContext = capturedContextPlan?.turnContext ?? null;
       if (turnHookContext) {
         conversationContext = mergeHookContexts([conversationContext ?? '', turnHookContext].filter(Boolean));
       }
@@ -468,10 +443,8 @@ export class GenerateConversationStreamUseCase {
     );
 
     try {
-      const injectMemory = await this.shouldInjectMemoryContext(activeProjectId);
       let [memoryContext, preparedKnowledge] = await Promise.all([
-        injectMemory
-          ? this.memoryContext.buildContext({
+        this.memoryContext.buildContext({
               userProfileId: privateMemoryPrincipal,
               projectId: activeProjectId,
               conversationId,
@@ -479,8 +452,7 @@ export class GenerateConversationStreamUseCase {
               agent,
               abortSignal: input.abortSignal,
               traceId: conversationTrace?.id,
-            })
-          : Promise.resolve(GenerateConversationStreamUseCase.EMPTY_MEMORY_CONTEXT),
+            }),
         prepareKnowledgeContext(this.knowledgeContext, {
           agentId: input.agentId,
           projectId: activeProjectId,

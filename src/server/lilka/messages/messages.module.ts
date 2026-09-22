@@ -74,6 +74,8 @@ import { UserPromptParserService } from './domain/services/user-prompt-parser.se
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
 import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
+import { ConversationContextHookContract } from './domain/contracts/conversation-context-hook.contract';
+import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
@@ -140,6 +142,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
     PrepareConversationContextUseCase,
+    ConversationContextHookService,
+    { provide: ConversationContextHookContract, useExisting: ConversationContextHookService },
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     AcpUserPromptCoordinator,

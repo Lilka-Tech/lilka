@@ -468,7 +468,7 @@ export class AiAdapter implements AiContract {
               toolPermissionCount: resolvedCapabilities.toolPermissions.length,
               toolPermissions: resolvedCapabilities.toolPermissions,
               memoryContext: params.memoryContext,
-              injectMemory: activeProject?.injectMemoryContext,
+              injectMemory: true,
               abortSignal: params.abortSignal,
             })
           : null;
@@ -1616,12 +1616,12 @@ export class AiAdapter implements AiContract {
     }
   }
 
-  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null; injectMemoryContext?: boolean | null } | null> {
+  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
     if (!projectId || !this.moduleRef) return null;
     try {
       const projects = this.moduleRef.get(ProjectRepository, { strict: false });
       const project = await projects.findById(projectId);
-      return project ? { name: project.name, description: project.description, injectMemoryContext: project.injectMemoryContext } : null;
+      return project ? { name: project.name, description: project.description } : null;
     } catch {
       return null;
     }
@@ -1826,7 +1826,7 @@ export class AiAdapter implements AiContract {
         memoryCandidates: params.agent.cognitivePolicy
           ? undefined
           : resolveMemoryCandidates({
-              injectMemory: project?.injectMemoryContext ?? undefined,
+              injectMemory: true,
               projectId: params.projectId,
               memoryContext: params.memoryContext,
               conversationId: params.conversationId,

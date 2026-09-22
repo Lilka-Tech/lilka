@@ -261,12 +261,12 @@ Every ambiguity is resolved or recorded here.
 | HAR-16 | Failure policy | T1 | In Progress |
 | HAR-17 | Failure policy | T1 | In Progress |
 | HAR-18 | Failure policy | T4 | Complete |
-| HAR-19 | Memory and context | T9-T11 | In Progress |
+| HAR-19 | Memory and context | T9-T12 | Complete |
 | HAR-20 | Memory and context | T3, T9 | Complete |
-| HAR-21 | Memory and context | Design | Pending |
+| HAR-21 | Memory and context | T12 | In Progress |
 | HAR-22 | Memory and context | T11 | Complete |
 | HAR-23 | Memory and context | T9-T10 | Complete |
-| HAR-24 | Memory and context | Design | Pending |
+| HAR-24 | Memory and context | T12 | Complete |
 | HAR-25 | Agent loop and tools | Design | Pending |
 | HAR-26 | Agent loop and tools | T1 | In Progress |
 | HAR-27 | Agent loop and tools | T8 | Complete |
@@ -274,11 +274,11 @@ Every ambiguity is resolved or recorded here.
 | HAR-29 | Agent loop and tools | T5, T7 | Complete |
 | HAR-30 | Agent loop and tools | T7 | Complete |
 | HAR-31 | Agent loop and tools | Design | Pending |
-| HAR-32 | Agent loop and tools | Design | Pending |
-| HAR-33 | Migration | Design | Pending |
-| HAR-34 | Migration | Design | Pending |
+| HAR-32 | Agent loop and tools | T12 | In Progress |
+| HAR-33 | Migration | T12 | In Progress |
+| HAR-34 | Migration | T12 | In Progress |
 | HAR-35 | Migration | T9 | In Progress |
-| HAR-36 | Migration | Design | Pending |
+| HAR-36 | Migration | T12 | In Progress |
 | HAR-37 | Migration | Design | Pending |
 | HAR-38 | UI and transparency | Design | Pending |
 | HAR-39 | UI and transparency | Design | Pending |

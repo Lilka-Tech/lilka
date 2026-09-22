@@ -409,7 +409,7 @@ export class AcpStreamAdapter {
       availableTools: permittedMcps.map((mcp) => ({ name: mcp.name, description: `MCP server: ${mcp.name}` })),
       availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities?.toolPermissions }),
       memoryCandidates: resolveMemoryCandidates({
-        injectMemory: activeProject?.injectMemoryContext ?? undefined,
+        injectMemory: true,
         projectId: params.projectId,
         memoryContext,
         conversationId: params.conversationId,
@@ -1795,12 +1795,12 @@ export class AcpStreamAdapter {
     });
   }
 
-  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null; injectMemoryContext?: boolean | null } | null> {
+  private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
     if (!projectId || !this.moduleRef) return null;
     try {
       const projects = this.moduleRef.get(ProjectRepository, { strict: false });
       const project = await projects.findById(projectId);
-      return project ? { name: project.name, description: project.description, injectMemoryContext: project.injectMemoryContext } : null;
+      return project ? { name: project.name, description: project.description } : null;
     } catch {
       return null;
     }

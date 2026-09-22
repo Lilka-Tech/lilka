@@ -241,15 +241,16 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 ### T12: Cut conversation context over and remove dedicated memory/session switches
 
 **What**: Route conversation preparation exclusively through `context.before/after/error` plans and remove runtime reads of dedicated context flags/services.
-**Where**: `src/server/lilka/messages/domain/use-cases/`
+**Where**: `src/server/lilka/messages/`
 **Depends on**: T11
 **Reuses**: PrepareConversationContextUseCase, GenerateConversationStreamUseCase, and captured execution context.
 **Requirement**: HAR-19–24, HAR-32–36, HAR-50
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Real persisted conversation tests prove memory, knowledge, instructions, compression, reload, error, and cancellation with one captured plan.
-- [ ] Source search proves no runtime read of `injectMemoryContext` or specialized session/pre-context service.
-- [ ] Build gate passes; commit is `refactor(context): cut over to hook runtime`.
+- [x] Real persisted conversation tests prove memory, knowledge, instructions, compression, reload, error, and cancellation with one captured plan.
+- [x] Conversation use cases, AI/ACP adapters, and MessagesModule wiring obtain context behavior only from the captured Hook plan.
+- [x] Source search proves no runtime read of `injectMemoryContext` or specialized session/pre-context service.
+- [x] Build gate passes; commit is `refactor(context): cut over to hook runtime`.
 **Tests**: integration
 **Gate**: build
 
