@@ -272,9 +272,14 @@
 }
 
 .runtimeMatrixTable {
+  width: 100%;
   min-width: 0;
-  display: grid;
-  gap: 8px;
+  border-spacing: 0 8px;
+}
+
+.runtimeMatrixTable td {
+  min-width: 0;
+  padding: 0;
 }
 
 .runtimeMatrixRow {
@@ -289,8 +294,8 @@
   font-size: 11px;
 }
 
-.runtimeMatrixRow[data-status='incompatible'],
-.runtimeMatrixRow[data-status='unavailable'] {
+.runtimeMatrixRow[data-status="incompatible"],
+.runtimeMatrixRow[data-status="unavailable"] {
   border-color: var(--lk-danger-fg, #c53030);
 }
 

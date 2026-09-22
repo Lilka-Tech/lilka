@@ -6,6 +6,7 @@ import { CapabilityEffectGuardService } from '@/server/lilka/cognitive-runtime/a
 import type {
   ClosedExecutionInput,
   ClosedExecutionResult,
+  ClosedExecutionTraceEntry,
   ClosedObservation,
 } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
 import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
@@ -15,6 +16,7 @@ import { type ArgumentSource, ClosedArgumentResolverService } from '@/server/lil
 import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
 import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
+import type { DecisionRequest } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { CapabilityCatalogService } from '@/server/lilka/tools/application/services/capability-catalog.service';
 import type { CapabilityCatalogItem } from '@/server/lilka/tools/domain/types/capability-catalog.types';
@@ -59,7 +61,48 @@ export class ClosedConversationSessionService {
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
   ) {}
 
-  async create(input: StartConversationGenerationInput, checkpoint?: ClosedExecutionCheckpoint): Promise<ClosedConversationExecutionSession | null> {
+  async inspect(input: StartConversationGenerationInput) {
+    let contract: unknown;
+    const captured = new Error('inspection_complete');
+    const session = await this.create(input, undefined, (request, codec) => {
+      contract = redactContract({ providerNeutral: neutralRequest(request), ...codec });
+      throw captured;
+    });
+    if (!session) return null;
+    const step = await session.execution.buildStep([]);
+    const materialization = await Promise.all(
+      step.proposals.map(async (proposal) => {
+        const resolved = await session.execution.resolveArguments(proposal, []);
+        return {
+          proposalId: proposal.id,
+          capability: proposal.capability,
+          schemaHash: proposal.inputSchemaHash,
+          requiredInput: Object.keys((resolved.missingInput?.schema.properties ?? {}) as object),
+          requiredFields: (resolved.requiredFields ?? []).map((name) => ({
+            name,
+            status: resolved.arguments[name] ? 'resolved' : 'input_required',
+            source: resolved.arguments[name]?.source ?? 'user_input',
+            ...(!resolved.arguments[name] ? { code: 'required_argument_unresolved' } : {}),
+          })),
+          arguments: redactContract(resolved.arguments),
+          effect: proposal.effect,
+          requiresConfirmation: proposal.requiresConfirmation,
+        };
+      }),
+    );
+    try {
+      await session.execution.decide({ proposals: step.proposals, observations: [], signal: session.execution.signal });
+    } catch (error) {
+      if (error !== captured) throw error;
+    }
+    return { contract, materialization, capabilitySetHash: step.capabilitySetHash, limits: session.execution.limits, completionProbabilityThreshold: 0.5 };
+  }
+
+  async create(
+    input: StartConversationGenerationInput,
+    checkpoint?: ClosedExecutionCheckpoint,
+    inspectRequest?: (request: DecisionRequest, codec: { wire: unknown; normalization: unknown } | undefined) => never,
+  ): Promise<ClosedConversationExecutionSession | null> {
     const agent = await this.agents.queryAgentById(input.agentId);
     if (agent.type === AgentType.ACP || agent.type === AgentType.SYSTEM || agent.acpCommand) return null;
     const policy = resolveCognitivePolicy(agent).policy;
@@ -76,16 +119,18 @@ export class ClosedConversationSessionService {
     const projectId = input.projectId ?? agent.scopeProjectId ?? undefined;
     if (agent.scopeProjectId && projectId !== agent.scopeProjectId) throw new BadRequestException('Agent does not belong to the requested project');
     const project = projectId ? await this.projects.findOne({ where: { id: projectId } }) : null;
-    const conversation = input.conversationId
-      ? await this.conversations.queryById(input.conversationId)
-      : await this.conversations.create({
-          title: input.title ?? input.userPrompt.slice(0, 100),
-          kind: input.kind ?? ConversationKind.AGENT,
-          surface: input.surface,
-          projectId,
-          targetId: agent.id,
-          targetName: agent.name,
-        });
+    const conversation = inspectRequest
+      ? { id: input.conversationId ?? 'inspection', projectId, workspaceSelection: project?.workspaceSelection }
+      : input.conversationId
+        ? await this.conversations.queryById(input.conversationId)
+        : await this.conversations.create({
+            title: input.title ?? input.userPrompt.slice(0, 100),
+            kind: input.kind ?? ConversationKind.AGENT,
+            surface: input.surface,
+            projectId,
+            targetId: agent.id,
+            targetName: agent.name,
+          });
     if (conversation.projectId && projectId && conversation.projectId !== projectId)
       throw new BadRequestException('Conversation does not belong to the requested project');
     const startInput = {
@@ -105,6 +150,49 @@ export class ClosedConversationSessionService {
     let contextTargetId: string | undefined;
     let latestObservations: ClosedObservation[] = checkpoint?.observations ?? [];
     let lastState: ReturnType<RuntimeStateBuilderService['build']>;
+    let invocations: Array<Omit<ClosedExecutionTraceEntry, 'sequence'>> = [];
+    const invoke = async (request: DecisionRequest) => {
+      const codec = engine.adapter.inspectRequest?.(request);
+      if (inspectRequest) inspectRequest(request, codec);
+      const started = Date.now();
+      const result = await engine.adapter.decide(request).catch((error) => {
+        for (const question of request.space.questions)
+          invocations.push({
+            kind: 'decision',
+            questionId: question.id,
+            questionKind: question.kind,
+            engine: { kind: 'decision', configuredEngineId: engine.ref.id, provider: engine.backend ?? 'decision', model: engine.externalModelId },
+            threshold: loop.minConfidence ?? 0,
+            contract: redactContract({ providerNeutral: neutralRequest(request), ...codec }),
+            durationMs: Date.now() - started,
+            outcome: error instanceof Error ? error.message : 'decision_failed',
+          });
+        throw error;
+      });
+      const normalized = planner.normalizeBatch(request.space.questions, result.answers ?? [], {
+        threshold: loop.minConfidence ?? 0,
+        lowConfidenceAction: 'abstain',
+      });
+      for (const answer of normalized)
+        invocations.push({
+          kind: 'decision',
+          questionId: answer.questionId,
+          questionKind: answer.kind,
+          engine: { kind: 'decision', configuredEngineId: engine.ref.id, provider: engine.backend ?? 'decision', model: engine.externalModelId },
+          confidence: answer.confidence,
+          probability: answer.kind === 'noul' ? answer.probabilityTrue : answer.kind === 'choice' ? answer.probabilities[answer.selectedId] : undefined,
+          threshold: loop.minConfidence ?? 0,
+          ...(answer.questionId === 'goal_satisfied' ? { probabilityThreshold: 0.5 } : {}),
+          normalized: answer,
+          contract: redactContract({ providerNeutral: neutralRequest(request), ...codec }),
+          durationMs: Date.now() - started,
+          outcome:
+            answer.questionId === 'goal_satisfied' && answer.kind === 'noul' && answer.disposition === 'qualified' && answer.probabilityTrue >= 0.5
+              ? 'done'
+              : answer.disposition,
+        });
+      return result;
+    };
     const stateBuilder = new RuntimeStateBuilderService();
     const resolver = new ClosedArgumentResolverService();
     const proposalBuilder = new CapabilityProposalBuilderService({
@@ -206,12 +294,14 @@ export class ClosedConversationSessionService {
         timeoutMs: loop.timeoutMs,
       },
       buildStep: async (observations) => {
+        invocations = [];
         latestObservations = observations;
         await refresh();
         lastState = snapshot(observations);
         return proposalBuilder.build(lastState);
       },
       decide: async ({ proposals, observations, signal }) => {
+        invocations = [];
         // A validated input resumes the exact pending proposal; it cannot select a different effect.
         if (pendingProposalId) {
           const id = pendingProposalId;
@@ -236,7 +326,7 @@ export class ClosedConversationSessionService {
             ],
             capabilities,
           );
-          const completionResult = await engine.adapter.decide({
+          const completionResult = await invoke({
             domain: 'tool_routing',
             state: lastState,
             space: {
@@ -257,6 +347,7 @@ export class ClosedConversationSessionService {
           if (completion.kind === 'noul' && completion.disposition === 'qualified' && completion.probabilityTrue >= 0.5)
             return {
               action: 'done',
+              invocations,
               decision: completion,
               trace: {
                 questionKind: 'noul',
@@ -301,7 +392,7 @@ export class ClosedConversationSessionService {
           ],
           capabilities,
         );
-        const result = await engine.adapter.decide({
+        const result = await invoke({
           domain: 'tool_routing',
           state: lastState,
           space: {
@@ -322,6 +413,7 @@ export class ClosedConversationSessionService {
         if (answer.kind !== 'choice' || answer.disposition !== 'qualified')
           return {
             action: 'abstain',
+            invocations,
             trace: { questionKind: answer.kind, confidence: answer.confidence },
           };
         const selected = proposals.find((proposal) => answer.kind === 'choice' && proposal.id === answer.selectedId);
@@ -376,7 +468,7 @@ export class ClosedConversationSessionService {
               ],
               capabilities,
             );
-            const helperResult = await engine.adapter.decide({
+            const helperResult = await invoke({
               domain: 'tool_routing',
               state: lastState,
               space: {
@@ -402,6 +494,7 @@ export class ClosedConversationSessionService {
         }
         if (answer.kind !== 'choice') return { action: 'abstain' };
         return {
+          invocations,
           action: answer.selectedId === 'DONE' ? 'done' : answer.selectedId === 'ABSTAIN' ? 'abstain' : 'execute',
           proposalId: answer.selectedId,
           decision: answer,
@@ -412,6 +505,7 @@ export class ClosedConversationSessionService {
           },
         };
       },
+      failedInvocationTrace: () => invocations,
       resolveArguments: async (proposal, observations) => {
         const schema = catalog.find((item) => item.key === proposal.capability.id)?.parametersSchema;
         if (!schema) throw new Error('capability_schema_missing');
@@ -466,6 +560,7 @@ export class ClosedConversationSessionService {
         const missing = resolved.inputRequests;
         return {
           arguments: resolved.resolvedArguments,
+          requiredFields: (schema.required ?? []) as string[],
           ...(missing.length
             ? {
                 missingInput: {
@@ -537,7 +632,7 @@ export class ClosedConversationSessionService {
           configuredEngineId: engine.ref.id,
         }),
     };
-    if (!checkpoint)
+    if (!checkpoint && !inspectRequest)
       await this.messages.createUserConversationMessage(conversation.id as UUID, [{ type: 'text', text: input.userPrompt }], input.accountUserId);
     return session;
   }
@@ -560,12 +655,44 @@ export class ClosedConversationSessionService {
       effectivePolicyHash: result.effectivePolicyHash,
       capabilitySetHash: result.capabilitySetHash,
       outcomes: [
+        ...result.trace
+          .filter((entry) => entry.kind === 'decision' && entry.normalized)
+          .map((entry) => ({
+            kind: 'decision',
+            id: `decision:${entry.sequence}`,
+            questionId: entry.questionId,
+            questionKind: entry.questionKind,
+            answer: entry.normalized,
+            disposition: (entry.normalized as { disposition: string }).disposition,
+            threshold: entry.threshold ?? 0,
+            evidence: [],
+          })),
+        ...result.trace
+          .filter((entry) => entry.kind === 'effect' && entry.effectIdentity)
+          .map((entry) => ({
+            kind: 'tool_call',
+            id: `effect:${entry.sequence}`,
+            proposalId: entry.effectIdentity!.proposalId,
+            capabilityId: entry.effectIdentity!.capabilityId,
+            effectFingerprint: entry.effectIdentity!.fingerprint,
+            arguments: result.observations.find((observation) => observation.proposalId === entry.effectIdentity!.proposalId)?.arguments ?? {},
+          })),
         ...result.observations.map((observation) => ({
           kind: 'observation',
           id: observation.id,
           proposalId: observation.proposalId,
           capability: observation.capability,
-          arguments: {},
+          arguments: Object.fromEntries(
+            Object.entries(observation.resolvedArguments ?? {}).map(([name, argument]) => [
+              name,
+              {
+                value: argument.value,
+                source: argument.source,
+                sourceId: argument.provenance.sourceId,
+                evidence: argument.provenance.evidence,
+              },
+            ]),
+          ),
           result: observation.value,
           evidence: observation.evidence.map((sourceId) => ({ sourceId })),
           ...(!observation.ok
@@ -585,7 +712,7 @@ export class ClosedConversationSessionService {
           stopReason: result.stopReason,
           result: result.observations.filter((observation) => observation.ok).map((observation) => observation.value),
           recoverableAction: {
-            kind: result.status === 'completed' ? 'none' : 'retry',
+            kind: result.status === 'completed' ? 'none' : result.status === 'waiting_input' ? 'resume' : 'retry',
           },
         },
       ],
@@ -600,6 +727,14 @@ export class ClosedConversationSessionService {
       input.accountUserId,
     );
   }
+}
+
+function redactContract<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (key, item) => (/api[-_]?key|authorization|secret|token|password/i.test(key) ? '<redacted>' : item)));
+}
+
+function neutralRequest(request: DecisionRequest) {
+  return { domain: request.domain, state: request.state, space: request.space, externalModelId: request.externalModelId, timeoutMs: request.timeoutMs };
 }
 
 function toolSchema(tool: DomainToolSet[string]): ToolParametersSchema {

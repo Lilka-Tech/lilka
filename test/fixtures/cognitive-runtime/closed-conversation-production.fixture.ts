@@ -24,8 +24,12 @@ export function fixture(
     noTools?: boolean;
     generative?: boolean;
     helper?: boolean;
+    helperViaResolver?: boolean;
     disjoint?: boolean;
     revokeFilter?: boolean;
+    unavailableEngine?: boolean;
+    unsupportedKind?: boolean;
+    invalidSource?: boolean;
     runRepository?: ConversationGenerationRunRepository;
   } = {},
 ) {
@@ -36,6 +40,7 @@ export function fixture(
   });
   let generativeCalls = 0;
   const effects: unknown[] = [];
+  const requests: unknown[] = [];
   const messages: any[] = [];
   const rows = new Map<string, any>();
   const policy = CognitivePolicySchema.parse({
@@ -66,7 +71,7 @@ export function fixture(
   const schema = {
     type: 'object',
     properties: {
-      query: { type: 'string' },
+      query: { type: options.invalidSource ? 'number' : 'string' },
       ...(options.missing ? { folder: { type: 'string', minLength: 1 } } : {}),
       ...(options.helper ? { accountName: { type: 'string' } } : {}),
     },
@@ -108,6 +113,7 @@ export function fixture(
     port: 0,
     fetch: async (request) => {
       const wire = (await request.json()) as any;
+      requests.push(wire);
       if (options.revoke) authorized = false;
       if (options.revokeFilter) policy.toolFilter = denyAll();
       const answers = Object.fromEntries(
@@ -125,15 +131,20 @@ export function fixture(
             ];
           }
           const keys = Object.keys(question.criteria);
-          const chosen = options.helper
-            ? effects.length === 0
-              ? 'proposal:registry:read_identity'
-              : effects.length === 1
-                ? 'proposal:registry:read_status'
-                : 'DONE'
-            : effects.length
-              ? 'DONE'
-              : (keys.find((key) => key.startsWith('proposal:')) ?? 'ABSTAIN');
+          const chosen =
+            options.helperViaResolver && effects.length === 0
+              ? id === 'resolve_context'
+                ? 'proposal:registry:read_identity'
+                : 'proposal:registry:read_status'
+              : options.helper
+                ? effects.length === 0
+                  ? 'proposal:registry:read_identity'
+                  : effects.length === 1
+                    ? 'proposal:registry:read_status'
+                    : 'DONE'
+                : effects.length
+                  ? 'DONE'
+                  : (keys.find((key) => key.startsWith('proposal:')) ?? 'ABSTAIN');
           return [
             id,
             {
@@ -149,6 +160,14 @@ export function fixture(
   });
   cleanup.push(() => server.stop(true));
   const adapter = new JevDecisionModelAdapter(logger as any);
+  if (options.unsupportedKind)
+    adapter.capabilities = () => ({
+      protocolVersion: 'score-only',
+      questionKinds: ['score'],
+      maxBatchSize: 1,
+      confidence: { supported: true },
+      speculativeFanOut: false,
+    });
   const agents = { queryAgentById: async () => agent };
   const runs = options.runRepository ?? {
     claimClosedCheckpoint: async (id: string, version: number, checkpoint: Record<string, unknown>) => {
@@ -205,14 +224,17 @@ export function fixture(
             : [],
       } as any,
       {
-        resolveEngine: async () => ({
-          ref: { kind: 'decision', id: engineId },
-          adapter,
-          backendConfig: {
-            backend: 'laya',
-            endpoint: `http://127.0.0.1:${server.port}/v1/systemone`,
-          },
-        }),
+        resolveEngine: async () =>
+          options.unavailableEngine
+            ? null
+            : {
+                ref: { kind: 'decision', id: engineId },
+                adapter,
+                backendConfig: {
+                  backend: 'laya',
+                  endpoint: `http://127.0.0.1:${server.port}/v1/systemone`,
+                },
+              },
       } as any,
       {
         queryById: async () => ({ id: conversationId }),
@@ -251,6 +273,8 @@ export function fixture(
   cleanup.push(() => service.onModuleDestroy());
   const router = new MessageRouter(logger as any, service, {} as any, {} as any, {} as any, {} as any, agents as any, {} as any, {} as any);
   return {
+    sessions: factory(),
+    requests,
     router,
     service,
     rows,

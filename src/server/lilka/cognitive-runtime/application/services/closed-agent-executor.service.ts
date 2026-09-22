@@ -7,6 +7,7 @@ export type ClosedObservation = {
   proposalId: string;
   capability: CapabilityProposal['capability'];
   arguments: Record<string, unknown>;
+  resolvedArguments?: Record<string, ResolvedArgument>;
   ok: boolean;
   value?: unknown;
   error?: string;
@@ -23,7 +24,11 @@ export type ClosedExecutionResult = {
   steps: number;
   effects: number;
   generativeInvocations: number;
-  inputRequest?: { requestId: string; schema: Record<string, unknown>; proposalId?: string };
+  inputRequest?: {
+    requestId: string;
+    schema: Record<string, unknown>;
+    proposalId?: string;
+  };
   trace: ClosedExecutionTraceEntry[];
 };
 
@@ -33,6 +38,22 @@ export type ClosedExecutionTraceEntry = {
   questionKind?: 'choice' | 'score' | 'noul';
   confidence?: number;
   probability?: number;
+  questionId?: string;
+  engine?: {
+    kind: 'decision';
+    configuredEngineId: string;
+    provider: string;
+    model?: string;
+  };
+  effectIdentity?: {
+    proposalId: string;
+    capabilityId: string;
+    fingerprint: string;
+  };
+  threshold?: number;
+  probabilityThreshold?: number;
+  normalized?: unknown;
+  contract?: unknown;
   argumentProvenance?: Record<string, string>;
   fallback?: string;
   durationMs: number;
@@ -45,20 +66,28 @@ type Decision = {
   decision?: unknown;
   generativeInvocations?: number;
   trace?: Pick<ClosedExecutionTraceEntry, 'questionKind' | 'confidence' | 'probability' | 'fallback'>;
+  invocations?: Array<Omit<ClosedExecutionTraceEntry, 'sequence'>>;
 };
 
 export type ClosedExecutionInput = {
   runId: string;
   effectivePolicyHash: string;
   signal: AbortSignal;
-  limits: { maxSteps: number; maxEffects: number; maxNoProgress: number; timeoutMs: number };
+  limits: {
+    maxSteps: number;
+    maxEffects: number;
+    maxNoProgress: number;
+    timeoutMs: number;
+  };
   buildStep(observations: ClosedObservation[]): Promise<{ proposals: CapabilityProposal[]; capabilitySetHash: string }>;
   decide(input: { proposals: CapabilityProposal[]; observations: ClosedObservation[]; signal: AbortSignal }): Promise<Decision>;
+  failedInvocationTrace?(): Array<Omit<ClosedExecutionTraceEntry, 'sequence'>>;
   resolveArguments(
     proposal: CapabilityProposal,
     observations: ClosedObservation[],
   ): Promise<{
     arguments: Record<string, ResolvedArgument>;
+    requiredFields?: string[];
     missingInput?: { requestId: string; schema: Record<string, unknown> };
   }>;
   guardEffect(input: {
@@ -87,6 +116,7 @@ export class ClosedAgentExecutorService {
     let generativeInvocations = 0;
     let lastFingerprint: string | undefined;
     let repeats = 0;
+    let decisionRecorded = false;
     const finish = (
       status: ClosedExecutionResult['status'],
       stopReason: string,
@@ -105,20 +135,47 @@ export class ClosedAgentExecutorService {
       trace,
     });
 
+    if (
+      !Number.isSafeInteger(input.limits.maxSteps) ||
+      input.limits.maxSteps < 1 ||
+      !Number.isSafeInteger(input.limits.maxEffects) ||
+      input.limits.maxEffects < 0 ||
+      !Number.isSafeInteger(input.limits.maxNoProgress) ||
+      input.limits.maxNoProgress < 0 ||
+      !Number.isFinite(input.limits.timeoutMs) ||
+      input.limits.timeoutMs <= 0
+    )
+      return finish('failed', 'unbounded_loop');
+
     try {
       while (steps < input.limits.maxSteps) {
+        decisionRecorded = false;
         input.signal.throwIfAborted();
         if (Date.now() - started >= input.limits.timeoutMs) return finish('partial', 'timeout');
         const step = await bounded(input.buildStep(observations), input.limits.timeoutMs - (Date.now() - started), input.signal);
         capabilitySetHash ||= step.capabilitySetHash;
         const decisionStarted = Date.now();
         const decision = await bounded(
-          input.decide({ proposals: step.proposals, observations, signal: input.signal }),
+          input.decide({
+            proposals: step.proposals,
+            observations,
+            signal: input.signal,
+          }),
           input.limits.timeoutMs - (Date.now() - started),
           input.signal,
         );
         steps += 1;
-        trace.push({ sequence: trace.length + 1, kind: 'decision', ...decision.trace, durationMs: Date.now() - decisionStarted, outcome: decision.action });
+        if (decision.invocations?.length) {
+          for (const invocation of decision.invocations) trace.push({ ...invocation, sequence: trace.length + 1 });
+        } else
+          trace.push({
+            sequence: trace.length + 1,
+            kind: 'decision',
+            ...decision.trace,
+            durationMs: Date.now() - decisionStarted,
+            outcome: decision.action,
+          });
+        decisionRecorded = true;
         generativeInvocations += decision.generativeInvocations ?? 0;
         if (generativeInvocations > 0) return finish('failed', 'generative_invocation_forbidden');
         if (decision.action === 'done') return finish('completed', 'done');
@@ -127,9 +184,17 @@ export class ClosedAgentExecutorService {
         const proposal = step.proposals.find(({ id }) => id === decision.proposalId);
         if (!proposal) return finish('failed', 'proposal_missing');
         const resolved = await input.resolveArguments(proposal, observations);
-        if (resolved.missingInput) return finish('waiting_input', 'input_required', { ...resolved.missingInput, proposalId: proposal.id });
+        if (resolved.missingInput)
+          return finish('waiting_input', 'input_required', {
+            ...resolved.missingInput,
+            proposalId: proposal.id,
+          });
         if (effects >= input.limits.maxEffects) return finish('partial', 'effect_budget_exceeded');
-        const guard = await input.guardEffect({ proposal, arguments: resolved.arguments, completedEffectFingerprints: completed });
+        const guard = await input.guardEffect({
+          proposal,
+          arguments: resolved.arguments,
+          completedEffectFingerprints: completed,
+        });
         if (!guard.allowed) return finish('partial', guard.code);
         repeats = guard.fingerprint === lastFingerprint ? repeats + 1 : 0;
         lastFingerprint = guard.fingerprint;
@@ -137,7 +202,11 @@ export class ClosedAgentExecutorService {
         const values = Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.value]));
         const effectStarted = Date.now();
         const effect = await bounded(
-          input.executeEffect({ proposal, arguments: values, fingerprint: guard.fingerprint }),
+          input.executeEffect({
+            proposal,
+            arguments: values,
+            fingerprint: guard.fingerprint,
+          }),
           input.limits.timeoutMs - (Date.now() - started),
           input.signal,
         );
@@ -145,6 +214,11 @@ export class ClosedAgentExecutorService {
         trace.push({
           sequence: trace.length + 1,
           kind: 'effect',
+          effectIdentity: {
+            proposalId: proposal.id,
+            capabilityId: proposal.capability.id,
+            fingerprint: guard.fingerprint,
+          },
           argumentProvenance: Object.fromEntries(Object.entries(resolved.arguments).map(([key, value]) => [key, value.source])),
           durationMs: Date.now() - effectStarted,
           outcome: effect.ok ? 'completed' : 'failed',
@@ -154,6 +228,7 @@ export class ClosedAgentExecutorService {
           proposalId: proposal.id,
           capability: proposal.capability,
           arguments: values,
+          resolvedArguments: resolved.arguments,
           ok: effect.ok,
           ...(effect.ok ? { value: effect.value } : { error: effect.error }),
           evidence: effect.evidence ?? [],
@@ -162,9 +237,17 @@ export class ClosedAgentExecutorService {
       }
       return finish('partial', 'step_budget_exceeded');
     } catch (error) {
+      if (!decisionRecorded) for (const invocation of input.failedInvocationTrace?.() ?? []) trace.push({ ...invocation, sequence: trace.length + 1 });
       if (input.signal.aborted) return finish('partial', 'cancelled');
       if (error instanceof ClosedExecutionTimeoutError) return finish('partial', 'timeout');
-      throw error;
+      const reason = error instanceof Error ? error.message : 'closed_execution_failed';
+      trace.push({
+        sequence: trace.length + 1,
+        kind: 'stop',
+        durationMs: Date.now() - started,
+        outcome: reason,
+      });
+      return finish('failed', reason);
     }
   }
 }

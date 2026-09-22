@@ -6,10 +6,67 @@ afterEach(() => {
 });
 
 describe('production closed conversation entry', () => {
+  it('blocks an unavailable executor, unsupported kind and invalid required source before effects', async () => {
+    for (const [options, expected] of [
+      [{ unavailableEngine: true }, 'loop: decision_executor_unavailable'],
+      [{ unsupportedKind: true }, 'loop: decision_question_kind_unsupported:choice'],
+      [{ invalidSource: true }, 'query:schema_validation_failed'],
+    ] as const) {
+      const f = fixture(options);
+      await expect(
+        f.sessions.inspect({
+          agentId,
+          conversationId,
+          userPrompt: 'read status',
+        } as any),
+      ).rejects.toThrow(expected);
+      expect(f.effects).toEqual([]);
+      expect(f.requests).toEqual([]);
+    }
+  });
+  it('inspection shares the live request and codec without running inference or effects (S1OA-19)', async () => {
+    const f = fixture({ missing: true });
+    const preview = await f.sessions.inspect({
+      agentId,
+      conversationId,
+      userPrompt: 'read status',
+    } as any);
+    expect(f.requests).toEqual([]);
+    expect(f.messages).toEqual([]);
+    expect(f.effects).toEqual([]);
+    expect(preview?.materialization[0]?.requiredInput).toEqual(['folder']);
+    expect(preview?.materialization[0]?.arguments.query?.source).toBe('message_slot');
+    expect(preview?.limits).toEqual({
+      maxSteps: 16,
+      maxEffects: 8,
+      maxNoProgress: 0,
+      timeoutMs: 30000,
+    });
+    const started = await f.router.startConversationGeneration({
+      agentId,
+      conversationId,
+      userPrompt: 'read status',
+    } as any);
+    const run = await settle(f.service, started.runId);
+    expect((preview?.contract as any).wire).toEqual(f.requests[0]);
+    expect(run.closedTrace?.[0]?.engine).toEqual({
+      kind: 'decision',
+      configuredEngineId: '33333333-3333-4333-8333-333333333333',
+      provider: 'decision',
+    });
+    expect(run.closedTrace?.[0]?.questionId).toBe('next_action');
+    expect(run.closedTrace?.[0]?.normalized).toMatchObject({
+      kind: 'choice',
+      disposition: 'qualified',
+    });
+  });
   it('disjoint policy restrictions empty the production proposal catalog and block live execution', async () => {
     for (const option of [{ disjoint: true }, { revokeFilter: true }]) {
       const f = fixture(option);
-      const started = await f.router.startConversationGeneration({ agentId, userPrompt: 'read status' } as any);
+      const started = await f.router.startConversationGeneration({
+        agentId,
+        userPrompt: 'read status',
+      } as any);
       await settle(f.service, started.runId);
       expect(f.effects).toEqual([]);
       expect(f.generativeCalls()).toBe(0);
@@ -30,6 +87,53 @@ describe('production closed conversation entry', () => {
       accountName: 'prior_result',
     });
     expect(f.generativeCalls()).toBe(0);
+    expect(run.closedTrace?.filter((entry) => entry.kind === 'decision').map((entry) => entry.questionId)).toEqual([
+      'next_action',
+      'goal_satisfied',
+      'next_action',
+      'goal_satisfied',
+    ]);
+    expect(run.closedTrace?.at(-1)).toMatchObject({
+      questionId: 'goal_satisfied',
+      probabilityThreshold: 0.5,
+      threshold: 0,
+      probability: 1,
+      outcome: 'done',
+    });
+    expect(run.closedTrace?.find((entry) => entry.kind === 'effect')?.effectIdentity).toMatchObject({
+      capabilityId: 'registry:read_identity',
+      proposalId: 'proposal:registry:read_identity',
+    });
+  });
+  it('preserves a separately invoked helper decision and its normalized identity in execution order', async () => {
+    const f = fixture({ helper: true, helperViaResolver: true });
+    const started = await f.router.startConversationGeneration({
+      agentId,
+      conversationId,
+      userPrompt: 'read my project status',
+    } as any);
+    const run = await settle(f.service, started.runId);
+    expect(run.status).toBe('completed');
+    expect(run.closedTrace?.filter((entry) => entry.kind === 'decision').map((entry) => entry.questionId)).toEqual([
+      'next_action',
+      'resolve_context',
+      'next_action',
+      'goal_satisfied',
+    ]);
+    expect(run.closedTrace?.[1]?.normalized).toMatchObject({
+      kind: 'choice',
+      selectedId: 'proposal:registry:read_identity',
+      disposition: 'qualified',
+    });
+    expect(f.effects).toEqual([{}, { query: 'read my project status', accountName: 'caleul' }]);
+    expect(
+      JSON.parse(f.messages.at(-1).text).outcomes.find((outcome: any) => outcome.kind === 'observation' && outcome.capability.id === 'registry:read_status')
+        .arguments.accountName,
+    ).toMatchObject({
+      value: 'caleul',
+      source: 'prior_result',
+      sourceId: 'observation:1',
+    });
   });
   it('public router constructs a real typed session, executes permitted tool and persists native output', async () => {
     const f = fixture();

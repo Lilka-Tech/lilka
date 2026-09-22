@@ -85,7 +85,9 @@ export const ConversationStreamInputSchema = z
   });
 
 export const ConversationGenerationStatusSchema = z.enum(['pending', 'running', 'waiting_input', 'completed', 'error', 'cancelled']);
-export const ConversationGenerationRunIdSchema = z.object({ runId: UuidSchema });
+export const ConversationGenerationRunIdSchema = z.object({
+  runId: UuidSchema,
+});
 export const ResumeClosedExecutionInputSchema = ConversationGenerationRunIdSchema.extend({
   expectedVersion: z.number().int().nonnegative(),
   values: z.record(z.string(), z.unknown()),
@@ -101,13 +103,19 @@ export const QueryConversationGenerationRunsByAgentInputSchema = z.object({
 export const ConversationGenerationSubscriptionSchema = ConversationGenerationRunIdSchema.extend({
   fromEventIndex: z.number().int().min(0).optional(),
 });
-export const ConversationGenerationConversationIdSchema = z.object({ conversationId: UuidSchema });
+export const ConversationGenerationConversationIdSchema = z.object({
+  conversationId: UuidSchema,
+});
 export const CompactConversationContextInputSchema = z.object({
   conversationId: UuidSchema,
   focusInstruction: z.string().trim().max(500).optional(),
 });
-export const ActiveConversationGenerationsInputSchema = z.object({ conversationIds: z.array(UuidSchema).max(500) });
-export const ActiveConversationGenerationsResponseSchema = z.object({ conversationIds: z.array(UuidSchema) });
+export const ActiveConversationGenerationsInputSchema = z.object({
+  conversationIds: z.array(UuidSchema).max(500),
+});
+export const ActiveConversationGenerationsResponseSchema = z.object({
+  conversationIds: z.array(UuidSchema),
+});
 export const ConversationGenerationRunSchema = z.object({
   runId: UuidSchema,
   conversationId: UuidSchema,
@@ -146,6 +154,26 @@ export const ConversationGenerationRunSchema = z.object({
         questionKind: z.enum(['choice', 'score', 'noul']).optional(),
         confidence: z.number().optional(),
         probability: z.number().optional(),
+        questionId: z.string().optional(),
+        engine: z
+          .object({
+            kind: z.literal('decision'),
+            configuredEngineId: z.string(),
+            provider: z.string(),
+            model: z.string().optional(),
+          })
+          .optional(),
+        effectIdentity: z
+          .object({
+            proposalId: z.string(),
+            capabilityId: z.string(),
+            fingerprint: z.string(),
+          })
+          .optional(),
+        threshold: z.number().optional(),
+        probabilityThreshold: z.number().optional(),
+        normalized: z.unknown().optional(),
+        contract: z.unknown().optional(),
         argumentProvenance: z.record(z.string(), z.string()).optional(),
         fallback: z.string().optional(),
         durationMs: z.number().nonnegative(),
@@ -175,8 +203,12 @@ export const SubscriptionTaskMessageStreamInput = z.object({
   executionId: UuidSchema.nullish(),
   fromSequence: z.number().int().nonnegative().optional(),
 });
-export const QueryHasGithubPrCapabilityInputSchema = z.object({ agentId: UuidSchema });
-export const QueryHasGithubPrCapabilityOutputSchema = z.object({ hasGithubMcp: z.boolean() });
+export const QueryHasGithubPrCapabilityInputSchema = z.object({
+  agentId: UuidSchema,
+});
+export const QueryHasGithubPrCapabilityOutputSchema = z.object({
+  hasGithubMcp: z.boolean(),
+});
 
 export const RespondAcpUserPromptInputSchema = z.object({
   runId: UuidSchema,

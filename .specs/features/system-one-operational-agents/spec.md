@@ -175,13 +175,13 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-16 | P1: composition and inspection | Execute | Implemented (T4, T27 explicit deny-all); independent re-verification pending |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-18 | P1: composition and inspection | Execute | Complete (T5/T16 contract, T17 matrix and T18 operation preview) |
-| S1OA-19 | P1: composition and inspection | Execute | Complete (T18 redacted typed contract preview) |
+| S1OA-19 | P1: composition and inspection | Execute | Implemented (T31 exact production-planner/codec preview parity); independent re-verification pending |
 | S1OA-20 | P1: composition and inspection | Execute | Complete (T5/T8/T16 diagnostics rendered by T17/T18) |
 | S1OA-21 | P1: composition and inspection | Execute | Complete (T6/T16 dynamic catalog surfaced by T17/T18) |
 | S1OA-22 | P1: native chat outcomes | Execute | Complete (T10 schema and T19 native renderer) |
 | S1OA-23 | P1: native chat outcomes | Execute | Complete (T10 bounded collections and T19 declared-field/raw renderers) |
-| S1OA-24 | P1: native chat outcomes | Execute | Complete (T10/T13/T19 structured recovery and T20 resumable run UI) |
-| S1OA-25 | P1: native chat outcomes | Execute | Complete (T10/T11 persisted trace contract and T20 ordered semantic inspection) |
+| S1OA-24 | P1: native chat outcomes | Execute | Implemented (T31 native chat suspend/resume/result and provider failures, Firefox wide/narrow); independent re-verification pending |
+| S1OA-25 | P1: native chat outcomes | Execute | Implemented (T31 engine/effect identity, separate helper/completion invocations and thresholds); independent re-verification pending |
 | S1OA-26 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24) |
 | S1OA-27 | P1: transport-neutral real gate | Execute | Complete (T23/T24 authorized Jira MCP) |
 | S1OA-28 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |

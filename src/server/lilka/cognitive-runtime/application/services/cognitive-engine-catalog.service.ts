@@ -8,6 +8,7 @@ import { COGNITIVE_OPERATIONS, type CognitivePolicy } from '@/server/lilka/cogni
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
+import { decisionProviderCapabilities } from '../../domain/contracts/decision-model.contract';
 import {
   acpCognitiveCapabilities,
   type CognitiveEngineDescriptor,
@@ -75,6 +76,7 @@ export class CognitiveEngineCatalogService {
       for (const engine of route.engines) {
         const key = `${engine.kind}:${engine.id}`;
         const descriptor = descriptors.get(key);
+        const requiredKind = 'choice';
         if (denied.has(key)) {
           diagnostics.push({ operation, engine, code: 'COGNITIVE_ENGINE_DENIED', message: `Engine ${key} is denied for operation ${operation}` });
         } else if (!descriptor) {
@@ -85,6 +87,13 @@ export class CognitiveEngineCatalogService {
             engine,
             code: 'COGNITIVE_ENGINE_UNAVAILABLE',
             message: `Engine ${key} configured for ${operation} is unavailable: ${descriptor.unavailableReason}`,
+          });
+        } else if (engine.kind === 'decision' && descriptor.questionKinds && !descriptor.questionKinds.includes(requiredKind)) {
+          diagnostics.push({
+            operation,
+            engine,
+            code: 'COGNITIVE_CAPABILITY_UNSUPPORTED',
+            message: `${operation}: decision_question_kind_unsupported:${requiredKind}`,
           });
         } else if (!supportsCognitiveOperation(descriptor, operation, policy.controller)) {
           diagnostics.push({
@@ -112,6 +121,7 @@ export class CognitiveEngineCatalogService {
       const resolved = await this.decisionRegistry.resolve(model.id);
       if (!resolved) return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };
       const adapter = resolved.adapter;
+      descriptor.questionKinds = decisionProviderCapabilities(adapter).questionKinds;
       descriptor.capabilities = decisionCognitiveCapabilities({
         confidence: adapter.capabilities?.().confidence.supported === true,
         speculativeFanOut: model.supportsSpeculativeFanOut !== false && adapter.supportsSpeculativeFanOut(),

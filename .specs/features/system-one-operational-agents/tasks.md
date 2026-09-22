@@ -779,10 +779,11 @@ T29 → T30 → T31 → T32
 **Depends on**: T30
 **Requirement**: S1OA-18–S1OA-25
 **Done when**:
-- [ ] Inspection returns live required-field resolution, deny-all state and exact redacted neutral/wire request, normalization and materialization mapping.
-- [ ] Unsupported source/kind, empty route, unbounded loop and unavailable executor are blocked with exact diagnostics.
-- [ ] Persisted trace carries engine and effect identity; native UI covers every outcome including score and noul.
-- [ ] Browser operational chat suspend/resume/result is exercised at wide and narrow viewports.
+- [x] Inspection returns live required-field resolution, deny-all state and exact redacted neutral/wire request, normalization and materialization mapping.
+- [x] Unsupported source/kind, empty route, unbounded loop and unavailable executor are blocked with exact diagnostics.
+- [x] Persisted trace carries engine and effect identity; native UI covers every outcome including score and noul.
+- [x] Browser operational chat suspend/resume/result is exercised at wide and narrow viewports.
+**T31 evidence**: `inspection-repair-evidence.md` records request parity through the public API, live missing-field/source/deny-all inspection, configured engine and effect identity, helper/noul calls, native outcomes and actual Firefox chat suspend/resume/reload at 1360/390px. Focused 67 pass/257 assertions; public production + SQLite restart 2 pass/54 assertions; Firefox 6 pass; tsc passes. Aggregate remains FAIL with 1096 pass, 18 skip and the same 45 shared-process failures as T29/T30. Global gate closure remains T32; independent validation.md remains FAIL.
 **Tests**: unit + DOM + integration + browser
 **Gate**: full
 **Commit**: `fix(cognitive-runtime): expose exact operational contracts`

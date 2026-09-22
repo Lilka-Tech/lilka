@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: '../../../test/e2e/lilka/chat',
-  testMatch: ['execution-strategies.e2e.test.ts', 'harness-layout.e2e.test.ts'],
+  testMatch: ['execution-strategies.e2e.test.ts', 'harness-layout.e2e.test.ts', 'closed-operational.e2e.test.ts'],
   timeout: 45_000,
   retries: 0,
   workers: 1,

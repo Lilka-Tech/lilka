@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
@@ -9,6 +10,17 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
   const h = await createProductionOperationalHarness();
   try {
     const before = await h.db.getRepository(AgentEntity).findOneByOrFail({ id: h.agent.id });
+    const preview = await h.app.get(AgentRouter).queryAgentEffectiveRuntime({
+      agentId: h.agent.id,
+      projectId: h.projectId,
+      userPrompt: operationalPrompts[0],
+    });
+    const loopPreview = preview.operations.find((operation) => operation.operation === 'loop')!;
+    expect(preview.capabilitySetHashStatus).toBe('available');
+    expect(loopPreview.argumentCoverage.capabilities?.length).toBeGreaterThan(0);
+    expect(JSON.stringify(loopPreview.argumentCoverage)).toContain('input_required');
+    expect(loopPreview.completionProbabilityThreshold).toBe(0.5);
+    expect(h.stub.requests).toEqual([]);
     const results = [];
     for (const prompt of operationalPrompts) results.push(await h.run(prompt));
     expect(
@@ -26,6 +38,10 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
     expect(new Set(results.map(({ persisted }) => persisted.capabilitySetHash)).size).toBe(1);
     expect(results.every(({ persisted }) => Boolean(persisted.effectivePolicyHash && persisted.capabilitySetHash))).toBe(true);
     expect(results.map(({ persisted }) => persisted.closedTrace.at(-1)?.outcome)).toEqual(['done', 'done', 'done', 'done']);
+    expect((loopPreview.contract as any).wire).toEqual((results[0]!.persisted.closedTrace[0]!.contract as any).wire);
+    expect(results[0]!.persisted.closedTrace.every((entry) => entry.kind !== 'decision' || Boolean(entry.engine?.configuredEngineId && entry.questionId))).toBe(
+      true,
+    );
     expect(h.mcpCalls).toEqual([
       { tool: 'read_identity', args: {} },
       { tool: 'read_tickets', args: { accountName: 'current-user' } },
@@ -59,6 +75,11 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
     await expect(withoutSystem2(() => h.app.get(BashAdapter).runBashWithArgs('node', ['-e', 'process.exit(0)']))).rejects.toThrow('opaque_process_execution');
     await connection.disconnect(h.mcp.id);
     expect(connection.canExecuteWithoutGeneration?.(h.mcp.id, 'read_tickets')).toBe(false);
+    await h.db.getRepository(AgentEntity).update(h.agent.id, { cognitivePolicy: { ...h.policy, toolFilter: { ...h.policy.toolFilter, denyAll: true } } });
+    const denied = await h.app.get(AgentRouter).queryAgentEffectiveRuntime({ agentId: h.agent.id, projectId: h.projectId, userPrompt: operationalPrompts[0] });
+    expect(denied.toolFilter?.denyAll).toBe(true);
+    expect(denied.operations.find((operation) => operation.operation === 'loop')?.capabilityScope.denyAll).toBe(true);
+    expect(denied.operations.find((operation) => operation.operation === 'loop')?.argumentCoverage.capabilities).toEqual([]);
   } finally {
     await h.close();
   }

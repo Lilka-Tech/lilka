@@ -262,7 +262,7 @@ const appRouter = t.router({
       .output(AgentResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryAgentEffectiveRuntime: publicProcedure
-      .input(z.object({ agentId: UuidSchema, projectId: UuidSchema }))
+      .input(z.object({ agentId: UuidSchema, projectId: UuidSchema, userPrompt: z.string().max(20000).optional() }))
       .output(z.object({
   controller: z.enum(['closed', 'generative']),
   effectivePolicyHash: z.string(),
@@ -270,7 +270,7 @@ const appRouter = t.router({
   capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
   memoryRetrieval: z.boolean(),
   knowledgeRetrieval: z.boolean(),
-  toolFilter: z.object({ denied: z.array(z.string()).optional(), allowed: z.array(z.string()).optional() }).nullable(),
+  toolFilter: z.object({ denyAll: z.boolean().optional(), denied: z.array(z.string()).optional(), allowed: z.array(z.string()).optional() }).nullable(),
   hasSubagentRoute: z.boolean(),
   loopEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
   toolRoutingEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
@@ -278,15 +278,17 @@ const appRouter = t.router({
     z.object({
       operation: z.enum(COGNITIVE_OPERATIONS),
       controller: z.enum(['closed', 'generative']),
-      engine: z
-        .object({ kind: z.enum(['model', 'decision', 'acp']), ref: z.string(), name: z.string(), capabilities: z.array(z.string()) })
-        .nullable(),
+      engine: z.object({ kind: z.enum(['model', 'decision', 'acp']), ref: z.string(), name: z.string(), capabilities: z.array(z.string()) }).nullable(),
       questionKind: z.enum(['choice', 'score', 'noul']).nullable(),
       fallbackOn: z.array(z.string()),
       onUnsupported: z.enum(['error', 'skip']).nullable(),
       source: z.enum(['agent', 'project_default', 'project_restriction']).nullable(),
-      capabilityScope: z.object({ allowed: z.array(z.string()), denied: z.array(z.string()), dynamicCatalog: z.literal(true) }),
-      argumentCoverage: z.object({ status: z.enum(['dynamic', 'not_applicable']), sources: z.array(z.string()) }),
+      capabilityScope: z.object({ denyAll: z.boolean().optional(), allowed: z.array(z.string()), denied: z.array(z.string()), dynamicCatalog: z.literal(true) }),
+      argumentCoverage: z.object({ status: z.enum(['dynamic', 'not_applicable']), sources: z.array(z.string()), capabilities: z.array(z.unknown()).optional() }),
+      contract: z.unknown().optional(),
+      materialization: z.array(z.unknown()).optional(),
+      executionLimits: z.unknown().optional(),
+      completionProbabilityThreshold: z.number().optional(),
       limits: z.object({ timeoutMs: z.number().nullable(), maxRetries: z.number().nullable(), minConfidence: z.number().nullable() }),
       status: z.enum(['compatible', 'unavailable', 'incompatible', 'unconfigured']),
       diagnostics: z.array(z.object({ code: z.string(), message: z.string() })),

@@ -14,6 +14,7 @@ export type CognitiveEngineDescriptor = {
   name: string;
   capabilities: CognitiveCapability[];
   unavailableReason?: string;
+  questionKinds?: Array<'choice' | 'score' | 'noul'>;
 };
 
 export type CognitivePolicyDiagnostic = {

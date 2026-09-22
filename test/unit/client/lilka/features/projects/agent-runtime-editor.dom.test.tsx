@@ -8,7 +8,12 @@ const projectId = '50000000-0000-4000-8000-000000000003';
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     agentRouter: {
-      queryDecisionModels: { useQuery: () => ({ data: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Route' }], isLoading: false }) },
+      queryDecisionModels: {
+        useQuery: () => ({
+          data: [{ id: '22222222-2222-4222-8222-222222222222', name: 'Route' }],
+          isLoading: false,
+        }),
+      },
     },
     modelRouter: {
       queryModels: { useQuery: () => ({ data: [], isLoading: false }) },
@@ -34,7 +39,14 @@ async function setup() {
     container.remove();
     browser.happyDOM.abort();
   };
-  return { AgentRuntimeControllerBlock, AgentRuntimeToolsBlock, container, root, close, browser };
+  return {
+    AgentRuntimeControllerBlock,
+    AgentRuntimeToolsBlock,
+    container,
+    root,
+    close,
+    browser,
+  };
 }
 
 it('renders inherit toggles and explicit controller closed fields (ARTB-01)', async () => {
@@ -142,11 +154,39 @@ it('renders the effective runtime as operation rows without hiding long provider
               fallbackOn: ['low_confidence'],
               onUnsupported: 'error',
               source: 'agent',
-              capabilityScope: { allowed: ['jira.search'], denied: [], dynamicCatalog: true },
-              argumentCoverage: { status: 'dynamic', sources: ['authenticated_identity', 'message_slot'] },
+              capabilityScope: {
+                allowed: ['jira.search'],
+                denied: [],
+                dynamicCatalog: true,
+              },
+              argumentCoverage: {
+                status: 'dynamic',
+                sources: ['authenticated_identity', 'message_slot'],
+              },
               limits: { timeoutMs: 5000, maxRetries: 1, minConfidence: 0.7 },
               status: 'incompatible',
-              diagnostics: [{ code: 'unsupported_kind', message: 'score is not supported for tool_selection' }],
+              diagnostics: [
+                {
+                  code: 'unsupported_kind',
+                  message: 'score is not supported for tool_selection',
+                },
+              ],
+              contract: {
+                providerNeutral: {
+                  kind: 'choice',
+                  options: [{ id: 'jira.search' }],
+                },
+                wire: {
+                  questions: {
+                    route: {
+                      type: 'choice',
+                      criteria: { 'jira.search': 'Search tickets' },
+                    },
+                  },
+                },
+                normalization: { selectedId: 'normalized.selectedId' },
+              },
+              materialization: [{ capability: { id: 'jira.search' } }],
             },
           ]}
         />,
@@ -159,7 +199,7 @@ it('renders the effective runtime as operation rows without hiding long provider
     expect(container.textContent).toContain('low_confidence');
     expect(container.textContent).toContain('agent');
     expect(container.textContent).toContain('1 allowed');
-    expect(container.textContent).toContain('2 sources');
+    expect(container.textContent).toContain('authenticated_identity, message_slot');
     expect(container.textContent).toContain('5000 ms');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('tool_selection: score is not supported');
     expect(container.querySelector('[data-status="incompatible"]')).not.toBeNull();
@@ -179,7 +219,13 @@ it('renders the effective runtime as operation rows without hiding long provider
 
 it('previews score and noul as distinct provider contracts (S1OA-19)', async () => {
   const browser = new Window();
-  Object.assign(globalThis, { window: browser, document: browser.document, navigator: browser.navigator, HTMLElement: browser.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    HTMLElement: browser.HTMLElement,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const { AgentRuntimeOperationPreview } = await import('@/client/lilka/features/projects/components/AgentRuntimeOperationPreview');
   const container = document.createElement('div');
   const root = createRoot(container);
@@ -191,13 +237,44 @@ it('previews score and noul as distinct provider contracts (S1OA-19)', async () 
     diagnostics: [],
   };
   try {
-    await act(async () => root.render(<AgentRuntimeOperationPreview operation={{ ...base, questionKind: 'score' }} />));
+    await act(async () =>
+      root.render(
+        <AgentRuntimeOperationPreview
+          operation={{
+            ...base,
+            contract: {
+              providerNeutral: { kind: 'score' },
+              normalization: {
+                expected: 'sum(level.value * probability[index])',
+              },
+            },
+          }}
+        />,
+      ),
+    );
     expect(container.textContent).toContain('"kind": "score"');
-    expect(container.textContent).toContain('"expected": "<number>"');
+    expect(container.textContent).toContain('sum(level.value * probability[index])');
     expect(container.textContent).not.toContain('probabilityTrue');
-    await act(async () => root.render(<AgentRuntimeOperationPreview operation={{ ...base, operation: 'workflow_transition', questionKind: 'noul' }} />));
+    await act(async () =>
+      root.render(
+        <AgentRuntimeOperationPreview
+          operation={{
+            ...base,
+            operation: 'workflow_transition',
+            contract: {
+              providerNeutral: { kind: 'noul' },
+              normalization: {
+                probabilityTrue: 'answers[questionId].noul',
+                minimum: 0,
+                maximum: 1,
+              },
+            },
+          }}
+        />,
+      ),
+    );
     expect(container.textContent).toContain('"kind": "noul"');
-    expect(container.textContent).toContain('"probabilityTrue": "<0..1>"');
+    expect(container.textContent).toContain('"probabilityTrue": "answers[questionId].noul"');
     expect(container.textContent).not.toContain('selectedId');
   } finally {
     await act(async () => root.unmount());

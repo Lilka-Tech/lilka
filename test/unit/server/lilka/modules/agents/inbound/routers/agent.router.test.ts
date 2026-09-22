@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
+import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
+import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -16,6 +18,59 @@ const buildRouter = (overrides: Partial<Record<string, { execute: (...args: any[
   );
 
 describe('AgentRouter', () => {
+  it('rejects incompatible closed runtime saves before modifying the stored agent (S1OA-20)', async () => {
+    for (const [code, message] of [
+      ['operation_disabled', 'loop has no effective engine'],
+      ['COGNITIVE_CAPABILITY_UNSUPPORTED', 'loop: decision_question_kind_unsupported:choice'],
+      ['COGNITIVE_ENGINE_UNAVAILABLE', 'loop: decision_executor_unavailable'],
+    ]) {
+      const stored = {
+        id: agentId,
+        name: 'Unchanged',
+        scopeProjectId: '00000000-0000-4000-8000-000000000403',
+      };
+      const before = structuredClone(stored);
+      const policy = resolveEffectiveCognitivePolicy({
+        agent: CognitivePolicySchema.parse({
+          version: 1,
+          controller: 'closed',
+          routes:
+            code === 'operation_disabled'
+              ? {}
+              : {
+                  loop: {
+                    engines: [
+                      {
+                        kind: 'decision',
+                        id: '00000000-0000-4000-8000-000000000402',
+                      },
+                    ],
+                  },
+                },
+        }),
+      });
+      const router = new AgentRouter(
+        createPinoLoggerMock() as any,
+        {} as any,
+        { execute: async () => stored } as any,
+        {} as any,
+        {} as any,
+        {
+          execute: async (_id: unknown, data: unknown) => Object.assign(stored, data),
+        } as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {
+          inspect: async () => (code === 'operation_disabled' ? [] : [{ code, operation: 'loop', message }]),
+        } as any,
+        undefined,
+        { resolveEffectivePolicy: async () => policy } as any,
+      );
+      await expect(router.updateAgent({ id: agentId, runtimeProfile: 'custom' } as any)).rejects.toThrow(`${code}: ${message}`);
+      expect(stored).toEqual(before);
+    }
+  });
   it('delegates queryAgents to use-case', async () => {
     const agents = [
       {
@@ -28,7 +83,9 @@ describe('AgentRouter', () => {
         mcpUseMode: 'direct',
       },
     ] as any[];
-    const router = buildRouter({ queryAgents: { execute: async () => agents } });
+    const router = buildRouter({
+      queryAgents: { execute: async () => agents },
+    });
 
     const result = await router.queryAgents();
     expect(result).toEqual([
@@ -82,7 +139,12 @@ describe('AgentRouter', () => {
     const router = new AgentRouter(
       createPinoLoggerMock() as any,
       { execute: async () => [] } as any,
-      { execute: async () => ({ id: agentId, scopeProjectId: '00000000-0000-4000-8000-000000000403' }) } as any,
+      {
+        execute: async () => ({
+          id: agentId,
+          scopeProjectId: '00000000-0000-4000-8000-000000000403',
+        }),
+      } as any,
       { execute: async () => [] } as any,
       { execute: async () => ({}) } as any,
       { execute: async () => ({}) } as any,
@@ -92,7 +154,10 @@ describe('AgentRouter', () => {
       {
         list: async () => [
           {
-            ref: { kind: 'decision', id: '00000000-0000-4000-8000-000000000402' },
+            ref: {
+              kind: 'decision',
+              id: '00000000-0000-4000-8000-000000000402',
+            },
             name: 'Laya local',
             capabilities: ['selection', 'confidence'],
           },
@@ -108,13 +173,19 @@ describe('AgentRouter', () => {
           knowledgeRetrieval: true,
           toolFilter: policy.toolFilter,
           hasSubagentRoute: false,
-          loopEngine: { kind: 'decision', ref: '00000000-0000-4000-8000-000000000402' },
+          loopEngine: {
+            kind: 'decision',
+            ref: '00000000-0000-4000-8000-000000000402',
+          },
           toolRoutingEngine: { kind: 'none', ref: null },
         }),
       } as any,
     );
 
-    const result = await router.queryAgentEffectiveRuntime({ agentId, projectId: '00000000-0000-4000-8000-000000000403' });
+    const result = await router.queryAgentEffectiveRuntime({
+      agentId,
+      projectId: '00000000-0000-4000-8000-000000000403',
+    });
     const loop = result.operations.find((entry) => entry.operation === 'loop');
     expect(result.effectivePolicyHash).toBe('policy-hash');
     expect(result.capabilitySetHash).toBeNull();
@@ -127,8 +198,16 @@ describe('AgentRouter', () => {
     });
     expect(loop?.questionKind).toBe('choice');
     expect(loop?.source).toBe('agent');
-    expect(loop?.capabilityScope).toEqual({ allowed: ['jira.search'], denied: ['jira.write'], dynamicCatalog: true });
-    expect(loop?.limits).toEqual({ timeoutMs: 5000, maxRetries: 1, minConfidence: 0.7 });
+    expect(loop?.capabilityScope).toEqual({
+      allowed: ['jira.search'],
+      denied: ['jira.write'],
+      dynamicCatalog: true,
+    });
+    expect(loop?.limits).toEqual({
+      timeoutMs: 5000,
+      maxRetries: 1,
+      minConfidence: 0.7,
+    });
     expect(JSON.stringify(result)).not.toContain('secret');
   });
 
@@ -139,7 +218,13 @@ describe('AgentRouter', () => {
     const policy = {
       controller: 'closed',
       routes: {
-        loop: { engines: [{ kind: 'decision', id: engineId }], fallbackOn: [], onUnsupported: 'error', timeoutMs: 5000, maxRetries: 0 },
+        loop: {
+          engines: [{ kind: 'decision', id: engineId }],
+          fallbackOn: [],
+          onUnsupported: 'error',
+          timeoutMs: 5000,
+          maxRetries: 0,
+        },
         tool_selection: {
           engines: [{ kind: 'decision', id: incompatibleEngineId }],
           fallbackOn: [],
@@ -158,7 +243,9 @@ describe('AgentRouter', () => {
     const router = new AgentRouter(
       createPinoLoggerMock() as any,
       { execute: async () => [] } as any,
-      { execute: async () => ({ id: agentId, scopeProjectId: projectId }) } as any,
+      {
+        execute: async () => ({ id: agentId, scopeProjectId: projectId }),
+      } as any,
       { execute: async () => [] } as any,
       {} as any,
       {} as any,
@@ -167,29 +254,59 @@ describe('AgentRouter', () => {
       {} as any,
       {
         list: async () => [
-          { ref: { kind: 'decision', id: engineId }, name: 'Laya', capabilities: ['selection'], unavailableReason: 'offline' },
-          { ref: { kind: 'decision', id: incompatibleEngineId }, name: 'Limited decision model', capabilities: [] },
+          {
+            ref: { kind: 'decision', id: engineId },
+            name: 'Laya',
+            capabilities: ['selection'],
+            unavailableReason: 'offline',
+          },
+          {
+            ref: { kind: 'decision', id: incompatibleEngineId },
+            name: 'Limited decision model',
+            capabilities: [],
+          },
         ],
         inspect: async () => [
-          { operation: 'loop', code: 'COGNITIVE_ENGINE_UNAVAILABLE', message: 'Laya is offline' },
-          { operation: 'tool_selection', code: 'COGNITIVE_CAPABILITY_UNSUPPORTED', message: 'Laya cannot select tools' },
+          {
+            operation: 'loop',
+            code: 'COGNITIVE_ENGINE_UNAVAILABLE',
+            message: 'Laya is offline',
+          },
+          {
+            operation: 'tool_selection',
+            code: 'COGNITIVE_CAPABILITY_UNSUPPORTED',
+            message: 'Laya cannot select tools',
+          },
         ],
       } as any,
       undefined,
       {
         resolveEffectivePolicy: async () => policy,
         resolveEffectivePolicySummary: async () => ({
-          controller: 'closed', memoryRetrieval: false, knowledgeRetrieval: false, toolFilter: policy.toolFilter, hasSubagentRoute: false,
-          loopEngine: { kind: 'decision', ref: engineId }, toolRoutingEngine: { kind: 'none', ref: null },
+          controller: 'closed',
+          memoryRetrieval: false,
+          knowledgeRetrieval: false,
+          toolFilter: policy.toolFilter,
+          hasSubagentRoute: false,
+          loopEngine: { kind: 'decision', ref: engineId },
+          toolRoutingEngine: { kind: 'none', ref: null },
         }),
       } as any,
     );
-    const result = await router.queryAgentEffectiveRuntime({ agentId, projectId });
+    const result = await router.queryAgentEffectiveRuntime({
+      agentId,
+      projectId,
+    });
     const loop = result.operations.find((entry) => entry.operation === 'loop');
     const toolSelection = result.operations.find((entry) => entry.operation === 'tool_selection');
     expect(loop?.status).toBe('unavailable');
     expect(loop?.diagnostics).toEqual([{ code: 'COGNITIVE_ENGINE_UNAVAILABLE', message: 'Laya is offline' }]);
     expect(toolSelection?.status).toBe('incompatible');
-    expect(toolSelection?.diagnostics).toEqual([{ code: 'COGNITIVE_CAPABILITY_UNSUPPORTED', message: 'Laya cannot select tools' }]);
+    expect(toolSelection?.diagnostics).toEqual([
+      {
+        code: 'COGNITIVE_CAPABILITY_UNSUPPORTED',
+        message: 'Laya cannot select tools',
+      },
+    ]);
   });
 });

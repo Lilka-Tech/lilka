@@ -31,6 +31,12 @@ export function assertDecisionRequestSupported(adapter: DecisionModelContract, r
 export abstract class DecisionModelContract {
   abstract decide(request: DecisionRequest): Promise<DecisionResult>;
 
+  /** Pure codec inspection. Must be the same mapper used by decide(), without network access. */
+  inspectRequest?(request: DecisionRequest): {
+    wire: unknown;
+    normalization: unknown;
+  };
+
   /** Optional for legacy adapters; omission conservatively means one choice without confidence. */
   capabilities?(): DecisionProviderCapabilities;
 

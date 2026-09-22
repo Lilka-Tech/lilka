@@ -19,13 +19,26 @@ const result: OperationalResult = {
       ],
       criteria: 'No durable information in this greeting.',
       measures: {
-        probability: { value: 0.8, meaning: 'exclusive_candidate_probability', alternatives: { none: 0.8, write: 0.2 } },
+        probability: {
+          value: 0.8,
+          meaning: 'exclusive_candidate_probability',
+          alternatives: { none: 0.8, write: 0.2 },
+        },
         confidence: { value: 0.6, meaning: 'engine_reported_confidence' },
-        score: { value: 7, meaning: 'retrieval relevance', scale: { minimum: 0, maximum: 10 } },
+        score: {
+          value: 7,
+          meaning: 'retrieval relevance',
+          scale: { minimum: 0, maximum: 10 },
+        },
       },
       evidence: [{ sourceId: 'conversation', messageId: 'message-1', excerpt: 'Hello' }],
     },
-    { kind: 'conclusion', id: 'done', status: 'completed', result: { action: 'none' } },
+    {
+      kind: 'conclusion',
+      id: 'done',
+      status: 'completed',
+      result: { action: 'none' },
+    },
   ],
 };
 
@@ -47,27 +60,135 @@ it('renders a purely decisive conclusion with distinct probability, confidence, 
 it('does not interpret arbitrary or malformed model JSON as an operational result (ACP-03/10)', () => {
   expect(parseOperationalResult('{"version":1,"engine":{"kind":"decision"},"outcomes":[{"kind":"decision"}]}')).toBeNull();
   expect(parseOperationalResult('Normal answer.')).toBeNull();
-  expect(parseOperationalResult(JSON.stringify({ ...result, outcomes: [{ kind: 'execute', command: 'invented' }] }))).toBeNull();
+  expect(
+    parseOperationalResult(
+      JSON.stringify({
+        ...result,
+        outcomes: [{ kind: 'execute', command: 'invented' }],
+      }),
+    ),
+  ).toBeNull();
 });
 
 it('renders every operational result v2 outcome as native accessible content (S1OA-22/24)', () => {
   const v2: OperationalResult = {
     version: 2,
     engine: { kind: 'decision', provider: 'custom', model: 'Laya local' },
-    effectivePolicyHash: 'policy-hash', capabilitySetHash: 'capability-hash', traceRefs: ['trace-1'], durationMs: 31,
+    effectivePolicyHash: 'policy-hash',
+    capabilitySetHash: 'capability-hash',
+    traceRefs: ['trace-1'],
+    durationMs: 31,
     outcomes: [
-      { kind: 'decision', id: 'd1', questionId: 'q1', questionKind: 'choice', answer: { kind: 'choice', selectedId: 'jira', probabilities: { jira: 0.9 }, confidence: 0.8 }, disposition: 'qualified', threshold: 0.7, evidence: [] },
-      { kind: 'action_proposal', id: 'p1', decisionIds: ['d1'], capability: { kind: 'mcp', id: 'jira.search' }, operation: 'tool_selection', arguments: { owner: { value: 'me', source: 'authenticated_identity', sourceId: 'connector' } }, effect: 'read', requiresConfirmation: false },
-      { kind: 'tool_call', id: 't1', proposalId: 'p1', capabilityId: 'jira.search', arguments: { owner: 'me' }, effectFingerprint: 'effect-1' },
-      { kind: 'observation', id: 'o1', proposalId: 'p1', capability: { kind: 'mcp', id: 'jira.search' }, arguments: { owner: { value: 'me', source: 'authenticated_identity', sourceId: 'connector' } }, result: { count: 1 }, evidence: [] },
-      { kind: 'input_request', id: 'i1', requestId: 'request-1', checkpointVersion: 2, schema: { type: 'object' }, fields: ['folder'] },
-      { kind: 'conclusion', id: 'c1', status: 'partial', stopReason: 'mcp_timeout', partialResult: { tickets: 1 }, recoverableAction: { kind: 'retry', detail: 'Retry Jira' } },
+      {
+        kind: 'decision',
+        id: 'd1',
+        questionId: 'q1',
+        questionKind: 'choice',
+        answer: {
+          kind: 'choice',
+          selectedId: 'jira',
+          probabilities: { jira: 0.9 },
+          confidence: 0.8,
+        },
+        disposition: 'qualified',
+        threshold: 0.7,
+        evidence: [],
+      },
+      {
+        kind: 'action_proposal',
+        id: 'p1',
+        decisionIds: ['d1'],
+        capability: { kind: 'mcp', id: 'jira.search' },
+        operation: 'tool_selection',
+        arguments: {
+          owner: {
+            value: 'me',
+            source: 'authenticated_identity',
+            sourceId: 'connector',
+          },
+        },
+        effect: 'read',
+        requiresConfirmation: false,
+      },
+      {
+        kind: 'decision',
+        id: 'score',
+        questionId: 'rank',
+        questionKind: 'score',
+        answer: {
+          kind: 'score',
+          expected: 71,
+          legend: [
+            { id: 'low', label: 'Low', value: 0 },
+            { id: 'high', label: 'High', value: 100 },
+          ],
+          probabilities: { low: 0.29, high: 0.71 },
+          confidence: 0.9,
+        },
+        disposition: 'qualified',
+        threshold: 0.7,
+        evidence: [],
+      },
+      {
+        kind: 'decision',
+        id: 'noul',
+        questionId: 'done',
+        questionKind: 'noul',
+        answer: { kind: 'noul', probabilityTrue: 0.83, confidence: 0.8 },
+        disposition: 'qualified',
+        threshold: 0.7,
+        evidence: [],
+      },
+      {
+        kind: 'tool_call',
+        id: 't1',
+        proposalId: 'p1',
+        capabilityId: 'jira.search',
+        arguments: { owner: 'me' },
+        effectFingerprint: 'effect-1',
+      },
+      {
+        kind: 'observation',
+        id: 'o1',
+        proposalId: 'p1',
+        capability: { kind: 'mcp', id: 'jira.search' },
+        arguments: {
+          owner: {
+            value: 'me',
+            source: 'authenticated_identity',
+            sourceId: 'connector',
+          },
+        },
+        result: { count: 1 },
+        evidence: [],
+      },
+      {
+        kind: 'input_request',
+        id: 'i1',
+        requestId: 'request-1',
+        checkpointVersion: 2,
+        schema: { type: 'object' },
+        fields: ['folder'],
+      },
+      {
+        kind: 'conclusion',
+        id: 'c1',
+        status: 'partial',
+        stopReason: 'mcp_timeout',
+        partialResult: { tickets: 1 },
+        recoverableAction: { kind: 'retry', detail: 'Retry Jira' },
+      },
     ],
   };
   const parsed = parseOperationalResult(JSON.stringify(v2));
   expect(parsed).toEqual(v2);
   const html = renderToStaticMarkup(<OperationalResultView result={parsed!} />);
   expect(html).toContain('choice: jira');
+  expect(html).toContain('score: 71');
+  expect(html).toContain('High: 100');
+  expect(html).toContain('high: 0.71');
+  expect(html).toContain('noul: 0.83');
+  expect(html).toContain('Probability true');
   expect(html).toContain('tool_selection');
   expect(html).toContain('authenticated_identity');
   expect(html).toContain('jira.search');
@@ -79,13 +200,49 @@ it('renders every operational result v2 outcome as native accessible content (S1
 });
 
 it('renders only declared collection fields and preserves a safe raw fallback (S1OA-23)', () => {
-  const base = { version: 2 as const, engine: { kind: 'decision' as const, provider: 'custom' }, effectivePolicyHash: 'p', capabilitySetHash: 'c', traceRefs: [], durationMs: 1 };
-  const table = parseOperationalResult(JSON.stringify({ ...base, outcomes: [{ kind: 'collection', id: 'tickets', sourceObservationId: 'o1', presentation: { kind: 'table', columns: [{ key: 'key', label: 'Ticket' }] }, rows: [{ key: 'ABC-1', secret: 'must-not-render-in-table' }] }] }));
+  const base = {
+    version: 2 as const,
+    engine: { kind: 'decision' as const, provider: 'custom' },
+    effectivePolicyHash: 'p',
+    capabilitySetHash: 'c',
+    traceRefs: [],
+    durationMs: 1,
+  };
+  const table = parseOperationalResult(
+    JSON.stringify({
+      ...base,
+      outcomes: [
+        {
+          kind: 'collection',
+          id: 'tickets',
+          sourceObservationId: 'o1',
+          presentation: {
+            kind: 'table',
+            columns: [{ key: 'key', label: 'Ticket' }],
+          },
+          rows: [{ key: 'ABC-1', secret: 'must-not-render-in-table' }],
+        },
+      ],
+    }),
+  );
   const tableHtml = renderToStaticMarkup(<OperationalResultView result={table!} />);
   expect(tableHtml).toContain('Ticket');
   expect(tableHtml).toContain('ABC-1');
   expect(tableHtml).not.toContain('must-not-render-in-table');
-  const raw = parseOperationalResult(JSON.stringify({ ...base, outcomes: [{ kind: 'collection', id: 'raw', sourceObservationId: 'o1', presentation: { kind: 'raw' }, raw: { unknown: 'kept' } }] }));
+  const raw = parseOperationalResult(
+    JSON.stringify({
+      ...base,
+      outcomes: [
+        {
+          kind: 'collection',
+          id: 'raw',
+          sourceObservationId: 'o1',
+          presentation: { kind: 'raw' },
+          raw: { unknown: 'kept' },
+        },
+      ],
+    }),
+  );
   const rawHtml = renderToStaticMarkup(<OperationalResultView result={raw!} />);
   expect(rawHtml).toContain('Raw collection');
   expect(rawHtml).toContain('kept');

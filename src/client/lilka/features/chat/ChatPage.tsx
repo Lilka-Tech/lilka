@@ -43,6 +43,7 @@ import type { ChatAction } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from './components/ChatComposer';
 import { type ChatCategory, ChatContextNav } from './components/ChatContextNav/ChatContextNav';
 import { type ActiveConversationMenuOptions, ChatSidebar } from './components/ChatSidebar';
+import { ClosedRunInput } from './components/ClosedRunInput';
 import { ConversationWorkspacePicker } from './components/ConversationWorkspacePicker/ConversationWorkspacePicker';
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
@@ -121,7 +122,11 @@ function toSubagentStateMap(subagents: import('@/client/lilka/utils/stream-event
       role: subagent.role,
       text: subagent.text,
       status: subagent.status,
-      toolCalls: subagent.toolCalls.map((toolCall) => ({ toolName: toolCall.name, args: toolCall.input, status: 'done' as const })),
+      toolCalls: subagent.toolCalls.map((toolCall) => ({
+        toolName: toolCall.name,
+        args: toolCall.input,
+        status: 'done' as const,
+      })),
       dialogue: subagent.dialogue.map((entry) => ({
         questionId: entry.questionId,
         question: entry.question,
@@ -167,8 +172,17 @@ function exportConversationAsMarkdown(conversation: ConversationResponse) {
   lines.push(`# ${redactPresentationText(conversation.title, secrets)}`);
   lines.push('');
   lines.push(uiText('chat.type.a94ec2', { value0: conversation.kind }));
-  if (conversation.targetName) lines.push(uiText('chat.agent.agency.8c429b', { value0: redactPresentationText(conversation.targetName, secrets) }));
-  lines.push(uiText('chat.created.at.4a9b62', { value0: new Date(conversation.createdAt).toISOString() }));
+  if (conversation.targetName)
+    lines.push(
+      uiText('chat.agent.agency.8c429b', {
+        value0: redactPresentationText(conversation.targetName, secrets),
+      }),
+    );
+  lines.push(
+    uiText('chat.created.at.4a9b62', {
+      value0: new Date(conversation.createdAt).toISOString(),
+    }),
+  );
   lines.push('');
   for (const msg of conversation.messages) {
     const label = msg.role === 'user' ? uiText('chat.user.f32c13') : msg.role === 'assistant' ? uiText('components.assistant.4bd9b3') : msg.role;
@@ -653,7 +667,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
       const uploaded = await uploadAttachments(attachments, showError);
       if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) return;
       if (uploaded.length < attachments.length) {
-        showInfo(uiText('chat.attachment.s.failed.to.upload.a10a5e', { value0: attachments.length - uploaded.length }));
+        showInfo(
+          uiText('chat.attachment.s.failed.to.upload.a10a5e', {
+            value0: attachments.length - uploaded.length,
+          }),
+        );
       }
 
       const baseBranches = buildNewWorktreeBaseBranches(chatUseWorkspace, chatWorktrees.data?.repositories ?? [], chatWorkspacePaths);
@@ -833,7 +851,9 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     const invalidBranchRepos = invalidWorktreeBranchRepos(worktreeRepositories, chatWorktreeBranchNames);
     const worktreeDisabledReason =
       invalidBranchRepos.length > 0
-        ? uiText('chat.invalid.branch.name.in.429ed0', { value0: invalidBranchRepos.map((repository) => repository.repositoryRelativePath).join(', ') })
+        ? uiText('chat.invalid.branch.name.in.429ed0', {
+            value0: invalidBranchRepos.map((repository) => repository.repositoryRelativePath).join(', '),
+          })
         : undefined;
     return (
       <ChatSidebar
@@ -935,7 +955,13 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           {!projectScope && <GlobalWorkspaceNotice surface="chat" />}
           <main
             className={`${mainClassName} flex-1 min-h-0`}
-            aria-label={projectScope ? uiText('chat.project.chat.8d9d87', { value0: projectScope.project.name }) : uiText('chat.conversation.b70a33')}
+            aria-label={
+              projectScope
+                ? uiText('chat.project.chat.8d9d87', {
+                    value0: projectScope.project.name,
+                  })
+                : uiText('chat.conversation.b70a33')
+            }
           >
             <h1 className="lk-sr-only">{projectScope ? `Chat · ${projectScope.project.name}` : 'Chat'}</h1>
             {renderMainPane()}
@@ -1026,7 +1052,9 @@ export function NewChatWorktreeBasePicker({
             {repositories.map((repository) => (
               <option key={repository.repositoryPath} value={repository.repositoryPath}>
                 {isRepositoryNameInvalid(repository)
-                  ? uiText('chat..a6256e', { value0: repository.repositoryRelativePath })
+                  ? uiText('chat..a6256e', {
+                      value0: repository.repositoryRelativePath,
+                    })
                   : repository.repositoryRelativePath}
               </option>
             ))}
@@ -1046,7 +1074,9 @@ export function NewChatWorktreeBasePicker({
         {repositories.length === 1 ? ` · ${selectedRepository.repositoryRelativePath}` : ''}
         <select
           className="lk-select lk-control-compact"
-          aria-label={uiText('chat.base.branch.for.9d246a', { value0: selectedRepository.repositoryRelativePath })}
+          aria-label={uiText('chat.base.branch.for.9d246a', {
+            value0: selectedRepository.repositoryRelativePath,
+          })}
           value={selectedBranch}
           onChange={(event) =>
             onValuesChange({
@@ -1075,7 +1105,9 @@ export function NewChatWorktreeBasePicker({
         {uiText('chat.branch.name.5528c2')}
         <input
           className="lk-input"
-          aria-label={uiText('chat.branch.name.for.163c65', { value0: selectedRepository.repositoryRelativePath })}
+          aria-label={uiText('chat.branch.name.for.163c65', {
+            value0: selectedRepository.repositoryRelativePath,
+          })}
           aria-invalid={branchNameInvalid}
           aria-describedby="lk-worktree-branch-hint"
           value={rawBranchName}
@@ -1708,8 +1740,13 @@ function ActiveChatPaneWithChanges({
           }
           streaming={streaming}
           onRespondToAcpUserPrompt={respondToAcpUserPrompt}
-          onEditUserMessage={(messageId, nextText) => void send(nextText, undefined, undefined, { editFromMessageId: messageId })}
+          onEditUserMessage={(messageId, nextText) =>
+            void send(nextText, undefined, undefined, {
+              editFromMessageId: messageId,
+            })
+          }
         />
+        <ClosedRunInput key={conversation.id} conversationId={conversation.id} />
 
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">
@@ -1749,7 +1786,11 @@ function ActiveChatPaneWithChanges({
               return;
             }
             if (uploaded.length < attachments.length) {
-              onToastInfo(uiText('chat.attachment.s.failed.to.upload.a10a5e', { value0: attachments.length - uploaded.length }));
+              onToastInfo(
+                uiText('chat.attachment.s.failed.to.upload.a10a5e', {
+                  value0: attachments.length - uploaded.length,
+                }),
+              );
             }
             await send(text, uploaded.length > 0 ? uploaded : undefined, command);
             onClearDraft();

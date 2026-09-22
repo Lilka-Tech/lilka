@@ -1,6 +1,5 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import * as path from 'node:path';
 import { join } from 'node:path';
 import { type INestApplication, Injectable } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -43,6 +42,7 @@ import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
 import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
+import { seedClosedBrowserAgent } from './closed-runtime-fixture';
 import { MockAiAdapter } from './mocks/mock-ai.adapter';
 
 @Injectable()
@@ -124,6 +124,7 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   await app.get(DecisionModelsSeed).runPostListenBootstrap();
   await app.get(AgentSeed).runPostListenBootstrap();
   await configureDefaultAgentModel(app);
+  await seedClosedBrowserAgent(app);
   await app.listen(0, '127.0.0.1');
   const address = app.getHttpServer().address() as { port: number };
   const baseUrl = `http://127.0.0.1:${address.port}`;
@@ -156,7 +157,9 @@ async function configureDefaultAgentModel(app: INestApplication): Promise<void> 
     await app.get(UpdateAgentUseCase).execute(defaultAgent.id, { modelId: model.id });
     const db = app.get(DataSource);
     const project = (await db.getRepository('ProjectEntity').find())[0];
-    await db.getRepository('ProjectEntity').update(project.id, { localFolderPath: mkdtempSync(join(tmpdir(), 'lilka-chat-e2e-')) });
+    await db.getRepository('ProjectEntity').update(project.id, {
+      localFolderPath: mkdtempSync(join(tmpdir(), 'lilka-chat-e2e-')),
+    });
     app.get(EnsureDefaultProjectUseCase).execute = async () => (await db.getRepository('ProjectEntity').findOneByOrFail({ id: project.id })) as never;
     await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: defaultAgent.id });
   }

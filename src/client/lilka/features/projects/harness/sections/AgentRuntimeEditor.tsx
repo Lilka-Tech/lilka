@@ -35,14 +35,36 @@ type AgentRuntimeEditorProps = {
 type RuntimeOperation = {
   operation: string;
   controller: 'closed' | 'generative';
-  engine: { kind: 'model' | 'decision' | 'acp'; ref: string; name: string; capabilities: string[] } | null;
+  engine: {
+    kind: 'model' | 'decision' | 'acp';
+    ref: string;
+    name: string;
+    capabilities: string[];
+  } | null;
   questionKind: 'choice' | 'score' | 'noul' | null;
   fallbackOn: string[];
   onUnsupported: 'error' | 'skip' | null;
   source: 'agent' | 'project_default' | 'project_restriction' | null;
-  capabilityScope: { allowed: string[]; denied: string[]; dynamicCatalog: true };
-  argumentCoverage: { status: 'dynamic' | 'not_applicable'; sources: string[] };
-  limits: { timeoutMs: number | null; maxRetries: number | null; minConfidence: number | null };
+  capabilityScope: {
+    denyAll?: boolean;
+    allowed: string[];
+    denied: string[];
+    dynamicCatalog: true;
+  };
+  argumentCoverage: {
+    status: 'dynamic' | 'not_applicable';
+    sources: string[];
+    capabilities?: unknown[];
+  };
+  contract?: unknown;
+  materialization?: unknown[];
+  executionLimits?: unknown;
+  completionProbabilityThreshold?: number;
+  limits: {
+    timeoutMs: number | null;
+    maxRetries: number | null;
+    minConfidence: number | null;
+  };
   status: 'compatible' | 'unavailable' | 'incompatible' | 'unconfigured';
   diagnostics: Array<{ code: string; message: string }>;
 };
@@ -53,8 +75,12 @@ function behaviorPrompts(list: { key: string; prompts?: Record<string, string> }
 
 export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }: AgentRuntimeEditorProps) {
   const utils = trpc.useUtils();
+  const [inspectionPrompt, setInspectionPrompt] = useState('');
   const behaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery({ projectId }, { enabled: Boolean(projectId) });
-  const effectiveQuery = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery({ agentId: agent.id, projectId }, { enabled: Boolean(projectId && agent.id) });
+  const effectiveQuery = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery(
+    { agentId: agent.id, projectId, userPrompt: inspectionPrompt },
+    { enabled: Boolean(projectId && agent.id) },
+  );
   const updateAgent = trpc.agentRouter.updateAgent.useMutation({
     onSuccess: () => {
       void utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
@@ -112,7 +138,11 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
   };
 
   const resetAll = () => {
-    updateAgent.mutate({ id: agent.id, runtimeProfile: 'inherit', runtimeBehaviorOverrides: null });
+    updateAgent.mutate({
+      id: agent.id,
+      runtimeProfile: 'inherit',
+      runtimeBehaviorOverrides: null,
+    });
   };
 
   const resetController = () => {
@@ -126,7 +156,14 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
   };
 
   const resetTools = () => {
-    const next = buildOverridesFromBlocks({ ...blocks, tools: { ...blocks.tools, mode: 'inherit', deniedToolNames: '' } }, projectController, projectTools);
+    const next = buildOverridesFromBlocks(
+      {
+        ...blocks,
+        tools: { ...blocks.tools, mode: 'inherit', deniedToolNames: '' },
+      },
+      projectController,
+      projectTools,
+    );
     delete next['tool-routing'];
     updateAgent.mutate({
       id: agent.id,
@@ -169,17 +206,41 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
           </p>
         ) : null}
         {projectControllerDisabled ? (
-          <p role="status" style={{ margin: 0, fontSize: 12, color: 'var(--lk-warning-fg, var(--lk-fg-2))' }}>
+          <p
+            role="status"
+            style={{
+              margin: 0,
+              fontSize: 12,
+              color: 'var(--lk-warning-fg, var(--lk-fg-2))',
+            }}
+          >
             {uiText('projects.behaviors.agentRuntime.warnControllerDisabled')}
           </p>
         ) : null}
         {saveBlocked === 'closed-needs-model' ? (
-          <p role="alert" style={{ margin: 0, fontSize: 12, color: 'var(--lk-danger-fg, #c53030)' }}>
+          <p
+            role="alert"
+            style={{
+              margin: 0,
+              fontSize: 12,
+              color: 'var(--lk-danger-fg, #c53030)',
+            }}
+          >
             {uiText('projects.behaviors.agentRuntime.errClosedNeedsModel')}
           </p>
         ) : null}
 
-        <fieldset disabled={readOnly} style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'grid', gap: 14 }}>
+        <fieldset
+          disabled={readOnly}
+          style={{
+            border: 0,
+            margin: 0,
+            padding: 0,
+            minWidth: 0,
+            display: 'grid',
+            gap: 14,
+          }}
+        >
           <AgentRuntimeControllerBlock
             projectId={projectId}
             state={blocks.controller}
@@ -209,6 +270,15 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
           </div>
         </fieldset>
 
+        <label>
+          Request to inspect
+          <input
+            value={inspectionPrompt}
+            onChange={(event) => setInspectionPrompt(event.target.value)}
+            placeholder="Enter a request to preview the exact runtime contract"
+          />
+        </label>
+        {updateAgent.error ? <p role="alert">{updateAgent.error.message}</p> : null}
         {summary ? <AgentRuntimeMatrix operations={summary.operations} effectivePolicyHash={summary.effectivePolicyHash} /> : null}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -236,51 +306,100 @@ export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operat
         <strong>{uiText('agents.cognitive.operations')}</strong>
         <code title={effectivePolicyHash}>{effectivePolicyHash.slice(0, 12)}</code>
       </header>
-      <div className={styles.runtimeMatrixTable} role="table" aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
-        {operations.map((operation) => {
-          const scope = operation.capabilityScope.allowed.length
-            ? `${operation.capabilityScope.allowed.length} allowed`
-            : operation.capabilityScope.denied.length
-              ? `${operation.capabilityScope.denied.length} denied`
-              : 'dynamic catalog';
-          const limits = [
-            operation.limits.timeoutMs === null ? null : `${operation.limits.timeoutMs} ms`,
-            operation.limits.maxRetries === null ? null : `${operation.limits.maxRetries} retries`,
-            operation.limits.minConfidence === null ? null : `min ${operation.limits.minConfidence}`,
-          ]
-            .filter(Boolean)
-            .join(' · ');
-          return (
-            <div className={styles.runtimeMatrixRow} role="row" key={operation.operation} data-status={operation.status}>
-              <div className={styles.runtimeOperationIdentity} role="cell">
-                <strong>{operation.operation}</strong>
-                <span>{operation.controller}</span>
-              </div>
-              <div className={styles.runtimeOperationEngine} role="cell">
-                <span className={styles.runtimeOperationEngineName}>{operation.engine?.name ?? 'No engine'}</span>
-                <span className={styles.runtimeOperationBadges}>
-                  {operation.engine ? <span>{operation.engine.kind}</span> : null}
-                  {operation.questionKind ? <span>{operation.questionKind}</span> : null}
-                  <span>{operation.status}</span>
-                </span>
-              </div>
-              <dl className={styles.runtimeOperationDetails} role="cell">
-                <div><dt>Fallback</dt><dd>{operation.fallbackOn.join(', ') || operation.onUnsupported || '—'}</dd></div>
-                <div><dt>Source</dt><dd>{operation.source ?? '—'}</dd></div>
-                <div><dt>Scope</dt><dd>{scope}</dd></div>
-                <div><dt>Arguments</dt><dd>{operation.argumentCoverage.status === 'dynamic' ? `${operation.argumentCoverage.sources.length} sources` : '—'}</dd></div>
-                <div><dt>Limits</dt><dd>{limits || '—'}</dd></div>
-              </dl>
-              {operation.diagnostics.map((diagnostic) => (
-                <p className={styles.runtimeOperationDiagnostic} role="alert" key={`${operation.operation}:${diagnostic.code}`}>
-                  <strong>{operation.operation}</strong>: {diagnostic.message}
-                </p>
-              ))}
-              <AgentRuntimeOperationPreview operation={operation} />
-            </div>
-          );
-        })}
-      </div>
+      {/* biome-ignore lint/a11y/noRedundantRoles: explicit roles are the tested cross-browser accessibility contract */}
+      <table className={styles.runtimeMatrixTable} role="table" aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
+        <tbody>
+          {operations.map((operation) => {
+            const scope = operation.capabilityScope.denyAll
+              ? 'All capabilities denied'
+              : operation.capabilityScope.allowed.length
+                ? `${operation.capabilityScope.allowed.length} allowed`
+                : operation.capabilityScope.denied.length
+                  ? `${operation.capabilityScope.denied.length} denied`
+                  : 'dynamic catalog';
+            const limits = [
+              operation.limits.timeoutMs === null ? null : `${operation.limits.timeoutMs} ms`,
+              operation.limits.maxRetries === null ? null : `${operation.limits.maxRetries} retries`,
+              operation.limits.minConfidence === null ? null : `min ${operation.limits.minConfidence}`,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              /* biome-ignore lint/a11y/noRedundantRoles: explicit row role is required by the accessibility contract */
+              <tr role="row" key={operation.operation}>
+                {/* biome-ignore lint/a11y/noRedundantRoles: explicit cell role is required by the accessibility contract */}
+                <td role="cell">
+                  <div className={styles.runtimeMatrixRow} data-status={operation.status}>
+                    <div className={styles.runtimeOperationIdentity}>
+                      <strong>{operation.operation}</strong>
+                      <span>{operation.controller}</span>
+                    </div>
+                    <div className={styles.runtimeOperationEngine}>
+                      <span className={styles.runtimeOperationEngineName}>{operation.engine?.name ?? 'No engine'}</span>
+                      <span className={styles.runtimeOperationBadges}>
+                        {operation.engine ? <span>{operation.engine.kind}</span> : null}
+                        {operation.questionKind ? <span>{operation.questionKind}</span> : null}
+                        <span>{operation.status}</span>
+                      </span>
+                    </div>
+                    <dl className={styles.runtimeOperationDetails}>
+                      <div>
+                        <dt>Fallback</dt>
+                        <dd>{operation.fallbackOn.join(', ') || operation.onUnsupported || '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Source</dt>
+                        <dd>{operation.source ?? '—'}</dd>
+                      </div>
+                      <div>
+                        <dt>Scope</dt>
+                        <dd>{scope}</dd>
+                      </div>
+                      <div>
+                        <dt>Arguments</dt>
+                        <dd>
+                          {operation.argumentCoverage.status === 'dynamic'
+                            ? `${operation.argumentCoverage.capabilities?.length ?? 0} capabilities · ${operation.argumentCoverage.sources.join(', ') || 'no resolved arguments'}`
+                            : '—'}
+                          {operation.argumentCoverage.capabilities?.length ? (
+                            <details>
+                              <summary>Required argument coverage</summary>
+                              <ul>
+                                {(
+                                  operation.argumentCoverage.capabilities as Array<{
+                                    capability: { id: string };
+                                    requiredFields: Array<{ name: string; status: string; source: string }>;
+                                  }>
+                                ).map((capability) => (
+                                  <li key={capability.capability.id}>
+                                    {capability.capability.id}:{' '}
+                                    {capability.requiredFields.map((field) => `${field.name} — ${field.status} (${field.source})`).join('; ') ||
+                                      'no required arguments'}
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          ) : null}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Limits</dt>
+                        <dd>{limits || '—'}</dd>
+                      </div>
+                    </dl>
+                    {operation.diagnostics.map((diagnostic) => (
+                      <p className={styles.runtimeOperationDiagnostic} role="alert" key={`${operation.operation}:${diagnostic.code}`}>
+                        <strong>{operation.operation}</strong>: {diagnostic.message}
+                      </p>
+                    ))}
+                    <AgentRuntimeOperationPreview operation={operation} />
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }

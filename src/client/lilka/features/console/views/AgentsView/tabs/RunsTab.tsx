@@ -31,7 +31,12 @@ type ConversationRun = {
   checkpointVersion?: number;
   stepCount?: number;
   effectCount?: number;
-  waitingInput?: { requestId: string; version: number; schema: Record<string, unknown>; fields: string[] };
+  waitingInput?: {
+    requestId: string;
+    version: number;
+    schema: Record<string, unknown>;
+    fields: string[];
+  };
   activity?: Array<{ kind: 'observation' | 'effect'; ref: string }>;
   closedTrace?: Array<{
     sequence: number;
@@ -39,6 +44,15 @@ type ConversationRun = {
     questionKind?: 'choice' | 'score' | 'noul';
     confidence?: number;
     probability?: number;
+    questionId?: string;
+    engine?: { configuredEngineId: string; provider: string; model?: string };
+    effectIdentity?: {
+      proposalId: string;
+      capabilityId: string;
+      fingerprint: string;
+    };
+    threshold?: number;
+    probabilityThreshold?: number;
     argumentProvenance?: Record<string, string>;
     fallback?: string;
     durationMs: number;
@@ -192,7 +206,10 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
   const tasksQuery = trpc.taskRouter.queryTasks.useQuery(projectId ? { projectId } : undefined);
   const stepsQuery = trpc.stepRouter.querySteps.useQuery();
   const agenciesQuery = trpc.agencyRouter.queryAgencies.useQuery();
-  const conversationRunsQuery = trpc.messageRouter.queryConversationGenerationRunsByAgent.useQuery({ agentId: agent.id, projectId });
+  const conversationRunsQuery = trpc.messageRouter.queryConversationGenerationRunsByAgent.useQuery({
+    agentId: agent.id,
+    projectId,
+  });
 
   const stepIdsForAgent = useMemo(() => {
     const data = stepsQuery.data?.data ?? [];
@@ -285,9 +302,22 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
               </InlineStatus>
             ) : null}
             <div style={tableShellStyle}>
-              <table className="lk-agent-runs-table" style={{ width: '100%', minWidth: 660, borderCollapse: 'collapse', fontSize: 12 }}>
+              <table
+                className="lk-agent-runs-table"
+                style={{
+                  width: '100%',
+                  minWidth: 660,
+                  borderCollapse: 'collapse',
+                  fontSize: 12,
+                }}
+              >
                 <thead>
-                  <tr style={{ background: 'var(--lk-bg-2)', borderBottom: '1px solid var(--lk-border)' }}>
+                  <tr
+                    style={{
+                      background: 'var(--lk-bg-2)',
+                      borderBottom: '1px solid var(--lk-border)',
+                    }}
+                  >
                     {[
                       'ID',
                       uiText('components.when.9cd63d'),
@@ -318,7 +348,14 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                     const tokensTotal = r.source === 'task' ? (r.tokensIn ?? 0) + (r.tokensOut ?? 0) : 0;
                     return (
                       <tr key={r.id} style={{ borderBottom: '1px solid var(--lk-divider)' }}>
-                        <td data-label="ID" style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', fontSize: 11.5 }}>
+                        <td
+                          data-label="ID"
+                          style={{
+                            ...cellStyle,
+                            fontFamily: 'var(--lk-ff-mono)',
+                            fontSize: 11.5,
+                          }}
+                        >
                           {r.id.slice(0, 8)}
                         </td>
                         <td data-label={uiText('components.when.9cd63d')} style={{ ...cellStyle, color: 'var(--lk-fg-3)' }}>
@@ -346,7 +383,14 @@ export function RunsTab({ agent, projectId }: RunsTabProps) {
                             formatTokens(tokensTotal > 0 ? tokensTotal : null)
                           )}
                         </td>
-                        <td data-label={uiText('common.duration')} style={{ ...cellStyle, fontFamily: 'var(--lk-ff-mono)', color: 'var(--lk-fg-2)' }}>
+                        <td
+                          data-label={uiText('common.duration')}
+                          style={{
+                            ...cellStyle,
+                            fontFamily: 'var(--lk-ff-mono)',
+                            color: 'var(--lk-fg-2)',
+                          }}
+                        >
                           {formatDuration(r.durationMs)}
                         </td>
                       </tr>
@@ -373,8 +417,12 @@ export function ConversationRunDetails({
   href: string | null;
   onChanged: () => unknown;
 }) {
-  const resume = trpc.messageRouter.resumeClosedExecution.useMutation({ onSuccess: () => void onChanged() });
-  const cancel = trpc.messageRouter.cancelConversationGeneration.useMutation({ onSuccess: () => void onChanged() });
+  const resume = trpc.messageRouter.resumeClosedExecution.useMutation({
+    onSuccess: () => void onChanged(),
+  });
+  const cancel = trpc.messageRouter.cancelConversationGeneration.useMutation({
+    onSuccess: () => void onChanged(),
+  });
   const [values, setValues] = useState<Record<string, unknown>>({});
   const waitingInput = run.waitingInput;
   const properties = (waitingInput?.schema.properties ?? {}) as Record<string, { type?: string; title?: string; enum?: unknown[] }>;
@@ -403,6 +451,11 @@ export function ConversationRunDetails({
                     {event.sequence}. {event.kind}
                   </strong>
                   {event.questionKind ? ` · ${event.questionKind}` : ''}
+                  {event.questionId ? ` · ${event.questionId}` : ''}
+                  {event.engine ? ` · ${event.engine.provider}/${event.engine.model ?? event.engine.configuredEngineId}` : ''}
+                  {event.effectIdentity ? ` · ${event.effectIdentity.capabilityId} (${event.effectIdentity.fingerprint})` : ''}
+                  {event.threshold != null ? ` · authority threshold ${event.threshold}` : ''}
+                  {event.probabilityThreshold != null ? ` · completion probability threshold ${event.probabilityThreshold}` : ''}
                   {event.confidence != null ? ` · confidence ${event.confidence}` : ''}
                   {event.probability != null ? ` · probability ${event.probability}` : ''}
                   {event.argumentProvenance
@@ -433,7 +486,11 @@ export function ConversationRunDetails({
           aria-label={`Resume run ${run.runId}`}
           onSubmit={(event) => {
             event.preventDefault();
-            resume.mutate({ runId: run.runId, expectedVersion: waitingInput.version, values });
+            resume.mutate({
+              runId: run.runId,
+              expectedVersion: waitingInput.version,
+              values,
+            });
           }}
           style={{ minWidth: 0, display: 'grid', gap: 6 }}
         >
@@ -447,7 +504,12 @@ export function ConversationRunDetails({
                   <select
                     id={id}
                     value={String(values[field] ?? '')}
-                    onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.value }))}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        [field]: event.target.value,
+                      }))
+                    }
                   >
                     <option value="" />
                     {definition.enum.map((option) => (
@@ -465,7 +527,12 @@ export function ConversationRunDetails({
                     id={id}
                     type="checkbox"
                     checked={values[field] === true}
-                    onChange={(event) => setValues((current) => ({ ...current, [field]: event.target.checked }))}
+                    onChange={(event) =>
+                      setValues((current) => ({
+                        ...current,
+                        [field]: event.target.checked,
+                      }))
+                    }
                   />
                   {definition.title ?? field}
                 </label>
@@ -496,7 +563,12 @@ export function ConversationRunDetails({
               variant="ghost"
               size="sm"
               disabled={cancel.isPending}
-              onClick={() => cancel.mutate({ runId: run.runId, conversationId: run.conversationId })}
+              onClick={() =>
+                cancel.mutate({
+                  runId: run.runId,
+                  conversationId: run.conversationId,
+                })
+              }
             >
               Cancel run
             </Button>

@@ -135,10 +135,42 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
   async decide(request: DecisionRequest): Promise<DecisionResult> {
     const started = Date.now();
     const transport = resolveTransport(request);
+    const { body, aliases } = this.prepareWire(request, transport.backend);
 
+    return this.send(request, transport, body, aliases, started);
+  }
+
+  inspectRequest(request: DecisionRequest) {
+    const backend = request.backendConfig?.backend === DecisionBackendKind.LAYA ? DecisionBackendKind.LAYA : DecisionBackendKind.JEV;
+    const { body, aliases } = this.prepareWire(request, backend);
+    return {
+      wire: body,
+      normalization: request.space.questions.map((question) => ({
+        questionId: question.id,
+        kind: question.kind,
+        confidence: 'provider_reported_0_to_1',
+        ...(question.kind === 'choice'
+          ? {
+              selectedId: 'answers[questionId].choice',
+              probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
+              candidates: question.options.map(({ id }) => id),
+              aliases: Object.fromEntries(aliases.get(question.id) ?? []),
+            }
+          : question.kind === 'score'
+            ? {
+                expected: 'sum(level.value * probability[index])',
+                probabilities: 'answers[questionId].probabilities mapped from index to legend.id',
+                legend: question.levels,
+              }
+            : { probabilityTrue: 'answers[questionId].noul', minimum: 0, maximum: 1 }),
+      })),
+    };
+  }
+
+  private prepareWire(request: DecisionRequest, backend: DecisionBackendKind) {
     const aliases = new Map<string, Map<string, string>>();
     const questions = this.toJevQuestions(request.space.questions);
-    if (transport.backend === DecisionBackendKind.LAYA) {
+    if (backend === DecisionBackendKind.LAYA) {
       for (const [id, question] of Object.entries(questions)) {
         if (question.type !== 'choice') continue;
         const criteria = question.criteria as Record<string, string>;
@@ -152,7 +184,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       model: request.externalModelId ?? 'jev-latest',
       // Laya's encoder retains the first context tokens. Put semantics before IDs and schemas.
       state:
-        transport.backend === DecisionBackendKind.LAYA
+        backend === DecisionBackendKind.LAYA
           ? {
               goal: request.state.goal,
               observations: (request.state.artifacts ?? []).map((artifact) =>
@@ -169,7 +201,16 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
           : request.state,
       questions,
     };
+    return { body, aliases };
+  }
 
+  private async send(
+    request: DecisionRequest,
+    transport: ReturnType<typeof resolveTransport>,
+    body: unknown,
+    aliases: Map<string, Map<string, string>>,
+    started: number,
+  ): Promise<DecisionResult> {
     const controller = new AbortController();
     const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
