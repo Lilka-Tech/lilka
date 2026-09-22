@@ -18,6 +18,8 @@ export type SubagentExecutionContext = {
   /** Absolute recursion boundary inherited from every ancestor; children may only narrow it. */
   maxDepth?: number;
   parentAgentId?: string;
+  /** Persisted Agent identities already present in the normal Agent-as-Tool call chain. */
+  agentPath?: string[];
   policySource?: 'own' | 'inherit_snapshot';
   ancestorDeniedEngines?: CognitiveEngineRef[];
 };

@@ -332,15 +332,16 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 ### T18: Expose child Agents only through the common Tool contract
 
 **What**: Normalize Agent-as-Tool invocation, child plan resolution, permissions, cancellation, limits, and result mapping.
-**Where**: `src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts`
+**Where**: `src/server/lilka/messages/`, `src/server/lilka/hooks/outbound/actions/`, and the shared Tool contracts/call sites used for child-Agent invocation
 **Depends on**: T17
 **Reuses**: AgentAction adapter, Tool catalog, child execution journal, and delegation limits.
 **Requirement**: HAR-09, HAR-27, HAR-29, HAR-31, HAR-49
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove parent and child use independent Engine/Tool/Hook plans, accumulated denies, exact correlation, recursion bound, interruption, and structured result.
-- [ ] At least 10 task-owned cases pass without subagent-specific lifecycle branches.
-- [ ] Quick gate passes; commit is `refactor(agents): normalize agent tools`.
+- [x] Named child-Agent invocation is removed from the anonymous subagent-only execution path and routed through the common Tool contract into `AgentActionAdapter` and the normal Agent runner; anonymous internal workers, if retained, cannot act as persisted child Agents.
+- [x] Tests prove parent and named child use independent Engine/Tool/Hook plans, accumulated denies, exact correlation, recursion bound, interruption, and structured result.
+- [x] At least 10 task-owned cases pass without a named-child-specific lifecycle branch.
+- [x] Quick gate passes; commit is `refactor(agents): normalize agent tools`.
 **Tests**: integration
 **Gate**: full
 

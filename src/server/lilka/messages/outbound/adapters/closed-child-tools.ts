@@ -1,5 +1,6 @@
 import type { ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { AgentActionAdapter, type AgentActionTarget } from '@/server/lilka/hooks/outbound/actions/agent-action.adapter';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import { isDecisionLed, isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import type { SubagentRoutingPlan } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
@@ -120,18 +121,64 @@ async function callNamed(input: ClosedChildToolsInput, name: string, binding: Ad
   if (live?.advisorAgentId !== binding.advisorAgentId) unsupported('child_permission_revoked');
   const current = await input.loadAdvisor(binding.advisorAgentId);
   if (binding.policyFingerprint !== undefined && JSON.stringify(current.cognitivePolicy) !== binding.policyFingerprint) unsupported('child_policy_changed');
-  snapshotChildAgent(current, childDeniedEngines(input.parentAgent, input.executionContext?.ancestorDeniedEngines));
-  return executeBounded(input, current.id, () =>
-    input.advisorExecutor.consultAdvisorStream({
-      callerAgent: input.parentAgent,
-      advisorRef: { id: current.id },
-      question: input.goal,
-      depth: input.depth + 1,
-      userSettings: input.userSettings,
-      executionContext: input.executionContext,
-      abortSignal: input.abortSignal,
-    }),
+  const denied = childDeniedEngines(input.parentAgent, input.executionContext?.ancestorDeniedEngines);
+  const child = snapshotChildAgent(current, denied);
+  const target: AgentActionTarget = {
+    id: child.id,
+    engineIds: (child.resolvedExecutionSequence ?? []).map((entry) => entry.id),
+    toolIds: (child.toolCallPermissions ?? []).flatMap((permission) => (permission.toolId ? [permission.toolId] : [])),
+    hookOwnerId: child.id,
+    harness: {
+      toolUseMode: child.toolUseMode,
+      skillUseMode: child.skillUseMode,
+      mcpUseMode: child.mcpUseMode,
+      deniedEngines: denied,
+    },
+  };
+  const adapter = new AgentActionAdapter(
+    { find: async (id) => (id === target.id ? target : null) },
+    {
+      run: async ({ parentRunId, signal }) => {
+        const stream = input.advisorExecutor.consultAdvisorStream({
+          callerAgent: input.parentAgent,
+          advisorRef: { id: current.id },
+          question: input.goal,
+          depth: input.depth + 1,
+          userSettings: input.userSettings,
+          executionContext: {
+            ...input.executionContext,
+            parentAgentId: input.parentAgent.id,
+            agentPath: [...(input.executionContext?.agentPath ?? [input.parentAgent.id]), current.id],
+          },
+          abortSignal: signal,
+        });
+        try {
+          let next = await stream.next();
+          while (!next.done) {
+            signal?.throwIfAborted();
+            await input.onEvent?.(next.value);
+            next = await stream.next();
+          }
+          signal?.throwIfAborted();
+          return { runId: `${parentRunId}:${current.id}`, output: next.value };
+        } finally {
+          await stream.return(undefined as never);
+        }
+      },
+    },
+    { assert: () => undefined },
+    input.maxDepth ?? 3,
   );
+  return executeBounded(input, current.id, async function* () {
+    const result = await adapter.execute({
+      agentId: current.id,
+      prompt: input.goal,
+      parentRunId: input.executionContext?.generationRunId ?? input.parentAgent.id,
+      path: input.executionContext?.agentPath ?? [input.parentAgent.id],
+      signal: input.abortSignal,
+    });
+    return { ...(result.output as { text: string }), agentId: result.agentId, parentRunId: result.parentRunId, runId: result.runId };
+  });
 }
 
 /** Materializes finite missions as executable SDK tools; no generated plan or instructions. */

@@ -73,13 +73,14 @@ test('CRU-09/22 finite named missions use schema literals and execute two distin
   const tools = await buildClosedChildTools(f.input);
   const schema = await asSchema(tools.ask_advisor_0.inputSchema).jsonSchema;
   expect(schema).toMatchObject({ properties: { question: { const: f.input.goal } }, additionalProperties: false });
-  expect(
-    await Promise.all(
-      Object.entries(tools)
-        .filter(([name]) => name !== CLOSED_DELEGATION_TOOL_NAME)
-        .map(([, tool]) => call(tool, { question: f.input.goal })),
-    ),
-  ).toEqual([{ text: f.input.goal }, { text: f.input.goal }]);
+  const results = await Promise.all(
+    Object.entries(tools)
+      .filter(([name]) => name !== CLOSED_DELEGATION_TOOL_NAME)
+      .map(([, tool]) => call(tool, { question: f.input.goal })),
+  );
+  expect(results.map((result) => (result as { text: string }).text)).toEqual([f.input.goal, f.input.goal]);
+  expect(results.map((result) => (result as { agentId: string }).agentId)).toEqual(ids.slice(1));
+  expect(results.every((result) => (result as { parentRunId: string }).parentRunId === ids[0])).toBe(true);
   expect(f.invoked.sort()).toEqual(ids.slice(1));
   expect(f.events).toHaveLength(2);
   const refreshed = await buildClosedChildTools(f.input);
