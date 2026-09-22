@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-22T13:29:54.897Z",
-  "totalFiles": 1356,
-  "totalBatches": 1255,
+  "generatedAt": "2026-09-22T14:10:56.405Z",
+  "totalFiles": 1357,
+  "totalBatches": 1256,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -8919,6 +8919,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/harness/project-harness-sharing.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/hooks/effective-hook-plan-resolver.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/hooks/effective-hook-plan-resolver.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/hooks/effective-hook-plan-resolver.test.ts"
       ]
     },
     {

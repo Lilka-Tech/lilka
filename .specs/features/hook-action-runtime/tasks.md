@@ -111,9 +111,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-02–06, HAR-20, HAR-41, HAR-47, HAR-50
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove Agent→Project→User override, terminal disabled override, User→Project→Agent composition, stable-ID tie-break, empty plan, condition explanations, and immutable revision capture.
-- [ ] Every resolver branch maps to an exact expected plan, with at least 14 task-owned cases.
-- [ ] Quick gate passes; commit is `feat(hooks): resolve immutable effective plans`.
+- [x] Tests prove Agent→Project→User override, terminal disabled override, User→Project→Agent composition, stable-ID tie-break, empty plan, condition explanations, and immutable revision capture.
+- [x] Every resolver branch maps to an exact expected plan, with at least 14 task-owned cases.
+- [x] Quick gate passes; commit is `feat(hooks): resolve immutable effective plans`.
 **Tests**: unit
 **Gate**: quick
 

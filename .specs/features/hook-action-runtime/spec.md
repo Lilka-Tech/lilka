@@ -244,11 +244,11 @@ Every ambiguity is resolved or recorded here.
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
 | HAR-01 | Configure and resolve lifecycle behavior | T1-T2 | In Progress |
-| HAR-02 | Configure and resolve lifecycle behavior | Design | Pending |
-| HAR-03 | Configure and resolve lifecycle behavior | Design | Pending |
-| HAR-04 | Configure and resolve lifecycle behavior | Design | Pending |
-| HAR-05 | Configure and resolve lifecycle behavior | Design | Pending |
-| HAR-06 | Configure and resolve lifecycle behavior | Design | Pending |
+| HAR-02 | Configure and resolve lifecycle behavior | T3 | In Progress |
+| HAR-03 | Configure and resolve lifecycle behavior | T3 | In Progress |
+| HAR-04 | Configure and resolve lifecycle behavior | T3 | In Progress |
+| HAR-05 | Configure and resolve lifecycle behavior | T3 | In Progress |
+| HAR-06 | Configure and resolve lifecycle behavior | T3 | In Progress |
 | HAR-07 | Execute reusable Actions | T1 | In Progress |
 | HAR-08 | Execute reusable Actions | T1 | In Progress |
 | HAR-09 | Execute reusable Actions | T1 | In Progress |
@@ -262,7 +262,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-17 | Failure policy | T1 | In Progress |
 | HAR-18 | Failure policy | Design | Pending |
 | HAR-19 | Memory and context | Design | Pending |
-| HAR-20 | Memory and context | Design | Pending |
+| HAR-20 | Memory and context | T3 | In Progress |
 | HAR-21 | Memory and context | Design | Pending |
 | HAR-22 | Memory and context | Design | Pending |
 | HAR-23 | Memory and context | Design | Pending |
@@ -283,22 +283,22 @@ Every ambiguity is resolved or recorded here.
 | HAR-38 | UI and transparency | Design | Pending |
 | HAR-39 | UI and transparency | Design | Pending |
 | HAR-40 | UI and transparency | Design | Pending |
-| HAR-41 | UI and transparency | Design | Pending |
+| HAR-41 | UI and transparency | T3 | In Progress |
 | HAR-42 | UI and transparency | Design | Pending |
 | HAR-43 | UI and transparency | Design | Pending |
 | HAR-44 | Post-event reactions | Design | Pending |
 | HAR-45 | Post-event reactions | T2 | In Progress |
 | HAR-46 | Post-event reactions | Design | Pending |
-| HAR-47 | Edge cases | T1 | In Progress |
+| HAR-47 | Edge cases | T1-T3 | In Progress |
 | HAR-48 | Edge cases | T1 | In Progress |
 | HAR-49 | Edge cases | T1 | In Progress |
-| HAR-50 | Edge cases | T2 | In Progress |
+| HAR-50 | Edge cases | T2-T3 | In Progress |
 | HAR-51 | Edge cases | T2 | In Progress |
 | HAR-52 | Edge cases | Design | Pending |
 | HAR-53 | Edge cases | T1 | In Progress |
 | HAR-54 | Edge cases | T2 | In Progress |
 
-**Coverage:** 54 total, 21 mapped to implementation tasks, 33 pending implementation.
+**Coverage:** 54 total, 28 mapped to implementation tasks, 26 pending implementation.
 
 ## Success Criteria
 
