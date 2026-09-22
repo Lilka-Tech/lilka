@@ -390,98 +390,21 @@ export class ClosedConversationSessionService {
     },
   ): Promise<void> {
     const invokedEngine = result.trace.find((entry) => entry.kind === 'decision' && entry.engine)?.engine;
-    const collections = result.observations.flatMap((observation) => {
-      const collection = observation.ok ? projectOperationalCollection(observation.id, observation.value, observation.presentation) : null;
-      return collection ? [collection] : [];
-    });
-    const displayValue = (observation: ClosedObservation) => {
-      const collection = collections.find((item) => item.sourceObservationId === observation.id);
-      return collection && collection.presentation.kind !== 'raw' ? collection.rows : observation.value;
-    };
+    const collections = operationalCollections(result.observations);
+    const displayValue = (observation: ClosedObservation) => displayedObservationValue(observation, collections);
     const operationalResult = OperationalResultSchema.parse({
       version: 2,
-      engine: invokedEngine
-        ? {
-            kind: 'decision',
-            provider: invokedEngine.provider,
-            model: invokedEngine.model,
-            configuredEngineId: invokedEngine.configuredEngineId,
-          }
-        : { kind: 'decision', provider: 'not_invoked' },
+      engine: operationalEngine(invokedEngine),
       durationMs: result.trace.reduce((sum, entry) => sum + entry.durationMs, 0),
       traceRefs: [],
       effectivePolicyHash: result.effectivePolicyHash,
       capabilitySetHash: result.capabilitySetHash,
       outcomes: [
-        ...result.trace
-          .filter((entry) => entry.kind === 'decision' && entry.normalized)
-          .map((entry) => ({
-            kind: 'decision',
-            id: `decision:${entry.sequence}`,
-            questionId: entry.questionId,
-            questionKind: entry.questionKind,
-            answer: entry.normalized,
-            disposition: (entry.normalized as { disposition: string }).disposition,
-            threshold: entry.threshold ?? 0,
-            evidence: [],
-          })),
-        ...result.trace
-          .filter((entry) => entry.kind === 'effect' && entry.effectIdentity)
-          .map((entry) => ({
-            kind: 'tool_call',
-            id: `effect:${entry.sequence}`,
-            proposalId: entry.effectIdentity!.proposalId,
-            capabilityId: entry.effectIdentity!.capabilityId,
-            effectFingerprint: entry.effectIdentity!.fingerprint,
-            arguments: result.observations.find((observation) => observation.proposalId === entry.effectIdentity!.proposalId)?.arguments ?? {},
-          })),
-        ...result.observations.map((observation) => ({
-          kind: 'observation',
-          id: observation.id,
-          proposalId: observation.proposalId,
-          capability: observation.capability,
-          arguments: Object.fromEntries(
-            Object.entries(observation.resolvedArguments ?? {}).map(([name, argument]) => [
-              name,
-              {
-                value: argument.value,
-                source: argument.source,
-                sourceId: argument.provenance.sourceId,
-                evidence: argument.provenance.evidence,
-                version: argument.provenance.version,
-              },
-            ]),
-          ),
-          result: displayValue(observation),
-          evidence: observation.evidence.map((sourceId) => ({ sourceId })),
-          ...(!observation.ok
-            ? {
-                error: {
-                  code: 'tool_failed',
-                  message: observation.error,
-                  recoverable: true,
-                },
-              }
-            : {}),
-        })),
+        ...decisionOperationalOutcomes(result),
+        ...effectOperationalOutcomes(result),
+        ...observationOperationalOutcomes(result, displayValue),
         ...collections,
-        {
-          kind: 'conclusion',
-          id: 'conclusion',
-          status: result.status === 'waiting_input' ? 'partial' : result.status,
-          stopReason: result.stopReason,
-          failedOperation: result.failedOperation ?? (result.status !== 'completed' ? { operation: 'loop' } : undefined),
-          ...(result.status !== 'completed' ? { partialResult: result.observations.filter((observation) => observation.ok).map(displayValue) } : {}),
-          result: result.observations.filter((observation) => observation.ok).map(displayValue),
-          recoverableAction: {
-            kind:
-              result.status === 'completed' || result.stopReason === 'no_authorized_capabilities'
-                ? 'none'
-                : result.status === 'waiting_input'
-                  ? 'resume'
-                  : 'retry',
-          },
-        },
+        conclusionOperationalOutcome(result, displayValue),
       ],
     });
     await this.messages.createAssistantConversationMessage(
@@ -494,6 +417,95 @@ export class ClosedConversationSessionService {
       input.accountUserId,
     );
   }
+}
+
+function operationalCollections(observations: ClosedObservation[]) {
+  return observations.flatMap((observation) => {
+    const collection = observation.ok ? projectOperationalCollection(observation.id, observation.value, observation.presentation) : null;
+    return collection ? [collection] : [];
+  });
+}
+
+function displayedObservationValue(observation: ClosedObservation, collections: ReturnType<typeof operationalCollections>) {
+  const collection = collections.find((item) => item.sourceObservationId === observation.id);
+  return collection && collection.presentation.kind !== 'raw' ? collection.rows : observation.value;
+}
+
+function operationalEngine(engine: ClosedExecutionResult['trace'][number]['engine']) {
+  return engine
+    ? { kind: 'decision' as const, provider: engine.provider, model: engine.model, configuredEngineId: engine.configuredEngineId }
+    : { kind: 'decision' as const, provider: 'not_invoked' };
+}
+
+function decisionOperationalOutcomes(result: ClosedExecutionResult) {
+  return result.trace
+    .filter((entry) => entry.kind === 'decision' && entry.normalized)
+    .map((entry) => ({
+      kind: 'decision' as const,
+      id: `decision:${entry.sequence}`,
+      questionId: entry.questionId,
+      questionKind: entry.questionKind,
+      answer: entry.normalized,
+      disposition: (entry.normalized as { disposition: string }).disposition,
+      threshold: entry.threshold ?? 0,
+      evidence: [],
+    }));
+}
+
+function effectOperationalOutcomes(result: ClosedExecutionResult) {
+  return result.trace
+    .filter((entry) => entry.kind === 'effect' && entry.effectIdentity)
+    .map((entry) => ({
+      kind: 'tool_call' as const,
+      id: `effect:${entry.sequence}`,
+      proposalId: entry.effectIdentity!.proposalId,
+      capabilityId: entry.effectIdentity!.capabilityId,
+      effectFingerprint: entry.effectIdentity!.fingerprint,
+      arguments: result.observations.find((observation) => observation.proposalId === entry.effectIdentity!.proposalId)?.arguments ?? {},
+    }));
+}
+
+function observationOperationalOutcomes(result: ClosedExecutionResult, displayValue: (observation: ClosedObservation) => unknown) {
+  return result.observations.map((observation) => ({
+    kind: 'observation' as const,
+    id: observation.id,
+    proposalId: observation.proposalId,
+    capability: observation.capability,
+    arguments: Object.fromEntries(
+      Object.entries(observation.resolvedArguments ?? {}).map(([name, argument]) => [
+        name,
+        {
+          value: argument.value,
+          source: argument.source,
+          sourceId: argument.provenance.sourceId,
+          evidence: argument.provenance.evidence,
+          version: argument.provenance.version,
+        },
+      ]),
+    ),
+    result: displayValue(observation),
+    evidence: observation.evidence.map((sourceId) => ({ sourceId })),
+    ...(!observation.ok ? { error: { code: 'tool_failed' as const, message: observation.error, recoverable: true } } : {}),
+  }));
+}
+
+function conclusionOperationalOutcome(result: ClosedExecutionResult, displayValue: (observation: ClosedObservation) => unknown) {
+  const successful = result.observations.filter((observation) => observation.ok).map(displayValue);
+  return {
+    kind: 'conclusion' as const,
+    id: 'conclusion',
+    status: result.status === 'waiting_input' ? ('partial' as const) : result.status,
+    stopReason: result.stopReason,
+    failedOperation: result.failedOperation ?? (result.status !== 'completed' ? { operation: 'loop' as const } : undefined),
+    ...(result.status !== 'completed' ? { partialResult: successful } : {}),
+    result: successful,
+    recoverableAction: { kind: recoverableActionKind(result) },
+  };
+}
+
+function recoverableActionKind(result: ClosedExecutionResult): 'none' | 'resume' | 'retry' {
+  if (result.status === 'completed' || result.stopReason === 'no_authorized_capabilities') return 'none';
+  return result.status === 'waiting_input' ? 'resume' : 'retry';
 }
 
 type ClosedSessionRuntimeContext = {

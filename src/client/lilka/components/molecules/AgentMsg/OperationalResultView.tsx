@@ -194,24 +194,30 @@ function CompletionView({
   hasCollection: boolean;
 }) {
   const noAuthorizedCapabilities = outcome.stopReason === 'no_authorized_capabilities';
+  const operation = outcome.failedOperation?.operation ?? latestOperation?.operation ?? 'loop';
+  const capability = outcome.failedOperation?.capability?.id;
   return (
     <section role={outcome.status === 'completed' ? 'status' : 'alert'}>
       <strong>
         {outcome.status}: {outcome.stopReason}
       </strong>
       <p style={{ margin: '4px 0' }}>
-        {uiText('operational.operationLabel')} {outcome.failedOperation?.operation ?? latestOperation?.operation ?? 'loop'}
-        {outcome.failedOperation?.capability ? ` · ${outcome.failedOperation.capability.id}` : ''}
+        {uiText('operational.operationLabel')} {operation}
+        <OptionalDetail value={capability} />
       </p>
       {noAuthorizedCapabilities ? <p style={{ margin: '4px 0' }}>{uiText('operational.noAuthorizedCapabilities')}</p> : null}
       <PartialResult value={outcome.partialResult} />
       <FinalResult value={outcome.result} hidden={hasCollection} />
       <p style={{ margin: 0 }}>
         {uiText('operational.recoveryLabel')} {outcome.recoverableAction.kind}
-        {outcome.recoverableAction.detail ? ` · ${outcome.recoverableAction.detail}` : ''}
+        <OptionalDetail value={outcome.recoverableAction.detail} />
       </p>
     </section>
   );
+}
+
+function OptionalDetail({ value }: { value?: string }) {
+  return value ? <> · {value}</> : null;
 }
 
 function PartialResult({ value }: { value: unknown }) {

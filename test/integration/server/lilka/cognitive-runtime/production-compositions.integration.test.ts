@@ -46,98 +46,109 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
     h.stub.options.choose = (id, question) =>
       id === 'routing_action' ? 'INVOKE_TOOL' : id === 'tool_choice' ? 'tool:record_status' : Object.keys(question.criteria)[0];
     for (const [key, agent] of Object.entries(installed.agents)) {
-      h.stub.requests.length = 0;
-      h.stub.modelRequests.length = 0;
-      const view = await router.queryAgentEffectiveRuntime({
-        agentId: agent.id,
-        projectId: h.projectId,
-        userPrompt: 'Record the project status.',
-        selectedToolName: 'record_status',
-      });
-      expect(h.stub.requests).toEqual([]);
-      expect(h.stub.modelRequests).toEqual([]);
-      expect(inspectionEffects).toBe(0);
-      expect(view.capabilitySetHashStatus).toBe('available');
-      for (const operation of view.operations) assertInspectedOperation(key, operation);
-      if (key === 'system2Only') continue;
-      const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
-      const advisorToolName = key === 'system1First' ? 'ask_advisor_system_2_only' : 'ask_advisor_system_1_only';
-      const expectedToolChoices = [
-        {
-          questionId: 'tool_choice',
-          candidateId: 'tool:record_status',
-          kind: 'tool',
-          target: {
-            toolName: 'record_status',
-            description: 'Persist a status record in the isolated test workspace',
-            ...(key.startsWith('system1') ? { openArgumentNames: [] } : {}),
-          },
-        },
-        ...(key.endsWith('First')
-          ? [
-              {
-                questionId: 'tool_choice',
-                candidateId: `tool:${advisorToolName}`,
-                kind: 'tool',
-                target: {
-                  toolName: advisorToolName,
-                  description:
-                    key === 'system1First'
-                      ? 'Delegate the exact current request to System 2 only. Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.'
-                      : 'Delegate the exact current request to System 1 only. Evaluate a bounded decision using only the supplied evidence and authorized candidates. Return structured findings and uncertainty, then return control to the principal.',
-                  ...(key === 'system1First' ? { openArgumentNames: ['question'] } : {}),
-                },
-              },
-            ]
-          : []),
-      ];
-      expect((selected.materialization as any[]).filter((item) => item.questionId === 'tool_choice')).toEqual(expectedToolChoices);
-      const argumentContract = view.operations.find((item) => item.operation === 'tool_arguments')!;
-      expect((argumentContract.materialization as any[]).filter((item) => item.kind === 'arg_value')).toEqual([
-        { questionId: 'arg:enabled', candidateId: 'value:true', kind: 'arg_value', target: { value: true } },
-        { questionId: 'arg:count', candidateId: 'value:2', kind: 'arg_value', target: { value: 2 } },
-      ]);
-      // These are unmodified database presets, not a test policy with controller changed to closed.
-      const persisted = await h.db.getRepository(AgentEntity).findOneByOrFail({ id: agent.id });
-      expect(persisted.cognitivePolicy).toEqual(agent.cognitivePolicy);
-      const orchestrator = h.app.get(DecisionOrchestratorService);
-      const selectionContract = selected.contract as any;
-      expect(selectionContract.normalization.find((item: any) => item.questionId === 'tool_choice')).toEqual({
-        questionId: 'tool_choice',
-        kind: 'choice',
-        confidence: 'provider_reported_0_to_1',
-        selectedId: 'answers[questionId].choice',
-        probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
-        candidates: ['tool:record_status', ...(key.endsWith('First') ? [`tool:${advisorToolName}`] : [])],
-        aliases: {},
-      });
-      await orchestrator.runDomainCycle({ agent: persisted, domain: 'tool_routing', state: selectionContract.providerNeutral.state });
-      expect(h.stub.requests.find((request) => 'tool_choice' in request.questions)).toEqual(selectionContract.wire);
-      h.stub.requests.length = 0;
-      const argsContract = argumentContract.contract as any;
-      expect(argsContract.normalization).toEqual(
-        ['enabled', 'count'].map((name) => ({
-          questionId: `arg:${name}`,
-          kind: 'choice',
-          confidence: 'provider_reported_0_to_1',
-          selectedId: 'answers[questionId].choice',
-          probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
-          candidates: [`value:${name === 'enabled' ? 'true' : '2'}`, key.startsWith('system1') ? 'UNSUPPORTED' : 'SYSTEM_2'],
-          aliases: {},
-        })),
-      );
-      await orchestrator.runDomainCycle({
-        agent: persisted,
-        domain: 'tool_args_closed',
-        state: argsContract.providerNeutral.state,
-        context: { selectedToolName: 'record_status' },
-      });
-      expect(h.stub.requests.find((request) => 'arg:enabled' in request.questions)).toEqual(argsContract.wire);
+      await inspectSeedAgent(h, router, key, agent, inspectionEffects);
     }
   } finally {
     await h.close();
   }
 }, 30000);
+
+async function inspectSeedAgent(h: any, router: AgentRouter, key: string, agent: any, inspectionEffects: number): Promise<void> {
+  h.stub.requests.length = 0;
+  h.stub.modelRequests.length = 0;
+  const view = await router.queryAgentEffectiveRuntime({
+    agentId: agent.id,
+    projectId: h.projectId,
+    userPrompt: 'Record the project status.',
+    selectedToolName: 'record_status',
+  });
+  expect(h.stub.requests).toEqual([]);
+  expect(h.stub.modelRequests).toEqual([]);
+  expect(inspectionEffects).toBe(0);
+  expect(view.capabilitySetHashStatus).toBe('available');
+  for (const operation of view.operations) assertInspectedOperation(key, operation);
+  if (key === 'system2Only') return;
+  const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
+  const argumentContract = view.operations.find((item) => item.operation === 'tool_arguments')!;
+  const advisorToolName = key === 'system1First' ? 'ask_advisor_system_2_only' : 'ask_advisor_system_1_only';
+  assertMaterialization(key, advisorToolName, selected, argumentContract);
+  const persisted = await h.db.getRepository(AgentEntity).findOneByOrFail({ id: agent.id });
+  expect(persisted.cognitivePolicy).toEqual(agent.cognitivePolicy);
+  await assertDecisionContracts(h, key, advisorToolName, persisted, selected, argumentContract);
+}
+
+function assertMaterialization(key: string, advisorToolName: string, selected: any, argumentContract: any): void {
+  const expectedAdvisor = key.endsWith('First') ? [advisorMaterialization(key, advisorToolName)] : [];
+  expect((selected.materialization as any[]).filter((item) => item.questionId === 'tool_choice')).toEqual([
+    {
+      questionId: 'tool_choice',
+      candidateId: 'tool:record_status',
+      kind: 'tool',
+      target: {
+        toolName: 'record_status',
+        description: 'Persist a status record in the isolated test workspace',
+        ...(key.startsWith('system1') ? { openArgumentNames: [] } : {}),
+      },
+    },
+    ...expectedAdvisor,
+  ]);
+  expect((argumentContract.materialization as any[]).filter((item) => item.kind === 'arg_value')).toEqual([
+    { questionId: 'arg:enabled', candidateId: 'value:true', kind: 'arg_value', target: { value: true } },
+    { questionId: 'arg:count', candidateId: 'value:2', kind: 'arg_value', target: { value: 2 } },
+  ]);
+}
+
+function advisorMaterialization(key: string, advisorToolName: string) {
+  return {
+    questionId: 'tool_choice',
+    candidateId: `tool:${advisorToolName}`,
+    kind: 'tool',
+    target: {
+      toolName: advisorToolName,
+      description:
+        key === 'system1First'
+          ? 'Delegate the exact current request to System 2 only. Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.'
+          : 'Delegate the exact current request to System 1 only. Evaluate a bounded decision using only the supplied evidence and authorized candidates. Return structured findings and uncertainty, then return control to the principal.',
+      ...(key === 'system1First' ? { openArgumentNames: ['question'] } : {}),
+    },
+  };
+}
+
+async function assertDecisionContracts(h: any, key: string, advisorToolName: string, persisted: any, selected: any, argumentContract: any): Promise<void> {
+  const orchestrator = h.app.get(DecisionOrchestratorService);
+  const selectionContract = selected.contract as any;
+  expect(selectionContract.normalization.find((item: any) => item.questionId === 'tool_choice')).toEqual({
+    questionId: 'tool_choice',
+    kind: 'choice',
+    confidence: 'provider_reported_0_to_1',
+    selectedId: 'answers[questionId].choice',
+    probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
+    candidates: ['tool:record_status', ...(key.endsWith('First') ? [`tool:${advisorToolName}`] : [])],
+    aliases: {},
+  });
+  await orchestrator.runDomainCycle({ agent: persisted, domain: 'tool_routing', state: selectionContract.providerNeutral.state });
+  expect(h.stub.requests.find((request: any) => 'tool_choice' in request.questions)).toEqual(selectionContract.wire);
+  h.stub.requests.length = 0;
+  const argsContract = argumentContract.contract as any;
+  expect(argsContract.normalization).toEqual(
+    ['enabled', 'count'].map((name) => ({
+      questionId: `arg:${name}`,
+      kind: 'choice',
+      confidence: 'provider_reported_0_to_1',
+      selectedId: 'answers[questionId].choice',
+      probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
+      candidates: [`value:${name === 'enabled' ? 'true' : '2'}`, key.startsWith('system1') ? 'UNSUPPORTED' : 'SYSTEM_2'],
+      aliases: {},
+    })),
+  );
+  await orchestrator.runDomainCycle({
+    agent: persisted,
+    domain: 'tool_args_closed',
+    state: argsContract.providerNeutral.state,
+    context: { selectedToolName: 'record_status' },
+  });
+  expect(h.stub.requests.find((request: any) => 'arg:enabled' in request.questions)).toEqual(argsContract.wire);
+}
 
 function assertInspectedOperation(key: string, operation: any): void {
   if (operation.engine?.kind !== 'decision') {
