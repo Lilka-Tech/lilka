@@ -4,6 +4,7 @@ import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { HookExecutionInspection } from '@/client/lilka/features/hooks';
 
 type DebugEvent = {
   id: string;
@@ -354,6 +355,7 @@ export function ConversationDebugger({ projectId, conversationId, taskId, execut
         {page.data?.latestSequence ?? 0}
         {request.mode === 'recovery' ? uiText('components.reconciling.gap.776006') : ''}
       </div>
+      <HookExecutionInspection projectId={projectId} />
       {recoveryNotice && (
         <div role="alert" style={{ padding: '6px 9px', color: 'var(--lk-warn)', fontSize: 11 }}>
           {recoveryNotice}

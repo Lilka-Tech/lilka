@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { BehaviorHooksSection } from '@/client/lilka/features/projects/harness/sections/BehaviorHooksSection';
-import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
+import { HookExecutionInspection, ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { SystemBehaviorDetailPanel } from '@/client/lilka/features/projects/harness/sections/SystemBehaviorDetailPanel';
 import { t as uiText } from '@/client/lilka/i18n';
 import { COGNITIVE_RUNTIME_TOOL_BEHAVIOR_KEYS } from '@/server/shared/types/runtime-context-behavior';
@@ -120,6 +120,7 @@ export function HarnessBehaviorsContent({ headerActionsTarget = null }: HarnessB
       </nav>
       <div>
         {projectId ? <ScopedHookConfiguration owner={{ type: 'project', id: projectId }} inheritedScopes={['user']} /> : null}
+        {projectId ? <HookExecutionInspection projectId={projectId} /> : null}
         <ProjectBehaviorsDetail projectId={projectId} selected={selected} headerActionsTarget={headerActionsTarget} />
       </div>
     </div>

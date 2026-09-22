@@ -657,9 +657,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-04, HAR-06, HAR-12, HAR-20, HAR-41–42, HAR-47, HAR-50
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] UI shows source scope, winning/merged reason, condition outcome, order/tie-break, executor, failure/fallback, attempts, safe effect summary, and correlation.
-- [ ] DOM tests prove disabled override and redaction; at least 9 task-owned cases pass.
-- [ ] Quick gate passes; commit is `feat(ui): inspect effective hook execution`.
+- [x] UI shows source scope, winning/merged reason, condition outcome, order/tie-break, executor, failure/fallback, attempts, safe effect summary, and correlation.
+- [x] DOM tests prove disabled override and redaction; at least 9 task-owned cases pass.
+- [x] Quick gate passes; commit is `feat(ui): inspect effective hook execution`.
 **Tests**: unit
 **Gate**: quick
 
