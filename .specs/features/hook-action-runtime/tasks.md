@@ -642,9 +642,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-38–41
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] DOM tests prove each scope writes the correct owner, Project displays User defaults, Agent displays full effective plan, and User/Project memory remain distinct.
-- [ ] At least 9 task-owned DOM cases pass and no scope duplicates configuration implicitly.
-- [ ] Quick gate passes; commit is `feat(ui): expose scoped hooks`.
+- [x] DOM tests prove each scope writes the correct owner, Project displays User defaults, Agent displays full effective plan, and User/Project memory remain distinct.
+- [x] At least 9 task-owned DOM cases pass and no scope duplicates configuration implicitly.
+- [x] Quick gate passes; commit is `feat(ui): expose scoped hooks`.
 **Tests**: unit
 **Gate**: quick
 

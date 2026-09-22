@@ -12,6 +12,7 @@ import { useAuth } from '@/client/lilka/contexts/AuthContext';
 import { AccountSignInSection, validateMockSignIn } from '@/client/lilka/features/account/SignInPanel';
 import { FileExplorerLayoutManager } from '@/client/lilka/features/appearance/FileExplorerLayoutManager';
 import { OwnershipChip } from '@/client/lilka/features/console/components/OwnershipChip';
+import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { IconThemeManager, ThemeManager } from '@/client/lilka/features/console/views/AppearanceView/AppearanceView';
 import { BackgroundManager } from '@/client/lilka/features/console/views/AppearanceView/BackgroundManager';
 import { MemoryScopeDetail } from '@/client/lilka/features/memories/components/MemoryScopePanel';
@@ -424,6 +425,7 @@ function VoicePreferenceSettings() {
 
 function PersonalMemorySettings() {
   const auth = useAuth();
+  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   return (
     <PersonalContent
       title={uiText('console.my.memory.c4baca')}
@@ -436,6 +438,7 @@ function PersonalMemorySettings() {
           : uiText('settings.local.profile.available.offline.on.this.device.758971')}
       </InlineStatus>
       <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
+      {settings.data?.id ? <ScopedHookConfiguration owner={{ type: 'user', id: settings.data.id }} /> : null}
     </PersonalContent>
   );
 }

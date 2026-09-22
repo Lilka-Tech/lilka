@@ -8,6 +8,7 @@ import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -167,6 +168,8 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           ) : null}
         </div>
       </CollapsibleCard>
+
+      <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={scopedProjectId ? ['user', 'project'] : ['user']} />
 
       <CollapsibleCard
         defaultExpanded
