@@ -136,6 +136,15 @@ describe('AgentRouter', () => {
       compatibilityDiagnostics: [],
       effectivePolicyHash: 'policy-hash',
     };
+    const catalog = {
+      list: async () => [{ ref: { kind: 'decision', id: '00000000-0000-4000-8000-000000000402' }, name: 'Laya local', capabilities: ['selection', 'confidence'] }],
+      inspect: async () => [],
+    } as any;
+    const policyService = {
+      resolveEffectivePolicy: async () => policy,
+      resolveEffectivePolicySummary: async () => ({ controller: 'closed', memoryRetrieval: true, knowledgeRetrieval: true, toolFilter: policy.toolFilter,
+        hasSubagentRoute: false, loopEngine: { kind: 'decision', ref: '00000000-0000-4000-8000-000000000402' }, toolRoutingEngine: { kind: 'none', ref: null } }),
+    } as any;
     const router = new AgentRouter(
       createPinoLoggerMock() as any,
       { execute: async () => [] } as any,
@@ -151,35 +160,9 @@ describe('AgentRouter', () => {
       { execute: async () => ({}) } as any,
       { execute: async () => ({}) } as any,
       { execute: async () => [] } as any,
-      {
-        list: async () => [
-          {
-            ref: {
-              kind: 'decision',
-              id: '00000000-0000-4000-8000-000000000402',
-            },
-            name: 'Laya local',
-            capabilities: ['selection', 'confidence'],
-          },
-        ],
-        inspect: async () => [],
-      } as any,
+      catalog,
       undefined,
-      {
-        resolveEffectivePolicy: async () => policy,
-        resolveEffectivePolicySummary: async () => ({
-          controller: 'closed',
-          memoryRetrieval: true,
-          knowledgeRetrieval: true,
-          toolFilter: policy.toolFilter,
-          hasSubagentRoute: false,
-          loopEngine: {
-            kind: 'decision',
-            ref: '00000000-0000-4000-8000-000000000402',
-          },
-          toolRoutingEngine: { kind: 'none', ref: null },
-        }),
-      } as any,
+      policyService,
     );
 
     const result = await router.queryAgentEffectiveRuntime({
@@ -240,6 +223,21 @@ describe('AgentRouter', () => {
       compatibilityDiagnostics: [],
       effectivePolicyHash: 'same-hash',
     };
+    const catalog = {
+      list: async () => [
+        { ref: { kind: 'decision', id: engineId }, name: 'Laya', capabilities: ['selection'], unavailableReason: 'offline' },
+        { ref: { kind: 'decision', id: incompatibleEngineId }, name: 'Limited decision model', capabilities: [] },
+      ],
+      inspect: async () => [
+        { operation: 'loop', code: 'COGNITIVE_ENGINE_UNAVAILABLE', message: 'Laya is offline' },
+        { operation: 'tool_selection', code: 'COGNITIVE_CAPABILITY_UNSUPPORTED', message: 'Laya cannot select tools' },
+      ],
+    } as any;
+    const policyService = {
+      resolveEffectivePolicy: async () => policy,
+      resolveEffectivePolicySummary: async () => ({ controller: 'closed', memoryRetrieval: false, knowledgeRetrieval: false, toolFilter: policy.toolFilter,
+        hasSubagentRoute: false, loopEngine: { kind: 'decision', ref: engineId }, toolRoutingEngine: { kind: 'none', ref: null } }),
+    } as any;
     const router = new AgentRouter(
       createPinoLoggerMock() as any,
       { execute: async () => [] } as any,
@@ -252,46 +250,9 @@ describe('AgentRouter', () => {
       {} as any,
       {} as any,
       {} as any,
-      {
-        list: async () => [
-          {
-            ref: { kind: 'decision', id: engineId },
-            name: 'Laya',
-            capabilities: ['selection'],
-            unavailableReason: 'offline',
-          },
-          {
-            ref: { kind: 'decision', id: incompatibleEngineId },
-            name: 'Limited decision model',
-            capabilities: [],
-          },
-        ],
-        inspect: async () => [
-          {
-            operation: 'loop',
-            code: 'COGNITIVE_ENGINE_UNAVAILABLE',
-            message: 'Laya is offline',
-          },
-          {
-            operation: 'tool_selection',
-            code: 'COGNITIVE_CAPABILITY_UNSUPPORTED',
-            message: 'Laya cannot select tools',
-          },
-        ],
-      } as any,
+      catalog,
       undefined,
-      {
-        resolveEffectivePolicy: async () => policy,
-        resolveEffectivePolicySummary: async () => ({
-          controller: 'closed',
-          memoryRetrieval: false,
-          knowledgeRetrieval: false,
-          toolFilter: policy.toolFilter,
-          hasSubagentRoute: false,
-          loopEngine: { kind: 'decision', ref: engineId },
-          toolRoutingEngine: { kind: 'none', ref: null },
-        }),
-      } as any,
+      policyService,
     );
     const result = await router.queryAgentEffectiveRuntime({
       agentId,

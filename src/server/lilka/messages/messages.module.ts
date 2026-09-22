@@ -88,6 +88,7 @@ import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
 import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
+import { RuntimeInspectionAdapter } from './outbound/adapters/runtime-inspection.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
@@ -146,6 +147,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ConversationGenerationRunService,
     ClosedExecutionCheckpointService,
     ClosedConversationSessionService,
+    RuntimeInspectionAdapter,
     { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     ConversationGenerationBootstrapService,
     ConversationGenerationSubscribeGuardService,

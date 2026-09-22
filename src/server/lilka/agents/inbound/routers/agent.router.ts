@@ -1,19 +1,16 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, Optional } from '@nestjs/common';
-import { ModuleRef } from '@nestjs/core';
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
-import { DECISION_OPERATION } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
-import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
-import type { DecisionDomain } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
-import { ClosedConversationSessionService } from '@/server/lilka/messages/domain/services/closed-conversation-session.service';
 import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
 import { AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
-import { COGNITIVE_OPERATIONS, CognitiveEngineRefSchema, type CognitiveOperation } from '@/server/shared/types/cognitive-policy';
+import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
+import { AgentRuntimeInspector, RuntimeInspectionSchema } from '../../application/services/agent-runtime-inspection.service';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
@@ -52,58 +49,6 @@ import {
   UpdateAgentSchema,
 } from '../dtos/agent.dto';
 
-const RuntimeInspectionSchema = z.object({
-  controller: z.enum(['closed', 'generative']),
-  effectivePolicyHash: z.string(),
-  capabilitySetHash: z.string().nullable(),
-  capabilitySetHashStatus: z.enum(['runtime_snapshot_required', 'available']),
-  memoryRetrieval: z.boolean(),
-  knowledgeRetrieval: z.boolean(),
-  toolFilter: z.object({ denyAll: z.boolean().optional(), denied: z.array(z.string()).optional(), allowed: z.array(z.string()).optional() }).nullable(),
-  hasSubagentRoute: z.boolean(),
-  loopEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
-  toolRoutingEngine: z.object({ kind: z.enum(['model', 'decision', 'acp', 'none']), ref: z.string().nullable() }),
-  operations: z.array(
-    z.object({
-      operation: z.enum(COGNITIVE_OPERATIONS),
-      controller: z.enum(['closed', 'generative']),
-      engine: z.object({ kind: z.enum(['model', 'decision', 'acp']), ref: z.string(), name: z.string(), capabilities: z.array(z.string()) }).nullable(),
-      questionKind: z.enum(['choice', 'score', 'noul']).nullable(),
-      fallbackOn: z.array(z.string()),
-      onUnsupported: z.enum(['error', 'skip']).nullable(),
-      source: z.enum(['agent', 'project_default', 'project_restriction']).nullable(),
-      capabilityScope: z.object({
-        denyAll: z.boolean().optional(),
-        allowed: z.array(z.string()),
-        denied: z.array(z.string()),
-        dynamicCatalog: z.literal(true),
-      }),
-      argumentCoverage: z.object({
-        status: z.enum(['dynamic', 'not_applicable']),
-        sources: z.array(z.string()),
-        capabilities: z.array(z.unknown()).optional(),
-      }),
-      contract: z.unknown().optional(),
-      contractStatus: z.enum(['available', 'not_applicable', 'unavailable']),
-      contractReason: z.string().optional(),
-      materialization: z.array(z.unknown()).optional(),
-      executionLimits: z.unknown().optional(),
-      completionProbabilityThreshold: z.number().optional(),
-      limits: z.object({ timeoutMs: z.number().nullable(), maxRetries: z.number().nullable(), minConfidence: z.number().nullable() }),
-      status: z.enum(['compatible', 'unavailable', 'incompatible', 'unconfigured']),
-      diagnostics: z.array(z.object({ code: z.string(), message: z.string() })),
-    }),
-  ),
-  compatibilityDiagnostics: z.array(z.object({ code: z.string(), operation: z.enum(COGNITIVE_OPERATIONS).optional(), message: z.string() })),
-});
-
-function questionKindFor(operation: CognitiveOperation, controller: 'closed' | 'generative'): 'choice' | 'score' | 'noul' | null {
-  if (controller !== 'closed') return null;
-  if (operation === 'memory_selection' || operation === 'knowledge_selection' || operation === 'context_selection') return 'score';
-  if (operation === 'reasoning' || operation === 'generation' || operation === 'coding' || operation === 'memory_write') return null;
-  return 'choice';
-}
-
 @Router()
 export class AgentRouter {
   constructor(
@@ -118,9 +63,9 @@ export class AgentRouter {
     private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
     private readonly queryDecisionModelsUseCase: QueryDecisionModelsUseCase,
     private readonly cognitiveCatalog: CognitiveEngineCatalogService,
-    @Optional() private readonly compositionSeeds?: AgentCompositionSeedService,
-    @Optional() private readonly projectRuntimeContextPolicy?: ProjectRuntimeContextPolicyService,
-    @Optional() private readonly moduleRef?: ModuleRef,
+    @Optional() private readonly compositionSeeds: AgentCompositionSeedService | undefined,
+    @Optional() private readonly projectRuntimeContextPolicy: ProjectRuntimeContextPolicyService | undefined,
+    @Optional() private readonly runtimeInspectionPort?: RuntimeInspectionPort,
   ) {}
 
   @Mutation({
@@ -218,6 +163,17 @@ export class AgentRouter {
     return toAgentResponse(agent);
   }
 
+  @Query({
+    input: z.object({ agentId: UuidSchema, projectId: UuidSchema, userPrompt: z.string().max(20000).optional(), selectedToolName: z.string().max(200).optional() }),
+    output: RuntimeInspectionSchema,
+  })
+  async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string; userPrompt?: string; selectedToolName?: string }) {
+    const agent = await this.queryAgentByIdUseCase.execute(input.agentId as never);
+    if (!agent) throw new TRPCError({ code: 'NOT_FOUND', message: 'Agent not found in project' });
+    if (!this.projectRuntimeContextPolicy) throw new Error('Runtime policy service unavailable');
+    return new AgentRuntimeInspector(this.projectRuntimeContextPolicy, this.cognitiveCatalog, this.runtimeInspectionPort).inspect({ agent, ...input });
+  }
+
   @Mutation({
     input: UpdateAgentSchema,
     output: AgentResponseSchema,
@@ -230,6 +186,14 @@ export class AgentRouter {
       throw new TRPCError({ code: 'BAD_REQUEST', message: 'This agent is managed in the Behaviors hub' });
     }
 
+    await this.validateRuntimeUpdate(existing, data);
+
+    const agent = await this.updateAgentUseCase.execute(data.id, data).catch(throwAgentMutationError);
+
+    return toAgentResponse(agent);
+  }
+
+  private async validateRuntimeUpdate(existing: any, data: UpdateAgentInput) {
     if (existing && this.projectRuntimeContextPolicy && ('runtimeProfile' in data || 'runtimeBehaviorOverrides' in data || 'cognitivePolicy' in data)) {
       const candidate = { ...existing, ...data } as typeof existing;
       const policy = await this.projectRuntimeContextPolicy.resolveEffectivePolicy(candidate, candidate.scopeProjectId);
@@ -239,10 +203,6 @@ export class AgentRouter {
           throw new TRPCError({ code: 'BAD_REQUEST', message: diagnostics.map((item) => `${item.operation}: ${item.code}: ${item.message}`).join('; ') });
       }
     }
-
-    const agent = await this.updateAgentUseCase.execute(data.id, data).catch(throwAgentMutationError);
-
-    return toAgentResponse(agent);
   }
 
   @Mutation({
@@ -272,171 +232,6 @@ export class AgentRouter {
     });
 
     return toAgentResponse(agent);
-  }
-
-  @Query({
-    input: z.object({
-      agentId: UuidSchema,
-      projectId: UuidSchema,
-      userPrompt: z.string().max(20000).optional(),
-      selectedToolName: z.string().max(200).optional(),
-    }),
-    output: RuntimeInspectionSchema,
-  })
-  async queryAgentEffectiveRuntime(@Input() input: { agentId: string; projectId: string; userPrompt?: string; selectedToolName?: string }) {
-    if (!this.projectRuntimeContextPolicy) throw new Error('Runtime policy service unavailable');
-    const agent = await this.queryAgentByIdUseCase.execute(input.agentId as never);
-    if (!agent || agent.scopeProjectId !== input.projectId) {
-      throw new TRPCError({ code: 'NOT_FOUND', message: 'Agent not found in project' });
-    }
-    const [policy, summary, catalog] = await Promise.all([
-      this.projectRuntimeContextPolicy.resolveEffectivePolicy(agent, input.projectId),
-      this.projectRuntimeContextPolicy.resolveEffectivePolicySummary(agent, input.projectId),
-      this.cognitiveCatalog.list(),
-    ]);
-    const descriptors = new Map(catalog.map((entry) => [`${entry.ref.kind}:${entry.ref.id}`, entry]));
-    const catalogDiagnostics = await this.cognitiveCatalog.inspect(policy);
-    const compatibilityDiagnostics = [
-      ...policy.compatibilityDiagnostics,
-      ...catalogDiagnostics.map((entry) => ({ code: entry.code, operation: entry.operation, message: entry.message })),
-    ];
-    let inspection: Awaited<ReturnType<ClosedConversationSessionService['inspect']>> = null;
-    let capabilityInspection: Awaited<ReturnType<ClosedConversationSessionService['inspectCapabilities']>> | null = null;
-    if (this.moduleRef) {
-      try {
-        capabilityInspection = await this.moduleRef.get(ClosedConversationSessionService, { strict: false }).inspectCapabilities({
-          agentId: input.agentId as never,
-          projectId: input.projectId as never,
-          userPrompt: input.userPrompt ?? '',
-        });
-      } catch (error) {
-        compatibilityDiagnostics.push({
-          code: 'capability_inspection_unavailable',
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-    if (policy.controller === 'closed' && this.moduleRef) {
-      try {
-        inspection = await this.moduleRef.get(ClosedConversationSessionService, { strict: false }).inspect({
-          agentId: input.agentId as never,
-          projectId: input.projectId as never,
-          userPrompt: input.userPrompt ?? '',
-        });
-      } catch (error) {
-        compatibilityDiagnostics.push({
-          code: 'closed_inspection_unavailable',
-          operation: 'loop',
-          message: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-    const runtimeFacts = inspection ?? capabilityInspection;
-    const operations = await Promise.all(
-      COGNITIVE_OPERATIONS.map(async (operation) => {
-        const route = policy.routes[operation];
-        const engineRef = route?.engines[0];
-        const descriptor = engineRef ? descriptors.get(`${engineRef.kind}:${engineRef.id}`) : undefined;
-        let operationInspection: { contract: unknown; materialization: unknown[] } | null = operation === 'loop' ? inspection : null;
-        const domain =
-          operation === 'context_selection'
-            ? 'knowledge_gate'
-            : (Object.entries(DECISION_OPERATION).find(([, value]) => value === operation)?.[0] as DecisionDomain | undefined);
-        if (operation !== 'loop' && engineRef?.kind === 'decision' && domain && runtimeFacts?.state && this.moduleRef) {
-          try {
-            operationInspection = await this.moduleRef.get(DecisionOrchestratorService, { strict: false }).inspectOperation(
-              {
-                agent: { ...agent, cognitivePolicy: policy } as never,
-                domain,
-                state: runtimeFacts.state,
-                context: { selectedToolName: input.selectedToolName },
-              },
-              operation,
-            );
-          } catch (error) {
-            compatibilityDiagnostics.push({
-              code: 'operation_contract_unavailable',
-              operation,
-              message: error instanceof Error ? error.message : String(error),
-            });
-          }
-        }
-        const diagnostics = compatibilityDiagnostics.filter((entry) => entry.operation === operation);
-        const status = !route?.engines.length
-          ? 'unconfigured'
-          : diagnostics.length
-            ? descriptor?.unavailableReason
-              ? 'unavailable'
-              : 'incompatible'
-            : 'compatible';
-        return {
-          operation,
-          controller: policy.controller,
-          engine: engineRef
-            ? {
-                kind: engineRef.kind,
-                ref: engineRef.id,
-                name: descriptor?.name ?? engineRef.id,
-                capabilities: descriptor?.capabilities ?? [],
-              }
-            : null,
-          questionKind: operationInspection
-            ? ((operationInspection.contract as { providerNeutral?: { space?: { questions?: Array<{ kind: 'choice' | 'score' | 'noul' }> } } })?.providerNeutral
-                ?.space?.questions?.[0]?.kind ?? questionKindFor(operation, policy.controller))
-            : engineRef?.kind === 'decision'
-              ? questionKindFor(operation, 'closed')
-              : null,
-          contractStatus: operationInspection ? 'available' : engineRef?.kind === 'decision' ? 'unavailable' : 'not_applicable',
-          ...(!operationInspection
-            ? {
-                contractReason:
-                  engineRef?.kind === 'decision'
-                    ? 'decision_contract_unavailable'
-                    : engineRef
-                      ? 'generative_operation_has_no_system1_contract'
-                      : 'operation_unconfigured',
-              }
-            : {}),
-          fallbackOn: route?.fallbackOn ?? [],
-          onUnsupported: route?.onUnsupported ?? null,
-          source: policy.provenance[`routes.${operation}`]?.source ?? null,
-          capabilityScope: {
-            ...(policy.toolFilter?.denyAll ? { denyAll: true } : {}),
-            allowed: policy.toolFilter?.allowed ?? [],
-            denied: policy.toolFilter?.denied ?? [],
-            dynamicCatalog: true as const,
-          },
-          argumentCoverage: {
-            status: route?.engines.length ? ('dynamic' as const) : ('not_applicable' as const),
-            sources: [...new Set(runtimeFacts?.materialization.flatMap((item) => Object.values(item.arguments).map((argument) => argument.source)) ?? [])],
-            capabilities: runtimeFacts?.materialization ?? [],
-          },
-          ...(operationInspection
-            ? {
-                contract: operationInspection.contract,
-                materialization: operationInspection.materialization,
-                executionLimits: inspection?.limits,
-                completionProbabilityThreshold: operation === 'loop' ? inspection?.completionProbabilityThreshold : undefined,
-              }
-            : {}),
-          limits: {
-            timeoutMs: route?.timeoutMs ?? null,
-            maxRetries: route?.maxRetries ?? null,
-            minConfidence: route?.minConfidence ?? null,
-          },
-          status,
-          diagnostics: diagnostics.map(({ code, message }) => ({ code, message })),
-        };
-      }),
-    );
-    return RuntimeInspectionSchema.parse({
-      ...summary,
-      effectivePolicyHash: policy.effectivePolicyHash,
-      capabilitySetHash: runtimeFacts?.capabilitySetHash ?? null,
-      capabilitySetHashStatus: runtimeFacts ? 'available' : 'runtime_snapshot_required',
-      operations,
-      compatibilityDiagnostics,
-    });
   }
 
   @Mutation({
