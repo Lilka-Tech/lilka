@@ -6,7 +6,7 @@ import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity'
 import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { ProviderEntity } from '@/server/lilka/providers/domain/entities/provider.entity';
-import { ClosedAgentExecutorService } from './application/services/closed-agent-executor.service';
+import { ClosedAgentExecutorService } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import { CognitiveEngineCatalogService } from './application/services/cognitive-engine-catalog.service';
 import { CognitiveModelRouterService } from './application/services/cognitive-model-router.service';
 import { CognitiveRuntimeMigrationSeed as OperationalCognitiveRuntimeMigrationSeed } from './application/services/cognitive-runtime-migration.seed';

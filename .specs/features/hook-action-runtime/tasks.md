@@ -522,9 +522,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-12, HAR-25–29, HAR-31–36, HAR-41–42, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Closed session, closed executor, runtime inspection, and their contracts contain no cognitive-runtime import, topology-only carrier, decision-model query, or System 1/System 2 lifecycle branch.
-- [ ] Focused tests preserve closed resume/recovery, fallback, cancellation, Tool execution, inspection redaction, correlation, and exact terminal outcomes.
-- [ ] Build gate passes; commit is `refactor(runtime): genericize closed agent execution`.
+- [x] Closed session, closed executor, runtime inspection, and their contracts contain no cognitive-runtime import, topology-only carrier, decision-model query, or System 1/System 2 lifecycle branch.
+- [x] Focused tests preserve closed resume/recovery, fallback, cancellation, Tool execution, inspection redaction, correlation, and exact terminal outcomes.
+- [x] Build gate passes; commit is `refactor(runtime): genericize closed agent execution`.
 **Tests**: integration
 **Gate**: build
 

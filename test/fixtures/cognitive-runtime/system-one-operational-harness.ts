@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
-import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { ClosedAgentExecutorService, type ClosedExecutionResult } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import type { CapabilityProposal } from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
 
 export type OperationalScenarioId = 'jira-tickets' | 'folder-lookup' | 'git-status' | 'project-knowledge';

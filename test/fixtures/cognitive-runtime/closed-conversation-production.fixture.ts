@@ -1,5 +1,5 @@
 import { expect } from 'bun:test';
-import { ClosedAgentExecutorService } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { ClosedAgentExecutorService } from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 import type { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
 import { JevDecisionModelAdapter } from '@/server/lilka/cognitive-runtime/outbound/adapters/jev-decision-model.adapter';
 import type { ConversationGenerationRunRepository } from '@/server/lilka/messages/domain/repositories/conversation-generation-run.repository';

@@ -1,6 +1,10 @@
-import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import type { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
-import type { ClosedConversationSessionService } from '../../domain/services/closed-conversation-session.service';
+import {
+  Injectable,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from "@nestjs/common";
+import type { RuntimeInspectionPort } from "@/server/shared/modules/runtime/runtime-inspection.port";
+import type { ClosedConversationSessionService } from "../../domain/services/closed-conversation-session.service";
 
 @Injectable()
 export class RuntimeInspectionAdapter implements OnModuleInit, OnModuleDestroy {
@@ -24,7 +28,7 @@ export class RuntimeInspectionAdapter implements OnModuleInit, OnModuleDestroy {
     return Promise.resolve({
       operation: request.operation,
       available: false,
-      reason: 'operation inspection is provided by hook execution traces',
+      reason: "operation inspection is provided by hook execution traces",
     });
   }
 }
