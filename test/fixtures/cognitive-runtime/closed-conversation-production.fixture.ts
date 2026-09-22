@@ -345,16 +345,18 @@ function answerForQuestion(id: string, question: any, effectCount: number, optio
 }
 
 function chooseFixtureAnswer(id: string, keys: string[], effectCount: number, options: Record<string, any>): string {
-  if (options.helperViaResolver && effectCount === 0) return id === 'resolve_context' ? 'proposal:registry:read_identity' : 'proposal:registry:read_status';
-  if (options.helper) {
-    if (effectCount === 0) return 'proposal:registry:read_identity';
-    return effectCount === 1 ? 'proposal:registry:read_status' : 'DONE';
-  }
-  return effectCount
-    ? keys.includes('DONE')
-      ? 'DONE'
-      : (keys.at(-1) ?? 'ABSTAIN')
-    : (keys.find((key) => key.startsWith('proposal:')) ?? keys[0] ?? 'ABSTAIN');
+  if (options.helperViaResolver && effectCount === 0) return helperResolverAnswer(id);
+  if (options.helper) return helperAnswer(effectCount);
+  if (!effectCount) return keys.find((key) => key.startsWith('proposal:')) ?? keys[0] ?? 'ABSTAIN';
+  return keys.includes('DONE') ? 'DONE' : (keys.at(-1) ?? 'ABSTAIN');
+}
+
+function helperResolverAnswer(questionId: string): string {
+  return questionId === 'resolve_context' ? 'proposal:registry:read_identity' : 'proposal:registry:read_status';
+}
+
+function helperAnswer(effectCount: number): string {
+  return ['proposal:registry:read_identity', 'proposal:registry:read_status', 'DONE'][Math.min(effectCount, 2)] ?? 'DONE';
 }
 
 export async function settle(service: ConversationGenerationRunService, runId: any) {
