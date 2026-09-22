@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { OperationalResultView, parseOperationalResult } from '@/client/lilka/components/molecules/AgentMsg/OperationalResultView';
 import { agentId, cleanup, conversationId, fixture, settle } from '../../../../../../../fixtures/cognitive-runtime/closed-conversation-production.fixture';
 
 afterEach(() => {
@@ -6,6 +9,33 @@ afterEach(() => {
 });
 
 describe('production closed conversation entry', () => {
+  it('S1OA-24 persists and renders the exact failed operation and recoverable partial state', async () => {
+    for (const [options, operation, capability, partial] of [
+      [{ revoke: true }, 'read_status', 'registry:read_status', []],
+      [{ failDecisionOnce: true }, 'loop', undefined, []],
+      [{ helper: true, failTool: true }, 'read_status', 'registry:read_status', [{ accountName: 'caleul' }]],
+    ] as const) {
+      const f = fixture(options);
+      const started = await f.router.startConversationGeneration({ agentId, userPrompt: 'read status' } as any);
+      await settle(f.service, started.runId);
+      const result = parseOperationalResult(f.messages.at(-1).text)!;
+      expect(result.outcomes.at(-1)).toMatchObject({
+        kind: 'conclusion',
+        failedOperation: { operation, ...(capability ? { capability: { id: capability } } : {}) },
+        partialResult: partial,
+        recoverableAction: { kind: 'retry' },
+      });
+      const markup = renderToStaticMarkup(createElement(OperationalResultView, { result }));
+      expect(markup).toContain(operation);
+      expect(markup).not.toContain('Operation: runtime');
+      expect(markup).toContain('retry');
+      if (options.failTool) {
+        expect(markup).toContain('status_backend_unavailable');
+        expect(markup).toContain('caleul');
+      }
+      if (options.revoke) expect(markup).toContain('capability_missing');
+    }
+  });
   it('blocks an unavailable executor, unsupported kind and invalid required source before effects', async () => {
     for (const [options, expected] of [
       [{ unavailableEngine: true }, 'loop: decision_executor_unavailable'],

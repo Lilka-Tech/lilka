@@ -14,3 +14,14 @@ Assumption: presentation declarations describe data and confer no execution auth
 | Unknown data fallback | same file :26 `expect(projectOperationalCollection('obs', value)).toEqual(...)` | Raw fallback retains original data |
 
 Reverse mapping: production assertions map to S1OA-22/23/27; projector assertions map to S1OA-23. No unanchored tests. Payload values and native markup are asserted, not call counts. Existing test locations and bounded runner follow tasks.md. Adequacy A/B/C/D PASS. No tests removed/skipped/weakened. Gate: 6 pass, 0 fail, 84 assertions across production, projector and native DOM tests (`/tmp/s1oa-t33.log`).
+
+## T34
+
+Assumption: an effect failure concludes with preserved successful observations and retry guidance. Files: executor, result schema/persistence/renderer and public fixture/test. Success: revocation names read_status, provider failure names loop, partial tool failure preserves the identity helper output.
+
+| Criterion | Exact assertion | Outcome |
+| --- | --- | --- |
+| S1OA-24 failure identity, partial state, recovery | `test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts:24` `expect(result.outcomes.at(-1)).toMatchObject(...)` | Exact operation/capability, partialResult and retry for all three real run paths |
+| Production rendering | same test `expect(markup).toContain(operation)`, `expect(markup).not.toContain('Operation: runtime')`, `expect(markup).toContain('status_backend_unavailable')` | Persisted conclusion renders identity/reason/partial helper |
+
+Reverse mapping: every new assertion belongs to S1OA-24. Adequacy A/B/C/D PASS: persisted payload and renderer values asserted; no test weakened/skipped; existing domain/DOM conventions followed. Gate: 22 pass, 0 fail, 126 assertions (`/tmp/s1oa-t34.log`).

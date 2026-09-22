@@ -233,7 +233,8 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
               {outcome.status}: {outcome.stopReason}
             </strong>
             <p style={{ margin: '4px 0' }}>
-              {uiText('operational.operationLabel')} {latestOperation?.operation ?? 'runtime'}
+              {uiText('operational.operationLabel')} {outcome.failedOperation?.operation ?? latestOperation?.operation ?? 'loop'}
+              {outcome.failedOperation?.capability ? ` · ${outcome.failedOperation.capability.id}` : ''}
             </p>
             {outcome.partialResult !== undefined ? (
               <>

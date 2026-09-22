@@ -18,6 +18,7 @@ export type ClosedObservation = {
 export type ClosedExecutionResult = {
   status: 'completed' | 'waiting_input' | 'partial' | 'failed';
   stopReason: string;
+  failedOperation?: { operation: string; capability?: CapabilityProposal['capability'] };
   effectivePolicyHash: string;
   capabilitySetHash: string;
   observations: ClosedObservation[];
@@ -121,6 +122,7 @@ export class ClosedAgentExecutorService {
     let lastFingerprint: string | undefined;
     let repeats = 0;
     let decisionRecorded = false;
+    let activeOperation: NonNullable<ClosedExecutionResult['failedOperation']> = { operation: 'loop' };
     const finish = (
       status: ClosedExecutionResult['status'],
       stopReason: string,
@@ -128,6 +130,7 @@ export class ClosedAgentExecutorService {
     ): ClosedExecutionResult => ({
       status,
       stopReason,
+      ...(status !== 'completed' ? { failedOperation: activeOperation } : {}),
       effectivePolicyHash: input.effectivePolicyHash,
       capabilitySetHash,
       observations,
@@ -153,6 +156,7 @@ export class ClosedAgentExecutorService {
 
     try {
       while (steps < input.limits.maxSteps) {
+        activeOperation = { operation: 'loop' };
         decisionRecorded = false;
         input.signal.throwIfAborted();
         if (Date.now() - started >= input.limits.timeoutMs) return finish('partial', 'timeout');
@@ -191,6 +195,7 @@ export class ClosedAgentExecutorService {
         if (decision.action === 'ask_user') return finish('waiting_input', 'input_required');
         const proposal = step.proposals.find(({ id }) => id === decision.proposalId);
         if (!proposal) return finish('failed', 'proposal_missing');
+        activeOperation = { operation: proposal.operation, capability: proposal.capability };
         const resolved = await input.resolveArguments(proposal, observations);
         if (resolved.missingInput)
           return finish('waiting_input', 'input_required', {
@@ -247,6 +252,7 @@ export class ClosedAgentExecutorService {
           evidence: effect.evidence ?? [],
         });
         if (effect.ok) completed.add(guard.fingerprint);
+        else return finish('partial', effect.error);
       }
       return finish('partial', 'step_budget_exceeded');
     } catch (error) {

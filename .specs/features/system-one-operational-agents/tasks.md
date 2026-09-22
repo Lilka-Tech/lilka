@@ -825,7 +825,7 @@ T29 → T30 → T31 → T32
 **Depends on**: T33
 **Requirement**: S1OA-24
 **Done when**:
-- [ ] Revocation, provider failure and partial tool failure render exact operation, preserved results and recovery from actual persisted output.
+- [x] Revocation, provider failure and partial tool failure render exact operation, preserved results and recovery from actual persisted output.
 **Tests**: public production + renderer
 **Gate**: full
 **Commit**: `fix(cognitive-runtime): preserve failed operation context`

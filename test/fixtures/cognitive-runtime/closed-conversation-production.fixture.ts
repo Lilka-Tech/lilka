@@ -34,6 +34,7 @@ export function fixture(
     invalidSource?: boolean;
     policy?: CognitivePolicy;
     failDecisionOnce?: boolean;
+    failTool?: boolean;
     missingAnswerOnce?: boolean;
     generativeRouter?: CognitiveModelRouterService;
     engineCalls?: string[];
@@ -94,6 +95,7 @@ export function fixture(
     execute: async (args: unknown) => {
       expect(isSystem2Forbidden()).toBe(true);
       effects.push(args);
+      if (options.failTool) throw new Error('status_backend_unavailable');
       return { status: 'ready', evidence: 'project:local' };
     },
   };

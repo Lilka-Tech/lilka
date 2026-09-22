@@ -911,6 +911,8 @@ export class ClosedConversationSessionService {
           id: 'conclusion',
           status: result.status === 'waiting_input' ? 'partial' : result.status,
           stopReason: result.stopReason,
+          failedOperation: result.failedOperation ?? (result.status !== 'completed' ? { operation: 'loop' } : undefined),
+          ...(result.status !== 'completed' ? { partialResult: result.observations.filter((observation) => observation.ok).map(displayValue) } : {}),
           result: result.observations.filter((observation) => observation.ok).map(displayValue),
           recoverableAction: {
             kind: result.status === 'completed' ? 'none' : result.status === 'waiting_input' ? 'resume' : 'retry',

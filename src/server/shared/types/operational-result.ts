@@ -245,6 +245,7 @@ const OutcomeSchemas: Record<string, z.ZodType<unknown>> = {
     id: z.string(),
     status: z.enum(['completed', 'abstained', 'unsupported', 'invalid', 'partial', 'failed']),
     stopReason: z.string(),
+    failedOperation: z.object({ operation: z.string(), capability: CapabilityRefSchema.optional() }).optional(),
     result: z.unknown().optional(),
     partialResult: z.unknown().optional(),
     recoverableAction: z.object({ kind: z.enum(['none', 'retry', 'ask_user', 'configure', 'resume']), detail: z.string().optional() }),
@@ -328,6 +329,10 @@ export type OperationalOutcomeV2 =
       id: string;
       status: 'completed' | 'abstained' | 'unsupported' | 'invalid' | 'partial' | 'failed';
       stopReason: string;
+      failedOperation?: {
+        operation: string;
+        capability?: { kind: 'tool' | 'mcp' | 'filesystem' | 'knowledge' | 'memory' | 'agent' | 'workflow'; id: string; transport?: string };
+      };
       result?: unknown;
       partialResult?: unknown;
       recoverableAction: { kind: 'none' | 'retry' | 'ask_user' | 'configure' | 'resume'; detail?: string };
