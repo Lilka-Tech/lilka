@@ -90,7 +90,7 @@ import { TaskTriggerExecutionMigrationSeed } from './outbound/seed/task-trigger-
   providers: [
     AiPort,
     CustomOpenAiCompatibleProviderFactory,
-    { provide: OAUTH_PROVIDER_ADAPTER, useClass: OAuthProviderAdapter },
+    { provide: OAUTH_PROVIDER_ADAPTER, useExisting: OAuthProviderAdapter },
     TaskRouter,
     CommandTaskValidationService,
     TaskAbortRegistryService,
