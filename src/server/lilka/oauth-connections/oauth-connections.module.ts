@@ -17,7 +17,10 @@ import { OAuthConnectionSchemaMigrationSeed } from './outbound/seed/oauth-connec
 @Module({
   imports: [TypeOrmModule.forFeature([OAuthConnectionEntity])],
   providers: [
-    { provide: OAuthConnectionsRepository, useClass: OAuthConnectionsRepositoryAdapter },
+    {
+      provide: OAuthConnectionsRepository,
+      useClass: OAuthConnectionsRepositoryAdapter,
+    },
     OAuthFlowService,
     OAuthTokenRefreshService,
     OAuthModelDiscoveryService,
@@ -29,13 +32,6 @@ import { OAuthConnectionSchemaMigrationSeed } from './outbound/seed/oauth-connec
     GitHubCopilotRuntimeService,
     OAuthConnectionSchemaMigrationSeed,
   ],
-  exports: [
-    OAuthProviderAdapter,
-    OAuthConnectionsRepository,
-    OAuthTokenRefreshService,
-    OAuthModelDiscoveryService,
-    GitHubCopilotRuntimeService,
-    ConnectOAuthUseCase,
-  ],
+  exports: [OAuthProviderAdapter, OAuthConnectionsRepository, OAuthModelDiscoveryService, GitHubCopilotRuntimeService, ConnectOAuthUseCase],
 })
 export class OAuthConnectionsModule {}
