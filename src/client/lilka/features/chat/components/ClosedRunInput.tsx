@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
 /** A suspended closed run resumes in-place; submitted values are validated again by the server. */
@@ -17,15 +18,19 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
     onError: (failure) => setError(failure.message),
   });
   const run = runQuery.data;
+  const refreshedCompletion = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (run?.runId && run.executorKind === 'closed' && run.status === 'completed') void utils.conversationRouter.invalidate();
+    if (run?.runId && run.executorKind === 'closed' && run.status === 'completed' && refreshedCompletion.current !== run.runId) {
+      refreshedCompletion.current = run.runId;
+      void utils.conversationRouter.invalidate();
+    }
   }, [run?.executorKind, run?.status, run?.runId, utils]);
   if (run?.status !== 'waiting_input' || !run.waitingInput) return null;
   const waiting = run.waitingInput;
   const properties = waiting.schema.properties as Record<string, { type?: string; title?: string; enum?: unknown[] }>;
   return (
     <form
-      aria-label="Required operational input"
+      aria-label={uiText('operational.operationalInput')}
       style={{ minWidth: 0, padding: 16, display: 'grid', gap: 8 }}
       onSubmit={(event) => {
         event.preventDefault();
@@ -54,7 +59,7 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
         }
       }}
     >
-      <strong>Input required to continue</strong>
+      <strong>{uiText('operational.inputToContinue')}</strong>
       {waiting.fields.map((field) => {
         const definition = properties[field] ?? {};
         const options = definition.enum ?? (definition.type === 'boolean' ? [false, true] : undefined);
@@ -75,7 +80,7 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
                   }))
                 }
               >
-                <option value="">Select a value</option>
+                <option value="">{uiText('operational.selectValue')}</option>
                 {options.map((option, index) => (
                   <option key={JSON.stringify(option)} value={definition.enum ? index : String(option)}>
                     {String(option)}
@@ -103,7 +108,7 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
       })}
       {error ? <p role="alert">{error}</p> : null}
       <button type="submit" disabled={resume.isPending}>
-        Resume operation
+        {uiText('operational.resumeOperation')}
       </button>
     </form>
   );

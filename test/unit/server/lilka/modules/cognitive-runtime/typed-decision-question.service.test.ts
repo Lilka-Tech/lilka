@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
 import type { DecisionProviderCapabilities } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
+import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
 
 const capabilities: DecisionProviderCapabilities = {
   protocolVersion: 'laya-v1',
@@ -73,9 +73,7 @@ describe('TypedDecisionQuestionService', () => {
       ],
       capabilities,
     );
-    const answer = [
-      { questionId: 'route', kind: 'choice' as const, selectedId: 'tool', probabilities: { tool: 0.55, other: 0.45 }, confidence: 0.55 },
-    ];
+    const answer = [{ questionId: 'route', kind: 'choice' as const, selectedId: 'tool', probabilities: { tool: 0.55, other: 0.45 }, confidence: 0.55 }];
 
     expect(service.normalizeBatch(question, answer, { threshold: 0.7, lowConfidenceAction: 'abstain' })[0]?.disposition).toBe('abstain');
     expect(service.normalizeBatch(question, answer, { threshold: 0.7, lowConfidenceAction: 'fallback' })[0]?.disposition).toBe('fallback');
@@ -121,10 +119,10 @@ describe('TypedDecisionQuestionService', () => {
 
   test('rejects unsupported planning and malformed batch answers before materialization', () => {
     expect(() =>
-      service.planBatch(
-        [{ need: 'ranking', id: 'rank', instruction: 'Rank', levels: [{ id: 'one', label: 'One', value: 1 }] }],
-        { ...capabilities, questionKinds: ['choice'] },
-      ),
+      service.planBatch([{ need: 'ranking', id: 'rank', instruction: 'Rank', levels: [{ id: 'one', label: 'One', value: 1 }] }], {
+        ...capabilities,
+        questionKinds: ['choice'],
+      }),
     ).toThrow('decision_question_kind_unsupported:rank:score');
 
     const questions = service.planBatch(
@@ -132,21 +130,14 @@ describe('TypedDecisionQuestionService', () => {
       capabilities,
     );
     expect(() =>
-      service.normalizeBatch(
-        questions,
-        [{ questionId: 'route', kind: 'choice', selectedId: 'invented', probabilities: { invented: 1 } }],
-        { threshold: 0.5, lowConfidenceAction: 'abstain' },
-      ),
+      service.normalizeBatch(questions, [{ questionId: 'route', kind: 'choice', selectedId: 'invented', probabilities: { invented: 1 } }], {
+        threshold: 0.5,
+        lowConfidenceAction: 'abstain',
+      }),
     ).toThrow('decision_choice_unknown:route:invented');
-    expect(() => service.normalizeBatch(questions, [], { threshold: 0.5, lowConfidenceAction: 'abstain' })).toThrow(
-      'decision_answer_missing:route',
-    );
+    expect(() => service.normalizeBatch(questions, [], { threshold: 0.5, lowConfidenceAction: 'abstain' })).toThrow('decision_answer_missing:route');
     expect(() =>
-      service.normalizeBatch(
-        questions,
-        [{ questionId: 'route', kind: 'noul', probabilityTrue: 0.8 }],
-        { threshold: 0.5, lowConfidenceAction: 'abstain' },
-      ),
+      service.normalizeBatch(questions, [{ questionId: 'route', kind: 'noul', probabilityTrue: 0.8 }], { threshold: 0.5, lowConfidenceAction: 'abstain' }),
     ).toThrow('decision_answer_kind_mismatch:route:choice:noul');
 
     const scoreQuestion = service.planBatch(
@@ -169,16 +160,9 @@ describe('TypedDecisionQuestionService', () => {
       ),
     ).toThrow('decision_score_legend_mismatch:rank');
 
-    const noulQuestion = service.planBatch(
-      [{ need: 'proposition', id: 'safe', instruction: 'Check', proposition: 'Safe' }],
-      capabilities,
-    );
+    const noulQuestion = service.planBatch([{ need: 'proposition', id: 'safe', instruction: 'Check', proposition: 'Safe' }], capabilities);
     expect(() =>
-      service.normalizeBatch(
-        noulQuestion,
-        [{ questionId: 'safe', kind: 'noul', probabilityTrue: 1.1 }],
-        { threshold: 0.5, lowConfidenceAction: 'abstain' },
-      ),
+      service.normalizeBatch(noulQuestion, [{ questionId: 'safe', kind: 'noul', probabilityTrue: 1.1 }], { threshold: 0.5, lowConfidenceAction: 'abstain' }),
     ).toThrow('decision_noul_probability_invalid:safe');
   });
 });

@@ -47,19 +47,27 @@ describe('CRU-08 real Agent persistence', () => {
     await app?.close();
   });
 
-  it('v0 ignores persisted cognitivePolicy on agents and always returns null in API responses', async () => {
-    const created = await app
-      .get(CreateAgentUseCase)
-      .execute(CreateAgentSchema.parse({ name: 'Cognitive persistence', executionStrategy: 'system_2_only', cognitivePolicy: policy }));
+  it('AD-021 preserves explicit policy through create, update and API reload', async () => {
+    const created = await app.get(CreateAgentUseCase).execute(
+      CreateAgentSchema.parse({
+        name: 'Cognitive persistence',
+        executionStrategy: 'system_2_only',
+        cognitivePolicy: policy,
+        runtimeProfile: 'custom',
+        runtimeBehaviorOverrides: { 'tool-routing': { enabled: false } },
+      }),
+    );
     const query = app.get(QueryAgentByIdUseCase);
     const reload = await query.execute(created.id);
-    expect(reload.cognitivePolicy).toBeNull();
-    expect(toAgentResponse(reload).cognitivePolicy).toBeNull();
+    expect(reload.cognitivePolicy).toEqual(policy);
+    expect(toAgentResponse(reload).cognitivePolicy).toEqual(policy);
+    expect(toAgentResponse(reload).runtimeProfile).toBe('custom');
+    expect(toAgentResponse(reload).runtimeBehaviorOverrides).toEqual({ 'tool-routing': { enabled: false } });
     await app.get(UpdateAgentUseCase).execute(created.id, UpdateAgentSchema.parse({ id: created.id, description: 'Renamed context' }));
-    expect((await query.execute(created.id)).cognitivePolicy).toBeNull();
+    expect((await query.execute(created.id)).cognitivePolicy).toEqual(policy);
     await app.get(UpdateAgentUseCase).execute(created.id, UpdateAgentSchema.parse({ id: created.id, cognitivePolicy: policy }));
     const afterAttemptedSave = await query.execute(created.id);
-    expect(afterAttemptedSave.cognitivePolicy).toBeNull();
+    expect(afterAttemptedSave.cognitivePolicy).toEqual(policy);
     expect(afterAttemptedSave.executionStrategy).toBe('system_2_only');
   });
 

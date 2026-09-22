@@ -52,13 +52,13 @@ const space: DecisionSpace = {
   ],
 };
 
+const originalFetch = globalThis.fetch;
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
 describe('JevDecisionModelAdapter', () => {
-  const originalFetch = globalThis.fetch;
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
   test('Laya aliases opaque candidate IDs and puts semantic goal first without losing normalized identities', async () => {
     const first = 'proposal:mcp:11111111-1111-4111-8111-111111111111:read_identity';
     const second = 'proposal:mcp:11111111-1111-4111-8111-111111111111:read_tickets';

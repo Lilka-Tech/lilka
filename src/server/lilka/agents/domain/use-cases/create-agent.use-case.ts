@@ -81,7 +81,6 @@ export class CreateAgentUseCase {
       ...mutationData,
       description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
     });
-    normalizedData.cognitivePolicy = null;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
     const agent = await this.agentRepository.createAgent({
       ...agentData,

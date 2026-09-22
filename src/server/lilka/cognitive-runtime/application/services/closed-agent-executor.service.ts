@@ -34,13 +34,13 @@ export type ClosedExecutionResult = {
 
 export type ClosedExecutionTraceEntry = {
   sequence: number;
-  kind: 'decision' | 'effect' | 'stop';
+  kind: 'decision' | 'effect' | 'stop' | 'generation';
   questionKind?: 'choice' | 'score' | 'noul';
   confidence?: number;
   probability?: number;
   questionId?: string;
   engine?: {
-    kind: 'decision';
+    kind: 'decision' | 'model';
     configuredEngineId: string;
     provider: string;
     model?: string;
@@ -61,7 +61,8 @@ export type ClosedExecutionTraceEntry = {
 };
 
 type Decision = {
-  action: 'execute' | 'done' | 'ask_user' | 'abstain';
+  action: 'execute' | 'done' | 'ask_user' | 'abstain' | 'observe';
+  observation?: ClosedObservation;
   proposalId?: string;
   decision?: unknown;
   generativeInvocations?: number;
@@ -73,6 +74,8 @@ export type ClosedExecutionInput = {
   runId: string;
   effectivePolicyHash: string;
   signal: AbortSignal;
+  /** Set only by the composition root when an explicit generation route exists. */
+  allowsConfiguredGeneration?: boolean;
   limits: {
     maxSteps: number;
     maxEffects: number;
@@ -130,7 +133,7 @@ export class ClosedAgentExecutorService {
       completedEffectFingerprints: [...completed],
       steps,
       effects,
-      generativeInvocations,
+      generativeInvocations: Math.max(generativeInvocations, trace.filter((entry) => entry.kind === 'generation' && entry.outcome === 'requested').length),
       ...(inputRequest ? { inputRequest } : {}),
       trace,
     });
@@ -177,7 +180,11 @@ export class ClosedAgentExecutorService {
           });
         decisionRecorded = true;
         generativeInvocations += decision.generativeInvocations ?? 0;
-        if (generativeInvocations > 0) return finish('failed', 'generative_invocation_forbidden');
+        if (generativeInvocations > 0 && !input.allowsConfiguredGeneration) return finish('failed', 'generative_invocation_forbidden');
+        if (decision.action === 'observe' && decision.observation) {
+          observations.push(decision.observation);
+          continue;
+        }
         if (decision.action === 'done') return finish('completed', 'done');
         if (decision.action === 'abstain') return finish('partial', 'abstained');
         if (decision.action === 'ask_user') return finish('waiting_input', 'input_required');

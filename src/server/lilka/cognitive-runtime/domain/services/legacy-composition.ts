@@ -1,11 +1,12 @@
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import { parseRuntimeCognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import { type CognitivePolicy, CognitivePolicySchema } from '../types/cognitive-policy.types';
 import { type CognitivePolicyAgentConfig, resolveCognitivePolicy } from './cognitive-policy';
 
 /** Expand legacy settings once without granting new engines, helpers or decision authority. */
 export function migrateLegacyComposition(agent: CognitivePolicyAgentConfig): CognitivePolicy {
-  if (agent.cognitivePolicy) return CognitivePolicySchema.parse(agent.cognitivePolicy);
+  if (agent.cognitivePolicy) return parseRuntimeCognitivePolicy(agent.cognitivePolicy);
   const resolved = resolveCognitivePolicy(agent);
   const policy = resolved.policy;
   for (const operation of ['reasoning', 'coding', 'memory_write'] as const) delete policy.routes[operation];

@@ -1,15 +1,17 @@
-import { describe, expect, it, mock } from 'bun:test';
+import { afterAll, describe, expect, it, mock, spyOn } from 'bun:test';
+import * as ai from 'ai';
 
 const streamTextMock = mock((_input: Record<string, unknown>) => ({
   fullStream: (async function* () {})(),
   text: Promise.resolve(''),
 }));
 
-mock.module('ai', () => ({
-  modelMessageSchema: { safeParse: () => ({ success: true }) },
-  stepCountIs: (count: number) => ({ kind: 'step-count-is', count }),
-  streamText: streamTextMock,
-}));
+const streamSpy = spyOn(ai, 'streamText').mockImplementation(streamTextMock as never);
+const stepSpy = spyOn(ai, 'stepCountIs').mockImplementation(((count: number) => ({ kind: 'step-count-is', count })) as never);
+afterAll(() => {
+  streamSpy.mockRestore();
+  stepSpy.mockRestore();
+});
 
 describe('AiStreamMapper buildStreamResult', () => {
   it('uses stopWhen stepCountIs for multi-step tool loops (AI SDK v6)', async () => {

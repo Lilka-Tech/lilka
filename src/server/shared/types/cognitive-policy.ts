@@ -181,6 +181,18 @@ export const CognitivePolicySchema = z
   });
 
 export type CognitivePolicy = z.infer<typeof CognitivePolicySchema>;
+
+/** Runtime snapshots add inspection metadata; only the declared policy fields grant authority. */
+export function parseRuntimeCognitivePolicy(value: CognitivePolicy): CognitivePolicy {
+  const {
+    provenance: _provenance,
+    confirmationRequirements: _confirmation,
+    compatibilityDiagnostics: _diagnostics,
+    effectivePolicyHash: _hash,
+    ...policy
+  } = value as CognitivePolicy & Record<string, unknown>;
+  return CognitivePolicySchema.parse(policy);
+}
 export type CognitivePolicyInput = z.input<typeof CognitivePolicySchema>;
 
 /** Defaults retain the previous execution bound; callers may explicitly permit deliberate iteration. */

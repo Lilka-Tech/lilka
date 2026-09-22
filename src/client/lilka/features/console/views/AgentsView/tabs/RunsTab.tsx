@@ -432,19 +432,19 @@ export function ConversationRunDetails({
       {href ? <Link to={href}>{title}</Link> : <span>{title}</span>}
       {run.executorKind === 'closed' ? (
         <details>
-          <summary>Closed runtime activity</summary>
+          <summary>{uiText('operational.closedActivity')}</summary>
           <dl style={{ margin: '6px 0', overflowWrap: 'anywhere' }}>
-            <dt>Effective policy hash</dt>
+            <dt>{uiText('operational.policyHash')}</dt>
             <dd>{run.effectivePolicyHash ?? '—'}</dd>
-            <dt>Capability set hash</dt>
+            <dt>{uiText('operational.capabilityHash')}</dt>
             <dd>{run.capabilitySetHash ?? '—'}</dd>
-            <dt>Progress</dt>
+            <dt>{uiText('operational.progress')}</dt>
             <dd>
-              {run.stepCount ?? 0} decisions/steps · {run.effectCount ?? 0} effects
+              {run.stepCount ?? 0} {uiText('operational.steps')} {run.effectCount ?? 0} {uiText('operational.effects')}
             </dd>
           </dl>
           {closedTrace.length ? (
-            <ol aria-label="Ordered closed runtime trace">
+            <ol aria-label={uiText('operational.closedTrace')}>
               {closedTrace.map((event) => (
                 <li key={event.sequence}>
                   <strong>
@@ -469,7 +469,7 @@ export function ConversationRunDetails({
               ))}
             </ol>
           ) : run.activity?.length ? (
-            <ol aria-label="Ordered runtime activity">
+            <ol aria-label={uiText('operational.orderedActivity')}>
               {run.activity.map((event) => (
                 <li key={`${event.kind}:${event.ref}`}>
                   <strong>{event.kind}</strong>: {event.ref}
@@ -477,7 +477,7 @@ export function ConversationRunDetails({
               ))}
             </ol>
           ) : (
-            <p>No persisted detailed activity for this run.</p>
+            <p>{uiText('operational.noActivity')}</p>
           )}
         </details>
       ) : null}
@@ -570,7 +570,7 @@ export function ConversationRunDetails({
                 })
               }
             >
-              Cancel run
+              {uiText('operational.cancelRun')}
             </Button>
           </div>
           {resume.error ? (

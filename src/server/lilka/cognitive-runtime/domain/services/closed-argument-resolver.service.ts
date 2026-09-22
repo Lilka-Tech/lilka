@@ -1,5 +1,5 @@
-import Ajv from 'ajv';
 import { createHash } from 'node:crypto';
+import Ajv from 'ajv';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 
 export type ArgumentSource =
@@ -153,10 +153,11 @@ export class ClosedArgumentResolverService {
 
 function readJsonPath(value: unknown, path: string): { found: true; value: unknown } | { found: false } {
   if (!/^\$(?:\.[A-Za-z0-9_-]+|\[\d+\])*$/.test(path)) return { found: false };
-  const segments = path
-    .slice(1)
-    .match(/\.[A-Za-z0-9_-]+|\[\d+\]/g)
-    ?.map((segment) => (segment.startsWith('.') ? segment.slice(1) : Number(segment.slice(1, -1)))) ?? [];
+  const segments =
+    path
+      .slice(1)
+      .match(/\.[A-Za-z0-9_-]+|\[\d+\]/g)
+      ?.map((segment) => (segment.startsWith('.') ? segment.slice(1) : Number(segment.slice(1, -1)))) ?? [];
   let current = value;
   for (const segment of segments) {
     if (current === null || typeof current !== 'object' || !Object.hasOwn(current, segment)) return { found: false };

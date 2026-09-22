@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { type CognitiveEngineRef, type CognitiveOperation, type CognitivePolicy, CognitivePolicySchema } from '../../types/cognitive-policy';
+import { type CognitiveEngineRef, type CognitiveOperation, type CognitivePolicy, parseRuntimeCognitivePolicy } from '../../types/cognitive-policy';
 import { CognitiveOperationUnsupportedError } from './cognitive-operation-error';
 
 type Invocation = { engine: CognitiveEngineRef; operation: CognitiveOperation };
@@ -16,12 +16,12 @@ function enterPolicy<T>(policy: CognitivePolicy | undefined, inherited: Readonly
 
 /** Every Agent has its own immutable policy snapshot; ancestor deny restrictions only accumulate. */
 export function withCognitivePolicy<T>(policy: CognitivePolicy | null | undefined, operation: () => T): T {
-  return enterPolicy(policy ? CognitivePolicySchema.parse(policy) : undefined, new Set(), operation);
+  return enterPolicy(policy ? parseRuntimeCognitivePolicy(policy) : undefined, new Set(), operation);
 }
 
 /** Generator creation does not run its body: bind the snapshot to next/return/throw, too. */
 export function bindCognitivePolicy<Y, R>(policy: CognitivePolicy | null | undefined, stream: AsyncGenerator<Y, R, unknown>): AsyncGenerator<Y, R, unknown> {
-  const snapshot = policy ? CognitivePolicySchema.parse(policy) : undefined;
+  const snapshot = policy ? parseRuntimeCognitivePolicy(policy) : undefined;
   const inherited = new Set(cognitiveScope.getStore()?.denied ?? []);
   const step = (operation: () => Promise<IteratorResult<Y, R>>) => enterPolicy(snapshot, inherited, operation);
   return {

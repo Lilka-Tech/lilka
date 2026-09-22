@@ -76,9 +76,7 @@ describe('ClosedArgumentResolverService', () => {
     });
 
     expect(result.resolvedArguments).toEqual({});
-    expect(result.inputRequests).toEqual([
-      { name: 'query', required: true, schema: { type: 'string', minLength: 1 }, reason: 'required_argument_unresolved' },
-    ]);
+    expect(result.inputRequests).toEqual([{ name: 'query', required: true, schema: { type: 'string', minLength: 1 }, reason: 'required_argument_unresolved' }]);
     expect(result.errors).toEqual([]);
   });
 

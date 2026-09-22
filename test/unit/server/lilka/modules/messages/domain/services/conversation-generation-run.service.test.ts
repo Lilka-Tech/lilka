@@ -497,6 +497,7 @@ it('deserializes legacy runs with generative defaults for closed execution metad
     startedAt: new Date().toISOString(),
   });
   const service = createService(async function* () {
+    yield* [];
     return 'unused';
   }, repo);
   const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
@@ -525,6 +526,7 @@ it('round-trips waiting closed execution metadata and cancels the persisted wait
     effectCount: 1,
   });
   const service = createService(async function* () {
+    yield* [];
     return 'unused';
   }, repo);
   const latest = await service.queryLatestByConversationId(CONVERSATION_ID as any);
@@ -551,6 +553,7 @@ it('persists a closed execution checkpoint, validates input, resumes the same ex
   const service = new ConversationGenerationRunService(
     {
       execute: async function* () {
+        yield* [];
         throw new Error('generative path must not execute');
       },
     } as any,
@@ -711,6 +714,7 @@ it('keeps a persisted waiting checkpoint recoverable after restart without false
   const restarted = new ConversationGenerationRunService(
     {
       execute: async function* () {
+        yield* [];
         return 'unused';
       },
     } as any,
@@ -743,6 +747,7 @@ it('cancels a live closed run while it is waiting without deadlocking or allowin
   const service = new ConversationGenerationRunService(
     {
       execute: async function* () {
+        yield* [];
         return 'unused';
       },
     } as any,

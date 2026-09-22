@@ -153,6 +153,7 @@ export class ConversationGenerationRunService {
     if (options.closedSession) return this.startClosed(input, options.closedSession);
     const session = await this.closedSessionFactory?.create(input);
     if (session) return this.startClosed(session.startInput ?? input, session);
+    const effectivePolicyHash = await this.closedSessionFactory?.effectivePolicyHash?.(input.agentId);
     this.logger.debug(`input=${JSON.stringify({ conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length })}`);
     if (!input.agentId) throw new BadRequestException('agentId is required to start conversation generation');
     const agentId = input.agentId;
@@ -172,6 +173,7 @@ export class ConversationGenerationRunService {
       agentId,
       status: 'pending',
       executorKind: 'generative',
+      effectivePolicyHash,
       stepCount: 0,
       effectCount: 0,
       startedAt,
@@ -191,6 +193,7 @@ export class ConversationGenerationRunService {
       status: 'pending',
       startedAt,
       executorKind: 'generative',
+      effectivePolicyHash,
       stepCount: 0,
       effectCount: 0,
     });

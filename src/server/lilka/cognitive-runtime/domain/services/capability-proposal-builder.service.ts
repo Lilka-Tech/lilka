@@ -53,12 +53,30 @@ export class CapabilityProposalBuilderService {
     const catalogProposals = catalog.filter((item) => item.effective).map((item) => this.fromCatalog(item, snapshot.stateVersion));
     const stateProposals = [
       ...(snapshot.availableAgents ?? []).map((agent) =>
-        this.proposal(snapshot.stateVersion, `agent:${agent.agentId}`, 'agent', agent.name, agent.description ?? agent.name, 'delegate', EMPTY_SCHEMA, 'runtime-state'),
+        this.proposal(
+          snapshot.stateVersion,
+          `agent:${agent.agentId}`,
+          'agent',
+          agent.name,
+          agent.description ?? agent.name,
+          'delegate',
+          EMPTY_SCHEMA,
+          'runtime-state',
+        ),
       ),
       ...(snapshot.memoryCandidates ?? [])
         .filter((memory) => memory.authorized)
         .map((memory) =>
-          this.proposal(snapshot.stateVersion, `memory:${memory.scope}`, 'memory', String(memory.scope), `Authorized ${memory.scope} memory`, 'read', EMPTY_SCHEMA, 'runtime-state'),
+          this.proposal(
+            snapshot.stateVersion,
+            `memory:${memory.scope}`,
+            'memory',
+            String(memory.scope),
+            `Authorized ${memory.scope} memory`,
+            'read',
+            EMPTY_SCHEMA,
+            'runtime-state',
+          ),
         ),
       ...(snapshot.knowledgeCandidates ?? []).map((knowledge) =>
         this.proposal(

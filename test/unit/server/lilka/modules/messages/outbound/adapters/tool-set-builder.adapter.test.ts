@@ -398,10 +398,12 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         mcpUseMode: AgentCapabilityMode.DIRECT,
       })) as Record<string, unknown>;
-      const closedTools = await withoutSystem2(() => adapterWithMcp.buildToolSet(permissions as any, {
-        cognitivePolicy: CognitivePolicySchema.parse({ version: 1, controller: 'closed' }),
-        mcpUseMode: AgentCapabilityMode.DIRECT,
-      }));
+      const closedTools = await withoutSystem2(() =>
+        adapterWithMcp.buildToolSet(permissions as any, {
+          cognitivePolicy: CognitivePolicySchema.parse({ version: 1, controller: 'closed' }),
+          mcpUseMode: AgentCapabilityMode.DIRECT,
+        }),
+      );
       expect(Object.keys(closedTools)).toEqual(['myserver_tool', 'myserver_query']);
       expect(await closedTools.myserver_query.execute?.({ query: 'assigned tickets' })).toEqual({});
       const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');

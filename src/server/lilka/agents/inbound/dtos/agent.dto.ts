@@ -301,7 +301,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     reasoningEffort: entity.reasoningEffort ?? null,
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
-    cognitivePolicy: null,
+    cognitivePolicy: entity.cognitivePolicy ?? null,
     runtimeProfile: entity.runtimeProfile ?? 'inherit',
     runtimeBehaviorOverrides: entity.runtimeBehaviorOverrides ?? null,
     executionStrategy: entity.executionStrategy ?? null,

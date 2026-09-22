@@ -151,9 +151,9 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
                 {outcome.questionKind}: {decisionValue(outcome)}
               </strong>
               <dl style={{ margin: '4px 0 0' }}>
-                <dt>Disposition</dt>
+                <dt>{uiText('operational.disposition')}</dt>
                 <dd>{outcome.disposition}</dd>
-                <dt>Authority threshold</dt>
+                <dt>{uiText('operational.authorityThreshold')}</dt>
                 <dd>{outcome.threshold}</dd>
                 {'confidence' in outcome.answer && outcome.answer.confidence !== undefined ? (
                   <>
@@ -163,19 +163,19 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
                 ) : null}
                 {outcome.answer.kind === 'noul' ? (
                   <>
-                    <dt>Probability true</dt>
+                    <dt>{uiText('operational.probabilityTrue')}</dt>
                     <dd>{outcome.answer.probabilityTrue}</dd>
                   </>
                 ) : null}
                 {outcome.answer.kind === 'score' ? (
                   <>
-                    <dt>Ordered scale</dt>
+                    <dt>{uiText('operational.orderedScale')}</dt>
                     <dd>{outcome.answer.legend.map((level) => `${level.label}: ${level.value}`).join(' · ')}</dd>
                   </>
                 ) : null}
                 {outcome.answer.kind !== 'noul' ? (
                   <>
-                    <dt>Distribution</dt>
+                    <dt>{uiText('operational.distribution')}</dt>
                     <dd>
                       {Object.entries(outcome.answer.probabilities)
                         .map(([id, probability]) => `${id}: ${probability}`)
@@ -188,7 +188,7 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
           );
         if (outcome.kind === 'action_proposal')
           return (
-            <section key={outcome.id} aria-label="Action proposal">
+            <section key={outcome.id} aria-label={uiText('operational.actionProposal')}>
               <strong>
                 {uiText('processing.proposed')}: {outcome.operation}
               </strong>
@@ -222,7 +222,8 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
         if (outcome.kind === 'input_request')
           return (
             <p key={outcome.id}>
-              <strong>Input required:</strong> {outcome.fields.join(', ')} · checkpoint {outcome.checkpointVersion}
+              <strong>{uiText('operational.inputRequiredLabel')}</strong> {outcome.fields.join(', ')} {uiText('operational.checkpoint')}{' '}
+              {outcome.checkpointVersion}
             </p>
           );
         if (outcome.kind === 'collection') return <OperationalCollection outcome={outcome} key={outcome.id} />;
@@ -231,16 +232,18 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
             <strong>
               {outcome.status}: {outcome.stopReason}
             </strong>
-            <p style={{ margin: '4px 0' }}>Operation: {latestOperation?.operation ?? 'runtime'}</p>
+            <p style={{ margin: '4px 0' }}>
+              {uiText('operational.operationLabel')} {latestOperation?.operation ?? 'runtime'}
+            </p>
             {outcome.partialResult !== undefined ? (
               <>
-                <span>Partial result</span>
+                <span>{uiText('operational.partialResult')}</span>
                 <pre>{valueText(outcome.partialResult)}</pre>
               </>
             ) : null}
             {outcome.result !== undefined ? <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.result)}</pre> : null}
             <p style={{ margin: 0 }}>
-              Recovery: {outcome.recoverableAction.kind}
+              {uiText('operational.recoveryLabel')} {outcome.recoverableAction.kind}
               {outcome.recoverableAction.detail ? ` · ${outcome.recoverableAction.detail}` : ''}
             </p>
           </section>
@@ -289,7 +292,7 @@ function OperationalCollection({ outcome }: { outcome: Extract<OperationalOutcom
   if (outcome.presentation.kind === 'raw')
     return (
       <details>
-        <summary>Raw collection</summary>
+        <summary>{uiText('operational.rawCollection')}</summary>
         <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.raw)}</pre>
       </details>
     );

@@ -20,7 +20,7 @@ import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lil
 import { externalLoopIncompatibleOperations } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-engine-capabilities';
 import { hasDecisionCapabilities, isDecisionLed, isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
-import { type CognitiveEngineRef, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
+import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
@@ -50,6 +50,7 @@ import { FileValidationService } from '@/server/shared/modules/filesystem/file-v
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
+import { parseRuntimeCognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../../domain/entities/message.entity';
@@ -240,7 +241,7 @@ export class AcpStreamAdapter {
 
   async *generateStream(params: AcpStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     if (!params.agent.cognitivePolicy) return yield* this.generateAttempt(params);
-    const policy = CognitivePolicySchema.parse(params.agent.cognitivePolicy);
+    const policy = parseRuntimeCognitivePolicy(params.agent.cognitivePolicy);
     const engine = params.engine;
     if (!engine || engine.kind !== 'acp') throw new CognitiveOperationUnsupportedError('loop', 'acp_engine_reference_required', engine);
     const route = policy.routes.loop;

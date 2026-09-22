@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import Ajv from 'ajv';
+import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 import type { CapabilityProposal, CapabilityRef } from '../../domain/services/capability-proposal-builder.service';
 import type { ArgumentSource, ResolvedArgument } from '../../domain/services/closed-argument-resolver.service';
-import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 
 export type LiveCapability = {
   id: string;
@@ -70,10 +70,7 @@ export class CapabilityEffectGuardService {
 
     const values = Object.fromEntries(Object.entries(input.arguments).map(([field, argument]) => [field, argument.value]));
     if (!this.ajv.compile(live.inputSchema)(values)) return { allowed: false, code: 'argument_schema_invalid' };
-    if (
-      live.requiresConfirmation &&
-      (!input.confirmation?.confirmed || input.confirmation.proposalId !== input.proposal.id)
-    ) {
+    if (live.requiresConfirmation && (!input.confirmation?.confirmed || input.confirmation.proposalId !== input.proposal.id)) {
       return { allowed: false, code: 'confirmation_required' };
     }
 

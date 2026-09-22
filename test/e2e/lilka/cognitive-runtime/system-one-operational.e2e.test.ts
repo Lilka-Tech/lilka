@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  createSystemOneOperationalHarness,
-  type OperationalScenarioId,
-} from '../../../fixtures/cognitive-runtime/system-one-operational-harness';
+import { createSystemOneOperationalHarness, type OperationalScenarioId } from '../../../fixtures/cognitive-runtime/system-one-operational-harness';
 
 describe('S1OA-26..31 deterministic operational System 1 gate', () => {
   test('passes Jira MCP, folder lookup, Git status and project knowledge through one unchanged Harness', async () => {

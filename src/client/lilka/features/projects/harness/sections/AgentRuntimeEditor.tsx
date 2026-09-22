@@ -271,11 +271,11 @@ export function AgentRuntimeEditor({ projectId, agent, showHarnessLink = false }
         </fieldset>
 
         <label>
-          Request to inspect
+          {uiText('operational.requestToInspect')}
           <input
             value={inspectionPrompt}
             onChange={(event) => setInspectionPrompt(event.target.value)}
-            placeholder="Enter a request to preview the exact runtime contract"
+            placeholder={uiText('operational.requestPlaceholder')}
           />
         </label>
         {updateAgent.error ? <p role="alert">{updateAgent.error.message}</p> : null}
@@ -344,26 +344,26 @@ export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operat
                     </div>
                     <dl className={styles.runtimeOperationDetails}>
                       <div>
-                        <dt>Fallback</dt>
+                        <dt>{uiText('operational.fallback')}</dt>
                         <dd>{operation.fallbackOn.join(', ') || operation.onUnsupported || '—'}</dd>
                       </div>
                       <div>
-                        <dt>Source</dt>
+                        <dt>{uiText('operational.source')}</dt>
                         <dd>{operation.source ?? '—'}</dd>
                       </div>
                       <div>
-                        <dt>Scope</dt>
+                        <dt>{uiText('operational.scope')}</dt>
                         <dd>{scope}</dd>
                       </div>
                       <div>
-                        <dt>Arguments</dt>
+                        <dt>{uiText('operational.arguments')}</dt>
                         <dd>
                           {operation.argumentCoverage.status === 'dynamic'
                             ? `${operation.argumentCoverage.capabilities?.length ?? 0} capabilities · ${operation.argumentCoverage.sources.join(', ') || 'no resolved arguments'}`
                             : '—'}
                           {operation.argumentCoverage.capabilities?.length ? (
                             <details>
-                              <summary>Required argument coverage</summary>
+                              <summary>{uiText('operational.argumentCoverage')}</summary>
                               <ul>
                                 {(
                                   operation.argumentCoverage.capabilities as Array<{
@@ -383,7 +383,7 @@ export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operat
                         </dd>
                       </div>
                       <div>
-                        <dt>Limits</dt>
+                        <dt>{uiText('operational.limits')}</dt>
                         <dd>{limits || '—'}</dd>
                       </div>
                     </dl>

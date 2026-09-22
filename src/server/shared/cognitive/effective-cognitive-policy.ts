@@ -1,5 +1,12 @@
 import { createHash } from 'node:crypto';
-import { COGNITIVE_OPERATIONS, type CognitiveOperation, type CognitivePolicy, CognitivePolicySchema, type CognitiveRoute } from '../types/cognitive-policy';
+import {
+  COGNITIVE_OPERATIONS,
+  type CognitiveOperation,
+  type CognitivePolicy,
+  CognitivePolicySchema,
+  type CognitiveRoute,
+  parseRuntimeCognitivePolicy,
+} from '../types/cognitive-policy';
 
 export type EffectivePolicySource = 'agent' | 'project_default' | 'project_restriction';
 export type CognitiveCompatibilityDiagnostic = { code: string; operation?: CognitiveOperation; message: string };
@@ -55,8 +62,8 @@ export function resolveEffectiveCognitivePolicy(input: {
   agentConfirmationRequirements?: string[];
   projectConfirmationRequirements?: string[];
 }): EffectiveCognitivePolicy {
-  const agent = CognitivePolicySchema.parse(input.agent);
-  const project = input.projectEnabled === false || !input.project ? null : CognitivePolicySchema.parse(input.project);
+  const agent = parseRuntimeCognitivePolicy(input.agent);
+  const project = input.projectEnabled === false || !input.project ? null : parseRuntimeCognitivePolicy(input.project);
   const provenance: EffectiveCognitivePolicy['provenance'] = {};
   const routes: CognitivePolicy['routes'] = {};
 

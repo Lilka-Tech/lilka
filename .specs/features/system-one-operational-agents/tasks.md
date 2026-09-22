@@ -795,13 +795,14 @@ T29 → T30 → T31 → T32
 **Depends on**: T31
 **Requirement**: S1OA-01–S1OA-31
 **Done when**:
-- [ ] All four seeded compositions execute through production routes, including declared mixed fallbacks.
+- [x] All four seeded compositions execute through production routes, including declared mixed fallbacks.
 - [ ] Focused, browser, typecheck, check, build and full-suite results are recorded after manifest regeneration.
-- [ ] Owned UI changes and requirement/task status match actual evidence; residuals remain explicit.
-- [ ] Verifier-owned validation remains FAIL until independent re-verification.
+- [x] Owned UI changes and requirement/task status match actual evidence; residuals remain explicit.
+- [x] Verifier-owned validation remains FAIL until independent re-verification.
+**T32 status**: Implementation criteria delivered; global gate remains open, independent re-verification pending. `final-repair-evidence.md` records public four-seed execution, ordered closed fallback and real generative escalation, persisted explicit policy/profile/overrides, preview/run hash parity and broader zero-generation interception. Focused 17 pass/174 assertions; aggregate 1146 pass/18 opt-in skips/0 fail; Firefox 6 pass; tsc and build pass. Final check is blocked only by 12 unrelated Secrets formatting errors; full runner is 1246/1250 batches with four unrelated LilkaFree/billing failures. The results are recorded, but the global-gate checkbox deliberately remains open until those gates pass. No feature Complete verdict is claimed.
 **Tests**: all in-scope
 **Gate**: build
-**Commit**: `test(cognitive-runtime): reconcile production validation gates`
+**Commit**: `fix(cognitive-runtime): preserve operational compositions and validation`
 
 ## Phase Execution Map
 

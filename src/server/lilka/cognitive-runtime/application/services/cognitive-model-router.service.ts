@@ -8,6 +8,7 @@ import { ProviderName } from '@/server/shared/enums/ai/provider-name.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
+import { parseRuntimeCognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import { modelCognitiveCapabilities, supportsCognitiveOperation } from '../../domain/services/cognitive-engine-capabilities';
 import { CognitiveOperationUnsupportedError } from '../../domain/services/cognitive-operation-error';
 import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, CognitivePolicy } from '../../domain/types/cognitive-policy.types';
@@ -86,7 +87,7 @@ export class CognitiveModelRouterService {
   ) {}
 
   createModel(inputPolicy: CognitivePolicy, operation: CognitiveOperation, context: InvocationContext, validateOutput?: OutputValidator): LanguageModelV3 {
-    const policy = CognitivePolicySchema.parse(inputPolicy);
+    const policy = parseRuntimeCognitivePolicy(inputPolicy);
     return {
       specificationVersion: 'v3',
       provider: 'cognitive-runtime',

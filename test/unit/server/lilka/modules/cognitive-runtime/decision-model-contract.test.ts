@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
   assertDecisionRequestSupported,
-  decisionProviderCapabilities,
   type DecisionModelContract,
+  decisionProviderCapabilities,
 } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
 import type { DecisionRequest } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 

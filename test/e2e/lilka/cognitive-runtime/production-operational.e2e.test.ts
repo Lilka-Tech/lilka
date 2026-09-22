@@ -1,13 +1,22 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import * as childProcess from 'node:child_process';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
+import { AcpStreamPort } from '@/server/lilka/messages/domain/contracts/acp-stream.port';
+import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter';
 import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 import { createProductionOperationalHarness, operationalPrompts } from '../../../fixtures/cognitive-runtime/production-operational-harness';
 
 test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git and project knowledge', async () => {
   const h = await createProductionOperationalHarness();
+  const generative = spyOn(h.app.get(GenerateConversationStreamUseCase), 'execute');
+  const external = spyOn(h.app.get(AcpStreamPort), 'generateStream');
+  const openExternal = spyOn(h.app.get(AcpStreamPort), 'openConnection');
+  const nodeSpawn = spyOn(childProcess, 'spawn');
+  const nodeExec = spyOn(childProcess, 'exec');
+  const bunSpawn = spyOn(Bun, 'spawn');
   try {
     const before = await h.db.getRepository(AgentEntity).findOneByOrFail({ id: h.agent.id });
     const preview = await h.app.get(AgentRouter).queryAgentEffectiveRuntime({
@@ -59,6 +68,12 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
     expect(results.every(({ persisted }) => persisted.closedTrace.some((entry) => entry.kind === 'effect'))).toBe(true);
     expect(h.stub.modelRequests).toEqual([]);
     expect(h.generativeCalls).toEqual([]);
+    expect(generative).not.toHaveBeenCalled();
+    expect(external).not.toHaveBeenCalled();
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(nodeExec).not.toHaveBeenCalled();
+    expect(nodeSpawn.mock.calls.every(([command]) => command === 'git')).toBe(true);
+    expect(new Set(bunSpawn.mock.calls.map(([command]) => (Array.isArray(command) ? command : command.cmd)?.[0]))).toEqual(new Set(['git']));
     expect(new Set(h.processes.map(({ command, args }) => JSON.stringify([command, ...args])))).toEqual(
       new Set([
         JSON.stringify(['git', '--no-optional-locks', '-c', 'core.fsmonitor=false', 'status']),
@@ -81,6 +96,7 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
     expect(denied.operations.find((operation) => operation.operation === 'loop')?.capabilityScope.denyAll).toBe(true);
     expect(denied.operations.find((operation) => operation.operation === 'loop')?.argumentCoverage.capabilities).toEqual([]);
   } finally {
+    for (const spy of [generative, external, openExternal, nodeSpawn, nodeExec, bunSpawn]) spy.mockRestore();
     await h.close();
   }
 }, 120_000);

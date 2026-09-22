@@ -76,14 +76,22 @@ export class TypedDecisionQuestionService {
       if (!question.options.some((candidate) => candidate.id === answer.selectedId)) {
         throw new Error(`decision_choice_unknown:${question.id}:${answer.selectedId}`);
       }
-      this.validateDistribution(question.id, answer.probabilities, question.options.map((candidate) => candidate.id));
+      this.validateDistribution(
+        question.id,
+        answer.probabilities,
+        question.options.map((candidate) => candidate.id),
+      );
       return;
     }
     if (question.kind === 'score' && answer.kind === 'score') {
       const expectedLegend = question.levels.map(({ id, value }) => ({ id, value }));
       const actualLegend = answer.legend.map(({ id, value }) => ({ id, value }));
       if (JSON.stringify(actualLegend) !== JSON.stringify(expectedLegend)) throw new Error(`decision_score_legend_mismatch:${question.id}`);
-      this.validateDistribution(question.id, answer.probabilities, question.levels.map((level) => level.id));
+      this.validateDistribution(
+        question.id,
+        answer.probabilities,
+        question.levels.map((level) => level.id),
+      );
       const values = question.levels.map((level) => level.value);
       if (!Number.isFinite(answer.expected) || answer.expected < Math.min(...values) || answer.expected > Math.max(...values)) {
         throw new Error(`decision_score_expected_out_of_bounds:${question.id}`);

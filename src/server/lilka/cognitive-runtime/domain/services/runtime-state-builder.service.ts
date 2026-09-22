@@ -6,8 +6,8 @@ import type {
   KnowledgeChunkCandidate,
   MemoryScopeCandidate,
   RuntimeArtifactSummary,
-  RuntimeObservationArtifact,
   RuntimeConstraints,
+  RuntimeObservationArtifact,
   RuntimeStateSnapshot,
   SubagentCandidate,
   WorkflowTransitionCandidate,
@@ -177,14 +177,24 @@ function projectObservations(observations: NonNullable<RuntimeStateInput['observ
   });
   return {
     artifacts,
-    reduction: { total: observations.length, included: artifacts.length, omitted: observations.length - artifacts.length, maxItems: MAX_OBSERVATIONS, maxBytesPerObservation: MAX_OBSERVATION_BYTES },
+    reduction: {
+      total: observations.length,
+      included: artifacts.length,
+      omitted: observations.length - artifacts.length,
+      maxItems: MAX_OBSERVATIONS,
+      maxBytesPerObservation: MAX_OBSERVATION_BYTES,
+    },
   };
 }
 
 function canonicalJson(value: unknown): string {
   const serialized = JSON.stringify(value, (_key, item) =>
     item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]))
+      ? Object.fromEntries(
+          Object.keys(item)
+            .sort()
+            .map((key) => [key, item[key]]),
+        )
       : item,
   );
   return serialized ?? String(value);

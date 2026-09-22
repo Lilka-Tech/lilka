@@ -1,3 +1,5 @@
+import { t as uiText } from '@/client/lilka/i18n';
+
 type RuntimeOperationPreviewInput = {
   operation: string;
   source: string | null;
@@ -17,16 +19,16 @@ export function AgentRuntimeOperationPreview({ operation }: { operation: Runtime
   const contract = operation.contract as { providerNeutral?: unknown; wire?: unknown; normalization?: unknown } | undefined;
   return (
     <details style={{ gridColumn: '1 / -1', minWidth: 0 }}>
-      <summary>Inspect redacted contract</summary>
+      <summary>{uiText('operational.inspectContract')}</summary>
       <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
         {contract ? (
           <>
-            <PreviewBlock title="Provider-neutral request" value={contract.providerNeutral} />
-            <PreviewBlock title="Provider wire request" value={contract.wire} />
-            <PreviewBlock title="Normalized response" value={contract.normalization} />
-            <PreviewBlock title="Effect mapping" value={operation.materialization} />
+            <PreviewBlock title={uiText('operational.neutralRequest')} value={contract.providerNeutral} />
+            <PreviewBlock title={uiText('operational.wireRequest')} value={contract.wire} />
+            <PreviewBlock title={uiText('operational.normalizedResponse')} value={contract.normalization} />
+            <PreviewBlock title={uiText('operational.effectMapping')} value={operation.materialization} />
             <PreviewBlock
-              title="Execution limits"
+              title={uiText('operational.executionLimits')}
               value={{
                 ...Object(operation.executionLimits),
                 completionProbabilityThreshold: operation.completionProbabilityThreshold,
@@ -34,7 +36,7 @@ export function AgentRuntimeOperationPreview({ operation }: { operation: Runtime
             />
           </>
         ) : (
-          <p>No runtime request prepared for this operation.</p>
+          <p>{uiText('operational.noRequest')}</p>
         )}
         {operation.status !== 'compatible' ? (
           <p

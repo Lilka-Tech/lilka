@@ -48,15 +48,7 @@ describe('CapabilityProposalBuilderService', () => {
 
     const result = await builder.build(state());
 
-    expect(result.proposals.map((proposal) => proposal.capability.kind)).toEqual([
-      'agent',
-      'filesystem',
-      'knowledge',
-      'mcp',
-      'memory',
-      'tool',
-      'workflow',
-    ]);
+    expect(result.proposals.map((proposal) => proposal.capability.kind)).toEqual(['agent', 'filesystem', 'knowledge', 'mcp', 'memory', 'tool', 'workflow']);
     expect(result.proposals.every((proposal) => proposal.inputSchemaHash.match(/^[a-f0-9]{16}$/))).toBe(true);
     expect(result.proposals.every((proposal) => proposal.provenance.stateVersion === 'state-1')).toBe(true);
   });

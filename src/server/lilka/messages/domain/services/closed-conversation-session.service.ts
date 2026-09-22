@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CapabilityEffectGuardService } from '@/server/lilka/cognitive-runtime/application/services/capability-effect-guard.service';
@@ -9,10 +9,12 @@ import type {
   ClosedExecutionTraceEntry,
   ClosedObservation,
 } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
 import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
 import { decisionProviderCapabilities } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
 import { CapabilityProposalBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
 import { type ArgumentSource, ClosedArgumentResolverService } from '@/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service';
+import { cognitiveFallbackTrigger } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-fallback';
 import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
 import { TypedDecisionQuestionService } from '@/server/lilka/cognitive-runtime/domain/services/typed-decision-question.service';
@@ -24,7 +26,9 @@ import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effec
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
+import { withCognitiveOperationEvents } from '@/server/shared/modules/ai/cognitive-operation-events';
 import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
+import type { CognitiveFallbackTrigger } from '@/server/shared/types/cognitive-policy';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
 import { OperationalResultSchema } from '@/server/shared/types/operational-result';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
@@ -59,7 +63,13 @@ export class ClosedConversationSessionService {
     private readonly conversations: ConversationContract,
     private readonly messages: MessagesRepository,
     @InjectRepository(ProjectEntity) private readonly projects: Repository<ProjectEntity>,
+    @Optional() private readonly generativeRouter?: CognitiveModelRouterService,
   ) {}
+
+  async effectivePolicyHash(agentId: UUID): Promise<string> {
+    const agent = await this.agents.queryAgentById(agentId);
+    return resolveEffectiveCognitivePolicy({ agent: resolveCognitivePolicy(agent).policy }).effectivePolicyHash;
+  }
 
   async inspect(input: StartConversationGenerationInput) {
     let contract: unknown;
@@ -111,7 +121,8 @@ export class ClosedConversationSessionService {
     const loop = policy.routes.loop;
     if (!loop?.engines.length) throw new BadRequestException('loop: operation_disabled');
     if (loop.engines.some((ref) => ref.kind !== 'decision')) throw new BadRequestException('loop: generative_invocation_forbidden');
-    const engine = await this.engines.resolveEngine(loop.engines[0]!);
+    const configuredEngines = await Promise.all(loop.engines.map((ref) => this.engines.resolveEngine(ref)));
+    const engine = configuredEngines[0] ?? (loop.fallbackOn.includes('unsupported') ? configuredEngines.find(Boolean) : null);
     if (!engine) throw new BadRequestException('loop: decision_executor_unavailable');
     const planner = new TypedDecisionQuestionService();
     const capabilities = decisionProviderCapabilities(engine.adapter);
@@ -151,24 +162,34 @@ export class ClosedConversationSessionService {
     let latestObservations: ClosedObservation[] = checkpoint?.observations ?? [];
     let lastState: ReturnType<RuntimeStateBuilderService['build']>;
     let invocations: Array<Omit<ClosedExecutionTraceEntry, 'sequence'>> = [];
-    const invoke = async (request: DecisionRequest) => {
+    const invokeEngine = async (inputRequest: DecisionRequest, engine: NonNullable<Awaited<ReturnType<DecisionModelRegistryService['resolveEngine']>>>) => {
+      const request = { ...inputRequest, backendConfig: engine.backendConfig, externalModelId: engine.externalModelId, apiKey: engine.apiKey };
       const codec = engine.adapter.inspectRequest?.(request);
       if (inspectRequest) inspectRequest(request, codec);
       const started = Date.now();
-      const result = await engine.adapter.decide(request).catch((error) => {
-        for (const question of request.space.questions)
-          invocations.push({
-            kind: 'decision',
-            questionId: question.id,
-            questionKind: question.kind,
-            engine: { kind: 'decision', configuredEngineId: engine.ref.id, provider: engine.backend ?? 'decision', model: engine.externalModelId },
+      const result = await engine.adapter
+        .decide(request)
+        .then((result) => {
+          planner.normalizeBatch(request.space.questions, result.answers ?? [], {
             threshold: loop.minConfidence ?? 0,
-            contract: redactContract({ providerNeutral: neutralRequest(request), ...codec }),
-            durationMs: Date.now() - started,
-            outcome: error instanceof Error ? error.message : 'decision_failed',
+            lowConfidenceAction: 'abstain',
           });
-        throw error;
-      });
+          return result;
+        })
+        .catch((error) => {
+          for (const question of request.space.questions)
+            invocations.push({
+              kind: 'decision',
+              questionId: question.id,
+              questionKind: question.kind,
+              engine: { kind: 'decision', configuredEngineId: engine.ref.id, provider: engine.backend ?? 'decision', model: engine.externalModelId },
+              threshold: loop.minConfidence ?? 0,
+              contract: redactContract({ providerNeutral: neutralRequest(request), ...codec }),
+              durationMs: Date.now() - started,
+              outcome: error instanceof Error ? error.message : 'decision_failed',
+            });
+          throw error;
+        });
       const normalized = planner.normalizeBatch(request.space.questions, result.answers ?? [], {
         threshold: loop.minConfidence ?? 0,
         lowConfidenceAction: 'abstain',
@@ -192,6 +213,40 @@ export class ClosedConversationSessionService {
               : answer.disposition,
         });
       return result;
+    };
+    const invoke = async (request: DecisionRequest) => {
+      let failure: unknown;
+      for (const index of loop.engines.keys()) {
+        try {
+          const selected = configuredEngines[index];
+          if (!selected) throw Object.assign(new Error('decision_executor_unavailable'), { code: 'COGNITIVE_OPERATION_UNSUPPORTED' });
+          if (request.space.questions.some((question) => !decisionProviderCapabilities(selected.adapter).questionKinds.includes(question.kind)))
+            throw Object.assign(new Error('decision_question_kind_unsupported'), { code: 'COGNITIVE_OPERATION_UNSUPPORTED' });
+          const result = await invokeEngine(request, selected);
+          const answers = planner.normalizeBatch(request.space.questions, result.answers ?? [], {
+            threshold: loop.minConfidence ?? 0,
+            lowConfidenceAction: 'abstain',
+          });
+          if (answers.some((answer) => answer.disposition !== 'qualified'))
+            throw Object.assign(new Error('decision_low_confidence'), { code: 'low_confidence' });
+          return result;
+        } catch (error) {
+          // Inspection deliberately stops before transport; never consume that sentinel as a fallback.
+          if (inspectRequest) throw error;
+          failure = error;
+          const trigger = fallbackTrigger(error);
+          if (!loop.fallbackOn.includes(trigger)) throw error;
+          const last = invocations.at(-1);
+          if (last)
+            last.fallback =
+              index + 1 < loop.engines.length
+                ? `${trigger}:decision:${loop.engines[index + 1]!.id}`
+                : loop.escalateTo
+                  ? `${trigger}:${loop.escalateTo}`
+                  : undefined;
+        }
+      }
+      throw failure;
     };
     const stateBuilder = new RuntimeStateBuilderService();
     const resolver = new ClosedArgumentResolverService();
@@ -287,6 +342,7 @@ export class ClosedConversationSessionService {
       runId: checkpoint?.runId ?? randomUUID(),
       effectivePolicyHash: effective.effectivePolicyHash,
       signal: new AbortController().signal,
+      allowsConfiguredGeneration: Boolean(loop.escalateTo && policy.routes[loop.escalateTo]?.engines.length),
       limits: {
         maxSteps: 16,
         maxEffects: 8,
@@ -606,6 +662,83 @@ export class ClosedConversationSessionService {
         }
       },
     };
+    const decideClosed = execution.decide;
+    execution.decide = async (step) => {
+      try {
+        return await decideClosed(step);
+      } catch (error) {
+        const operation = loop.escalateTo;
+        if (!inspectRequest && fallbackTrigger(error) === 'low_confidence' && (!operation || !loop.fallbackOn.includes('low_confidence')))
+          return { action: 'abstain', invocations };
+        if (inspectRequest || !operation || !loop.fallbackOn.includes(fallbackTrigger(error)) || !this.generativeRouter) throw error;
+        const live = resolveCognitivePolicy(await this.agents.queryAgentById(input.agentId)).policy;
+        const route = policy.routes[operation];
+        // Escalation authority is frozen at start and may only shrink during execution.
+        if (
+          !route?.engines.length ||
+          route.engines.some(
+            (ref) =>
+              !live.routes[operation]?.engines.some((allowed) => allowed.kind === ref.kind && allowed.id === ref.id) ||
+              live.deniedEngines.some((denied) => denied.kind === ref.kind && denied.id === ref.id),
+          )
+        )
+          throw new Error('generation_route_revoked');
+        const started = Date.now();
+        let calls = 0;
+        const response = await withCognitiveOperationEvents(
+          { agentId: agent.id },
+          (event) => {
+            if (event.payload.operation !== operation || event.payload.engine?.kind !== 'model') return;
+            if (event.payload.outcome === 'requested') calls++;
+            invocations.push({
+              kind: 'generation',
+              engine: { kind: 'model', configuredEngineId: event.payload.engine.id, provider: 'configured' },
+              fallback: event.payload.reason,
+              durationMs: Date.now() - started,
+              outcome: event.payload.outcome,
+            });
+          },
+          () =>
+            this.generativeRouter!.createModel(policy, operation, {}).doGenerate({
+              abortSignal: step.signal,
+              prompt: [
+                {
+                  role: 'user',
+                  content: [
+                    {
+                      type: 'text',
+                      text: JSON.stringify({
+                        request: input.userPrompt,
+                        observations: step.observations,
+                        instruction:
+                          'Perform the configured operation using the supplied evidence. Do not claim external actions that are absent from observations.',
+                      }),
+                    },
+                  ],
+                },
+              ],
+            }),
+        );
+        const text = response.content
+          .filter((part) => part.type === 'text')
+          .map((part) => part.text)
+          .join('');
+        return {
+          action: 'observe',
+          generativeInvocations: calls || 1,
+          invocations,
+          observation: {
+            id: `observation:${step.observations.length + 1}`,
+            proposalId: `operation:${operation}`,
+            capability: { kind: 'tool', id: `operation:${operation}`, transport: 'configured-model' },
+            arguments: { request: input.userPrompt },
+            ok: true,
+            value: { text },
+            evidence: [`policy:${effective.effectivePolicyHash}:${operation}`],
+          },
+        };
+      }
+    };
     const session: ClosedConversationExecutionSession = {
       ownerId: input.accountUserId ?? agent.id,
       startInput,
@@ -727,6 +860,12 @@ export class ClosedConversationSessionService {
       input.accountUserId,
     );
   }
+}
+
+function fallbackTrigger(error: unknown): CognitiveFallbackTrigger {
+  const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+  if (error instanceof Error && /^decision_(answer|choice|score|noul|distribution|confidence)_/.test(error.message)) return 'invalid_decision';
+  return code === 'low_confidence' || code === 'invalid_decision' || code === 'stale' ? code : cognitiveFallbackTrigger(error);
 }
 
 function redactContract<T>(value: T): T {

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-21T22:17:24.745Z",
-  "totalFiles": 1345,
-  "totalBatches": 1244,
+  "generatedAt": "2026-09-22T00:27:01.870Z",
+  "totalFiles": 1351,
+  "totalBatches": 1250,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -5382,6 +5382,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/closed-public-resume.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/closed-public-resume.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/closed-public-resume.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/cognitive-agency-recovery.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -5499,6 +5511,18 @@
       "concurrency": 2,
       "files": [
         "test/integration/server/lilka/cognitive-runtime/manual-compaction-policy.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts"
       ]
     },
     {
@@ -7086,6 +7110,18 @@
       ]
     },
     {
+      "id": "sqlite:file:test/unit/server/lilka/modules/agents/domain/use-cases/agent-policy-persistence.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/agents/domain/use-cases/agent-policy-persistence.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/agents/domain/use-cases/agent-policy-persistence.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/unit/server/lilka/modules/agents/domain/use-cases/copy-agent-to-project.use-case.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -7923,6 +7959,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/cognitive-runtime/jev-decision-model.adapter.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/cognitive-runtime/laya-score-composition.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/cognitive-runtime/laya-score-composition.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/cognitive-runtime/laya-score-composition.test.ts"
       ]
     },
     {
@@ -9771,6 +9819,30 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/domain/services/capability-context.formatter.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/closed-composition-fallback.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/closed-composition-fallback.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/closed-composition-fallback.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/closed-conversation-production.test.ts"
       ]
     },
     {

@@ -1,5 +1,6 @@
 import { expect } from 'bun:test';
 import { ClosedAgentExecutorService } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import type { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-model-router.service';
 import { JevDecisionModelAdapter } from '@/server/lilka/cognitive-runtime/outbound/adapters/jev-decision-model.adapter';
 import type { ConversationGenerationRunRepository } from '@/server/lilka/messages/domain/repositories/conversation-generation-run.repository';
 import { ClosedConversationSessionService } from '@/server/lilka/messages/domain/services/closed-conversation-session.service';
@@ -9,6 +10,7 @@ import { MessageRouter } from '@/server/lilka/messages/inbound/routers/message.r
 import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
+import type { CognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 
 export const agentId = '11111111-1111-4111-8111-111111111111';
@@ -30,6 +32,11 @@ export function fixture(
     unavailableEngine?: boolean;
     unsupportedKind?: boolean;
     invalidSource?: boolean;
+    policy?: CognitivePolicy;
+    failDecisionOnce?: boolean;
+    missingAnswerOnce?: boolean;
+    generativeRouter?: CognitiveModelRouterService;
+    engineCalls?: string[];
     runRepository?: ConversationGenerationRunRepository;
   } = {},
 ) {
@@ -43,11 +50,13 @@ export function fixture(
   const requests: unknown[] = [];
   const messages: any[] = [];
   const rows = new Map<string, any>();
-  const policy = CognitivePolicySchema.parse({
-    version: 1,
-    controller: options.generative ? 'generative' : 'closed',
-    routes: { loop: { engines: [{ kind: 'decision', id: engineId }] } },
-  });
+  const policy =
+    options.policy ??
+    CognitivePolicySchema.parse({
+      version: 1,
+      controller: options.generative ? 'generative' : 'closed',
+      routes: { loop: { engines: [{ kind: 'decision', id: engineId }] } },
+    });
   const agent = {
     id: agentId,
     type: AgentType.LLM,
@@ -114,6 +123,8 @@ export function fixture(
     fetch: async (request) => {
       const wire = (await request.json()) as any;
       requests.push(wire);
+      if (options.failDecisionOnce && requests.length === 1) return new Response('temporarily unavailable', { status: 503 });
+      if (options.missingAnswerOnce && requests.length === 1) return Response.json({ answers: {} });
       if (options.revoke) authorized = false;
       if (options.revokeFilter) policy.toolFilter = denyAll();
       const answers = Object.fromEntries(
@@ -224,12 +235,21 @@ export function fixture(
             : [],
       } as any,
       {
-        resolveEngine: async () =>
+        resolveEngine: async (ref: any) =>
           options.unavailableEngine
             ? null
             : {
-                ref: { kind: 'decision', id: engineId },
-                adapter,
+                ref,
+                adapter: options.engineCalls
+                  ? {
+                      capabilities: () => adapter.capabilities(),
+                      inspectRequest: (request: any) => adapter.inspectRequest(request),
+                      decide: (request: any) => {
+                        options.engineCalls!.push(ref.id);
+                        return adapter.decide(request);
+                      },
+                    }
+                  : adapter,
                 backendConfig: {
                   backend: 'laya',
                   endpoint: `http://127.0.0.1:${server.port}/v1/systemone`,
@@ -250,6 +270,7 @@ export function fixture(
         },
       } as any,
       { findOne: async () => null } as any,
+      options.generativeRouter,
     );
   const createService = () =>
     new ConversationGenerationRunService(

@@ -24,6 +24,9 @@ export type JevStubOptions = {
   status?: number;
   malformed?: boolean;
   onRequest?: (request: JevHttpRequest) => void | Promise<void>;
+  onModelRequest?: () => void;
+  failFirstModelRequest?: boolean;
+  failFirstDecisionRequest?: boolean;
 };
 
 /** The fixture evaluates every speculative question, including discarded branches. */
@@ -65,6 +68,7 @@ function answerJevQuestions(request: JevHttpRequest, options: JevStubOptions = {
 
 type LocalModelRequest = {
   model: string;
+  stream?: boolean;
   messages: Array<{ role: string; content?: unknown; tool_calls?: unknown[] }>;
   tools?: Array<{
     type: string;
@@ -134,6 +138,14 @@ function modelResponse(body: LocalModelRequest, sequence: number, options: JevSt
         ],
       }
     : { content: 'Local model completed the task.' };
+  if (!body.stream)
+    return Response.json({
+      id: `local-${sequence}`,
+      object: 'chat.completion',
+      model: body.model,
+      choices: [{ index: 0, message: { role: 'assistant', ...delta }, finish_reason: toolName ? 'tool_calls' : 'stop' }],
+      usage: { prompt_tokens: 8, completion_tokens: 4, total_tokens: 12 },
+    });
   const chunk = (choices: unknown[], usage?: Record<string, number>) =>
     `data: ${JSON.stringify({ id: `local-${sequence}`, object: 'chat.completion.chunk', model: body.model, choices, usage })}\n\n`;
   const response =
@@ -169,11 +181,13 @@ export function startJevHttpStub(options: JevStubOptions = {}): CognitiveHttpStu
         const body = (await request.json()) as JevHttpRequest;
         requests.push(body);
         authorizationHeaders.push(request.headers.get('authorization'));
-        return jevResponse(body, options);
+        return jevResponse(body, options.failFirstDecisionRequest && requests.length === 1 ? { ...options, status: 503 } : options);
       }
       if (pathname === '/v1/chat/completions') {
         const body = (await request.json()) as LocalModelRequest;
         modelRequests.push(body);
+        options.onModelRequest?.();
+        if (options.failFirstModelRequest && modelRequests.length === 1) return new Response('configured primary unavailable', { status: 503 });
         return modelResponse(body, modelRequests.length, options);
       }
       return new Response('fixture route not found', { status: 404 });

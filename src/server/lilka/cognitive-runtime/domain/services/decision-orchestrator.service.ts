@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { assertDecisionRequestSupported } from '../contracts/decision-model.contract';
 import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
 import { withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { DecisionModelRegistryService, type ResolvedDecisionModel } from '../../application/services/decision-model-registry.service';
 import { DecisionTelemetryService } from '../../application/services/decision-telemetry.service';
+import { assertDecisionRequestSupported } from '../contracts/decision-model.contract';
 import type { CognitiveEngineRef, CognitiveFallbackTrigger, CognitiveOperation, CognitiveRoute } from '../types/cognitive-policy.types';
 import {
   choiceOptions,

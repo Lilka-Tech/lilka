@@ -54,7 +54,11 @@ export async function createSystemOneOperationalHarness(options: SystemOneOperat
       'jira.search_current_user_tickets',
       async () =>
         options.authorizedMcpEvidence
-          ? { transport: 'mcp', provenance: { integration: options.authorizedMcpEvidence.integration, tool: options.authorizedMcpEvidence.tool }, issues: options.authorizedMcpEvidence.issues }
+          ? {
+              transport: 'mcp',
+              provenance: { integration: options.authorizedMcpEvidence.integration, tool: options.authorizedMcpEvidence.tool },
+              issues: options.authorizedMcpEvidence.issues,
+            }
           : {
               transport: 'mcp',
               issues: [
@@ -86,9 +90,7 @@ export async function createSystemOneOperationalHarness(options: SystemOneOperat
       ],
     })),
   ];
-  const capabilitySetHash = digest(
-    capabilities.map(({ proposal }) => ({ id: proposal.capability.id, schema: proposal.inputSchemaHash })),
-  );
+  const capabilitySetHash = digest(capabilities.map(({ proposal }) => ({ id: proposal.capability.id, schema: proposal.inputSchemaHash })));
   const generativeRequests: Array<{ scenario: OperationalScenarioId; reason: string }> = [];
   const decisionRequests: Array<{ endpoint: string; scenario: OperationalScenarioId }> = [];
   const executor = new ClosedAgentExecutorService();
@@ -133,7 +135,9 @@ export async function createSystemOneOperationalHarness(options: SystemOneOperat
           ...(fault === 'missing-input' ? { missingInput: { requestId: `input:${scenario}`, schema: { type: 'object', required: ['value'] } } } : {}),
         }),
         guardEffect: async ({ proposal }) =>
-          fault === 'stale' ? { allowed: false as const, code: 'stale_authority' } : { allowed: true as const, fingerprint: digest({ scenario, proposal: proposal.id }) },
+          fault === 'stale'
+            ? { allowed: false as const, code: 'stale_authority' }
+            : { allowed: true as const, fingerprint: digest({ scenario, proposal: proposal.id }) },
         executeEffect: async ({ proposal, arguments: arguments_ }) => {
           const selected = capabilities.find((item) => item.proposal.id === proposal.id);
           if (!selected) return { ok: false, error: 'capability_missing' };

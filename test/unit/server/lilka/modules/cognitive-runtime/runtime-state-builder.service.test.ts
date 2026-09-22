@@ -67,12 +67,27 @@ describe('RuntimeStateBuilderService', () => {
 describe('RuntimeStateBuilderService structured observations', () => {
   const builder = new RuntimeStateBuilderService();
   const agent = { id: '00000000-0000-4000-8000-000000000001', toolUseMode: 'direct', skillUseMode: 'direct', mcpUseMode: 'direct' } as any;
-  const observation = { id: 'o1', proposalId: 'p1', capability: { kind: 'mcp', id: 'jira.search' }, arguments: { status: 'open' }, ok: true, value: { tickets: ['A-1'] }, evidence: ['jira:A-1'] };
+  const observation = {
+    id: 'o1',
+    proposalId: 'p1',
+    capability: { kind: 'mcp', id: 'jira.search' },
+    arguments: { status: 'open' },
+    ok: true,
+    value: { tickets: ['A-1'] },
+    evidence: ['jira:A-1'],
+  };
   const build = (observations: any[]) => builder.build({ agent, availableTools: [], toolPermissionCount: 1, observations });
 
   test('projects successful and failed results with source, arguments and evidence', () => {
     const state = build([observation, { ...observation, id: 'o2', ok: false, value: undefined, error: 'offline' }]);
-    expect(state.artifacts?.[0]).toMatchObject({ kind: 'observation', source: { proposalId: 'p1', capabilityKind: 'mcp', capabilityId: 'jira.search' }, arguments: { status: 'open' }, ok: true, output: { tickets: ['A-1'] }, evidence: ['jira:A-1'] });
+    expect(state.artifacts?.[0]).toMatchObject({
+      kind: 'observation',
+      source: { proposalId: 'p1', capabilityKind: 'mcp', capabilityId: 'jira.search' },
+      arguments: { status: 'open' },
+      ok: true,
+      output: { tickets: ['A-1'] },
+      evidence: ['jira:A-1'],
+    });
     expect(state.artifacts?.[1]).toMatchObject({ kind: 'observation', id: 'o2', ok: false, error: 'offline' });
   });
 

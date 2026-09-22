@@ -167,29 +167,29 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-08 | P1: dynamic closed execution | Execute | Complete (T7/T11/T14-T16 resolver, lifecycle, observation projection and runtime bindings) |
 | S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
 | S1OA-10 | P1: dynamic closed execution | Execute | Implemented (T7/T11/T12/T20, T29 public SQLite restart/resume); independent re-verification pending |
-| S1OA-11 | P1: dynamic closed execution | Execute | Complete (T7/T13/T14 closed boundary and shared dispatch) |
+| S1OA-11 | P1: dynamic closed execution | Execute | Implemented (T32 public four-composition dispatch and direct/indirect generation interception); independent re-verification pending |
 | S1OA-12 | P1: dynamic closed execution | Execute | Complete (T9) |
 | S1OA-13 | P1: dynamic closed execution | Execute | Complete (T10/T13-T15 structured outcome loop and observation projection) |
 | S1OA-14 | P1: dynamic closed execution | Execute | Complete (T10/T13-T15 bounded recovery, dispatch and partial observations) |
 | S1OA-15 | P1: dynamic closed execution | Execute | Implemented (T9/T11-T14, T29 atomic claim and persistent effect identity); independent re-verification pending |
-| S1OA-16 | P1: composition and inspection | Execute | Implemented (T4, T27 explicit deny-all); independent re-verification pending |
+| S1OA-16 | P1: composition and inspection | Execute | Implemented (T4/T27 deny-all, T32 explicit policy persistence and ordered fallback/escalation); independent re-verification pending |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
-| S1OA-18 | P1: composition and inspection | Execute | Complete (T5/T16 contract, T17 matrix and T18 operation preview) |
+| S1OA-18 | P1: composition and inspection | Execute | Implemented (T31 live inspection, T32 profile/override persistence and public preview/run hash parity); independent re-verification pending |
 | S1OA-19 | P1: composition and inspection | Execute | Implemented (T31 exact production-planner/codec preview parity); independent re-verification pending |
 | S1OA-20 | P1: composition and inspection | Execute | Complete (T5/T8/T16 diagnostics rendered by T17/T18) |
 | S1OA-21 | P1: composition and inspection | Execute | Complete (T6/T16 dynamic catalog surfaced by T17/T18) |
 | S1OA-22 | P1: native chat outcomes | Execute | Complete (T10 schema and T19 native renderer) |
 | S1OA-23 | P1: native chat outcomes | Execute | Complete (T10 bounded collections and T19 declared-field/raw renderers) |
 | S1OA-24 | P1: native chat outcomes | Execute | Implemented (T31 native chat suspend/resume/result and provider failures, Firefox wide/narrow); independent re-verification pending |
-| S1OA-25 | P1: native chat outcomes | Execute | Implemented (T31 engine/effect identity, separate helper/completion invocations and thresholds); independent re-verification pending |
+| S1OA-25 | P1: native chat outcomes | Execute | Implemented (T31 engine/effect identity, T32 exact mixed engine/fallback order and generated observations); independent re-verification pending |
 | S1OA-26 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24) |
 | S1OA-27 | P1: transport-neutral real gate | Execute | Complete (T23/T24 authorized Jira MCP) |
 | S1OA-28 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
 | S1OA-29 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
 | S1OA-30 | P1: transport-neutral real gate | Execute | Complete (T23/T24 real Laya) |
-| S1OA-31 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24 zero generative requests) |
+| S1OA-31 | P1: transport-neutral real gate | Execute | Implemented (T30 production transports and live Laya, T32 broader generation-boundary interception); independent re-verification pending |
 
-**Coverage:** 31 requirements mapped to implementation tasks. Independent verification is FAIL; implementation labels above are not acceptance verdicts. T26 connects public conversation start to production closed-session construction and proves dynamic helper/result materialization, native output persistence and live revocation. Remaining ranked repairs, full gates and independent re-verification remain open.
+**Coverage:** 31 requirements mapped to implementation tasks. Independent verification remains FAIL; implementation labels above are not acceptance verdicts. T26–T32 author repairs cover public closed-session construction, authority, codec composition, restart/resume, real transport execution, live inspection/native UI and four-composition policy persistence/dispatch. `final-repair-evidence.md` records the green focused, aggregate, Firefox, typecheck and build results and exact unrelated check/full-suite residuals. Global gates and independent re-verification remain open; the feature is not Complete.
 
 ---
 

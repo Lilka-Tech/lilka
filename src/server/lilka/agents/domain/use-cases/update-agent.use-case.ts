@@ -95,18 +95,6 @@ export class UpdateAgentUseCase {
       mutationData = { ...data, name: data.name.trim() };
     }
     const normalizedData = this.normalizeExecutionData(mutationData);
-    const updatesExecution = [
-      'modelId',
-      'acpProviderId',
-      'executionSequence',
-      'fallbackModelIds',
-      'fallbackAcpProviderIds',
-      'decisionModelId',
-      'decisionMode',
-      'decisionPolicy',
-      'executionStrategy',
-    ].some((key) => key in mutationData);
-    if ('cognitivePolicy' in mutationData || updatesExecution) normalizedData.cognitivePolicy = null;
     // Backend selection must not turn a system-owned agent into an ordinary one.
     if (identity?.type === AgentType.SYSTEM && !options.nativeIdentityMigration) normalizedData.type = AgentType.SYSTEM;
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;

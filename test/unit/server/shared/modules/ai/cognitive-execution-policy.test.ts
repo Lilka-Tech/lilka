@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { resolveEffectiveCognitivePolicy } from '@/server/shared/cognitive/effective-cognitive-policy';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { withClosedModelSelection } from '@/server/shared/modules/ai/closed-model-selection';
 import { bindCognitivePolicy, withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
@@ -49,6 +50,15 @@ async function generate(model: Awaited<ReturnType<AiPort['getModelInstanceAsync'
 }
 
 describe('explicit cognitive invocation boundary (CRU-05/06/27)', () => {
+  test('effective inspection metadata survives the runtime authority boundary', async () => {
+    const p = provider();
+    const effective = resolveEffectiveCognitivePolicy({ agent: policy() });
+    await withCognitivePolicy(effective, () =>
+      withConfiguredInvocation(first, 'generation', async () => generate(await p.port.getModelInstanceAsync(p.config))),
+    );
+    expect(p.calls).toEqual(['resolution', 'generation']);
+    expect(() => withCognitivePolicy(effective, () => withConfiguredInvocation(second, 'generation', () => {}))).toThrow('engine_not_configured');
+  });
   test('legacy provider resolution and cached invocation remain unchanged', async () => {
     const p = provider();
     await generate(await p.port.getModelInstanceAsync(p.config));

@@ -10,12 +10,12 @@ import type {
 import { asSchema, generateId, type LanguageModel, type LanguageModelMiddleware, type ToolSet, wrapLanguageModel, wrapProvider } from 'ai';
 import Ajv from 'ajv';
 import Ajv2020 from 'ajv/dist/2020';
-import { ArgumentClassificationService } from '@/server/lilka/cognitive-runtime/domain/services/argument-classification.service';
 import type {
   ClosedAgentExecutorService,
   ClosedExecutionInput,
   ClosedExecutionResult,
 } from '@/server/lilka/cognitive-runtime/application/services/closed-agent-executor.service';
+import { ArgumentClassificationService } from '@/server/lilka/cognitive-runtime/domain/services/argument-classification.service';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
 import type { CognitiveOperation } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
@@ -41,9 +41,10 @@ export type CognitiveExecutionDispatchEvent =
   | { type: 'execution-completed'; controller: CognitiveControllerKind; result: unknown };
 
 /** One abortable event path for every controller. Closed execution never resolves a language model. */
-export async function* dispatchCognitiveExecution(input:
-  | { controller: 'closed'; executor: ClosedAgentExecutorService; execution: ClosedExecutionInput }
-  | { controller: 'generative' | 'external'; signal: AbortSignal; execute: () => AsyncIterable<unknown> },
+export async function* dispatchCognitiveExecution(
+  input:
+    | { controller: 'closed'; executor: ClosedAgentExecutorService; execution: ClosedExecutionInput }
+    | { controller: 'generative' | 'external'; signal: AbortSignal; execute: () => AsyncIterable<unknown> },
 ): AsyncGenerator<CognitiveExecutionDispatchEvent, unknown> {
   const signal = input.controller === 'closed' ? input.execution.signal : input.signal;
   signal.throwIfAborted();
