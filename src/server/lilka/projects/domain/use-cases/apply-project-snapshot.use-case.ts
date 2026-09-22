@@ -1753,6 +1753,10 @@ export class ApplyProjectSnapshotUseCase {
   }
 
   private runtimeBehaviorEngineHarnessRefs(behavior: ProjectSnapshot['harness']['behaviors'][number]): string[] {
+    return [...this.directRuntimeBehaviorEngineHarnessRefs(behavior), ...this.listRuntimeBehaviorEngineHarnessRefs(behavior.prompts)];
+  }
+
+  private directRuntimeBehaviorEngineHarnessRefs(behavior: ProjectSnapshot['harness']['behaviors'][number]): string[] {
     const refs: string[] = [];
     const prompts = behavior.prompts;
     if (prompts.modelId?.trim()) refs.push(`model:${prompts.modelId.trim()}`);
@@ -1761,6 +1765,11 @@ export class ApplyProjectSnapshotUseCase {
     // behavior carries `agentId` as a portable *agent* reference (validated separately), so it must
     // not be surfaced here as an ACP provider requirement/binding.
     if (behavior.key === 'agent-controller' && prompts.executorKind === 'acp' && prompts.agentId?.trim()) refs.push(`acp-provider:${prompts.agentId.trim()}`);
+    return refs;
+  }
+
+  private listRuntimeBehaviorEngineHarnessRefs(prompts: ProjectSnapshot['harness']['behaviors'][number]['prompts']): string[] {
+    const refs: string[] = [];
     for (const raw of `${prompts.engineRefs ?? ''},${prompts.deniedRefs ?? ''}`.split(',')) {
       const parsed = this.parseRuntimeBehaviorEngineToken(raw.trim());
       if (parsed) refs.push(`${COGNITIVE_REF_TYPES[parsed.kind]}:${parsed.id}`);
