@@ -144,45 +144,7 @@ export function fixture(
       if (options.missingAnswerOnce && requests.length === 1) return Response.json({ answers: {} });
       if (options.revoke) authorized = false;
       if (options.revokeFilter) policy.toolFilter = denyAll();
-      const answers = Object.fromEntries(
-        Object.entries(wire.questions).map(([id, question]: [string, any]) => {
-          if (question.type === 'noul') {
-            const probability = effects.length >= (options.helper ? 2 : 1) ? 1 : 0;
-            return [
-              id,
-              {
-                type: 'noul',
-                noul: probability,
-                probabilities: { false: 1 - probability, true: probability },
-                confidence: 1,
-              },
-            ];
-          }
-          const keys = Object.keys(question.criteria);
-          const chosen =
-            options.helperViaResolver && effects.length === 0
-              ? id === 'resolve_context'
-                ? 'proposal:registry:read_identity'
-                : 'proposal:registry:read_status'
-              : options.helper
-                ? effects.length === 0
-                  ? 'proposal:registry:read_identity'
-                  : effects.length === 1
-                    ? 'proposal:registry:read_status'
-                    : 'DONE'
-                : effects.length
-                  ? 'DONE'
-                  : (keys.find((key) => key.startsWith('proposal:')) ?? 'ABSTAIN');
-          return [
-            id,
-            {
-              choice: chosen,
-              probabilities: Object.fromEntries(keys.map((key) => [key, key === chosen ? 1 : 0])),
-              confidence: 1,
-            },
-          ];
-        }),
-      );
+      const answers = buildAnswers(wire.questions, effects.length, options);
       return Response.json({ answers });
     },
   });
@@ -326,6 +288,29 @@ export function fixture(
     },
     generativeCalls: () => generativeCalls,
   };
+}
+
+function buildAnswers(questions: Record<string, any>, effectCount: number, options: Record<string, any>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(questions).map(([id, question]) => [id, answerForQuestion(id, question, effectCount, options)]));
+}
+
+function answerForQuestion(id: string, question: any, effectCount: number, options: Record<string, any>): Record<string, unknown> {
+  if (question.type === 'noul') {
+    const probability = effectCount >= (options.helper ? 2 : 1) ? 1 : 0;
+    return { type: 'noul', noul: probability, probabilities: { false: 1 - probability, true: probability }, confidence: 1 };
+  }
+  const keys = Object.keys(question.criteria);
+  const chosen = chooseFixtureAnswer(id, keys, effectCount, options);
+  return { choice: chosen, probabilities: Object.fromEntries(keys.map((key) => [key, key === chosen ? 1 : 0])), confidence: 1 };
+}
+
+function chooseFixtureAnswer(id: string, keys: string[], effectCount: number, options: Record<string, any>): string {
+  if (options.helperViaResolver && effectCount === 0) return id === 'resolve_context' ? 'proposal:registry:read_identity' : 'proposal:registry:read_status';
+  if (options.helper) {
+    if (effectCount === 0) return 'proposal:registry:read_identity';
+    return effectCount === 1 ? 'proposal:registry:read_status' : 'DONE';
+  }
+  return effectCount ? 'DONE' : (keys.find((key) => key.startsWith('proposal:')) ?? 'ABSTAIN');
 }
 
 export async function settle(service: ConversationGenerationRunService, runId: any) {

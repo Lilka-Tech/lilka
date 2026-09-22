@@ -264,19 +264,7 @@ export async function createProductionOperationalHarness(
     const results = JSON.stringify((request.state as unknown as { observations?: unknown[] }).observations ?? []);
     return /jira/i.test(request.state.goal) && !results.includes('issues') ? 0 : 1;
   };
-  base.stub.options.choose = (_id, question, request) => {
-    const ids = Object.keys(question.criteria);
-    const goal = request.state.goal;
-    const observations = JSON.stringify((request.state as unknown as { observations?: unknown[] }).observations ?? request.state.artifacts ?? []);
-    const find = (pattern: RegExp) => ids.find((id) => pattern.test(question.criteria[id]!));
-    if (_id === 'resolve_context') return find(/authenticated.*identity/i) ?? ids.find((id) => question.criteria[id]?.includes('Ask the user'));
-    if (/jira/i.test(goal)) {
-      if (observations.includes('LILKA-') || observations.includes('issues')) return 'DONE';
-      return find(observations.includes('accountName') ? /Read open Jira tickets/ : /Read current authenticated Jira/);
-    }
-    if (ids.includes('DONE')) return 'DONE';
-    return find(/pasta/i.test(goal) ? /Find directories/ : /git/i.test(goal) ? /git repository status/ : /Read relevant indexed guidance/);
-  };
+  base.stub.options.choose = chooseOperationalAnswer;
   const requests: string[] = [];
   const generativeCalls: string[] = [];
   const processes: Array<{ command: string; args: string[] }> = [];
@@ -346,6 +334,22 @@ export async function createProductionOperationalHarness(
       else process.env.LILKA_MCP_ALLOW_PRIVATE_NETWORKS = previousPrivate;
     },
   };
+}
+
+function chooseOperationalAnswer(_id: string, question: { criteria: Record<string, string> }, request: { state: Record<string, any> }): string | undefined {
+  const ids = Object.keys(question.criteria);
+  const observations = JSON.stringify(request.state.observations ?? request.state.artifacts ?? []);
+  const find = (pattern: RegExp) => ids.find((id) => pattern.test(question.criteria[id]!));
+  if (_id === 'resolve_context') return find(/authenticated.*identity/i) ?? ids.find((id) => question.criteria[id]?.includes('Ask the user'));
+  if (/jira/i.test(request.state.goal)) return jiraAnswer(observations, find);
+  if (ids.includes('DONE')) return 'DONE';
+  const pattern = /pasta/i.test(request.state.goal) ? /Find directories/ : /git/i.test(request.state.goal) ? /git repository status/ : /Read relevant indexed guidance/;
+  return find(pattern);
+}
+
+function jiraAnswer(observations: string, find: (pattern: RegExp) => string | undefined): string | undefined {
+  if (observations.includes('LILKA-') || observations.includes('issues')) return 'DONE';
+  return find(observations.includes('accountName') ? /Read open Jira tickets/ : /Read current authenticated Jira/);
 }
 
 async function git(cwd: string, args: string[]) {
