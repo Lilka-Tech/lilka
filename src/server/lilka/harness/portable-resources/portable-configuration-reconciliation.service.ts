@@ -447,7 +447,9 @@ export class PortableConfigurationReconciliationService {
         if (!next.harness.acpProviders.some((item) => item.ref === requirement.ref)) next.harness.acpProviders.push(requirement);
       }
       if (config.decisionRequirements?.length) {
-        const requirements = new Map((next.harness.decisionModels ?? []).map((item) => [item.ref, item]));
+        const requirements = new Map(
+          ((next.harness.decisionModels ?? []) as Array<{ ref: string; backendKind: string; externalModelId?: string }>).map((item) => [item.ref, item]),
+        );
         const decisionRefs = new Set(
           portableCognitiveEngines(config.cognitivePolicy)
             .filter((engine) => engine.kind === 'decision')

@@ -2,8 +2,8 @@ import { Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn, type Relation } f
 import { z } from 'zod';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
-import { type CognitivePolicy, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
-import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
+import type { CognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
+import type { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { AgentKnowledgeLabBindingEntity } from '@/server/lilka/knowledge-labs/domain/entities/agent-knowledge-lab-binding.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
@@ -12,14 +12,9 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
-import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
-import {
-  type AgentRuntimeBehaviorOverrides,
-  AgentRuntimeBehaviorOverridesSchema,
-  type AgentRuntimeProfileId,
-  AgentRuntimeProfileIdSchema,
-} from '@/server/shared/types/agent-runtime-behavior';
+import type { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
+import type { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
+import type { AgentRuntimeBehaviorOverrides, AgentRuntimeProfileId } from '@/server/shared/types/agent-runtime-behavior';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -137,8 +132,16 @@ export class AgentEntity {
   /** Hydrated at query time by the repository — not persisted. */
   resolvedExecutionSequence?: ResolvedExecutionEntry[];
 
-  /** Policy engine references hydrated independently from the legacy backend queue. */
+  /** Transitional in-memory fields read only by the legacy topology removed in T34. */
   resolvedCognitiveEngines?: ResolvedExecutionEntry[];
+  cognitivePolicy?: CognitivePolicy | null;
+  runtimeProfile?: AgentRuntimeProfileId | null;
+  runtimeBehaviorOverrides?: AgentRuntimeBehaviorOverrides | null;
+  executionStrategy?: ExecutionStrategy | null;
+  decisionModelId?: UUID | null;
+  decisionMode?: DecisionMode;
+  decisionPolicy?: z.infer<typeof DecisionPolicySchema> | null;
+  decisionModel?: Relation<DecisionModelEntity> | null;
 
   @ZodColumn({ type: 'varchar', default: AgentScopeType.GLOBAL }, z.enum(AgentScopeType).default(AgentScopeType.GLOBAL))
   scopeType!: AgentScopeType;
@@ -163,36 +166,6 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'varchar', default: AgentContextStrategy.SLIDING_WINDOW }, z.enum(AgentContextStrategy).default(AgentContextStrategy.SLIDING_WINDOW))
   contextStrategy!: AgentContextStrategy;
-
-  /** Null keeps the original execution fields authoritative for legacy Agents. */
-  @ZodColumn({ type: 'simple-json', nullable: true }, CognitivePolicySchema.nullable().optional())
-  cognitivePolicy?: CognitivePolicy | null;
-
-  /** Named runtime profile; `inherit` or null uses project defaults only. */
-  @ZodColumn({ type: 'varchar', nullable: true }, AgentRuntimeProfileIdSchema.nullable().optional())
-  runtimeProfile?: AgentRuntimeProfileId | null;
-
-  /** Sparse per-behavior deltas merged after project settings and profile materialization. */
-  @ZodColumn({ type: 'simple-json', nullable: true }, AgentRuntimeBehaviorOverridesSchema)
-  runtimeBehaviorOverrides?: AgentRuntimeBehaviorOverrides | null;
-
-  /** Null preserves the existing controller choice for legacy agents. */
-  @ZodColumn({ type: 'varchar', nullable: true }, z.enum(ExecutionStrategy).nullable().optional())
-  executionStrategy?: ExecutionStrategy | null;
-
-  /** Optional fast decision model (System 1). Null preserves legacy generative-only behavior. */
-  @ZodColumn({ type: 'uuid', nullable: true }, NullableUuidSchema)
-  decisionModelId?: UUID | null;
-
-  @ZodColumn({ type: 'varchar', default: DecisionMode.NONE }, z.enum(DecisionMode).default(DecisionMode.NONE))
-  decisionMode!: DecisionMode;
-
-  /** Per-agent System 1 thresholds, enabled domains, and runtime tuning. Null uses module defaults. */
-  @ZodColumn({ type: 'simple-json', nullable: true }, DecisionPolicySchema.nullable().optional())
-  decisionPolicy?: z.infer<typeof DecisionPolicySchema> | null;
-
-  /** Hydrated at query time from `decisionModelId` — not persisted. */
-  decisionModel?: Relation<DecisionModelEntity> | null;
 
   @OneToMany(
     () => ToolCallPermissionEntity,

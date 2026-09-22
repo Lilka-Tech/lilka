@@ -475,10 +475,10 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–28, HAR-33–37, HAR-50, HAR-52–54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Agent entity, create/update/response DTOs, router, repository, shared portable schemas, and Project snapshot contain no persisted execution strategy, decision mode/model/policy, cognitive policy, runtime profile, or runtime behavior override field.
-- [ ] A real SQLite migration removes or rebuilds legacy columns only after T19 provenance exists, preserves Engine/Harness/Hook targets, is rollback-safe, and is byte-stable on a second run.
-- [ ] Integration tests cover migrated preset/custom/disabled/missing-reference/already-edited rows and all public Agent/snapshot contracts reject removed fields.
-- [ ] Build gate passes; commit is `refactor(agents): remove cognitive runtime fields`.
+- [x] Agent entity, create/update/response DTOs, router, repository, shared portable schemas, and Project snapshot contain no persisted execution strategy, decision mode/model/policy, cognitive policy, runtime profile, or runtime behavior override field.
+- [x] A real SQLite migration removes or rebuilds legacy columns only after T19 provenance exists, preserves Engine/Harness/Hook targets, is rollback-safe, and is byte-stable on a second run.
+- [x] Integration tests cover migrated preset/custom/disabled/missing-reference/already-edited rows and all public Agent/snapshot contracts reject removed fields.
+- [x] Build gate passes; commit is `refactor(agents): remove cognitive runtime fields`.
 **Tests**: integration
 **Gate**: build
 

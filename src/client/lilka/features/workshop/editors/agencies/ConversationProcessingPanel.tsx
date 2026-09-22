@@ -113,7 +113,7 @@ export function ConversationProcessingPanel({ agency, policy }: { agency: Agency
     <div style={{ display: 'grid', gap: 20 }}>
       {readiness.map((item) => (
         <InlineStatus key={item.id} tone="warning">
-          {item.name}: {item.reason} <a href={projectHarnessWorkshopPath(projectId, 'agents', item.id, 'identity')}>{copy('configureParticipant')}</a>
+          {item.name}: {String(item.reason)} <a href={projectHarnessWorkshopPath(projectId, 'agents', item.id, 'identity')}>{copy('configureParticipant')}</a>
         </InlineStatus>
       ))}
 

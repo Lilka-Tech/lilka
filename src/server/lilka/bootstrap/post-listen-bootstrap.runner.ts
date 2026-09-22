@@ -1,6 +1,7 @@
 import { Injectable, type Type } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { VideoEditingAgencySeed } from '../agencies/outbound/seed/video-editing-agency.seed';
+import { AgentTopologyRemovalMigrationSeed } from '../agents/outbound/seed/agent-topology-removal-migration.seed';
 import { AgentSeed } from '../agents/outbound/seed/agents.seed';
 import { ExecutionSequenceMigrationSeed } from '../agents/outbound/seed/execution-sequence-migration.seed';
 import { VideoEditorAgentSeed } from '../agents/outbound/seed/video-editor-agent.seed';
@@ -52,6 +53,7 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
   { name: 'projectRtkPreference', token: ProjectRtkPreferenceSeed },
   { name: 'projectMemoryInjection', token: ProjectMemoryInjectionSeed },
   { name: 'executionSequenceMigration', token: ExecutionSequenceMigrationSeed },
+  { name: 'agentTopologyRemovalMigration', token: AgentTopologyRemovalMigrationSeed },
   { name: 'taskArchivedAtMigration', token: TaskArchivedAtMigrationSeed },
   { name: 'taskCommentTypeRemovalMigration', token: TaskCommentTypeRemovalMigrationSeed },
   { name: 'taskCommentExecutionScopeMigration', token: TaskCommentExecutionScopeMigrationSeed },

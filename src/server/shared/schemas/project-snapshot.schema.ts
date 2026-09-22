@@ -4,8 +4,6 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ProviderBillingMode } from '@/server/shared/enums/ai/provider-billing-mode.enum';
-import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
 import { MessageRole } from '@/server/shared/enums/conversations/message-role.enum';
@@ -15,7 +13,6 @@ import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emoji';
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
-import { PortableCognitivePolicySchema } from '@/server/shared/portable/cognitive-policy.schema';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
@@ -43,6 +40,10 @@ const BehaviorHookSnapshotSchema = z.object({
   timezone: z.string().max(200).nullable().optional(),
   sortOrder: z.number().int(),
 });
+const RemovedTopologyFieldSchema = z
+  .any()
+  .refine(() => false, 'Agent cognitive topology fields were removed')
+  .optional();
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
 export const PROJECT_SNAPSHOT_VERSION = 11 as const;
@@ -375,16 +376,13 @@ export const AgentSnapshotSchema = z.preprocess(
         .optional(),
       mcpRefs: BoundedRefsSchema.default([]),
       skillRefs: BoundedRefsSchema.default([]),
-      // decisionModelRef points at a global decision-model catalog row, portable as
-      // `decision-model:<backendKind>` (see resolveDecisionModelRef in apply-project-snapshot).
-      // Absent on pre-System-1 snapshots; import never assigns a decision backend by default.
-      executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
-      decisionModelRef: RefSchema.nullable().optional().default(null),
-      decisionMode: z.enum(DecisionMode).optional().default(DecisionMode.NONE),
-      decisionPolicy: BoundedUnknownObjectSchema.nullable().optional().default(null),
-      cognitivePolicy: PortableCognitivePolicySchema.nullable().optional(),
-      runtimeProfile: z.enum(['inherit', 'generative-assistant', 'jev-operator', 'research-memory', 'minimal-executor', 'custom']).optional(),
-      runtimeBehaviorOverrides: BoundedUnknownObjectSchema.nullable().optional(),
+      executionStrategy: RemovedTopologyFieldSchema,
+      decisionModelRef: RemovedTopologyFieldSchema,
+      decisionMode: RemovedTopologyFieldSchema,
+      decisionPolicy: RemovedTopologyFieldSchema,
+      cognitivePolicy: RemovedTopologyFieldSchema,
+      runtimeProfile: RemovedTopologyFieldSchema,
+      runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
     })
     .strict(),
 );
@@ -781,11 +779,7 @@ const HarnessV5Schema = HarnessV4Schema.extend({
     .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
     .refine((items) => new Set(items.map((item) => item.ref)).size === items.length, 'Duplicate ACP requirement ref')
     .optional(),
-  decisionModels: z
-    .array(DecisionModelRequirementSchema)
-    .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
-    .refine((items) => new Set(items.map((item) => item.ref)).size === items.length, 'Duplicate decision model requirement ref')
-    .optional(),
+  decisionModels: RemovedTopologyFieldSchema,
   plugins: z.array(PluginRequirementSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   toolPacks: z.array(CustomToolPackSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),

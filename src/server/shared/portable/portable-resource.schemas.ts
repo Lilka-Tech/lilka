@@ -1,15 +1,8 @@
 import { z } from 'zod';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
-import {
-  AcpProviderRequirementSchema,
-  BuiltinToolRequirementSchema,
-  DecisionModelRequirementSchema,
-  PortableModelRequirementSchema,
-} from '@/server/shared/schemas/project-snapshot.schema';
+import { AcpProviderRequirementSchema, BuiltinToolRequirementSchema, PortableModelRequirementSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
-import { PortableCognitivePolicySchema } from './cognitive-policy.schema';
 import { PortableConversationProcessingPolicySchema } from './conversation-processing.schema';
 
 export const PortableSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Expected a lowercase kebab-case slug');
@@ -24,14 +17,16 @@ const ReferenceSchema = z
 const JsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
   z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(JsonValueSchema), z.record(z.string(), JsonValueSchema)]),
 );
+const RemovedTopologyFieldSchema = z
+  .any()
+  .refine(() => false, 'Agent cognitive topology fields were removed')
+  .optional();
 
 export const PortableAgentMetadataSchema = z
   .object({
     id: PortableIdSchema,
     name: z.string().trim().min(1).max(200),
     description: z.string().max(20_000).default(''),
-    // v1 predates System 1 (fast decision model) config. v2 adds decisionModelRef/mode/policy
-    // to PortableAgentConfigSchema; the metadata literal itself gains no new keys.
     'lilka-schema': z.union([z.literal(1), z.literal(2)]).default(1),
     enabled: z.boolean().default(true),
   })
@@ -79,19 +74,12 @@ export const PortableAgentConfigSchema = z
         reasoningEffort: z.number().nullable().optional(),
       })
       .default({}),
-    // v2 (System 1 / cognitive runtime): absent on v1 documents. A missing field defaults to
-    // "no decision model configured", so importing a v1 agent never silently assigns a decision
-    // backend (e.g. Jev) — it stays exactly as portable as before.
-    executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
-    decisionModelRef: ReferenceSchema.nullable().default(null),
-    decisionMode: z.string().min(1).default('none'),
-    decisionPolicy: JsonValueSchema.nullable().default(null),
-    cognitivePolicy: PortableCognitivePolicySchema.nullable().optional(),
-    decisionRequirements: z
-      .array(DecisionModelRequirementSchema)
-      .max(10000)
-      .refine((requirements) => new Set(requirements.map((item) => item.ref)).size === requirements.length, 'Duplicate portable cognitive decision requirement')
-      .optional(),
+    executionStrategy: RemovedTopologyFieldSchema,
+    decisionModelRef: RemovedTopologyFieldSchema,
+    decisionMode: RemovedTopologyFieldSchema,
+    decisionPolicy: RemovedTopologyFieldSchema,
+    cognitivePolicy: RemovedTopologyFieldSchema,
+    decisionRequirements: RemovedTopologyFieldSchema,
   })
   .strict();
 

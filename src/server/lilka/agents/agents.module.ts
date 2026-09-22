@@ -1,9 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { CognitiveRuntimeModule } from '@/server/lilka/cognitive-runtime/cognitive-runtime.module';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
-import { CognitivePolicyMigrationSeed } from '@/server/lilka/cognitive-runtime/outbound/seed/cognitive-policy-migration.seed';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -20,12 +17,11 @@ import { DeleteAgentUseCase } from './domain/use-cases/delete-agent.use-case';
 import { QueryAgentByIdUseCase } from './domain/use-cases/query-agent-by-id.use-case';
 import { QueryAgentsUseCase } from './domain/use-cases/query-agents.use-case';
 import { QueryAgentsByIdsUseCase } from './domain/use-cases/query-agents-by-ids.use-case';
-import { QueryDecisionModelsUseCase } from './domain/use-cases/query-decision-models.use-case';
 import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AdvisorToolsMigrationSeed } from './outbound/seed/advisor-tools-migration.seed';
-import { AgentCompositionSeedService } from './outbound/seed/agent-composition-seed.service';
+import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
 import { EntityEmojiRemovalSeed } from './outbound/seed/entity-emoji-removal.seed';
@@ -38,8 +34,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity, DecisionModelEntity]),
-    CognitiveRuntimeModule,
+    TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity]),
     ToolsModule,
     forwardRef(() => ProjectsModule),
     SkillsModule,
@@ -47,30 +42,27 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
   ],
   providers: [
     AgentRouter,
-    AgentCompositionSeedService,
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,
     QueryAgentsByIdsUseCase,
-    QueryDecisionModelsUseCase,
     CreateAgentUseCase,
     UpdateAgentUseCase,
     DeleteAgentUseCase,
     CopyAgentToProjectUseCase,
-    CognitivePolicyMigrationSeed,
     AgentSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
     RuntimeBehaviorOverridesMigrationSeed,
     EntityEmojiRemovalSeed,
     ExecutionSequenceMigrationSeed,
+    AgentTopologyRemovalMigrationSeed,
     ConversationTitlerAgentSeed,
     MemoryManagerAgentSeed,
     ImprovementManagerAgentSeed,
     VideoEditorAgentSeed,
   ],
   exports: [
-    AgentCompositionSeedService,
     AgentRepository,
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,

@@ -454,18 +454,6 @@ export class ApplyProjectSnapshotUseCase {
         remoteRef: item.ref,
       });
     }
-    // DecisionModelEntity (System 1) is a global catalog row keyed by backendKind, not a
-    // project-scoped harness resource, so it is resolved by backendKind rather than through
-    // HarnessRefResolverService. A backendKind with no local row (e.g. importing onto an
-    // environment that never seeded it) never assigns a decision model — it just stays null.
-    const localDecisionModels = this.decisionModels ? await this.decisionModels.find() : [];
-    const localDecisionModelIdByBackendKind = new Map(localDecisionModels.map((model) => [model.backendKind, model.id]));
-    const resolveDecisionModelRef = (ref: string | null | undefined): UUID | null => {
-      if (!ref) return null;
-      const [kind, backendKind] = ref.split(':', 2);
-      if (kind !== 'decision-model' || !backendKind) return null;
-      return (localDecisionModelIdByBackendKind.get(backendKind as never) as UUID | undefined) ?? null;
-    };
     for (const item of snapshot.harness.agents) {
       const existingId = await this.resolveExistingAgent(projectId, item.ref);
       const existingAgent = existingId && item.knowledgeLabRefs !== undefined ? await this.agents.findAgentById(existingId as UUID) : undefined;
@@ -514,13 +502,6 @@ export class ApplyProjectSnapshotUseCase {
               id: this.requiredMapping(ids, item.modelRef, 'agent model'),
             } as never)
           : null,
-        executionStrategy: item.executionStrategy ?? null,
-        decisionModelId: resolveDecisionModelRef(item.decisionModelRef),
-        decisionMode: item.decisionMode,
-        decisionPolicy: item.decisionPolicy ?? null,
-        cognitivePolicy: null,
-        ...(item.runtimeProfile !== undefined ? { runtimeProfile: item.runtimeProfile } : {}),
-        ...(item.runtimeBehaviorOverrides !== undefined ? { runtimeBehaviorOverrides: item.runtimeBehaviorOverrides } : {}),
       };
       const created = existingId ? await this.agents.updateAgent(existingId as UUID, payload) : await this.agents.createAgent(payload);
       if (knowledgeLabIds !== undefined) await this.knowledgeBindings!.replace(created, knowledgeLabIds as UUID[], 'portable-import');
@@ -1784,7 +1765,9 @@ export class ApplyProjectSnapshotUseCase {
     behaviorKey?: ProjectSnapshot['harness']['behaviors'][number]['key'],
   ): Record<string, string> {
     const next = { ...prompts };
-    const decisionSourceIdToRef = new Map((snapshot.harness.decisionModels ?? []).map((requirement) => [parseHarnessRef(requirement.ref).id, requirement.ref]));
+    const decisionSourceIdToRef = new Map(
+      ((snapshot.harness.decisionModels ?? []) as Array<{ ref: string }>).map((requirement) => [parseHarnessRef(requirement.ref).id, requirement.ref]),
+    );
     if (next.decisionModelId?.trim()) {
       const raw = next.decisionModelId.trim();
       const ref = decisionSourceIdToRef.get(raw) ?? `decision-model:${raw}`;

@@ -1,18 +1,14 @@
 import type { DeepPartial } from 'typeorm';
 import { z } from 'zod';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { COGNITIVE_CAPABILITIES, CognitiveEngineRefSchema, CognitivePolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
-import { DecisionPolicySchema } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
+import { COGNITIVE_CAPABILITIES, CognitiveEngineRefSchema } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ModelResponseSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { DecisionBackendKind } from '@/server/shared/enums/cognitive-runtime/decision-backend-kind.enum';
-import { DecisionMode } from '@/server/shared/enums/cognitive-runtime/decision-mode.enum';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
-import { AgentRuntimeBehaviorOverridesSchema, AgentRuntimeProfileIdSchema } from '@/server/shared/types/agent-runtime-behavior';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -34,6 +30,10 @@ const AgentToolCallPermissionInputSchema = z.object({
 });
 
 const FallbackModelIdsSchema = z.array(UuidSchema);
+const RemovedTopologyFieldSchema = z
+  .any()
+  .refine(() => false, 'Agent cognitive topology fields were removed')
+  .optional();
 
 export const CreateAgentSchema = AgentSchemas.create.extend({
   name: z.string().trim().min(1),
@@ -54,8 +54,13 @@ export const CreateAgentSchema = AgentSchemas.create.extend({
   knowledgeLabIds: z.array(UuidSchema).optional(),
   injectSkillMarkdown: z.boolean().optional(),
   injectKnowledgeContext: z.boolean().optional(),
-  runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
-  runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
+  cognitivePolicy: RemovedTopologyFieldSchema,
+  runtimeProfile: RemovedTopologyFieldSchema,
+  runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
+  executionStrategy: RemovedTopologyFieldSchema,
+  decisionModelId: RemovedTopologyFieldSchema,
+  decisionMode: RemovedTopologyFieldSchema,
+  decisionPolicy: RemovedTopologyFieldSchema,
 });
 
 export const UpdateAgentSchema = z
@@ -86,8 +91,13 @@ export const UpdateAgentSchema = z
         knowledgeLabIds: z.array(UuidSchema).optional(),
         injectSkillMarkdown: z.boolean().optional(),
         injectKnowledgeContext: z.boolean().optional(),
-        runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
-        runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
+        cognitivePolicy: RemovedTopologyFieldSchema,
+        runtimeProfile: RemovedTopologyFieldSchema,
+        runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
+        executionStrategy: RemovedTopologyFieldSchema,
+        decisionModelId: RemovedTopologyFieldSchema,
+        decisionMode: RemovedTopologyFieldSchema,
+        decisionPolicy: RemovedTopologyFieldSchema,
       }),
   );
 
@@ -135,38 +145,19 @@ const AcpProviderRefSchema = z
   .nullable()
   .optional();
 
-const DecisionModelListItemSchema = z.object({
-  id: UuidSchema,
-  name: z.string(),
-  backendKind: z.enum(DecisionBackendKind),
-});
-const DecisionModelRefSchema = DecisionModelListItemSchema.nullable().optional();
-
-/** Global System 1 backend catalog (e.g. Fake, Jev) — for the ConfigTab decision model selector. */
+const DecisionModelListItemSchema = z.object({ id: UuidSchema, name: z.string(), backendKind: z.enum(DecisionBackendKind) });
 export const CognitiveEngineListResponseSchema = z.array(
-  z.object({
-    ref: CognitiveEngineRefSchema,
-    questionKinds: z.array(z.enum(['choice', 'score', 'noul'])).optional(),
-    decisionContract: z
-      .object({
-        protocolVersion: z.string(),
-        questionKinds: z.array(z.enum(['choice', 'score', 'noul'])),
-        maxBatchSize: z.number(),
-        contextLimit: z.discriminatedUnion('status', [
-          z.object({ status: z.literal('known'), tokens: z.number() }),
-          z.object({ status: z.literal('unknown'), tokens: z.null() }),
-        ]),
-        confidence: z.object({ supported: z.boolean(), semantics: z.string() }),
-        availability: z.enum(['available', 'unavailable']),
-      })
-      .optional(),
-    name: z.string(),
-    capabilities: z.array(z.enum(COGNITIVE_CAPABILITIES)),
-    unavailableReason: z.string().optional(),
-  }),
+  z
+    .object({
+      ref: CognitiveEngineRefSchema,
+      questionKinds: z.array(z.enum(['choice', 'score', 'noul'])).optional(),
+      name: z.string(),
+      capabilities: z.array(z.enum(COGNITIVE_CAPABILITIES)),
+      unavailableReason: z.string().optional(),
+    })
+    .passthrough(),
 );
 export type CognitiveEngineListResponse = z.infer<typeof CognitiveEngineListResponseSchema>;
-
 export const DecisionModelListResponseSchema = z.array(DecisionModelListItemSchema);
 export type DecisionModelListResponse = z.infer<typeof DecisionModelListResponseSchema>;
 
@@ -215,14 +206,14 @@ export const AgentResponseSchema = z.object({
   knowledgeLabs: z.array(z.object({ id: UuidSchema, name: z.string(), projectId: UuidSchema })),
   injectSkillMarkdown: z.boolean(),
   injectKnowledgeContext: z.boolean(),
-  cognitivePolicy: CognitivePolicySchema.nullable().optional(),
-  runtimeProfile: AgentRuntimeProfileIdSchema.nullable().optional(),
-  runtimeBehaviorOverrides: AgentRuntimeBehaviorOverridesSchema,
-  executionStrategy: z.enum(ExecutionStrategy).nullable().optional(),
-  decisionModelId: UuidSchema.nullable().optional(),
-  decisionMode: z.enum(DecisionMode).default(DecisionMode.NONE),
-  decisionPolicy: DecisionPolicySchema.nullable().optional(),
-  decisionModel: DecisionModelRefSchema,
+  cognitivePolicy: RemovedTopologyFieldSchema,
+  runtimeProfile: RemovedTopologyFieldSchema,
+  runtimeBehaviorOverrides: RemovedTopologyFieldSchema,
+  executionStrategy: RemovedTopologyFieldSchema,
+  decisionModelId: RemovedTopologyFieldSchema,
+  decisionMode: RemovedTopologyFieldSchema,
+  decisionPolicy: RemovedTopologyFieldSchema,
+  decisionModel: RemovedTopologyFieldSchema,
   copyReport: z
     .object({
       copiedPermissionCount: z.number().int().nonnegative(),
@@ -315,16 +306,6 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     reasoningEffort: entity.reasoningEffort ?? null,
     injectSkillMarkdown: entity.injectSkillMarkdown ?? false,
     injectKnowledgeContext: entity.injectKnowledgeContext ?? false,
-    cognitivePolicy: entity.cognitivePolicy ?? null,
-    runtimeProfile: entity.runtimeProfile ?? 'inherit',
-    runtimeBehaviorOverrides: entity.runtimeBehaviorOverrides ?? null,
-    executionStrategy: entity.executionStrategy ?? null,
-    decisionModelId: entity.decisionModelId ?? null,
-    decisionMode: entity.decisionMode ?? DecisionMode.NONE,
-    decisionPolicy: entity.decisionPolicy ?? null,
-    decisionModel: entity.decisionModel
-      ? { id: entity.decisionModel.id, name: entity.decisionModel.name, backendKind: entity.decisionModel.backendKind }
-      : null,
     knowledgeLabIds: entity.knowledgeLabBindings?.map((binding) => binding.labId) ?? entity.knowledgeLabIds ?? [],
     knowledgeLabs:
       entity.knowledgeLabBindings

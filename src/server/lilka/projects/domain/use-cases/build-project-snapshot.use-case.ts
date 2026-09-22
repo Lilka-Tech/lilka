@@ -1,12 +1,11 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { In, type Repository } from 'typeorm';
+import type { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -90,7 +89,6 @@ export class BuildProjectSnapshotUseCase {
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHooks?: Repository<BehaviorHookBindingEntity>,
     @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
     @Optional() private readonly guides?: GuideService,
-    @Optional() @InjectRepository(DecisionModelEntity) private readonly decisionModels?: Repository<DecisionModelEntity>,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
   ) {}
@@ -262,39 +260,6 @@ export class BuildProjectSnapshotUseCase {
     }
     const mcpRefs = await this.portableRefs(projectId, 'mcp', [...mcpsById.values()]);
     const skillRefs = await this.portableRefs(projectId, 'skill', [...skillsById.values()]);
-    // Preserve the historical backend-kind reference only for legacy decisionModelId.
-    // Explicit policies carry distinct stable catalog references and local import bindings.
-    const decisionModelIds = unique([
-      ...agents.flatMap((agent) => (agent.decisionModelId ? [agent.decisionModelId] : [])),
-      ...policyEngines.filter((engine) => engine.kind === 'decision').map((engine) => engine.id),
-    ]);
-    const decisionModelsById =
-      this.decisionModels && decisionModelIds.length
-        ? await this.decisionModels.find({
-            where: { id: In(decisionModelIds) },
-          })
-        : [];
-    const decisionModelRefById = new Map(decisionModelsById.map((model) => [model.id, `decision-model:${model.backendKind}`]));
-    const cognitiveDecisionRefs = new Map<string, string>();
-    const decisionRequirements: Array<{
-      ref: string;
-      name: string;
-      backendKind: string;
-      externalModelId: string;
-    }> = [];
-    for (const engine of policyEngines) {
-      if (engine.kind !== 'decision' || cognitiveDecisionRefs.has(engine.id)) continue;
-      const model = decisionModelsById.find((candidate) => candidate.id === engine.id);
-      if (!model) throw new NotFoundException(`Cognitive decision engine is unavailable for export: ${engine.id}`);
-      const ref = await this.harnessRefs.getOrCreateHarnessRef(projectId, 'decision-model', model.id);
-      cognitiveDecisionRefs.set(model.id, ref);
-      decisionRequirements.push({
-        ref,
-        name: model.name,
-        backendKind: model.backendKind,
-        externalModelId: model.externalModelId,
-      });
-    }
     for (const engine of policyEngines) {
       if (engine.kind !== 'acp' || acpRefs.has(engine.id)) continue;
       const provider =
@@ -368,14 +333,6 @@ export class BuildProjectSnapshotUseCase {
             if (!agentRef) throw new BadRequestException('Advisor dependency was not included in the snapshot');
             return [{ agentRef, policy: permission.advisorPolicy ?? null }];
           }),
-          executionStrategy: agent.executionStrategy ?? null,
-          decisionModelRef: agent.decisionModelId ? (decisionModelRefById.get(agent.decisionModelId) ?? null) : null,
-          decisionMode: agent.decisionMode,
-          decisionPolicy: agent.decisionPolicy ?? null,
-          ...(agent.runtimeProfile && agent.runtimeProfile !== 'inherit' ? { runtimeProfile: agent.runtimeProfile } : {}),
-          ...(agent.runtimeBehaviorOverrides && Object.keys(agent.runtimeBehaviorOverrides).length
-            ? { runtimeBehaviorOverrides: agent.runtimeBehaviorOverrides }
-            : {}),
         };
       }),
     );
@@ -696,7 +653,6 @@ export class BuildProjectSnapshotUseCase {
           sortOrder: hook.sortOrder,
         })),
         acpProviders,
-        ...(decisionRequirements.length ? { decisionModels: decisionRequirements } : {}),
         plugins: this.plugins ? await this.plugins.portableRequirements(projectId, agentRefs) : [],
         providers: providers.map((provider) => ({
           ref: providerRefs.get(provider.id) ?? buildHarnessRef('provider', provider.id),

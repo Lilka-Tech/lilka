@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DeepPartial, In, QueryDeepPartialEntity, Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { DecisionModelEntity } from '@/server/lilka/cognitive-runtime/domain/entities/decision-model.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
@@ -49,8 +48,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     private readonly modelRepository: Repository<ModelEntity>,
     @InjectRepository(AcpProviderEntity)
     private readonly acpProviderRepository: Repository<AcpProviderEntity>,
-    @InjectRepository(DecisionModelEntity)
-    private readonly decisionModelRepository: Repository<DecisionModelEntity>,
     @InjectPinoLogger(AgentRepository.name)
     private readonly logger: PinoLogger,
   ) {}
@@ -62,7 +59,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
-    await this.hydrateDecisionModels(agents);
 
     this.logger.info(`Found ${agents.length} agents`);
 
@@ -80,7 +76,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
-    await this.hydrateDecisionModels(agents);
 
     this.logger.info(`Found ${agents.length} agents for project ${projectId}`);
 
@@ -103,7 +98,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     await this.hydrateFallbackModels([agent]);
     await this.hydrateFallbackAcpProviders([agent]);
     await this.hydrateExecutionSequence([agent]);
-    await this.hydrateDecisionModels([agent]);
 
     this.logger.info(`Agent with id ${id} found`);
 
@@ -123,7 +117,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
     await this.hydrateFallbackModels(agents);
     await this.hydrateFallbackAcpProviders(agents);
     await this.hydrateExecutionSequence(agents);
-    await this.hydrateDecisionModels(agents);
 
     this.logger.info(`Found ${agents.length} agents by ids`);
 
@@ -231,32 +224,11 @@ export class AgentRepositoryAdapter implements AgentRepository {
     }
   }
 
-  private async hydrateDecisionModels(agents: AgentEntity[]): Promise<void> {
-    const decisionModelIds = [...new Set(agents.map((agent) => agent.decisionModelId).filter((id): id is UUID => Boolean(id)))];
-    if (decisionModelIds.length === 0) {
-      for (const agent of agents) agent.decisionModel = null;
-      return;
-    }
-
-    const decisionModels = await this.decisionModelRepository.find({ where: { id: In(decisionModelIds) } });
-    const decisionModelById = new Map(decisionModels.map((model) => [model.id, model]));
-
-    for (const agent of agents) {
-      agent.decisionModel = agent.decisionModelId ? (decisionModelById.get(agent.decisionModelId) ?? null) : null;
-    }
-  }
-
   private async hydrateExecutionSequence(agents: AgentEntity[]): Promise<void> {
     const modelIds = new Set<string>();
     const acpIds = new Set<string>();
 
     for (const agent of agents) {
-      for (const route of Object.values(agent.cognitivePolicy?.routes ?? {})) {
-        for (const ref of route?.engines ?? []) {
-          if (ref.kind === 'model') modelIds.add(ref.id);
-          else if (ref.kind === 'acp') acpIds.add(ref.id);
-        }
-      }
       for (const entry of agent.executionSequence ?? []) {
         if (entry.type === 'model') modelIds.add(entry.id);
         else if (entry.type === 'acp') acpIds.add(entry.id);
@@ -293,12 +265,6 @@ export class AgentRepositoryAdapter implements AgentRepository {
         }
       }
       agent.resolvedExecutionSequence = resolved;
-      agent.resolvedCognitiveEngines = [
-        ...[...modelById.values()].map((entity) => ({ type: 'model' as const, id: entity.id, entity })),
-        ...[...acpById.values()].map((entity) => ({ type: 'acp' as const, id: entity.id, entity })),
-      ].filter((entry) =>
-        Object.values(agent.cognitivePolicy?.routes ?? {}).some((route) => route?.engines.some((ref) => ref.kind === entry.type && ref.id === entry.id)),
-      );
     }
   }
 
