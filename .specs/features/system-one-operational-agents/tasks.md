@@ -796,10 +796,10 @@ T29 → T30 → T31 → T32
 **Requirement**: S1OA-01–S1OA-31
 **Done when**:
 - [x] All four seeded compositions execute through production routes, including declared mixed fallbacks.
-- [ ] Focused, browser, typecheck, check, build and full-suite results are recorded after manifest regeneration.
+- [x] Focused, browser, typecheck, check, build and full-suite results are recorded after manifest regeneration.
 - [x] Owned UI changes and requirement/task status match actual evidence; residuals remain explicit.
 - [x] Verifier-owned validation remains FAIL until independent re-verification.
-**T32 status**: Implementation criteria delivered; global gate remains open, independent re-verification pending. `final-repair-evidence.md` records public four-seed execution, ordered closed fallback and real generative escalation, persisted explicit policy/profile/overrides, preview/run hash parity and broader zero-generation interception. Focused 17 pass/174 assertions; aggregate 1146 pass/18 opt-in skips/0 fail; Firefox 6 pass; tsc and build pass. Final check is blocked only by 12 unrelated Secrets formatting errors; full runner is 1246/1250 batches with four unrelated LilkaFree/billing failures. The results are recorded, but the global-gate checkbox deliberately remains open until those gates pass. No feature Complete verdict is claimed.
+**T32 status**: Global implementation gates are closed; independent re-verification is pending. `final-pass-evidence.md` supersedes the earlier red residual snapshot: repository check and build pass; the full runner passes 1253/1253 batches; the feature aggregate passes 1153 tests with 18 existing opt-in skips and 4277 assertions; Firefox passes 6/6; and the repeated real Laya gate passes 1 test/21 assertions across the same persisted Agent, policy, catalog and provider for Jira MCP, filesystem, Git and project-knowledge operations. No external write occurred. Completion remains owned by the fresh verifier.
 **Tests**: all in-scope
 **Gate**: build
 **Commit**: `fix(cognitive-runtime): preserve operational compositions and validation`
