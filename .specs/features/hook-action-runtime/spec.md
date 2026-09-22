@@ -1,0 +1,310 @@
+# Hook + Action Runtime Specification
+
+## Problem Statement
+
+Lilka currently spreads lifecycle automation across System Behaviors, behavior-owned agents, project flags, cognitive execution strategies, dedicated context services, and partial lifecycle hooks. The overlap hides why work runs, couples capabilities to historical names such as System 1 and Memory Behavior, and prevents consistent User > Project > Agent resolution. This feature replaces that overlap with inspectable Hook + Action + Scope composition while keeping Agent, Engine, Tool, Run, Context, Project, and User as first-class domain primitives.
+
+## Goals
+
+- [ ] Replace lifecycle-oriented Behaviors and dedicated runtime flags with a small set of stable lifecycle hooks and reusable actions.
+- [ ] Resolve hook configuration across User, Project, and Agent scopes with explicit override or compose semantics.
+- [ ] Remove structural System 1/System 2 strategies and let topology emerge from normal Agents, Engines, Tools, hooks, and harness configuration.
+- [ ] Preserve real memory, context, compression, tool, message, response, automation, and agent-delegation behavior through migration.
+- [ ] Make every effective hook execution, condition, action, effect, failure decision, and scope provenance inspectable.
+
+## Out of Scope
+
+| Feature | Reason |
+| --- | --- |
+| Replacing Agent, Engine, Tool, Run, Context, Project, or User with generic events | These concepts have independent lifecycle and domain meaning. |
+| A general workflow scheduler or dependency graph | Deterministic ordered actions are sufficient; agencies remain the workflow primitive for multi-step workflows. |
+| Arbitrary runtime code loaded inside the Lilka process | Shell/script actions execute through the existing controlled process boundary. |
+| Remote push, deployment, or production data migration | The approved implementation scope is local code, local migration, tests, and local commits. |
+| Keeping permanent read/write compatibility with Behavior APIs | Existing persisted data is migrated once; obsolete domain and API surfaces are removed after verified migration. |
+
+---
+
+## Current-State Inventory and Disposition
+
+| Current concept | Current responsibility | Disposition |
+| --- | --- | --- |
+| `SystemBehaviorSettingEntity` and `SystemBehaviorService` | Project-scoped registry for runtime routes, context automation, activity, and agency automations | Split by responsibility, migrate lifecycle automation to hooks/actions, move Engine/Tool policy to its owning primitive, then remove. |
+| `BehaviorHookBindingEntity` | Project-only hooks grouped by `behaviorKey` | Migrate to scope-neutral Hook definitions with ordered Actions; remove `behaviorKey`. |
+| `agent-controller` | Selects the execution controller | Remain Agent + ordered Engine configuration; not a hook. |
+| `engine-denylist` | Blocks engines project-wide | Remain explicit Engine policy owned by Project/User configuration; not a lifecycle action. |
+| `tool-routing` and progressive discovery | Selects/exposes permitted tools | Remain generic Agent harness and Tool capability behavior; remove System 1 coupling. |
+| `reasoning-auxiliary`, `generation-auxiliary`, `coding-auxiliary` | Named model-backed operations | Become ordinary Tools and/or AgentActions; no Behavior domain. |
+| `subagent-delegation`, `workflow-transition` | Agent/tool selection and agency transitions | Remain Tool/Agency lifecycle behavior; configuration uses ordinary Agents and Tools. |
+| `memory-context`, `knowledge-context`, `context-filter` | Retrieve, rank, filter, and inject context | Become ordered retrieval/transform/context-patch Actions on context hooks. |
+| `context-compression` | Conditional history compaction | Become a conditional transform or AgentAction on the context/model boundary. |
+| `memory-write-tool` | Authors memory mutation arguments | Become an ordinary Tool/AgentAction used by post-turn memory composition. |
+| `conversation-title`, `memory-extraction`, `self-improvement`, `chronicle` | Post-event agency automations | Become post-event AgentActions referencing normal Agents or Agencies where a multi-step workflow remains necessary. |
+| `streaming-status` | Generates user-visible activity text | Become an observable reaction action; no Behavior-owned execution path. |
+| `session-context` / `AGENTS.md` | Reads and caches project instructions | Become a file/context Action on a context hook with explicit cache/effect metadata. |
+| `turn-enrichment` | Runs command/MCP context enrichment | Migrate directly to generic Actions. |
+| `Project.useRtk` | Rewrites/filter shell output | Become a tool-lifecycle transform Action; remove the Project flag and adapter branches. |
+| `Project.injectMemoryContext` | Enables memory injection | Become enabled state on the relevant retrieval/injection hook composition; remove the Project flag and adapter branches. |
+| `executionStrategy`, `decisionMode`, `decisionModelId`, System 1 presets | Structural fast/deep branching | Migrate to normal Agent Engine entries and hook/tool composition; remove strategy branching and System 1-specific UI/domain names. |
+| `runtimeProfile` and `runtimeBehaviorOverrides` | Agent overrides over project Behavior snapshots | Migrate to Agent-scoped hooks and direct Engine/Tool configuration; remove Behavior-shaped profiles/overrides. |
+| `CognitivePolicy` routes | Per-operation engine routes and fallback | Preserve only capabilities that belong to Engine/Tool routing; represent lifecycle automation through hooks/actions and delete System 1 topology semantics. |
+
+## Assumptions & Open Questions
+
+Every ambiguity is resolved or recorded here.
+
+| Assumption / decision | Chosen default | Rationale | Confirmed? |
+| --- | --- | --- | --- |
+| Stable lifecycle vocabulary | Design will derive the smallest event set from actual run, turn, context, model, tool, completion, error, and cancellation boundaries; current Codex-aligned names are migration inputs, not the target contract. | Hook names must describe stable lifecycle moments rather than features or providers. | y |
+| Scope identity | User hooks belong to the active local User settings identity; Project hooks use `projectId`; Agent hooks use `agentId`. | Reuses persisted identities without inventing a fourth configuration owner. | y |
+| Resolution mode | Each hook definition declares either `override` or `compose`; `override` selects the first enabled definition at Agent > Project > User, while `compose` runs enabled definitions User > Project > Agent and then explicit order within each scope. | Fallback precedence and deterministic side-effect ordering are different concerns and must be visible. | y |
+| Explicit disable in override mode | A higher-scope disabled definition is an intentional stop and prevents fallback; absence permits fallback. | Users must be able to disable an inherited strategy for one Agent without deleting lower-scope defaults. | y |
+| Failure policy | Every Action declares `continue`, `stop`, `retry`, or `fallback`; retry has finite attempts/backoff and fallback names an ordered alternative Action. | Lifecycle consequences cannot remain distributed across arbitrary try/catch blocks. | y |
+| Action effects | Synchronous Actions return validated typed effects/patches; reaction Actions may return no effect but still produce an execution record. | Makes context/tool transformations auditable without forcing every external reaction to mutate runtime state. | y |
+| Action types | Initial persisted kinds are `agent`, `command`, `script`, `tool`, `mcp`, `retrieval`, and `transform`; disabled is configuration state, not an Action kind. | Covers observed behavior without creating feature-specific action classes. | y |
+| Agency support | `AgentAction` references one normal Agent. Existing genuinely multi-step agencies remain callable through the ordinary Tool boundary instead of creating `AgencyAction`. | Keeps Action vocabulary small and preserves Agency as an existing orchestration primitive. | y |
+| Conditions | Conditions use a bounded declarative schema over event/run/context/tool metadata; arbitrary JavaScript is excluded. | Predictable evaluation is inspectable and safe to migrate. | y |
+| Ordering | Actions use integer order plus stable ID tie-break; no before/after dependency scheduler is introduced. | Explicit order is sufficient and deterministic. | y |
+| Compatibility | Migration is idempotent, records source-to-target provenance, preserves disabled state and user customization, and removes legacy reads after verification. | Avoids both configuration loss and permanent dual authority. | y |
+| Progressive disclosure | Capability discovery remains a generic Agent harness mode usable by every Engine. | Existing code already models it through capability modes and discovery proxy tools rather than a System 1-only primitive. | y |
+| Existing fast-engine capability | Jev and other fast engines are normal Engine adapters and may run the same agentic loop when their adapter supports tool calls; unsupported capabilities fail through normal Engine capability validation. | Model speed/class must not select a different Agent domain. | y |
+| Data lifecycle | Hook execution records follow the existing execution-trace retention and project deletion lifecycle; configuration follows its owning User/Project/Agent. | Reuses established ownership and avoids an unrelated retention system. | y |
+| Authorization | Action execution reuses existing Agent, Tool, MCP, shell, project membership, and permission checks; a hook never elevates authority. | Hook configuration must not bypass execution security. | y |
+
+**Open questions:** none. If design finds a real behavior that cannot be represented without a new primitive, design stops with evidence and alternatives before that primitive is added.
+
+---
+
+## User Stories
+
+### P1: Configure and resolve lifecycle behavior
+
+**User Story**: As a Lilka user, I want lifecycle behavior expressed as scoped hooks and actions so that I can see, inherit, replace, compose, and disable what runs.
+
+**Why P1**: This is the replacement domain and resolution contract.
+
+**Acceptance Criteria**:
+
+1. The system SHALL persist Hook configuration with lifecycle event, owner scope, resolution mode, enabled state, condition, deterministic order, ordered Actions, and migration provenance. (HAR-01)
+2. WHEN an override Hook is resolved THEN the system SHALL select the first explicitly configured definition in Agent, Project, User order, treating an explicit disabled definition as a terminal no-op and absence as fallback. (HAR-02)
+3. WHEN a compose Hook is resolved THEN the system SHALL return every enabled applicable definition in User, Project, Agent order and preserve explicit order plus stable ID order inside each scope. (HAR-03)
+4. WHEN a condition evaluates false THEN the system SHALL skip the Action, record the evaluated condition and outcome, and continue without applying effects. (HAR-04)
+5. WHEN no applicable Hook exists THEN the system SHALL continue the core lifecycle without implicit Action execution. (HAR-05)
+6. WHEN a user disables an inherited strategy for one Agent THEN the system SHALL execute no lower-scope override for that Hook and SHALL show the Agent disable as the winning resolution. (HAR-06)
+
+**Independent Test**: Persist User, Project, and Agent definitions for the same event and demonstrate override, composition, disabled override, deterministic order, and empty resolution from the resolver API and execution trace.
+
+### P1: Execute reusable Actions with controlled effects
+
+**User Story**: As a Lilka user, I want hooks to run normal agents and operational capabilities so that automation is not limited to prompts or historical Behaviors.
+
+**Why P1**: Hooks are only useful if they cover the current real behavior without feature-specific branches.
+
+**Acceptance Criteria**:
+
+1. WHEN an `agent` Action runs THEN the system SHALL execute the referenced normal Agent using that Agent's configured Engines, Tools, hooks, and harness without System 1-specific branching. (HAR-07)
+2. WHEN a `command` or `script` Action runs THEN the system SHALL execute through the existing controlled process boundary with project cwd, timeout, cancellation, captured output, and existing permission policy. (HAR-08)
+3. WHEN a `tool` or `mcp` Action runs THEN the system SHALL execute through the existing authorized Tool/MCP boundary and SHALL not grant capabilities absent from the configured Agent/User/Project authority. (HAR-09)
+4. WHEN a `retrieval` Action runs THEN the system SHALL return typed User-memory, Project-memory, Knowledge, or vector-search results with source identity and SHALL preserve User and Project memory separation. (HAR-10)
+5. WHEN a `transform` Action runs THEN the system SHALL receive an immutable event/effect input and return a schema-validated patch without directly mutating runtime internals. (HAR-11)
+6. WHEN the runtime applies an Action patch THEN the system SHALL validate that the patch is permitted at that lifecycle boundary and SHALL record before/after effect metadata without recording protected secret or memory content. (HAR-12)
+
+**Independent Test**: Run one Action of every persisted kind against a real turn fixture and verify authorization, typed result/effect, cancellation, and trace output.
+
+### P1: Apply explicit failure policy
+
+**User Story**: As a Lilka user, I want each Action's failure consequence to be explicit so that optional enrichment cannot accidentally stop a run and safety policy cannot silently continue.
+
+**Why P1**: Failure behavior is currently distributed across callers.
+
+**Acceptance Criteria**:
+
+1. IF an Action with `continue` fails THEN the system SHALL record the failure and execute the next applicable Action. (HAR-13)
+2. IF an Action with `stop` fails THEN the system SHALL stop the current lifecycle operation with the Action execution ID and stable failure code. (HAR-14)
+3. IF an Action with `retry` fails THEN the system SHALL execute no more than the configured finite attempt count, honor cancellation between attempts, and record every attempt. (HAR-15)
+4. IF an Action with `fallback` fails THEN the system SHALL execute the configured fallback chain once in declared order and SHALL reject cyclic fallback configuration before persistence. (HAR-16)
+5. IF a pre/action Hook is cancelled THEN the system SHALL stop pending synchronous Actions and apply no unvalidated partial patch. (HAR-17)
+6. IF an asynchronous reaction Action fails THEN the system SHALL preserve the completed run outcome and record the reaction failure separately. (HAR-18)
+
+**Independent Test**: Exercise all four policies, cancellation, retry exhaustion, cycle rejection, and asynchronous post-run failure.
+
+### P1: Migrate memory and context behavior
+
+**User Story**: As a Lilka user, I want memory and context built from visible actions so that retrieval, injection, extraction, persistence, and compression are independently configurable.
+
+**Why P1**: Memory and context are central examples of hidden specialized behavior.
+
+**Acceptance Criteria**:
+
+1. WHEN context is prepared THEN the system SHALL resolve configured retrieval, rank/filter, instruction/file load, compression, and injection Actions through the applicable pre-context or pre-model Hook in declared order. (HAR-19)
+2. WHEN memory is retrieved THEN the system SHALL preserve User-memory and Project-memory as distinct sources and SHALL expose each result's scope in the execution trace. (HAR-20)
+3. WHEN a completed turn matches memory extraction conditions THEN the system SHALL run configured extraction and persistence Actions and SHALL persist output only to the explicitly configured User or Project memory scope. (HAR-21)
+4. WHEN context exceeds the configured compression condition THEN the system SHALL execute the configured compressor Action and apply its validated context patch; below the condition it SHALL record a condition skip. (HAR-22)
+5. WHEN `AGENTS.md` session context is configured THEN the system SHALL load it through a file/context Action, preserve the existing side-chat inheritance rule, and record file identity plus cache decision without recording file content in telemetry. (HAR-23)
+6. WHEN legacy `injectMemoryContext` is migrated THEN the system SHALL create or disable the equivalent Project hook composition and remove every runtime read of the legacy flag. (HAR-24)
+
+**Independent Test**: Run a real conversation through User and Project memory retrieval, context injection, threshold compression, `AGENTS.md` loading, post-turn extraction, and persisted memory reload.
+
+### P1: Generalize the agent loop and tool lifecycle
+
+**User Story**: As a Lilka user, I want every Agent and Engine to use the same lifecycle and tool capabilities so that fast and deep models differ only by configured capability.
+
+**Why P1**: Removing System 1/System 2 as Agent topology is a central domain change.
+
+**Acceptance Criteria**:
+
+1. The system SHALL contain no persisted Agent execution strategy whose value encodes `system_1_first`, `system_2_first`, `system_1_only`, or `system_2_only`. (HAR-25)
+2. The system SHALL contain no lifecycle Hook or Action type named for System 1 or System 2. (HAR-26)
+3. WHEN an Agent run starts THEN the system SHALL use the Agent's normal ordered Engine configuration and capability validation regardless of whether the selected Engine is Jev, GPT, Claude, ACP, local, or another supported Engine. (HAR-27)
+4. WHEN progressive tool, skill, or MCP mode is enabled THEN the system SHALL expose the generic discovery proxies and instructions for every compatible Engine without checking a System 1 strategy. (HAR-28)
+5. WHEN a tool call occurs THEN the system SHALL run applicable pre-tool Actions before authorization/execution and post-tool Actions after result/error production, with validated input/result patches and one correlated trace. (HAR-29)
+6. WHEN RTK migration is enabled for a Project THEN the system SHALL create an equivalent tool-output transform Hook, apply it to shell output through the common tool lifecycle, and remove every runtime read of `Project.useRtk`. (HAR-30)
+7. WHEN an Agent exposes another Agent as a Tool THEN the child SHALL run as a normal Agent with its own Engine, Tools, hooks, and harness while retaining parent/child trace correlation. (HAR-31)
+8. WHEN message send, model response, interruption, error, or completion occurs THEN the system SHALL emit the corresponding stable lifecycle boundary once per operation and SHALL not dispatch historical Behavior-specific branches. (HAR-32)
+
+**Independent Test**: Execute equivalent tool-using runs with a traditional model and a fast/local model, progressive discovery, RTK transform, child Agent Tool, interruption, and response completion.
+
+### P1: Migrate persisted configuration without dual authority
+
+**User Story**: As an existing Lilka user, I want my current automation to survive the domain migration without retaining obsolete Behaviors indefinitely.
+
+**Why P1**: A clean target domain still requires safe persisted-data transition.
+
+**Acceptance Criteria**:
+
+1. WHEN migration runs against legacy settings THEN the system SHALL idempotently map every supported Behavior, hook binding, Agent override/profile, `useRtk`, `injectMemoryContext`, session-context hook, and cognitive strategy to its documented target or an explicit migration diagnostic. (HAR-33)
+2. WHEN legacy configuration is customized or disabled THEN the system SHALL preserve the effective customization or disabled outcome in the target configuration. (HAR-34)
+3. IF a legacy row references a missing Agent, Engine, Tool, MCP, Agency, or Project THEN the system SHALL retain a non-secret diagnostic with source identity and SHALL not silently create a different executable target. (HAR-35)
+4. WHEN migration validation succeeds THEN the system SHALL stop reading legacy Behavior tables/fields and SHALL remove obsolete APIs, services, branches, seeds, fixtures, and UI controls. (HAR-36)
+5. WHEN Project snapshot export/import or Agent copy/clone runs THEN the system SHALL preserve portable Hook scope, Actions, conditions, resolution mode, ordering, and external-reference requirements without local IDs. (HAR-37)
+
+**Independent Test**: Load representative pre-migration SQLite fixtures, run migration twice, compare effective behavior, export/import into a second installation, and prove the runtime no longer queries legacy configuration.
+
+### P1: Configure and inspect the effective system in UI
+
+**User Story**: As a Lilka user, I want Hooks and Actions configured where they are owned and an effective view that explains what will run.
+
+**Why P1**: Transparency is a product requirement, not a debugging extra.
+
+**Acceptance Criteria**:
+
+1. WHEN editing an Agent in Workshop/Harness THEN the UI SHALL allow viewing and editing Agent-scoped Hooks, Actions, conditions, order, resolution mode, enabled state, failure policy, and referenced Agent/Tool/MCP/retrieval/command configuration. (HAR-38)
+2. WHEN editing a Project THEN the UI SHALL expose Project-scoped Hooks and effective inherited User defaults without the legacy Behaviors page or dedicated memory, session-context, and RTK toggles. (HAR-39)
+3. WHEN editing User settings THEN the UI SHALL expose User-scoped Hooks and keep User-memory configuration distinct from Project-memory configuration. (HAR-40)
+4. WHEN viewing an effective Hook plan THEN the UI SHALL show lifecycle event, source scope, winning/merged resolution reason, evaluated condition, ordered Action, referenced executor, failure policy, and fallback choice. (HAR-41)
+5. WHEN viewing a completed or active execution THEN the UI SHALL show Action status, timing, attempt, safe effect summary, Engine/Agent/Tool identity, and correlated run/tool IDs without exposing secrets or raw protected memory. (HAR-42)
+6. IF configuration is invalid or references an unavailable capability THEN the UI SHALL block save with a field-level diagnostic and retain the user's unsaved input. (HAR-43)
+
+**Independent Test**: Configure User, Project, and Agent hooks through the UI, reload persisted state, inspect effective provenance, disable an inherited hook, trigger real executions, and inspect traces at desktop breakpoints.
+
+### P2: Preserve project automations as visible reactions
+
+**User Story**: As a Lilka user, I want title generation, memory extraction, improvements, chronicles, metrics, and audits to run as visible post-event reactions.
+
+**Why P2**: These are important migrations after the core synchronous lifecycle is safe.
+
+**Acceptance Criteria**:
+
+1. WHEN the migrated trigger condition for title, extraction, improvement, chronicle, metric, or audit automation matches THEN the system SHALL execute its normal Agent/Tool/Agency target as an observable reaction Action with source scope and trigger provenance. (HAR-44)
+2. IF a reaction is configured asynchronous THEN the system SHALL persist dispatch identity before execution and SHALL deduplicate retry by Hook execution and Action identity. (HAR-45)
+3. WHEN a scheduled automation fires THEN the system SHALL enter the same Hook resolution, condition, Action, failure-policy, and tracing pipeline as lifecycle-originated events. (HAR-46)
+
+**Independent Test**: Trigger each migrated automation manually and by schedule, then retry a failed asynchronous dispatch without duplicate side effects.
+
+---
+
+## Edge Cases
+
+- IF multiple definitions share the same explicit order THEN the system SHALL use stable persisted ID order and show the tie-break in the effective plan. (HAR-47)
+- IF an Action returns a patch not allowed at its event boundary THEN the system SHALL reject the patch before mutation and apply the Action failure policy. (HAR-48)
+- IF a referenced Agent recursively triggers the same Hook execution chain THEN the system SHALL stop at the configured finite recursion/delegation limit and record the cycle path. (HAR-49)
+- IF configuration changes during an active run THEN the system SHALL finish that run with its captured immutable effective plan and use the new revision only for later runs. (HAR-50)
+- IF two reaction workers claim the same persisted dispatch THEN the system SHALL permit one side-effect execution through an atomic claim. (HAR-51)
+- IF a migrated external reference is unavailable on import THEN the system SHALL keep the Hook disabled with a visible binding requirement instead of selecting a fallback capability. (HAR-52)
+- IF an Engine does not support a required tool or structured-result capability THEN the system SHALL fail capability validation or use its explicitly configured normal Engine fallback without changing Agent type. (HAR-53)
+- WHEN a Project or Agent is deleted THEN the system SHALL remove its owned Hook configuration and retain or delete execution records according to existing trace retention rules. (HAR-54)
+
+---
+
+## Implicit-Requirement Dimensions
+
+| Dimension | Resolution |
+| --- | --- |
+| Input validation & bounds | Bounded condition schema, finite retry/recursion limits, typed Action configuration, validated effects, and field-level UI errors are required by HAR-08, HAR-11, HAR-15, HAR-16, HAR-43, HAR-48, and HAR-49. |
+| Failure / partial-failure states | Explicit failure policies and atomic patch application are required by HAR-13 through HAR-18 and HAR-48. |
+| Idempotency / retry / duplicate handling | Idempotent configuration migration and claimed asynchronous dispatch are required by HAR-33, HAR-45, and HAR-51. |
+| Auth boundaries & rate limits | Existing Agent/Tool/MCP/process authorization is mandatory under HAR-08 and HAR-09; rate limiting remains owned by those existing execution boundaries. |
+| Concurrency / ordering | Stable scope/action order, immutable run plans, and atomic reaction claims are required by HAR-03, HAR-47, HAR-50, and HAR-51. |
+| Data lifecycle / expiry | Hook configuration follows owner deletion and traces follow existing retention under HAR-54. |
+| Observability | Effective-plan and execution provenance are required by HAR-04, HAR-12, HAR-20, HAR-41, and HAR-42. |
+| External-dependency failure | Missing references produce migration/import diagnostics or configured Action failure policy under HAR-35 and HAR-52. |
+| State-transition integrity | Validated effects, finite fallback chains, immutable plan revision, and atomic async claims are required by HAR-12, HAR-16, HAR-48, HAR-50, and HAR-51. |
+
+## Requirement Traceability
+
+| Requirement ID | Story | Phase | Status |
+| --- | --- | --- | --- |
+| HAR-01 | Configure and resolve lifecycle behavior | T1 | In Progress |
+| HAR-02 | Configure and resolve lifecycle behavior | Design | Pending |
+| HAR-03 | Configure and resolve lifecycle behavior | Design | Pending |
+| HAR-04 | Configure and resolve lifecycle behavior | Design | Pending |
+| HAR-05 | Configure and resolve lifecycle behavior | Design | Pending |
+| HAR-06 | Configure and resolve lifecycle behavior | Design | Pending |
+| HAR-07 | Execute reusable Actions | T1 | In Progress |
+| HAR-08 | Execute reusable Actions | T1 | In Progress |
+| HAR-09 | Execute reusable Actions | T1 | In Progress |
+| HAR-10 | Execute reusable Actions | T1 | In Progress |
+| HAR-11 | Execute reusable Actions | T1 | In Progress |
+| HAR-12 | Execute reusable Actions | Design | Pending |
+| HAR-13 | Failure policy | T1 | In Progress |
+| HAR-14 | Failure policy | T1 | In Progress |
+| HAR-15 | Failure policy | T1 | In Progress |
+| HAR-16 | Failure policy | T1 | In Progress |
+| HAR-17 | Failure policy | T1 | In Progress |
+| HAR-18 | Failure policy | Design | Pending |
+| HAR-19 | Memory and context | Design | Pending |
+| HAR-20 | Memory and context | Design | Pending |
+| HAR-21 | Memory and context | Design | Pending |
+| HAR-22 | Memory and context | Design | Pending |
+| HAR-23 | Memory and context | Design | Pending |
+| HAR-24 | Memory and context | Design | Pending |
+| HAR-25 | Agent loop and tools | Design | Pending |
+| HAR-26 | Agent loop and tools | T1 | In Progress |
+| HAR-27 | Agent loop and tools | Design | Pending |
+| HAR-28 | Agent loop and tools | Design | Pending |
+| HAR-29 | Agent loop and tools | Design | Pending |
+| HAR-30 | Agent loop and tools | Design | Pending |
+| HAR-31 | Agent loop and tools | Design | Pending |
+| HAR-32 | Agent loop and tools | Design | Pending |
+| HAR-33 | Migration | Design | Pending |
+| HAR-34 | Migration | Design | Pending |
+| HAR-35 | Migration | Design | Pending |
+| HAR-36 | Migration | Design | Pending |
+| HAR-37 | Migration | Design | Pending |
+| HAR-38 | UI and transparency | Design | Pending |
+| HAR-39 | UI and transparency | Design | Pending |
+| HAR-40 | UI and transparency | Design | Pending |
+| HAR-41 | UI and transparency | Design | Pending |
+| HAR-42 | UI and transparency | Design | Pending |
+| HAR-43 | UI and transparency | Design | Pending |
+| HAR-44 | Post-event reactions | Design | Pending |
+| HAR-45 | Post-event reactions | Design | Pending |
+| HAR-46 | Post-event reactions | Design | Pending |
+| HAR-47 | Edge cases | T1 | In Progress |
+| HAR-48 | Edge cases | T1 | In Progress |
+| HAR-49 | Edge cases | T1 | In Progress |
+| HAR-50 | Edge cases | Design | Pending |
+| HAR-51 | Edge cases | Design | Pending |
+| HAR-52 | Edge cases | Design | Pending |
+| HAR-53 | Edge cases | T1 | In Progress |
+| HAR-54 | Edge cases | Design | Pending |
+
+**Coverage:** 54 total, 17 mapped to implementation tasks, 37 pending implementation.
+
+## Success Criteria
+
+- [ ] A user can inspect one effective plan and explain what runs before and after an Agent, where it came from, why it won, and how to disable or replace it.
+- [ ] User, Project, and Agent scopes pass real persistence and runtime tests for override, composition, disabled override, and deterministic ordering.
+- [ ] Memory retrieval/extraction, compression, `AGENTS.md`, RTK, progressive discovery, tool lifecycle, response lifecycle, and Agent-as-Tool run without legacy Behavior or System 1 branches.
+- [ ] Representative existing databases migrate idempotently with no silent target substitution and no runtime reads of removed fields/tables.
+- [ ] Traditional, fast/local, ACP, and child-Agent execution use one Agent lifecycle with capability-based Engine behavior.
+- [ ] Backend, API, snapshot portability, desktop UI, automated suites, real runtime smoke tests, and independent mutation verification pass.

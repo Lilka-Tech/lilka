@@ -1,0 +1,610 @@
+# Hook + Action Runtime Tasks
+
+## Execution Protocol (MANDATORY -- do not skip)
+
+Implement these tasks with the `tlc-spec-driven` skill: activate it by name and follow its Execute flow and Critical Rules. Each task includes its tests, gate, traceability update, and one atomic Conventional Commit. Never batch task commits, weaken tests, or retain a legacy runtime fallback after a boundary cutover.
+
+**Design**: `.specs/features/hook-action-runtime/design.md`
+**Status**: In Progress
+
+## Test Coverage Matrix
+
+> Generated from `CONTRIBUTING.md`, `docs/DEVELOPMENT.md`, `docs/README.md`, `.github/workflows/ci.yml`, `.github/workflows/test-suite.yml`, `package.json`, and sampled Bun, Happy DOM, integration, Playwright, snapshot, and persisted-runtime tests. The spec's ACs and edge cases are the coverage target; existing tests are the style and depth floor.
+
+| Code Layer | Required Test Type | Coverage Expectation | Location Pattern | Run Command |
+| --- | --- | --- | --- | --- |
+| Shared schemas and pure domain services | unit | Every branch maps 1:1 to relevant ACs; every listed ordering, condition, retry, cycle, boundary/effect, and redaction edge case has a dedicated assertion | `test/unit/server/lilka/modules/hooks/*.test.ts` | `bun run test:bounded -- bun test test/unit/server/lilka/modules/hooks` |
+| Persistence, migration, repositories | integration | Real SQLite schema/read/write, ownership deletion, idempotent second run, concurrency claim, missing reference, and rollback/error paths | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
+| Runtime and adapters | integration | Every Action kind and lifecycle boundary: happy path, cancellation, authorization denial, unavailable dependency, invalid effect, failure policy, and correlated trace | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
+| Routes and configuration API | integration | CRUD/preview/inspection happy paths plus every validation, authorization, conflict, and unavailable-reference failure | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
+| Snapshot and Agent copy portability | integration | Round-trip across installations, no local IDs, disabled unresolved binding, customization, atomic rollback, and second import | `test/integration/server/lilka/projects/*hook*.integration.test.ts` and `test/unit/server/lilka/modules/agents/*hook*.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/projects test/unit/server/lilka/modules/agents` |
+| React configuration and inspection UI | unit DOM | Every edited field, three scopes, inherited/winning provenance, disabled override, invalid-draft retention, and redacted execution state | `test/unit/client/lilka/features/hooks/*.dom.test.tsx` | `bun run test:bounded -- bun test test/unit/client/lilka/features/hooks` |
+| User-visible desktop lifecycle | e2e | Configure, reload, execute, inspect, disable inheritance, validate field error, and prove removed legacy controls | `test/e2e/lilka/hooks/*.e2e.test.ts` | `bun run test:bounded -- bun test test/e2e/lilka/hooks` |
+| Real Engine/memory/tool behavior | e2e | Traditional and fast/local Engines, MCP, shell+RTK, memory reload, AGENTS.md, compression threshold, progressive discovery, child Agent, interruption, and no legacy branch | `test/e2e/lilka/hooks/*.e2e.test.ts` | `bun run test:bounded -- bun test test/e2e/lilka/hooks` |
+| Entity/config/module wiring | none | Typecheck, dependency rules, schema bootstrap, build, and relevant integration consumer prove wiring | source locations | Build gate |
+
+## Gate Check Commands
+
+> Generated from repository scripts. `<owned-test-paths>` is replaced in each task by its exact new or modified test paths. Long-running commands always use the repository's bounded runner.
+
+| Gate Level | When to Use | Command |
+| --- | --- | --- |
+| Quick | Unit-only task | `bun run test:bounded -- bun test <owned-test-paths>` |
+| Full | Integration or E2E task | `bun run test:bounded -- bun test <owned-unit-and-integration-or-e2e-paths>` |
+| Build | Last task in each phase or entity/config-only task | `bun run check && bun run test && bun run build` |
+| Generated | Router/schema task and final closure | `bun run generate && bun run generate:check` after preserving the pre-task generated-file baseline |
+
+## Execution Plan
+
+Phases and tasks execute strictly in order. Each phase ends with a Build gate.
+
+### Phase 1: Domain and immutable execution plan
+
+`T1 → T2 → T3 → T4`
+
+### Phase 2: Tool boundary and operational Actions
+
+`T4 → T5 → T6 → T7 → T8`
+
+### Phase 3: Context, memory, instructions, and compression
+
+`T8 → T9 → T10 → T11 → T12`
+
+### Phase 4: Agent Actions and observable reactions
+
+`T12 → T13 → T14 → T15 → T16`
+
+### Phase 5: One Agent and Engine lifecycle
+
+`T16 → T17 → T18 → T19 → T20`
+
+### Phase 6: Configuration, migration, and portability
+
+`T20 → T21 → T22 → T23 → T24`
+
+### Phase 7: Scoped UI and runtime inspection
+
+`T24 → T25 → T26 → T27 → T28`
+
+### Phase 8: Legacy removal and real closure
+
+`T28 → T29 → T30 → T31 → T32`
+
+## Task Breakdown
+
+### T1: Define Hook, Action, condition, effect, and failure schemas
+
+**What**: Add the closed domain vocabulary, supported boundary/phase catalog, discriminated Action configurations, bounded conditions, typed effects, and failure policies.
+**Where**: `src/server/shared/hooks/`
+**Depends on**: None
+**Reuses**: Shared Zod, UUID, JSON, and portable-reference schemas.
+**Requirement**: HAR-01, HAR-07–11, HAR-13–17, HAR-26, HAR-47–49, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [x] Invalid boundary/phase pairs, unbounded conditions/retries, cyclic fallbacks, malformed references, and unsupported effects fail with stable diagnostics.
+- [x] Unit assertions cover every schema branch and named edge case, with at least 18 task-owned cases.
+- [x] Quick gate passes; commit is `feat(hooks): define hook action contracts`.
+**Tests**: unit
+**Gate**: quick
+
+### T2: Persist scoped Hook definitions, Actions, and reaction dispatches
+
+**What**: Add TypeORM entities and repository operations for scoped definitions, ordered Actions, revisions, migration provenance, and atomically claimed reaction dispatches.
+**Where**: `src/server/lilka/hooks/domain/`
+**Depends on**: T1
+**Reuses**: Existing execution-journal entity, ownership, TypeORM transaction, and UUID patterns.
+**Requirement**: HAR-01, HAR-45, HAR-50, HAR-51, HAR-54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] SQLite persistence proves ownership, revision conflicts, cascading owner deletion, unique dispatch identity, and one-winner atomic claim.
+- [ ] Integration assertions cover success and database failure/rollback paths, with at least 10 task-owned cases.
+- [ ] Build gate passes; commit is `feat(hooks): persist scoped hook configuration`.
+**Tests**: integration
+**Gate**: build
+
+### T3: Resolve override and compose plans deterministically
+
+**What**: Implement scope resolution and bounded condition evaluation into a redacted immutable effective plan.
+**Where**: `src/server/lilka/hooks/application/planning/`
+**Depends on**: T2
+**Reuses**: User identity, Project, Agent, redaction, and stable hashing services.
+**Requirement**: HAR-02–06, HAR-20, HAR-41, HAR-47, HAR-50
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove Agent→Project→User override, terminal disabled override, User→Project→Agent composition, stable-ID tie-break, empty plan, condition explanations, and immutable revision capture.
+- [ ] Every resolver branch maps to an exact expected plan, with at least 14 task-owned cases.
+- [ ] Quick gate passes; commit is `feat(hooks): resolve immutable effective plans`.
+**Tests**: unit
+**Gate**: quick
+
+### T4: Execute plans with validated effects, failure policy, and trace evidence
+
+**What**: Implement the Hook runtime coordinator, effect guard, retry/fallback/cancellation semantics, and safe execution events.
+**Where**: `src/server/lilka/hooks/application/runtime/`
+**Depends on**: T3
+**Reuses**: ExecutionTraceService, ExecutionJournalService, TraceRedactionService, checkpoints, AbortSignal, and capability effect guards.
+**Requirement**: HAR-04–05, HAR-12–18, HAR-42, HAR-48–51
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove atomic valid effects, rejected invalid effects, continue/stop/retry/fallback, exact cancellation reason, async outcome isolation, safe trace fields, and no protected content.
+- [ ] At least 16 task-owned integration cases pass and every payload field named by the spec is value-asserted.
+- [ ] Build gate passes; commit is `feat(hooks): execute validated hook plans`.
+**Tests**: integration
+**Gate**: build
+
+### T5: Emit one correlated lifecycle around every Tool call
+
+**What**: Introduce the generic `tool.before/after/error/cancel` seam around authorization and execution without changing Tool ownership.
+**Where**: `src/server/lilka/tools/application/`
+**Depends on**: T4
+**Reuses**: Tool catalog, permission, custom-tool runtime, execution trace, and existing tool-call correlation.
+**Requirement**: HAR-09, HAR-29, HAR-32, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Integration tests prove exactly-once phases for success, denial, error, and cancellation and preserve authorization before side effects.
+- [ ] At least 8 task-owned cases pass with correlated IDs and exact phase order.
+- [ ] Quick gate passes; commit is `feat(tools): expose common hook lifecycle`.
+**Tests**: integration
+**Gate**: full
+
+### T6: Execute command, script, Tool, and MCP Actions through existing boundaries
+
+**What**: Add operational Action adapters that reuse controlled process, Tool, and MCP execution and never elevate authority.
+**Where**: `src/server/lilka/hooks/outbound/actions/`
+**Depends on**: T5
+**Reuses**: Hook command executor behavior, process sandbox, Tool runtime, MCP connection, template expansion, timeouts, and output limits.
+**Requirement**: HAR-08–09, HAR-13–17, HAR-35, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests cover each Action kind, project cwd, timeout, cancellation, missing reference, permission denial, non-zero exit, bounded output, and stable errors.
+- [ ] At least 14 task-owned integration cases pass; no adapter directly reads process secrets.
+- [ ] Quick gate passes; commit is `feat(hooks): add operational action adapters`.
+**Tests**: integration
+**Gate**: full
+
+### T7: Move RTK to a Tool-output transform Action
+
+**What**: Register RTK as a generic transform and migrate shell output through `tool.after` without reading `Project.useRtk` at runtime.
+**Where**: `src/server/lilka/tools/outbound/tools/system/bash/`
+**Depends on**: T6
+**Reuses**: Existing RTK transformation and shell result contracts.
+**Requirement**: HAR-11–12, HAR-30, HAR-33–34, HAR-48
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Enabled, disabled, successful, transform-failure, and non-shell cases produce exact outputs and traces through the common Tool lifecycle.
+- [ ] Source search proves no runtime read of `Project.useRtk`; migration-only reads remain isolated.
+- [ ] Quick gate passes; commit is `refactor(tools): express rtk as hook transform`.
+**Tests**: integration
+**Gate**: full
+
+### T8: Keep progressive discovery generic for every capable Engine
+
+**What**: Remove System 1 strategy checks from tool/skill/MCP discovery and validate capability-based behavior through the common Tool lifecycle.
+**Where**: `src/server/lilka/messages/outbound/adapters/`
+**Depends on**: T7
+**Reuses**: Capability modes, discovery proxy tools, ToolSetBuilder, and progressive instructions.
+**Requirement**: HAR-25–29, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] The same Agent harness exposes direct/progressive tools to traditional and fast/local compatible Engines; incompatible capability fails explicitly.
+- [ ] At least 10 task-owned cases pass and source search finds no System 1 gate in progressive discovery.
+- [ ] Build gate passes; commit is `refactor(harness): generalize progressive discovery`.
+**Tests**: integration
+**Gate**: build
+
+### T9: Retrieve User memory, Project memory, Knowledge, files, and vectors as typed Actions
+
+**What**: Implement retrieval adapters that preserve source identity and User/Project memory separation.
+**Where**: `src/server/lilka/hooks/outbound/retrieval/`
+**Depends on**: T8
+**Reuses**: Memory gateway, operational memory, Knowledge Labs, AGENTS reader, and vector search services.
+**Requirement**: HAR-10, HAR-19–21, HAR-23, HAR-35
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove each source kind, empty result, unavailable source, authorization, limits, source scope, and no cross-scope memory leakage.
+- [ ] At least 12 task-owned integration cases pass and raw retrieved content is absent from traces.
+- [ ] Quick gate passes; commit is `feat(hooks): add scoped retrieval actions`.
+**Tests**: integration
+**Gate**: full
+
+### T10: Express AGENTS.md session context as a cached context effect
+
+**What**: Move file loading, cwd cache, clear/reload, and side-chat inheritance into `context.before` retrieval and append effects.
+**Where**: `src/server/lilka/messages/domain/services/`
+**Depends on**: T9
+**Reuses**: AgentsMdReaderService behavior, conversation session context fields, and updateConversationState.
+**Requirement**: HAR-19, HAR-23, HAR-33–36
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] First load, cached reuse, cwd change, clear, missing file, error, and side-chat inheritance match specified outcomes through Hook traces.
+- [ ] Trace asserts identity/cache decision and excludes file content.
+- [ ] Quick gate passes; commit is `refactor(context): load agents instructions through hooks`.
+**Tests**: integration
+**Gate**: full
+
+### T11: Compose context retrieval, filtering, compression, and injection
+
+**What**: Add registered transforms and Agent Actions that assemble context through validated ordered effects.
+**Where**: `src/server/lilka/messages/domain/services/context-hooks/`
+**Depends on**: T10
+**Reuses**: Conversation compaction, mid-generation compaction, knowledge selection, memory injection, and context merge services.
+**Requirement**: HAR-07, HAR-11–12, HAR-19–22, HAR-48, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove declared order, above/below compression threshold, filter result, safe injection, invalid patch rejection, Engine fallback, and cancellation without partial context.
+- [ ] At least 14 task-owned cases pass with exact assembled context assertions.
+- [ ] Quick gate passes; commit is `feat(context): compose context hook actions`.
+**Tests**: integration
+**Gate**: full
+
+### T12: Cut conversation context over and remove dedicated memory/session switches
+
+**What**: Route conversation preparation exclusively through `context.before/after/error` plans and remove runtime reads of dedicated context flags/services.
+**Where**: `src/server/lilka/messages/domain/use-cases/`
+**Depends on**: T11
+**Reuses**: PrepareConversationContextUseCase, GenerateConversationStreamUseCase, and captured execution context.
+**Requirement**: HAR-19–24, HAR-32–36, HAR-50
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Real persisted conversation tests prove memory, knowledge, instructions, compression, reload, error, and cancellation with one captured plan.
+- [ ] Source search proves no runtime read of `injectMemoryContext` or specialized session/pre-context service.
+- [ ] Build gate passes; commit is `refactor(context): cut over to hook runtime`.
+**Tests**: integration
+**Gate**: build
+
+### T13: Run an Agent Action as a normal Agent
+
+**What**: Implement AgentAction through the normal Agent run service with the referenced Agent's Engine, Tools, hooks, and Harness.
+**Where**: `src/server/lilka/hooks/outbound/actions/agent-action.adapter.ts`
+**Depends on**: T12
+**Reuses**: Normal Agent runner, execution sequence, recursion limits, and parent/child trace correlation.
+**Requirement**: HAR-07, HAR-31, HAR-49, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove normal Agent configuration, child plan ownership, parent correlation, missing Agent, cancellation, capability failure, and recursion cycle path.
+- [ ] At least 9 task-owned cases pass; no System1Action or AgencyAction exists.
+- [ ] Quick gate passes; commit is `feat(hooks): execute normal agents as actions`.
+**Tests**: integration
+**Gate**: full
+
+### T14: Persist and execute asynchronous reaction Actions exactly once
+
+**What**: Implement durable dispatch creation, atomic claim, retry, recovery, and terminal recording without rewriting completed run outcomes.
+**Where**: `src/server/lilka/hooks/application/reactions/`
+**Depends on**: T13
+**Reuses**: Task workers, execution recovery, journal terminalization, and transaction patterns.
+**Requirement**: HAR-18, HAR-44–46, HAR-51
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove persist-before-publish, two-worker claim, retry after first send failure, restart recovery, deduplication, and completed-run isolation.
+- [ ] At least 10 task-owned integration cases pass with one side effect per identity.
+- [ ] Quick gate passes; commit is `feat(hooks): execute durable reaction actions`.
+**Tests**: integration
+**Gate**: full
+
+### T15: Migrate title, memory extraction, improvement, chronicle, activity, and schedules
+
+**What**: Map every post-event Behavior and trigger to visible reaction plans using normal Agent, Tool, or Agency-as-Tool execution.
+**Where**: `src/server/lilka/triggers/`
+**Depends on**: T14
+**Reuses**: Existing agencies, trigger use cases, cron service, activity messages, and memory/improvement tools.
+**Requirement**: HAR-21, HAR-32–36, HAR-44–46, HAR-52
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Each named automation has manual and scheduled/condition-trigger tests, visible provenance, explicit scope, failure recording, and retry deduplication.
+- [ ] No automation calls BehaviorAgencyRunner or Behavior settings at runtime.
+- [ ] Quick gate passes; commit is `refactor(automations): migrate reactions to hooks`.
+**Tests**: integration
+**Gate**: full
+
+### T16: Emit run, turn, and model lifecycle exactly once
+
+**What**: Wrap normal conversations, child runs, manual/scheduled automations, and Engine calls in the stable lifecycle contract.
+**Where**: `src/server/lilka/messages/`
+**Depends on**: T15
+**Reuses**: Conversation generation, model invocation journal, task runs, triggers, and trace correlation.
+**Requirement**: HAR-27, HAR-32, HAR-42, HAR-44, HAR-46, HAR-50
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once.
+- [ ] At least 12 task-owned integration cases pass with immutable plan and correlation assertions.
+- [ ] Build gate passes; commit is `feat(runtime): expose stable agent lifecycle`.
+**Tests**: integration
+**Gate**: build
+
+### T17: Make ordered Engine configuration the sole Agent execution authority
+
+**What**: Route every Agent through ordered `executionSequence` capability validation and remove structural controller selection from execution.
+**Where**: `src/server/lilka/agents/domain/`
+**Depends on**: T16
+**Reuses**: Execution sequence, Engine adapters, retry classification, and live capability validation.
+**Requirement**: HAR-25–28, HAR-31, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Traditional, local/fast, ACP, unsupported capability, explicit fallback, and partial-output failure have exact Engine outcomes without topology branching.
+- [ ] Source search finds no execution decision based on System 1/System 2 strategy values.
+- [ ] Quick gate passes; commit is `refactor(agents): unify engine execution`.
+**Tests**: integration
+**Gate**: full
+
+### T18: Expose child Agents only through the common Tool contract
+
+**What**: Normalize Agent-as-Tool invocation, child plan resolution, permissions, cancellation, limits, and result mapping.
+**Where**: `src/server/lilka/messages/outbound/adapters/subagent-executor.adapter.ts`
+**Depends on**: T17
+**Reuses**: AgentAction adapter, Tool catalog, child execution journal, and delegation limits.
+**Requirement**: HAR-09, HAR-27, HAR-29, HAR-31, HAR-49
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove parent and child use independent Engine/Tool/Hook plans, accumulated denies, exact correlation, recursion bound, interruption, and structured result.
+- [ ] At least 10 task-owned cases pass without subagent-specific lifecycle branches.
+- [ ] Quick gate passes; commit is `refactor(agents): normalize agent tools`.
+**Tests**: integration
+**Gate**: full
+
+### T19: Migrate Agent cognitive/runtime fields to Engine, Harness, and Hooks
+
+**What**: Add idempotent per-Agent mapping with before/after effective behavior diagnostics and explicit unresolved references.
+**Where**: `src/server/lilka/agents/outbound/seed/`
+**Depends on**: T18
+**Reuses**: Existing cognitive/runtime migration seeds, stable aliases, execution sequence, and Hook migration provenance.
+**Requirement**: HAR-25–28, HAR-33–36, HAR-50, HAR-52–53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Representative legacy presets, custom policies, disabled routes, missing engines, and already-edited targets migrate once without overwrite or silent substitution.
+- [ ] Second run is byte-stable and diagnostics identify every unmapped source.
+- [ ] Quick gate passes; commit is `feat(agents): migrate legacy runtime configuration`.
+**Tests**: integration
+**Gate**: full
+
+### T20: Remove cognitive topology fields and runtime branches
+
+**What**: Delete persisted strategy/policy/profile fields and System 1/System 2 runtime selection while retaining generic contracts, safety guards, journal, and recovery.
+**Where**: `src/server/lilka/cognitive-runtime/`
+**Depends on**: T19
+**Reuses**: Generic Engine adapters, structured contracts, effect guards, and operation journal.
+**Requirement**: HAR-25–28, HAR-31–36, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Schema, DTO, runtime, seeds, fixtures, and tests contain no persisted topology values or System 1/System 2 lifecycle branching.
+- [ ] Preserved generic safety/recovery tests and new unified Engine regressions pass with no assertion weakening.
+- [ ] Build gate passes; commit is `refactor(runtime): remove cognitive topology`.
+**Tests**: integration
+**Gate**: build
+
+### T21: Expose authorized Hook configuration and effective-plan APIs
+
+**What**: Add scoped CRUD, draft validation, effective preview, migration diagnostics, and execution inspection routes.
+**Where**: `src/server/lilka/hooks/inbound/`
+**Depends on**: T20
+**Reuses**: tRPC router/DTO patterns, membership/identity authorization, optimistic revision, and trace pagination.
+**Requirement**: HAR-01–06, HAR-35, HAR-38–43, HAR-52, HAR-54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Route tests cover all scopes, ownership failures, invalid fields, revision conflict, unavailable references, disabled override, compose preview, redaction, and pagination.
+- [ ] Generated client is refreshed without overwriting the preexisting user-owned baseline accidentally.
+- [ ] Generated gate passes; commit is `feat(hooks): expose configuration api`.
+**Tests**: integration
+**Gate**: full
+
+### T22: Version portable Project Hook snapshots
+
+**What**: Replace Behavior/session-context snapshot structures and legacy Project flags with portable Project Hook definitions and binding requirements.
+**Where**: `src/server/shared/schemas/project-snapshot.schema.ts`
+**Depends on**: T21
+**Reuses**: Portable refs, snapshot versioning, reconciliation diagnostics, and transactional apply.
+**Requirement**: HAR-33–37, HAR-52
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted.
+- [ ] At least 10 task-owned portability cases pass.
+- [ ] Quick gate passes; commit is `feat(portability): version project hooks`.
+**Tests**: integration
+**Gate**: full
+
+### T23: Copy and clone Agent-owned Hooks portably
+
+**What**: Extend Agent copy/clone so Agent Hooks and portable references follow the Agent without Project/User leakage.
+**Where**: `src/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case.ts`
+**Depends on**: T22
+**Reuses**: Existing Agent dependency clone/reuse/omit report.
+**Requirement**: HAR-31, HAR-35, HAR-37, HAR-52, HAR-54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests prove remapped portable refs, omitted Project/User Hooks, disabled unresolved refs, copied conditions/order/failure, and no source IDs.
+- [ ] At least 7 task-owned cases pass with explicit copy report assertions.
+- [ ] Quick gate passes; commit is `feat(agents): copy agent hooks portably`.
+**Tests**: unit
+**Gate**: quick
+
+### T24: Migrate all persisted Behavior and dedicated-flag state idempotently
+
+**What**: Implement the complete source-to-target migration matrix and diagnostics before legacy schema removal.
+**Where**: `src/server/lilka/hooks/outbound/migration/`
+**Depends on**: T23
+**Reuses**: Behavior/project/agent seeds, Hook provenance, portable aliases, and transaction patterns.
+**Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44, HAR-52
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one target or diagnostic.
+- [ ] Representative pre-migration databases produce equivalent effective plans and a byte-stable second run.
+- [ ] Build gate passes; commit is `feat(hooks): migrate legacy behavior state`.
+**Tests**: integration
+**Gate**: build
+
+### T25: Build the shared Hook and Action editor
+
+**What**: Add the reusable lifecycle-grouped editor for event, resolution, enabled state, conditions, ordered Actions, references, and failure policy.
+**Where**: `src/client/lilka/features/hooks/`
+**Depends on**: T24
+**Reuses**: Existing Harness panels, inputs, selects, dialogs, tokens, and reduced-motion primitives.
+**Requirement**: HAR-38–43
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] DOM tests edit every field and Action kind, reorder deterministically, retain an invalid draft, render field diagnostics, and never expose protected values.
+- [ ] At least 12 task-owned DOM cases pass at desktop widths.
+- [ ] Quick gate passes; commit is `feat(ui): add hook action editor`.
+**Tests**: unit
+**Gate**: quick
+
+### T26: Place Hook configuration in User, Project, and Agent scopes
+
+**What**: Integrate the shared editor into User settings, Project Harness, and Agent Workshop with inherited/effective context.
+**Where**: `src/client/lilka/features/projects/harness/`
+**Depends on**: T25
+**Reuses**: Harness navigation, Agent editor, User settings layout, project state, and generated tRPC hooks.
+**Requirement**: HAR-38–41
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] DOM tests prove each scope writes the correct owner, Project displays User defaults, Agent displays full effective plan, and User/Project memory remain distinct.
+- [ ] At least 9 task-owned DOM cases pass and no scope duplicates configuration implicitly.
+- [ ] Quick gate passes; commit is `feat(ui): expose scoped hooks`.
+**Tests**: unit
+**Gate**: quick
+
+### T27: Show effective resolution and live Action execution
+
+**What**: Add plan provenance and redacted execution inspection to the Hook UI and conversation debugger.
+**Where**: `src/client/lilka/features/hooks/inspection/`
+**Depends on**: T26
+**Reuses**: Execution debugger, status/timing components, trace pagination, and safe payload renderers.
+**Requirement**: HAR-04, HAR-06, HAR-12, HAR-20, HAR-41–42, HAR-47, HAR-50
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] UI shows source scope, winning/merged reason, condition outcome, order/tie-break, executor, failure/fallback, attempts, safe effect summary, and correlation.
+- [ ] DOM tests prove disabled override and redaction; at least 9 task-owned cases pass.
+- [ ] Quick gate passes; commit is `feat(ui): inspect effective hook execution`.
+**Tests**: unit
+**Gate**: quick
+
+### T28: Remove legacy Behavior and special runtime controls from UI
+
+**What**: Delete the Behaviors page and dedicated RTK, memory injection, session context, cognitive strategy, and System 1/System 2 controls and copy.
+**Where**: `src/client/lilka/`
+**Depends on**: T27
+**Reuses**: New scoped Hook surfaces and generic Engine/Harness editor.
+**Requirement**: HAR-25–26, HAR-28, HAR-30, HAR-36, HAR-38–43
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] DOM/E2E assertions prove legacy controls/routes are absent and every migrated capability is reachable through its owner surface.
+- [ ] i18n and generated client contain no user-facing legacy topology/Behavior configuration labels.
+- [ ] Build gate passes; commit is `refactor(ui): remove legacy behavior controls`.
+**Tests**: e2e
+**Gate**: build
+
+### T29: Remove the legacy System Behaviors module and runtime API
+
+**What**: Delete Behavior entities, services, seeds, types, router/module wiring, and all remaining runtime imports after migrated-data proof.
+**Where**: `src/server/lilka/system-behaviors/`
+**Depends on**: T28
+**Reuses**: New Hook module and migration diagnostics as the sole replacement.
+**Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Static search and dependency checks find no runtime Behavior import, entity query, special flag read, System 1/System 2 hook/action, or legacy API registration.
+- [ ] Migration fixtures still load old databases and the normal runtime queries only Hook tables.
+- [ ] Quick gate passes; commit is `refactor(hooks): remove system behaviors runtime`.
+**Tests**: integration
+**Gate**: full
+
+### T30: Regenerate contracts and document the final domain
+
+**What**: Refresh tRPC/test manifests and document lifecycle boundaries, scope resolution, Actions, migration, observability, and extension rules.
+**Where**: `docs/hook-action-runtime.md`
+**Depends on**: T29
+**Reuses**: Generated clients, test manifest tooling, architecture documentation style, and AD-023.
+**Requirement**: HAR-01, HAR-25–46
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Documentation matches executable schemas and explains how to add capability without a feature-specific Hook.
+- [ ] `bun run generate`, `bun run generate:check`, `bun run test:manifest`, and docs/source consistency checks pass.
+- [ ] Quick gate passes; commit is `docs(hooks): document hook action runtime`.
+**Tests**: unit
+**Gate**: quick
+
+### T31: Prove the scoped UI and real lifecycle end to end
+
+**What**: Add desktop E2E scenarios for three-scope configuration, reload, execution, inspection, disabled inheritance, and validation errors.
+**Where**: `test/e2e/lilka/hooks/`
+**Depends on**: T30
+**Reuses**: Isolated E2E server, desktop fixtures, Hook API, and execution debugger selectors.
+**Requirement**: HAR-02–06, HAR-38–43, HAR-47, HAR-50, HAR-52
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `playwright`, `git-commit-identity`
+**Done when**:
+- [ ] Real browser assertions cover all named user-visible outcomes and confirm legacy controls remain absent after reload.
+- [ ] At least 8 task-owned E2E scenarios pass without synthetic state injection.
+- [ ] Quick gate passes; commit is `test(hooks): validate scoped lifecycle ui`.
+**Tests**: e2e
+**Gate**: full
+
+### T32: Prove migration, Engines, memory, tools, and regressions in the real runtime
+
+**What**: Add final real-runtime acceptance fixtures, run complete gates, and reconcile traceability before independent verification.
+**Where**: `test/e2e/lilka/hooks/hook-action-runtime.e2e.test.ts`
+**Depends on**: T31
+**Reuses**: Persisted runtime harnesses, real LM Studio/Jev opt-ins, memory lifecycle, MCP/tool fixtures, child Agent fixtures, and migration databases.
+**Requirement**: HAR-01–54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Tests execute traditional and fast/local Engines, progressive tools, shell+RTK, MCP, Agent-as-Tool, memory reload, AGENTS.md, compression threshold, interruption, async retry, snapshot round-trip, and double migration.
+- [ ] Source scans prove zero forbidden legacy runtime reads/names; all 54 ACs map to exact assertions in the coverage table.
+- [ ] `bun run generate:check`, `bun run check`, `bun run test`, `bun run test:e2e`, `bun run build`, and relevant real-provider opt-ins pass with counts recorded.
+- [ ] Build gate passes; commit is `test(hooks): prove hook action runtime`.
+**Tests**: e2e
+**Gate**: build
+
+## Phase Execution Map
+
+```text
+Phase 1: T1 → T2 → T3 → T4
+Phase 2: T4 → T5 → T6 → T7 → T8
+Phase 3: T8 → T9 → T10 → T11 → T12
+Phase 4: T12 → T13 → T14 → T15 → T16
+Phase 5: T16 → T17 → T18 → T19 → T20
+Phase 6: T20 → T21 → T22 → T23 → T24
+Phase 7: T24 → T25 → T26 → T27 → T28
+Phase 8: T28 → T29 → T30 → T31 → T32
+```
+
+## Task Granularity Check
+
+| Tasks | Scope | Status |
+| --- | --- | --- |
+| T1–T4 | One schema family, persistence aggregate, resolver, or runtime coordinator per task | ✅ Granular |
+| T5–T8 | One Tool lifecycle seam or adapter/capability migration per task | ✅ Granular |
+| T9–T12 | One context capability or final context cutover per task | ✅ Granular |
+| T13–T16 | One Agent/reaction adapter or lifecycle seam per task | ✅ Granular |
+| T17–T20 | One Engine/Agent migration or topology removal per task | ✅ Granular |
+| T21–T24 | One API, portability, copy, or migration aggregate per task | ✅ Granular |
+| T25–T28 | One shared UI component/integration/inspection/removal deliverable per task | ✅ Granular |
+| T29–T32 | One legacy removal, docs/generation, UI acceptance, or runtime acceptance deliverable per task | ✅ Granular |
+
+## Diagram-Definition Cross-Check
+
+| Task | Depends On | Diagram Shows | Status |
+| --- | --- | --- | --- |
+| T1 | None | Start at T1 | ✅ Match |
+| T2–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
+
+No task depends on a later phase. Every phase boundary is represented by the same preceding-task arrow used in the task body.
+
+## Test Co-location Validation
+
+| Tasks | Layer | Matrix Requires | Task Says | Status |
+| --- | --- | --- | --- | --- |
+| T1, T3, T23, T25–T27, T30 | Pure domain or client/docs contract | unit | unit | ✅ OK |
+| T2, T4–T24, T29 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
+| T28, T31–T32 | User-visible or real runtime acceptance | e2e | e2e | ✅ OK |
+
+No implementation task defers required tests to another task. Entity/config wiring in T2 is exercised by its co-located integration tests rather than marked `Tests: none`.
+
+## Planned Batch Packing
+
+The 32 tasks form four sequential phase-aligned batches:
+
+1. Batch 1: Phases 1–2, T1–T8.
+2. Batch 2: Phases 3–4, T9–T16.
+3. Batch 3: Phases 5–6, T17–T24.
+4. Batch 4: Phases 7–8, T25–T32.
+
+Each batch worker executes its eight tasks in order and never spawns sub-agents. A fresh independent Verifier runs after T32 regardless of the batching choice.
