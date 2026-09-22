@@ -75,6 +75,16 @@ export class AgentCompositionSeedService {
   private async installCoordinated(input: InstallCompositionSeedsInput): Promise<InstalledCompositionSeeds> {
     if (!(await this.database.getRepository(ProjectEntity).exists({ where: { id: input.projectId } }))) throw new NotFoundException('Project not found');
     const engines = await this.catalog.list();
+    this.validateEngines(input, engines);
+    await this.ensureReceiptTable();
+    const result = {} as Record<SeedKey, AgentEntity>;
+    for (const key of seedKeys) result[key] = await this.installSeed(input, key, result);
+    await this.runtimeMigration.migrateProject(input.projectId);
+    for (const key of seedKeys) result[key] = await this.agents.findAgentById(result[key].id);
+    return { version: COMPOSITION_SEED_VERSION, agents: result, missingConfiguration: this.missingConfiguration(input, result, engines) };
+  }
+
+  private validateEngines(input: InstallCompositionSeedsInput, engines: Awaited<ReturnType<CognitiveEngineCatalogService['list']>>): void {
     for (const [role, ref, capability] of [
       ['decision', input.decisionEngine, 'selection'],
       ['generative', input.generativeEngine, 'generation'],
@@ -83,30 +93,22 @@ export class AgentCompositionSeedService {
       const descriptor = engines.find((engine) => engine.ref.kind === ref.kind && engine.ref.id === ref.id);
       if (!descriptor?.capabilities.includes(capability)) throw new BadRequestException(`${role}_engine_capability_unavailable`);
     }
+  }
+
+  private async ensureReceiptTable(): Promise<void> {
     await this.database.query(
       'CREATE TABLE IF NOT EXISTS lilka_agent_seed_installation (projectId varchar NOT NULL, seedKey varchar NOT NULL, version integer NOT NULL, agentId varchar NOT NULL, PRIMARY KEY(projectId, seedKey))',
     );
-    const result = {} as Record<SeedKey, AgentEntity>;
-    for (const key of seedKeys) {
-      const receipts = (await this.database.query('SELECT agentId FROM lilka_agent_seed_installation WHERE projectId = ? AND seedKey = ?', [
-        input.projectId,
-        key,
-      ])) as Array<{ agentId: UUID }>;
-      const receipt = receipts[0];
-      const existing = receipt ? await this.database.getRepository(AgentEntity).findOne({ where: { id: receipt.agentId } }) : null;
-      if (existing) {
-        if (existing.scopeProjectId !== input.projectId) throw new BadRequestException('seed_agent_scope_changed');
-        result[key] = await this.agents.findAgentById(existing.id);
-        continue;
-      }
-      const definition = definitions[key];
-      const ref = definition.controller === 'closed' ? input.decisionEngine : input.generativeEngine;
-      const purpose =
-        definition.controller === 'closed'
-          ? 'Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.'
-          : 'Evaluate a bounded decision using only the supplied evidence and authorized candidates. Return structured findings and uncertainty, then return control to the principal.';
-      const name = await this.availableName(input.projectId, definition.name);
-      const agent = await this.createAgent.execute({
+  }
+
+  private async installSeed(input: InstallCompositionSeedsInput, key: SeedKey, installed: Partial<Record<SeedKey, AgentEntity>>): Promise<AgentEntity> {
+    const existing = await this.installedSeed(input.projectId, key);
+    if (existing) return existing;
+    const definition = definitions[key];
+    const ref = definition.controller === 'closed' ? input.decisionEngine : input.generativeEngine;
+    const purpose = auxiliaryPurpose(definition.controller);
+    const name = await this.availableName(input.projectId, definition.name);
+    const agent = await this.createAgent.execute({
         name,
         description: `Editable composition seed v${COMPOSITION_SEED_VERSION}. The preset records the starting composition; saved engines, tools and agent links control execution.`,
         scopeType: AgentScopeType.PROJECT,
@@ -119,54 +121,32 @@ export class AgentCompositionSeedService {
             : 'No auxiliary agent is initially configured. The user may add any permitted auxiliary later.',
         ].join('\n'),
         executionStrategy: definition.preset,
-        ...(definition.controller === 'closed' && ref?.kind === 'decision'
-          ? { decisionModelId: ref.id, decisionMode: DecisionMode.AUTHORITY }
-          : ref?.kind === 'model'
-            ? { modelId: ref.id }
-            : ref?.kind === 'acp'
-              ? { acpProviderId: ref.id }
-              : {}),
-        toolCallPermissions: definition.auxiliary
-          ? [
-              {
-                kind: ToolCallPermissionKind.ADVISOR,
-                advisorAgentId: result[definition.auxiliary].id,
-                advisorPolicy: AdvisorPolicySchema.parse({
-                  purpose,
-                  limits: { maxCalls: 2, timeoutMs: 120_000 },
-                }),
-              },
-            ]
-          : [],
-      });
-      await this.database.query(
-        'INSERT INTO lilka_agent_seed_installation(projectId, seedKey, version, agentId) VALUES (?, ?, ?, ?) ON CONFLICT(projectId, seedKey) DO UPDATE SET version=excluded.version, agentId=excluded.agentId',
-        [input.projectId, key, COMPOSITION_SEED_VERSION, agent.id],
-      );
-      result[key] = agent;
-    }
-    await this.runtimeMigration.migrateProject(input.projectId);
-    for (const key of seedKeys) result[key] = await this.agents.findAgentById(result[key].id);
-    const missingConfiguration = [
-      ...new Set(
-        (Object.entries(result) as Array<[SeedKey, AgentEntity]>).flatMap(([key, agent]) => {
-          const definition = definitions[key];
-          if (definition.controller === 'closed' && !input.decisionEngine) return [`${agent.name}: configure a decision engine in project behaviors`];
-          if (definition.controller === 'generative' && !input.generativeEngine) return [`${agent.name}: configure a generative engine in project behaviors`];
-          const refs = [definition.controller === 'closed' ? input.decisionEngine : input.generativeEngine].filter(Boolean) as CognitiveEngineRef[];
-          if (!refs.length) return [`${agent.name}: configure the project agent controller behavior`];
-          return refs.flatMap((ref) => {
-            const engine = engines.find((item) => item.ref.kind === ref.kind && item.ref.id === ref.id);
-            return !engine ? [`${agent.name}: configured engine is missing`] : engine.unavailableReason ? [`${agent.name}: ${engine.unavailableReason}`] : [];
-          });
-        }),
-      ),
-    ];
-    return {
-      version: COMPOSITION_SEED_VERSION,
-      agents: result,
-      missingConfiguration,
-    };
+        ...engineReferenceFields(definition.controller, ref),
+        toolCallPermissions: seedPermissions(definition.auxiliary, installed, purpose),
+    });
+    await this.database.query(
+      'INSERT INTO lilka_agent_seed_installation(projectId, seedKey, version, agentId) VALUES (?, ?, ?, ?) ON CONFLICT(projectId, seedKey) DO UPDATE SET version=excluded.version, agentId=excluded.agentId',
+      [input.projectId, key, COMPOSITION_SEED_VERSION, agent.id],
+    );
+    return agent;
+  }
+
+  private async installedSeed(projectId: UUID, key: SeedKey): Promise<AgentEntity | null> {
+    const receipts = (await this.database.query('SELECT agentId FROM lilka_agent_seed_installation WHERE projectId = ? AND seedKey = ?', [projectId, key])) as Array<{
+      agentId: UUID;
+    }>;
+    const existing = receipts[0] ? await this.database.getRepository(AgentEntity).findOne({ where: { id: receipts[0].agentId } }) : null;
+    if (!existing) return null;
+    if (existing.scopeProjectId !== projectId) throw new BadRequestException('seed_agent_scope_changed');
+    return this.agents.findAgentById(existing.id);
+  }
+
+  private missingConfiguration(
+    input: InstallCompositionSeedsInput,
+    result: Record<SeedKey, AgentEntity>,
+    engines: Awaited<ReturnType<CognitiveEngineCatalogService['list']>>,
+  ): string[] {
+    return [...new Set((Object.entries(result) as Array<[SeedKey, AgentEntity]>).flatMap(([key, agent]) => missingForSeed(input, key, agent, engines)))];
   }
 
   private async availableName(projectId: UUID, name: string): Promise<string> {
@@ -176,4 +156,45 @@ export class AgentCompositionSeedService {
     while (existing.has(`${name} (${suffix})`)) suffix++;
     return `${name} (${suffix})`;
   }
+}
+
+function auxiliaryPurpose(controller: (typeof definitions)[SeedKey]['controller']): string {
+  return controller === 'closed'
+    ? 'Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.'
+    : 'Evaluate a bounded decision using only the supplied evidence and authorized candidates. Return structured findings and uncertainty, then return control to the principal.';
+}
+
+function engineReferenceFields(controller: (typeof definitions)[SeedKey]['controller'], ref: CognitiveEngineRef | undefined): Record<string, unknown> {
+  if (controller === 'closed' && ref?.kind === 'decision') return { decisionModelId: ref.id, decisionMode: DecisionMode.AUTHORITY };
+  if (ref?.kind === 'model') return { modelId: ref.id };
+  return ref?.kind === 'acp' ? { acpProviderId: ref.id } : {};
+}
+
+function seedPermissions(
+  auxiliary: SeedKey | undefined,
+  installed: Partial<Record<SeedKey, AgentEntity>>,
+  purpose: string,
+): Array<{ kind: ToolCallPermissionKind; advisorAgentId: UUID; advisorPolicy: ReturnType<typeof AdvisorPolicySchema.parse> }> {
+  if (!auxiliary) return [];
+  return [
+    {
+      kind: ToolCallPermissionKind.ADVISOR,
+      advisorAgentId: installed[auxiliary]!.id,
+      advisorPolicy: AdvisorPolicySchema.parse({ purpose, limits: { maxCalls: 2, timeoutMs: 120_000 } }),
+    },
+  ];
+}
+
+function missingForSeed(
+  input: InstallCompositionSeedsInput,
+  key: SeedKey,
+  agent: AgentEntity,
+  engines: Awaited<ReturnType<CognitiveEngineCatalogService['list']>>,
+): string[] {
+  const definition = definitions[key];
+  const ref = definition.controller === 'closed' ? input.decisionEngine : input.generativeEngine;
+  if (!ref) return [`${agent.name}: configure a ${definition.controller === 'closed' ? 'decision' : 'generative'} engine in project behaviors`];
+  const engine = engines.find((item) => item.ref.kind === ref.kind && item.ref.id === ref.id);
+  if (!engine) return [`${agent.name}: configured engine is missing`];
+  return engine.unavailableReason ? [`${agent.name}: ${engine.unavailableReason}`] : [];
 }
