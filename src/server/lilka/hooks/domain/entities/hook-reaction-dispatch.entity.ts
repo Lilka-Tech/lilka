@@ -6,7 +6,7 @@ export class HookReactionDispatchEntity {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'varchar' }) hookExecutionId!: string;
   @Column({ type: 'varchar' }) actionId!: string;
-  @Column({ type: 'varchar', default: 'pending' }) status!: 'pending' | 'running' | 'completed' | 'failed';
+  @Column({ type: 'varchar', default: 'pending' }) status!: 'pending' | 'running' | 'retry' | 'completed' | 'failed';
   @Column({ type: 'integer', default: 0 }) attempt!: number;
   @Column({ type: 'varchar', nullable: true }) claimedBy!: string | null;
   @Column({ type: 'datetime', nullable: true }) claimedAt!: Date | null;

@@ -8,8 +8,8 @@ export interface ReactionRepository {
   fail(id: string, errorCode: string): Promise<void>;
   recoverRunning(): Promise<string[]>;
 }
-interface ReactionPublisher { publish(id: string): Promise<void> }
-interface ReactionExecutor { execute(dispatch: ReactionDispatch): Promise<void> }
+export abstract class ReactionPublisher { abstract publish(id: string): Promise<void> }
+export abstract class ReactionExecutor { abstract execute(dispatch: ReactionDispatch): Promise<void> }
 
 export class HookReactionDispatcher {
   constructor(private readonly repository: ReactionRepository, private readonly publisher: ReactionPublisher, private readonly executor: ReactionExecutor) {}

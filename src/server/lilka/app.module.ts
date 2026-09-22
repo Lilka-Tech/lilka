@@ -39,6 +39,7 @@ import { FreeSetupModule } from './free-setup/free-setup.module';
 import { GitStatusModule } from './git-status/git-status.module';
 import { GuidesModule } from './guides/guides.module';
 import { HarnessModule } from './harness/harness.module';
+import { HooksModule } from './hooks/hooks.module';
 import { ImprovementsModule } from './improvements/improvements.module';
 import { KnowledgeLabsModule } from './knowledge-labs/knowledge-labs.module';
 import { LspModule } from './lsp/lsp.module';
@@ -124,6 +125,7 @@ const DomainModules = [
   GitStatusModule,
   GuidesModule,
   HarnessModule,
+  HooksModule,
   MarketplaceCatalogModule,
   ImprovementsModule,
   KnowledgeLabsModule,

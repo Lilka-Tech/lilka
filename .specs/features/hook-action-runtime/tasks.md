@@ -272,15 +272,15 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 ### T14: Persist and execute asynchronous reaction Actions exactly once
 
 **What**: Implement durable dispatch creation, atomic claim, retry, recovery, and terminal recording without rewriting completed run outcomes.
-**Where**: `src/server/lilka/hooks/application/reactions/`
+**Where**: `src/server/lilka/hooks/`
 **Depends on**: T13
 **Reuses**: Task workers, execution recovery, journal terminalization, and transaction patterns.
 **Requirement**: HAR-18, HAR-44–46, HAR-51
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [x] Tests prove persist-before-publish, two-worker claim, retry after first send failure, restart recovery, deduplication, and completed-run isolation.
-- [x] At least 10 task-owned integration cases pass with one side effect per identity.
-- [x] Quick gate passes; commit is `feat(hooks): execute durable reaction actions`.
+- [x] A concrete TypeORM ReactionRepository adapter persists before publish, claims atomically, retries/recoveries after restart, terminalizes every outcome, and is wired into the Hook module worker path.
+- [x] Real SQLite tests prove persist-before-publish, two-worker claim, retry after first send failure, restart recovery, deduplication, and one side effect per identity.
+- [x] At least 10 task-owned integration cases pass and the full gate is green; repair commit is `fix(hooks): wire durable reaction persistence`.
 **Tests**: integration
 **Gate**: full
 
@@ -308,9 +308,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-27, HAR-32, HAR-42, HAR-44, HAR-46, HAR-50
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [x] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once.
-- [x] At least 12 task-owned integration cases pass with immutable plan and correlation assertions.
-- [x] Build gate passes; commit is `feat(runtime): expose stable agent lifecycle`.
+- [ ] Conversation, Engine invocation, child Agent, manual automation, and scheduled automation call sites execute through StableAgentLifecycle rather than only exposing an unwired coordinator.
+- [ ] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once with captured immutable plan and correlation assertions.
+- [ ] At least 12 task-owned integration cases pass and the Build gate is green; repair commit is `fix(runtime): wire stable agent lifecycle`.
 **Tests**: integration
 **Gate**: build
 
