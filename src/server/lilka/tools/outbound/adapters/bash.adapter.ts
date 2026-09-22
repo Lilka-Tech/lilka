@@ -62,7 +62,7 @@ export class BashAdapter {
     const readOnlyStatus = command === 'git' && args.length === 1 && args[0] === 'status';
     if (!readOnlyStatus) assertSystem2Allowed('opaque_process_execution');
     const processArgs = readOnlyStatus && isSystem2Forbidden() ? ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args] : args;
-    return this.executeWithArgs(command, processArgs, timeout, abortSignal, cwd, summarizeCommandWithArgs(command, args));
+    return await this.executeWithArgs(command, processArgs, timeout, abortSignal, cwd, summarizeCommandWithArgs(command, args));
   }
 
   private async executeWithArgs(
