@@ -1,10 +1,5 @@
 import type { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
-
-export interface AgentHarnessEngineCapabilities {
-  readonly engineKind: 'traditional' | 'fast-local' | 'acp' | 'other';
-  readonly supportsTools: boolean;
-  readonly supportsStructuredToolResults: boolean;
-}
+import type { AgentHarnessEngineCapabilities } from '@/server/shared/types/agent-harness-engine-capabilities';
 
 export interface AgentHarnessModes {
   readonly tool: AgentCapabilityMode;

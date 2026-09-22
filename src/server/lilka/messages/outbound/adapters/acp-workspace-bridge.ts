@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import type { ResolvedToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
+import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
 

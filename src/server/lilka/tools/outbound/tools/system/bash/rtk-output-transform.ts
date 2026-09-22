@@ -1,5 +1,5 @@
-import type { ResolvedToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { includesToolAfterTransform } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 
 export interface ToolOutputEnvelope {
   output: string;

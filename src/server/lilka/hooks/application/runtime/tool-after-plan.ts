@@ -1,9 +1,6 @@
 import type { ModuleRef } from '@nestjs/core';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
-
-export interface ResolvedToolAfterPlan {
-  readonly transforms: readonly string[];
-}
+import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 
 export const EMPTY_TOOL_AFTER_PLAN: ResolvedToolAfterPlan = Object.freeze({ transforms: Object.freeze([]) });
 

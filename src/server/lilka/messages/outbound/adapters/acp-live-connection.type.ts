@@ -44,7 +44,7 @@ export type AcpIncomingRequestContext = {
   conversationId?: string;
   generationRunId?: string;
   terminals: Map<string, AcpTerminalHandle>;
-  toolAfterPlan?: import('@/server/lilka/hooks/application/runtime/tool-after-plan').ResolvedToolAfterPlan;
+  toolAfterPlan?: import('@/server/shared/hooks/tool-after-plan').ResolvedToolAfterPlan;
   toolInputTracker?: AcpToolInputTracker;
   enqueueToolInput?: (chunk: MessageStreamChunk | null) => void;
 };

@@ -51,7 +51,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
-  engineCapabilities?: import('@/server/lilka/messages/outbound/adapters/agent-harness-capabilities').AgentHarnessEngineCapabilities;
+  engineCapabilities?: import('./agent-harness-engine-capabilities').AgentHarnessEngineCapabilities;
   cognitivePolicy?: import('./cognitive-policy').CognitivePolicy | null;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;
@@ -97,7 +97,7 @@ export type ToolSetBuildOptions = {
   conversationId?: string;
   agentId?: string;
   projectId?: string;
-  toolAfterPlan?: import('@/server/lilka/hooks/application/runtime/tool-after-plan').ResolvedToolAfterPlan;
+  toolAfterPlan?: import('../hooks/tool-after-plan').ResolvedToolAfterPlan;
   generationRunId?: string;
   /**
    * Synthetic advisor tools granted to this agent, keyed by tool name (`ask_advisor_<slug>`),

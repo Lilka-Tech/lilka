@@ -22,12 +22,7 @@ import { hasDecisionCapabilities, isDecisionLed, isDecisionOnly } from '@/server
 import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
 import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
-import {
-  EMPTY_TOOL_AFTER_PLAN,
-  includesToolAfterTransform,
-  type ResolvedToolAfterPlan,
-  resolveProjectToolAfterPlan,
-} from '@/server/lilka/hooks/application/runtime/tool-after-plan';
+import { EMPTY_TOOL_AFTER_PLAN, includesToolAfterTransform, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import {
@@ -49,6 +44,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
+import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
 import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
 import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
 import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
