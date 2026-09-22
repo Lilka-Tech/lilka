@@ -87,14 +87,21 @@ function validProbability(value: unknown): value is number {
 
 function validateDistribution(distribution: unknown, expectedKeys: string[], allowPartial = false): asserts distribution is Record<string, number> {
   if (allowPartial && distribution === undefined) return;
-  if (!distribution || typeof distribution !== 'object' || Array.isArray(distribution)) throw new Error('decision_distribution_invalid');
+  assertDistributionRecord(distribution);
   const entries = Object.entries(distribution);
-  if ((!allowPartial && entries.length !== expectedKeys.length) || entries.some(([key, value]) => !expectedKeys.includes(key) || !validProbability(value)))
-    throw new Error('decision_distribution_invalid');
-  if (entries.length === expectedKeys.length) {
-    const sum = entries.reduce((total, [, value]) => total + (value as number), 0);
-    if (Math.abs(sum - 1) > 0.02) throw new Error('decision_distribution_invalid');
-  }
+  validateDistributionEntries(entries, expectedKeys, allowPartial);
+}
+
+function assertDistributionRecord(distribution: unknown): asserts distribution is Record<string, number> {
+  if (!distribution || typeof distribution !== 'object' || Array.isArray(distribution)) throw new Error('decision_distribution_invalid');
+}
+
+function validateDistributionEntries(entries: Array<[string, number]>, expectedKeys: string[], allowPartial: boolean): void {
+  if (!allowPartial && entries.length !== expectedKeys.length) throw new Error('decision_distribution_invalid');
+  if (entries.some(([key, value]) => !expectedKeys.includes(key) || !validProbability(value))) throw new Error('decision_distribution_invalid');
+  if (entries.length !== expectedKeys.length) return;
+  const sum = entries.reduce((total, [, value]) => total + value, 0);
+  if (Math.abs(sum - 1) > 0.02) throw new Error('decision_distribution_invalid');
 }
 
 function validateConfidence(confidence: unknown): asserts confidence is number | undefined {
@@ -107,6 +114,16 @@ function validateLegacyChoiceProbabilities(distribution: unknown): asserts distr
     (!distribution || typeof distribution !== 'object' || Array.isArray(distribution) || Object.values(distribution).some((value) => !validProbability(value)))
   )
     throw new Error('decision_distribution_invalid');
+}
+
+function restoreAliases(response: JevSystemOneResponse, aliases: Map<string, Map<string, string>>): void {
+  for (const [id, mapping] of aliases) {
+    const answer = response.answers?.[id];
+    if (!answer) continue;
+    if (answer.choice) answer.choice = mapping.get(answer.choice) ?? answer.choice;
+    if (answer.probabilities)
+      answer.probabilities = Object.fromEntries(Object.entries(answer.probabilities).map(([key, value]) => [mapping.get(key) ?? key, value]));
+  }
 }
 
 @Injectable()
@@ -133,12 +150,13 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
     return true;
   }
 
-  async decide(request: DecisionRequest): Promise<DecisionResult> {
-    const started = Date.now();
-    const transport = resolveTransport(request);
-    const { body, aliases } = this.prepareWire(request, transport.backend);
-
-    return this.send(request, transport, body, aliases, started);
+  decide(request: DecisionRequest): Promise<DecisionResult> {
+    return Promise.resolve().then(() => {
+      const started = Date.now();
+      const transport = resolveTransport(request);
+      const { body, aliases } = this.prepareWire(request, transport.backend);
+      return this.send(request, transport, body, aliases, started);
+    });
   }
 
   inspectRequest(request: DecisionRequest) {
@@ -224,22 +242,7 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
     }
 
     try {
-      let response: Response;
-      try {
-        response = await fetch(transport.endpoint, {
-          method: 'POST',
-          headers: {
-            ...(transport.apiKey ? { authorization: `Bearer ${transport.apiKey}` } : {}),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(body),
-          signal: controller.signal,
-        });
-      } catch (error) {
-        if (request.abortSignal?.aborted) throw new Error('decision_aborted');
-        if (controller.signal.aborted) throw transportError(transport.backend, 'timeout');
-        throw error;
-      }
+      const response = await this.fetchResponse(request, transport, body, controller);
 
       if (!response.ok) {
         throw transportError(transport.backend, `http_${response.status}`);
@@ -251,17 +254,31 @@ export class JevDecisionModelAdapter extends DecisionModelContract {
       }
 
       const responsePayload = payload as JevSystemOneResponse;
-      for (const [id, mapping] of aliases) {
-        const answer = responsePayload.answers?.[id];
-        if (!answer) continue;
-        if (answer.choice) answer.choice = mapping.get(answer.choice) ?? answer.choice;
-        if (answer.probabilities)
-          answer.probabilities = Object.fromEntries(Object.entries(answer.probabilities).map(([key, value]) => [mapping.get(key) ?? key, value]));
-      }
+      restoreAliases(responsePayload, aliases);
       return this.normalizeResponse(request, responsePayload, transport.backend, Date.now() - started);
     } finally {
       clearTimeout(timeout);
       request.abortSignal?.removeEventListener('abort', abort);
+    }
+  }
+
+  private async fetchResponse(
+    request: DecisionRequest,
+    transport: ReturnType<typeof resolveTransport>,
+    body: unknown,
+    controller: AbortController,
+  ): Promise<Response> {
+    try {
+      return await fetch(transport.endpoint, {
+        method: 'POST',
+        headers: { ...(transport.apiKey ? { authorization: `Bearer ${transport.apiKey}` } : {}), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (request.abortSignal?.aborted) throw new Error('decision_aborted');
+      if (controller.signal.aborted) throw transportError(transport.backend, 'timeout');
+      throw error;
     }
   }
 
