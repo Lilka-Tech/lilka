@@ -136,19 +136,7 @@ export class CapabilityProposalBuilderService {
   }
 
   private fromCatalog(item: CapabilityCatalogItem, stateVersion: string): CapabilityProposal {
-    const declaredKind = item.parametersSchema?.['x-capability-kind'];
-    const kind: CapabilityRef['kind'] =
-      item.protocolEffect === 'mcp' || item.origin === 'mcp'
-        ? 'mcp'
-        : typeof declaredKind === 'string' && ['tool', 'filesystem', 'knowledge', 'memory', 'agent', 'workflow'].includes(declaredKind)
-          ? (declaredKind as CapabilityRef['kind'])
-          : item.protocolEffect === 'fs'
-            ? 'filesystem'
-            : item.origin === 'advisor' || item.origin === 'subagent-runtime'
-              ? 'agent'
-              : item.origin === 'agency-runtime'
-                ? 'workflow'
-                : 'tool';
+    const kind = capabilityKind(item);
     const effect = /(?:write|create|update|delete|remove|send|execute|run)/i.test(item.name) ? 'write' : kind === 'agent' ? 'delegate' : 'read';
     return this.proposal(
       stateVersion,
@@ -188,6 +176,22 @@ export class CapabilityProposalBuilderService {
     };
   }
 }
+
+const DECLARED_CAPABILITY_KINDS: CapabilityRef['kind'][] = ['tool', 'filesystem', 'knowledge', 'memory', 'agent', 'workflow'];
+
+function capabilityKind(item: CapabilityCatalogItem): CapabilityRef['kind'] {
+  if (item.protocolEffect === 'mcp' || item.origin === 'mcp') return 'mcp';
+  const declared = item.parametersSchema?.['x-capability-kind'];
+  if (typeof declared === 'string' && DECLARED_CAPABILITY_KINDS.includes(declared as CapabilityRef['kind'])) return declared as CapabilityRef['kind'];
+  if (item.protocolEffect === 'fs') return 'filesystem';
+  return ORIGIN_CAPABILITY_KIND[item.origin] ?? 'tool';
+}
+
+const ORIGIN_CAPABILITY_KIND: Partial<Record<string, CapabilityRef['kind']>> = {
+  advisor: 'agent',
+  'subagent-runtime': 'agent',
+  'agency-runtime': 'workflow',
+};
 
 function hash(value: unknown): string {
   return createHash('sha256').update(canonicalJson(value)).digest('hex').slice(0, 16);
