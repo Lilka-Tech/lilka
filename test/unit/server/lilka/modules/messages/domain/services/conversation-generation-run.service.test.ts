@@ -41,6 +41,11 @@ function createRunRepoMock() {
   };
 }
 
+async function waitForRepoStatus(repo: ReturnType<typeof createRunRepoMock>, runId: string, status: string): Promise<void> {
+  for (let attempt = 0; attempt < 40 && repo.rows.get(runId)?.status !== status; attempt += 1)
+    await new Promise((resolve) => setTimeout(resolve, 5));
+}
+
 function createLivenessMock() {
   return {
     acquireGeneration: () => undefined,
@@ -642,9 +647,7 @@ it('persists a closed execution checkpoint, validates input, resumes the same ex
     const started = await service.start({ conversationId: CONVERSATION_ID, agentId: AGENT_ID, userPrompt: 'find the folder' } as any, {
       closedSession: session,
     });
-    for (let attempt = 0; attempt < 40 && repo.rows.get(started.runId)?.status !== 'waiting_input'; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
+    await waitForRepoStatus(repo, started.runId, 'waiting_input');
     const waiting = await service.queryRunById(started.runId);
     expect(waiting).toMatchObject({
       status: 'waiting_input',
@@ -657,9 +660,7 @@ it('persists a closed execution checkpoint, validates input, resumes the same ex
     expect(repo.rows.get(started.runId)?.status).toBe('waiting_input');
 
     await service.resumeClosedExecution({ runId: started.runId, expectedVersion: 1, values: { path: '/tmp/work' } });
-    for (let attempt = 0; attempt < 40 && repo.rows.get(started.runId)?.status !== 'completed'; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
+    await waitForRepoStatus(repo, started.runId, 'completed');
     const completed = await service.queryRunById(started.runId);
     expect(completed).toMatchObject({ status: 'completed', executorKind: 'closed', stepCount: 3, effectCount: 1 });
     expect(
