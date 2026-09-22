@@ -396,7 +396,12 @@ describe('GenerateConversationStreamUseCase', () => {
         createAssistantConversationMessage: async () => ({}),
       } as any,
       /* agentService */ {
-        queryAgentById: async () => ({ id: agentId, name: 'Agent', type: AgentType.USER, model: { name: 'test-model' } }),
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Agent',
+          type: AgentType.USER,
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'test-model' } }],
+        }),
       } as any,
       /* conversationService */ {
         queryById: async () => ({ id: conversationId }),
@@ -466,7 +471,12 @@ describe('GenerateConversationStreamUseCase', () => {
         createAssistantConversationMessage: async () => ({}),
       } as any,
       /* agentService */ {
-        queryAgentById: async () => ({ id: agentId, name: 'ACP Agent', type: AgentType.ACP, acpCommand: 'codex-acp', model: null }),
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'ACP Agent',
+          type: AgentType.ACP,
+          resolvedExecutionSequence: [{ type: 'acp', id: 'acp-1', entity: { id: 'acp-1', name: 'ACP', command: 'codex-acp' } }],
+        }),
       } as any,
       /* conversationService */ {
         queryById: async () => ({ id: conversationId }),
@@ -575,7 +585,12 @@ describe('GenerateConversationStreamUseCase', () => {
         createAssistantConversationMessage: async () => ({}),
       } as any,
       /* agentService */ {
-        queryAgentById: async () => ({ id: agentId, name: 'Agent', type: AgentType.USER, model: { name: 'test-model' } }),
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Agent',
+          type: AgentType.USER,
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'test-model' } }],
+        }),
       } as any,
       /* conversationService */ {
         queryById: async () => null,
@@ -643,7 +658,12 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* agentService */ {
-        queryAgentById: async () => ({ id: agentId, name: 'Agent', type: AgentType.USER, model: { name: 'test-model' } }),
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Agent',
+          type: AgentType.USER,
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'test-model' } }],
+        }),
       } as any,
       /* conversationService */ {
         queryById: async () => ({ id: conversationId }),
@@ -711,7 +731,12 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       /* agentService */ {
-        queryAgentById: async () => ({ id: agentId, name: 'Agent', type: AgentType.USER, model: { name: 'test-model' } }),
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Agent',
+          type: AgentType.USER,
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'test-model' } }],
+        }),
       } as any,
       /* conversationService */ {
         queryById: async () => ({ id: conversationId }),
@@ -869,7 +894,12 @@ describe('GenerateConversationStreamUseCase', () => {
         },
       } as any,
       {
-        queryAgentById: async () => ({ id: agentId, name: 'Agent', type: AgentType.USER, model: { name: 'test-model' } }),
+        queryAgentById: async () => ({
+          id: agentId,
+          name: 'Agent',
+          type: AgentType.USER,
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'test-model' } }],
+        }),
       } as any,
       {
         queryById: async () => ({ id: conversationId }),

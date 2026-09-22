@@ -317,15 +317,15 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 ### T17: Make ordered Engine configuration the sole Agent execution authority
 
 **What**: Route every Agent through ordered `executionSequence` capability validation and remove structural controller selection from execution.
-**Where**: `src/server/lilka/agents/domain/`
+**Where**: `src/server/lilka/messages/domain/services/agent-execution-sequence.ts`
 **Depends on**: T16
 **Reuses**: Execution sequence, Engine adapters, retry classification, and live capability validation.
 **Requirement**: HAR-25–28, HAR-31, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Traditional, local/fast, ACP, unsupported capability, explicit fallback, and partial-output failure have exact Engine outcomes without topology branching.
-- [ ] Source search finds no execution decision based on System 1/System 2 strategy values.
-- [ ] Quick gate passes; commit is `refactor(agents): unify engine execution`.
+- [x] Traditional, local/fast, ACP, unsupported capability, explicit fallback, and partial-output failure have exact Engine outcomes without topology branching.
+- [x] Source search finds no execution decision based on System 1/System 2 strategy values.
+- [x] Quick gate passes; commit is `refactor(agents): unify engine execution`.
 **Tests**: integration
 **Gate**: full
 

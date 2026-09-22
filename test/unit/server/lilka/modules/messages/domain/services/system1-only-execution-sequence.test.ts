@@ -1,25 +1,17 @@
 import { expect, test } from 'bun:test';
 import { resolveAgentExecutionEntries } from '@/server/lilka/messages/domain/services/agent-execution-sequence';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
-
-test('CRP-33: System 1 Only needs no generative model or provider to enter the shared local runtime', () => {
-  const entries = resolveAgentExecutionEntries({ id: 'agent', decisionModelId: 'decision', executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY } as never);
-  // The shared decision carrier is engine metadata, not a preset-specific execution class.
-  expect(entries).toMatchObject([{ type: 'model', id: 'decision', entity: { name: 'Decision runtime', supportsTools: true } }]);
-  expect(entries[0].entity).not.toHaveProperty('provider');
+test('HAR-27: a local Engine runs through the same ordered Engine configuration', () => {
+  const local = { type: 'model', id: 'local', entity: { id: 'local', name: 'Local', supportsTools: true } };
+  const entries = resolveAgentExecutionEntries({ id: 'agent', resolvedExecutionSequence: [local] } as never);
+  expect(entries).toEqual([local]);
 });
 
-test('CRP-30: configured external backends and fallback order cannot override System 1 Only', () => {
+test('HAR-53: a configured fallback remains ordered after an unsupported primary Engine', () => {
+  const primary = { type: 'model', id: 'primary', entity: { id: 'primary', name: 'Primary', supportsTools: false } };
+  const fallback = { type: 'acp', id: 'fallback', entity: { id: 'fallback', name: 'Fallback', supportsTools: true } };
   const entries = resolveAgentExecutionEntries({
     id: 'agent',
-    decisionModelId: 'decision',
-    executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY,
-    model: { id: 'llm', name: 'external' },
-    resolvedExecutionSequence: [{ type: 'acp', id: 'remote', entity: { name: 'remote' } }],
-    acpCommand: 'external-agent',
-    fallbackAcpProviders: [{ id: 'fallback', name: 'fallback' }],
+    resolvedExecutionSequence: [primary, fallback],
   } as never);
-  expect(entries).toHaveLength(1);
-  expect(entries[0]).toMatchObject({ type: 'model', id: 'decision', entity: { name: 'Decision runtime' } });
-  expect(entries[0].entity).not.toHaveProperty('provider');
+  expect(entries).toEqual([primary, fallback]);
 });

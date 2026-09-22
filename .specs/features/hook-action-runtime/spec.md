@@ -269,7 +269,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-24 | Memory and context | T12 | Complete |
 | HAR-25 | Agent loop and tools | Design | Pending |
 | HAR-26 | Agent loop and tools | T1 | In Progress |
-| HAR-27 | Agent loop and tools | T8, T16 | Complete |
+| HAR-27 | Agent loop and tools | T8, T16-T17 | Complete |
 | HAR-28 | Agent loop and tools | T8 | Complete |
 | HAR-29 | Agent loop and tools | T5, T7 | Complete |
 | HAR-30 | Agent loop and tools | T7 | Complete |
@@ -295,7 +295,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-50 | Edge cases | T2-T3, T16 | Complete |
 | HAR-51 | Edge cases | T2, T14 | Complete |
 | HAR-52 | Edge cases | T15 | In Progress |
-| HAR-53 | Edge cases | T8, T13 | Complete |
+| HAR-53 | Edge cases | T8, T13, T17 | Complete |
 | HAR-54 | Edge cases | T2 | In Progress |
 
 **Coverage:** 54 total, 28 mapped to implementation tasks, 26 pending implementation.

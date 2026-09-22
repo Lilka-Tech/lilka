@@ -16,21 +16,24 @@ describe('resolveAgentExecutionEntries', () => {
     expect(resolveAgentExecutionEntries(agent({ resolvedExecutionSequence: resolved }))).toEqual(resolved);
   });
 
-  it('synthesizes ACP providers from legacy agent fields', () => {
-    const entries = resolveAgentExecutionEntries(
-      agent({
-        acpProvider: { id: 'acp-1', name: 'Cursor', command: 'cursor-agent' },
-        fallbackAcpProviders: [{ id: 'acp-2', name: 'Fallback', command: 'fallback-agent' }],
-      }),
-    );
-
-    expect(entries).toHaveLength(2);
-    expect(entries[0]).toMatchObject({ type: 'acp', id: 'acp-1' });
-    expect(entries[1]).toMatchObject({ type: 'acp', id: 'acp-2' });
+  it('preserves mixed Engine order as the explicit fallback order', () => {
+    const resolved = [
+      { type: 'model' as const, id: 'local-fast', entity: { id: 'local-fast', name: 'Local fast' } },
+      { type: 'acp' as const, id: 'acp-1', entity: { id: 'acp-1', name: 'Claude ACP' } },
+      { type: 'model' as const, id: 'traditional', entity: { id: 'traditional', name: 'Traditional' } },
+    ];
+    expect(resolveAgentExecutionEntries(agent({ resolvedExecutionSequence: resolved }))).toEqual(resolved);
   });
 
-  it('falls back to the configured model when no ACP backend exists', () => {
-    const entries = resolveAgentExecutionEntries(agent({ model: { id: 'model-1', name: 'Local model' } as AgentEntity['model'] }));
-    expect(entries).toEqual([{ type: 'model', id: 'model-1', entity: expect.objectContaining({ name: 'Local model' }) }]);
+  it('does not synthesize an execution plan from legacy topology fields', () => {
+    const entries = resolveAgentExecutionEntries(
+      agent({
+        executionStrategy: 'system_1_only' as never,
+        decisionModelId: 'decision-model' as never,
+        model: { id: 'legacy-model', name: 'Legacy model' } as AgentEntity['model'],
+        acpProvider: { id: 'legacy-acp', name: 'Legacy ACP' } as AgentEntity['acpProvider'],
+      }),
+    );
+    expect(entries).toEqual([]);
   });
 });
