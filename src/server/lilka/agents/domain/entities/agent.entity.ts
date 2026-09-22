@@ -29,6 +29,12 @@ export class AgentEntity {
       reused: Array<{ sourceId: UUID; targetId: UUID; name: string }>;
       omitted: Array<{ sourceId: UUID; name: string }>;
     };
+    hooks?: {
+      copied: number;
+      disabled: number;
+      omittedScopes: Array<'project' | 'user'>;
+      remappedReferences: Array<{ sourceId: string; targetId: string }>;
+    };
   };
   @PrimaryGeneratedColumn('uuid')
   @ZodProperty(UuidSchema)

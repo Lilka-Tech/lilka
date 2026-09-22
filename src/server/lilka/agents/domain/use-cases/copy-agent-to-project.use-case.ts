@@ -8,6 +8,7 @@ import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
@@ -272,6 +273,7 @@ export class CopyAgentToProjectUseCase {
     this.logger.info(`Agent ${agentId} copied to project ${targetProjectId} as ${copy.id}`);
 
     try {
+      const hookReport = await this.copyAgentHooks(source, copy, targetProjectId);
       await this.copyRefs?.registerMapping({
         projectId: targetProjectId,
         entityType: 'agent',
@@ -285,6 +287,7 @@ export class CopyAgentToProjectUseCase {
         resetFields,
         remappedPermissions,
         skillDependencies,
+        hooks: hookReport,
         omittedRelations: ['agent-memory', 'triggers', 'agencies', 'commands', 'conversations', 'tasks', 'history'],
       };
       return copy;
@@ -298,11 +301,85 @@ export class CopyAgentToProjectUseCase {
     }
   }
 
+  private async copyAgentHooks(source: AgentEntity, copy: AgentEntity, targetProjectId: UUID) {
+    const report: NonNullable<NonNullable<AgentEntity['copyReport']>['hooks']> = {
+      copied: 0,
+      disabled: 0,
+      omittedScopes: ['project', 'user'],
+      remappedReferences: [],
+    };
+    if (!this.dataSource) return report;
+    const hooks = new HookConfigurationRepository(this.dataSource);
+    const sourceHooks = await hooks.listForOwner('agent', source.id);
+    try {
+      for (const definition of sourceHooks) {
+        const actionIds = new Map(definition.actions.map((action) => [action.id, crypto.randomUUID()]));
+        const actions = await Promise.all(
+          definition.actions.map(async (action) => {
+            const config = structuredClone(action.config) as unknown as Record<string, unknown>;
+            config.id = actionIds.get(action.id)!;
+            const referenceKey = ['agent', 'tool', 'server', 'source', 'script', 'transform'].find(
+              (key) => config[key] && typeof config[key] === 'object' && typeof (config[key] as Record<string, unknown>).id === 'string',
+            );
+            let enabled = action.enabled;
+            if (referenceKey) {
+              const reference = config[referenceKey] as Record<string, unknown>;
+              const sourceId = reference.id as string;
+              let targetId: string | null = sourceId === source.id ? copy.id : null;
+              const referenceType = reference.type === 'agent' || reference.type === 'tool' || reference.type === 'mcp' ? reference.type : null;
+              if (!targetId && referenceType && this.copyRefs && source.scopeProjectId) {
+                const portableRef = await this.copyRefs.findMappedHarnessRef(source.scopeProjectId, referenceType, sourceId);
+                targetId = portableRef ? await this.copyRefs.resolveMappedLocalId(targetProjectId, portableRef) : null;
+              }
+              if (targetId) {
+                reference.id = targetId;
+                report.remappedReferences.push({ sourceId, targetId });
+              } else if (zUuid(sourceId)) {
+                enabled = false;
+                config.enabled = false;
+                report.disabled++;
+              }
+            }
+            const failurePolicy =
+              action.failurePolicy.kind === 'fallback'
+                ? { ...action.failurePolicy, actionId: actionIds.get(action.failurePolicy.actionId) ?? action.failurePolicy.actionId }
+                : structuredClone(action.failurePolicy);
+            return { ...action, id: actionIds.get(action.id), enabled, config, failurePolicy, hookDefinitionId: undefined };
+          }),
+        );
+        await hooks.createDefinition(
+          {
+            ownerType: 'agent',
+            ownerId: copy.id,
+            boundary: definition.boundary,
+            phase: definition.phase,
+            resolution: definition.resolution,
+            enabled: definition.enabled,
+            order: definition.order,
+            condition: structuredClone(definition.condition),
+            revision: 1,
+            migrationSource: null,
+          },
+          actions,
+        );
+        report.copied++;
+      }
+      return report;
+    } catch (error) {
+      await hooks.deleteOwner('agent', copy.id);
+      throw error;
+    }
+  }
+
   /** Compensation hook for aggregate copies that fail after this copy linked. */
   async rollbackCopy(agentId: UUID): Promise<void> {
     await this.projectLink?.unlinkAgentFromAllProjects(agentId).catch(() => undefined);
     await this.agentRepository.deleteAgent(agentId);
   }
+}
+
+function zUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
 function omitRedactedOptions(value: unknown): unknown {

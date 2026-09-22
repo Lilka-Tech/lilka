@@ -597,9 +597,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-31, HAR-35, HAR-37, HAR-52, HAR-54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove remapped portable refs, omitted Project/User Hooks, disabled unresolved refs, copied conditions/order/failure, and no source IDs.
-- [ ] At least 7 task-owned cases pass with explicit copy report assertions.
-- [ ] Quick gate passes; commit is `feat(agents): copy agent hooks portably`.
+- [x] Tests prove remapped portable refs, omitted Project/User Hooks, disabled unresolved refs, copied conditions/order/failure, and no source IDs.
+- [x] At least 7 task-owned cases pass with explicit copy report assertions.
+- [x] Quick gate passes; commit is `feat(agents): copy agent hooks portably`.
 **Tests**: unit
 **Gate**: quick
 

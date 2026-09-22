@@ -1,0 +1,108 @@
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
+import { HookActionEntity, HookConfigurationRepository, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
+
+describe('copy Agent Hooks portably', () => {
+  let db: DataSource;
+  let hooks: HookConfigurationRepository;
+  const sourceProjectId = randomUUID();
+  const targetProjectId = randomUUID();
+  const sourceId = randomUUID();
+  const targetId = randomUUID();
+  const mappedToolSourceId = randomUUID();
+  const mappedToolTargetId = randomUUID();
+  const missingAgentId = randomUUID();
+  const source = { id: sourceId, scopeProjectId: sourceProjectId } as never;
+  const copy = { id: targetId } as never;
+
+  beforeEach(async () => {
+    db = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: true, entities: [HookDefinitionEntity, HookActionEntity, HookReactionDispatchEntity] }).initialize();
+    hooks = new HookConfigurationRepository(db);
+  });
+  afterEach(() => db.destroy());
+
+  const action = (config: Record<string, unknown>, order = 0, failurePolicy: Record<string, unknown> = { kind: 'continue' }) => ({
+    id: config.id as string,
+    kind: config.kind as any,
+    enabled: true,
+    order,
+    condition: null,
+    config: config as any,
+    failurePolicy: failurePolicy as any,
+    revision: 1,
+  });
+  const createHook = (ownerType: 'agent' | 'project' | 'user', ownerId: string, actions: ReturnType<typeof action>[], enabled = true) =>
+    hooks.createDefinition({ ownerType, ownerId, boundary: 'tool', phase: 'after', resolution: 'compose', enabled, order: 7, condition: null, revision: 3, migrationSource: null }, actions);
+  const useCase = () =>
+    new CopyAgentToProjectUseCase(
+      { info: () => undefined } as never,
+      {} as never,
+      {} as never,
+      undefined,
+      {
+        findMappedHarnessRef: async (_projectId: string, type: string, id: string) => (type === 'tool' && id === mappedToolSourceId ? 'tool:portable-shell' : null),
+        resolveMappedLocalId: async (_projectId: string, ref: string) => (ref === 'tool:portable-shell' ? mappedToolTargetId : null),
+      } as never,
+      undefined,
+      db,
+    );
+  const copyHooks = (instance: CopyAgentToProjectUseCase) =>
+    (instance as unknown as { copyAgentHooks(source: never, copy: never, targetProjectId: string): Promise<any> }).copyAgentHooks(source, copy, targetProjectId);
+
+  it('copies only Agent-owned Hooks and reports omitted scopes', async () => {
+    await createHook('agent', sourceId, [action({ id: randomUUID(), kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} })]);
+    await createHook('project', sourceProjectId, []);
+    await createHook('user', randomUUID(), []);
+    expect(await copyHooks(useCase())).toMatchObject({ copied: 1, omittedScopes: ['project', 'user'] });
+    expect(await hooks.listForOwner('agent', targetId)).toHaveLength(1);
+  });
+
+  it('remaps a self Agent reference to the copied Agent', async () => {
+    await createHook('agent', sourceId, [action({ id: randomUUID(), kind: 'agent', enabled: true, order: 0, condition: null, agent: { type: 'agent', id: sourceId }, inputTemplate: 'x', timeoutMs: 1000 })]);
+    const report = await copyHooks(useCase());
+    const copied = await hooks.listForOwner('agent', targetId);
+    expect((copied[0]!.actions[0]!.config as any).agent.id).toBe(targetId);
+    expect(report.remappedReferences).toContainEqual({ sourceId, targetId });
+  });
+
+  it('remaps a portable Tool binding in the target Project', async () => {
+    await createHook('agent', sourceId, [action({ id: randomUUID(), kind: 'tool', enabled: true, order: 0, condition: null, tool: { type: 'tool', id: mappedToolSourceId }, inputTemplate: '{}' })]);
+    await copyHooks(useCase());
+    expect(((await hooks.listForOwner('agent', targetId))[0]!.actions[0]!.config as any).tool.id).toBe(mappedToolTargetId);
+  });
+
+  it('disables an unresolved local reference and reports it', async () => {
+    await createHook('agent', sourceId, [action({ id: randomUUID(), kind: 'agent', enabled: true, order: 0, condition: null, agent: { type: 'agent', id: missingAgentId }, inputTemplate: 'x', timeoutMs: 1000 })]);
+    expect(await copyHooks(useCase())).toMatchObject({ disabled: 1 });
+    expect((await hooks.listForOwner('agent', targetId))[0]!.actions[0]).toMatchObject({ enabled: false, config: { enabled: false } });
+  });
+
+  it('preserves Hook condition, order, resolution, and enabled state', async () => {
+    await hooks.createDefinition({ ownerType: 'agent', ownerId: sourceId, boundary: 'context', phase: 'before', resolution: 'override', enabled: false, order: 9, condition: { op: 'exists', path: 'trigger.kind' }, revision: 4, migrationSource: null }, []);
+    await copyHooks(useCase());
+    expect((await hooks.listForOwner('agent', targetId))[0]).toMatchObject({ boundary: 'context', phase: 'before', resolution: 'override', enabled: false, order: 9, condition: { op: 'exists', path: 'trigger.kind' } });
+  });
+
+  it('preserves Action order and failure policy while regenerating IDs', async () => {
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    await createHook('agent', sourceId, [action({ id: firstId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} }, 0, { kind: 'fallback', actionId: secondId }), action({ id: secondId, kind: 'transform', enabled: true, order: 1, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} }, 1)]);
+    await copyHooks(useCase());
+    const copied = (await hooks.listForOwner('agent', targetId))[0]!.actions;
+    expect(copied.map((item) => item.order)).toEqual([0, 1]);
+    expect((copied[0]!.failurePolicy as any).actionId).toBe(copied[1]!.id);
+    expect(copied.map((item) => item.id)).not.toContain(firstId);
+  });
+
+  it('leaves no source Agent, Hook, or Action IDs in the copied graph', async () => {
+    const actionId = randomUUID();
+    const definition = await createHook('agent', sourceId, [action({ id: actionId, kind: 'transform', enabled: true, order: 0, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} })]);
+    await copyHooks(useCase());
+    const serialized = JSON.stringify(await hooks.listForOwner('agent', targetId));
+    expect(serialized).not.toContain(sourceId);
+    expect(serialized).not.toContain(definition.id);
+    expect(serialized).not.toContain(actionId);
+  });
+});
