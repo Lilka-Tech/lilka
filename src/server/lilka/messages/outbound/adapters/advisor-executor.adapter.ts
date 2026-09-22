@@ -21,10 +21,9 @@ import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-import { assertSystem2Allowed, System1OnlyUnsupportedError, withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/system2-execution-policy';
+import { withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/system2-execution-policy';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
-import { resolveChildExecutionLimits } from '@/server/shared/types/cognitive-policy';
 import type {
   AdvisorGenerationResult,
   AdvisorStreamEvent,
@@ -33,7 +32,7 @@ import type {
   DomainProviderMetadata,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AdvisorExecutorContract, AdvisorReference, ConsultAdvisorParams } from '../../domain/contracts/advisor-executor.contract';
+import { AdvisorExecutorContract, type AdvisorReference, type ConsultAdvisorParams } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract, type ChildExecutionOptions } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
 import type { SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
@@ -53,7 +52,6 @@ import { resolveEffectiveContextWindow } from '../../domain/services/context-win
 import { guideInstructionBlocks, type InstructionBlock, renderInstructionBlock, resolveSystemMessageMode } from '../../domain/services/instruction-context';
 import { AcpStreamAdapter } from './acp-stream.adapter';
 import {
-  assertChildGenerationBoundary,
   childAdvisorEvent,
   childDeniedEngines,
   childRuntimeModel,
@@ -92,7 +90,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     const stream = this.consultBoundedStream(params);
     const advance = <T>(operation: () => T): T => (binding ? withAuthorizedAgentGeneration(operation) : operation());
     let release: (() => void) | undefined;
-    if (binding && params.callerAgent.cognitivePolicy) {
+    if (binding) {
       const runId = params.executionContext?.generationRunId ?? params.executionContext?.traceId ?? 'direct';
       const runs = this.runBudgets.get(params.callerAgent) ?? new Map();
       this.runBudgets.set(params.callerAgent, runs);
@@ -100,7 +98,11 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       if (runs.size > 64 && oldest) runs.delete(oldest);
       const budget = runs.get(runId) ?? createAdvisorRunBudget();
       runs.set(runId, budget);
-      release = reserveAdvisorRun(budget, params.callerAgent.cognitivePolicy);
+      const policy = resolveAdvisorPolicy(binding.advisorPolicy);
+      release = reserveAdvisorRun(budget, {
+        maxCalls: policy.limits.maxCalls,
+        maxConcurrent: policy.limits.maxCalls,
+      });
     }
     let done = false;
     try {
@@ -122,10 +124,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
 
   private async *consultBoundedStream(input: ConsultAdvisorParams): AsyncGenerator<AdvisorStreamEvent, AdvisorGenerationResult, unknown> {
     let params = input;
-    if (!params.callerAgent?.cognitivePolicy) {
-      if (params.callerAgent?.executionStrategy === 'system_1_only') throw new System1OnlyUnsupportedError('generative_advisor');
-      assertSystem2Allowed('generative_advisor');
-    }
     const advisorSessionId = randomUUID();
     const { callerAgent, advisorRef, question, context, depth, userSettings } = params;
 
@@ -134,7 +132,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
     );
     const maxDepth = Math.min(
       configuredBinding ? resolveAdvisorPolicy(configuredBinding.advisorPolicy).limits.maxDepth : AdvisorExecutorAdapter.MAX_DEPTH,
-      resolveChildExecutionLimits(callerAgent?.cognitivePolicy).maxDepth,
       params.executionContext?.maxDepth ?? Number.POSITIVE_INFINITY,
     );
     if (depth >= maxDepth) {
@@ -211,16 +208,12 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       };
       advisor = narrowAdvisorContext(advisor, callerAgent, policy);
     }
-    const sharedRuntime = Boolean(callerAgent.cognitivePolicy || advisor.cognitivePolicy || advisor.executionStrategy === 'system_1_only');
     const denied = childDeniedEngines(callerAgent, params.executionContext?.ancestorDeniedEngines);
-    if (sharedRuntime) {
-      advisor = snapshotChildAgent(advisor, denied);
-      assertChildGenerationBoundary(callerAgent, advisor, Boolean(binding));
-    }
+    advisor = snapshotChildAgent(advisor, denied);
     // External-loop advisors remain explicit unsupported at this child execution boundary.
-    const external = sharedRuntime && policy ? resolveAgentExecutionEntries(advisor)[0] : undefined;
+    const external = policy ? resolveAgentExecutionEntries(advisor)[0] : undefined;
     const externalEntry = external?.type === 'acp' ? external : undefined;
-    const model = externalEntry ? null : sharedRuntime ? childRuntimeModel(advisor) : this.resolveAdvisorModel(advisor);
+    const model = externalEntry ? null : childRuntimeModel(advisor, this.resolveAdvisorModel(advisor) ?? undefined);
     if (!model && !externalEntry) {
       const error = `Advisor "${advisor.name}" has no Lilka model configured (ACP-only or unconfigured agents cannot be consulted).`;
       yield { type: 'advisor-error', advisorSessionId, depth, error };
@@ -273,25 +266,23 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
             params.guideContext,
             params.abortSignal,
             params.executionContext,
-            sharedRuntime
-              ? {
-                  depth,
-                  maxDepth,
-                  maxOutputTokens: policy?.limits.maxOutputTokens,
-                  maxToolSteps: AdvisorExecutorAdapter.MAX_TOOL_STEPS,
-                  role: 'advisor',
-                  parentAgentId: callerAgent.id,
-                  childId: advisorSessionId,
-                  policySource: 'own',
-                  delegation: 'runtime',
-                  ancestorDeniedEngines: denied,
-                }
-              : undefined,
+            {
+              depth,
+              maxDepth,
+              maxOutputTokens: policy?.limits.maxOutputTokens,
+              maxToolSteps: AdvisorExecutorAdapter.MAX_TOOL_STEPS,
+              role: 'advisor',
+              parentAgentId: callerAgent.id,
+              childId: advisorSessionId,
+              policySource: 'own',
+              delegation: 'runtime',
+              ancestorDeniedEngines: denied,
+            },
             policy ? { caller: callerAgent, policy } : undefined,
           );
     const generation = yield* this.processStream(result, advisorSessionId, depth);
 
-    if (generation.usage && model && !advisor.cognitivePolicy) {
+    if (generation.usage && model) {
       const cost = LanguageModelUsageHelper.calculateCost({
         billingMode: model.provider?.billingMode,
         inputTokens: generation.usage.inputTokens,
@@ -466,7 +457,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       if (!moduleRef) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
       const runtime = moduleRef.get(AiContract, { strict: false });
       if (!runtime) throw new CognitiveOperationUnsupportedError('loop', 'child_runtime_unavailable');
-      const context = advisor.cognitivePolicy ? await prepareChildContext(moduleRef, advisor, prompt, executionContext, abortSignal) : undefined;
+      const context = await prepareChildContext(moduleRef, advisor, prompt, executionContext, abortSignal);
       return {
         fullStream: childRuntimeTextStream(
           runtime.generateStream({
@@ -605,7 +596,6 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       }),
     );
     const tools = (await this.toolSetBuilder.buildToolSet(permissions, {
-      cognitivePolicy: advisor.cognitivePolicy,
       toolUseMode: advisor.toolUseMode,
       skillUseMode: advisor.skillUseMode,
       mcpUseMode: advisor.mcpUseMode,
@@ -617,7 +607,7 @@ export class AdvisorExecutorAdapter implements AdvisorExecutorContract {
       subagentToolNames: [],
       advisorBindings,
       currentDepth: executionContext?.currentDepth ?? 0,
-      maxDepth: executionContext?.maxDepth ?? resolveChildExecutionLimits(advisor.cognitivePolicy).maxDepth,
+      maxDepth: executionContext?.maxDepth ?? AdvisorExecutorAdapter.MAX_DEPTH,
       projectId,
       conversationId,
       agentId: advisor.id,

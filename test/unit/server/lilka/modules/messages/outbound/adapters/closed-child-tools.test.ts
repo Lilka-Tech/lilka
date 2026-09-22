@@ -13,9 +13,11 @@ import { CognitivePolicySchema, resolveChildExecutionLimits } from '@/server/sha
 const ids = ['00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003'];
 const engineId = '00000000-0000-4000-8000-000000000011';
 function closed(id: string): AgentEntity {
+  const model = { id: engineId, name: 'configured-engine', provider: { name: 'test' } };
   return {
     id,
     systemPrompt: 'Use the authorized finite actions.',
+    resolvedExecutionSequence: [{ type: 'model', id: engineId, entity: model }],
     cognitivePolicy: CognitivePolicySchema.parse({ version: 1, controller: 'closed', routes: { loop: { engines: [{ kind: 'decision', id: engineId }] } } }),
   } as AgentEntity;
 }
@@ -87,14 +89,14 @@ test('CRU-09/22 finite named missions use schema literals and execute two distin
   await expect(call(refreshed.ask_advisor_0, { question: f.input.goal })).rejects.toThrow('duplicate_child');
 });
 
-test('CRU-09/13/22 stale permission or a changed open child policy prevents any effect', async () => {
-  for (const mutation of ['revoke', 'open'] as const) {
+test('HAR-29/49 stale permission or a changed child Engine plan prevents any effect', async () => {
+  for (const mutation of ['revoke', 'engine'] as const) {
     const f = fixture();
     const tools = await buildClosedChildTools(f.input);
     if (mutation === 'revoke') f.revoke();
-    else f.children.get(ids[1])!.cognitivePolicy!.controller = 'generative';
+    else f.children.get(ids[1])!.resolvedExecutionSequence![0].id = 'changed-engine';
     await expect(call(tools.ask_advisor_0, { question: f.input.goal })).rejects.toThrow(
-      mutation === 'revoke' ? 'child_permission_revoked' : 'child_policy_changed',
+      mutation === 'revoke' ? 'child_permission_revoked' : 'child_plan_changed',
     );
     expect(f.invoked).toEqual([]);
   }
@@ -202,34 +204,34 @@ test('CRU-09/22 dynamic closed worker uses only runtime-supplied mission/instruc
   expect(received).toHaveLength(1);
 });
 
-test.each([
-  'parallel',
-  'sequential',
-] as const)('CRU-22/23 a materialized %s plan executes distinct children in the declared order/concurrency', async (strategy) => {
-  const f = fixture();
-  const order: string[] = [];
-  let active = 0;
-  let maximum = 0;
-  f.input.advisorExecutor = {
-    async *consultAdvisorStream(params) {
-      active++;
-      maximum = Math.max(maximum, active);
-      order.push(`start:${params.advisorRef.id}`);
-      yield { type: 'advisor-start', advisorSessionId: params.advisorRef.id, advisorId: params.advisorRef.id, advisorName: 'Closed', depth: 1 };
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      active--;
-      order.push(`done:${params.advisorRef.id}`);
-      return { text: params.advisorRef.id };
-    },
-  };
-  const tools = await buildClosedChildTools(f.input);
-  const plan = { agentIds: ids.slice(1), count: 2, strategy };
-  expect(resolveClosedDelegation(plan as never, tools)).toEqual({ kind: 'tool', toolName: CLOSED_DELEGATION_TOOL_NAME, input: plan });
-  expect(await call(tools[CLOSED_DELEGATION_TOOL_NAME], plan)).toMatchObject({ text: ids.slice(1).join('\n\n') });
-  expect(maximum).toBe(strategy === 'parallel' ? 2 : 1);
-  if (strategy === 'sequential') expect(order).toEqual([`start:${ids[1]}`, `done:${ids[1]}`, `start:${ids[2]}`, `done:${ids[2]}`]);
-  expect(f.events).toHaveLength(2);
-});
+test.each(['parallel', 'sequential'] as const)(
+  'CRU-22/23 a materialized %s plan executes distinct children in the declared order/concurrency',
+  async (strategy) => {
+    const f = fixture();
+    const order: string[] = [];
+    let active = 0;
+    let maximum = 0;
+    f.input.advisorExecutor = {
+      async *consultAdvisorStream(params) {
+        active++;
+        maximum = Math.max(maximum, active);
+        order.push(`start:${params.advisorRef.id}`);
+        yield { type: 'advisor-start', advisorSessionId: params.advisorRef.id, advisorId: params.advisorRef.id, advisorName: 'Closed', depth: 1 };
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        active--;
+        order.push(`done:${params.advisorRef.id}`);
+        return { text: params.advisorRef.id };
+      },
+    };
+    const tools = await buildClosedChildTools(f.input);
+    const plan = { agentIds: ids.slice(1), count: 2, strategy };
+    expect(resolveClosedDelegation(plan as never, tools)).toEqual({ kind: 'tool', toolName: CLOSED_DELEGATION_TOOL_NAME, input: plan });
+    expect(await call(tools[CLOSED_DELEGATION_TOOL_NAME], plan)).toMatchObject({ text: ids.slice(1).join('\n\n') });
+    expect(maximum).toBe(strategy === 'parallel' ? 2 : 1);
+    if (strategy === 'sequential') expect(order).toEqual([`start:${ids[1]}`, `done:${ids[1]}`, `start:${ids[2]}`, `done:${ids[2]}`]);
+    expect(f.events).toHaveLength(2);
+  },
+);
 
 test('CRU-13/23 invalid, duplicated or stale child plans cannot partially execute', async () => {
   const f = fixture();

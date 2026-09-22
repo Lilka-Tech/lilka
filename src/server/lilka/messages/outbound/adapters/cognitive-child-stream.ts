@@ -3,12 +3,7 @@ import type { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, TextStreamPart, ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
-import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
-import { hasDecisionCapabilities, isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { MemoryScopeType } from '@/server/shared/enums/memories/memory-scope-type.enum';
-import { withCognitivePolicy } from '@/server/shared/modules/ai/cognitive-execution-policy';
-import { assertSystem2Allowed, System1OnlyUnsupportedError, withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
 import type {
   AdvisorStreamEvent,
@@ -23,46 +18,30 @@ import { MemoryContextContract } from '../../domain/contracts/memory-context.con
 import type { SubagentExecutionContext } from '../../domain/contracts/subagent-executor.contract';
 import { resolveAgentExecutionEntries } from '../../domain/services/agent-execution-sequence';
 
-export function childDeniedEngines(parent: AgentEntity, inherited: CognitiveEngineRef[] = []): CognitiveEngineRef[] {
-  return [...new Map([...inherited, ...(parent.cognitivePolicy?.deniedEngines ?? [])].map((ref) => [`${ref.kind}:${ref.id}`, { ...ref }])).values()];
+export function childDeniedEngines(_parent: AgentEntity, inherited: CognitiveEngineRef[] = []): CognitiveEngineRef[] {
+  return [...new Map(inherited.map((ref) => [`${ref.kind}:${ref.id}`, { ...ref }])).values()];
 }
 
-/** Copies policy state while retaining runtime entities used for permission/model resolution. */
+/** Freezes the selected Agent while retaining hydrated runtime entities. */
 export function snapshotChildAgent(child: AgentEntity, denied: CognitiveEngineRef[]): AgentEntity {
   const result = {
     ...child,
-    cognitivePolicy: child.cognitivePolicy ? structuredClone(child.cognitivePolicy) : child.cognitivePolicy,
+    resolvedExecutionSequence: (child.resolvedExecutionSequence ?? []).map((entry) => ({ ...entry })),
   } as AgentEntity;
-  const refs = result.cognitivePolicy
-    ? Object.values(result.cognitivePolicy.routes).flatMap((route) => route?.engines ?? [])
-    : [
-        ...(result.resolvedExecutionSequence ?? []).map((entry) => ({
-          kind: entry.type,
-          id: entry.id,
-        })),
-        ...(result.model ? [{ kind: 'model', id: result.model.id }] : []),
-        ...(result.fallbackModels ?? []).map((model) => ({
-          kind: 'model',
-          id: model.id,
-        })),
-        ...(hasDecisionCapabilities(result) && result.decisionModelId ? [{ kind: 'decision', id: result.decisionModelId }] : []),
-      ];
+  const refs = (result.resolvedExecutionSequence ?? []).map((entry) => ({
+    kind: entry.type,
+    id: entry.id,
+  }));
   const blocked = refs.find((ref) => denied.some((item) => item.kind === ref.kind && item.id === ref.id));
   if (blocked) throw new CognitiveOperationUnsupportedError('subagent_selection', 'ancestor_engine_denied', blocked as CognitiveEngineRef);
   return result;
-}
-
-export function assertChildGenerationBoundary(parent: AgentEntity, child: AgentEntity, authorizedBinding = false): void {
-  if (isDecisionOnly(child)) return;
-  if (!authorizedBinding && isDecisionOnly(parent)) throw new System1OnlyUnsupportedError('generative_child');
-  assertSystem2Allowed('generative_child');
 }
 
 export function childRuntimeModel(agent: AgentEntity, fallback?: ModelEntity): ModelEntity {
   const first = resolveAgentExecutionEntries(agent)[0];
   if (first?.type === 'model') return first.entity as ModelEntity;
   if (first?.type === 'acp') throw new CognitiveOperationUnsupportedError('subagent_selection', 'external_loop_unsupported', { kind: 'acp', id: first.id });
-  if (!agent.cognitivePolicy && fallback) return fallback;
+  if (fallback) return fallback;
   throw new CognitiveOperationUnsupportedError('loop', 'engine_unavailable');
 }
 
@@ -198,9 +177,6 @@ export async function prepareChildContext(
   context?: SubagentExecutionContext,
   abortSignal?: AbortSignal,
 ) {
-  const settings = agent.cognitivePolicy?.memory;
-  if (settings?.retrieval && settings.maxResults > 0 && settings.scopes.includes(MemoryScopeType.USER) && !context?.userProfileId)
-    throw new CognitiveOperationUnsupportedError('memory_selection', 'memory_principal_unavailable');
   const prepare = async () => {
     abortSignal?.throwIfAborted();
     const memory = moduleRef.get(MemoryContextContract, { strict: false });
@@ -239,7 +215,5 @@ export async function prepareChildContext(
       abortSignal,
     });
   };
-  return withCognitivePolicy(agent.cognitivePolicy ?? resolveCognitivePolicy(agent).policy, () =>
-    isDecisionOnly(agent) ? withoutSystem2(prepare) : prepare(),
-  );
+  return prepare();
 }

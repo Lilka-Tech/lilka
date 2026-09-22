@@ -439,14 +439,14 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 **What**: Remove cognitive child-policy topology from child/advisor Tools while preserving normal Agent ownership, accumulated authority restrictions, bounds, and correlation.
 **Where**: `src/server/lilka/messages/outbound/adapters/` child/advisor execution files
-**Depends on**: T39
+**Depends on**: T40
 **Reuses**: T18 AgentActionAdapter path, common Tool contract, Agent Engine plan, Hook ownership, and delegation limits.
 **Requirement**: HAR-09, HAR-27, HAR-29, HAR-31, HAR-49, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Persisted named Agents run only through AgentActionAdapter/common Tool execution; anonymous workers carry no persisted-Agent policy snapshot or cognitive lifecycle branch.
-- [ ] Independent Engine/Tool/Hook plans, accumulated denies, permission recheck, recursion/concurrency/depth bounds, cancellation, correlation, and structured result tests pass.
-- [ ] Full gate passes; commit is `refactor(agents): genericize child execution`.
+- [x] Persisted named Agents run only through AgentActionAdapter/common Tool execution; anonymous workers carry no persisted-Agent policy snapshot or cognitive lifecycle branch.
+- [x] Independent Engine/Tool/Hook plans, accumulated denies, permission recheck, recursion/concurrency/depth bounds, cancellation, correlation, and structured result tests pass.
+- [x] Full gate passes; commit is `refactor(agents): genericize child execution`.
 **Tests**: integration
 **Gate**: full
 

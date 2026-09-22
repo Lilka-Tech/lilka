@@ -2,7 +2,6 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import { type CognitivePolicy, resolveChildExecutionLimits } from '@/server/shared/types/cognitive-policy';
 import type { ResolvedAgentCapabilities } from './agent-capability-resolver.service';
 
 function identity(permission: ToolCallPermissionEntity): string {
@@ -60,7 +59,14 @@ export function narrowAdvisorCapabilities(
   const permitted = new Map(caller.toolPermissions.map((permission) => [identity(permission), permission]));
   const names = new Set(policy.permissions.toolNames);
   const advisors = child.toolPermissions.flatMap((permission) =>
-    permission.kind === 'advisor' && permission.advisorAgentId ? [{ id: permission.advisorAgentId, name: permission.advisorAgent?.name ?? 'advisor' }] : [],
+    permission.kind === 'advisor' && permission.advisorAgentId
+      ? [
+          {
+            id: permission.advisorAgentId,
+            name: permission.advisorAgent?.name ?? 'advisor',
+          },
+        ]
+      : [],
   );
   const advisorNames = advisorToolNamesFor(advisors);
   const toolPermissions = child.toolPermissions
@@ -87,21 +93,7 @@ export function narrowAdvisorCapabilities(
 }
 
 export function narrowAdvisorContext(child: AgentEntity, caller: AgentEntity, policy: AdvisorPolicy): AgentEntity {
-  const result = {
-    ...child,
-    cognitivePolicy: child.cognitivePolicy ? structuredClone(child.cognitivePolicy) : child.cognitivePolicy,
-  } as AgentEntity;
-  if (result.cognitivePolicy) {
-    result.cognitivePolicy.memory.retrieval = Boolean(
-      policy.context.includeMemory && caller.cognitivePolicy?.memory.retrieval && child.cognitivePolicy?.memory.retrieval,
-    );
-    result.cognitivePolicy.memory.scopes = result.cognitivePolicy.memory.scopes.filter((scope) => caller.cognitivePolicy?.memory.scopes.includes(scope));
-    result.cognitivePolicy.memory.maxResults = Math.min(result.cognitivePolicy.memory.maxResults, caller.cognitivePolicy?.memory.maxResults ?? 0);
-    result.cognitivePolicy.memory.writeMode = caller.cognitivePolicy?.memory.writeMode === 'tools' ? result.cognitivePolicy.memory.writeMode : 'disabled';
-    result.cognitivePolicy.knowledge.retrieval = Boolean(
-      policy.context.includeKnowledge && caller.cognitivePolicy?.knowledge.retrieval && child.cognitivePolicy?.knowledge.retrieval,
-    );
-  }
+  const result = { ...child } as AgentEntity;
   result.injectKnowledgeContext = policy.context.includeKnowledge && caller.injectKnowledgeContext && child.injectKnowledgeContext;
   result.knowledgeLabIds = policy.context.includeKnowledge ? (child.knowledgeLabIds ?? []).filter((id) => caller.knowledgeLabIds?.includes(id)) : [];
   return result;
@@ -119,8 +111,7 @@ export function createAdvisorRunBudget() {
 }
 
 /** Aggregate principal limits also apply to generative tool calling; failures consume an attempt. */
-export function reserveAdvisorRun(budget: ReturnType<typeof createAdvisorRunBudget>, policy: CognitivePolicy): () => void {
-  const limits = resolveChildExecutionLimits(policy);
+export function reserveAdvisorRun(budget: ReturnType<typeof createAdvisorRunBudget>, limits: { maxCalls: number; maxConcurrent: number }): () => void {
   if (budget.attempts >= limits.maxCalls) throw new Error('advisor_total_call_limit');
   if (budget.active >= limits.maxConcurrent) throw new Error('advisor_concurrency_limit');
   budget.attempts++;
