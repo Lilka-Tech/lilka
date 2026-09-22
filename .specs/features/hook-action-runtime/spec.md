@@ -253,7 +253,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-08 | Execute reusable Actions | T1 | In Progress |
 | HAR-09 | Execute reusable Actions | T1 | In Progress |
 | HAR-10 | Execute reusable Actions | T1, T9 | Complete |
-| HAR-11 | Execute reusable Actions | T1 | In Progress |
+| HAR-11 | Execute reusable Actions | T1, T11 | Complete |
 | HAR-12 | Execute reusable Actions | T4 | Complete |
 | HAR-13 | Failure policy | T1 | In Progress |
 | HAR-14 | Failure policy | T1 | In Progress |
@@ -261,10 +261,10 @@ Every ambiguity is resolved or recorded here.
 | HAR-16 | Failure policy | T1 | In Progress |
 | HAR-17 | Failure policy | T1 | In Progress |
 | HAR-18 | Failure policy | T4 | Complete |
-| HAR-19 | Memory and context | T9 | In Progress |
+| HAR-19 | Memory and context | T9-T11 | In Progress |
 | HAR-20 | Memory and context | T3, T9 | Complete |
 | HAR-21 | Memory and context | Design | Pending |
-| HAR-22 | Memory and context | Design | Pending |
+| HAR-22 | Memory and context | T11 | Complete |
 | HAR-23 | Memory and context | T9-T10 | Complete |
 | HAR-24 | Memory and context | Design | Pending |
 | HAR-25 | Agent loop and tools | Design | Pending |
@@ -290,7 +290,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-45 | Post-event reactions | T2 | In Progress |
 | HAR-46 | Post-event reactions | Design | Pending |
 | HAR-47 | Edge cases | T1-T3 | In Progress |
-| HAR-48 | Edge cases | T1 | In Progress |
+| HAR-48 | Edge cases | T1, T11 | Complete |
 | HAR-49 | Edge cases | T1 | In Progress |
 | HAR-50 | Edge cases | T2-T3 | In Progress |
 | HAR-51 | Edge cases | T2 | In Progress |

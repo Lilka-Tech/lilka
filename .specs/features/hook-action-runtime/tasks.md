@@ -232,9 +232,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-07, HAR-11–12, HAR-19–22, HAR-48, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove declared order, above/below compression threshold, filter result, safe injection, invalid patch rejection, Engine fallback, and cancellation without partial context.
-- [ ] At least 14 task-owned cases pass with exact assembled context assertions.
-- [ ] Quick gate passes; commit is `feat(context): compose context hook actions`.
+- [x] Tests prove declared order, above/below compression threshold, filter result, safe injection, invalid patch rejection, Engine fallback, and cancellation without partial context.
+- [x] At least 14 task-owned cases pass with exact assembled context assertions.
+- [x] Quick gate passes; commit is `feat(context): compose context hook actions`.
 **Tests**: integration
 **Gate**: full
 
