@@ -308,9 +308,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-27, HAR-32, HAR-42, HAR-44, HAR-46, HAR-50
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once.
-- [ ] At least 12 task-owned integration cases pass with immutable plan and correlation assertions.
-- [ ] Build gate passes; commit is `feat(runtime): expose stable agent lifecycle`.
+- [x] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once.
+- [x] At least 12 task-owned integration cases pass with immutable plan and correlation assertions.
+- [x] Build gate passes; commit is `feat(runtime): expose stable agent lifecycle`.
 **Tests**: integration
 **Gate**: build
 
