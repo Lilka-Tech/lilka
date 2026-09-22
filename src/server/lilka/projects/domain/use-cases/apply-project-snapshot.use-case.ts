@@ -1,7 +1,8 @@
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
+import { randomUUID } from 'node:crypto';
+import { In, Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
@@ -15,6 +16,9 @@ import { ConversationRepository } from '@/server/lilka/conversations/domain/repo
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
+import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
+import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/outbound/migration/hook-migration-diagnostic.entity';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
@@ -51,7 +55,7 @@ import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.hel
 import { type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
-import { type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
+import { reconcilePortableProjectHooks, type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
@@ -107,6 +111,9 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly registryBindings?: AcpRegistryBindingsService,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHookBindings?: Repository<BehaviorHookBindingEntity>,
+    @Optional() @InjectRepository(HookDefinitionEntity) private readonly projectHooks?: Repository<HookDefinitionEntity>,
+    @Optional() @InjectRepository(HookActionEntity) private readonly projectHookActions?: Repository<HookActionEntity>,
+    @Optional() @InjectRepository(HookMigrationDiagnosticEntity) private readonly hookDiagnostics?: Repository<HookMigrationDiagnosticEntity>,
     @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly behaviorHooks?: BehaviorHookService,
     @Optional() private readonly guides?: GuideService,
@@ -1181,6 +1188,7 @@ export class ApplyProjectSnapshotUseCase {
         if (owned) await this.guides?.remove(localId, projectId);
       }
     }
+    await this.applyProjectHooks(projectId, snapshot, ids);
     await this.projects.update(projectId, {
       name: resolveUniqueResourceName(snapshot.meta.name, await this.projects.findAll(), { excludedId: projectId }),
       emoji: snapshot.meta.emoji ?? null,
@@ -1201,6 +1209,91 @@ export class ApplyProjectSnapshotUseCase {
     const updated = await this.projects.findById(projectId);
     if (!updated) throw new NotFoundException(`Project not found after snapshot import: ${projectId}`);
     return updated;
+  }
+
+  private async applyProjectHooks(projectId: string, snapshot: ProjectSnapshot, ids: Map<string, string>): Promise<void> {
+    const incoming = snapshot.harness.hooks ?? [];
+    if (!incoming.length) return;
+    if (!this.projectHooks || !this.projectHookActions || !this.hookDiagnostics) {
+      throw new NotFoundException('Hook repositories are unavailable for Harness v12 import');
+    }
+    const available = new Set<string>(['retrieval:project-memory', 'transform:rtk']);
+    for (const [ref] of ids) available.add(ref);
+    for (const ref of snapshot.harness.plugins.map((item) => item.ref)) available.add(ref);
+    const { hooks, diagnostics } = reconcilePortableProjectHooks([], incoming, available);
+    await this.hookDiagnostics.delete({ sourceKind: 'portable-project-hook', ownerId: projectId });
+    for (const diagnostic of diagnostics) {
+      await this.hookDiagnostics.save(
+        this.hookDiagnostics.create({
+          sourceKind: 'portable-project-hook',
+          sourceId: `${diagnostic.hookRef}:${diagnostic.actionRef ?? 'hook'}`,
+          code: diagnostic.code,
+          ownerId: projectId,
+        }),
+      );
+    }
+    const retained = new Set<string>();
+    for (const hook of hooks) {
+      const source = { kind: 'snapshot-hook', id: hook.ref };
+      const existing = (await this.projectHooks.find({ where: { ownerType: 'project', ownerId: projectId } })).find(
+        (row) => row.migrationSource?.kind === source.kind && row.migrationSource.id === source.id,
+      );
+      const definition = await this.projectHooks.save(
+        this.projectHooks.create({
+          ...(existing ?? {}),
+          ownerType: 'project',
+          ownerId: projectId,
+          boundary: hook.event.boundary,
+          phase: hook.event.phase,
+          resolution: hook.resolution,
+          enabled: hook.enabled,
+          order: hook.order,
+          condition: hook.condition as never,
+          revision: existing?.revision ?? 1,
+          migrationSource: source,
+        }),
+      );
+      retained.add(definition.id);
+      await this.projectHookActions.delete({ hookDefinitionId: definition.id });
+      const actionIds = new Map(hook.actions.map((action) => [action.ref, randomUUID()]));
+      for (const action of hook.actions) {
+        const referenceKey = action.kind === 'agent' ? 'agent' : action.kind === 'tool' ? 'tool' : action.kind === 'mcp' ? 'server' : action.kind === 'script' ? 'script' : action.kind === 'retrieval' ? 'source' : action.kind === 'transform' ? 'transform' : null;
+        const reference = action.reference
+          ? { type: action.reference.type, id: ids.get(action.reference.ref) ?? action.reference.ref }
+          : null;
+        const config = {
+          id: actionIds.get(action.ref)!,
+          kind: action.kind,
+          enabled: action.enabled,
+          order: action.order,
+          condition: action.condition,
+          ...structuredClone(action.config),
+          ...(referenceKey && reference ? { [referenceKey]: reference } : {}),
+        };
+        const failurePolicy =
+          action.failurePolicy.kind === 'fallback'
+            ? { kind: 'fallback' as const, actionId: actionIds.get(action.failurePolicy.actionId)! }
+            : action.failurePolicy;
+        await this.projectHookActions.save(
+          this.projectHookActions.create({
+            id: actionIds.get(action.ref),
+            hookDefinitionId: definition.id,
+            kind: action.kind,
+            enabled: action.enabled,
+            order: action.order,
+            condition: action.condition as never,
+            config: config as never,
+            failurePolicy,
+            revision: 1,
+          }),
+        );
+      }
+    }
+    const managed = (await this.projectHooks.find({ where: { ownerType: 'project', ownerId: projectId } })).filter(
+      (row) => row.migrationSource?.kind === 'snapshot-hook',
+    );
+    const stale = managed.filter((row) => !retained.has(row.id)).map((row) => row.id);
+    if (stale.length) await this.projectHooks.delete({ id: In(stale) });
   }
 
   private async prepareSkillImports(projectId: string, project: ProjectEntity, snapshot: ProjectSnapshot) {

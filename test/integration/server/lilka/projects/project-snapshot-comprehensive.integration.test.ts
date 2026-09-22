@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
@@ -23,6 +24,9 @@ import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/ha
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
+import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
+import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/outbound/migration/hook-migration-diagnostic.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -413,6 +417,41 @@ describe.serial('project snapshot comprehensive integration', () => {
 
   async function counts() {
     return Object.fromEntries(await Promise.all(aggregateEntities.map(async (entity) => [entity.name, await dataSource.getRepository(entity).count()])));
+  }
+
+  async function seedPortableHook(projectId: string, options: { enabled?: boolean; limit?: number; reference?: string; fallback?: boolean } = {}) {
+    const definitions = dataSource.getRepository(HookDefinitionEntity);
+    const actions = dataSource.getRepository(HookActionEntity);
+    const definition = await definitions.save(
+      definitions.create({
+        ownerType: 'project', ownerId: projectId, boundary: 'context', phase: 'before', resolution: 'compose',
+        enabled: options.enabled ?? true, order: 4, condition: { op: 'eq', path: 'trigger.kind', value: 'message' }, revision: 1, migrationSource: null,
+      }),
+    );
+    const firstId = randomUUID();
+    const secondId = randomUUID();
+    await actions.save(
+      actions.create({
+        id: firstId, hookDefinitionId: definition.id, kind: 'retrieval', enabled: true, order: 1, condition: null, revision: 1,
+        config: { id: firstId, kind: 'retrieval', enabled: true, order: 1, condition: null, source: { type: 'retrieval', id: options.reference ?? 'retrieval:project-memory' }, queryTemplate: '{{prompt}}', limit: options.limit ?? 8 },
+        failurePolicy: options.fallback ? { kind: 'fallback', actionId: secondId } : { kind: 'continue' },
+      }),
+    );
+    if (options.fallback) await actions.save(actions.create({
+      id: secondId, hookDefinitionId: definition.id, kind: 'transform', enabled: true, order: 2, condition: null, revision: 1,
+      config: { id: secondId, kind: 'transform', enabled: true, order: 2, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} },
+      failurePolicy: { kind: 'continue' },
+    }));
+    return definition;
+  }
+
+  async function portableRoundTrip(options: { enabled?: boolean; limit?: number; reference?: string; fallback?: boolean } = {}) {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: `Hook source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await seedPortableHook(source.id, options);
+    const snapshot = await buildSnapshot.execute(source.id);
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Hook target ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(target.id, snapshot);
+    return { source, target, snapshot };
   }
 
   it('observes real table metadata for every portable collection and its dependencies', () => {
@@ -1065,5 +1104,86 @@ describe.serial('project snapshot comprehensive integration', () => {
     await expect(applySnapshot.execute(owner.id, snapshot)).rejects.toThrow('message ref');
     expect((await dataSource.getRepository(ProjectEntity).findOneByOrFail({ id: owner.id })).name).toBe('Reserved message ref');
     expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: owner.id })).toBe(0);
+  });
+
+  it('exports real Project Hooks through the primary v12 snapshot flow without local IDs', async () => {
+    const { snapshot } = await portableRoundTrip();
+    expect(snapshot.schemaVersion).toBe(12);
+    expect(snapshot.harness.hooks).toHaveLength(1);
+    expect(JSON.stringify(snapshot.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
+  });
+
+  it('imports real Project Hooks into a second installation project', async () => {
+    const { target } = await portableRoundTrip();
+    expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(1);
+    expect(await dataSource.getRepository(HookActionEntity).count()).toBeGreaterThan(0);
+  });
+
+  it('preserves disabled Hook state in the real repository', async () => {
+    const { target } = await portableRoundTrip({ enabled: false });
+    expect((await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id })).enabled).toBe(false);
+  });
+
+  it('disables an unavailable binding and persists an explicit diagnostic', async () => {
+    const { target } = await portableRoundTrip({ reference: 'retrieval:missing' });
+    const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id });
+    expect((await dataSource.getRepository(HookActionEntity).findOneByOrFail({ hookDefinitionId: definition.id })).enabled).toBe(false);
+    expect(await dataSource.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ ownerId: target.id })).toMatchObject({ code: 'HOOK_REFERENCE_UNAVAILABLE' });
+  });
+
+  it('preserves customized configuration, condition, order, and failure policy', async () => {
+    const { target } = await portableRoundTrip({ limit: 37 });
+    const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id });
+    const action = await dataSource.getRepository(HookActionEntity).findOneByOrFail({ hookDefinitionId: definition.id });
+    expect(definition).toMatchObject({ order: 4, condition: { op: 'eq', value: 'message' } });
+    expect(action.config).toMatchObject({ limit: 37, queryTemplate: '{{prompt}}' });
+  });
+
+  it('remaps fallback Actions to recipient-local IDs', async () => {
+    const { target } = await portableRoundTrip({ fallback: true });
+    const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id });
+    const actions = await dataSource.getRepository(HookActionEntity).find({ where: { hookDefinitionId: definition.id }, order: { order: 'ASC' } });
+    expect(actions[0].failurePolicy).toEqual({ kind: 'fallback', actionId: actions[1].id });
+  });
+
+  it('is idempotent when the same Hook snapshot is imported twice', async () => {
+    const { target, snapshot } = await portableRoundTrip();
+    await applySnapshot.execute(target.id, snapshot);
+    expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(1);
+  });
+
+  it('replaces an imported customization without duplicating its portable Hook', async () => {
+    const { target, snapshot } = await portableRoundTrip();
+    snapshot.harness.hooks![0].enabled = false;
+    snapshot.harness.hooks![0].actions[0].config.limit = 23;
+    await applySnapshot.execute(target.id, snapshot);
+    const definitions = await dataSource.getRepository(HookDefinitionEntity).find({ where: { ownerType: 'project', ownerId: target.id } });
+    expect(definitions).toHaveLength(1);
+    expect(definitions[0].enabled).toBe(false);
+  });
+
+  it('migrates an old project flag through the primary apply flow', async () => {
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Legacy hook ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as any;
+    legacy.schemaVersion = 11;
+    legacy.meta.useRtk = true;
+    delete legacy.harness.hooks;
+    await applySnapshot.execute(target.id, legacy);
+    const definitions = await dataSource.getRepository(HookDefinitionEntity).find({ where: { ownerType: 'project', ownerId: target.id } });
+    expect(definitions.some((item) => item.boundary === 'tool' && item.phase === 'after')).toBe(true);
+  });
+
+  it('rolls Hook repository writes back when the final snapshot update fails', async () => {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: `Rollback source ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await seedPortableHook(source.id);
+    const snapshot = await buildSnapshot.execute(source.id);
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Rollback target ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    projects.failAtFinalUpdate = true;
+    try {
+      await expect(applySnapshot.execute(target.id, snapshot)).rejects.toThrow('injected failure');
+    } finally {
+      projects.failAtFinalUpdate = false;
+    }
+    expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(0);
   });
 });

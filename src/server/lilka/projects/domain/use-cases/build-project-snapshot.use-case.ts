@@ -12,6 +12,7 @@ import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/ent
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { GuideService } from '@/server/lilka/guides/application/guide.service';
 import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -87,6 +88,7 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
     @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHooks?: Repository<BehaviorHookBindingEntity>,
+    @Optional() @InjectRepository(HookDefinitionEntity) private readonly projectHooks?: Repository<HookDefinitionEntity>,
     @Optional() @InjectRepository(MessageEntity) private readonly messages?: Repository<MessageEntity>,
     @Optional() private readonly guides?: GuideService,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
@@ -561,6 +563,7 @@ export class BuildProjectSnapshotUseCase {
         gitOrigins: snapshotGitOrigins(refreshedProject.gitOrigins),
       },
       harness: {
+        hooks: await this.serializeProjectHooks(projectId),
         guides: serializedGuides,
         behaviors: await Promise.all(
           projectBehaviorSettings.map(async (value) => {
@@ -871,6 +874,62 @@ export class BuildProjectSnapshotUseCase {
     snapshot.meta.referenceAliases = await this.harnessRefs.legacyEventAliases(projectId);
     this.logger.info(`Built safe V${PROJECT_SNAPSHOT_VERSION} project snapshot for ${projectId}`);
     return ProjectSnapshotSchema.parse(snapshot);
+  }
+
+  private async serializeProjectHooks(projectId: string): Promise<NonNullable<ProjectSnapshot['harness']['hooks']>> {
+    if (!this.projectHooks) return [];
+    const rows = await this.projectHooks.find({
+      where: { ownerType: 'project', ownerId: projectId },
+      relations: { actions: true },
+      order: { order: 'ASC', id: 'ASC', actions: { order: 'ASC', id: 'ASC' } },
+    });
+    return Promise.all(
+      rows.map(async (row, hookIndex) => {
+        const hookRef = row.migrationSource
+          ? `hook:migrated/${row.migrationSource.kind}/${row.migrationSource.id}`
+          : `hook:project/${row.boundary}/${row.phase}/${row.resolution}/${row.order}/${hookIndex}`;
+        const actionRefs = new Map(row.actions.map((action, index) => [action.id, `${hookRef}/action/${action.order}/${index}`]));
+        return {
+          ref: hookRef,
+          event: { boundary: row.boundary, phase: row.phase },
+          resolution: row.resolution,
+          enabled: row.enabled,
+          order: row.order,
+          condition: row.condition as never,
+          migrationSource: row.migrationSource ? { kind: row.migrationSource.kind, ref: `source:${row.migrationSource.kind}/${row.migrationSource.id}` } : null,
+          actions: await Promise.all(
+            row.actions.map(async (action) => {
+              const config = structuredClone(action.config) as Record<string, unknown> & { kind: string };
+              const referenceKey = action.kind === 'agent' ? 'agent' : action.kind === 'tool' ? 'tool' : action.kind === 'mcp' ? 'server' : action.kind === 'script' ? 'script' : action.kind === 'retrieval' ? 'source' : action.kind === 'transform' ? 'transform' : null;
+              const localReference = referenceKey ? (config[referenceKey] as { type: 'agent' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform'; id: string } | undefined) : undefined;
+              let reference = localReference ? { type: localReference.type, ref: localReference.id } : null;
+              if (localReference && ['agent', 'tool', 'mcp'].includes(localReference.type)) {
+                const refType = localReference.type === 'agent' ? 'agent' : localReference.type === 'tool' ? 'tool' : 'mcp';
+                reference = { type: localReference.type, ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, refType, localReference.id) };
+              }
+              delete config.id;
+              delete config.enabled;
+              delete config.order;
+              delete config.condition;
+              if (referenceKey) delete config[referenceKey];
+              return {
+                ref: actionRefs.get(action.id)!,
+                kind: action.kind,
+                enabled: action.enabled,
+                order: action.order,
+                condition: action.condition as never,
+                reference,
+                config: config as never,
+                failurePolicy:
+                  action.failurePolicy.kind === 'fallback'
+                    ? { kind: 'fallback' as const, actionId: actionRefs.get(action.failurePolicy.actionId)! }
+                    : action.failurePolicy,
+              };
+            }),
+          ),
+        };
+      }),
+    );
   }
 
   /**

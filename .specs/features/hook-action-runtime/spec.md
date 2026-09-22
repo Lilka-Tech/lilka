@@ -279,7 +279,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-34 | Migration | T12, T20, T22, T24, T33-T39 | In Progress |
 | HAR-35 | Migration | T9, T21-T24 | In Progress |
 | HAR-36 | Migration | T12, T20, T22, T24, T33-T39 | In Progress |
-| HAR-37 | Migration | T22-T23, T33 | In Progress |
+| HAR-37 | Migration | T22-T23, T33 | Complete |
 | HAR-38 | UI and transparency | Design | Pending |
 | HAR-39 | UI and transparency | Design | Pending |
 | HAR-40 | UI and transparency | Design | Pending |

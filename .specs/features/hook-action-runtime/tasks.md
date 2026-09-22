@@ -582,9 +582,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-33–37, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Primary `BuildProjectSnapshot` and `ApplyProjectSnapshot` flows read/write real Hook repositories transactionally; old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted end to end.
-- [ ] At least 10 task-owned portability cases pass against the real snapshot flows and repositories.
-- [ ] Full gate passes; repair commit is `fix(portability): wire project hook snapshots`.
+- [x] Primary `BuildProjectSnapshot` and `ApplyProjectSnapshot` flows read/write real Hook repositories transactionally; old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted end to end.
+- [x] At least 10 task-owned portability cases pass against the real snapshot flows and repositories.
+- [x] Full gate passes; repair commit is `fix(portability): wire project hook snapshots`.
 **Tests**: integration
 **Gate**: full
 

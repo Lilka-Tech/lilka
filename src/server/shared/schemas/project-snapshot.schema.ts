@@ -26,7 +26,7 @@ import {
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
-import { ActionFailurePolicySchema, HookEventSchema } from '../hooks';
+import { HookEventSchema } from '../hooks';
 
 const BehaviorHookSnapshotSchema = z.object({
   event: LifecycleHookEventSchema,
@@ -53,6 +53,12 @@ export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 const RefSchema = z.string().min(1).max(512);
 const PortableHookRefSchema = RefSchema.refine((value) => !z.uuid().safeParse(value).success, 'Hook snapshot refs must not contain bare local IDs');
 const PortableHookReferenceSchema = z.object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema }).strict();
+const PortableActionFailurePolicySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('continue') }).strict(),
+  z.object({ kind: z.literal('stop') }).strict(),
+  z.object({ kind: z.literal('retry'), maxAttempts: z.number().int().min(1).max(10), delayMs: z.number().int().min(0).max(60_000) }).strict(),
+  z.object({ kind: z.literal('fallback'), actionId: PortableHookRefSchema }).strict(),
+]);
 export const PortableProjectHookActionSchema = z
   .object({
     ref: PortableHookRefSchema,
@@ -62,7 +68,7 @@ export const PortableProjectHookActionSchema = z
     condition: z.json().nullable(),
     reference: PortableHookReferenceSchema.nullable(),
     config: z.record(z.string(), z.json()),
-    failurePolicy: ActionFailurePolicySchema,
+    failurePolicy: PortableActionFailurePolicySchema,
   })
   .strict();
 export const PortableProjectHookSchema = z

@@ -17,6 +17,9 @@ import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execut
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
 import { GuidesModule } from '../guides/guides.module';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
+import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
+import { HookMigrationDiagnosticEntity } from '../hooks/outbound/migration/hook-migration-diagnostic.entity';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { MessageEntity } from '../messages/domain/entities/message.entity';
@@ -114,6 +117,9 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
       RecordingEntity,
       TriggerEntity,
       ImprovementProposalEntity,
+      HookDefinitionEntity,
+      HookActionEntity,
+      HookMigrationDiagnosticEntity,
       SkillEntity,
       SkillFileEntity,
       ToolEntity,
