@@ -1,5 +1,4 @@
-import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import type { PinoLogger } from 'nestjs-pino';
 import { AcpProviderRepository } from '@/server/lilka/acps/domain/repositories/acp-provider.repository';
 import { AcpRegistryService } from '@/server/lilka/acps/domain/services/acp-registry.service';
 import { InstallFromRegistryUseCase } from '@/server/lilka/acps/domain/use-cases/install-from-registry.use-case';
@@ -47,10 +46,8 @@ export type FreeSetupDescription = {
  * and coordinates the existing provider/OAuth/ACP capabilities; secret values
  * (API keys, tokens) are stored by their owning use-cases and never returned.
  */
-@Injectable()
 export class FreeSetupOrchestrator {
   constructor(
-    @InjectPinoLogger(FreeSetupOrchestrator.name)
     private readonly logger: PinoLogger,
     private readonly providers: ProvidersRepository,
     private readonly updateProvider: UpdateProviderUseCase,

@@ -1,5 +1,5 @@
-import { ForbiddenException, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
-import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
+import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
+import type { PinoLogger } from 'nestjs-pino';
 import { CloudSecretClientPort, type ProjectLinkVerification } from '../ports/cloud-secret-client.port';
 import { LocalSecretCacheService } from './local-secret-cache.service';
 
@@ -9,12 +9,11 @@ import { LocalSecretCacheService } from './local-secret-cache.service';
  * cache untouched (SEC-13). Runtime reads return the decrypted value without rendering or logging
  * it (SEC-08, SEC-09). Loss of access (demotion/downgrade/revoke) evicts the cached value (SEC-16).
  */
-@Injectable()
 export class LinkVerificationService {
   constructor(
     private readonly cloud: CloudSecretClientPort,
     private readonly cache: LocalSecretCacheService,
-    @Optional() @InjectPinoLogger(LinkVerificationService.name) private readonly logger?: PinoLogger,
+    private readonly logger?: PinoLogger,
   ) {}
 
   verify(projectId: string): Promise<ProjectLinkVerification> {
