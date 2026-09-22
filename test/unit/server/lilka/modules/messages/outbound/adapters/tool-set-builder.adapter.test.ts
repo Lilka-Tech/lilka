@@ -561,13 +561,13 @@ describe('ToolSetBuilderAdapter', () => {
       expect(result).toBe('shell:echo hi');
     });
 
-    it('marks run_shell for RTK filtering only when the project preference is enabled', async () => {
+    it('does not propagate an RTK boolean into run_shell arguments', async () => {
       const adapter = createAdapter();
       const tools = (await adapter.buildToolSet([{ tool: { name: 'run_shell' } }] as any, { useRtk: true })) as Record<string, any>;
 
       const result = await tools.run_shell.execute({ command: 'git status' });
 
-      expect(result).toBe('shell:rtk git status');
+      expect(result).toBe('shell:git status');
     });
 
     it('keeps explicitly background direct tools independent from the parent abort signal', async () => {

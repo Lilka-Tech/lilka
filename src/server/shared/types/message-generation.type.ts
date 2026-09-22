@@ -96,7 +96,7 @@ export type ToolSetBuildOptions = {
   conversationId?: string;
   agentId?: string;
   projectId?: string;
-  useRtk?: boolean;
+  toolAfterPlan?: import('@/server/lilka/hooks/application/runtime/tool-after-plan').ResolvedToolAfterPlan;
   generationRunId?: string;
   /**
    * Synthetic advisor tools granted to this agent, keyed by tool name (`ask_advisor_<slug>`),

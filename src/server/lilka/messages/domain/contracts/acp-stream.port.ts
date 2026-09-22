@@ -62,7 +62,7 @@ export type OpenAcpConnectionParams = {
   acpEnv?: string | null;
   workspaceCwd?: string;
   projectId?: string;
-  useRtk?: boolean;
+  toolAfterPlan?: import('@/server/lilka/hooks/application/runtime/tool-after-plan').ResolvedToolAfterPlan;
   sessionId?: string;
   autoApprove?: boolean;
   modeId?: string | null;

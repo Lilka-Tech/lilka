@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
 
-describe('ShellToolsProvider RTK filter', () => {
-  it('prefixes the command when RTK is enabled without changing the public schema', async () => {
+describe('ShellToolsProvider', () => {
+  it('does not accept the removed RTK execution switch', async () => {
     let receivedCommand = '';
     const provider = new ShellToolsProvider({
       execute: async ({ command }: { command: string }) => {
@@ -14,7 +14,7 @@ describe('ShellToolsProvider RTK filter', () => {
     const tool = provider.build().run_shell;
     const result = await tool.execute?.({ command: 'git status', useRtk: true });
 
-    expect(receivedCommand).toBe('rtk git status');
+    expect(receivedCommand).toBe('git status');
     expect(result).toEqual({ output: 'filtered', exitCode: 0, signal: null, timedOut: false });
     expect((tool.parametersSchema.properties as Record<string, unknown>).useRtk).toBeUndefined();
   });

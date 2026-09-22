@@ -22,6 +22,12 @@ import { hasDecisionCapabilities, isDecisionLed, isDecisionOnly } from '@/server
 import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
 import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import {
+  EMPTY_TOOL_AFTER_PLAN,
+  includesToolAfterTransform,
+  type ResolvedToolAfterPlan,
+  resolveProjectToolAfterPlan,
+} from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import {
@@ -171,7 +177,7 @@ export type OpenAcpConnectionParams = {
   workspaceCwd?: string;
   projectId?: string;
   conversationId?: string;
-  useRtk?: boolean;
+  toolAfterPlan?: ResolvedToolAfterPlan;
   abortSignal?: AbortSignal;
   skills?: SkillWithFiles[];
   permittedMcps?: AcpPermittedMcp[];
@@ -371,8 +377,8 @@ export class AcpStreamAdapter {
       throw new CognitiveOperationUnsupportedError('loop', 'acp_connection_engine_mismatch', params.engine);
     }
     const keepAlive = privateCuration ? false : requestedKeepAlive;
-    const [useRtk, activeProject, resolvedCapabilities] = await Promise.all([
-      this.resolveProjectRtkPreference(params.projectId),
+    const [toolAfterPlan, activeProject, resolvedCapabilities] = await Promise.all([
+      resolveProjectToolAfterPlan(this.moduleRef, params.projectId),
       this.resolveActiveProject(params.projectId),
       this.agentCapabilityResolver?.resolve(agent.id, params.projectId as UUID).catch(() => undefined),
     ]);
@@ -405,7 +411,7 @@ export class AcpStreamAdapter {
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
         conversationId: params.conversationId,
-        useRtk,
+        toolAfterPlan,
         abortSignal,
         skills,
         permittedMcps,
@@ -416,7 +422,7 @@ export class AcpStreamAdapter {
         generationRunId: params.generationRunId,
         nativePermissionPolicy: params.nativePermissionPolicy,
       }));
-    connection.requestContext.useRtk = useRtk;
+    connection.requestContext.toolAfterPlan = toolAfterPlan;
     if (params.nativePermissionPolicy === 'deny') connection.requestContext.nativePermissionPolicy = 'deny';
     const bindExecutionContext = () => connection.workspaceBridge?.setExecutionContext({ taskId: params.taskId, conversationId: params.conversationId });
     bindExecutionContext();
@@ -441,7 +447,7 @@ export class AcpStreamAdapter {
         guideContext,
         taskMissionContext,
         Boolean(connection.orchestrationBridge),
-        useRtk,
+        toolAfterPlan,
         (connection.workspaceBridge?.toolCount ?? 0) > 0,
       );
       instructionBlocks.splice(
@@ -479,7 +485,7 @@ export class AcpStreamAdapter {
         workspaceCwd: params.workspaceCwd,
         projectId: params.projectId,
         conversationId: params.conversationId,
-        useRtk,
+        toolAfterPlan,
         abortSignal,
         skills,
         permittedMcps,
@@ -525,7 +531,7 @@ export class AcpStreamAdapter {
                 guideContext,
                 taskMissionContext,
                 Boolean(connection.orchestrationBridge),
-                useRtk,
+                toolAfterPlan,
                 (connection.workspaceBridge?.toolCount ?? 0) > 0,
               ),
             ).length / ACP_ESTIMATED_CHARACTERS_PER_TOKEN,
@@ -877,7 +883,7 @@ export class AcpStreamAdapter {
           agent: isolatedAgent,
           workspaceCwd: isolatedCwd,
           projectId: undefined,
-          useRtk: false,
+          toolAfterPlan: EMPTY_TOOL_AFTER_PLAN,
           abortSignal: params.abortSignal,
           skills: [],
           permittedMcps: [],
@@ -981,13 +987,13 @@ export class AcpStreamAdapter {
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
     const permittedMcps = curationAllowed ? [] : (params.permittedMcps ?? []);
-    const useRtk = params.useRtk ?? (await this.resolveProjectRtkPreference(params.projectId));
+    const toolAfterPlan = params.toolAfterPlan ?? (await resolveProjectToolAfterPlan(this.moduleRef, params.projectId));
     const requestId = { current: 0 };
     const stderrOutput = { value: '' };
     const terminals = new Map<string, AcpTerminalHandle>();
     const toolStrategy = curationAllowed ? 'mcp' : resolveAcpToolStrategy(agent);
     const clientCapabilities = this.resolveClientCapabilities(agent.toolCallPermissions ?? [], {
-      disableNativeTerminal: params.nativePermissionPolicy === 'deny' || useRtk || toolStrategy === 'mcp',
+      disableNativeTerminal: params.nativePermissionPolicy === 'deny' || includesToolAfterTransform(toolAfterPlan, 'rtk') || toolStrategy === 'mcp',
       disableNativeFs: params.nativePermissionPolicy === 'deny' || toolStrategy === 'mcp',
     });
     const toolInputTracker = new AcpToolInputTracker();
@@ -1003,7 +1009,7 @@ export class AcpStreamAdapter {
       conversationId: params.conversationId,
       sessionId: params.conversationId ?? params.taskId,
       terminals,
-      useRtk,
+      toolAfterPlan,
       generationRunId: params.generationRunId,
       toolInputTracker,
       enqueueToolInput,
@@ -1024,7 +1030,7 @@ export class AcpStreamAdapter {
             agent,
             params.projectId,
             clientCapabilities,
-            useRtk,
+            toolAfterPlan,
             enqueueToolInput,
             toolInputTracker,
             runId,
@@ -1634,8 +1640,7 @@ export class AcpStreamAdapter {
     }
     const outputByteLimit = typeof params?.outputByteLimit === 'number' ? params.outputByteLimit : Number.POSITIVE_INFINITY;
 
-    const executable = context.useRtk ? { command: 'rtk', args: [command, ...args] } : { command, args };
-    const sandboxed = createSandboxedTerminalCommand(executable.command, executable.args, context.workspaceCwd);
+    const sandboxed = createSandboxedTerminalCommand(command, args, context.workspaceCwd);
     const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     const terminalId = randomUUID();
     const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
@@ -1760,16 +1765,6 @@ export class AcpStreamAdapter {
     });
   }
 
-  private async resolveProjectRtkPreference(projectId?: string): Promise<boolean> {
-    if (!projectId || !this.moduleRef) return false;
-    try {
-      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
-      return (await projects.findById(projectId))?.useRtk ?? false;
-    } catch {
-      return false;
-    }
-  }
-
   private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null; injectMemoryContext?: boolean | null } | null> {
     if (!projectId || !this.moduleRef) return null;
     try {
@@ -1868,7 +1863,7 @@ export class AcpStreamAdapter {
     agent: AgentEntity,
     activeProjectId: string | undefined,
     capabilities: AcpClientCapabilities,
-    useRtk = false,
+    toolAfterPlan: ResolvedToolAfterPlan = EMPTY_TOOL_AFTER_PLAN,
     enqueueToolInput?: (chunk: MessageStreamChunk | null) => void,
     toolInputTracker?: AcpToolInputTracker,
     generationRunId?: UUID,
@@ -1912,7 +1907,7 @@ export class AcpStreamAdapter {
       this.workspaceDispatcher,
       this.toolRegistry,
       capabilities,
-      useRtk,
+      toolAfterPlan,
       (toolName, args) => enqueueToolInput?.(toolInputTracker?.observeWorkspaceTool(toolName, args) ?? null),
       onExecuteStart,
       onExecuteEnd,
@@ -1989,7 +1984,7 @@ export class AcpStreamAdapter {
     guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
     taskMissionContext = '',
     hasOrchestrationMcp = false,
-    useRtk = false,
+    toolAfterPlan: ResolvedToolAfterPlan = EMPTY_TOOL_AFTER_PLAN,
     hasWorkspaceMcp = false,
   ): InstructionBlock[] {
     const operational = [
@@ -1997,10 +1992,10 @@ export class AcpStreamAdapter {
       hasOrchestrationMcp
         ? 'Agency orchestration\nUse the lilka-orchestration MCP tools to hand off work. Lilka validates every route; do not encode a handoff only as prose.'
         : '',
-      hasWorkspaceMcp && useRtk
+      hasWorkspaceMcp && includesToolAfterTransform(toolAfterPlan, 'rtk')
         ? 'Workspace tool policy\nNever use the ACP native terminal capability. For every shell command, use run_shell from the lilka-workspace MCP server. Use the other lilka-workspace MCP tools for workspace operations whenever available. This rule is mandatory because Lilka applies the project RTK output filter and security controls through that bridge.'
         : '',
-      hasWorkspaceMcp && !useRtk
+      hasWorkspaceMcp && !includesToolAfterTransform(toolAfterPlan, 'rtk')
         ? 'Workspace tools (lilka-workspace MCP)\nUse tools from the lilka-workspace MCP server for Lilka workspace operations permitted to this agent. Prefer lilka-workspace over native fs/terminal when both are available.'
         : '',
     ]

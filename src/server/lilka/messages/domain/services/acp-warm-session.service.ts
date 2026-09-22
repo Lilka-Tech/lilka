@@ -4,7 +4,7 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
-import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { EMPTY_TOOL_AFTER_PLAN, type ResolvedToolAfterPlan, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { assertConfiguredInvocation, withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
@@ -86,9 +86,9 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     await this.targetScope.assertAgentPrewarm(input);
     const key = this.buildKey(input);
     const agent = await this.agentService.queryAgentById(input.agentId);
-    const useRtk = await this.resolveProjectRtkPreference(input.projectId);
+    const toolAfterPlan = await resolveProjectToolAfterPlan(this.moduleRef, input.projectId);
     const conversationAcpOptions = await this.resolveConversationAcpOptions(input.conversationId);
-    const fingerprint = await this.buildFingerprint(agent, useRtk, input.projectId, conversationAcpOptions);
+    const fingerprint = await this.buildFingerprint(agent, toolAfterPlan, input.projectId, conversationAcpOptions);
 
     const existingId = this.keyIndex.get(key);
     if (existingId) {
@@ -123,7 +123,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     this.sessions.set(warmSessionId, entry);
     this.keyIndex.set(key, warmSessionId);
 
-    entry.warmPromise = this.warmSession(entry, agent, input, useRtk, conversationAcpOptions).finally(() => {
+    entry.warmPromise = this.warmSession(entry, agent, input, toolAfterPlan, conversationAcpOptions).finally(() => {
       entry.warmPromise = null;
     });
 
@@ -165,10 +165,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         throw new CognitiveOperationUnsupportedError('loop', 'acp_warm_engine_mismatch', invocation?.engine);
       }
     }
-    const useRtk = await this.resolveProjectRtkPreference(scope.projectId);
+    const toolAfterPlan = await resolveProjectToolAfterPlan(this.moduleRef, scope.projectId);
     const conversationAcpOptions = await this.resolveConversationAcpOptions(scope.conversationId);
     if (
-      entry.fingerprint !== (await this.buildFingerprint(agent, useRtk, scope.projectId, conversationAcpOptions)) ||
+      entry.fingerprint !== (await this.buildFingerprint(agent, toolAfterPlan, scope.projectId, conversationAcpOptions)) ||
       (scope.workspaceCwd && entry.workspaceCwd !== scope.workspaceCwd)
     ) {
       await this.release(warmSessionId);
@@ -266,7 +266,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     entry: WarmSessionEntry,
     agent: AgentEntity,
     input: EnsureAcpWarmSessionInput,
-    useRtk: boolean,
+    toolAfterPlan: ResolvedToolAfterPlan,
     conversationAcpOptions: Record<string, unknown> | null,
   ): Promise<AcpWarmSessionSnapshot> {
     try {
@@ -292,7 +292,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
         this.acpStream.openConnection({
           agent: sessionAgent,
           projectId: input.projectId,
-          useRtk,
+          toolAfterPlan,
           // The server-owned conversation worktree is authoritative. The client still
           // sends workspaceCwd for backwards compatibility, but that path is the Cowork
           // project root and must never replace the isolated chat workspace.
@@ -344,7 +344,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
   private async buildFingerprint(
     agent: AgentEntity,
-    useRtk = false,
+    toolAfterPlan: ResolvedToolAfterPlan = EMPTY_TOOL_AFTER_PLAN,
     projectId?: UUID,
     conversationAcpOptions?: Record<string, unknown> | null,
   ): Promise<string> {
@@ -369,7 +369,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
           acpOptions: conversationAcpOptions ?? agent.acpOptions ?? {},
           pluginDigests,
           customToolConfiguration,
-          useRtk,
+          toolAfterPlan,
           toolPermissions: (agent.toolCallPermissions ?? [])
             .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool?.name)
             .map((permission) => ({
@@ -453,16 +453,6 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       return rows.map((row) => row.digest);
     } catch {
       return [];
-    }
-  }
-
-  private async resolveProjectRtkPreference(projectId: UUID): Promise<boolean> {
-    if (!this.moduleRef) return false;
-    try {
-      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
-      return (await projects.findById(projectId))?.useRtk ?? false;
-    } catch {
-      return false;
     }
   }
 

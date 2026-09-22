@@ -31,6 +31,7 @@ import type { CognitiveOperation, CognitivePolicy } from '@/server/lilka/cogniti
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
+import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
@@ -192,7 +193,7 @@ export class AiAdapter implements AiContract {
         : undefined;
     const compressionEnabled = !params.childExecution && !agent.cognitivePolicy && !decisionOnly && compressionBehavior?.enabled !== false;
     let resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
-    const useRtk = await this.resolveProjectRtkPreference(params.projectId);
+    const toolAfterPlan = await resolveProjectToolAfterPlan(this.moduleRef, params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
     // Advisor tools are synthetic and stream-intercepted. Derive the tool-name -> advisor binding
     // once so the tool set exposes them and the interception layer can resolve the fixed advisor.
@@ -250,7 +251,7 @@ export class AiAdapter implements AiContract {
             conversationId: params.conversationId,
             agentId: params.agentId,
             projectId: params.projectId,
-            useRtk,
+            toolAfterPlan,
             generationRunId: params.generationRunId,
           })) as ToolSet);
       if (agent.cognitivePolicy && this.cognitiveModels) {
@@ -1605,16 +1606,6 @@ export class AiAdapter implements AiContract {
         throw new AiModelFallbackError(err);
       }
       this.logger.warn('AI fallback text retrieval failed', err);
-    }
-  }
-
-  private async resolveProjectRtkPreference(projectId?: string): Promise<boolean> {
-    if (!projectId || !this.moduleRef) return false;
-    try {
-      const projects = this.moduleRef.get(ProjectRepository, { strict: false });
-      return (await projects.findById(projectId))?.useRtk ?? false;
-    } catch {
-      return false;
     }
   }
 

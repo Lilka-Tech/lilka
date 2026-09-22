@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { ResolvedToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
@@ -46,7 +47,7 @@ export class AcpWorkspaceBridge {
     private readonly dispatcher: WorkspaceToolDispatcher,
     private readonly toolRegistry: ToolRegistryContract,
     private readonly capabilities: AcpClientCapabilities,
-    private readonly useRtk = false,
+    private readonly toolAfterPlan?: ResolvedToolAfterPlan,
     private readonly onToolExecute?: (toolName: string, args: Record<string, unknown>) => void,
     private readonly onToolExecuteStart?: () => void,
     private readonly onToolExecuteEnd?: () => void,
@@ -66,6 +67,10 @@ export class AcpWorkspaceBridge {
 
   get toolNames(): string[] {
     return this.filteredTools.map((tool) => tool.name);
+  }
+
+  get toolAfterTransforms(): readonly string[] {
+    return this.toolAfterPlan?.transforms ?? [];
   }
 
   setExecutionContext(context: { taskId?: string; conversationId?: string }): void {
@@ -150,7 +155,6 @@ export class AcpWorkspaceBridge {
       if (this.executionContext.taskId) args.__activeTaskId = this.executionContext.taskId;
       if (this.executionContext.conversationId) args.__activeConversationId = this.executionContext.conversationId;
 
-      if (toolName === 'run_shell' && this.useRtk) args.useRtk = true;
       await yieldToEventLoop();
       await this.authorizeExecution?.(toolName, this.executionContext.taskId);
       this.onToolExecuteStart?.();

@@ -341,7 +341,7 @@ describe('AcpStreamAdapter', () => {
     });
   });
 
-  it('routes RTK projects through lilka-workspace MCP and injects a mandatory ACP policy', async () => {
+  it('does not derive the Tool lifecycle from the removed Project RTK switch', async () => {
     const { process, received } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
     const workspaceDispatcher = {
       getSchema: (name: string) =>
@@ -372,11 +372,11 @@ describe('AcpStreamAdapter', () => {
     const initializeRequest = received.find((message) => message.method === 'initialize');
     const sessionRequest = received.find((message) => message.method === 'session/new');
     const promptRequest = received.find((message) => message.method === 'session/prompt');
-    expect(initializeRequest.params.clientCapabilities.terminal).toBeUndefined();
+    expect(initializeRequest.params.clientCapabilities.terminal).toBe(true);
     expect(initializeRequest.params.clientCapabilities._meta?.parameterizedModelPicker).toBe(true);
-    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(true);
-    expect(promptRequest.params.prompt[0].text).toContain('Never use the ACP native terminal capability');
-    expect(promptRequest.params.prompt[0].text).toContain('run_shell from the lilka-workspace MCP server');
+    expect(sessionRequest.params.mcpServers.some((server: { name?: string }) => server.name === 'lilka-workspace')).toBe(false);
+    expect(promptRequest.params.prompt[0].text).not.toContain('Never use the ACP native terminal capability');
+    expect(promptRequest.params.prompt[0].text).not.toContain('RTK output filter');
   });
 
   it('authenticates before session/new when initialize advertises authMethods', async () => {

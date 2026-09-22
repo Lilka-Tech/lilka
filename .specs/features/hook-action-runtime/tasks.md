@@ -165,15 +165,16 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 ### T7: Move RTK to a Tool-output transform Action
 
 **What**: Register RTK as a generic transform and migrate shell output through `tool.after` without reading `Project.useRtk` at runtime.
-**Where**: `src/server/lilka/tools/outbound/tools/system/bash/`
+**Where**: `src/server/lilka/`
 **Depends on**: T6
 **Reuses**: Existing RTK transformation and shell result contracts.
 **Requirement**: HAR-11–12, HAR-30, HAR-33–34, HAR-48
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Enabled, disabled, successful, transform-failure, and non-shell cases produce exact outputs and traces through the common Tool lifecycle.
-- [ ] Source search proves no runtime read of `Project.useRtk`; migration-only reads remain isolated.
-- [ ] Quick gate passes; commit is `refactor(tools): express rtk as hook transform`.
+- [x] Enabled, disabled, successful, transform-failure, and non-shell cases produce exact outputs and traces through the common Tool lifecycle.
+- [x] AI, ACP warm/ephemeral sessions, workspace bridge, ToolSetBuilder, and shell execution consume the resolved `tool.after` plan instead of propagating an RTK boolean.
+- [x] Source search proves no runtime read of `Project.useRtk`; migration-only reads remain isolated.
+- [x] Quick gate passes; commit is `refactor(tools): express rtk as hook transform`.
 **Tests**: integration
 **Gate**: full
 

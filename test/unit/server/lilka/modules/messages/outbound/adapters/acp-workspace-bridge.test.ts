@@ -278,11 +278,11 @@ describe('AcpWorkspaceBridge', () => {
     expect(bridge.toolNames).toEqual(data.tools.map((tool) => tool.name));
   });
 
-  it('keeps run_shell in the MCP bridge and forces RTK when native terminal is disabled', async () => {
+  it('keeps run_shell in the MCP bridge without propagating an RTK boolean', async () => {
     const dispatcher = createMockDispatcher([
       { name: 'run_shell', group: 'system', description: 'Run shell', parametersSchema: { type: 'object', properties: {} } },
     ]);
-    const bridge = new AcpWorkspaceBridge(['run_shell'], dispatcher, createMockRegistry([]), {}, true);
+    const bridge = new AcpWorkspaceBridge(['run_shell'], dispatcher, createMockRegistry([]), {}, { transforms: ['rtk'] });
     bridges.push(bridge);
     const config = await bridge.open();
     const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
@@ -292,6 +292,7 @@ describe('AcpWorkspaceBridge', () => {
     });
     const tools = (await toolsResponse.json()) as { tools: Array<{ name: string }> };
     expect(tools.tools.map((tool) => tool.name)).toEqual(['run_shell']);
+    expect(bridge.toolAfterTransforms).toEqual(['rtk']);
 
     const executeResponse = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
       method: 'POST',
@@ -299,7 +300,7 @@ describe('AcpWorkspaceBridge', () => {
       body: JSON.stringify({ name: 'run_shell', arguments: { command: 'git status' } }),
     });
     const execution = (await executeResponse.json()) as { result: unknown };
-    expect(execution.result).toEqual({ executed: 'run_shell', args: { command: 'git status', useRtk: true } });
+    expect(execution.result).toEqual({ executed: 'run_shell', args: { command: 'git status' } });
   });
 
   it('rejects execute for tools not in the permitted set', async () => {

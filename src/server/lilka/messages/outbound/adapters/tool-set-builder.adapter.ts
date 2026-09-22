@@ -610,7 +610,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {
-    if (name === 'run_shell' && options?.useRtk) args.useRtk = true;
     if ((CONVERSATION_MEMORY_TOOL_NAMES as readonly string[]).includes(name)) args.__activeProjectId = options?.projectId ?? null;
     if ((MEMORY_CURATION_WRITE_TOOL_NAMES as readonly string[]).includes(name)) args.__activeTaskId = options?.taskContext?.taskId ?? null;
     if (
