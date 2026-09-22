@@ -26,8 +26,8 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       const migrated = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
       let definitions = 0;
       let diagnostics = 0;
-      for (const project of await manager.getRepository(ProjectEntity).find()) {
-        definitions += await this.ensureProjectFlag(manager, migrated, project, 'useRtk', project.useRtk, 'tool', 'after', 'rtk');
+      for (const project of await this.findAllIfRegistered(manager, ProjectEntity)) {
+        definitions += await this.ensureProjectFlag(manager, migrated, project, 'useRtk', project.useRtk, 'tool', 'after', 'transform', 'rtk');
         definitions += await this.ensureProjectFlag(
           manager,
           migrated,
@@ -36,52 +36,23 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
           project.injectMemoryContext,
           'context',
           'before',
+          'retrieval',
           'project-memory',
         );
       }
-      for (const setting of await manager.getRepository(SystemBehaviorSettingEntity).find()) {
+      for (const setting of await this.findAllIfRegistered(manager, SystemBehaviorSettingEntity)) {
         if (!setting.projectId) {
           diagnostics += await this.diagnostic(manager, 'behavior-setting', setting.id, 'HOOK_MIGRATION_OWNER_MISSING', null);
           continue;
         }
-        definitions += await this.ensureDefinition(manager, migrated, {
-          sourceKind: 'behavior-setting',
-          sourceId: setting.id,
-          ownerId: setting.projectId,
-          enabled: setting.enabled,
-          order: 0,
-          boundary: 'turn',
-          phase: 'after',
-          transformId: `behavior:${setting.behaviorKey}`,
-          config: { behaviorKey: setting.behaviorKey, prompts: setting.prompts, customized: setting.customized, defaultVersion: setting.defaultVersion },
-        });
+        diagnostics += await this.diagnostic(manager, 'behavior-setting', setting.id, 'HOOK_MIGRATION_CONFIGURATION_ONLY', setting.projectId);
       }
-      for (const binding of await manager.getRepository(BehaviorHookBindingEntity).find()) {
-        if (!(await manager.getRepository(ProjectEntity).exist({ where: { id: binding.projectId } }))) {
+      for (const binding of await this.findAllIfRegistered(manager, BehaviorHookBindingEntity)) {
+        if (!this.dataSource.hasMetadata(ProjectEntity) || !(await manager.getRepository(ProjectEntity).exist({ where: { id: binding.projectId } }))) {
           diagnostics += await this.diagnostic(manager, 'behavior-hook-binding', binding.id, 'HOOK_MIGRATION_PROJECT_MISSING', binding.projectId);
           continue;
         }
-        const event = legacyEvent(binding.event);
-        definitions += await this.ensureDefinition(manager, migrated, {
-          sourceKind: 'behavior-hook-binding',
-          sourceId: binding.id,
-          ownerId: binding.projectId,
-          enabled: binding.enabled,
-          order: binding.sortOrder,
-          boundary: event.boundary,
-          phase: event.phase,
-          transformId: `behavior-hook:${binding.behaviorKey}:${binding.nativeKey ?? binding.name}`,
-          config: {
-            behaviorKey: binding.behaviorKey,
-            kind: binding.kind,
-            name: binding.name,
-            description: binding.description,
-            matcher: binding.matcher,
-            handlers: binding.handlers,
-            cronExpression: binding.cronExpression,
-            timezone: binding.timezone,
-          },
-        });
+        diagnostics += await this.diagnostic(manager, 'behavior-hook-binding', binding.id, 'HOOK_MIGRATION_HANDLER_REVIEW_REQUIRED', binding.projectId);
       }
       diagnostics += await this.inventoryRemovedAgentColumns(manager);
       return { definitions, diagnostics };
@@ -115,7 +86,8 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     enabled: boolean,
     boundary: 'tool' | 'context',
     phase: 'before' | 'after',
-    transformId: string,
+    actionKind: 'transform' | 'retrieval',
+    referenceId: string,
   ) {
     return this.ensureDefinition(manager, migrated, {
       sourceKind: 'project-flag',
@@ -125,7 +97,8 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       order: 0,
       boundary,
       phase,
-      transformId,
+      actionKind,
+      referenceId,
       config: { sourceField: sourceId },
     });
   }
@@ -141,7 +114,8 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       order: number;
       boundary: 'run' | 'turn' | 'context' | 'model' | 'tool';
       phase: 'before' | 'after' | 'error' | 'cancel';
-      transformId: string;
+      actionKind: 'transform' | 'retrieval';
+      referenceId: string;
       config: Record<string, unknown>;
     },
   ) {
@@ -162,19 +136,20 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     const actionId = randomUUID();
     await manager.getRepository(HookActionEntity).save({
       hookDefinitionId: definition.id,
-      kind: 'transform',
+      kind: input.actionKind,
       enabled: input.enabled,
       order: 0,
       condition: null,
       revision: 1,
       config: {
         id: actionId,
-        kind: 'transform',
+        kind: input.actionKind,
         enabled: input.enabled,
         order: 0,
         condition: null,
-        transform: { type: 'transform', id: input.transformId },
-        config: input.config,
+        ...(input.actionKind === 'transform'
+          ? { transform: { type: 'transform', id: input.referenceId }, config: input.config }
+          : { source: { type: 'retrieval', id: input.referenceId }, queryTemplate: '{{prompt}}', limit: 8 }),
       },
       failurePolicy: { kind: 'continue' },
     } as never);
@@ -182,7 +157,13 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     return 1;
   }
 
+  private findAllIfRegistered<T extends object>(manager: EntityManager, entity: new () => T): Promise<T[]> {
+    return this.dataSource.hasMetadata(entity) ? manager.getRepository(entity).find() : Promise.resolve([]);
+  }
+
   private async inventoryRemovedAgentColumns(manager: EntityManager) {
+    const tables = (await manager.query(`SELECT name FROM sqlite_master WHERE type='table' AND name='agent_entity'`)) as Array<{ name: string }>;
+    if (!tables.length) return 0;
     const columns = new Set(((await manager.query('PRAGMA table_info("agent_entity")')) as Array<{ name: string }>).map((row) => row.name));
     let count = 0;
     for (const column of ['cognitiveStrategy', 'systemOneStrategy', 'systemTwoStrategy']) {
@@ -202,13 +183,4 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     await repository.save({ sourceKind, sourceId, code, ownerId });
     return 1;
   }
-}
-
-function legacyEvent(event: string): { boundary: 'run' | 'turn' | 'context' | 'model' | 'tool'; phase: 'before' | 'after' | 'error' | 'cancel' } {
-  if (event === 'PreToolUse' || event === 'PermissionRequest') return { boundary: 'tool', phase: 'before' };
-  if (event === 'PostToolUse') return { boundary: 'tool', phase: 'after' };
-  if (event === 'PreCompact' || event === 'SessionStart' || event === 'UserPromptSubmit') return { boundary: 'context', phase: 'before' };
-  if (event === 'Interrupt') return { boundary: 'turn', phase: 'cancel' };
-  if (event === 'SessionEnd') return { boundary: 'run', phase: 'after' };
-  return { boundary: 'turn', phase: 'after' };
 }

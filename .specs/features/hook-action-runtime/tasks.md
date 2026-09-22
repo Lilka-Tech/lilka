@@ -612,9 +612,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one executable target or explicit diagnostic.
-- [ ] Representative pre-migration databases produce equivalent effective plans and equivalent operational execution through the real Hook runtime, with a byte-stable second run and no legacy executor dependency.
-- [ ] Build gate passes; repair commit is `fix(hooks): prove migrated behavior execution`.
+- [x] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one executable target or explicit diagnostic.
+- [x] Representative pre-migration databases produce equivalent effective plans and equivalent operational execution through the real Hook runtime, with a byte-stable second run and no legacy executor dependency.
+- [x] Build gate passes; repair commit is `fix(hooks): prove migrated behavior execution`.
 **Tests**: integration
 **Gate**: build
 
