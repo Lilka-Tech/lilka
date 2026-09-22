@@ -13,7 +13,15 @@ import {
 
 const id = (suffix: number) => `00000000-0000-4000-8000-${String(suffix).padStart(12, '0')}`;
 const base = { id: id(1), enabled: true, order: 0, condition: null };
-const command = (actionId = id(1)) => ({ ...base, id: actionId, kind: 'command' as const, argv: ['echo', 'ok'], cwd: 'project' as const, timeoutMs: 1_000, outputLimit: 1_024 });
+const command = (actionId = id(1)) => ({
+  ...base,
+  id: actionId,
+  kind: 'command' as const,
+  argv: ['echo', 'ok'],
+  cwd: 'project' as const,
+  timeoutMs: 1_000,
+  outputLimit: 1_024,
+});
 const messages = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) => result.error?.issues.map((issue) => issue.message) ?? [];
 
 describe('Hook contracts', () => {
@@ -31,9 +39,13 @@ describe('Hook contracts', () => {
   it('rejects malformed owner ids', () => expect(HookOwnerSchema.safeParse({ type: 'agent', id: 'agent-name' }).success).toBe(false));
   it('accepts typed portable references', () => expect(HookReferenceSchema.parse({ type: 'tool', id: 'shell' })).toEqual({ type: 'tool', id: 'shell' }));
   it('rejects blank references', () => expect(HookReferenceSchema.safeParse({ type: 'tool', id: ' ' }).success).toBe(false));
-  it('accepts bounded nested conditions', () => expect(HookConditionSchema.safeParse({ op: 'all', conditions: [{ op: 'exists', path: 'tool.name' }] }).success).toBe(true));
+  it('accepts bounded nested conditions', () =>
+    expect(HookConditionSchema.safeParse({ op: 'all', conditions: [{ op: 'exists', path: 'tool.name' }] }).success).toBe(true));
   it('rejects unknown metadata paths', () => expect(HookConditionSchema.safeParse({ op: 'exists', path: 'process.env.SECRET' }).success).toBe(false));
-  it('rejects unbounded condition children', () => expect(HookConditionSchema.safeParse({ op: 'all', conditions: Array.from({ length: 17 }, () => ({ op: 'exists', path: 'tool.name' })) }).success).toBe(false));
+  it('rejects unbounded condition children', () =>
+    expect(HookConditionSchema.safeParse({ op: 'all', conditions: Array.from({ length: 17 }, () => ({ op: 'exists', path: 'tool.name' })) }).success).toBe(
+      false,
+    ));
   it('rejects condition depth above six', () => {
     let condition: unknown = { op: 'exists', path: 'tool.name' };
     for (let depth = 0; depth < 6; depth++) condition = { op: 'not', condition };
@@ -41,7 +53,8 @@ describe('Hook contracts', () => {
   });
   it('accepts all seven Action kinds', () => {
     const actions = [
-      { ...base, kind: 'agent', agent: { type: 'agent', id: 'writer' }, inputTemplate: 'write', timeoutMs: 100 }, command(),
+      { ...base, kind: 'agent', agent: { type: 'agent', id: 'writer' }, inputTemplate: 'write', timeoutMs: 100 },
+      command(),
       { ...base, kind: 'script', script: { type: 'script', id: 'cleanup' }, args: [], timeoutMs: 100, outputLimit: 100 },
       { ...base, kind: 'tool', tool: { type: 'tool', id: 'shell' }, inputTemplate: '{}' },
       { ...base, kind: 'mcp', server: { type: 'mcp', id: 'github' }, toolName: 'search', inputTemplate: '{}' },
@@ -50,7 +63,8 @@ describe('Hook contracts', () => {
     ];
     expect(actions.map((action) => HookActionConfigSchema.safeParse(action).success)).toEqual(Array(7).fill(true));
   });
-  it('rejects a reference whose type does not match the Action', () => expect(HookActionConfigSchema.safeParse({ ...base, kind: 'tool', tool: { type: 'agent', id: 'x' }, inputTemplate: '{}' }).success).toBe(false));
+  it('rejects a reference whose type does not match the Action', () =>
+    expect(HookActionConfigSchema.safeParse({ ...base, kind: 'tool', tool: { type: 'agent', id: 'x' }, inputTemplate: '{}' }).success).toBe(false));
   it('bounds command timeout and output', () => {
     expect(HookActionConfigSchema.safeParse({ ...command(), timeoutMs: 0 }).success).toBe(false);
     expect(HookActionConfigSchema.safeParse({ ...command(), outputLimit: 10_000_001 }).success).toBe(false);
@@ -73,15 +87,27 @@ describe('Hook contracts', () => {
   });
   it('accepts every typed effect branch', () => {
     const effects = [
-      { type: 'context.append', section: 'memory', contentRef: 'secure:1' }, { type: 'context.replace', target: 'messages', contentRef: 'secure:2' },
-      { type: 'tool.input.patch', patch: [{ op: 'replace', path: '/query', value: 'safe' }] }, { type: 'tool.output.patch', patch: [{ op: 'remove', path: '/raw' }] },
-      { type: 'run.metadata.patch', patch: [{ op: 'add', path: '/label', value: 'cron' }] }, { type: 'reaction.dispatch', dispatchId: id(3) },
+      { type: 'context.append', section: 'memory', contentRef: 'secure:1' },
+      { type: 'context.replace', target: 'messages', contentRef: 'secure:2' },
+      { type: 'tool.input.patch', patch: [{ op: 'replace', path: '/query', value: 'safe' }] },
+      { type: 'tool.output.patch', patch: [{ op: 'remove', path: '/raw' }] },
+      { type: 'run.metadata.patch', patch: [{ op: 'add', path: '/label', value: 'cron' }] },
+      { type: 'reaction.dispatch', dispatchId: id(3) },
     ];
     expect(effects.map((effect) => HookEffectSchema.safeParse(effect).success)).toEqual(Array(6).fill(true));
   });
-  it('accepts an effect permitted at its boundary', () => expect(HookEffectForEventSchema.safeParse({ event: { boundary: 'tool', phase: 'after' }, effect: { type: 'tool.output.patch', patch: [{ op: 'remove', path: '/raw' }] } }).success).toBe(true));
+  it('accepts an effect permitted at its boundary', () =>
+    expect(
+      HookEffectForEventSchema.safeParse({
+        event: { boundary: 'tool', phase: 'after' },
+        effect: { type: 'tool.output.patch', patch: [{ op: 'remove', path: '/raw' }] },
+      }).success,
+    ).toBe(true));
   it('rejects an unsupported effect with a stable diagnostic', () => {
-    const result = HookEffectForEventSchema.safeParse({ event: { boundary: 'tool', phase: 'before' }, effect: { type: 'context.append', section: 'memory', contentRef: 'secure:1' } });
+    const result = HookEffectForEventSchema.safeParse({
+      event: { boundary: 'tool', phase: 'before' },
+      effect: { type: 'context.append', section: 'memory', contentRef: 'secure:1' },
+    });
     expect(messages(result)).toContain('HOOK_EFFECT_NOT_ALLOWED');
   });
 });

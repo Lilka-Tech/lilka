@@ -20,9 +20,7 @@ export const HookEventSchema = z
     }
   });
 
-export const HookOwnerSchema = z
-  .object({ type: z.enum(['user', 'project', 'agent']), id: z.uuid() })
-  .strict();
+export const HookOwnerSchema = z.object({ type: z.enum(['user', 'project', 'agent']), id: z.uuid() }).strict();
 
 export const HookReferenceSchema = z
   .object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), id: z.string().trim().min(1).max(512) })
@@ -66,15 +64,76 @@ export const HookConditionSchema = ConditionNodeSchema.superRefine((condition, c
 });
 
 const TemplateSchema = z.string().max(100_000);
-const CommonActionSchema = { id: z.uuid(), enabled: z.boolean().default(true), order: z.number().int().min(-10_000).max(10_000), condition: HookConditionSchema.nullable().default(null) };
+const CommonActionSchema = {
+  id: z.uuid(),
+  enabled: z.boolean().default(true),
+  order: z.number().int().min(-10_000).max(10_000),
+  condition: HookConditionSchema.nullable().default(null),
+};
 export const HookActionConfigSchema = z.discriminatedUnion('kind', [
-  z.object({ ...CommonActionSchema, kind: z.literal('agent'), agent: HookReferenceSchema.refine((r) => r.type === 'agent', 'HOOK_REFERENCE_TYPE_MISMATCH'), inputTemplate: TemplateSchema, timeoutMs: z.number().int().min(1).max(3_600_000) }).strict(),
-  z.object({ ...CommonActionSchema, kind: z.literal('command'), argv: z.array(TemplateSchema).min(1).max(128), cwd: z.enum(['project', 'workspace']), timeoutMs: z.number().int().min(1).max(3_600_000), outputLimit: z.number().int().min(1).max(10_000_000) }).strict(),
-  z.object({ ...CommonActionSchema, kind: z.literal('script'), script: HookReferenceSchema.refine((r) => r.type === 'script', 'HOOK_REFERENCE_TYPE_MISMATCH'), args: z.array(TemplateSchema).max(128), timeoutMs: z.number().int().min(1).max(3_600_000), outputLimit: z.number().int().min(1).max(10_000_000) }).strict(),
-  z.object({ ...CommonActionSchema, kind: z.literal('tool'), tool: HookReferenceSchema.refine((r) => r.type === 'tool', 'HOOK_REFERENCE_TYPE_MISMATCH'), inputTemplate: TemplateSchema }).strict(),
-  z.object({ ...CommonActionSchema, kind: z.literal('mcp'), server: HookReferenceSchema.refine((r) => r.type === 'mcp', 'HOOK_REFERENCE_TYPE_MISMATCH'), toolName: z.string().trim().min(1).max(200), inputTemplate: TemplateSchema }).strict(),
-  z.object({ ...CommonActionSchema, kind: z.literal('retrieval'), source: HookReferenceSchema.refine((r) => r.type === 'retrieval', 'HOOK_REFERENCE_TYPE_MISMATCH'), queryTemplate: TemplateSchema, limit: z.number().int().min(1).max(100) }).strict(),
-  z.object({ ...CommonActionSchema, kind: z.literal('transform'), transform: HookReferenceSchema.refine((r) => r.type === 'transform', 'HOOK_REFERENCE_TYPE_MISMATCH'), config: z.record(z.string(), z.json()).default({}) }).strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('agent'),
+      agent: HookReferenceSchema.refine((r) => r.type === 'agent', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      inputTemplate: TemplateSchema,
+      timeoutMs: z.number().int().min(1).max(3_600_000),
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('command'),
+      argv: z.array(TemplateSchema).min(1).max(128),
+      cwd: z.enum(['project', 'workspace']),
+      timeoutMs: z.number().int().min(1).max(3_600_000),
+      outputLimit: z.number().int().min(1).max(10_000_000),
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('script'),
+      script: HookReferenceSchema.refine((r) => r.type === 'script', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      args: z.array(TemplateSchema).max(128),
+      timeoutMs: z.number().int().min(1).max(3_600_000),
+      outputLimit: z.number().int().min(1).max(10_000_000),
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('tool'),
+      tool: HookReferenceSchema.refine((r) => r.type === 'tool', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      inputTemplate: TemplateSchema,
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('mcp'),
+      server: HookReferenceSchema.refine((r) => r.type === 'mcp', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      toolName: z.string().trim().min(1).max(200),
+      inputTemplate: TemplateSchema,
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('retrieval'),
+      source: HookReferenceSchema.refine((r) => r.type === 'retrieval', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      queryTemplate: TemplateSchema,
+      limit: z.number().int().min(1).max(100),
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('transform'),
+      transform: HookReferenceSchema.refine((r) => r.type === 'transform', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      config: z.record(z.string(), z.json()).default({}),
+    })
+    .strict(),
 ]);
 
 export const ActionFailurePolicySchema = z.discriminatedUnion('kind', [
@@ -84,9 +143,13 @@ export const ActionFailurePolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('fallback'), actionId: z.uuid() }).strict(),
 ]);
 
-const JsonPatchOperationSchema = z.object({ op: z.enum(['add', 'replace', 'remove']), path: z.string().startsWith('/').max(512), value: z.json().optional() }).strict();
+const JsonPatchOperationSchema = z
+  .object({ op: z.enum(['add', 'replace', 'remove']), path: z.string().startsWith('/').max(512), value: z.json().optional() })
+  .strict();
 export const HookEffectSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('context.append'), section: z.enum(['instructions', 'memory', 'knowledge', 'files']), contentRef: z.string().min(1).max(512) }).strict(),
+  z
+    .object({ type: z.literal('context.append'), section: z.enum(['instructions', 'memory', 'knowledge', 'files']), contentRef: z.string().min(1).max(512) })
+    .strict(),
   z.object({ type: z.literal('context.replace'), target: z.enum(['messages', 'instructions']), contentRef: z.string().min(1).max(512) }).strict(),
   z.object({ type: z.literal('tool.input.patch'), patch: z.array(JsonPatchOperationSchema).min(1).max(64) }).strict(),
   z.object({ type: z.literal('tool.output.patch'), patch: z.array(JsonPatchOperationSchema).min(1).max(64) }).strict(),
@@ -118,7 +181,9 @@ export const HookActionGraphSchema = z
   .max(128)
   .superRefine((entries, context) => {
     const ids = new Set(entries.map(({ action }) => action.id));
-    const fallback = new Map(entries.flatMap(({ action, failurePolicy }) => (failurePolicy.kind === 'fallback' ? [[action.id, failurePolicy.actionId] as const] : [])));
+    const fallback = new Map(
+      entries.flatMap(({ action, failurePolicy }) => (failurePolicy.kind === 'fallback' ? [[action.id, failurePolicy.actionId] as const] : [])),
+    );
     for (const [id, target] of fallback) {
       if (!ids.has(target)) context.addIssue({ code: 'custom', message: 'HOOK_FALLBACK_NOT_FOUND', path: [id] });
       const seen = new Set<string>([id]);
