@@ -30,24 +30,27 @@ export class ProjectRuntimeContextPolicyService {
     const agentPolicy = agent.cognitivePolicy ?? createProjectRuntimeBasePolicy();
     if (!projectId || !this.behaviors) return resolveEffectiveCognitivePolicy({ agent: agentPolicy });
     const listed = await this.behaviors.list(projectId);
-    const engineDenylist = listed.find((item) => item.key === 'engine-denylist');
     const jevDecisionModelId = await this.resolveJevDecisionModelId();
-    const projectSnapshots = this.snapshotsFromListed(listed, jevDecisionModelId);
+    const projectPolicy = this.projectPolicy(agent, listed, jevDecisionModelId);
+    const effective = resolveEffectiveCognitivePolicy({ agent: agentPolicy, project: projectPolicy });
+    await this.appendUnavailableDecisionDiagnostics(effective);
+    return effective;
+  }
+
+  private projectPolicy(
+    agent: AgentEntity,
+    listed: Awaited<ReturnType<SystemBehaviorService['list']>>,
+    jevDecisionModelId: string | null,
+  ) {
+    const engineDenylist = listed.find((item) => item.key === 'engine-denylist');
     const mergedSnapshots = mergeRuntimeBehaviorSnapshots(
-      projectSnapshots,
+      this.snapshotsFromListed(listed, jevDecisionModelId),
       (agent.runtimeProfile as AgentRuntimeProfileId | null | undefined) ?? 'inherit',
       agent.runtimeBehaviorOverrides ?? null,
       { agentModelId: agent.model?.id ?? null },
     );
-    const projectPolicy = applyProjectRuntimeContextPolicy(
-      agent,
-      mergedSnapshots,
-      engineDenylist ? { enabled: engineDenylist.enabled, prompts: engineDenylist.prompts ?? {} } : undefined,
-      { jevDecisionModelId },
-    );
-    const effective = resolveEffectiveCognitivePolicy({ agent: agentPolicy, project: projectPolicy });
-    await this.appendUnavailableDecisionDiagnostics(effective);
-    return effective;
+    const denylist = engineDenylist ? { enabled: engineDenylist.enabled, prompts: engineDenylist.prompts ?? {} } : undefined;
+    return applyProjectRuntimeContextPolicy(agent, mergedSnapshots, denylist, { jevDecisionModelId });
   }
 
   async resolveEffectivePolicySummary(agent: AgentEntity, projectId?: string | null) {

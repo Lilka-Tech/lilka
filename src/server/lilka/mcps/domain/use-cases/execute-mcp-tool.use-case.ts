@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { redactSecrets } from '@/server/shared/helpers/log-redaction.helper';
 import { assertSystem2Allowed } from '@/server/shared/modules/ai/system2-execution-policy';
+import type { UUID } from '@/server/shared/types/uuid';
 import { McpConnectionContract } from '../contracts/mcp-connection.contract';
 import { McpToolRepository } from '../repositories/mcp-tool.repository';
 
@@ -17,22 +18,27 @@ export class ExecuteMcpToolUseCase {
   async execute(name: string, args: Record<string, unknown>, abortSignal?: AbortSignal, mcpId?: string): Promise<unknown> {
     if (!this.mcpConnection?.canExecuteWithoutGeneration) assertSystem2Allowed('opaque_mcp_tool');
     this.logger.info(`Executing MCP tool ${name}`);
-
     const tool = mcpId ? await this.mcpToolRepository.findByName(name, mcpId) : await this.mcpToolRepository.findByName(name);
     if (!tool) {
       this.logger.info(`MCP tool ${name} not found`);
       return { error: `MCP tool "${name}" not found` };
     }
 
-    if (!this.mcpConnection.canExecuteWithoutGeneration?.(tool.mcpId, tool.sourceName)) assertSystem2Allowed('opaque_mcp_tool');
+    const unavailable = this.unavailableReason(name, tool.mcpId, tool.sourceName);
+    if (unavailable) return unavailable;
+    return this.call(name, tool.mcpId, tool.sourceName, args, abortSignal);
+  }
 
-    if (!this.mcpConnection.isConnected(tool.mcpId)) {
-      this.logger.info(`MCP ${tool.mcpId} is not connected`);
-      return { error: `MCP server for tool "${name}" is not connected` };
-    }
+  private unavailableReason(name: string, mcpId: UUID, sourceName: string): { error: string } | null {
+    if (!this.mcpConnection.canExecuteWithoutGeneration?.(mcpId, sourceName)) assertSystem2Allowed('opaque_mcp_tool');
+    if (this.mcpConnection.isConnected(mcpId)) return null;
+    this.logger.info(`MCP ${mcpId} is not connected`);
+    return { error: `MCP server for tool "${name}" is not connected` };
+  }
 
+  private async call(name: string, mcpId: UUID, sourceName: string, args: Record<string, unknown>, abortSignal?: AbortSignal): Promise<unknown> {
     try {
-      const result = await this.mcpConnection.callTool(tool.mcpId, tool.sourceName, args, abortSignal);
+      const result = await this.mcpConnection.callTool(mcpId, sourceName, args, abortSignal);
       this.logger.info(`MCP tool ${name} executed`);
       return result;
     } catch (err) {
