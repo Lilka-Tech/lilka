@@ -278,9 +278,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-18, HAR-44–46, HAR-51
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove persist-before-publish, two-worker claim, retry after first send failure, restart recovery, deduplication, and completed-run isolation.
-- [ ] At least 10 task-owned integration cases pass with one side effect per identity.
-- [ ] Quick gate passes; commit is `feat(hooks): execute durable reaction actions`.
+- [x] Tests prove persist-before-publish, two-worker claim, retry after first send failure, restart recovery, deduplication, and completed-run isolation.
+- [x] At least 10 task-owned integration cases pass with one side effect per identity.
+- [x] Quick gate passes; commit is `feat(hooks): execute durable reaction actions`.
 **Tests**: integration
 **Gate**: full
 
