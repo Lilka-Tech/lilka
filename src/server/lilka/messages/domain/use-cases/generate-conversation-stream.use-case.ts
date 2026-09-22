@@ -4,14 +4,6 @@ import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { assertAgentProjectScope } from '@/server/lilka/agents/domain/agent-project-scope';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
-import {
-  canFallbackCognitiveLoop,
-  cognitiveFallbackTrigger,
-  hasPublishedCognitiveOutput,
-} from '@/server/lilka/cognitive-runtime/domain/services/cognitive-fallback';
-import { CognitiveOperationUnsupportedError } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-operation-error';
-import { isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
@@ -37,9 +29,6 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
-import { bindCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
-import { bindCognitiveOperationEvents } from '@/server/shared/modules/ai/cognitive-operation-events';
-import { bindWithoutSystem2, isSystem2Forbidden, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import type {
@@ -57,7 +46,6 @@ import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
-import { CognitiveContextSelectionContract } from '../contracts/cognitive-context-selection.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
 import { KnowledgeContextContract, prepareKnowledgeContext } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
@@ -115,8 +103,8 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() private readonly contextHookPlanSlot?: never,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
-    @Optional() private readonly cognitiveContextSelection?: CognitiveContextSelectionContract,
-    @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
+    @Optional() private readonly removedContextSelectionSlot?: never,
+    @Optional() private readonly removedTelemetrySlot?: never,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -149,21 +137,10 @@ export class GenerateConversationStreamUseCase {
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
     const agent = await this.agentService.queryAgentById(input.agentId);
-    const cognitiveParts: StoredStreamPart[] = [];
     const observedStreamParts: StoredStreamPart[] = [];
-    const stream = bindCognitiveOperationEvents(
-      bindCognitivePolicy(agent.cognitivePolicy ?? null, this.executeForAgent(scopedInput, agent, cognitiveParts, observedStreamParts)),
-      {
-        agentId: agent.id,
-        onEvent: (event) => {
-          cognitiveParts.push(event);
-          observedStreamParts.push(event);
-        },
-      },
-    );
-    const effective = isSystem2Forbidden() || isDecisionOnly(agent) ? bindWithoutSystem2(stream, scopedInput.generationRunId) : stream;
-    if (!this.stableLifecycle) return yield* effective;
-    const turn = this.stableLifecycle.executeStream({ boundary: 'turn', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, effective);
+    const stream = this.executeForAgent(scopedInput, agent, observedStreamParts);
+    if (!this.stableLifecycle) return yield* stream;
+    const turn = this.stableLifecycle.executeStream({ boundary: 'turn', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, stream);
     const run = this.stableLifecycle.executeStream({ boundary: 'run', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, turn);
     return yield* run as AsyncGenerator<MessageStreamChunk, string, unknown>;
   }
@@ -171,7 +148,6 @@ export class GenerateConversationStreamUseCase {
   private async *executeForAgent(
     input: Parameters<GenerateConversationStreamUseCase['execute']>[0],
     agent: Awaited<ReturnType<AgentContract['queryAgentById']>>,
-    cognitiveParts: StoredStreamPart[],
     observedStreamParts: StoredStreamPart[],
   ): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const observedMetrics = new ObservedGenerationMetrics(Date.now, input.requestStartedAt);
@@ -469,18 +445,6 @@ export class GenerateConversationStreamUseCase {
           traceId: conversationTrace?.id,
         }),
       ]);
-      if (this.cognitiveContextSelection) {
-        const selected = await this.cognitiveContextSelection.select({
-          agent,
-          memoryContext,
-          knowledge: preparedKnowledge,
-          query: input.userPrompt,
-          abortSignal: input.abortSignal,
-          traceId: conversationTrace?.id,
-        });
-        memoryContext = selected.memoryContext;
-        preparedKnowledge = selected.knowledge;
-      }
       const linkedKnowledgeContext = preparedKnowledge.context;
       const executionSequence = resolveAgentExecutionEntries(agent);
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
@@ -505,9 +469,7 @@ export class GenerateConversationStreamUseCase {
               agentId: agent.id,
               workspaceCwd: effectiveContext?.currentPath,
             });
-          warmConnection = agent.cognitivePolicy
-            ? await withConfiguredInvocation({ kind: 'acp', id: executionSequence[0].entity.id }, 'loop', acquire)
-            : await acquire();
+          warmConnection = await acquire();
         } catch (error) {
           this.logger.warn(`ACP warm session unavailable, falling back to ephemeral spawn: ${this.errorMessage(error)}`);
         }
@@ -527,8 +489,8 @@ export class GenerateConversationStreamUseCase {
           try {
             await startJournalAttempt(
               index + 1,
-              isSystem2Forbidden() ? 'system1' : entry.type,
-              isSystem2Forbidden() ? (agent.decisionModelId ?? undefined) : entry.type === 'model' ? entry.entity.id : entry.entity.name,
+              entry.type,
+              entry.type === 'model' ? entry.entity.id : entry.entity.name,
             );
 
             if (entry.type === 'acp') {
@@ -669,7 +631,7 @@ export class GenerateConversationStreamUseCase {
               guardedStream,
               async (chunk) => {
                 observedMetrics.capture(chunk);
-                if (chunk.type !== 'cognitive-operation') observedStreamParts.push(chunk as StoredStreamPart);
+                observedStreamParts.push(chunk as StoredStreamPart);
                 await journalState.buffer?.append(chunk);
                 if (this.shouldTrackPartialStreamPart(chunk)) {
                   partialStreamParts.push(chunk as StoredStreamPart);
@@ -714,21 +676,8 @@ export class GenerateConversationStreamUseCase {
               !input.abortSignal?.aborted &&
               !this.isAbortError(error) &&
               nextEntry !== undefined &&
-              this.isRetryableError(error, entry.type) &&
-              canFallbackCognitiveLoop(agent.cognitivePolicy, error, hasPublishedCognitiveOutput(partialText, partialStreamParts));
+              this.isRetryableError(error, entry.type);
             if (canRetry && nextEntry) {
-              if (agent.cognitivePolicy) {
-                await this.cognitiveTelemetry?.recordCognitiveOperation({
-                  traceId: conversationTrace?.id,
-                  modelCallId: journalState.call?.id,
-                  operation: 'loop',
-                  engine: { kind: entry.type, id: entry.entity.id },
-                  destination: { kind: nextEntry.type, id: nextEntry.entity.id },
-                  source: 'explicit',
-                  outcome: 'fallback',
-                  reason: cognitiveFallbackTrigger(error),
-                });
-              }
               continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, partialStreamParts, {
                 name: entryName,
                 type: entry.type,
@@ -788,10 +737,8 @@ export class GenerateConversationStreamUseCase {
         this.streamIdlePauseTracker.clear(generationRunId);
       }
 
-      const generation = this.resolvePersistedGeneration(completedGeneration, partialText, [...cognitiveParts, ...partialStreamParts], continuationState);
-      // The same observation order is used live and after reload; never group
-      // completed cognitive calls before tool effects that preceded them.
-      if (generation && cognitiveParts.length) generation.streamParts = mergePersistableStreamParts(observedStreamParts);
+      const generation = this.resolvePersistedGeneration(completedGeneration, partialText, partialStreamParts, continuationState);
+      if (generation) generation.streamParts = mergePersistableStreamParts(observedStreamParts);
       if (!generation) {
         throw lastError instanceof Error ? lastError : new Error(`All execution backends failed for agent ${agent.id}`);
       }
@@ -951,15 +898,15 @@ export class GenerateConversationStreamUseCase {
           sessionId: resolvedConversationId ?? undefined,
         });
       }
-      const unsupported = error instanceof System1OnlyUnsupportedError || error instanceof CognitiveOperationUnsupportedError;
       const interruptionParts: StoredStreamPart[] = [
-        ...(cognitiveParts.length ? observedStreamParts : [...continuationState.partialStreamParts, ...partialStreamParts]),
-        ...(unsupported ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
+        ...continuationState.partialStreamParts,
+        ...partialStreamParts,
+        ...(!partialText && !continuationState.partialText ? [{ type: 'error' as const, error: this.errorMessage(error) }] : []),
       ];
       const interruptedText = `${continuationState.partialText}${partialText}`;
       const interruptedGeneration = this.resolvePersistedGeneration(
         undefined,
-        interruptedText || (unsupported ? this.errorMessage(error) : ''),
+        interruptedText || this.errorMessage(error),
         interruptionParts,
       );
       if (!assistantPersisted && resolvedConversationId && interruptedGeneration) {

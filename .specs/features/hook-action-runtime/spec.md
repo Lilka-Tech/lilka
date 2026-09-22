@@ -267,19 +267,19 @@ Every ambiguity is resolved or recorded here.
 | HAR-22 | Memory and context | T11 | Complete |
 | HAR-23 | Memory and context | T9-T10 | Complete |
 | HAR-24 | Memory and context | T12 | Complete |
-| HAR-25 | Agent loop and tools | Design | Pending |
-| HAR-26 | Agent loop and tools | T1 | In Progress |
-| HAR-27 | Agent loop and tools | T8, T16-T18 | Complete |
-| HAR-28 | Agent loop and tools | T8 | Complete |
-| HAR-29 | Agent loop and tools | T5, T7, T18 | Complete |
+| HAR-25 | Agent loop and tools | T20, T33-T37 | In Progress |
+| HAR-26 | Agent loop and tools | T1, T34-T37 | In Progress |
+| HAR-27 | Agent loop and tools | T8, T16-T18, T20, T35-T37 | Complete |
+| HAR-28 | Agent loop and tools | T8, T20, T34-T37 | Complete |
+| HAR-29 | Agent loop and tools | T5, T7, T18, T35-T37 | Complete |
 | HAR-30 | Agent loop and tools | T7 | Complete |
-| HAR-31 | Agent loop and tools | T13, T18 | Complete |
-| HAR-32 | Agent loop and tools | T12, T16 | Complete |
-| HAR-33 | Migration | T12 | In Progress |
-| HAR-34 | Migration | T12 | In Progress |
+| HAR-31 | Agent loop and tools | T13, T18, T20, T34-T36 | Complete |
+| HAR-32 | Agent loop and tools | T12, T16, T35-T37 | Complete |
+| HAR-33 | Migration | T12, T20, T33-T37 | In Progress |
+| HAR-34 | Migration | T12, T20, T33-T37 | In Progress |
 | HAR-35 | Migration | T9 | In Progress |
-| HAR-36 | Migration | T12 | In Progress |
-| HAR-37 | Migration | Design | Pending |
+| HAR-36 | Migration | T12, T20, T33-T37 | In Progress |
+| HAR-37 | Migration | T33 | In Progress |
 | HAR-38 | UI and transparency | Design | Pending |
 | HAR-39 | UI and transparency | Design | Pending |
 | HAR-40 | UI and transparency | Design | Pending |
@@ -290,13 +290,13 @@ Every ambiguity is resolved or recorded here.
 | HAR-45 | Post-event reactions | T2, T14 | Complete |
 | HAR-46 | Post-event reactions | T15-T16 | Complete |
 | HAR-47 | Edge cases | T1-T3 | In Progress |
-| HAR-48 | Edge cases | T1, T11 | Complete |
-| HAR-49 | Edge cases | T1, T13, T18 | Complete |
+| HAR-48 | Edge cases | T1, T11, T37 | Complete |
+| HAR-49 | Edge cases | T1, T13, T18, T36 | Complete |
 | HAR-50 | Edge cases | T2-T3, T16, T19 | Complete |
 | HAR-51 | Edge cases | T2, T14 | Complete |
 | HAR-52 | Edge cases | T15, T19 | In Progress |
-| HAR-53 | Edge cases | T8, T13, T17 | Complete |
-| HAR-54 | Edge cases | T2 | In Progress |
+| HAR-53 | Edge cases | T8, T13, T17, T20, T33-T37 | Complete |
+| HAR-54 | Edge cases | T2, T33 | In Progress |
 
 **Coverage:** 54 total, 28 mapped to implementation tasks, 26 pending implementation.
 

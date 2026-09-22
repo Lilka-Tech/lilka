@@ -1,30 +1,17 @@
 import { describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { GenerateTaskStepMessageUseCase } from '@/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case';
-import { ExecutionStrategy } from '@/server/shared/enums/cognitive-runtime/execution-strategy.enum';
-import { System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
+
+const source = readFileSync(new URL('../../../../../../../../src/server/lilka/messages/domain/use-cases/generate-task-step-message.use-case.ts', import.meta.url), 'utf8');
 
 describe('GenerateTaskStepMessageUseCase', () => {
-  it('skips memory context when project.injectMemoryContext is false', async () => {
-    const useCase = Object.create(GenerateTaskStepMessageUseCase.prototype) as GenerateTaskStepMessageUseCase & {
-      projects: { findOne: () => Promise<{ injectMemoryContext: boolean } | null> };
-    };
-    useCase.projects = {
-      findOne: async () => ({ injectMemoryContext: false }),
-    };
-
-    expect(await (useCase as any).shouldInjectMemoryContext('project-1')).toBe(false);
+  it('does not read the removed project memory-injection flag', () => {
+    expect(source.includes('injectMemoryContext')).toBe(false);
   });
 
-  it('defaults to injecting memory when project setting is missing', async () => {
-    const useCase = Object.create(GenerateTaskStepMessageUseCase.prototype) as GenerateTaskStepMessageUseCase & {
-      projects: { findOne: () => Promise<{ injectMemoryContext: boolean } | null> };
-    };
-    useCase.projects = {
-      findOne: async () => null,
-    };
-
-    expect(await (useCase as any).shouldInjectMemoryContext('project-1')).toBe(true);
+  it('does not retain a dedicated memory-injection decision method', () => {
+    expect(source.includes('shouldInjectMemoryContext')).toBe(false);
   });
 
   describe('workflow_transition domain (D6)', () => {
@@ -91,7 +78,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
       expect(materialized).toBeNull();
     });
 
-    it('returns null when System 1 has no workflow plan to materialize', () => {
+    it('returns null when no workflow plan is proposed', () => {
       const materialized = useCase().materializeWorkflowSendTask({
         targetStepId: undefined,
         completionMode: 'handoff',
@@ -104,17 +91,17 @@ describe('GenerateTaskStepMessageUseCase', () => {
   });
 });
 
-it('persists a failed task message when closed knowledge selection is unsupported before generation (CRP-31/36)', async () => {
+it('persists a failed task message when capability validation fails before generation', async () => {
   const messages: Array<Record<string, any>> = [];
   let modelCalls = 0;
   const controller = new AbortController();
   let knowledgeSignal: AbortSignal | undefined;
-  const failure = new System1OnlyUnsupportedError('confidence');
+  const failure = new Error('ENGINE_CAPABILITY_UNSUPPORTED');
   const useCase = Object.assign(Object.create(GenerateTaskStepMessageUseCase.prototype), {
     logger: { info() {}, warn() {}, error() {} },
     fallbackContinuation: new FallbackContinuationService(),
     resolveStepContext: async () => ({ id: 'step-1', name: 'Step', agentId: 'agent-1' }),
-    agentService: { queryAgentById: async () => ({ id: 'agent-1', executionStrategy: ExecutionStrategy.SYSTEM_1_ONLY }) },
+    agentService: { queryAgentById: async () => ({ id: 'agent-1', resolvedExecutionSequence: [] }) },
     promptDirectiveResolver: { resolve: async (prompt: string) => ({ prompt, originalPrompt: prompt, parts: [] }) },
     localAttachmentResolver: { resolve: async () => [] },
     userSettingsService: { getOrCreateDefault: async () => ({}) },
@@ -152,7 +139,7 @@ it('persists a failed task message when closed knowledge selection is unsupporte
   expect(messages[1]).toMatchObject({
     lifecycleStatus: 'failed',
     completedAt: null,
-    text: 'SYSTEM_1_ONLY_UNSUPPORTED: confidence',
+    text: 'ENGINE_CAPABILITY_UNSUPPORTED',
   });
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);

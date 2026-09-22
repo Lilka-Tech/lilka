@@ -56,11 +56,11 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 ### Phase 5: One Agent and Engine lifecycle
 
-`T16 → T17 → T18 → T19 → T20`
+`T16 → T17 → T18 → T19 → T20 → T35 → T36 → T37 → T33 → T34`
 
 ### Phase 6: Configuration, migration, and portability
 
-`T20 → T21 → T22 → T23 → T24`
+`T34 → T21 → T22 → T23 → T24`
 
 ### Phase 7: Scoped UI and runtime inspection
 
@@ -360,17 +360,95 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Tests**: integration
 **Gate**: full
 
-### T20: Remove cognitive topology fields and runtime branches
+### T20: Genericize Messages and Engine execution
 
-**What**: Delete persisted strategy/policy/profile fields and System 1/System 2 runtime selection while retaining generic contracts, safety guards, journal, and recovery.
-**Where**: `src/server/lilka/cognitive-runtime/`
+**What**: Replace conversation and task-step orchestration decisions with ordered Engine capability execution while retaining journal, recovery, cancellation, fallback, and structured results.
+**Where**: `src/server/lilka/messages/domain/use-cases/`
 **Depends on**: T19
 **Reuses**: Generic Engine adapters, structured contracts, effect guards, and operation journal.
 **Requirement**: HAR-25–28, HAR-31–36, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Schema, DTO, runtime, seeds, fixtures, and tests contain no persisted topology values or System 1/System 2 lifecycle branching.
-- [ ] Preserved generic safety/recovery tests and new unified Engine regressions pass with no assertion weakening.
+- [x] Conversation and task-step use cases execute the captured ordered Engine plan without cognitive coordinator, decision route, or System 1/System 2 selection branches.
+- [x] Journal/recovery, cancellation, partial-output handoff, explicit Engine fallback, workflow Tool execution, and structured results retain exact regression coverage.
+- [x] Build gate passes; commit is `refactor(runtime): genericize engine execution`.
+**Tests**: integration
+**Gate**: build
+
+### T35: Genericize AI and model stream execution
+
+**What**: Remove cognitive controller/model-router selection from AI/model streaming so provider execution follows the selected Engine and capability metadata only.
+**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` and model-stream helpers
+**Depends on**: T20
+**Reuses**: Ordered Engine plan, Tool lifecycle, capability validation, StableAgentLifecycle, stream collector, and fallback continuation.
+**Requirement**: HAR-12, HAR-25–29, HAR-32, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] AI/model streams contain no decision-only carrier, cognitive model router, configured System 1 invocation, or System 2 allow/deny branch.
+- [ ] Traditional, local/fast, Tool-capable, unsupported-capability, cancellation, partial-output, and explicit fallback cases preserve exact output and lifecycle evidence.
+- [ ] Full gate passes; commit is `refactor(runtime): genericize model streaming`.
+**Tests**: integration
+**Gate**: full
+
+### T36: Genericize child and advisor execution
+
+**What**: Remove cognitive child-policy topology from child/advisor Tools while preserving normal Agent ownership, accumulated authority restrictions, bounds, and correlation.
+**Where**: `src/server/lilka/messages/outbound/adapters/` child/advisor execution files
+**Depends on**: T35
+**Reuses**: T18 AgentActionAdapter path, common Tool contract, Agent Engine plan, Hook ownership, and delegation limits.
+**Requirement**: HAR-09, HAR-27, HAR-29, HAR-31, HAR-49, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Persisted named Agents run only through AgentActionAdapter/common Tool execution; anonymous workers carry no persisted-Agent policy snapshot or cognitive lifecycle branch.
+- [ ] Independent Engine/Tool/Hook plans, accumulated denies, permission recheck, recursion/concurrency/depth bounds, cancellation, correlation, and structured result tests pass.
+- [ ] Full gate passes; commit is `refactor(agents): genericize child execution`.
+**Tests**: integration
+**Gate**: full
+
+### T37: Genericize ACP, context, and Messages module wiring
+
+**What**: Remove remaining cognitive topology imports and branches from ACP/session, context selection, runtime inspection, Tool-set construction, contracts/types, and MessagesModule wiring.
+**Where**: `src/server/lilka/messages/` excluding the T20, T35, and T36 seams
+**Depends on**: T36
+**Reuses**: Generic Engine capabilities, Hook context composition, common Tool lifecycle, execution journal/recovery, and ACP session contracts.
+**Requirement**: HAR-19–29, HAR-32–36, HAR-48, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] ACP warm/ephemeral sessions, context services, Tool-set builder, runtime inspection, contracts, and module wiring contain no cognitive-runtime import or topology-field read.
+- [ ] Generic context/effect validation, session recovery, Tool permissions, progressive discovery, cancellation, and trace regressions pass; topology-only Messages files are deleted.
+- [ ] Static search returns zero cognitive-runtime imports and zero System 1/System 2 lifecycle branches under `src/server/lilka/messages/`.
+- [ ] Build gate passes; commit is `refactor(messages): remove cognitive topology`.
+**Tests**: integration
+**Gate**: build
+
+### T33: Remove persisted cognitive runtime fields
+
+**What**: Remove Agent strategy/policy/profile persistence and its DTO, router, repository, shared-schema, snapshot, and reference surfaces after the T19 mapping is durable.
+**Where**: `src/server/lilka/agents/` and `src/server/shared/`
+**Depends on**: T37
+**Reuses**: T19 migration diagnostics, ordered execution sequence, Harness modes, Hook portable references, and existing SQLite schema migration patterns.
+**Requirement**: HAR-25–28, HAR-33–37, HAR-50, HAR-52–54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Agent entity, create/update/response DTOs, router, repository, shared portable schemas, and Project snapshot contain no persisted execution strategy, decision mode/model/policy, cognitive policy, runtime profile, or runtime behavior override field.
+- [ ] A real SQLite migration removes or rebuilds legacy columns only after T19 provenance exists, preserves Engine/Harness/Hook targets, is rollback-safe, and is byte-stable on a second run.
+- [ ] Integration tests cover migrated preset/custom/disabled/missing-reference/already-edited rows and all public Agent/snapshot contracts reject removed fields.
+- [ ] Build gate passes; commit is `refactor(agents): remove cognitive runtime fields`.
+**Tests**: integration
+**Gate**: build
+
+### T34: Remove the cognitive topology module
+
+**What**: Delete cognitive runtime modules, decision-model seeds/adapters, topology enums/types, and remaining fixtures after every caller uses generic Engine/Hook contracts.
+**Where**: `src/server/lilka/cognitive-runtime/` and remaining topology-only shared/runtime wiring
+**Depends on**: T33
+**Reuses**: Generic capability effect guard, execution journal/recovery, Engine adapters, Hook actions, and T20 unified regressions.
+**Requirement**: HAR-25–28, HAR-31–36, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Cognitive topology module, decision-model registry/seeds/adapters, System 1/System 2 enums/types, legacy composition, and topology-only fixtures/tests are deleted; generic guards/contracts have capability-owned homes.
+- [ ] Static search and dependency checks find no cognitive-runtime import, persisted topology value, System 1/System 2 lifecycle branch, or bootstrap/module registration.
+- [ ] Preserved generic safety, effect, recovery, Engine fallback, and Agent-as-Tool regressions pass without weakened assertions.
 - [ ] Build gate passes; commit is `refactor(runtime): remove cognitive topology`.
 **Tests**: integration
 **Gate**: build
@@ -379,7 +457,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 **What**: Add scoped CRUD, draft validation, effective preview, migration diagnostics, and execution inspection routes.
 **Where**: `src/server/lilka/hooks/inbound/`
-**Depends on**: T20
+**Depends on**: T34
 **Reuses**: tRPC router/DTO patterns, membership/identity authorization, optimistic revision, and trace pagination.
 **Requirement**: HAR-01–06, HAR-35, HAR-38–43, HAR-52, HAR-54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
@@ -563,8 +641,8 @@ Phase 1: T1 → T2 → T3 → T4
 Phase 2: T4 → T5 → T6 → T7 → T8
 Phase 3: T8 → T9 → T10 → T11 → T12
 Phase 4: T12 → T13 → T14 → T15 → T16
-Phase 5: T16 → T17 → T18 → T19 → T20
-Phase 6: T20 → T21 → T22 → T23 → T24
+Phase 5: T16 → T17 → T18 → T19 → T20 → T35 → T36 → T37 → T33 → T34
+Phase 6: T34 → T21 → T22 → T23 → T24
 Phase 7: T24 → T25 → T26 → T27 → T28
 Phase 8: T28 → T29 → T30 → T31 → T32
 ```
@@ -577,7 +655,10 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | T5–T8 | One Tool lifecycle seam or adapter/capability migration per task | ✅ Granular |
 | T9–T12 | One context capability or final context cutover per task | ✅ Granular |
 | T13–T16 | One Agent/reaction adapter or lifecycle seam per task | ✅ Granular |
-| T17–T20 | One Engine/Agent migration or topology removal per task | ✅ Granular |
+| T17–T20 | One Engine/Agent execution or migration seam per task | ✅ Granular |
+| T35–T37 | One model-stream, child-Agent, or ACP/context/module cutover seam per task | ✅ Granular |
+| T33 | Agent persistence, DTO, repository, and shared-schema removal with one schema migration | ✅ Cohesive aggregate |
+| T34 | Cognitive module deletion after all callers and persistence are cut over | ✅ Cohesive aggregate |
 | T21–T24 | One API, portability, copy, or migration aggregate per task | ✅ Granular |
 | T25–T28 | One shared UI component/integration/inspection/removal deliverable per task | ✅ Granular |
 | T29–T32 | One legacy removal, docs/generation, UI acceptance, or runtime acceptance deliverable per task | ✅ Granular |
@@ -587,7 +668,14 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | Task | Depends On | Diagram Shows | Status |
 | --- | --- | --- | --- |
 | T1 | None | Start at T1 | ✅ Match |
-| T2–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
+| T2–T20 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
+| T35 | T20 | T20 → T35 | ✅ Match |
+| T36 | T35 | T35 → T36 | ✅ Match |
+| T37 | T36 | T36 → T37 | ✅ Match |
+| T33 | T37 | T37 → T33 | ✅ Match |
+| T34 | T33 | T33 → T34 | ✅ Match |
+| T21 | T34 | T34 → T21 | ✅ Match |
+| T22–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
 
 No task depends on a later phase. Every phase boundary is represented by the same preceding-task arrow used in the task body.
 
@@ -596,18 +684,18 @@ No task depends on a later phase. Every phase boundary is represented by the sam
 | Tasks | Layer | Matrix Requires | Task Says | Status |
 | --- | --- | --- | --- | --- |
 | T1, T3, T23, T25–T27, T30 | Pure domain or client/docs contract | unit | unit | ✅ OK |
-| T2, T4–T24, T29 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
+| T2, T4–T24, T29, T33–T37 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
 | T28, T31–T32 | User-visible or real runtime acceptance | e2e | e2e | ✅ OK |
 
 No implementation task defers required tests to another task. Entity/config wiring in T2 is exercised by its co-located integration tests rather than marked `Tests: none`.
 
 ## Planned Batch Packing
 
-The 32 tasks form four sequential phase-aligned batches:
+The 37 tasks form four sequential phase-aligned batches:
 
 1. Batch 1: Phases 1–2, T1–T8.
 2. Batch 2: Phases 3–4, T9–T16.
-3. Batch 3: Phases 5–6, T17–T24.
+3. Batch 3: Phases 5–6, T17–T24 plus the T33–T37 topology-removal split between T20 and T21.
 4. Batch 4: Phases 7–8, T25–T32.
 
 Each batch worker executes its eight tasks in order and never spawns sub-agents. A fresh independent Verifier runs after T32 regardless of the batching choice.
