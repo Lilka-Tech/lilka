@@ -24,10 +24,8 @@ export const HookDefinitionDraftSchema = z
 		actions: z.array(HookActionDraftSchema).max(128),
 	})
 	.strict();
-export const HookActorSchema = z.object({ userId: z.uuid() }).strict();
 export const HookMutationInputSchema = z
 	.object({
-		actor: HookActorSchema,
 		id: z.uuid().optional(),
 		draft: HookDefinitionDraftSchema,
 		expectedRevision: z.number().int().positive().optional(),
@@ -35,17 +33,15 @@ export const HookMutationInputSchema = z
 	.strict();
 export const HookIdInputSchema = z
 	.object({
-		actor: HookActorSchema,
 		id: z.uuid(),
 		expectedRevision: z.number().int().positive().optional(),
 	})
 	.strict();
 export const HookOwnerInputSchema = z
-	.object({ actor: HookActorSchema, owner: HookOwnerSchema })
+	.object({ owner: HookOwnerSchema })
 	.strict();
 export const HookPreviewInputSchema = z
 	.object({
-		actor: HookActorSchema,
 		owners: z.object({ user: z.uuid(), project: z.uuid(), agent: z.uuid() }),
 		event: HookEventSchema,
 		metadata: z.record(z.string(), z.unknown()).default({}),
@@ -53,14 +49,13 @@ export const HookPreviewInputSchema = z
 	.strict();
 export const HookExecutionInputSchema = z
 	.object({
-		actor: HookActorSchema,
 		projectId: z.uuid(),
 		cursor: z.string().regex(/^\d+$/).optional(),
 		limit: z.number().int().min(1).max(100).default(50),
 	})
 	.strict();
 export const HookMigrationDiagnosticsInputSchema = z
-	.object({ actor: HookActorSchema, owner: HookOwnerSchema })
+	.object({ owner: HookOwnerSchema })
 	.strict();
 
 const HookActionResponseSchema = z.object({

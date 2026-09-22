@@ -12,6 +12,7 @@ import { QueryModelPreferencesUseCase } from './domain/use-cases/query-model-pre
 import { RemoveModelPreferenceUseCase } from './domain/use-cases/remove-model-preference.use-case';
 import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settings.use-case';
 import { UserSettingsRouter } from './inbound/routers/user-settings.router';
+import { DesktopTrpcContext } from './inbound/middlewares/desktop-trpc.context';
 import { AuthorIdentityMigrationSeed } from './outbound/seed/author-identity-migration.seed';
 import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
 import { FileViewPreferenceMigrationSeed } from './outbound/seed/file-view-preference-migration.seed';
@@ -29,6 +30,7 @@ import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-s
     UserSettingsRepository,
     IdentityLinkRepository,
     UserSettingsRouter,
+    DesktopTrpcContext,
     ModelPreferenceSeed,
     UserSettingsRecoveryMigrationSeed,
     ContextWindowCapMigrationSeed,
@@ -46,6 +48,6 @@ import { UserSettingsSchemaMigrationSeed } from './outbound/seed/user-settings-s
     RemoveModelPreferenceUseCase,
     QueryModelPreferencesUseCase,
   ],
-  exports: [GetOrCreateDefaultUserSettingsUseCase, UserSettingsRepository, IdentityLinkRepository],
+  exports: [GetOrCreateDefaultUserSettingsUseCase, UserSettingsRepository, IdentityLinkRepository, DesktopTrpcContext],
 })
 export class UserSettingsModule {}

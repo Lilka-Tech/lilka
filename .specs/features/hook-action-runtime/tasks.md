@@ -567,9 +567,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-01–06, HAR-35, HAR-38–43, HAR-52, HAR-54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [x] Route tests cover all scopes, ownership failures, invalid fields, revision conflict, unavailable references, disabled override, compose preview, redaction, and pagination.
+- [x] Router derives the acting User from authenticated server context; no request-supplied actor ID can forge User/Project/Agent ownership, and route tests cover all scopes, ownership failures, invalid fields, revision conflict, unavailable references, disabled override, compose preview, redaction, and pagination.
 - [x] Generated client is refreshed without overwriting the preexisting user-owned baseline accidentally.
-- [x] Generated gate passes; commit is `feat(hooks): expose configuration api`.
+- [x] Generated gate passes; repair commit is `fix(hooks): bind configuration api to authenticated actor`.
 **Tests**: integration
 **Gate**: full
 
@@ -582,9 +582,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-33–37, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [x] Old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted.
-- [x] At least 10 task-owned portability cases pass.
-- [x] Quick gate passes; commit is `feat(portability): version project hooks`.
+- [ ] Primary `BuildProjectSnapshot` and `ApplyProjectSnapshot` flows read/write real Hook repositories transactionally; old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted end to end.
+- [ ] At least 10 task-owned portability cases pass against the real snapshot flows and repositories.
+- [ ] Full gate passes; repair commit is `fix(portability): wire project hook snapshots`.
 **Tests**: integration
 **Gate**: full
 
@@ -612,9 +612,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [x] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one target or diagnostic.
-- [x] Representative pre-migration databases produce equivalent effective plans and a byte-stable second run.
-- [x] Build gate passes; commit is `feat(hooks): migrate legacy behavior state`.
+- [ ] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one executable target or explicit diagnostic.
+- [ ] Representative pre-migration databases produce equivalent effective plans and equivalent operational execution through the real Hook runtime, with a byte-stable second run and no legacy executor dependency.
+- [ ] Build gate passes; repair commit is `fix(hooks): prove migrated behavior execution`.
 **Tests**: integration
 **Gate**: build
 

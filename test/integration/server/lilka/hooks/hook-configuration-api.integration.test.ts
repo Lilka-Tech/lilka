@@ -5,6 +5,7 @@ import { AgentEntity } from "@/server/lilka/agents/domain/entities/agent.entity"
 import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/entities/execution-trace.entity";
 import { TraceEventEntity } from "@/server/lilka/execution-traces/domain/entities/trace-event.entity";
 import { HookConfigurationService } from "@/server/lilka/hooks/inbound/hook-configuration.service";
+import { HookMutationInputSchema } from "@/server/lilka/hooks/inbound/dtos/hook-configuration.dto";
 import { HookConfigurationRouter } from "@/server/lilka/hooks/inbound/routers/hook-configuration.router";
 import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
 import { LILKA_SQLITE_ENTITIES } from "../../../../shared/lilka-sqlite-test-db";
@@ -17,6 +18,7 @@ describe("Hook configuration API", () => {
 	const projectId = randomUUID();
 	const agentId = randomUUID();
 	const actor = { userId };
+	const otherActor = { userId: otherUserId };
 	const action = (order = 0) => ({
 		config: {
 			id: randomUUID(),
@@ -63,10 +65,9 @@ describe("Hook configuration API", () => {
 	afterAll(() => db.destroy());
 
 	it("creates and lists a Project Hook only for its owner", async () => {
-		const created = await router.createHook({ actor, draft: draft() });
+		const created = await router.createHook(actor, { draft: draft() });
 		expect(
-			await router.listHooks({
-				actor,
+			await router.listHooks(actor, {
 				owner: { type: "project", id: projectId },
 			}),
 		).toEqual([
@@ -74,26 +75,30 @@ describe("Hook configuration API", () => {
 		]);
 	});
 	it("supports User-scoped Hooks", async () => {
-		const created = await router.createHook({
-			actor,
+		const created = await router.createHook(actor, {
 			draft: draft({ type: "user", id: userId }),
 		});
 		expect(created).toMatchObject({ ownerType: "user", ownerId: userId });
 	});
 	it("supports Agent-scoped Hooks through its Project owner", async () => {
-		const created = await router.createHook({
-			actor,
+		const created = await router.createHook(actor, {
 			draft: draft({ type: "agent", id: agentId }),
 		});
 		expect(created).toMatchObject({ ownerType: "agent", ownerId: agentId });
 	});
 	it("rejects ownership failures", async () => {
 		await expect(
-			router.listHooks({
-				actor: { userId: otherUserId },
+			router.listHooks(otherActor, {
 				owner: { type: "project", id: projectId },
 			}),
 		).rejects.toMatchObject({ code: "FORBIDDEN" });
+	});
+	it("cannot spoof an owner through public request input", async () => {
+		expect(HookMutationInputSchema.safeParse({ actor: { userId }, draft: draft() }).success).toBe(false);
+		await expect(router.createHook(otherActor, { draft: draft() })).rejects.toMatchObject({ code: "FORBIDDEN" });
+	});
+	it("requires an authenticated server context", async () => {
+		expect(() => router.createHook({ userId: null }, { draft: draft() })).toThrow("AUTHENTICATION_REQUIRED");
 	});
 	it("returns field-level draft diagnostics", () => {
 		const invalid = draft();
@@ -101,7 +106,7 @@ describe("Hook configuration API", () => {
 			kind: "fallback",
 			actionId: randomUUID(),
 		} as never;
-		expect(router.validateHookDraft({ actor, draft: invalid })).toEqual({
+		expect(router.validateHookDraft(actor, { draft: invalid })).toEqual({
 			valid: false,
 			diagnostics: [
 				expect.objectContaining({ code: "HOOK_FALLBACK_NOT_FOUND" }),
@@ -126,21 +131,19 @@ describe("Hook configuration API", () => {
 			},
 		] as never;
 		await expect(
-			router.createHook({ actor, draft: missing }),
+			router.createHook(actor, { draft: missing }),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 	});
 	it("updates only with the current revision", async () => {
-		const created = await router.createHook({ actor, draft: draft() });
-		const updated = await router.updateHook({
-			actor,
+		const created = await router.createHook(actor, { draft: draft() });
+		const updated = await router.updateHook(actor, {
 			id: created.id,
 			expectedRevision: 1,
 			draft: { ...draft(), enabled: false },
 		});
 		expect(updated).toMatchObject({ enabled: false, revision: 2 });
 		await expect(
-			router.updateHook({
-				actor,
+			router.updateHook(actor, {
 				id: created.id,
 				expectedRevision: 1,
 				draft: draft(),
@@ -148,21 +151,19 @@ describe("Hook configuration API", () => {
 		).rejects.toMatchObject({ code: "CONFLICT" });
 	});
 	it("deletes only with the current revision", async () => {
-		const created = await router.createHook({ actor, draft: draft() });
+		const created = await router.createHook(actor, { draft: draft() });
 		expect(
-			await router.deleteHook({ actor, id: created.id, expectedRevision: 1 }),
+			await router.deleteHook(actor, { id: created.id, expectedRevision: 1 }),
 		).toEqual({ success: true });
 	});
 	it("previews a terminal disabled override", async () => {
-		await router.createHook({
-			actor,
+		await router.createHook(actor, {
 			draft: {
 				...draft({ type: "project", id: projectId }, "override"),
 				enabled: false,
 			},
 		});
-		const plan = await router.previewEffectiveHooks({
-			actor,
+		const plan = await router.previewEffectiveHooks(actor, {
 			owners: { user: userId, project: projectId, agent: agentId },
 			event: { boundary: "tool", phase: "after" },
 			metadata: {},
@@ -180,16 +181,13 @@ describe("Hook configuration API", () => {
 			name: "Compose agent",
 			scopeProjectId: composeProject,
 		});
-		await router.createHook({
-			actor,
+		await router.createHook(actor, {
 			draft: draft({ type: "user", id: userId }),
 		});
-		await router.createHook({
-			actor,
+		await router.createHook(actor, {
 			draft: draft({ type: "project", id: composeProject }),
 		});
-		const plan = await router.previewEffectiveHooks({
-			actor,
+		const plan = await router.previewEffectiveHooks(actor, {
 			owners: { user: userId, project: composeProject, agent: composeAgent },
 			event: { boundary: "tool", phase: "after" },
 			metadata: {},
@@ -223,8 +221,7 @@ describe("Hook configuration API", () => {
 				occurredAt: new Date(),
 			},
 		]);
-		const first = await router.inspectHookExecutions({
-			actor,
+		const first = await router.inspectHookExecutions(actor, {
 			projectId,
 			cursor: "0",
 			limit: 1,
@@ -235,8 +232,7 @@ describe("Hook configuration API", () => {
 		});
 		expect(
 			(
-				await router.inspectHookExecutions({
-					actor,
+				await router.inspectHookExecutions(actor, {
 					projectId,
 					cursor: first.nextCursor,
 					limit: 1,
@@ -246,13 +242,12 @@ describe("Hook configuration API", () => {
 	});
 	it("reports migration provenance without secret state", async () => {
 		const repository = db.getRepository("HookDefinitionEntity");
-		const row = (await router.createHook({ actor, draft: draft() })) as any;
+		const row = (await router.createHook(actor, { draft: draft() })) as any;
 		await repository.update(row.id, {
 			migrationSource: { kind: "behavior", id: "legacy-1" },
 		});
 		expect(
-			await router.hookMigrationDiagnostics({
-				actor,
+			await router.hookMigrationDiagnostics(actor, {
 				owner: { type: "project", id: projectId },
 			}),
 		).toContainEqual({

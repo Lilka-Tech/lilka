@@ -66,6 +66,7 @@ import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
 import { UserSettingsModule } from './user-settings/user-settings.module';
+import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
 import { WorktreesModule } from './worktrees/worktrees.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');
@@ -172,6 +173,7 @@ function toPromptDirectiveError(cause: unknown): PromptDirectiveFileMentionError
 @Module({
   imports: [
     TRPCModule.forRoot({
+      context: DesktopTrpcContext,
       logger: trpcLogger,
       globalMiddlewares: [SqliteQueryIsolationMiddleware],
       errorFormatter({ shape, error }) {

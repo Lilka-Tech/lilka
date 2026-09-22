@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { TRPCError } from '@trpc/server';
-import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { Ctx, Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import {
   HookDefinitionListSchema,
@@ -23,46 +23,54 @@ export class HookConfigurationRouter {
   constructor(private readonly hooks: HookConfigurationService) {}
 
   @Query({ input: HookOwnerInputSchema, output: HookDefinitionListSchema })
-  listHooks(@Input() input: z.infer<typeof HookOwnerInputSchema>) {
-    return this.hooks.list(input.actor.userId, input.owner).catch(throwHookError);
+  listHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookOwnerInputSchema>) {
+    return this.hooks.list(requireActor(ctx), input.owner).catch(throwHookError);
   }
 
   @Mutation({ input: HookMutationInputSchema, output: HookValidationResponseSchema })
-  validateHookDraft(@Input() input: z.infer<typeof HookMutationInputSchema>) {
+  validateHookDraft(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
+    requireActor(ctx);
     return this.hooks.validate(input.draft);
   }
 
   @Mutation({ input: HookMutationInputSchema, output: HookDefinitionResponseSchema })
-  createHook(@Input() input: z.infer<typeof HookMutationInputSchema>) {
-    return this.hooks.create(input.actor.userId, input.draft).catch(throwHookError);
+  createHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
+    return this.hooks.create(requireActor(ctx), input.draft).catch(throwHookError);
   }
 
   @Mutation({ input: HookMutationInputSchema, output: HookDefinitionResponseSchema })
-  updateHook(@Input() input: z.infer<typeof HookMutationInputSchema>) {
+  updateHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
     if (!input.expectedRevision || !input.id) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_ID_AND_REVISION_REQUIRED' });
-    return this.hooks.update(input.actor.userId, input.id, input.expectedRevision, input.draft).catch(throwHookError);
+    return this.hooks.update(requireActor(ctx), input.id, input.expectedRevision, input.draft).catch(throwHookError);
   }
 
   @Mutation({ input: HookIdInputSchema })
-  deleteHook(@Input() input: z.infer<typeof HookIdInputSchema>) {
+  deleteHook(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookIdInputSchema>) {
     if (!input.expectedRevision) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_REVISION_REQUIRED' });
-    return this.hooks.delete(input.actor.userId, input.id, input.expectedRevision).catch(throwHookError);
+    return this.hooks.delete(requireActor(ctx), input.id, input.expectedRevision).catch(throwHookError);
   }
 
   @Query({ input: HookPreviewInputSchema, output: HookPreviewResponseSchema })
-  previewEffectiveHooks(@Input() input: z.infer<typeof HookPreviewInputSchema>) {
-    return this.hooks.preview(input.actor.userId, input).catch(throwHookError);
+  previewEffectiveHooks(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookPreviewInputSchema>) {
+    return this.hooks.preview(requireActor(ctx), input).catch(throwHookError);
   }
 
   @Query({ input: HookExecutionInputSchema, output: HookExecutionPageSchema })
-  inspectHookExecutions(@Input() input: z.infer<typeof HookExecutionInputSchema>) {
-    return this.hooks.executions(input.actor.userId, input.projectId, input.cursor, input.limit).catch(throwHookError);
+  inspectHookExecutions(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookExecutionInputSchema>) {
+    return this.hooks.executions(requireActor(ctx), input.projectId, input.cursor, input.limit).catch(throwHookError);
   }
 
   @Query({ input: HookMigrationDiagnosticsInputSchema, output: HookMigrationDiagnosticsSchema })
-  hookMigrationDiagnostics(@Input() input: z.infer<typeof HookMigrationDiagnosticsInputSchema>) {
-    return this.hooks.diagnostics(input.actor.userId, input.owner).catch(throwHookError);
+  hookMigrationDiagnostics(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMigrationDiagnosticsInputSchema>) {
+    return this.hooks.diagnostics(requireActor(ctx), input.owner).catch(throwHookError);
   }
+}
+
+export interface DesktopAuthenticatedContext { userId: string | null }
+
+function requireActor(ctx: DesktopAuthenticatedContext): string {
+  if (!ctx?.userId) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'AUTHENTICATION_REQUIRED' });
+  return ctx.userId;
 }
 
 function throwHookError(error: unknown): never {
