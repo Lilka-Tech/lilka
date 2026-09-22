@@ -69,7 +69,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         expect(operation.contract).toHaveProperty('providerNeutral.space.questions');
         expect(operation.contract).toHaveProperty('wire.questions');
         expect(operation.contract).toHaveProperty('normalization');
-        expect(operation.argumentCoverage.sources).toEqual(['constant']);
+        expect(operation.argumentCoverage.sources).toEqual(key === 'system1First' ? ['message_slot', 'constant'] : ['constant']);
         const covered = operation.argumentCoverage.capabilities as any[];
         expect(covered).toHaveLength(1);
         expect(covered[0].requiredFields).toEqual([
