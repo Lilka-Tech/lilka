@@ -19,10 +19,12 @@ import { withPortableRootLock } from '@/server/lilka/harness/portable/portable-r
 import { PortableSyncStateService } from '@/server/lilka/harness/portable/portable-sync-state.service';
 import { PortableConfigurationReconciliationService } from '@/server/lilka/harness/portable-resources/portable-configuration-reconciliation.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
+import type { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
+import type { ResolvedPortableRoot } from '../../portable/portable-root.types';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
 // A projection that keeps failing (e.g. a resource changed outside projection)
@@ -31,6 +33,8 @@ const INVALIDATION_DEBOUNCE_MS = 300;
 // tight reconcile loop, while healthy projects stay responsive.
 const FAILURE_BACKOFF_BASE_MS = 5_000;
 const FAILURE_BACKOFF_MAX_MS = 5 * 60_000;
+type ProjectionBackoff = { until: number; failures: number; fingerprint?: string; mutationVersion: number };
+type ProjectionAttempt = { backoff?: ProjectionBackoff; mutationVersion: number; now: number; epoch: number };
 const PROJECTED_TABLES = new Set([
   'project_entity',
   'knowledge_lab_entity',
@@ -83,7 +87,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   private rerun = false;
   private activeRefresh?: Promise<void>;
   private readonly dirtyProjects = new Set<string>();
-  private readonly failureBackoff = new Map<string, { until: number; failures: number; fingerprint?: string; mutationVersion: number }>();
+  private readonly failureBackoff = new Map<string, ProjectionBackoff>();
   private readonly projectionContext = new AsyncLocalStorage<boolean>();
   private readonly mutationVersions = new Map<string, number>();
   private mutationVersion = 0;
@@ -258,104 +262,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     try {
       const projects = await this.projects.findAll();
       for (const project of projects) {
-        if (this.shouldAbort()) return;
-        if (projectIds && !projectIds.has(project.id)) continue;
-        // The home/Default project is not Git-backed and has no repository to project into.
-        if (isHomeProjectPath(project.localFolderPath)) continue;
-        if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) continue;
-        if (!project.harnessSharingEnabled || project.harnessAdoptionStatus !== 'adopted') continue;
-        const backoff = this.failureBackoff.get(project.id);
-        const mutationVersion = this.projectMutationVersion(project.id);
-        let harnessRoot: string;
-        try {
-          harnessRoot = this.location.resolveForProject(project).harnessRoot;
-        } catch {
-          continue;
-        }
-        const portable =
-          typeof this.location.resolvePortableForProject === 'function' ? await this.location.resolvePortableForProject(project).catch(() => null) : null;
-        if (portable && (portable.migrationState === 'migrated' || portable.migrationState === 'incomplete')) {
-          // If fingerprinting itself failed, retain a bounded cooldown until an
-          // actual local mutation or the timer gives it another opportunity.
-          if (backoff && !backoff.fingerprint && backoff.until > now && backoff.mutationVersion === mutationVersion) continue;
-          try {
-            const fingerprint = await this.portableFingerprint(portable.root);
-            const changedSinceFailure = backoff && (backoff.fingerprint !== fingerprint || backoff.mutationVersion !== mutationVersion);
-            if (backoff && backoff.until > now && !changedSinceFailure) continue;
-            if (changedSinceFailure) this.failureBackoff.delete(project.id);
-            const locallyDirty = localInvalidation || projectIds?.has(project.id) || this.dirtyProjects.has(project.id) || this.dirtyProjects.has('*');
-            if (!backoff && !locallyDirty && this.portableFingerprints.get(project.id) === fingerprint) continue;
-            const current = await this.projects.findById(project.id);
-            if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
-            if (this.shouldAbort()) return;
-            if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {
-              this.rerun = true;
-              continue;
-            }
-            if (!this.portableConfigurationReconciliation || !this.portableManifests) throw new Error('Portable configuration reconciler is unavailable');
-            await this.projectionContext.run(true, () =>
-              withPortableRootLock(portable.root, async () => {
-                await this.knowledgePortable?.sync(project.id, portable.root);
-                const reconciliation = await this.portableConfigurationReconciliation!.synchronize(
-                  portable.root,
-                  project.id,
-                  () =>
-                    this.snapshots.execute(project.id, {
-                      includePortableKnowledge: true,
-                      automaticSharing: true,
-                    }),
-                  async (snapshot, removedResources) => {
-                    if (!this.applySnapshot) throw new Error('Portable configuration importer is unavailable');
-                    await this.applySnapshot.execute(project.id, snapshot, {
-                      reviewedHarness: false,
-                      portableDeletions: removedResources,
-                    });
-                  },
-                );
-                if (reconciliation.conflicts.length)
-                  throw new Error(`Portable configuration conflicts require review: ${JSON.stringify(reconciliation.conflicts)}`);
-                const localRoot = join(resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka')), 'portable', project.id);
-                if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
-                if (this.portableDatabaseHistory) await this.portableDatabaseHistory.projectProject(portable.root, project.id);
-                else {
-                  if (!this.portableHistory) throw new Error('Portable history projector is unavailable');
-                  await this.portableHistory.project(portable.root, await this.snapshots.execute(project.id));
-                }
-                if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
-                this.portableFingerprints.set(project.id, await this.portableFingerprint(portable.root));
-              }),
-            );
-            this.failureBackoff.delete(project.id);
-            this.portableSyncState?.clearProjectionFailure(project.id);
-          } catch (error) {
-            this.portableSyncState?.recordProjectionFailure(project.id, portable.root, error);
-            // Record the post-attempt filesystem so our own partial writes do
-            // not bypass cooldown. Keep the initial local version: a user edit
-            // arriving during this attempt must still wake the next refresh.
-            const fingerprint = await this.portableFingerprint(portable.root).catch(() => undefined);
-            this.registerFailure(project.id, fingerprint, mutationVersion);
-            this.logger.warn(`projectId="${project.id}" portable history projection failed: ${this.message(error)}`);
-          }
-          continue;
-        }
-        if (backoff && backoff.until > now && backoff.mutationVersion === mutationVersion) continue;
-        if (!(await this.filesystem.isConfigured(harnessRoot))) continue;
-        try {
-          const current = await this.projects.findById(project.id);
-          if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') continue;
-          await this.filesystem.readManifest(harnessRoot);
-          const snapshot = await this.snapshots.execute(project.id);
-          if (this.shouldAbort()) return;
-          if (this.activeTransactions.size > 0 || this.transactionEpoch !== epoch) {
-            this.rerun = true;
-            continue;
-          }
-          await this.projectionContext.run(true, () => this.migration.migrateV4(harnessRoot, snapshot, project.id));
-          this.failureBackoff.delete(project.id);
-        } catch (error) {
-          this.registerFailure(project.id);
-          this.logger.warn(`projectId="${project.id}" Harness projection refresh failed: ${this.message(error)}`);
-        }
+        if (await this.refreshProject(project, { projectIds, localInvalidation, epoch, now })) return;
       }
     } finally {
       this.running = false;
@@ -365,6 +272,184 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       }
       this.scheduleBackoffRetry();
     }
+  }
+
+  private async refreshProject(
+    project: ProjectEntity,
+    context: { projectIds?: Set<string>; localInvalidation: boolean; epoch: number; now: number },
+  ): Promise<boolean> {
+    if (this.shouldAbort()) return true;
+    if (!this.isProjectInScope(project, context.projectIds)) return false;
+    const harnessRoot = this.projectHarnessRoot(project);
+    if (!harnessRoot) return false;
+    const attempt = { backoff: this.failureBackoff.get(project.id), mutationVersion: this.projectMutationVersion(project.id), now: context.now, epoch: context.epoch };
+    const portable = await this.resolvePortableRoot(project);
+    if (portable && this.isPortableProjection(portable)) {
+      return this.refreshPortableProject(project, portable, { ...attempt, projectIds: context.projectIds, localInvalidation: context.localInvalidation });
+    }
+    return this.refreshLegacyProject(project, harnessRoot, attempt);
+  }
+
+  private isProjectInScope(project: ProjectEntity, projectIds?: Set<string>): boolean {
+    if (projectIds && !projectIds.has(project.id)) return false;
+    if (isHomeProjectPath(project.localFolderPath)) return false;
+    if (!project.localFolderPath?.trim() && !project.harnessRepositoryPath?.trim()) return false;
+    return project.harnessSharingEnabled && project.harnessAdoptionStatus === 'adopted';
+  }
+
+  private projectHarnessRoot(project: ProjectEntity): string | null {
+    try {
+      return this.location.resolveForProject(project).harnessRoot;
+    } catch {
+      return null;
+    }
+  }
+
+  private resolvePortableRoot(project: ProjectEntity): Promise<ResolvedPortableRoot | null> {
+    if (typeof this.location.resolvePortableForProject !== 'function') return Promise.resolve(null);
+    return this.location.resolvePortableForProject(project).catch(() => null);
+  }
+
+  private isPortableProjection(portable: ResolvedPortableRoot): boolean {
+    return portable.migrationState === 'migrated' || portable.migrationState === 'incomplete';
+  }
+
+  private async refreshPortableProject(
+    project: ProjectEntity,
+    portable: ResolvedPortableRoot,
+    attempt: ProjectionAttempt & { projectIds?: Set<string>; localInvalidation: boolean },
+  ): Promise<boolean> {
+    const { backoff, mutationVersion, now, epoch, projectIds, localInvalidation } = attempt;
+    if (this.blocksPortableRetry(backoff, mutationVersion, now)) return false;
+    try {
+      return await this.performPortableRefresh(project, portable, { backoff, mutationVersion, now, epoch, projectIds, localInvalidation });
+    } catch (error) {
+      await this.recordPortableFailure(project, portable, mutationVersion, error);
+    }
+    return false;
+  }
+
+  private blocksPortableRetry(backoff: ProjectionBackoff | undefined, mutationVersion: number, now: number): boolean {
+    return Boolean(backoff && !backoff.fingerprint && backoff.until > now && backoff.mutationVersion === mutationVersion);
+  }
+
+  private async performPortableRefresh(
+    project: ProjectEntity,
+    portable: ResolvedPortableRoot,
+    attempt: ProjectionAttempt & { projectIds?: Set<string>; localInvalidation: boolean },
+  ): Promise<boolean> {
+    const fingerprint = await this.portableFingerprint(portable.root);
+    if (this.skipPortableFingerprint(project, fingerprint, attempt)) return false;
+    const current = await this.projects.findById(project.id);
+    if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') return false;
+    if (this.shouldAbort()) return true;
+    if (this.projectionTransactionChanged(attempt.epoch)) return false;
+    await this.projectPortableConfiguration(project, portable);
+    this.failureBackoff.delete(project.id);
+    this.portableSyncState?.clearProjectionFailure(project.id);
+    return false;
+  }
+
+  private skipPortableFingerprint(
+    project: ProjectEntity,
+    fingerprint: string,
+    attempt: ProjectionAttempt & { projectIds?: Set<string>; localInvalidation: boolean },
+  ): boolean {
+    const { backoff, mutationVersion, now, projectIds, localInvalidation } = attempt;
+    const changedSinceFailure = this.portableChangedSinceFailure(backoff, fingerprint, mutationVersion);
+    if (this.backoffBlocksFingerprint(backoff, changedSinceFailure, now)) return true;
+    if (changedSinceFailure) this.failureBackoff.delete(project.id);
+    return this.unchangedPortableFingerprint(project, fingerprint, backoff, projectIds, localInvalidation);
+  }
+
+  private portableChangedSinceFailure(backoff: ProjectionBackoff | undefined, fingerprint: string, mutationVersion: number): boolean {
+    return Boolean(backoff && (backoff.fingerprint !== fingerprint || backoff.mutationVersion !== mutationVersion));
+  }
+
+  private backoffBlocksFingerprint(backoff: ProjectionBackoff | undefined, changedSinceFailure: boolean, now: number): boolean {
+    return Boolean(backoff && backoff.until > now && !changedSinceFailure);
+  }
+
+  private unchangedPortableFingerprint(
+    project: ProjectEntity,
+    fingerprint: string,
+    backoff: ProjectionBackoff | undefined,
+    projectIds: Set<string> | undefined,
+    localInvalidation: boolean,
+  ): boolean {
+    const locallyDirty = localInvalidation || projectIds?.has(project.id) || this.dirtyProjects.has(project.id) || this.dirtyProjects.has('*');
+    return !backoff && !locallyDirty && this.portableFingerprints.get(project.id) === fingerprint;
+  }
+
+  private projectionTransactionChanged(epoch: number): boolean {
+    if (this.activeTransactions.size === 0 && this.transactionEpoch === epoch) return false;
+    this.rerun = true;
+    return true;
+  }
+
+  private async projectPortableConfiguration(project: ProjectEntity, portable: ResolvedPortableRoot): Promise<void> {
+    if (!this.portableConfigurationReconciliation || !this.portableManifests) throw new Error('Portable configuration reconciler is unavailable');
+    await this.projectionContext.run(true, () =>
+      withPortableRootLock(portable.root, async () => {
+        await this.knowledgePortable?.sync(project.id, portable.root);
+        const reconciliation = await this.portableConfigurationReconciliation!.synchronize(
+          portable.root,
+          project.id,
+          () => this.snapshots.execute(project.id, { includePortableKnowledge: true, automaticSharing: true }),
+          async (snapshot, removedResources) => {
+            if (!this.applySnapshot) throw new Error('Portable configuration importer is unavailable');
+            await this.applySnapshot.execute(project.id, snapshot, { reviewedHarness: false, portableDeletions: removedResources });
+          },
+        );
+        if (reconciliation.conflicts.length)
+          throw new Error(`Portable configuration conflicts require review: ${JSON.stringify(reconciliation.conflicts)}`);
+        await this.projectPortableHistory(project, portable);
+        this.portableFingerprints.set(project.id, await this.portableFingerprint(portable.root));
+      }),
+    );
+  }
+
+  private async projectPortableHistory(project: ProjectEntity, portable: ResolvedPortableRoot): Promise<void> {
+    const localRoot = join(resolve(process.env.LILKA_DATA_DIR?.trim() || join(homedir(), '.lilka')), 'portable', project.id);
+    if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
+    if (this.portableDatabaseHistory) await this.portableDatabaseHistory.projectProject(portable.root, project.id);
+    else {
+      if (!this.portableHistory) throw new Error('Portable history projector is unavailable');
+      await this.portableHistory.project(portable.root, await this.snapshots.execute(project.id));
+    }
+    if (this.portableHistoryImport) await this.portableHistoryImport.importProject(portable.root, localRoot, project.id);
+  }
+
+  private async recordPortableFailure(project: ProjectEntity, portable: ResolvedPortableRoot, mutationVersion: number, error: unknown): Promise<void> {
+    this.portableSyncState?.recordProjectionFailure(project.id, portable.root, error);
+    const fingerprint = await this.portableFingerprint(portable.root).catch(() => undefined);
+    this.registerFailure(project.id, fingerprint, mutationVersion);
+    this.logger.warn(`projectId="${project.id}" portable history projection failed: ${this.message(error)}`);
+  }
+
+  private async refreshLegacyProject(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt): Promise<boolean> {
+    try {
+      const snapshot = await this.prepareLegacyRefresh(project, harnessRoot, attempt);
+      if (!snapshot) return false;
+      if (this.shouldAbort()) return true;
+      if (this.projectionTransactionChanged(attempt.epoch)) return false;
+      await this.projectionContext.run(true, () => this.migration.migrateV4(harnessRoot, snapshot, project.id));
+      this.failureBackoff.delete(project.id);
+    } catch (error) {
+      this.registerFailure(project.id);
+      this.logger.warn(`projectId="${project.id}" Harness projection refresh failed: ${this.message(error)}`);
+    }
+    return false;
+  }
+
+  private async prepareLegacyRefresh(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt) {
+    const { backoff, mutationVersion, now } = attempt;
+    if (backoff && backoff.until > now && backoff.mutationVersion === mutationVersion) return null;
+    if (!(await this.filesystem.isConfigured(harnessRoot))) return null;
+    const current = await this.projects.findById(project.id);
+    if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') return null;
+    await this.filesystem.readManifest(harnessRoot);
+    return this.snapshots.execute(project.id);
   }
 
   /** Record an exponentially growing cooldown so a persistently failing project stops looping. */
