@@ -14,7 +14,7 @@ export class ConversationResumeAdapter implements ConversationResumeContract {
     private readonly moduleRef: ModuleRef,
   ) {}
 
-  async start(input: { conversationId: string; agentId: string; userPrompt: string }): Promise<Result<{ runId: string }>> {
+  async start(input: { conversationId: string; agentId: string; userPrompt: string; lifecycleTrigger?: 'manual' | 'schedule' }): Promise<Result<{ runId: string }>> {
     this.logger.info(
       { conversationId: input.conversationId, agentId: input.agentId, promptLength: input.userPrompt.length },
       'Resuming conversation from cron trigger',
@@ -24,6 +24,7 @@ export class ConversationResumeAdapter implements ConversationResumeContract {
         conversationId: input.conversationId as UUID,
         agentId: input.agentId as UUID,
         userPrompt: input.userPrompt,
+        lifecycleTrigger: input.lifecycleTrigger ?? 'schedule',
       });
       return [{ runId: snapshot.runId }, null];
     } catch (error) {

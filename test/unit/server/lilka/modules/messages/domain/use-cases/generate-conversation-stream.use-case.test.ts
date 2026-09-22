@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
+import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
@@ -911,34 +912,13 @@ describe('GenerateConversationStreamUseCase', () => {
     expect(persistedGeneration?.streamParts).toEqual([{ type: 'text-delta', text: 'recovered answer' }]);
   });
 
-  it('skips memory context when project.injectMemoryContext is false', async () => {
-    const projectId = '33333333-3333-4333-8333-333333333333';
-    let memoryBuildCalled = false;
-    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as GenerateConversationStreamUseCase & {
-      projects: { findOne: (query: unknown) => Promise<{ injectMemoryContext: boolean } | null> };
-      memoryContext: { buildContext: () => Promise<unknown> };
-    };
-    useCase.projects = {
-      findOne: async () => ({ injectMemoryContext: false }),
-    };
-    useCase.memoryContext = {
-      buildContext: async () => {
-        memoryBuildCalled = true;
-        return {};
-      },
-    };
-
-    const inject = await (useCase as any).shouldInjectMemoryContext(projectId);
-    expect(inject).toBe(false);
-
-    const injectMemory = await (useCase as any).shouldInjectMemoryContext(projectId);
-    if (!injectMemory) {
-      await Promise.resolve((useCase as any).EMPTY_MEMORY_CONTEXT ?? {});
-    } else {
-      await useCase.memoryContext.buildContext({});
-    }
-
-    expect(memoryBuildCalled).toBe(false);
+  it('derives memory context from the captured Hook plan without a legacy Project flag', async () => {
+    const service = new ConversationContextHookService({
+      execute: async () => ({ revision: 4, instructions: null, turnContext: null, context: { sections: ['secure:project-memory'], tokens: 8 } }),
+    });
+    const plan = await service.capture({ projectId: 'project-1', agentId: 'agent-1', conversationId: 'conversation-1', prompt: 'hello' });
+    expect(plan).toMatchObject({ revision: 4, context: { sections: ['secure:project-memory'] } });
+    expect('shouldInjectMemoryContext' in GenerateConversationStreamUseCase.prototype).toBe(false);
   });
 });
 

@@ -173,6 +173,7 @@ export class FireCronTriggerUseCase {
       conversationId,
       agentId,
       userPrompt: resumePrompt,
+      lifecycleTrigger: 'schedule',
     });
 
     if (resumeErr) {

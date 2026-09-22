@@ -96,6 +96,7 @@ import {
 } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
+import { StableAgentLifecycle } from '../../domain/services/stable-agent-lifecycle';
 import { buildSendTaskRouteCatalog } from '../../domain/services/send-task-route-validation';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
@@ -155,7 +156,11 @@ export class AiAdapter implements AiContract {
   generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const policy = params.agent.cognitivePolicy ?? (params.childExecution ? resolveCognitivePolicy(params.agent).policy : null);
     const stream = bindCognitiveOperationEvents(bindCognitivePolicy(policy, this.generateStreamInternal(params)), { agentId: params.agent.id });
-    return isDecisionOnly(params.agent) || isSystem2Forbidden() ? bindWithoutSystem2(stream) : stream;
+    const effective = isDecisionOnly(params.agent) || isSystem2Forbidden() ? bindWithoutSystem2(stream) : stream;
+    let lifecycle: StableAgentLifecycle | undefined;
+    try { lifecycle = this.moduleRef?.get(StableAgentLifecycle, { strict: false }); } catch {}
+    if (!lifecycle) return effective;
+    return lifecycle.executeStream({ boundary: 'model', operationId: params.modelCallId ?? params.generationRunId ?? randomUUID(), planRevision: 0, parentRunId: params.childExecution ? params.generationRunId : undefined, trigger: params.childExecution ? 'child' : 'conversation', signal: params.abortSignal }, effective) as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
   }
 
   private async *generateStreamInternal(inputParams: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {

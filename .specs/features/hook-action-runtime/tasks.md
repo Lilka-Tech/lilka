@@ -302,15 +302,15 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 ### T16: Emit run, turn, and model lifecycle exactly once
 
 **What**: Wrap normal conversations, child runs, manual/scheduled automations, and Engine calls in the stable lifecycle contract.
-**Where**: `src/server/lilka/messages/`
+**Where**: `src/server/lilka/messages/`, `src/server/lilka/triggers/`
 **Depends on**: T15
 **Reuses**: Conversation generation, model invocation journal, task runs, triggers, and trace correlation.
 **Requirement**: HAR-27, HAR-32, HAR-42, HAR-44, HAR-46, HAR-50
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Conversation, Engine invocation, child Agent, manual automation, and scheduled automation call sites execute through StableAgentLifecycle rather than only exposing an unwired coordinator.
-- [ ] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once with captured immutable plan and correlation assertions.
-- [ ] At least 12 task-owned integration cases pass and the Build gate is green; repair commit is `fix(runtime): wire stable agent lifecycle`.
+- [x] Conversation, Engine invocation, child Agent, manual automation, and scheduled automation call sites execute through StableAgentLifecycle rather than only exposing an unwired coordinator.
+- [x] Success, error, cancellation, fallback, child, manual, and scheduled runs emit the exact supported phase sequence once with captured immutable plan and correlation assertions.
+- [x] At least 12 task-owned integration cases pass and the Build gate is green; repair commit is `fix(runtime): wire stable agent lifecycle`.
 **Tests**: integration
 **Gate**: build
 

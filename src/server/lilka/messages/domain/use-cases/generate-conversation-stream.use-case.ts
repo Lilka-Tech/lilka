@@ -76,6 +76,7 @@ import { ObservedGenerationMetrics } from '../services/observed-generation-metri
 import { PromptDirectiveResolverService } from '../services/prompt-directive-resolver.service';
 import { StreamIdlePauseTracker } from '../services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError, withStreamIdleTimeout } from '../services/stream-idle-timeout';
+import { StableAgentLifecycle } from '../services/stable-agent-lifecycle';
 import { mergePersistableStreamParts } from '../services/stream-part-coalescence';
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
@@ -110,7 +111,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly knowledgeContext?: KnowledgeContextContract,
     @Optional() private readonly contextCheckpoints?: ContextCheckpointService,
     @Optional() private readonly contextHooks?: ConversationContextHookContract,
-    @Optional() private readonly contextHookCompatibilitySlot?: never,
+    @Optional() private readonly stableLifecycle?: StableAgentLifecycle,
     @Optional() private readonly guideResolver?: GuideResolverService,
     @Optional() private readonly contextHookPlanSlot?: never,
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
@@ -143,6 +144,8 @@ export class GenerateConversationStreamUseCase {
     accountUserId?: UUID;
     generationRunId?: UUID;
     requestStartedAt?: number;
+    lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule';
+    parentRunId?: string;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
     const agent = await this.agentService.queryAgentById(input.agentId);
@@ -158,7 +161,11 @@ export class GenerateConversationStreamUseCase {
         },
       },
     );
-    return yield* isSystem2Forbidden() || isDecisionOnly(agent) ? bindWithoutSystem2(stream, scopedInput.generationRunId) : stream;
+    const effective = isSystem2Forbidden() || isDecisionOnly(agent) ? bindWithoutSystem2(stream, scopedInput.generationRunId) : stream;
+    if (!this.stableLifecycle) return yield* effective;
+    const turn = this.stableLifecycle.executeStream({ boundary: 'turn', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, effective);
+    const run = this.stableLifecycle.executeStream({ boundary: 'run', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, turn);
+    return yield* run as AsyncGenerator<MessageStreamChunk, string, unknown>;
   }
 
   private async *executeForAgent(

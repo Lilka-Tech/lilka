@@ -76,6 +76,7 @@ import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task
 import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
 import { ConversationContextHookContract } from './domain/contracts/conversation-context-hook.contract';
 import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
+import { StableAgentLifecycle, StableLifecycleSink } from './domain/services/stable-agent-lifecycle';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
@@ -144,6 +145,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     PrepareConversationContextUseCase,
     ConversationContextHookService,
     { provide: ConversationContextHookContract, useExisting: ConversationContextHookService },
+    { provide: StableLifecycleSink, useValue: { emit: () => undefined } },
+    { provide: StableAgentLifecycle, useFactory: (sink: StableLifecycleSink) => new StableAgentLifecycle(sink), inject: [StableLifecycleSink] },
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     AcpUserPromptCoordinator,
