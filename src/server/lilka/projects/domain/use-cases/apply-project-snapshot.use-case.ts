@@ -1535,7 +1535,8 @@ export class ApplyProjectSnapshotUseCase {
       // resolve to an agent included in the snapshot. 'agent-controller' instead carries a provider
       // id validated below via the cognitive engine refs.
       if (behavior.key !== 'agent-controller' && behavior.prompts.executorKind === 'acp' && behavior.prompts.agentId?.trim()) {
-        if (!agents.has(behavior.prompts.agentId.trim())) throw new NotFoundException(`Snapshot behavior ACP agent ref is missing: ${behavior.prompts.agentId.trim()}`);
+        if (!agents.has(behavior.prompts.agentId.trim()))
+          throw new NotFoundException(`Snapshot behavior ACP agent ref is missing: ${behavior.prompts.agentId.trim()}`);
       }
       if ('__agentId' in behavior.prompts || 'prompt' in behavior.prompts)
         throw new BadRequestException('Behavior snapshot contains local or duplicate agent prompt data');

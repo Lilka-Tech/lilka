@@ -195,7 +195,17 @@ describe('ProjectSecretRouter user-scoped procedures', () => {
   it('lists user secrets scoped to the caller, entitlement not required for read', async () => {
     const service = {
       listScoped: mock(async () => [
-        { id: 'us-1', scope: 'user', ownerId: 'user-1', projectId: '', name: 'OPENAI_KEY', version: 1, status: 'active', createdAt: new Date(0), updatedAt: new Date(0) },
+        {
+          id: 'us-1',
+          scope: 'user',
+          ownerId: 'user-1',
+          projectId: '',
+          name: 'OPENAI_KEY',
+          version: 1,
+          status: 'active',
+          createdAt: new Date(0),
+          updatedAt: new Date(0),
+        },
       ]),
     };
     const entitlements = deniedEntitlement();
@@ -205,7 +215,9 @@ describe('ProjectSecretRouter user-scoped procedures', () => {
 
     expect(entitlements.require).not.toHaveBeenCalled();
     expect(service.listScoped).toHaveBeenCalledWith({ scope: 'user', ownerId: 'user-1' });
-    expect(result).toEqual([{ id: 'us-1', name: 'OPENAI_KEY', version: 1, status: 'active', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() }]);
+    expect(result).toEqual([
+      { id: 'us-1', name: 'OPENAI_KEY', version: 1, status: 'active', createdAt: new Date(0).toISOString(), updatedAt: new Date(0).toISOString() },
+    ]);
   });
 
   it('reveals a user secret for the caller without requiring the paid capability (read preserved)', async () => {

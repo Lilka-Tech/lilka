@@ -113,12 +113,26 @@ export function SecretsTab() {
           onSubmit={(event) => {
             event.preventDefault();
             if (!name.trim() || !value) return;
-            create.mutate({ name: name.trim(), value }, { onSuccess: () => { setName(''); setValue(''); } });
+            create.mutate(
+              { name: name.trim(), value },
+              {
+                onSuccess: () => {
+                  setName('');
+                  setValue('');
+                },
+              },
+            );
           }}
         >
           <label style={{ display: 'grid', gap: 4 }}>
             <span style={{ fontSize: 12 }}>{uiText('secrets.name')}</span>
-            <input aria-label={uiText('secrets.name')} value={name} placeholder={uiText('secrets.name.placeholder')} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+            <input
+              aria-label={uiText('secrets.name')}
+              value={name}
+              placeholder={uiText('secrets.name.placeholder')}
+              onChange={(e) => setName(e.target.value)}
+              style={inputStyle}
+            />
           </label>
           <label style={{ display: 'grid', gap: 4 }}>
             <span style={{ fontSize: 12 }}>{uiText('secrets.value')}</span>
@@ -168,17 +182,34 @@ export function SecretsTab() {
                 if (!ppName.trim() || !ppValue) return;
                 createPerProject.mutate(
                   { projectId, name: ppName.trim(), value: ppValue },
-                  { onSuccess: () => { setPpName(''); setPpValue(''); } },
+                  {
+                    onSuccess: () => {
+                      setPpName('');
+                      setPpValue('');
+                    },
+                  },
                 );
               }}
             >
               <label style={{ display: 'grid', gap: 4 }}>
                 <span style={{ fontSize: 12 }}>{uiText('secrets.name')}</span>
-                <input aria-label={uiText('secrets.projectPersonal.name')} value={ppName} placeholder={uiText('secrets.name.placeholder')} onChange={(e) => setPpName(e.target.value)} style={inputStyle} />
+                <input
+                  aria-label={uiText('secrets.projectPersonal.name')}
+                  value={ppName}
+                  placeholder={uiText('secrets.name.placeholder')}
+                  onChange={(e) => setPpName(e.target.value)}
+                  style={inputStyle}
+                />
               </label>
               <label style={{ display: 'grid', gap: 4 }}>
                 <span style={{ fontSize: 12 }}>{uiText('secrets.value')}</span>
-                <input aria-label={uiText('secrets.projectPersonal.value')} type="password" value={ppValue} onChange={(e) => setPpValue(e.target.value)} style={inputStyle} />
+                <input
+                  aria-label={uiText('secrets.projectPersonal.value')}
+                  type="password"
+                  value={ppValue}
+                  onChange={(e) => setPpValue(e.target.value)}
+                  style={inputStyle}
+                />
               </label>
               <button type="submit" className="lk-btn" disabled={createPerProject.isPending || !ppName.trim() || !ppValue}>
                 {uiText('secrets.create')}
@@ -194,7 +225,12 @@ export function SecretsTab() {
                 {revealed[secret.id] ? uiText('secrets.hide') : uiText('secrets.reveal')}
               </button>
               {canManage ? (
-                <button type="button" className="lk-btn-ghost" onClick={() => revokePerProject.mutate({ projectId, secretId: secret.id })} disabled={revokePerProject.isPending}>
+                <button
+                  type="button"
+                  className="lk-btn-ghost"
+                  onClick={() => revokePerProject.mutate({ projectId, secretId: secret.id })}
+                  disabled={revokePerProject.isPending}
+                >
                   {uiText('secrets.revoke')}
                 </button>
               ) : null}
@@ -207,7 +243,10 @@ export function SecretsTab() {
         <strong>{uiText('secrets.tab.shared')}</strong>
         {shared.data && shared.data.length === 0 ? <InlineStatus compact>{uiText('secrets.empty')}</InlineStatus> : null}
         {(shared.data ?? []).map((entry) => (
-          <div key={entry.secretId} style={{ display: 'flex', gap: 10, alignItems: 'center', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10 }}>
+          <div
+            key={entry.secretId}
+            style={{ display: 'flex', gap: 10, alignItems: 'center', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 10 }}
+          >
             <code style={{ flex: 1, color: 'var(--lk-fg-3)' }}>{revealed[entry.secretId] ?? uiText('secrets.masked')}</code>
             <span style={{ fontSize: 12, color: 'var(--lk-fg-3)' }}>
               {uiText('secrets.shared.by')} {entry.grantorUserId}
@@ -220,10 +259,20 @@ export function SecretsTab() {
       </div>
 
       {shareFor ? (
-        <div role="dialog" aria-label={uiText('secrets.share.dialog.title')} style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, display: 'grid', gap: 8, maxWidth: 420 }}>
+        <div
+          role="dialog"
+          aria-label={uiText('secrets.share.dialog.title')}
+          style={{ border: '1px solid var(--lk-border)', borderRadius: 8, padding: 12, display: 'grid', gap: 8, maxWidth: 420 }}
+        >
           <strong>{uiText('secrets.share.dialog.title')}</strong>
           {!canShare ? <InlineStatus tone="warning">{uiText('secrets.upgrade.sharing')}</InlineStatus> : null}
-          <input aria-label={uiText('secrets.share.grantee')} value={grantee} placeholder={uiText('secrets.share.grantee')} onChange={(e) => setGrantee(e.target.value)} style={inputStyle} />
+          <input
+            aria-label={uiText('secrets.share.grantee')}
+            value={grantee}
+            placeholder={uiText('secrets.share.grantee')}
+            onChange={(e) => setGrantee(e.target.value)}
+            style={inputStyle}
+          />
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               type="button"
@@ -232,7 +281,12 @@ export function SecretsTab() {
               onClick={() =>
                 share.mutate(
                   { secretId: shareFor, granteeUserId: grantee.trim() },
-                  { onSuccess: () => { setGrantee(''); setShareFor(null); } },
+                  {
+                    onSuccess: () => {
+                      setGrantee('');
+                      setShareFor(null);
+                    },
+                  },
                 )
               }
             >

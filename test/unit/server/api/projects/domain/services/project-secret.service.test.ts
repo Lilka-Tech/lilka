@@ -143,7 +143,15 @@ describe('ProjectSecretService', () => {
   });
 
   it('revealScoped returns the value for a user-scoped secret and audits with scope=user', async () => {
-    const metadata = makeMetadataRepo({ id: 'secret-9', scope: 'user', ownerId: 'user-42', name: 'OPENAI_KEY', version: 1, status: 'active', vaultRef: 'vault://ref' });
+    const metadata = makeMetadataRepo({
+      id: 'secret-9',
+      scope: 'user',
+      ownerId: 'user-42',
+      name: 'OPENAI_KEY',
+      version: 1,
+      status: 'active',
+      vaultRef: 'vault://ref',
+    });
     const service = new ProjectSecretService(vault, metadata, audit);
 
     const revealed = await service.revealScoped({ scope: 'user', ownerId: 'user-42' }, 'user-42', 'secret-9');
@@ -154,7 +162,15 @@ describe('ProjectSecretService', () => {
   });
 
   it('revealById reveals a secret regardless of scope (shared-secret path) and flags it shared in audit', async () => {
-    const metadata = makeMetadataRepo({ id: 'secret-9', scope: 'user', ownerId: 'owner-1', name: 'OPENAI_KEY', version: 2, status: 'active', vaultRef: 'vault://ref' });
+    const metadata = makeMetadataRepo({
+      id: 'secret-9',
+      scope: 'user',
+      ownerId: 'owner-1',
+      name: 'OPENAI_KEY',
+      version: 2,
+      status: 'active',
+      vaultRef: 'vault://ref',
+    });
     const service = new ProjectSecretService(vault, metadata, audit);
 
     const revealed = await service.revealById('secret-9', 'grantee-7');
@@ -184,14 +200,21 @@ describe('ProjectSecretService', () => {
     const metadata = makeMetadataRepo();
     const service = new ProjectSecretService(vault, metadata, audit);
 
-    await expect(service.createScoped({ scope: 'user_project', ownerId: 'user-42' }, 'user-42', 'db_url', 'v')).rejects.toThrow(
-      'A project is required',
-    );
+    await expect(service.createScoped({ scope: 'user_project', ownerId: 'user-42' }, 'user-42', 'db_url', 'v')).rejects.toThrow('A project is required');
     expect(metadata.save).not.toHaveBeenCalled();
   });
 
   it('listScoped filters user_project secrets by the (user, project) pair (SEC-22)', async () => {
-    const metadata = makeMetadataRepo({ id: 's1', scope: 'user_project', ownerId: 'user-42', projectId: 'project-7', name: 'DB_URL', version: 1, status: 'active', vaultRef: 'v' });
+    const metadata = makeMetadataRepo({
+      id: 's1',
+      scope: 'user_project',
+      ownerId: 'user-42',
+      projectId: 'project-7',
+      name: 'DB_URL',
+      version: 1,
+      status: 'active',
+      vaultRef: 'v',
+    });
     const service = new ProjectSecretService(vault, metadata, audit);
 
     await service.listScoped({ scope: 'user_project', ownerId: 'user-42', projectId: 'project-7' });
@@ -210,9 +233,13 @@ describe('ProjectSecretService', () => {
     const service = new ProjectSecretService(vault, metadata, audit);
 
     // Owner reads their own — ok.
-    await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-A', projectId: 'project-7' }, 'owner-A', 's1')).resolves.toEqual({ value: 'super-secret-value' });
+    await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-A', projectId: 'project-7' }, 'owner-A', 's1')).resolves.toEqual({
+      value: 'super-secret-value',
+    });
     // A different user in the same project cannot read it.
-    await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-B', projectId: 'project-7' }, 'owner-B', 's1')).rejects.toThrow('Secret not found');
+    await expect(service.revealScoped({ scope: 'user_project', ownerId: 'owner-B', projectId: 'project-7' }, 'owner-B', 's1')).rejects.toThrow(
+      'Secret not found',
+    );
   });
 
   it('allows the same name for one user across two different projects (SEC-24)', async () => {

@@ -36,14 +36,43 @@ mock.module('@/client/lilka/service', () => ({
       listUserSecrets: { useQuery: () => query(personalData) },
       listSecretsSharedWithMe: { useQuery: () => query(sharedData) },
       listUserProjectSecrets: { useQuery: () => query(perProjectData) },
-      createUserSecret: { useMutation: (opts?: { onSuccess?: () => void }) => ({ isPending: false, isError: false, mutate: (input: unknown, o?: { onSuccess?: () => void }) => { created.push(input); opts?.onSuccess?.(); o?.onSuccess?.(); } }) },
+      createUserSecret: {
+        useMutation: (opts?: { onSuccess?: () => void }) => ({
+          isPending: false,
+          isError: false,
+          mutate: (input: unknown, o?: { onSuccess?: () => void }) => {
+            created.push(input);
+            opts?.onSuccess?.();
+            o?.onSuccess?.();
+          },
+        }),
+      },
       revokeUserSecret: { useMutation: () => ({ isPending: false, isError: false, mutate: (input: unknown) => revoked.push(input) }) },
       revealUserSecret: { useMutation: () => ({ isPending: false, isError: false, mutateAsync: async () => revealResult }) },
       revealSharedSecret: { useMutation: () => ({ isPending: false, isError: false, mutateAsync: async () => revealResult }) },
-      createUserProjectSecret: { useMutation: (opts?: { onSuccess?: () => void }) => ({ isPending: false, isError: false, mutate: (input: unknown, o?: { onSuccess?: () => void }) => { createdPerProject.push(input); opts?.onSuccess?.(); o?.onSuccess?.(); } }) },
+      createUserProjectSecret: {
+        useMutation: (opts?: { onSuccess?: () => void }) => ({
+          isPending: false,
+          isError: false,
+          mutate: (input: unknown, o?: { onSuccess?: () => void }) => {
+            createdPerProject.push(input);
+            opts?.onSuccess?.();
+            o?.onSuccess?.();
+          },
+        }),
+      },
       revokeUserProjectSecret: { useMutation: () => ({ isPending: false, isError: false, mutate: () => {} }) },
       revealUserProjectSecret: { useMutation: () => ({ isPending: false, isError: false, mutateAsync: async () => revealResult }) },
-      shareSecret: { useMutation: () => ({ isPending: false, isError: false, mutate: (input: unknown, o?: { onSuccess?: () => void }) => { shared.push(input); o?.onSuccess?.(); } }) },
+      shareSecret: {
+        useMutation: () => ({
+          isPending: false,
+          isError: false,
+          mutate: (input: unknown, o?: { onSuccess?: () => void }) => {
+            shared.push(input);
+            o?.onSuccess?.();
+          },
+        }),
+      },
       unshareSecret: { useMutation: () => ({ isPending: false, isError: false, mutate: () => {} }) },
     },
   },

@@ -14,8 +14,12 @@ function makeSharesRepo(seed: Array<Record<string, unknown>> = []) {
   const rows = [...seed];
   return {
     rows,
-    findOneBy: mock(async (where: Record<string, unknown>) => rows.find((r) => r.secretId === where.secretId && r.granteeUserId === where.granteeUserId) ?? null),
-    find: mock(async ({ where }: { where: Record<string, unknown> }) => rows.filter((r) => (where.secretId ? r.secretId === where.secretId : r.granteeUserId === where.granteeUserId))),
+    findOneBy: mock(
+      async (where: Record<string, unknown>) => rows.find((r) => r.secretId === where.secretId && r.granteeUserId === where.granteeUserId) ?? null,
+    ),
+    find: mock(async ({ where }: { where: Record<string, unknown> }) =>
+      rows.filter((r) => (where.secretId ? r.secretId === where.secretId : r.granteeUserId === where.granteeUserId)),
+    ),
     create: mock((input: Record<string, unknown>) => ({ ...input })),
     save: mock(async (input: Record<string, unknown>) => {
       rows.push(input);
