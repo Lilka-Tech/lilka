@@ -354,9 +354,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–28, HAR-33–36, HAR-50, HAR-52–53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Representative legacy presets, custom policies, disabled routes, missing engines, and already-edited targets migrate once without overwrite or silent substitution.
-- [ ] Second run is byte-stable and diagnostics identify every unmapped source.
-- [ ] Quick gate passes; commit is `feat(agents): migrate legacy runtime configuration`.
+- [x] Representative legacy presets, custom policies, disabled routes, missing engines, and already-edited targets migrate once without overwrite or silent substitution.
+- [x] Second run is byte-stable and diagnostics identify every unmapped source.
+- [x] Quick gate passes; commit is `feat(agents): migrate legacy runtime configuration`.
 **Tests**: integration
 **Gate**: full
 

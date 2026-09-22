@@ -292,9 +292,9 @@ Every ambiguity is resolved or recorded here.
 | HAR-47 | Edge cases | T1-T3 | In Progress |
 | HAR-48 | Edge cases | T1, T11 | Complete |
 | HAR-49 | Edge cases | T1, T13, T18 | Complete |
-| HAR-50 | Edge cases | T2-T3, T16 | Complete |
+| HAR-50 | Edge cases | T2-T3, T16, T19 | Complete |
 | HAR-51 | Edge cases | T2, T14 | Complete |
-| HAR-52 | Edge cases | T15 | In Progress |
+| HAR-52 | Edge cases | T15, T19 | In Progress |
 | HAR-53 | Edge cases | T8, T13, T17 | Complete |
 | HAR-54 | Edge cases | T2 | In Progress |
 
