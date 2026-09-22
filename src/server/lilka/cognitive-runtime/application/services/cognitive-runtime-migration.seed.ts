@@ -42,17 +42,20 @@ export class CognitiveRuntimeMigrationSeed {
     const sharedGeneration = this.generationEngines(byKey.get('system2Only'));
 
     for (const row of rows) {
-      if (row.cognitivePolicy !== null) continue;
-      const decisionId = row.decisionModelId ?? sharedDecisionId;
-      const ownGenerationEngines = this.generationEngines(row);
-      const generationEngines = ownGenerationEngines.length ? ownGenerationEngines : sharedGeneration;
-      const policy = createCognitivePreset(presets[row.seedKey], {
-        generationEngines,
-        decisionEngine: decisionId ? ({ kind: 'decision', id: decisionId } satisfies CognitiveEngineRef) : undefined,
-        decisionSupportsConfidence: true,
-      });
-      await this.database.query('UPDATE agent_entity SET cognitivePolicy = ? WHERE id = ? AND cognitivePolicy IS NULL', [JSON.stringify(policy), row.agentId]);
+      await this.migrateRow(row, sharedDecisionId, sharedGeneration);
     }
+  }
+
+  private async migrateRow(row: SeedRow, sharedDecisionId: UUID | null, sharedGeneration: CognitiveEngineRef[]): Promise<void> {
+    if (row.cognitivePolicy !== null) return;
+    const decisionId = row.decisionModelId ?? sharedDecisionId;
+    const ownGenerationEngines = this.generationEngines(row);
+    const policy = createCognitivePreset(presets[row.seedKey], {
+      generationEngines: ownGenerationEngines.length ? ownGenerationEngines : sharedGeneration,
+      decisionEngine: decisionId ? ({ kind: 'decision', id: decisionId } satisfies CognitiveEngineRef) : undefined,
+      decisionSupportsConfidence: true,
+    });
+    await this.database.query('UPDATE agent_entity SET cognitivePolicy = ? WHERE id = ? AND cognitivePolicy IS NULL', [JSON.stringify(policy), row.agentId]);
   }
 
   private generationEngines(row?: SeedRow): CognitiveEngineRef[] {

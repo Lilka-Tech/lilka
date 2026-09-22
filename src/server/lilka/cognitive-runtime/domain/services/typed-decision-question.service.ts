@@ -72,37 +72,43 @@ export class TypedDecisionQuestionService {
   }
 
   private validate(question: DecisionQuestion, answer: DecisionAnswer): void {
-    if (question.kind === 'choice' && answer.kind === 'choice') {
-      if (!question.options.some((candidate) => candidate.id === answer.selectedId)) {
-        throw new Error(`decision_choice_unknown:${question.id}:${answer.selectedId}`);
-      }
-      this.validateDistribution(
-        question.id,
-        answer.probabilities,
-        question.options.map((candidate) => candidate.id),
-      );
+    if (question.kind === 'choice') {
+      this.validateChoice(question, answer as Extract<DecisionAnswer, { kind: 'choice' }>);
       return;
     }
-    if (question.kind === 'score' && answer.kind === 'score') {
-      const expectedLegend = question.levels.map(({ id, value }) => ({ id, value }));
-      const actualLegend = answer.legend.map(({ id, value }) => ({ id, value }));
-      if (JSON.stringify(actualLegend) !== JSON.stringify(expectedLegend)) throw new Error(`decision_score_legend_mismatch:${question.id}`);
-      this.validateDistribution(
-        question.id,
-        answer.probabilities,
-        question.levels.map((level) => level.id),
-      );
-      const values = question.levels.map((level) => level.value);
-      if (!Number.isFinite(answer.expected) || answer.expected < Math.min(...values) || answer.expected > Math.max(...values)) {
-        throw new Error(`decision_score_expected_out_of_bounds:${question.id}`);
-      }
+    if (question.kind === 'score') {
+      this.validateScore(question, answer as Extract<DecisionAnswer, { kind: 'score' }>);
       return;
     }
-    if (question.kind === 'noul' && answer.kind === 'noul') {
-      if (!Number.isFinite(answer.probabilityTrue) || answer.probabilityTrue < 0 || answer.probabilityTrue > 1) {
-        throw new Error(`decision_noul_probability_invalid:${question.id}`);
-      }
-    }
+    this.validateNoul(question, answer as Extract<DecisionAnswer, { kind: 'noul' }>);
+  }
+
+  private validateNoul(question: Extract<DecisionQuestion, { kind: 'noul' }>, answer: Extract<DecisionAnswer, { kind: 'noul' }>): void {
+    if (!Number.isFinite(answer.probabilityTrue) || answer.probabilityTrue < 0 || answer.probabilityTrue > 1)
+      throw new Error(`decision_noul_probability_invalid:${question.id}`);
+  }
+
+  private validateChoice(question: Extract<DecisionQuestion, { kind: 'choice' }>, answer: Extract<DecisionAnswer, { kind: 'choice' }>): void {
+    if (!question.options.some((candidate) => candidate.id === answer.selectedId)) throw new Error(`decision_choice_unknown:${question.id}:${answer.selectedId}`);
+    this.validateDistribution(
+      question.id,
+      answer.probabilities,
+      question.options.map((candidate) => candidate.id),
+    );
+  }
+
+  private validateScore(question: Extract<DecisionQuestion, { kind: 'score' }>, answer: Extract<DecisionAnswer, { kind: 'score' }>): void {
+    const expectedLegend = question.levels.map(({ id, value }) => ({ id, value }));
+    const actualLegend = answer.legend.map(({ id, value }) => ({ id, value }));
+    if (JSON.stringify(actualLegend) !== JSON.stringify(expectedLegend)) throw new Error(`decision_score_legend_mismatch:${question.id}`);
+    this.validateDistribution(
+      question.id,
+      answer.probabilities,
+      question.levels.map((level) => level.id),
+    );
+    const values = question.levels.map((level) => level.value);
+    if (!Number.isFinite(answer.expected) || answer.expected < Math.min(...values) || answer.expected > Math.max(...values))
+      throw new Error(`decision_score_expected_out_of_bounds:${question.id}`);
   }
 
   private validateDistribution(questionId: string, distribution: Record<string, number>, expectedIds: string[]): void {
