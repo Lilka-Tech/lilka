@@ -217,9 +217,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-19, HAR-23, HAR-33–36
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] First load, cached reuse, cwd change, clear, missing file, error, and side-chat inheritance match specified outcomes through Hook traces.
-- [ ] Trace asserts identity/cache decision and excludes file content.
-- [ ] Quick gate passes; commit is `refactor(context): load agents instructions through hooks`.
+- [x] First load, cached reuse, cwd change, clear, missing file, error, and side-chat inheritance match specified outcomes through Hook traces.
+- [x] Trace asserts identity/cache decision and excludes file content.
+- [x] Quick gate passes; commit is `refactor(context): load agents instructions through hooks`.
 **Tests**: integration
 **Gate**: full
 

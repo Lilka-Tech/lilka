@@ -265,7 +265,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-20 | Memory and context | T3, T9 | Complete |
 | HAR-21 | Memory and context | Design | Pending |
 | HAR-22 | Memory and context | Design | Pending |
-| HAR-23 | Memory and context | T9 | In Progress |
+| HAR-23 | Memory and context | T9-T10 | Complete |
 | HAR-24 | Memory and context | Design | Pending |
 | HAR-25 | Agent loop and tools | Design | Pending |
 | HAR-26 | Agent loop and tools | T1 | In Progress |
