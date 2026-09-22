@@ -137,16 +137,31 @@ describe('Task execution flow integration', () => {
       name: 'Refiner',
       description: 'Refines an idea three times',
       systemPrompt: 'Refine.',
-      model,
+      executionSequence: [{ type: 'model', id: model.id }],
     });
-    const branchA = await createAgent.execute({ name: 'Branch A', description: 'Parallel A', systemPrompt: 'A.', model });
-    const branchB = await createAgent.execute({ name: 'Branch B', description: 'Parallel B', systemPrompt: 'B.', model });
-    const subAgent = await createAgent.execute({ name: 'Sub Agent', description: 'Sub agency worker', systemPrompt: 'Sub.', model });
+    const branchA = await createAgent.execute({
+      name: 'Branch A',
+      description: 'Parallel A',
+      systemPrompt: 'A.',
+      executionSequence: [{ type: 'model', id: model.id }],
+    });
+    const branchB = await createAgent.execute({
+      name: 'Branch B',
+      description: 'Parallel B',
+      systemPrompt: 'B.',
+      executionSequence: [{ type: 'model', id: model.id }],
+    });
+    const subAgent = await createAgent.execute({
+      name: 'Sub Agent',
+      description: 'Sub agency worker',
+      systemPrompt: 'Sub.',
+      executionSequence: [{ type: 'model', id: model.id }],
+    });
     const validator = await createAgent.execute({
       name: 'Validator',
       description: 'Validates and can request return',
       systemPrompt: 'Validate.',
-      model,
+      executionSequence: [{ type: 'model', id: model.id }],
     });
 
     const createAgency = app.get(CreateAgencyUseCase);

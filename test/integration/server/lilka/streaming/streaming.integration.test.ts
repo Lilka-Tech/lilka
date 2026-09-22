@@ -79,6 +79,7 @@ async function seedAgent(app: INestApplication, model: ModelEntity, name = 'Test
       description: 'Agent for integration tests',
       systemPrompt: 'You are a test assistant.',
       model,
+      executionSequence: [{ type: 'model', id: model.id }],
     }),
   );
 }

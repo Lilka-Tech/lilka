@@ -38,6 +38,11 @@ function createAcpStream() {
   } as any;
 }
 
+function agentWithModel(extra: Record<string, unknown> = {}) {
+  const model = { id: 'model-1', name: 'test-model' };
+  return { id: 'agent-1', model, resolvedExecutionSequence: [{ type: 'model', id: model.id, entity: model }], ...extra };
+}
+
 function createStepContext(
   step: Partial<{
     id: string;
@@ -98,9 +103,11 @@ describe('GenerateTaskStepMessageUseCase', () => {
         createUserTaskMessage: async () => ({}),
         createAssistantTaskMessage: async () => ({ id: 'message-1' }),
         findHistoryByTaskId: async () => [],
+        updateMessage: async () => ({}),
+        updateMessage: async () => ({}),
       } as any,
       {
-        queryAgentById: async () => ({ id: 'agent-1', systemPrompt: 'Write the response', model: { name: 'test-model' } }),
+        queryAgentById: async () => agentWithModel({ systemPrompt: 'Write the response' }),
       } as any,
       createStepContext({
         agencyWorkflow: {
@@ -219,7 +226,8 @@ describe('GenerateTaskStepMessageUseCase', () => {
           id: 'agent-1',
           name: 'Agent',
           systemPrompt: 'Base system prompt',
-          model: { name: 'test-model' },
+          model: { id: 'model-1', name: 'test-model' },
+          resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'test-model' } }],
           skills: [{ id: 'skill-agent', name: 'Agent Skill', description: 'Description only for the agent skill' }],
         }),
       } as any,
@@ -295,7 +303,7 @@ describe('GenerateTaskStepMessageUseCase', () => {
         createAssistantTaskMessage: async () => ({ id: 'message-1' }),
         findHistoryByTaskId: async () => [],
       } as any,
-      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      { queryAgentById: async () => agentWithModel() } as any,
       createStepContext(),
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,

@@ -37,6 +37,11 @@ function createAcpUserPromptCoordinator() {
   return { hasPending: () => false, cancelPending: () => undefined } as any;
 }
 
+function agentWithModel(extra: Record<string, unknown> = {}) {
+  const model = { id: 'model-1', name: 'test-model' };
+  return { id: 'agent-1', model, resolvedExecutionSequence: [{ type: 'model', id: model.id, entity: model }], ...extra };
+}
+
 describe('GenerateConversationStreamUseCase', () => {
   it('sends conversation history and persists user and assistant messages', async () => {
     let capturedHistory: any[] = [];
@@ -58,8 +63,9 @@ describe('GenerateConversationStreamUseCase', () => {
         findContextHistoryByConversationId: async () => [{ id: 'm-1', role: 'user', content: 'old' }],
         createUserConversationMessage: async () => persisted.push('user'),
         createAssistantConversationMessage: async () => persisted.push('assistant'),
+        updateMessage: async () => ({}),
       } as any,
-      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      { queryAgentById: async () => agentWithModel() } as any,
       {
         queryById: async () => ({ id: 'conversation-1', kind: 'agent', targetId: 'agent-1', projectId: null }),
         touch: async () => ({ id: 'conversation-1' }),
@@ -108,8 +114,9 @@ describe('GenerateConversationStreamUseCase', () => {
         findContextHistoryByConversationId: async () => [],
         createUserConversationMessage: async () => ({}),
         createAssistantConversationMessage: async () => ({}),
+        updateMessage: async () => ({}),
       } as any,
-      { queryAgentById: async () => ({ id: 'agent-1', name: 'Assistente Geral', model: { name: 'test-model' } }) } as any,
+      { queryAgentById: async () => agentWithModel({ name: 'Assistente Geral' }) } as any,
       {
         create: async (input: any) => {
           createdConversationInput = input;
@@ -169,7 +176,7 @@ describe('GenerateConversationStreamUseCase', () => {
         },
         updateMessage: async () => ({}),
       } as any,
-      { queryAgentById: async () => ({ id: 'agent-1', model: { name: 'test-model' } }) } as any,
+      { queryAgentById: async () => agentWithModel() } as any,
       {
         queryById: async () => ({ id: 'conversation-1', kind: 'agent', targetId: 'agent-1', projectId: null }),
         touch: async () => ({ id: 'conversation-1' }),
