@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { getLoggerToken, type PinoLogger } from 'nestjs-pino';
 import { LocalSecretCacheEntity } from './domain/entities/local-secret-cache.entity';
 import { CloudSecretClientPort } from './domain/ports/cloud-secret-client.port';
 import { SafeStoragePort } from './domain/ports/safe-storage.port';
@@ -15,13 +14,10 @@ import { LocalSecretCacheMigrationSeed } from './outbound/seed/local-secret-cach
   providers: [
     LocalSecretCacheMigrationSeed,
     LocalSecretCacheService,
-    {
-      provide: LinkVerificationService,
-      useFactory: (cloud: CloudSecretClientPort, cache: LocalSecretCacheService, logger: PinoLogger) => new LinkVerificationService(cloud, cache, logger),
-      inject: [CloudSecretClientPort, LocalSecretCacheService, getLoggerToken(LinkVerificationService.name)],
-    },
+    LinkVerificationService,
     { provide: SafeStoragePort, useClass: ElectronSafeStorageAdapter },
     { provide: CloudSecretClientPort, useClass: UnconfiguredCloudSecretClient },
   ],
+  exports: [LocalSecretCacheMigrationSeed, LocalSecretCacheService, LinkVerificationService],
 })
 export class SecretsModule {}
