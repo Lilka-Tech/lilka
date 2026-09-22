@@ -96,12 +96,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     let permissions: ToolCallPermissionEntity[] = initialPermissions;
     if (isSystem2Forbidden()) {
       const explicitClosed = options?.cognitivePolicy?.controller === 'closed';
-      permissions = permissions.filter(
-        (permission) =>
-          (explicitClosed && permission.kind === ToolCallPermissionKind.MCP && Boolean(permission.mcp)) ||
-          (explicitClosed && permission.kind === ToolCallPermissionKind.ADVISOR && Boolean(permission.advisorAgentId)) ||
-          ((!permission.kind || permission.kind === ToolCallPermissionKind.TOOL) && Boolean(permission.tool) && permission.tool?.kind !== 'custom'),
-      );
+      permissions = permissions.filter((permission) => closedPermissionAllowed(permission, explicitClosed));
       const advisorIds = new Set(
         permissions.filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR).map((permission) => permission.advisorAgentId),
       );
@@ -760,4 +755,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     return tools;
   }
+}
+
+function closedPermissionAllowed(permission: ToolCallPermissionEntity, explicitClosed: boolean): boolean {
+  if (permission.kind === ToolCallPermissionKind.MCP) return explicitClosed && Boolean(permission.mcp);
+  if (permission.kind === ToolCallPermissionKind.ADVISOR) return explicitClosed && Boolean(permission.advisorAgentId);
+  const directTool = !permission.kind || permission.kind === ToolCallPermissionKind.TOOL;
+  return directTool && Boolean(permission.tool) && permission.tool?.kind !== 'custom';
 }
