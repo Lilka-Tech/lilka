@@ -37,10 +37,13 @@ describe('ProviderName', () => {
     expect(String(ProviderName.BEDROCK)).toBe('bedrock');
     expect(String(ProviderName.COREWEAVE)).toBe('coreweave');
     expect(String(ProviderName.APPLE_INTELLIGENCE)).toBe('apple-intelligence');
+    expect(String(ProviderName.TYPESAFE)).toBe('typesafe');
+    expect(String(ProviderName.LILKA_FREE)).toBe('lilka-free');
   });
 
-  it('enum has exactly 35 members', () => {
+  it('enum has exactly 36 unique members, including decision and routing providers', () => {
     const values = Object.values(ProviderName);
-    expect(values.length).toBe(35);
+    expect(values.length).toBe(36);
+    expect(new Set(values).size).toBe(36);
   });
 });

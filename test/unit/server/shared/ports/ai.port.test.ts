@@ -61,7 +61,7 @@ describe('AiPort', () => {
     expect(model.provider).toStartWith(`${ProviderName.LMSTUDIO}.`);
   });
 
-  it('creates a model for every ProviderName enum value', async () => {
+  it('enforces the direct transport contract for every ProviderName enum value', async () => {
     const port = new AiPort(createPinoLoggerMock() as any, createMockCustomFactory() as any);
     for (const provider of Object.values(ProviderName)) {
       const config = {
@@ -70,6 +70,12 @@ describe('AiPort', () => {
       } as any;
       if (provider === ProviderName.REPLICATE) {
         await expect(port.getModelInstanceAsync(config)).rejects.toThrow('No such languageModel');
+        continue;
+      }
+      if (provider === ProviderName.LILKA_FREE) {
+        await expect(port.getModelInstanceAsync(config)).rejects.toThrow(
+          'O modelo "Lilka Free" só pode ser usado com o roteador cognitivo. Selecione-o em um agente que utilize política cognitiva.',
+        );
         continue;
       }
       const model = await port.getModelInstanceAsync(config);
