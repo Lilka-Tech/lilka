@@ -10,6 +10,7 @@ export type ClosedObservation = {
   resolvedArguments?: Record<string, ResolvedArgument>;
   ok: boolean;
   value?: unknown;
+  presentation?: unknown;
   error?: string;
   evidence: string[];
 };
@@ -102,7 +103,7 @@ export type ClosedExecutionInput = {
     proposal: CapabilityProposal;
     arguments: Record<string, unknown>;
     fingerprint: string;
-  }): Promise<{ ok: true; value: unknown; evidence?: string[] } | { ok: false; error: string; evidence?: string[] }>;
+  }): Promise<{ ok: true; value: unknown; presentation?: unknown; evidence?: string[] } | { ok: false; error: string; evidence?: string[] }>;
   initialState?: Pick<ClosedExecutionResult, 'observations' | 'completedEffectFingerprints' | 'steps' | 'effects' | 'trace'>;
 };
 
@@ -237,7 +238,12 @@ export class ClosedAgentExecutorService {
           arguments: values,
           resolvedArguments: resolved.arguments,
           ok: effect.ok,
-          ...(effect.ok ? { value: effect.value } : { error: effect.error }),
+          ...(effect.ok
+            ? {
+                value: effect.value,
+                ...(effect.presentation ? { presentation: effect.presentation } : {}),
+              }
+            : { error: effect.error }),
           evidence: effect.evidence ?? [],
         });
         if (effect.ok) completed.add(guard.fingerprint);

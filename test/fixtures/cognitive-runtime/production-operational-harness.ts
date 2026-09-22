@@ -128,7 +128,21 @@ export async function createProductionOperationalHarness(options: { layaEndpoint
           };
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],
-        structuredContent: result,
+        structuredContent: {
+          ...result,
+          _meta: {
+            'lilka/presentation': {
+              path: 'issues',
+              presentation: {
+                kind: 'table',
+                columns: [
+                  { key: 'key', label: 'Ticket' },
+                  { key: 'summary', label: 'Summary' },
+                ],
+              },
+            },
+          },
+        },
       };
     },
   );

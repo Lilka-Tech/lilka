@@ -804,13 +804,64 @@ T29 → T30 → T31 → T32
 **Gate**: build
 **Commit**: `fix(cognitive-runtime): preserve operational compositions and validation`
 
+## Phase 8: Second verification repairs
+
+### T33: Project persisted collections into native declared-field results
+
+**What**: Connect production observations to generic safe collection presentation.
+**Where**: closed conversation persistence, operational renderer, production MCP acceptance tests.
+**Depends on**: T32
+**Requirement**: S1OA-22, S1OA-23, S1OA-27
+**Done when**:
+- [x] Actual persisted MCP results render native declared-field tables/lists/cards; undeclared fields are excluded and unknown shapes retain raw fallback.
+**Tests**: public production transport + persisted renderer
+**Gate**: full
+**Commit**: `fix(cognitive-runtime): project persisted native collections`
+
+### T34: Preserve exact failed operation and partial results
+
+**What**: Carry failed operation and capability through runtime, persistence and UI.
+**Where**: closed executor, session persistence, operational schema/renderer, public tests.
+**Depends on**: T33
+**Requirement**: S1OA-24
+**Done when**:
+- [ ] Revocation, provider failure and partial tool failure render exact operation, preserved results and recovery from actual persisted output.
+**Tests**: public production + renderer
+**Gate**: full
+**Commit**: `fix(cognitive-runtime): preserve failed operation context`
+
+### T35: Expose complete provider and operation contracts
+
+**What**: Expose provider limits/semantics and shared production previews for configured operations.
+**Where**: provider contract/catalog, operation planner/router, API tests.
+**Depends on**: T34
+**Requirement**: S1OA-01, S1OA-19
+**Done when**:
+- [ ] Catalog API exposes protocol, kinds, batch/context limit, confidence semantics and availability; configured operation previews use production planner/codec/materialization.
+**Tests**: catalog + public operation previews
+**Gate**: full
+**Commit**: `fix(cognitive-runtime): expose complete operational contracts`
+
+### T36: Complete production catalog and argument provenance coverage
+
+**What**: Fill authorized non-tool capability snapshots and assert every argument provenance tuple.
+**Where**: runtime snapshot/catalog, resolver and public tests, feature evidence.
+**Depends on**: T35
+**Requirement**: S1OA-07, S1OA-09
+**Done when**:
+- [ ] Public catalog exposes all seven authorized capability kinds and all sources preserve value/source/sourceId/version/evidence before effects.
+- [ ] Aggregate, public, browser, typecheck, build and global residual results are recorded; validation remains FAIL pending independent verification.
+**Tests**: public catalog + resolver + full in-scope regression
+**Gate**: build
+**Commit**: `fix(cognitive-runtime): complete catalog and provenance contracts`
+
 ## Phase Execution Map
 
 ```text
-Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7
+Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7 → Phase 8
 
 T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T11 → T12 → T13
-   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29 → T30 → T31 → T32
+   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29 → T30 → T31 → T32 → T33 → T34 → T35 → T36
 ```
 
 Execution is strictly sequential. At Execute, the 25 tasks pack by whole phase into five task-budgeted batches (5, 5, 5, 5, 5). Because this exceeds one batch, sub-agent batch execution must be offered and explicitly confirmed before dispatch; workers run batches sequentially, never concurrently against the shared checkout.

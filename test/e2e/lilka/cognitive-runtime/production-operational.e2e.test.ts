@@ -1,5 +1,8 @@
 import { expect, spyOn, test } from 'bun:test';
 import * as childProcess from 'node:child_process';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { OperationalResultView, parseOperationalResult } from '@/client/lilka/components/molecules/AgentMsg/OperationalResultView';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
@@ -58,6 +61,18 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
     const outputs = results.map(({ assistant }) => JSON.stringify(assistant?.content));
     expect(outputs[0]).toContain('LILKA-101');
     expect(outputs[0]).toContain('LILKA-102');
+    const native = parseOperationalResult(results[0]!.assistant!.content as string)!;
+    const markup = renderToStaticMarkup(createElement(OperationalResultView, { result: native }));
+    expect(markup).toContain('<table>');
+    expect(markup).toContain('<th>Ticket</th>');
+    expect(markup).toContain('<td>LILKA-101</td>');
+    expect(native.outcomes.find((outcome) => outcome.kind === 'collection')).toMatchObject({
+      rows: [
+        { key: 'LILKA-101', summary: 'Validate System 1' },
+        { key: 'LILKA-102', summary: 'Inspect closed runtime' },
+      ],
+    });
+    expect(JSON.stringify(native)).not.toContain('assignee');
     expect(outputs[1]).toContain('/nested/regression-target');
     expect(outputs[1]).not.toContain('outside-link');
     expect(outputs[2]).toContain('tracked.txt');
@@ -90,8 +105,17 @@ test('S1OA-26..31 public persisted agent executes MCP, bounded filesystem, Git a
     await expect(withoutSystem2(() => h.app.get(BashAdapter).runBashWithArgs('node', ['-e', 'process.exit(0)']))).rejects.toThrow('opaque_process_execution');
     await connection.disconnect(h.mcp.id);
     expect(connection.canExecuteWithoutGeneration?.(h.mcp.id, 'read_tickets')).toBe(false);
-    await h.db.getRepository(AgentEntity).update(h.agent.id, { cognitivePolicy: { ...h.policy, toolFilter: { ...h.policy.toolFilter, denyAll: true } } });
-    const denied = await h.app.get(AgentRouter).queryAgentEffectiveRuntime({ agentId: h.agent.id, projectId: h.projectId, userPrompt: operationalPrompts[0] });
+    await h.db.getRepository(AgentEntity).update(h.agent.id, {
+      cognitivePolicy: {
+        ...h.policy,
+        toolFilter: { ...h.policy.toolFilter, denyAll: true },
+      },
+    });
+    const denied = await h.app.get(AgentRouter).queryAgentEffectiveRuntime({
+      agentId: h.agent.id,
+      projectId: h.projectId,
+      userPrompt: operationalPrompts[0],
+    });
     expect(denied.toolFilter?.denyAll).toBe(true);
     expect(denied.operations.find((operation) => operation.operation === 'loop')?.capabilityScope.denyAll).toBe(true);
     expect(denied.operations.find((operation) => operation.operation === 'loop')?.argumentCoverage.capabilities).toEqual([]);

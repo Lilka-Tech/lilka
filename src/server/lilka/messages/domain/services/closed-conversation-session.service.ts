@@ -39,6 +39,7 @@ import { ToolSetBuilderContract } from '../contracts/tool-set-builder.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import type { ClosedExecutionCheckpoint } from './closed-execution-checkpoint.service';
 import type { ClosedConversationExecutionSession, StartConversationGenerationInput } from './conversation-generation-run.service';
+import { projectOperationalCollection } from './operational-collection';
 
 const ARGUMENT_SOURCES: ArgumentSource['kind'][] = [
   'constant',
@@ -68,14 +69,19 @@ export class ClosedConversationSessionService {
 
   async effectivePolicyHash(agentId: UUID): Promise<string> {
     const agent = await this.agents.queryAgentById(agentId);
-    return resolveEffectiveCognitivePolicy({ agent: resolveCognitivePolicy(agent).policy }).effectivePolicyHash;
+    return resolveEffectiveCognitivePolicy({
+      agent: resolveCognitivePolicy(agent).policy,
+    }).effectivePolicyHash;
   }
 
   async inspect(input: StartConversationGenerationInput) {
     let contract: unknown;
     const captured = new Error('inspection_complete');
     const session = await this.create(input, undefined, (request, codec) => {
-      contract = redactContract({ providerNeutral: neutralRequest(request), ...codec });
+      contract = redactContract({
+        providerNeutral: neutralRequest(request),
+        ...codec,
+      });
       throw captured;
     });
     if (!session) return null;
@@ -101,11 +107,21 @@ export class ClosedConversationSessionService {
       }),
     );
     try {
-      await session.execution.decide({ proposals: step.proposals, observations: [], signal: session.execution.signal });
+      await session.execution.decide({
+        proposals: step.proposals,
+        observations: [],
+        signal: session.execution.signal,
+      });
     } catch (error) {
       if (error !== captured) throw error;
     }
-    return { contract, materialization, capabilitySetHash: step.capabilitySetHash, limits: session.execution.limits, completionProbabilityThreshold: 0.5 };
+    return {
+      contract,
+      materialization,
+      capabilitySetHash: step.capabilitySetHash,
+      limits: session.execution.limits,
+      completionProbabilityThreshold: 0.5,
+    };
   }
 
   async create(
@@ -131,7 +147,11 @@ export class ClosedConversationSessionService {
     if (agent.scopeProjectId && projectId !== agent.scopeProjectId) throw new BadRequestException('Agent does not belong to the requested project');
     const project = projectId ? await this.projects.findOne({ where: { id: projectId } }) : null;
     const conversation = inspectRequest
-      ? { id: input.conversationId ?? 'inspection', projectId, workspaceSelection: project?.workspaceSelection }
+      ? {
+          id: input.conversationId ?? 'inspection',
+          projectId,
+          workspaceSelection: project?.workspaceSelection,
+        }
       : input.conversationId
         ? await this.conversations.queryById(input.conversationId)
         : await this.conversations.create({
@@ -163,7 +183,12 @@ export class ClosedConversationSessionService {
     let lastState: ReturnType<RuntimeStateBuilderService['build']>;
     let invocations: Array<Omit<ClosedExecutionTraceEntry, 'sequence'>> = [];
     const invokeEngine = async (inputRequest: DecisionRequest, engine: NonNullable<Awaited<ReturnType<DecisionModelRegistryService['resolveEngine']>>>) => {
-      const request = { ...inputRequest, backendConfig: engine.backendConfig, externalModelId: engine.externalModelId, apiKey: engine.apiKey };
+      const request = {
+        ...inputRequest,
+        backendConfig: engine.backendConfig,
+        externalModelId: engine.externalModelId,
+        apiKey: engine.apiKey,
+      };
       const codec = engine.adapter.inspectRequest?.(request);
       if (inspectRequest) inspectRequest(request, codec);
       const started = Date.now();
@@ -182,9 +207,17 @@ export class ClosedConversationSessionService {
               kind: 'decision',
               questionId: question.id,
               questionKind: question.kind,
-              engine: { kind: 'decision', configuredEngineId: engine.ref.id, provider: engine.backend ?? 'decision', model: engine.externalModelId },
+              engine: {
+                kind: 'decision',
+                configuredEngineId: engine.ref.id,
+                provider: engine.backend ?? 'decision',
+                model: engine.externalModelId,
+              },
               threshold: loop.minConfidence ?? 0,
-              contract: redactContract({ providerNeutral: neutralRequest(request), ...codec }),
+              contract: redactContract({
+                providerNeutral: neutralRequest(request),
+                ...codec,
+              }),
               durationMs: Date.now() - started,
               outcome: error instanceof Error ? error.message : 'decision_failed',
             });
@@ -199,13 +232,21 @@ export class ClosedConversationSessionService {
           kind: 'decision',
           questionId: answer.questionId,
           questionKind: answer.kind,
-          engine: { kind: 'decision', configuredEngineId: engine.ref.id, provider: engine.backend ?? 'decision', model: engine.externalModelId },
+          engine: {
+            kind: 'decision',
+            configuredEngineId: engine.ref.id,
+            provider: engine.backend ?? 'decision',
+            model: engine.externalModelId,
+          },
           confidence: answer.confidence,
           probability: answer.kind === 'noul' ? answer.probabilityTrue : answer.kind === 'choice' ? answer.probabilities[answer.selectedId] : undefined,
           threshold: loop.minConfidence ?? 0,
           ...(answer.questionId === 'goal_satisfied' ? { probabilityThreshold: 0.5 } : {}),
           normalized: answer,
-          contract: redactContract({ providerNeutral: neutralRequest(request), ...codec }),
+          contract: redactContract({
+            providerNeutral: neutralRequest(request),
+            ...codec,
+          }),
           durationMs: Date.now() - started,
           outcome:
             answer.questionId === 'goal_satisfied' && answer.kind === 'noul' && answer.disposition === 'qualified' && answer.probabilityTrue >= 0.5
@@ -219,7 +260,10 @@ export class ClosedConversationSessionService {
       for (const index of loop.engines.keys()) {
         try {
           const selected = configuredEngines[index];
-          if (!selected) throw Object.assign(new Error('decision_executor_unavailable'), { code: 'COGNITIVE_OPERATION_UNSUPPORTED' });
+          if (!selected)
+            throw Object.assign(new Error('decision_executor_unavailable'), {
+              code: 'COGNITIVE_OPERATION_UNSUPPORTED',
+            });
           if (request.space.questions.some((question) => !decisionProviderCapabilities(selected.adapter).questionKinds.includes(question.kind)))
             throw Object.assign(new Error('decision_question_kind_unsupported'), { code: 'COGNITIVE_OPERATION_UNSUPPORTED' });
           const result = await invokeEngine(request, selected);
@@ -228,7 +272,9 @@ export class ClosedConversationSessionService {
             lowConfidenceAction: 'abstain',
           });
           if (answers.some((answer) => answer.disposition !== 'qualified'))
-            throw Object.assign(new Error('decision_low_confidence'), { code: 'low_confidence' });
+            throw Object.assign(new Error('decision_low_confidence'), {
+              code: 'low_confidence',
+            });
           return result;
         } catch (error) {
           // Inspection deliberately stops before transport; never consume that sentinel as a fallback.
@@ -652,7 +698,12 @@ export class ClosedConversationSessionService {
                 error: JSON.stringify(value),
                 evidence: [proposal.capability.id],
               }
-            : { ok: true, value, evidence: [proposal.capability.id] };
+            : {
+                ok: true,
+                value,
+                presentation: item?.parametersSchema?.['x-result-presentation'],
+                evidence: [proposal.capability.id],
+              };
         } catch (error) {
           return {
             ok: false,
@@ -692,7 +743,11 @@ export class ClosedConversationSessionService {
             if (event.payload.outcome === 'requested') calls++;
             invocations.push({
               kind: 'generation',
-              engine: { kind: 'model', configuredEngineId: event.payload.engine.id, provider: 'configured' },
+              engine: {
+                kind: 'model',
+                configuredEngineId: event.payload.engine.id,
+                provider: 'configured',
+              },
               fallback: event.payload.reason,
               durationMs: Date.now() - started,
               outcome: event.payload.outcome,
@@ -730,7 +785,11 @@ export class ClosedConversationSessionService {
           observation: {
             id: `observation:${step.observations.length + 1}`,
             proposalId: `operation:${operation}`,
-            capability: { kind: 'tool', id: `operation:${operation}`, transport: 'configured-model' },
+            capability: {
+              kind: 'tool',
+              id: `operation:${operation}`,
+              transport: 'configured-model',
+            },
             arguments: { request: input.userPrompt },
             ok: true,
             value: { text },
@@ -780,6 +839,14 @@ export class ClosedConversationSessionService {
       configuredEngineId: string;
     },
   ): Promise<void> {
+    const collections = result.observations.flatMap((observation) => {
+      const collection = observation.ok ? projectOperationalCollection(observation.id, observation.value, observation.presentation) : null;
+      return collection ? [collection] : [];
+    });
+    const displayValue = (observation: ClosedObservation) => {
+      const collection = collections.find((item) => item.sourceObservationId === observation.id);
+      return collection && collection.presentation.kind !== 'raw' ? collection.rows : observation.value;
+    };
     const operationalResult = OperationalResultSchema.parse({
       version: 2,
       engine,
@@ -826,7 +893,7 @@ export class ClosedConversationSessionService {
               },
             ]),
           ),
-          result: observation.value,
+          result: displayValue(observation),
           evidence: observation.evidence.map((sourceId) => ({ sourceId })),
           ...(!observation.ok
             ? {
@@ -838,12 +905,13 @@ export class ClosedConversationSessionService {
               }
             : {}),
         })),
+        ...collections,
         {
           kind: 'conclusion',
           id: 'conclusion',
           status: result.status === 'waiting_input' ? 'partial' : result.status,
           stopReason: result.stopReason,
-          result: result.observations.filter((observation) => observation.ok).map((observation) => observation.value),
+          result: result.observations.filter((observation) => observation.ok).map(displayValue),
           recoverableAction: {
             kind: result.status === 'completed' ? 'none' : result.status === 'waiting_input' ? 'resume' : 'retry',
           },
@@ -873,7 +941,13 @@ function redactContract<T>(value: T): T {
 }
 
 function neutralRequest(request: DecisionRequest) {
-  return { domain: request.domain, state: request.state, space: request.space, externalModelId: request.externalModelId, timeoutMs: request.timeoutMs };
+  return {
+    domain: request.domain,
+    state: request.state,
+    space: request.space,
+    externalModelId: request.externalModelId,
+    timeoutMs: request.timeoutMs,
+  };
 }
 
 function toolSchema(tool: DomainToolSet[string]): ToolParametersSchema {

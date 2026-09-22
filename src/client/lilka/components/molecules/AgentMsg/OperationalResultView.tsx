@@ -241,7 +241,9 @@ function OperationalResultV2View({ result }: { result: OperationalResultV2 }) {
                 <pre>{valueText(outcome.partialResult)}</pre>
               </>
             ) : null}
-            {outcome.result !== undefined ? <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.result)}</pre> : null}
+            {outcome.result !== undefined && !result.outcomes.some((item) => item.kind === 'collection') ? (
+              <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{valueText(outcome.result)}</pre>
+            ) : null}
             <p style={{ margin: 0 }}>
               {uiText('operational.recoveryLabel')} {outcome.recoverableAction.kind}
               {outcome.recoverableAction.detail ? ` · ${outcome.recoverableAction.detail}` : ''}
@@ -310,8 +312,8 @@ function OperationalCollection({ outcome }: { outcome: Extract<OperationalOutcom
             </tr>
           </thead>
           <tbody>
-            {outcome.rows?.map((row) => (
-              <tr key={`${outcome.id}:${JSON.stringify(fields.map((field) => row[field]))}`}>
+            {outcome.rows?.map((row, index) => (
+              <tr key={`${outcome.id}:${index}`}>
                 {fields.map((field) => (
                   <td key={field}>{valueText(row[field])}</td>
                 ))}
@@ -323,8 +325,8 @@ function OperationalCollection({ outcome }: { outcome: Extract<OperationalOutcom
     );
   return (
     <ul>
-      {outcome.rows?.map((row) => (
-        <li key={`${outcome.id}:${JSON.stringify(fields.map((field) => row[field]))}`}>
+      {outcome.rows?.map((row, index) => (
+        <li key={`${outcome.id}:${index}`}>
           {fields.map((field) => (
             <span key={field}>
               <strong>{field}:</strong> {valueText(row[field])}{' '}
