@@ -1,9 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import { Injectable } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { assertAcpCognitiveInvocation } from './acp-cognitive-boundary';
 
 /**
  * ACP providers are launched from npx/bunx, PATH-resolved CLIs, or absolute
@@ -32,12 +31,14 @@ export class AcpProcessManager {
   ) {}
 
   spawn(agent: AgentEntity, abortSignal?: AbortSignal, overrides?: { command?: string; args?: string; env?: string }): AcpProcess {
-    assertAcpCognitiveInvocation(agent.cognitivePolicy);
     abortSignal?.throwIfAborted();
     const command = overrides?.command ?? agent.acpCommand;
     if (!command) throw new Error(`Agent ${agent.id} has no ACP command configured`);
     const args = this.parseArgs(overrides?.args !== undefined ? overrides.args : agent.acpArgs);
-    const env = { ...process.env, ...this.parseEnv(overrides?.env !== undefined ? overrides.env : agent.acpEnv) };
+    const env = {
+      ...process.env,
+      ...this.parseEnv(overrides?.env !== undefined ? overrides.env : agent.acpEnv),
+    };
 
     this.logger.info(`Spawning ACP process: ${command} ${args.join(' ')}`);
 

@@ -13,7 +13,6 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
-import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import { formattedKnowledgeFixture } from '../../../../../../../utils/knowledge-context.fixture';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
@@ -264,8 +263,8 @@ describe('AcpStreamAdapter', () => {
     });
   });
 
-  describe('cognitive runtime coordinator parity (T20)', () => {
-    it('never invokes the coordinator when the agent has no System 1 configured (unchanged path)', async () => {
+  describe('generic ACP transport', () => {
+    it('does not invoke a legacy coordinator', async () => {
       const { process } = createScriptedAgent([respondOk(), respondSessionNew(), respondOk()]);
       const coordinator = createFakeCognitiveCoordinator({ participates: false });
       const adapter = createAcpStreamAdapter({ processManager: createProcessManager(process), cognitiveCoordinator: coordinator as any });
@@ -287,58 +286,6 @@ describe('AcpStreamAdapter', () => {
       expect(result.finishReason).toBe('stop');
     });
 
-    it('prepares a shadow turn eagerly and finalizes it with the first observed tool call', async () => {
-      const { process } = createScriptedAgent([
-        respondOk(),
-        respondSessionNew(),
-        (msg, write) => {
-          write({
-            jsonrpc: '2.0',
-            method: 'session/update',
-            params: { update: { sessionUpdate: 'tool_call', toolCallId: 'call-1', title: 'read_file', rawInput: { path: '/tmp/a.txt' } } },
-          });
-          write({ jsonrpc: '2.0', id: msg.id, result: {} });
-        },
-      ]);
-      const shadowRecords = [{ result: { domain: 'tool_routing' }, space: { domain: 'tool_routing' }, state: {}, domain: 'tool_routing' }];
-      const coordinator = createFakeCognitiveCoordinator({ participates: true, shadowRecords });
-      const permittedMcps = [{ name: 'search', transport: McpTransport.HTTP, url: 'https://example.com/mcp' }];
-      const adapter = createAcpStreamAdapter({
-        processManager: createProcessManager(process),
-        cognitiveCoordinator: coordinator as any,
-        curationPolicy: { allowedTools: async () => null } as any,
-      });
-
-      await drain(
-        adapter.generateStream({
-          agent: createAgent({ decisionModelId: 'fake', decisionMode: 'shadow' }),
-          history: [],
-          userPrompt: 'inspect the file',
-          permittedMcps: permittedMcps as any,
-          taskId: 'task-1',
-          traceId: 'trace-1',
-          generationRunId: 'run-1' as any,
-        }),
-      );
-
-      expect(coordinator.prepareTurnCalls).toHaveLength(1);
-      expect(coordinator.prepareTurnCalls[0]).toMatchObject({
-        goal: 'inspect the file',
-        availableTools: [{ name: 'search', description: 'MCP server: search' }],
-        taskId: 'task-1',
-        traceId: 'trace-1',
-        modelCallId: 'run-1',
-        toolPermissionCount: 1,
-      });
-
-      expect(coordinator.finalizeShadowCalls).toHaveLength(1);
-      expect(coordinator.finalizeShadowCalls[0]).toMatchObject({
-        actualToolName: 'read_file',
-        traceId: 'trace-1',
-        modelCallId: 'run-1',
-        shadowRecords,
-      });
-    });
   });
 
   it('does not derive the Tool lifecycle from the removed Project RTK switch', async () => {
@@ -571,11 +518,7 @@ describe('AcpStreamAdapter', () => {
     expect(customResolutions).toBe(0);
   });
 
-  it.each([
-    'disabled-before-grant',
-    'disabled-before-effect',
-    'legacy',
-  ] as const)('enforces memory write availability at the real ACP workspace HTTP boundary: %s (CRU-18/27)', async (scenario) => {
+  it('enforces granted memory write availability at the real ACP workspace HTTP boundary', async () => {
     const adapter: any = createAcpStreamAdapter({});
     const effects: unknown[] = [];
     adapter.workspaceDispatcher = {
@@ -585,16 +528,7 @@ describe('AcpStreamAdapter', () => {
         return { saved: true };
       },
     };
-    const cognitivePolicy =
-      scenario === 'legacy'
-        ? null
-        : CognitivePolicySchema.parse({
-            version: 1,
-            controller: 'generative',
-            memory: { writeMode: scenario === 'disabled-before-grant' ? 'disabled' : 'tools' },
-          });
     const agent = createAgent({
-      cognitivePolicy,
       toolCallPermissions: [
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'write_operational_memory' } },
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'read_memory' } },
@@ -603,23 +537,20 @@ describe('AcpStreamAdapter', () => {
     const bridge = await adapter.createWorkspaceBridge(agent, undefined, {});
     const config = await bridge.open();
     try {
-      if (scenario === 'disabled-before-effect' && cognitivePolicy) cognitivePolicy.memory.writeMode = 'disabled';
       const env = Object.fromEntries(config.env.map((entry: { name: string; value: string }) => [entry.name, entry.value]));
       const listed = await fetch(`${env.LILKA_WORKSPACE_URL}/tools`, { headers: { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}` } }).then((response) =>
         response.json(),
       );
       expect(listed.tools.map((tool: { name: string }) => tool.name)).toContain('read_memory');
-      if (scenario === 'disabled-before-grant') expect(listed.tools.map((tool: { name: string }) => tool.name)).not.toContain('write_operational_memory');
+      expect(listed.tools.map((tool: { name: string }) => tool.name)).toContain('write_operational_memory');
       const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
         method: 'POST',
         headers: { authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'content-type': 'application/json' },
         body: JSON.stringify({ name: 'write_operational_memory', arguments: { body: 'unauthorized memory' } }),
       });
-      const result = await response.json();
-      expect(response.status).toBe(scenario === 'legacy' ? 200 : scenario === 'disabled-before-grant' ? 403 : 500);
-      expect(effects.length).toBe(scenario === 'legacy' ? 1 : 0);
-      if (scenario === 'disabled-before-effect') expect(result.error).toContain('memory_write_disabled');
-      if (scenario === 'disabled-before-grant') expect(bridge.toolNames).toEqual(['read_memory']);
+      expect(await response.json()).toEqual({ result: { saved: true } });
+      expect(response.status).toBe(200);
+      expect(effects).toEqual([{ body: 'unauthorized memory' }]);
     } finally {
       await bridge.close();
     }

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { ConflictException, Inject, Injectable, NotFoundException, type OnModuleDestroy, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationTargetScopeService } from '@/server/lilka/conversations/domain/services/conversation-target-scope.service';
 import { EMPTY_TOOL_AFTER_PLAN, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
@@ -9,12 +9,8 @@ import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
-import { assertConfiguredInvocation, withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
-import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
-import { CognitiveEngineRefSchema } from '@/server/shared/types/cognitive-policy';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { AcpDiscoveryResult, AcpLiveConnectionHandle, AcpPermittedMcp } from '../contracts/acp-stream.port';
-import { AcpStreamPort } from '../contracts/acp-stream.port';
+import { type AcpDiscoveryResult, type AcpLiveConnectionHandle, type AcpPermittedMcp, AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
 import { AgentCapabilityResolverService } from './agent-capability-resolver.service';
 import { resolveAgentExecutionEntries } from './agent-execution-sequence';
@@ -118,7 +114,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       status: 'warming',
       fingerprint,
       connection: null,
-      discovery: { ok: false, configOptions: [], modes: null, availableCommands: [] },
+      discovery: {
+        ok: false,
+        configOptions: [],
+        modes: null,
+        availableCommands: [],
+      },
       lastHeartbeatAt: Date.now(),
       warmPromise: null,
       releaseRequested: false,
@@ -148,7 +149,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       if (entry.status === 'busy') throw new ConflictException('A conversa ainda possui uma execução ACP ativa. Encerre a execução antes de excluir.');
       // Unlike idle cleanup, deletion must preserve the record if process
       // termination fails, so callers can retry without orphaning the runtime.
-      if (entry.connection) await this.acpStream.closeConnection(entry.connection, { closeSession: true, killProcess: true });
+      if (entry.connection)
+        await this.acpStream.closeConnection(entry.connection, {
+          closeSession: true,
+          killProcess: true,
+        });
       this.sessions.delete(entry.warmSessionId);
       if (this.keyIndex.get(entry.key) === entry.warmSessionId) this.keyIndex.delete(entry.key);
     }
@@ -162,12 +167,6 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       throw new Error(`ACP warm session ${warmSessionId} is not ready (status=${entry.status})`);
     }
     const agent = await this.agentService.queryAgentById(scope.agentId);
-    if (agent.cognitivePolicy) {
-      const invocation = assertConfiguredInvocation();
-      if (invocation?.engine.kind !== 'acp' || invocation.operation !== 'loop' || invocation.engine.id !== entry.providerId) {
-        throw new CognitiveOperationUnsupportedError('loop', 'acp_warm_engine_mismatch', invocation?.engine);
-      }
-    }
     const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, scope.projectId);
     const conversationAcpOptions = await this.resolveConversationAcpOptions(scope.conversationId);
     if (
@@ -222,7 +221,11 @@ export class AcpWarmSessionService implements OnModuleDestroy {
    */
   async applyConfigOption(
     warmSessionId: UUID,
-    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+    change: {
+      optionId: string;
+      value: string | boolean;
+      kind: 'config' | 'mode';
+    },
   ): Promise<AcpWarmSessionSnapshot> {
     const entry = this.requireEntry(warmSessionId);
     if (entry.status !== 'ready' || !entry.connection) {
@@ -258,7 +261,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
 
     if (entry.connection) {
       try {
-        await this.acpStream.closeConnection(entry.connection, { closeSession: true, killProcess: true });
+        await this.acpStream.closeConnection(entry.connection, {
+          closeSession: true,
+          killProcess: true,
+        });
       } catch (error) {
         this.logger.warn(`Failed to close ACP warm session ${warmSessionId}: ${this.errorMessage(error)}`);
       }
@@ -275,7 +281,10 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     try {
       const [{ skills }, selection] = await Promise.all([
         this.capabilityResolver.resolve(input.agentId, input.projectId),
-        this.worktrees.getOwnerSelection({ kind: 'conversation', id: input.conversationId }),
+        this.worktrees.getOwnerSelection({
+          kind: 'conversation',
+          id: input.conversationId,
+        }),
       ]);
       const workspaceCwd = selection ? await this.worktrees.resolveExecutionPath('conversation', input.conversationId, selection) : input.workspaceCwd;
       entry.workspaceCwd = workspaceCwd;
@@ -306,11 +315,7 @@ export class AcpWarmSessionService implements OnModuleDestroy {
           acpArgs: provider.args?.length ? JSON.stringify(provider.args) : null,
           acpEnv: provider.envData ? JSON.stringify(provider.envData) : null,
         });
-      const connection = agent.cognitivePolicy
-        ? await withCognitivePolicy(agent.cognitivePolicy, () =>
-            withConfiguredInvocation(CognitiveEngineRefSchema.parse({ kind: 'acp', id: provider.id }), 'loop', open),
-          )
-        : await open();
+      const connection = await open();
 
       entry.connection = connection;
       entry.discovery = this.acpStream.toDiscoveryResult(connection);
@@ -323,7 +328,13 @@ export class AcpWarmSessionService implements OnModuleDestroy {
       const message = this.errorMessage(error);
       entry.status = 'error';
       entry.error = message;
-      entry.discovery = { ok: false, error: message, configOptions: [], modes: null, availableCommands: [] };
+      entry.discovery = {
+        ok: false,
+        error: message,
+        configOptions: [],
+        modes: null,
+        availableCommands: [],
+      };
       this.logger.warn(`ACP warm session failed warmSessionId="${entry.warmSessionId}": ${message}`);
       await this.release(entry.warmSessionId);
       return this.toSnapshot(entry);
@@ -358,8 +369,12 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return createHash('sha256')
       .update(
         JSON.stringify({
-          agent: { name: agent.name, systemPrompt: agent.systemPrompt, knowledgeLabIds: agent.knowledgeLabIds },
-          cognitivePolicy: agent.cognitivePolicy ?? null,
+          agent: {
+            name: agent.name,
+            systemPrompt: agent.systemPrompt,
+            knowledgeLabIds: agent.knowledgeLabIds,
+          },
+          executionSequence: resolveAgentExecutionEntries(agent).map(({ type, id }) => ({ type, id })),
           skills: skills
             .map((skill) => ({
               id: skill.id,
@@ -368,7 +383,14 @@ export class AcpWarmSessionService implements OnModuleDestroy {
               files: (skill.files ?? []).map((file) => ({ path: file.path, content: file.content })).sort((a, b) => a.path.localeCompare(b.path)),
             }))
             .sort((a, b) => a.id.localeCompare(b.id)),
-          provider: provider ? { id: provider.id, command: provider.command, args: provider.args, envData: provider.envData } : null,
+          provider: provider
+            ? {
+                id: provider.id,
+                command: provider.command,
+                args: provider.args,
+                envData: provider.envData,
+              }
+            : null,
           acpOptions: conversationAcpOptions ?? agent.acpOptions ?? {},
           pluginDigests,
           customToolConfiguration,
@@ -392,7 +414,14 @@ export class AcpWarmSessionService implements OnModuleDestroy {
             .filter((permission) => permission.kind === ToolCallPermissionKind.MCP && permission.mcp?.name)
             .map((permission) => {
               const mcp = permission.mcp!;
-              return { name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData };
+              return {
+                name: mcp.name,
+                transport: mcp.transport,
+                command: mcp.command,
+                args: mcp.args,
+                url: mcp.url,
+                envData: mcp.envData,
+              };
             })
             .sort((a, b) => a.name.localeCompare(b.name)),
           capabilityModes: {
@@ -481,15 +510,21 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     }
   }
 
-  private resolvePrimaryProvider(
-    agent: AgentEntity,
-  ): { id?: string; name?: string; command: string; args?: string[]; envData?: Record<string, string> } | null {
-    if (agent.cognitivePolicy) {
-      const primary = resolveAgentExecutionEntries(agent)[0];
-      return primary?.type === 'acp' ? primary.entity : null;
-    }
+  private resolvePrimaryProvider(agent: AgentEntity): {
+    id?: string;
+    name?: string;
+    command: string;
+    args?: string[];
+    envData?: Record<string, string>;
+  } | null {
     const sequenceProvider = agent.resolvedExecutionSequence?.find((entry) => entry.type === 'acp')?.entity as
-      | { id?: string; name?: string; command?: string; args?: string[]; envData?: Record<string, string> }
+      | {
+          id?: string;
+          name?: string;
+          command?: string;
+          args?: string[];
+          envData?: Record<string, string>;
+        }
       | undefined;
     if (sequenceProvider?.command) {
       return {
@@ -515,7 +550,16 @@ export class AcpWarmSessionService implements OnModuleDestroy {
     return (agent.toolCallPermissions ?? []).flatMap((permission) => {
       if (permission.kind !== ToolCallPermissionKind.MCP || !permission.mcp) return [];
       const mcp = permission.mcp;
-      return [{ name: mcp.name, transport: mcp.transport, command: mcp.command, args: mcp.args, url: mcp.url, envData: mcp.envData }];
+      return [
+        {
+          name: mcp.name,
+          transport: mcp.transport,
+          command: mcp.command,
+          args: mcp.args,
+          url: mcp.url,
+          envData: mcp.envData,
+        },
+      ];
     });
   }
 

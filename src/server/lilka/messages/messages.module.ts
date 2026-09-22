@@ -4,7 +4,6 @@ import type { Repository } from 'typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
-import { CognitiveRuntimeModule } from '@/server/lilka/cognitive-runtime/cognitive-runtime.module';
 import { CommandsModule } from '@/server/lilka/commands/commands.module';
 import { ConversationsModule } from '@/server/lilka/conversations/conversations.module';
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
@@ -34,6 +33,7 @@ import { AiContract } from './domain/contracts/ai.contract';
 import { CognitiveContextSelectionContract } from './domain/contracts/cognitive-context-selection.contract';
 import { CommandContract } from './domain/contracts/command.contract';
 import { ConversationContract } from './domain/contracts/conversation.contract';
+import { ConversationContextHookContract } from './domain/contracts/conversation-context-hook.contract';
 import { ConversationProjectLookupContract } from './domain/contracts/conversation-project-lookup.contract';
 import { FileContentContract } from './domain/contracts/file-content.contract';
 import { KnowledgeContextContract } from './domain/contracts/knowledge-context.contract';
@@ -57,6 +57,7 @@ import { AssistantStreamCollectorService } from './domain/services/assistant-str
 import { ClosedConversationSessionService } from './domain/services/closed-conversation-session.service';
 import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
+import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
@@ -67,6 +68,7 @@ import { MessageQueryService } from './domain/services/message-query.service';
 import { MessageStreamService } from './domain/services/message-stream.service';
 import { MidGenerationCompactionService } from './domain/services/mid-generation-compaction.service';
 import { PromptDirectiveResolverService } from './domain/services/prompt-directive-resolver.service';
+import { StableAgentLifecycle, StableLifecycleSink } from './domain/services/stable-agent-lifecycle';
 import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-tracker.service';
 import { SubagentDialogueCoordinator } from './domain/services/subagent-dialogue-coordinator.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
@@ -74,9 +76,6 @@ import { UserPromptParserService } from './domain/services/user-prompt-parser.se
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
 import { GenerateTaskStepMessageUseCase } from './domain/use-cases/generate-task-step-message.use-case';
 import { PrepareConversationContextUseCase } from './domain/use-cases/prepare-conversation-context.use-case';
-import { ConversationContextHookContract } from './domain/contracts/conversation-context-hook.contract';
-import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
-import { StableAgentLifecycle, StableLifecycleSink } from './domain/services/stable-agent-lifecycle';
 import { UpdateMessageUseCase } from './domain/use-cases/update-message.use-case';
 import { MessageRouter } from './inbound/routers/message.router';
 import { AcpProcessManager } from './outbound/adapters/acp-process-manager.adapter';
@@ -127,15 +126,20 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     OAuthConnectionsModule,
     SchedulerModule,
     ExecutionTracesModule,
-    CognitiveRuntimeModule,
     TaskCommentsModule,
     WorktreesModule,
   ],
   providers: [
     GitHubCopilotStreamAdapter,
     { provide: MessagesRepository, useClass: MessagesRepositoryAdapter },
-    { provide: ConversationCompactionRepository, useClass: ConversationCompactionRepositoryAdapter },
-    { provide: ConversationGenerationRunRepository, useClass: ConversationGenerationRunRepositoryAdapter },
+    {
+      provide: ConversationCompactionRepository,
+      useClass: ConversationCompactionRepositoryAdapter,
+    },
+    {
+      provide: ConversationGenerationRunRepository,
+      useClass: ConversationGenerationRunRepositoryAdapter,
+    },
     AcpProcessManager,
     WorkspaceCommandSafetyService,
     AcpStreamAdapter,
@@ -144,9 +148,16 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GenerateTaskStepMessageUseCase,
     PrepareConversationContextUseCase,
     ConversationContextHookService,
-    { provide: ConversationContextHookContract, useExisting: ConversationContextHookService },
+    {
+      provide: ConversationContextHookContract,
+      useExisting: ConversationContextHookService,
+    },
     { provide: StableLifecycleSink, useValue: { emit: () => undefined } },
-    { provide: StableAgentLifecycle, useFactory: (sink: StableLifecycleSink) => new StableAgentLifecycle(sink), inject: [StableLifecycleSink] },
+    {
+      provide: StableAgentLifecycle,
+      useFactory: (sink: StableLifecycleSink) => new StableAgentLifecycle(sink),
+      inject: [StableLifecycleSink],
+    },
     UpdateMessageUseCase,
     AssistantStreamCollectorService,
     AcpUserPromptCoordinator,
@@ -158,7 +169,9 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ClosedConversationSessionService,
     {
       provide: ConversationProjectLookupContract,
-      useFactory: (projects: Repository<ProjectEntity>) => ({ findById: (id: string) => projects.findOne({ where: { id } }) }),
+      useFactory: (projects: Repository<ProjectEntity>) => ({
+        findById: (id: string) => projects.findOne({ where: { id } }),
+      }),
       inject: [getRepositoryToken(ProjectEntity)],
     },
     RuntimeInspectionAdapter,
@@ -188,10 +201,16 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: CommandContract, useClass: CommandAdapter },
     { provide: SkillContract, useClass: SkillAdapter },
     { provide: FileContentContract, useClass: FileContentAdapter },
-    { provide: CognitiveContextSelectionContract, useClass: CognitiveContextSelectionService },
+    {
+      provide: CognitiveContextSelectionContract,
+      useClass: CognitiveContextSelectionService,
+    },
     { provide: MemoryContextContract, useClass: MemoryContextAdapter },
     { provide: KnowledgeContextContract, useClass: KnowledgeContextAdapter },
-    { provide: ProgressiveInstructionContract, useClass: ProgressiveInstructionAdapter },
+    {
+      provide: ProgressiveInstructionContract,
+      useClass: ProgressiveInstructionAdapter,
+    },
     { provide: UserSettingsContract, useClass: UserSettingsAdapter },
     { provide: ToolSetBuilderContract, useClass: ToolSetBuilderAdapter },
     { provide: SubagentExecutorContract, useClass: SubagentExecutorAdapter },

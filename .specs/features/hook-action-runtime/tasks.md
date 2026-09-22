@@ -56,7 +56,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 ### Phase 5: One Agent and Engine lifecycle
 
-`T16 → T17 → T18 → T19 → T20 → T40 → T35 → T38 → T39 → T36 → T37 → T33 → T34`
+`T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T34`
 
 ### Phase 6: Configuration, migration, and portability
 
@@ -394,14 +394,14 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 **What**: Build the AI Tool surface from live permissions, generic Harness modes, discovery capabilities, and common child-Agent Tools without cognitive controller decoration.
 **Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` Tool-construction seam
-**Depends on**: T40
+**Depends on**: T39
 **Reuses**: Ordered Engine plan, Tool lifecycle, capability validation, StableAgentLifecycle, stream collector, and fallback continuation.
 **Requirement**: HAR-12, HAR-25–29, HAR-32, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tool construction uses live permissions, `toolUseMode`/`skillUseMode`/`mcpUseMode`, Engine capability metadata, Tool lifecycle hooks, and T18 common child-Agent Tools only.
-- [ ] Cognitive operation Tools, memory wrappers, controller-selected closed tools, and policy filtering no longer decorate the Tool surface; permission, progressive discovery, refresh, and revocation tests remain exact.
-- [ ] Full gate passes; commit is `refactor(tools): genericize ai tool construction`.
+- [x] Tool construction uses live permissions, `toolUseMode`/`skillUseMode`/`mcpUseMode`, Engine capability metadata, Tool lifecycle hooks, and T18 common child-Agent Tools only.
+- [x] Cognitive operation Tools, memory wrappers, controller-selected closed tools, and policy filtering no longer decorate the Tool surface; permission, progressive discovery, refresh, and revocation tests remain exact.
+- [x] Full gate passes; commit is `refactor(tools): genericize ai tool construction`.
 **Tests**: integration
 **Gate**: full
 
@@ -422,9 +422,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 ### T39: Remove AI decision orchestration and finalization
 
-**What**: Delete decision preparation/finalization, topology telemetry, policy context, and remaining cognitive helpers from the AI adapter after Tools and provider streaming are generic.
+**What**: Delete decision preparation/finalization, topology telemetry, policy context, and cognitive helpers from the AI adapter while preserving the existing provider-stream and fallback seam for T35/T38.
 **Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` decision/finalization seam and topology-only AI helper/tests
-**Depends on**: T38
+**Depends on**: T37
 **Reuses**: Generic structured Tool results, execution trace/journal, Hook lifecycle, and stream-part persistence.
 **Requirement**: HAR-25–29, HAR-31–36, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
@@ -459,10 +459,10 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-19–29, HAR-32–36, HAR-48, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] ACP warm/ephemeral sessions, context services, Tool-set builder, runtime inspection, contracts, and module wiring contain no cognitive-runtime import or topology-field read.
-- [ ] Generic context/effect validation, session recovery, Tool permissions, progressive discovery, cancellation, and trace regressions pass; topology-only Messages files are deleted.
-- [ ] Static search returns zero cognitive-runtime imports and zero System 1/System 2 lifecycle branches under `src/server/lilka/messages/`.
-- [ ] Build gate passes; commit is `refactor(messages): remove cognitive topology`.
+- [x] ACP warm/ephemeral sessions, context services, Tool-set builder, runtime inspection, contracts, and module wiring contain no cognitive-runtime import or topology-field read.
+- [x] Generic context/effect validation, session recovery, Tool permissions, progressive discovery, cancellation, and trace regressions pass; topology-only Messages files are deleted.
+- [x] Static search returns zero cognitive-runtime imports and zero System 1/System 2 lifecycle branches in the ACP/session, context, inspection, Tool-set, contract, and module-wiring seams owned by T37; the explicitly excluded AI seams are cleared by T39/T35/T38 and the final whole-module zero is enforced by T34.
+- [x] Build gate passes; commit is `refactor(messages): remove cognitive topology`.
 **Tests**: integration
 **Gate**: build
 
@@ -470,7 +470,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 **What**: Remove Agent strategy/policy/profile persistence and its DTO, router, repository, shared-schema, snapshot, and reference surfaces after the T19 mapping is durable.
 **Where**: `src/server/lilka/agents/` and `src/server/shared/`
-**Depends on**: T37
+**Depends on**: T38
 **Reuses**: T19 migration diagnostics, ordered execution sequence, Harness modes, Hook portable references, and existing SQLite schema migration patterns.
 **Requirement**: HAR-25–28, HAR-33–37, HAR-50, HAR-52–54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
@@ -686,7 +686,7 @@ Phase 1: T1 → T2 → T3 → T4
 Phase 2: T4 → T5 → T6 → T7 → T8
 Phase 3: T8 → T9 → T10 → T11 → T12
 Phase 4: T12 → T13 → T14 → T15 → T16
-Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T35 → T38 → T39 → T36 → T37 → T33 → T34
+Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T34
 Phase 6: T34 → T21 → T22 → T23 → T24
 Phase 7: T24 → T25 → T26 → T27 → T28
 Phase 8: T28 → T29 → T30 → T31 → T32
@@ -717,12 +717,12 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | T1 | None | Start at T1 | ✅ Match |
 | T2–T20 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
 | T40 | T20 | T20 → T40 | ✅ Match |
-| T35 | T40 | T40 → T35 | ✅ Match |
-| T38 | T35 | T35 → T38 | ✅ Match |
-| T39 | T38 | T38 → T39 | ✅ Match |
-| T36 | T39 | T39 → T36 | ✅ Match |
+| T36 | T40 | T40 → T36 | ✅ Match |
 | T37 | T36 | T36 → T37 | ✅ Match |
-| T33 | T37 | T37 → T33 | ✅ Match |
+| T39 | T37 | T37 → T39 | ✅ Match |
+| T35 | T39 | T39 → T35 | ✅ Match |
+| T38 | T35 | T35 → T38 | ✅ Match |
+| T33 | T38 | T38 → T33 | ✅ Match |
 | T34 | T33 | T33 → T34 | ✅ Match |
 | T21 | T34 | T34 → T21 | ✅ Match |
 | T22–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |

@@ -7,8 +7,6 @@ import { AGENCY_RUNTIME_CAPABILITIES } from '@/server/lilka/tools/outbound/descr
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { withoutSystem2 } from '@/server/shared/modules/ai/system2-execution-policy';
-import { CognitivePolicySchema } from '@/server/shared/types/cognitive-policy';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('ToolSetBuilderAdapter', () => {
@@ -95,7 +93,7 @@ describe('ToolSetBuilderAdapter', () => {
   };
 
   describe('buildToolSet', () => {
-    it('declares only granted closed children for runtime materialization while legacy closed and private curation still exclude them', async () => {
+    it('declares configured child tools while private curation excludes them', async () => {
       const permissions: any[] = [
         { kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: 'permitted-child' },
         { kind: ToolCallPermissionKind.TOOL, tool: { name: 'spawn_subagent', kind: 'builtin' } },
@@ -104,24 +102,19 @@ describe('ToolSetBuilderAdapter', () => {
         ask_advisor_permitted: { advisorAgentId: 'permitted-child', advisorName: 'Permitted' },
         ask_advisor_ungranted: { advisorAgentId: 'ungranted-child', advisorName: 'Ungrant' },
       };
-      const cognitivePolicy = CognitivePolicySchema.parse({ version: 1, controller: 'closed' });
       const options = {
-        cognitivePolicy,
         advisorBindings,
         subagentToolNames: ['spawn_subagent', 'spawn_subagents'],
         currentDepth: 1,
         maxDepth: 3,
         subagentRole: 'leader' as const,
       };
-      const explicit = await withoutSystem2(() => createAdapter().buildToolSet(permissions, options));
-      expect(Object.keys(explicit).sort()).toEqual(['ask_advisor_permitted', 'spawn_subagent']);
+      const explicit = await createAdapter().buildToolSet(permissions, options);
+      expect(Object.keys(explicit).sort()).toEqual(['ask_advisor_permitted', 'ask_advisor_ungranted', 'spawn_subagent']);
       expect(explicit.ask_advisor_permitted.execute).toBeUndefined();
+      expect(explicit.ask_advisor_ungranted.execute).toBeUndefined();
       expect(explicit.spawn_subagent.execute).toBeUndefined();
-      const legacy = await withoutSystem2(() => createAdapter().buildToolSet(permissions, { ...options, cognitivePolicy: null }));
-      expect(legacy).toEqual({});
-      const privateTask = await withoutSystem2(() =>
-        createAdapter({ allowedTools: async () => new Set(['read_curation_sources']) }).buildToolSet(permissions, options),
-      );
+      const privateTask = await createAdapter({ allowedTools: async () => new Set(['read_curation_sources']) }).buildToolSet(permissions, options);
       expect(privateTask).toEqual({});
     });
 
@@ -336,18 +329,16 @@ describe('ToolSetBuilderAdapter', () => {
       expect(tools.search_skills).toBeUndefined();
     });
 
-    it('keeps progressive discovery enabled when the legacy System 1 guard is active', async () => {
+    it('keeps progressive discovery enabled for a fast local engine', async () => {
       const permissions: any[] = [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', kind: 'builtin' } }];
-      const tools = await withoutSystem2(() =>
-        createAdapter().buildToolSet(permissions, {
-          toolUseMode: AgentCapabilityMode.DISCOVERY,
-          engineCapabilities: {
-            engineKind: 'fast-local',
-            supportsTools: true,
-            supportsStructuredToolResults: true,
-          },
-        }),
-      );
+      const tools = await createAdapter().buildToolSet(permissions, {
+        toolUseMode: AgentCapabilityMode.DISCOVERY,
+        engineCapabilities: {
+          engineKind: 'fast-local',
+          supportsTools: true,
+          supportsStructuredToolResults: true,
+        },
+      });
       expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
     });
 
@@ -413,14 +404,9 @@ describe('ToolSetBuilderAdapter', () => {
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         mcpUseMode: AgentCapabilityMode.DIRECT,
       })) as Record<string, unknown>;
-      const closedTools = await withoutSystem2(() =>
-        adapterWithMcp.buildToolSet(permissions as any, {
-          cognitivePolicy: CognitivePolicySchema.parse({ version: 1, controller: 'closed' }),
-          mcpUseMode: AgentCapabilityMode.DIRECT,
-        }),
-      );
-      expect(Object.keys(closedTools)).toEqual(['myserver_tool', 'myserver_query']);
-      expect(await closedTools.myserver_query.execute?.({ query: 'assigned tickets' })).toEqual({});
+      const directTools = await adapterWithMcp.buildToolSet(permissions as any, { mcpUseMode: AgentCapabilityMode.DIRECT });
+      expect(Object.keys(directTools)).toEqual(['myserver_tool', 'myserver_query']);
+      expect(await directTools.myserver_query.execute?.({ query: 'assigned tickets' })).toEqual({});
       const keys = Object.keys(tools).filter((k) => k !== 'check_process' && k !== 'await_process');
 
       expect(keys).toEqual(['myserver_tool', 'myserver_query']);

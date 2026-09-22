@@ -1,5 +1,4 @@
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -10,7 +9,11 @@ import type { MessageEntity } from '../entities/message.entity';
 
 // --- ACP types ---
 
-export type AcpConfigOptionValue = { value: string; name: string; description?: string | null };
+export type AcpConfigOptionValue = {
+  value: string;
+  name: string;
+  description?: string | null;
+};
 
 export type AcpConfigOption = {
   id: string;
@@ -22,11 +25,22 @@ export type AcpConfigOption = {
   options?: AcpConfigOptionValue[];
 };
 
-export type AcpSessionMode = { id: string; name: string; description?: string | null };
+export type AcpSessionMode = {
+  id: string;
+  name: string;
+  description?: string | null;
+};
 
-export type AcpSessionModeState = { currentModeId: string | null; availableModes: AcpSessionMode[] };
+export type AcpSessionModeState = {
+  currentModeId: string | null;
+  availableModes: AcpSessionMode[];
+};
 
-export type AcpAvailableCommand = { name: string; description: string; inputHint?: string | null };
+export type AcpAvailableCommand = {
+  name: string;
+  description: string;
+  inputHint?: string | null;
+};
 
 export type AcpDiscoveryResult = {
   ok: boolean;
@@ -75,7 +89,7 @@ export type OpenAcpConnectionParams = {
 
 export type AcpGenerateStreamParams = {
   agent: AgentEntity;
-  engine?: CognitiveEngineRef;
+  engine?: { kind: 'acp' | 'model'; id: string };
   traceId?: string;
   modelCallId?: string;
   history: MessageEntity[];
@@ -124,7 +138,11 @@ export abstract class AcpStreamPort {
   abstract toDiscoveryResult(connection: AcpLiveConnectionHandle): AcpDiscoveryResult;
   abstract applyConfigOptionOnConnection(
     connection: AcpLiveConnectionHandle,
-    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+    change: {
+      optionId: string;
+      value: string | boolean;
+      kind: 'config' | 'mode';
+    },
   ): Promise<AcpDiscoveryResult>;
   abstract generateStream(params: AcpGenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult | undefined, unknown>;
 }

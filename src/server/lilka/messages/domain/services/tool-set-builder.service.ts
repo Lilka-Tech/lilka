@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { isSubagentToolAvailable, SKILL_ACCESS_TOOL_NAMES, type ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
@@ -18,7 +17,6 @@ export class ToolSetBuilderService {
     this.logPermissionCount('extractPermittedNames', permissions);
     return this.toolPermissionNames(permissions).filter((name) => {
       if (this.isSkillAccessTool(name)) return false;
-      if (options?.cognitivePolicy?.memory.writeMode === 'disabled' && MEMORY_WRITE_TOOL_NAMES.has(name)) return false;
       if (this.isSubagentTool(name, options) && this.shouldSkipSubagentTool(name, options)) return false;
       return true;
     });

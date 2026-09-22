@@ -1,5 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
@@ -15,9 +15,7 @@ import { getAgencyRuntimeCapability, isAgencyRuntimeCapabilityExposed } from '@/
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { filterToolRecord } from '@/server/shared/helpers/cognitive-tool-filter.helper';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
-import { isSystem2Forbidden } from '@/server/shared/modules/ai/system2-execution-policy';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AttachedSkillMetadata, DomainToolSet, ToolSetBuildOptions } from '@/server/shared/types/message-generation.type';
 import { isStreamInterceptedToolName } from '@/server/shared/types/message-generation.type';
@@ -55,20 +53,6 @@ const MEMORY_CURATION_WRITE_TOOL_NAMES = [
   'read_reassessment_record',
 ] as const;
 const GUIDE_ACCESS_TOOL_NAMES = ['list_guides', 'search_guides', 'read_guide'] as const;
-// These catalog operations execute opaque code or dispatch future runs whose policy is not durable.
-const OPEN_EXECUTION_TOOL_NAMES = new Set([
-  'run_shell',
-  'http_request',
-  'execute_skill_script',
-  'run_validation',
-  'create_task',
-  'execute_task',
-  'create_trigger',
-  'update_trigger',
-  'schedule_sleep',
-]);
-const OPEN_EXECUTION_TOOL_GROUPS = new Set(['git', 'debug', 'code_mode']);
-const CLOSED_READ_ONLY_GIT_TOOLS = new Set(['git_status', 'git_diff', 'git_log', 'git_show', 'git_branch_list']);
 
 @Injectable()
 export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
@@ -95,27 +79,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     let options: ToolSetBuildOptions | undefined = initialOptions;
 
     let permissions: ToolCallPermissionEntity[] = initialPermissions;
-    if (isSystem2Forbidden()) {
-      const explicitClosed = options?.cognitivePolicy?.controller === 'closed';
-      permissions = permissions.filter((permission) => closedPermissionAllowed(permission, explicitClosed));
-      const advisorIds = new Set(
-        permissions.filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR).map((permission) => permission.advisorAgentId),
-      );
-      const declaredAdvisors = explicitClosed
-        ? Object.fromEntries(Object.entries(options?.advisorBindings ?? {}).filter(([, binding]) => advisorIds.has(binding.advisorAgentId as never)))
-        : undefined;
-      // Schemas of already granted tools are runtime data; discovering them needs no generated query.
-      options = {
-        ...options,
-        subagentToolNames: explicitClosed && permissions.some((permission) => permission.tool?.name === 'spawn_subagent') ? ['spawn_subagent'] : [],
-        subagentDiscovery: undefined,
-        // Declarations alone cannot execute. The cognitive runtime replaces them
-        // with finite, freshly authorized child executors before the SDK sees them.
-        advisorBindings: declaredAdvisors,
-        toolExecutionMode: ToolExecutionMode.SYNC,
-      };
-    }
-
     const curationAllowed = await this.curationPolicy?.allowedTools(options?.taskContext?.taskId);
     if (curationAllowed) {
       permissions = permissions.filter(
@@ -148,7 +111,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const entity = permission.tool?.kind === 'custom' ? permission.tool : null;
       if (!entity) continue;
       const definition = await this.customToolRuntime?.definition(entity, options?.projectId, permittedCustomRefs, (resolution) =>
-        options?.onCustomToolResolution?.({ ...resolution, delivery: toolUseMode === AgentCapabilityMode.DISCOVERY ? 'discovery' : 'direct' }),
+        options?.onCustomToolResolution?.({
+          ...resolution,
+          delivery: toolUseMode === AgentCapabilityMode.DISCOVERY ? 'discovery' : 'direct',
+        }),
       );
       if (definition) {
         customDefinitions.set(entity.id, definition);
@@ -194,9 +160,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       if (exposeSendTask)
         tools.send_task = this.tool({
           description: sendTaskDefinition.description,
-          inputSchema: this.jsonSchema<{ instruction: string; targetStepId: string; label?: 'cancelado' | 'concluído' | 'falha' }>(
-            sendTaskDefinition.parametersSchema,
-          ),
+          inputSchema: this.jsonSchema<{
+            instruction: string;
+            targetStepId: string;
+            label?: 'cancelado' | 'concluído' | 'falha';
+          }>(sendTaskDefinition.parametersSchema),
           execute: async ({ instruction, targetStepId, label }) => {
             const validation = validateSendTaskRoute({
               completionMode,
@@ -233,10 +201,19 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           description: postTaskCommentDefinition.description,
           inputSchema: this.jsonSchema<{
             body: string;
-            evidence?: Array<{ kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment'; ref: string; label?: string }>;
+            evidence?: Array<{
+              kind: 'message' | 'trace_event' | 'tool_event' | 'file' | 'revision' | 'comment';
+              ref: string;
+              label?: string;
+            }>;
           }>(postTaskCommentDefinition.parametersSchema),
           execute: async ({ body, evidence }) => {
-            if (!this.taskComments) return { success: false, code: 'TASK_COMMENTS_UNAVAILABLE', error: 'Task comments are unavailable.' };
+            if (!this.taskComments)
+              return {
+                success: false,
+                code: 'TASK_COMMENTS_UNAVAILABLE',
+                error: 'Task comments are unavailable.',
+              };
             const comment = await this.taskComments.append({
               taskId: options.taskContext?.taskId ?? '',
               stepId: options.taskContext?.stepId ?? null,
@@ -246,7 +223,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               authorType: 'agent',
               authorId: options.agentId ?? null,
             });
-            return { success: true, commentId: comment.id, createdAt: comment.createdAt.toISOString() };
+            return {
+              success: true,
+              commentId: comment.id,
+              createdAt: comment.createdAt.toISOString(),
+            };
           },
         }) as unknown as DomainToolSet[string];
       }
@@ -262,7 +243,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             limit?: number;
           }>(listTaskCommentsDefinition.parametersSchema),
           execute: async ({ stepId, attempt, cursor, limit }) => {
-            if (!this.taskComments) return { comments: [], nextCursor: null, error: 'Task comments are unavailable.' };
+            if (!this.taskComments)
+              return {
+                comments: [],
+                nextCursor: null,
+                error: 'Task comments are unavailable.',
+              };
             const page = await this.taskComments.list({
               taskId: options.taskContext?.taskId,
               stepId,
@@ -296,9 +282,17 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
           inputSchema: this.jsonSchema<Record<string, never>>(listPastStepsDefinition.parametersSchema),
           execute: async () => {
             const resolveExecutions = options.taskContext?.resolveStepExecutions;
-            if (!resolveExecutions) return { executions: [], message: 'No execution history available.' };
+            if (!resolveExecutions)
+              return {
+                executions: [],
+                message: 'No execution history available.',
+              };
             const executions = await resolveExecutions();
-            if (!executions.length) return { executions: [], message: 'No step executions recorded yet.' };
+            if (!executions.length)
+              return {
+                executions: [],
+                message: 'No step executions recorded yet.',
+              };
             return {
               executions: executions.map((exec, index) => ({
                 index,
@@ -334,7 +328,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
               execution = executions[index];
             }
 
-            if (!execution) return { error: `Execution not found for ${stepId ? `stepId=${stepId}` : `index=${index}`}` };
+            if (!execution)
+              return {
+                error: `Execution not found for ${stepId ? `stepId=${stepId}` : `index=${index}`}`,
+              };
 
             return {
               stepId: execution.stepId,
@@ -363,7 +360,10 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       Object.assign(
         tools,
         (await this.discoveryBuilder.build(progressiveNames, includeDiscoveryMcp ? permittedMcpNames : [], {
-          executionScope: { projectId: options?.projectId, agentId: options?.agentId },
+          executionScope: {
+            projectId: options?.projectId,
+            agentId: options?.agentId,
+          },
           abortSignal: options?.abortSignal,
           permittedSkillRefs: options?.skillRefs ?? [],
           attachedSkills: options?.attachedSkills,
@@ -398,13 +398,19 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         };
       }
     }
-    const filtered = filterToolRecord(tools, options?.cognitivePolicy);
-    const withHooks = this.applyLifecycleHooksToToolSet(filtered, options);
+    const withHooks = this.applyLifecycleHooksToToolSet(tools, options);
     return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(withHooks, options?.abortSignal) : withHooks;
   }
 
   private buildAdvisorTools(
-    advisorBindings: Record<string, { advisorAgentId: string; advisorName: string; advisorPolicy?: AdvisorPolicy | null }>,
+    advisorBindings: Record<
+      string,
+      {
+        advisorAgentId: string;
+        advisorName: string;
+        advisorPolicy?: AdvisorPolicy | null;
+      }
+    >,
   ): DomainToolSet {
     const tools: DomainToolSet = {};
     for (const [toolName, binding] of Object.entries(advisorBindings)) {
@@ -448,14 +454,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         ? (customDefinitions.get(customEntity.id) ?? null)
         : (this.workspaceDispatcher.getSchema(name) ?? this.toolRegistry.get(name));
       if (!definition) continue;
-      if (
-        isSystem2Forbidden() &&
-        ((isStreamInterceptedToolName(name) && !(name === 'spawn_subagent' && options?.cognitivePolicy?.controller === 'closed')) ||
-          OPEN_EXECUTION_TOOL_NAMES.has(name) ||
-          (OPEN_EXECUTION_TOOL_GROUPS.has(definition.group) && !(options?.cognitivePolicy?.controller === 'closed' && CLOSED_READ_ONLY_GIT_TOOLS.has(name))))
-      )
-        continue;
-
       const isSubagentTool = isStreamInterceptedToolName(definition.name);
       const isWorkspaceTool = this.workspaceDispatcher.has(definition.name);
       const definitionExecute = definition.execute;
@@ -467,7 +465,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
             ? async (input: unknown, signal?: AbortSignal) => {
                 const args = this.toToolInput(input);
                 if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
-                  return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+                  return {
+                    error: `Permission denied for skill "${String(args.ref ?? '')}"`,
+                  };
                 }
 
                 if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
@@ -511,7 +511,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.__generationRunId = options?.generationRunId;
                   }
                   if (this.requiresSkillRef(name) && !this.isSkillRefPermitted(args.ref, skillRefs)) {
-                    return { error: `Permission denied for skill "${String(args.ref ?? '')}"` };
+                    return {
+                      error: `Permission denied for skill "${String(args.ref ?? '')}"`,
+                    };
                   }
 
                   if ((definition.name === 'run_shell' || definition.name.startsWith('git_')) && workspaceCwd && !args.cwd) {
@@ -602,10 +604,16 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         this.lifecycleHooks?.emit({ hookEvent: 'PreToolUse', ...basePayload });
         try {
           const result = await execute(input, signal);
-          this.lifecycleHooks?.emit({ hookEvent: 'PostToolUse', ...basePayload });
+          this.lifecycleHooks?.emit({
+            hookEvent: 'PostToolUse',
+            ...basePayload,
+          });
           return result;
         } catch (error) {
-          this.lifecycleHooks?.emit({ hookEvent: 'PostToolUse', ...basePayload });
+          this.lifecycleHooks?.emit({
+            hookEvent: 'PostToolUse',
+            ...basePayload,
+          });
           throw error;
         }
       };
@@ -735,12 +743,23 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       description: 'Check the status of a background process. Returns status and result if completed.',
       inputSchema: this.jsonSchema<{ processId: string }>({
         type: 'object',
-        properties: { processId: { type: 'string', description: 'The process ID to check.' } },
+        properties: {
+          processId: {
+            type: 'string',
+            description: 'The process ID to check.',
+          },
+        },
         required: ['processId'],
       }),
       execute: async ({ processId }) => {
         const status = this.backgroundProcessRegistry.getStatus(processId);
-        return status ?? { processId, status: 'not_found', error: `Process "${processId}" not found` };
+        return (
+          status ?? {
+            processId,
+            status: 'not_found',
+            error: `Process "${processId}" not found`,
+          }
+        );
       },
     }) as unknown as DomainToolSet[string];
 
@@ -748,7 +767,12 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       description: 'Wait for a background process to complete. Blocks until the process finishes and returns the result.',
       inputSchema: this.jsonSchema<{ processId: string }>({
         type: 'object',
-        properties: { processId: { type: 'string', description: 'The process ID to wait for.' } },
+        properties: {
+          processId: {
+            type: 'string',
+            description: 'The process ID to wait for.',
+          },
+        },
         required: ['processId'],
       }),
       execute: async ({ processId }) => {
@@ -758,11 +782,4 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
 
     return tools;
   }
-}
-
-function closedPermissionAllowed(permission: ToolCallPermissionEntity, explicitClosed: boolean): boolean {
-  if (permission.kind === ToolCallPermissionKind.MCP) return explicitClosed && Boolean(permission.mcp);
-  if (permission.kind === ToolCallPermissionKind.ADVISOR) return explicitClosed && Boolean(permission.advisorAgentId);
-  const directTool = !permission.kind || permission.kind === ToolCallPermissionKind.TOOL;
-  return directTool && Boolean(permission.tool) && permission.tool?.kind !== 'custom';
 }

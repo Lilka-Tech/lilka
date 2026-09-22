@@ -8,19 +8,9 @@ import { createInterface } from 'node:readline';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import {
-  CognitiveRuntimeTurnCoordinator,
-  type TurnPrepareResult,
-} from '@/server/lilka/cognitive-runtime/application/services/cognitive-runtime-turn-coordinator.service';
-import { DecisionTelemetryService } from '@/server/lilka/cognitive-runtime/application/services/decision-telemetry.service';
-import { resolveMemoryCandidates, resolveSubagentCandidates } from '@/server/lilka/cognitive-runtime/application/services/runtime-state-candidate-resolver';
-import { externalLoopIncompatibleOperations } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-engine-capabilities';
-import { hasDecisionCapabilities, isDecisionLed, isDecisionOnly } from '@/server/lilka/cognitive-runtime/domain/services/execution-strategy';
-import { MEMORY_WRITE_TOOL_NAMES } from '@/server/lilka/cognitive-runtime/domain/services/memory-write-routing';
-import type { CognitiveEngineRef } from '@/server/lilka/cognitive-runtime/domain/types/cognitive-policy.types';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import { EMPTY_TOOL_AFTER_PLAN, includesToolAfterTransform, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
@@ -46,14 +36,10 @@ import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
-import { withCognitivePolicy, withConfiguredInvocation } from '@/server/shared/modules/ai/cognitive-execution-policy';
-import { CognitiveOperationUnsupportedError } from '@/server/shared/modules/ai/cognitive-operation-error';
-import { assertSystem2Allowed, System1OnlyUnsupportedError } from '@/server/shared/modules/ai/system2-execution-policy';
 import { FileValidationService } from '@/server/shared/modules/filesystem/file-validation.service';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { AcpUserPrompt, AcpUserPromptResponse } from '@/server/shared/types/acp-user-prompt.type';
-import { parseRuntimeCognitivePolicy } from '@/server/shared/types/cognitive-policy';
 import type { AssistantGenerationResult, MessageStreamChunk, StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { MessageEntity } from '../../domain/entities/message.entity';
@@ -73,7 +59,6 @@ import {
 } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
-import { assertAcpCognitiveInvocation } from './acp-cognitive-boundary';
 import type { AcpIncomingRequestContext, AcpLiveConnection, AcpTerminalHandle, JsonRpcMessageType } from './acp-live-connection.type';
 import { AcpMcpObservabilityBridge } from './acp-mcp-observability-bridge';
 import { AcpOrchestrationBridge, type AcpOrchestrationSession } from './acp-orchestration-bridge';
@@ -94,7 +79,14 @@ type JsonRpcMessage = JsonRpcMessageType;
 
 const ACP_ESTIMATED_CHARACTERS_PER_TOKEN = 2.4;
 
-export type { AcpClientCapabilities, AcpConfigOption, AcpConfigOptionValue, AcpDiscoveryResult, AcpSessionMode, AcpSessionModeState } from './acp-types';
+export type {
+  AcpClientCapabilities,
+  AcpConfigOption,
+  AcpConfigOptionValue,
+  AcpDiscoveryResult,
+  AcpSessionMode,
+  AcpSessionModeState,
+} from './acp-types';
 
 import type { AcpClientCapabilities, AcpConfigOption, AcpConfigOptionValue, AcpDiscoveryResult, AcpSessionModeState } from './acp-types';
 
@@ -108,9 +100,25 @@ export type AcpPermittedMcp = {
 };
 
 type AcpMcpServerConfig =
-  | { type: 'http'; name: string; url: string; headers: { name: string; value: string }[] }
-  | { type: 'sse'; name: string; url: string; headers: { name: string; value: string }[] }
-  | { type: 'stdio'; name: string; command: string; args: string[]; env: { name: string; value: string }[] };
+  | {
+      type: 'http';
+      name: string;
+      url: string;
+      headers: { name: string; value: string }[];
+    }
+  | {
+      type: 'sse';
+      name: string;
+      url: string;
+      headers: { name: string; value: string }[];
+    }
+  | {
+      type: 'stdio';
+      name: string;
+      command: string;
+      args: string[];
+      env: { name: string; value: string }[];
+    };
 
 type AcpTerminalExitStatus = { exitCode: number | null; signal: string | null };
 
@@ -166,7 +174,10 @@ export function createSandboxedTerminalCommand(command: string, args: string[], 
       `(deny file-write* (require-not (subpath "${quotedRoot}")))`,
       ...deniedGitPaths,
     ].join(' ');
-    return { command: '/usr/bin/sandbox-exec', args: ['-p', profile, command, ...args] };
+    return {
+      command: '/usr/bin/sandbox-exec',
+      args: ['-p', profile, command, ...args],
+    };
   }
   throw new Error(`ACP native terminal sandbox is unavailable on ${process.platform}; terminal execution was blocked.`);
 }
@@ -238,7 +249,7 @@ type AcpStreamParams = {
   generationRunId?: UUID;
   traceId?: string;
   modelCallId?: string;
-  engine?: CognitiveEngineRef;
+  engine?: { kind: 'acp' | 'model'; id: string };
   onContextReady?: (context: Record<string, unknown>) => Promise<void> | void;
 };
 
@@ -259,112 +270,15 @@ export class AcpStreamAdapter {
     @Optional() @InjectDataSource() private readonly dataSource?: DataSource,
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     private readonly curationPolicy?: CurationTaskToolPolicyService,
-    @Optional() private readonly cognitiveCoordinator?: CognitiveRuntimeTurnCoordinator,
     @Optional() private readonly agentCapabilityResolver?: AgentCapabilityResolverService,
-    @Optional() private readonly cognitiveTelemetry?: DecisionTelemetryService,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
   ) {}
 
   async *generateStream(params: AcpStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    if (!params.agent.cognitivePolicy) return yield* this.generateAttempt(params);
-    const policy = parseRuntimeCognitivePolicy(params.agent.cognitivePolicy);
-    const engine = params.engine;
-    if (!engine || engine.kind !== 'acp') throw new CognitiveOperationUnsupportedError('loop', 'acp_engine_reference_required', engine);
-    const route = policy.routes.loop;
-    const record = (outcome: 'requested' | 'completed' | 'rejected' | 'retry', reason?: string) =>
-      this.cognitiveTelemetry?.recordCognitiveOperation({
-        traceId: params.traceId,
-        modelCallId: params.modelCallId,
-        operation: 'loop',
-        engine,
-        source: 'explicit',
-        outcome,
-        reason,
-      });
-    const incompatible = externalLoopIncompatibleOperations(policy);
-    const unsupported =
-      policy.controller !== 'generative'
-        ? 'acp_requires_external_loop'
-        : !route?.engines.some((ref) => ref.kind === engine.kind && ref.id === engine.id)
-          ? 'engine_not_configured'
-          : incompatible.length
-            ? `external_loop_cannot_apply:${incompatible.join(',')}`
-            : route.minConfidence !== undefined
-              ? 'confidence_unsupported'
-              : undefined;
-    if (unsupported || !route) {
-      await record('rejected', unsupported ?? 'operation_disabled');
-      throw new CognitiveOperationUnsupportedError('loop', unsupported ?? 'operation_disabled', engine);
-    }
-    for (let retry = 0; retry <= route.maxRetries; retry++) {
-      params.abortSignal?.throwIfAborted();
-      const controller = new AbortController();
-      const onAbort = () => controller.abort(params.abortSignal?.reason);
-      params.abortSignal?.addEventListener('abort', onAbort, { once: true });
-      const timeout = Object.assign(new Error('cognitive_engine_timeout'), { name: 'TimeoutError', code: 'cognitive_engine_timeout' });
-      const timer = setTimeout(() => controller.abort(timeout), route.timeoutMs);
-      let committed = false;
-      let completed = false;
-      const attempt = this.generateAttempt(
-        { ...params, connection: retry === 0 ? params.connection : undefined, keepAlive: retry === 0 && params.keepAlive, abortSignal: controller.signal },
-        () => {
-          committed = true;
-        },
-      );
-      const inScope = <T>(invoke: () => T) => withCognitivePolicy(policy, () => withConfiguredInvocation(engine, 'loop', invoke));
-      let rejectOnAbort: (() => void) | undefined;
-      const stopped = new Promise<never>((_resolve, reject) => {
-        rejectOnAbort = () => reject(controller.signal.reason);
-        controller.signal.addEventListener('abort', rejectOnAbort, { once: true });
-      });
-      void stopped.catch(() => undefined);
-      try {
-        await record('requested');
-        while (true) {
-          controller.signal.throwIfAborted();
-          const next = await Promise.race([inScope(() => attempt.next()), stopped]);
-          if (next.done) {
-            completed = true;
-            await record('completed');
-            return next.value;
-          }
-          // Any published activity is observable. Sending session/prompt already
-          // commits the attempt because an external controller may execute tools
-          // before reporting them. Recovery cannot safely replay that prompt.
-          committed = true;
-          yield next.value;
-        }
-      } catch (error) {
-        const aborted = params.abortSignal?.aborted;
-        const failure = controller.signal.aborted ? controller.signal.reason : error;
-        const trigger = failure instanceof CognitiveOperationUnsupportedError ? 'unsupported' : failure === timeout ? 'timeout' : 'error';
-        await record('rejected', aborted ? 'cancelled' : committed ? `${trigger}_after_prompt_or_output` : trigger);
-        if (aborted) throw params.abortSignal?.reason ?? failure;
-        if (committed) {
-          const blocked = failure instanceof Error ? failure : new Error(String(failure));
-          throw Object.assign(blocked, { cognitiveLoopCommitted: true });
-        }
-        if (retry < route.maxRetries && trigger !== 'unsupported' && route.fallbackOn.includes(trigger)) {
-          await record('retry', trigger);
-          continue;
-        }
-        throw failure;
-      } finally {
-        clearTimeout(timer);
-        params.abortSignal?.removeEventListener('abort', onAbort);
-        if (rejectOnAbort) controller.signal.removeEventListener('abort', rejectOnAbort);
-        if (!completed) {
-          controller.abort(new DOMException('ACP attempt closed', 'AbortError'));
-          void inScope(() => attempt.return(undefined as never)).catch(() => undefined);
-        }
-      }
-    }
-    throw new CognitiveOperationUnsupportedError('loop', 'route_exhausted', engine);
+    return yield* this.generateAttempt(params);
   }
 
   private async *generateAttempt(params: AcpStreamParams, onPromptSent?: () => void): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    if (isDecisionOnly(params.agent)) throw new System1OnlyUnsupportedError('acp_transport');
-    assertSystem2Allowed('acp_transport');
     const {
       agent,
       history,
@@ -389,39 +303,11 @@ export class AcpStreamAdapter {
     // Private evidence gets an ephemeral session, never a borrowed conversation's
     // accumulated context/capabilities. Leave the borrowed connection untouched.
     const existingConnection = privateCuration ? undefined : suppliedConnection;
-    if (
-      agent.cognitivePolicy &&
-      existingConnection &&
-      (existingConnection.cognitiveEngineRef?.kind !== params.engine?.kind || existingConnection.cognitiveEngineRef?.id !== params.engine?.id)
-    ) {
-      throw new CognitiveOperationUnsupportedError('loop', 'acp_connection_engine_mismatch', params.engine);
-    }
     const keepAlive = privateCuration ? false : requestedKeepAlive;
-    const [toolAfterPlan, activeProject, resolvedCapabilities] = await Promise.all([
+    const [toolAfterPlan, activeProject] = await Promise.all([
       resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId),
       this.resolveActiveProject(params.projectId),
-      this.agentCapabilityResolver?.resolve(agent.id, params.projectId as UUID).catch(() => undefined),
     ]);
-    const cognitiveModelCallId = params.generationRunId ?? randomUUID();
-    const cognitiveTurnPromise = this.startCognitiveTurn({
-      agent,
-      goal: userPrompt,
-      availableTools: permittedMcps.map((mcp) => ({ name: mcp.name, description: `MCP server: ${mcp.name}` })),
-      availableAgents: resolveSubagentCandidates({ toolPermissions: resolvedCapabilities?.toolPermissions }),
-      memoryCandidates: resolveMemoryCandidates({
-        injectMemory: true,
-        projectId: params.projectId,
-        memoryContext,
-        conversationId: params.conversationId,
-      }),
-      conversationId: params.conversationId,
-      taskId: params.taskId,
-      projectId: params.projectId,
-      modelCallId: cognitiveModelCallId,
-      traceId: params.traceId,
-      toolPermissionCount: resolvedCapabilities?.toolPermissions.length ?? permittedMcps.length,
-      abortSignal,
-    });
 
     let connection =
       existingConnection ??
@@ -444,12 +330,20 @@ export class AcpStreamAdapter {
       }));
     connection.requestContext.toolAfterPlan = toolAfterPlan;
     if (params.nativePermissionPolicy === 'deny') connection.requestContext.nativePermissionPolicy = 'deny';
-    const bindExecutionContext = () => connection.workspaceBridge?.setExecutionContext({ taskId: params.taskId, conversationId: params.conversationId });
+    const bindExecutionContext = () =>
+      connection.workspaceBridge?.setExecutionContext({
+        taskId: params.taskId,
+        conversationId: params.conversationId,
+      });
     bindExecutionContext();
 
     const streamParts: StoredStreamPart[] = [];
     let accumulatedText = '';
-    let latestUsage: { usedTokens: number; contextWindow: number; effectiveContextWindow?: number } | null = null;
+    let latestUsage: {
+      usedTokens: number;
+      contextWindow: number;
+      effectiveContextWindow?: number;
+    } | null = null;
     let currentHistory = history;
     let currentUserPrompt = userPrompt;
     let currentConversationContext = conversationContext;
@@ -498,7 +392,10 @@ export class AcpStreamAdapter {
     };
     const replaceConnection = async () => {
       const sourceSessionId = connection.sessionId;
-      await this.closeConnection(connection, { closeSession: true, killProcess: true });
+      await this.closeConnection(connection, {
+        closeSession: true,
+        killProcess: true,
+      });
       const replacement = await this.openConnection({
         agent,
         taskId: params.taskId,
@@ -633,25 +530,45 @@ export class AcpStreamAdapter {
         await params.onContextReady?.({
           modelInput: {
             ...(sentSystemPrompt ? { systemPrompt: sentSystemPrompt } : {}),
-            ...(sentInstructionContexts.length ? { instructionContexts: snapshotInstructionBlocks(sentInstructionContexts) } : {}),
-            messages: contextMessages.map(({ role, content, reasoning }) => ({ role, content, ...(reasoning ? { reasoning } : {}) })),
+            ...(sentInstructionContexts.length
+              ? {
+                  instructionContexts: snapshotInstructionBlocks(sentInstructionContexts),
+                }
+              : {}),
+            messages: contextMessages.map(({ role, content, reasoning }) => ({
+              role,
+              content,
+              ...(reasoning ? { reasoning } : {}),
+            })),
           },
           requestMetadata: {
             composition: {
-              requestedController: isDecisionLed(params.agent) ? 'closed' : 'generative',
+              requestedController: 'engine',
               effectiveController: 'generative',
-              primaryEngines: params.agent.cognitivePolicy?.routes.loop?.engines ?? [],
-              ...(isDecisionLed(params.agent) ? { fallbackReason: 'transport_owns_loop' } : {}),
+              primaryEngines:
+                params.agent.resolvedExecutionSequence?.map(({ type, id }) => ({
+                  kind: type,
+                  id,
+                })) ?? [],
             },
             model: {
               provider: agent.acpProvider?.name ?? agent.acpProvider?.command ?? agent.acpCommand ?? 'ACP',
               ...((params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand)
-                ? { command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand }
+                ? {
+                    command: params.acpCommand ?? agent.acpProvider?.command ?? agent.acpCommand,
+                  }
                 : {}),
             },
-            providerEnvelope: { method: 'session/prompt', sessionId: connection.sessionId },
+            providerEnvelope: {
+              method: 'session/prompt',
+              sessionId: connection.sessionId,
+            },
             ...((params.workspaceCwd ?? connection.requestContext.workspaceCwd)
-              ? { workspace: { cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd } }
+              ? {
+                  workspace: {
+                    cwd: params.workspaceCwd ?? connection.requestContext.workspaceCwd,
+                  },
+                }
               : {}),
             ...(serializedSkills.length ? { skills: serializedSkills } : {}),
             ...(guideContext
@@ -683,7 +600,13 @@ export class AcpStreamAdapter {
         onPromptSent?.();
         const promptRequest = connection.writeRequest('session/prompt', {
           sessionId: connection.sessionId,
-          prompt: [{ type: 'text', text: promptText }, ...(params.images ?? []).map((image) => ({ type: 'image', ...image }))],
+          prompt: [
+            { type: 'text', text: promptText },
+            ...(params.images ?? []).map((image) => ({
+              type: 'image',
+              ...image,
+            })),
+          ],
         });
         let cancelForCompaction = false;
         for await (const chunk of this.readPromptTurn(connection.iterator, promptRequest, connection.handleClientRequest, {
@@ -704,11 +627,16 @@ export class AcpStreamAdapter {
             const effectiveContextWindow = resolveEffectiveContextWindow(chunk.contextWindow, params.contextWindowCapTokens) ?? chunk.contextWindow;
             chunk.effectiveContextWindow = effectiveContextWindow;
             latestUsage = chunk;
-            connection.lastContextUsage = { usedTokens: chunk.usedTokens, contextWindow: chunk.contextWindow };
+            connection.lastContextUsage = {
+              usedTokens: chunk.usedTokens,
+              contextWindow: chunk.contextWindow,
+            };
             await this.persistObservedAcpContextWindow(agent, chunk.contextWindow);
             if (!cancelForCompaction && chunk.usedTokens >= (contextCompactionThreshold(effectiveContextWindow) ?? Number.POSITIVE_INFINITY)) {
               cancelForCompaction = true;
-              connection.writeNotification('session/cancel', { sessionId: connection.sessionId });
+              connection.writeNotification('session/cancel', {
+                sessionId: connection.sessionId,
+              });
             }
           }
           yield observedChunk;
@@ -717,7 +645,12 @@ export class AcpStreamAdapter {
         if (++compactionIteration > 3) throw new Error('ACP_CONTEXT_COMPACTION_DID_NOT_REDUCE_USAGE');
 
         const activityId = `acp-mid-generation:${compactionIteration}:${Date.now()}`;
-        yield { type: 'context-compaction-started', activityId, scope: 'mid-generation', iteration: compactionIteration };
+        yield {
+          type: 'context-compaction-started',
+          activityId,
+          scope: 'mid-generation',
+          iteration: compactionIteration,
+        };
         try {
           const summary = await this.compactWithAcp(params, {
             history,
@@ -763,7 +696,12 @@ export class AcpStreamAdapter {
       abortSignal?.throwIfAborted();
       for (const intent of connection.orchestrationBridge?.drain() ?? []) {
         const toolCallId = `acp-orchestration-${randomUUID()}`;
-        const callChunk: MessageStreamChunk = { type: 'tool-call', toolCallId, toolName: intent.toolName, input: intent.input };
+        const callChunk: MessageStreamChunk = {
+          type: 'tool-call',
+          toolCallId,
+          toolName: intent.toolName,
+          input: intent.input,
+        };
         const resultChunk: MessageStreamChunk = {
           type: 'tool-result',
           toolCallId,
@@ -776,22 +714,24 @@ export class AcpStreamAdapter {
       }
 
       if (!keepAlive) {
-        connection.writeRequest('session/close', { sessionId: connection.sessionId });
+        connection.writeRequest('session/close', {
+          sessionId: connection.sessionId,
+        });
       }
       yield { type: 'finish', finishReason: 'stop' };
     } finally {
       this.cleanupTerminals(connection.terminals);
       if (!keepAlive || abortSignal?.aborted) {
-        await this.closeConnection(connection, { closeSession: false, killProcess: true });
+        await this.closeConnection(connection, {
+          closeSession: false,
+          killProcess: true,
+        });
       }
     }
 
     if (connection.stderrOutput.trim()) {
       this.logger.warn(`ACP stderr: ${connection.stderrOutput.trim()}`);
     }
-
-    const firstToolCall = streamParts.find((part) => part.type === 'tool-call') as { toolName?: string } | undefined;
-    await this.finalizeCognitiveTurn(cognitiveTurnPromise, agent, firstToolCall?.toolName ?? null, cognitiveModelCallId, params.traceId);
 
     return {
       text: accumulatedText,
@@ -850,7 +790,11 @@ export class AcpStreamAdapter {
       continuationSessionId: string;
       history: MessageEntity[];
       streamParts: StoredStreamPart[];
-      usage: { usedTokens: number; contextWindow: number; effectiveContextWindow?: number } | null;
+      usage: {
+        usedTokens: number;
+        contextWindow: number;
+        effectiveContextWindow?: number;
+      } | null;
     },
   ) {
     const ownerId = params.conversationId ?? params.taskId;
@@ -882,13 +826,22 @@ export class AcpStreamAdapter {
         stepId: params.stepId ?? null,
       },
       policyVersion: 'acp-context-compaction/v1',
-      sources: input.history.map((message) => ({ disposition: 'compacted' as const, sourceMessageId: message.id })),
+      sources: input.history.map((message) => ({
+        disposition: 'compacted' as const,
+        sourceMessageId: message.id,
+      })),
     });
   }
 
   private async compactWithAcp(
     params: Parameters<AcpStreamAdapter['generateStream']>[0],
-    context: { history: MessageEntity[]; userPrompt: string; previousSummary: string; accumulatedText: string; streamParts: StoredStreamPart[] },
+    context: {
+      history: MessageEntity[];
+      userPrompt: string;
+      previousSummary: string;
+      accumulatedText: string;
+      streamParts: StoredStreamPart[];
+    },
   ): Promise<string> {
     const runPaused = async <T>(fn: () => Promise<T>): Promise<T> => {
       if (!params.generationRunId) return fn();
@@ -896,7 +849,10 @@ export class AcpStreamAdapter {
     };
     return runPaused(async () => {
       const isolatedCwd = await mkdtemp(resolve(tmpdir(), 'lilka-acp-compaction-'));
-      const isolatedAgent = { ...params.agent, toolCallPermissions: [] } as AgentEntity;
+      const isolatedAgent = {
+        ...params.agent,
+        toolCallPermissions: [],
+      } as AgentEntity;
       let connection: AcpLiveConnection | null = null;
       try {
         connection = await this.openConnection({
@@ -913,7 +869,11 @@ export class AcpStreamAdapter {
         });
         const source = JSON.stringify({
           previousSummary: context.previousSummary || undefined,
-          history: context.history.map((message) => ({ role: message.role, content: message.content, input: message.input })),
+          history: context.history.map((message) => ({
+            role: message.role,
+            content: message.content,
+            input: message.input,
+          })),
           currentRequest: context.userPrompt,
           partialResponse: context.accumulatedText,
           executionParts: context.streamParts.filter((part) => part.type === 'tool-call' || part.type === 'tool-result' || part.type === 'tool-error'),
@@ -942,15 +902,18 @@ export class AcpStreamAdapter {
         if (!summary.trim()) throw new Error('ACP_CONTEXT_COMPACTION_EMPTY_SUMMARY');
         return summary.trim();
       } finally {
-        if (connection) await this.closeConnection(connection, { closeSession: true, killProcess: true }).catch(() => undefined);
+        if (connection)
+          await this.closeConnection(connection, {
+            closeSession: true,
+            killProcess: true,
+          }).catch(() => undefined);
         await rm(isolatedCwd, { recursive: true, force: true });
       }
     });
   }
 
   async openConnection(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
-    assertAcpCognitiveInvocation(params.agent.cognitivePolicy);
-    const retryDelays = params.agent.cognitivePolicy ? [] : [500, 1_500];
+    const retryDelays = [500, 1_500];
     let lastError: unknown;
     for (let attempt = 0; attempt <= retryDelays.length; attempt += 1) {
       try {
@@ -1002,7 +965,6 @@ export class AcpStreamAdapter {
   }
 
   private async openConnectionOnce(params: OpenAcpConnectionParams): Promise<AcpLiveConnection> {
-    const cognitiveEngineRef = assertAcpCognitiveInvocation(params.agent.cognitivePolicy);
     const { agent, workspaceCwd, abortSignal, orchestration } = params;
     if (params.taskId && !this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
     const curationAllowed = await this.curationPolicy?.allowedTools(params.taskId);
@@ -1062,7 +1024,9 @@ export class AcpStreamAdapter {
       args: params.acpArgs ?? undefined,
       env: params.acpEnv ?? undefined,
     });
-    const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
+    const rl = createInterface({
+      input: acpProcess.stdout as NodeJS.ReadableStream,
+    });
     const iterator = rl[Symbol.asyncIterator]();
     const mcpObservabilityBridges: AcpMcpObservabilityBridge[] = [];
 
@@ -1185,7 +1149,6 @@ export class AcpStreamAdapter {
 
       return {
         acpProcess,
-        cognitiveEngineRef,
         rl,
         iterator,
         sessionId,
@@ -1228,7 +1191,9 @@ export class AcpStreamAdapter {
 
     if (closeSession) {
       try {
-        connection.writeRequest('session/close', { sessionId: connection.sessionId });
+        connection.writeRequest('session/close', {
+          sessionId: connection.sessionId,
+        });
       } catch {
         /* process may already be gone */
       }
@@ -1259,17 +1224,26 @@ export class AcpStreamAdapter {
    */
   async applyConfigOptionOnConnection(
     connection: AcpLiveConnection,
-    change: { optionId: string; value: string | boolean; kind: 'config' | 'mode' },
+    change: {
+      optionId: string;
+      value: string | boolean;
+      kind: 'config' | 'mode';
+    },
   ): Promise<AcpDiscoveryResult> {
     const { sessionId, iterator, writeRequest, handleClientRequest, discovery } = connection;
-    const notification: { options: AcpConfigOption[] | null } = { options: null };
+    const notification: { options: AcpConfigOption[] | null } = {
+      options: null,
+    };
     const onSessionUpdate = (update: unknown) => {
       const parsed = this.parseConfigOptionUpdate(update);
       if (parsed) notification.options = parsed;
     };
 
     if (change.kind === 'mode') {
-      const request = writeRequest('session/set_mode', { sessionId, modeId: String(change.value) });
+      const request = writeRequest('session/set_mode', {
+        sessionId,
+        modeId: String(change.value),
+      });
       await this.readUntilResponse(iterator, request, handleClientRequest, onSessionUpdate);
       // Legacy modes have no config-options response; reflect the new current mode locally.
       const nextModes: AcpSessionModeState | null = discovery.modes ? { ...discovery.modes, currentModeId: String(change.value) } : discovery.modes;
@@ -1282,7 +1256,11 @@ export class AcpStreamAdapter {
       'session/set_config_option',
       this.buildSetConfigOptionParams(
         sessionId,
-        existing ?? { id: change.optionId, name: change.optionId, type: typeof change.value === 'boolean' ? 'boolean' : 'select' },
+        existing ?? {
+          id: change.optionId,
+          name: change.optionId,
+          type: typeof change.value === 'boolean' ? 'boolean' : 'select',
+        },
         change.value,
       ),
     );
@@ -1458,8 +1436,14 @@ export class AcpStreamAdapter {
     const params = message.params as Record<string, unknown> | undefined;
     const prompt =
       method === 'cursor/ask_question'
-        ? mapCursorAskQuestionParams(params, { runId: context.generationRunId, rpcId: id })
-        : mapElicitationCreateParams(params, { runId: context.generationRunId, rpcId: id });
+        ? mapCursorAskQuestionParams(params, {
+            runId: context.generationRunId,
+            rpcId: id,
+          })
+        : mapElicitationCreateParams(params, {
+            runId: context.generationRunId,
+            rpcId: id,
+          });
     if (!prompt) {
       context.writeResult(
         method === 'elicitation/create' ? id : id,
@@ -1497,7 +1481,9 @@ export class AcpStreamAdapter {
   ): void {
     if (!context.projectId || !this.moduleRef) return;
     try {
-      const emitter = this.moduleRef.get(LifecycleHookEmitter, { strict: false });
+      const emitter = this.moduleRef.get(LifecycleHookEmitter, {
+        strict: false,
+      });
       const toolName = this.acpMethodToToolName(method);
       const toolInput = params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined;
       emitter.emit({
@@ -1637,9 +1623,20 @@ export class AcpStreamAdapter {
     const cwd = await this.fileValidator.validatePath(requestedCwd, workspaceCwd);
     const env = await this.createTerminalEnvironment(workspaceCwd, envEntries);
     const sandboxed = createSandboxedTerminalCommand(command, args, workspaceCwd);
-    const child = spawn(sandboxed.command, sandboxed.args, { cwd, env, shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(sandboxed.command, sandboxed.args, {
+      cwd,
+      env,
+      shell: false,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     const terminalId = randomUUID();
-    const handle: AcpTerminalHandle = { child, output: [], truncated: false, exitStatus: null, outputByteLimit };
+    const handle: AcpTerminalHandle = {
+      child,
+      output: [],
+      truncated: false,
+      exitStatus: null,
+      outputByteLimit,
+    };
     this.attachTerminalListeners(terminalId, handle);
     context.terminals.set(terminalId, handle);
     return { terminalId };
@@ -1695,9 +1692,17 @@ export class AcpStreamAdapter {
   private handleTerminalOutput(
     params: Record<string, unknown> | undefined,
     context: AcpIncomingRequestContext,
-  ): { output: string; truncated: boolean; exitStatus: AcpTerminalExitStatus | null } {
+  ): {
+    output: string;
+    truncated: boolean;
+    exitStatus: AcpTerminalExitStatus | null;
+  } {
     const handle = this.getTerminal(params, context);
-    return { output: handle.output.join(''), truncated: handle.truncated, exitStatus: handle.exitStatus };
+    return {
+      output: handle.output.join(''),
+      truncated: handle.truncated,
+      exitStatus: handle.exitStatus,
+    };
   }
 
   private handleWaitForTerminalExit(params: Record<string, unknown> | undefined, context: AcpIncomingRequestContext): Promise<AcpTerminalExitStatus> {
@@ -1706,7 +1711,10 @@ export class AcpStreamAdapter {
 
     return new Promise((resolve) => {
       handle.child.once('exit', (code, signal) => {
-        const exitStatus: AcpTerminalExitStatus = { exitCode: code, signal: signal ?? null };
+        const exitStatus: AcpTerminalExitStatus = {
+          exitCode: code,
+          signal: signal ?? null,
+        };
         handle.exitStatus = exitStatus;
         resolve(exitStatus);
       });
@@ -1732,67 +1740,6 @@ export class AcpStreamAdapter {
     const handle = typeof terminalId === 'string' ? context.terminals.get(terminalId) : undefined;
     if (!handle) throw new Error(`Unknown terminalId "${String(terminalId)}"`);
     return handle;
-  }
-
-  /**
-   * Parity with `AiAdapter`'s cognitive turn hook (T17): when the agent has System 1
-   * configured, fire an async decision cycle in the background. ACP owns tool execution
-   * itself, so only `tool_routing` shadow observation is meaningful here — materialized
-   * outcomes are never applied, keeping the ACP transport byte-for-byte unchanged.
-   */
-  private startCognitiveTurn(input: {
-    agent: AgentEntity;
-    goal: string;
-    availableTools: Array<{ name: string; description: string }>;
-    availableAgents?: ReturnType<typeof resolveSubagentCandidates>;
-    memoryCandidates?: ReturnType<typeof resolveMemoryCandidates>;
-    conversationId?: string;
-    taskId?: string;
-    projectId?: string;
-    modelCallId: string;
-    traceId?: string;
-    toolPermissionCount: number;
-    abortSignal?: AbortSignal;
-  }): Promise<TurnPrepareResult | null> | null {
-    if (input.agent.cognitivePolicy || !hasDecisionCapabilities(input.agent) || !this.cognitiveCoordinator?.shouldParticipate(input.agent)) {
-      return null;
-    }
-
-    return this.cognitiveCoordinator.prepareTurn({
-      agent: input.agent,
-      goal: input.goal,
-      availableTools: input.availableTools,
-      availableAgents: input.availableAgents,
-      memoryCandidates: input.memoryCandidates,
-      conversationId: input.conversationId,
-      taskId: input.taskId,
-      projectId: input.projectId,
-      modelCallId: input.modelCallId,
-      traceId: input.traceId,
-      toolPermissionCount: input.toolPermissionCount,
-      abortSignal: input.abortSignal,
-    });
-  }
-
-  private async finalizeCognitiveTurn(
-    turnPromise: Promise<TurnPrepareResult | null> | null,
-    agent: AgentEntity,
-    actualToolName: string | null,
-    modelCallId: string,
-    traceId?: string,
-  ): Promise<void> {
-    if (!turnPromise || !this.cognitiveCoordinator) return;
-
-    const turn = await turnPromise;
-    if (!turn) return;
-
-    await this.cognitiveCoordinator.finalizeShadow({
-      agent,
-      shadowRecords: turn.shadowRecords,
-      actualToolName,
-      traceId,
-      modelCallId,
-    });
   }
 
   private async resolveActiveProject(projectId?: string): Promise<{ name: string; description?: string | null } | null> {
@@ -1843,7 +1790,13 @@ export class AcpStreamAdapter {
       return { outcome: { outcome: 'cancelled' } };
     }
     if (context) this.emitAcpLifecycleHook(context, 'PermissionRequest', 'session/request_permission', params);
-    const options = Array.isArray(params?.options) ? (params.options as Array<{ optionId: string; name: string; kind: string }>) : [];
+    const options = Array.isArray(params?.options)
+      ? (params.options as Array<{
+          optionId: string;
+          name: string;
+          kind: string;
+        }>)
+      : [];
     const chosen = options.find((option) => option.kind === 'allow_once') ?? options.find((option) => option.kind === 'allow_always');
 
     if (!chosen) {
@@ -1861,7 +1814,10 @@ export class AcpStreamAdapter {
    */
   resolveClientCapabilities(
     toolPermissions: ToolCallPermissionEntity[],
-    options: { disableNativeTerminal?: boolean; disableNativeFs?: boolean } = {},
+    options: {
+      disableNativeTerminal?: boolean;
+      disableNativeFs?: boolean;
+    } = {},
   ): AcpClientCapabilities {
     const names = new Set(
       toolPermissions
@@ -1879,7 +1835,10 @@ export class AcpStreamAdapter {
 
     const capabilities: AcpClientCapabilities = {};
     if ((canRead || canWrite) && !options.disableNativeFs)
-      capabilities.fs = { ...(canRead ? { readTextFile: true } : {}), ...(canWrite ? { writeTextFile: true } : {}) };
+      capabilities.fs = {
+        ...(canRead ? { readTextFile: true } : {}),
+        ...(canWrite ? { writeTextFile: true } : {}),
+      };
     if (names.has('run_shell') && !options.disableNativeTerminal) capabilities.terminal = true;
     return capabilities;
   }
@@ -1923,8 +1882,7 @@ export class AcpStreamAdapter {
     const permittedToolNames = toolPermissions
       .filter((permission) => permission.kind === ToolCallPermissionKind.TOOL && permission.tool)
       .map((permission) => (permission.tool?.kind === 'custom' ? customTools.get(permission.tool.runtimeName ?? '')?.name : permission.tool?.name))
-      .filter((name): name is string => Boolean(name))
-      .filter((name) => agent.cognitivePolicy?.memory.writeMode !== 'disabled' || !MEMORY_WRITE_TOOL_NAMES.has(name));
+      .filter((name): name is string => Boolean(name));
     if (activeProjectId) permittedToolNames.push('list_guides', 'search_guides', 'read_guide');
 
     if (permittedToolNames.length === 0) return null;
@@ -1944,8 +1902,6 @@ export class AcpStreamAdapter {
       customTools,
       activeProjectId,
       async (toolName, taskId) => {
-        if (agent.cognitivePolicy?.memory.writeMode === 'disabled' && MEMORY_WRITE_TOOL_NAMES.has(toolName))
-          throw new CognitiveOperationUnsupportedError('memory_write', 'memory_write_disabled');
         if (toolName === 'list_guides' || toolName === 'search_guides' || toolName === 'read_guide') return;
         if (!taskId) return;
         if (!this.curationPolicy) throw new Error('ACP task tool authorization unavailable');
@@ -1991,7 +1947,10 @@ export class AcpStreamAdapter {
             name: mcp.name,
             command: mcp.command,
             args: mcp.args ?? [],
-            env: Object.entries(mcp.envData ?? {}).map(([name, value]) => ({ name, value })),
+            env: Object.entries(mcp.envData ?? {}).map(([name, value]) => ({
+              name,
+              value,
+            })),
           },
         ];
       }
@@ -2033,7 +1992,9 @@ export class AcpStreamAdapter {
       .join('\n\n');
     const skillBlocks =
       skills.length > 0 && agent.skillUseMode === AgentCapabilityMode.DIRECT
-        ? buildDirectSkillInstructionBlocks(skills, { includeSkillMarkdown: agent.injectSkillMarkdown ?? false }).map((block) => ({
+        ? buildDirectSkillInstructionBlocks(skills, {
+            includeSkillMarkdown: agent.injectSkillMarkdown ?? false,
+          }).map((block) => ({
             ...block,
             source: block.source as InstructionBlock['source'],
           }))
@@ -2052,7 +2013,14 @@ export class AcpStreamAdapter {
       })(),
       ...(taskMissionBlock ? [taskMissionBlock] : []),
       ...(knowledgeBlock ? [knowledgeBlock] : []),
-      ...(conversationContext.trim() ? [{ source: 'conversation' as const, content: conversationContext.trim() }] : []),
+      ...(conversationContext.trim()
+        ? [
+            {
+              source: 'conversation' as const,
+              content: conversationContext.trim(),
+            },
+          ]
+        : []),
     ];
   }
 
@@ -2107,7 +2075,10 @@ export class AcpStreamAdapter {
     acpOptions?: Record<string, unknown> | null;
     writeRequest: (method: string, params: Record<string, unknown>) => JsonRpcRequest;
     readUntilResponse: (request: JsonRpcRequest) => Promise<unknown>;
-  }): Promise<{ configOptions: AcpConfigOption[]; modeApplied: string | null } | null> {
+  }): Promise<{
+    configOptions: AcpConfigOption[];
+    modeApplied: string | null;
+  } | null> {
     const { sessionId, sessionResult, acpOptions, writeRequest, readUntilResponse } = params;
     if (!acpOptions || Object.keys(acpOptions).length === 0) return null;
 
@@ -2161,7 +2132,10 @@ export class AcpStreamAdapter {
       modes.availableModes.some((mode) => mode.id === savedModeId)
     ) {
       try {
-        const request = writeRequest('session/set_mode', { sessionId, modeId: savedModeId });
+        const request = writeRequest('session/set_mode', {
+          sessionId,
+          modeId: savedModeId,
+        });
         await readUntilResponse(request);
         modeApplied = savedModeId;
       } catch (error) {
@@ -2190,10 +2164,18 @@ export class AcpStreamAdapter {
     try {
       acpProcess = this.processManager.spawn(pseudoAgent);
     } catch (error) {
-      return { ok: false, error: this.errorMessage(error), configOptions: [], modes: null, availableCommands: [] };
+      return {
+        ok: false,
+        error: this.errorMessage(error),
+        configOptions: [],
+        modes: null,
+        availableCommands: [],
+      };
     }
 
-    const rl = createInterface({ input: acpProcess.stdout as NodeJS.ReadableStream });
+    const rl = createInterface({
+      input: acpProcess.stdout as NodeJS.ReadableStream,
+    });
     const iterator = rl[Symbol.asyncIterator]();
     let requestId = 0;
     let stderrOutput = '';
@@ -2202,7 +2184,12 @@ export class AcpStreamAdapter {
     });
 
     const writeRequest = (method: string, requestParams: Record<string, unknown>): JsonRpcRequest => {
-      const request: JsonRpcRequest = { jsonrpc: '2.0', id: requestId++, method, params: requestParams };
+      const request: JsonRpcRequest = {
+        jsonrpc: '2.0',
+        id: requestId++,
+        method,
+        params: requestParams,
+      };
       acpProcess.stdin.write(`${JSON.stringify(request)}\n`);
       return request;
     };
@@ -2217,7 +2204,10 @@ export class AcpStreamAdapter {
     const writeError = (id: number, code: number, message: string) => {
       acpProcess.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })}\n`);
     };
-    const discoveryContext: AcpIncomingRequestContext = { clientCapabilities: {}, terminals: new Map() };
+    const discoveryContext: AcpIncomingRequestContext = {
+      clientCapabilities: {},
+      terminals: new Map(),
+    };
     const handleClientRequest = (message: JsonRpcMessage) =>
       this.handleIncomingClientRequest(message, discoveryContext, writeResult, writeMethodNotFound, writeError);
 
@@ -2234,7 +2224,10 @@ export class AcpStreamAdapter {
         readUntilResponse: (request) => this.readWithTimeout(iterator, request, handleClientRequest),
       });
 
-      const sessionRequest = writeRequest('session/new', { cwd: process.cwd(), mcpServers: [] });
+      const sessionRequest = writeRequest('session/new', {
+        cwd: process.cwd(),
+        mcpServers: [],
+      });
       let availableCommands: AcpDiscoveryResult['availableCommands'] = [];
       const sessionResult = await this.readWithTimeout(iterator, sessionRequest, handleClientRequest, (update) => {
         const next = this.parseAvailableCommandsUpdate(update);
@@ -2328,7 +2321,11 @@ export class AcpStreamAdapter {
       const value = typeof record?.value === 'string' ? record.value : null;
       if (!record || !value) return [];
       return [
-        { value, name: typeof record.name === 'string' ? record.name : value, description: typeof record.description === 'string' ? record.description : null },
+        {
+          value,
+          name: typeof record.name === 'string' ? record.name : value,
+          description: typeof record.description === 'string' ? record.description : null,
+        },
       ];
     });
   }
@@ -2342,12 +2339,19 @@ export class AcpStreamAdapter {
       const id = typeof record?.id === 'string' ? record.id : null;
       if (!record || !id) return [];
       return [
-        { id, name: typeof record.name === 'string' ? record.name : id, description: typeof record.description === 'string' ? record.description : null },
+        {
+          id,
+          name: typeof record.name === 'string' ? record.name : id,
+          description: typeof record.description === 'string' ? record.description : null,
+        },
       ];
     });
     if (availableModes.length === 0) return null;
 
-    return { currentModeId: typeof modes.currentModeId === 'string' ? modes.currentModeId : null, availableModes };
+    return {
+      currentModeId: typeof modes.currentModeId === 'string' ? modes.currentModeId : null,
+      availableModes,
+    };
   }
 
   private parseDiscoveryOptions(sessionResult: unknown): Pick<AcpDiscoveryResult, 'configOptions' | 'modes'> {
