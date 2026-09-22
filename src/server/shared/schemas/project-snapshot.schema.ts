@@ -26,6 +26,7 @@ import {
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
+import { ActionFailurePolicySchema, HookEventSchema } from '../hooks';
 
 const BehaviorHookSnapshotSchema = z.object({
   event: LifecycleHookEventSchema,
@@ -46,10 +47,36 @@ const RemovedTopologyFieldSchema = z
   .optional();
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
-export const PROJECT_SNAPSHOT_VERSION = 11 as const;
+export const PROJECT_SNAPSHOT_VERSION = 12 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
+const PortableHookRefSchema = RefSchema.refine((value) => !z.uuid().safeParse(value).success, 'Hook snapshot refs must not contain bare local IDs');
+const PortableHookReferenceSchema = z.object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema }).strict();
+export const PortableProjectHookActionSchema = z
+  .object({
+    ref: PortableHookRefSchema,
+    kind: z.enum(['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform']),
+    enabled: z.boolean(),
+    order: z.number().int(),
+    condition: z.json().nullable(),
+    reference: PortableHookReferenceSchema.nullable(),
+    config: z.record(z.string(), z.json()),
+    failurePolicy: ActionFailurePolicySchema,
+  })
+  .strict();
+export const PortableProjectHookSchema = z
+  .object({
+    ref: PortableHookRefSchema,
+    event: HookEventSchema,
+    resolution: z.enum(['override', 'compose']),
+    enabled: z.boolean(),
+    order: z.number().int(),
+    condition: z.json().nullable(),
+    actions: z.array(PortableProjectHookActionSchema).max(128),
+    migrationSource: z.object({ kind: z.string().max(120), ref: PortableHookRefSchema }).nullable().default(null),
+  })
+  .strict();
 export const SnapshotExecutionBackendSchema = ExecutionBackendEntrySchema.extend({ ref: RefSchema.optional() });
 export function snapshotExecutionBackendRef(entry: z.infer<typeof SnapshotExecutionBackendSchema>): string {
   return entry.ref ?? buildHarnessRef(entry.type === 'acp' ? 'acp-provider' : 'model', entry.id);
@@ -705,6 +732,7 @@ const HarnessV4Schema = z.object({
   skills: z.array(SkillSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS),
 });
 const HarnessV5Schema = HarnessV4Schema.extend({
+  hooks: z.array(PortableProjectHookSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
   guides: z.array(GuideSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   behaviors: z
     .array(
@@ -809,7 +837,7 @@ export const ProjectSnapshotV5Schema = z
 export const ProjectSnapshotSchema = z.preprocess((value) => {
   const redacted = redactProjectSnapshotValue(value);
   const sourceVersion = Number((redacted as { schemaVersion?: unknown })?.schemaVersion);
-  if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10].includes(sourceVersion)) {
+  if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10, 11].includes(sourceVersion)) {
     const legacy = redacted as Record<string, unknown> & {
       harness?: Record<string, unknown>;
     };
@@ -830,7 +858,7 @@ export const ProjectSnapshotSchema = z.preprocess((value) => {
       // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
       // that older packages simply omit (agent-less config falls back to defaults on import).
       // v9 predates embedded authorship; authorId/authorName are optional and simply absent.
-      harness: sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] },
+      harness: migrateLegacyProjectHooks(sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] }, legacy.meta),
       tasks: { ...tasks, comments },
     };
   }
@@ -843,6 +871,59 @@ export type ProjectGitOrigin = z.infer<typeof ProjectGitOriginSchema>;
 export type ProjectSnapshotHarness = z.infer<typeof ProjectSnapshotSchema>['harness'];
 export type ProjectSnapshotMemories = z.infer<typeof ProjectSnapshotMemoriesSchema>;
 export type ProjectSnapshotConversations = z.infer<typeof ProjectSnapshotSchema>['conversations'];
+export type PortableProjectHook = z.infer<typeof PortableProjectHookSchema>;
+
+export interface ProjectHookImportDiagnostic {
+  hookRef: string;
+  actionRef: string | null;
+  code: 'HOOK_REFERENCE_UNAVAILABLE';
+  reference: string;
+}
+
+export function reconcilePortableProjectHooks(
+  current: PortableProjectHook[],
+  incoming: PortableProjectHook[],
+  availableRefs: ReadonlySet<string>,
+): { hooks: PortableProjectHook[]; diagnostics: ProjectHookImportDiagnostic[] } {
+  const diagnostics: ProjectHookImportDiagnostic[] = [];
+  const reconciled = incoming.map((hook) => ({
+    ...structuredClone(hook),
+    actions: hook.actions.map((action) => {
+      if (!action.reference || availableRefs.has(action.reference.ref)) return structuredClone(action);
+      diagnostics.push({ hookRef: hook.ref, actionRef: action.ref, code: 'HOOK_REFERENCE_UNAVAILABLE', reference: action.reference.ref });
+      return { ...structuredClone(action), enabled: false };
+    }),
+  }));
+  const byRef = new Map(current.map((hook) => [hook.ref, structuredClone(hook)]));
+  for (const hook of reconciled) byRef.set(hook.ref, hook);
+  return { hooks: [...byRef.values()].sort((left, right) => left.order - right.order || left.ref.localeCompare(right.ref)), diagnostics };
+}
+
+function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unknown): Record<string, unknown> {
+  const hooks = Array.isArray(harness.hooks) ? harness.hooks : [];
+  if (hooks.length) return { ...harness, hooks };
+  const legacyMeta = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {};
+  const migrated: PortableProjectHook[] = [];
+  if (legacyMeta.useRtk === true) migrated.push(legacyFlagHook('legacy:project:rtk', 'tool', 'after', 'transform', 'transform:rtk'));
+  if (legacyMeta.injectMemoryContext !== false) migrated.push(legacyFlagHook('legacy:project:memory-context', 'context', 'before', 'retrieval', 'retrieval:project-memory'));
+  for (const [index, item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
+    migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'context', 'before', 'script', `script:session-context:${index}`));
+  }
+  return { ...harness, hooks: migrated };
+}
+
+function legacyFlagHook(ref: string, boundary: 'tool' | 'context', phase: 'before' | 'after', kind: 'transform' | 'retrieval' | 'script', reference: string): PortableProjectHook {
+  return {
+    ref,
+    event: { boundary, phase },
+    resolution: 'compose',
+    enabled: true,
+    order: 0,
+    condition: null,
+    migrationSource: { kind: 'legacy-project-setting', ref },
+    actions: [{ ref: `${ref}:action`, kind, enabled: true, order: 0, condition: null, reference: { type: kind, ref: reference }, config: {}, failurePolicy: { kind: 'continue' } }],
+  };
+}
 
 export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   schemaVersion: PROJECT_SNAPSHOT_VERSION,
@@ -858,6 +939,7 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
     gitOrigins: [],
   },
   harness: {
+    hooks: [],
     behaviors: [],
     sessionContextHooks: [],
     guides: [],

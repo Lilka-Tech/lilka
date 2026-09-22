@@ -582,9 +582,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-33–37, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted.
-- [ ] At least 10 task-owned portability cases pass.
-- [ ] Quick gate passes; commit is `feat(portability): version project hooks`.
+- [x] Old-version migration, new export, second-install import, disabled missing binding, no local IDs, customization, atomic rollback, and second import are asserted.
+- [x] At least 10 task-owned portability cases pass.
+- [x] Quick gate passes; commit is `feat(portability): version project hooks`.
 **Tests**: integration
 **Gate**: full
 
