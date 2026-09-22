@@ -348,7 +348,17 @@ describe('AiAdapter', () => {
 
   it('passes agent capability options into the executable tool set', async () => {
     let buildCall:
-      | { permissions: unknown[]; options?: { subagentToolNames?: string[]; toolUseMode?: string; skillUseMode?: string; skillRefs?: string[] } }
+      | {
+          permissions: unknown[];
+          options?: {
+            engineCapabilities?: { engineKind?: string; supportsTools?: boolean; supportsStructuredToolResults?: boolean };
+            subagentToolNames?: string[];
+            toolUseMode?: string;
+            skillUseMode?: string;
+            mcpUseMode?: string;
+            skillRefs?: string[];
+          };
+        }
       | undefined;
     const adapter = new AiAdapter(
       createPinoLoggerMock() as any,
@@ -395,7 +405,14 @@ describe('AiAdapter', () => {
       {
         buildToolSet: (
           permissions: unknown[],
-          options?: { subagentToolNames?: string[]; toolUseMode?: string; skillUseMode?: string; skillRefs?: string[] },
+          options?: {
+            engineCapabilities?: { engineKind?: string; supportsTools?: boolean; supportsStructuredToolResults?: boolean };
+            subagentToolNames?: string[];
+            toolUseMode?: string;
+            skillUseMode?: string;
+            mcpUseMode?: string;
+            skillRefs?: string[];
+          },
         ) => {
           buildCall = { permissions, options };
           return {};
@@ -423,6 +440,7 @@ describe('AiAdapter', () => {
         systemPrompt: '',
         toolUseMode: AgentCapabilityMode.DISCOVERY,
         skillUseMode: AgentCapabilityMode.DIRECT,
+        mcpUseMode: AgentCapabilityMode.DIRECT,
       },
       userSettings: { id: 'settings-1', defaultTemperature: 0.2, defaultTimeout: 1000 },
       parsedPrompt: [{ type: 'text', text: 'hello' }],
@@ -437,8 +455,14 @@ describe('AiAdapter', () => {
     expect(buildCall?.options).toMatchObject({
       toolUseMode: AgentCapabilityMode.DISCOVERY,
       skillUseMode: AgentCapabilityMode.DIRECT,
+      mcpUseMode: AgentCapabilityMode.DIRECT,
       skillRefs: ['skill-1', 'Research'],
       subagentToolNames: ['spawn_subagent', 'spawn_subagent_team', 'submit_result', 'ask_parent'],
+      engineCapabilities: {
+        engineKind: 'traditional',
+        supportsTools: false,
+        supportsStructuredToolResults: false,
+      },
     });
     expect(buildCall?.options).not.toHaveProperty('cognitivePolicy');
   });
@@ -1363,5 +1387,4 @@ describe('AiAdapter', () => {
     expect(next.value.text).toBe('');
     expect(next.value.streamParts).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'tool-result', toolName: 'post_task_comment' })]));
   });
-
 });
