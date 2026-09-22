@@ -72,7 +72,7 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         expect(operation.argumentCoverage.sources).toEqual(key === 'system1First' ? ['message_slot', 'constant'] : ['constant']);
         const covered = operation.argumentCoverage.capabilities as any[];
         expect(covered).toHaveLength(key === 'system1First' ? 2 : 1);
-        const runtimeCapability = covered.find((capability) => capability.id === 'runtime:record_status');
+        const runtimeCapability = covered.find((item) => item.capability.id === 'runtime:record_status');
         expect(runtimeCapability.requiredFields).toEqual([
           { name: 'enabled', status: 'resolved', source: 'constant' },
           { name: 'count', status: 'resolved', source: 'constant' },
@@ -81,8 +81,8 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         expect(runtimeCapability.arguments.enabled.value).toBe(true);
         expect(runtimeCapability.arguments.count.value).toBe(2);
         if (key === 'system1First') {
-          const advisorCapability = covered.find((capability) => capability.kind === 'agent');
-          expect(advisorCapability.id).toStartWith('advisor:');
+          const advisorCapability = covered.find((item) => item.capability.kind === 'agent');
+          expect(advisorCapability.capability.id).toStartWith('advisor:');
           expect(advisorCapability.requiredFields).toEqual([{ name: 'question', status: 'resolved', source: 'message_slot' }]);
           expect(advisorCapability.requiredInput).toEqual([]);
           expect(advisorCapability.arguments.question.value).toBe('Record the project status.');
