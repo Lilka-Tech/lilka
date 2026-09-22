@@ -71,14 +71,22 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
         expect(operation.contract).toHaveProperty('normalization');
         expect(operation.argumentCoverage.sources).toEqual(key === 'system1First' ? ['message_slot', 'constant'] : ['constant']);
         const covered = operation.argumentCoverage.capabilities as any[];
-        expect(covered).toHaveLength(1);
-        expect(covered[0].requiredFields).toEqual([
+        expect(covered).toHaveLength(key === 'system1First' ? 2 : 1);
+        const runtimeCapability = covered.find((capability) => capability.id === 'runtime:record_status');
+        expect(runtimeCapability.requiredFields).toEqual([
           { name: 'enabled', status: 'resolved', source: 'constant' },
           { name: 'count', status: 'resolved', source: 'constant' },
         ]);
-        expect(covered[0].requiredInput).toEqual([]);
-        expect(covered[0].arguments.enabled.value).toBe(true);
-        expect(covered[0].arguments.count.value).toBe(2);
+        expect(runtimeCapability.requiredInput).toEqual([]);
+        expect(runtimeCapability.arguments.enabled.value).toBe(true);
+        expect(runtimeCapability.arguments.count.value).toBe(2);
+        if (key === 'system1First') {
+          const advisorCapability = covered.find((capability) => capability.kind === 'agent');
+          expect(advisorCapability.id).toStartWith('advisor:');
+          expect(advisorCapability.requiredFields).toEqual([{ name: 'question', status: 'resolved', source: 'message_slot' }]);
+          expect(advisorCapability.requiredInput).toEqual([]);
+          expect(advisorCapability.arguments.question.value).toBe('Record the project status.');
+        }
       }
       if (key === 'system2Only') continue;
       const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
