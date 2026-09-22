@@ -3,6 +3,7 @@ import type { AppRouter } from '@/client/lilka/trpc/server';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createQueryClient } from './query-client';
 import { createTRPCClient, httpLink, httpSubscriptionLink, splitLink } from '@trpc/client';
+import type { TRPCClient, TRPCLink } from '@trpc/client';
 import { createTRPCReact } from '@trpc/react-query';
 import type React from 'react';
 import { createContext, useState } from 'react';
@@ -26,10 +27,10 @@ const localTrpcContext = createContext<any>(null);
 const apiTrpcContext = createContext<any>(null);
 
 const localTrpc = createTRPCReact<AppRouter>({ context: localTrpcContext });
-export const trpc = localTrpc;
+export const trpc: ReturnType<typeof createTRPCReact<AppRouter>> = localTrpc;
 const LocalTrpcProvider = localTrpc.Provider;
 
-const createLocalLinks = () => [
+const createLocalLinks = (): TRPCLink<AppRouter>[] => [
   splitLink({
     condition: (op) => op.type === 'subscription',
     true: httpSubscriptionLink({ url: config.trpcUrl }),
@@ -37,7 +38,7 @@ const createLocalLinks = () => [
   }),
 ];
 
-export const trpcClient = createTRPCClient<AppRouter>({
+export const trpcClient: TRPCClient<AppRouter> = createTRPCClient<AppRouter>({
   links: createLocalLinks(),
 });
 

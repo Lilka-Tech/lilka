@@ -1,0 +1,299 @@
+import {
+	ConflictException,
+	ForbiddenException,
+	Injectable,
+	NotFoundException,
+} from "@nestjs/common";
+import { InjectDataSource } from "@nestjs/typeorm";
+import type { DataSource } from "typeorm";
+import { AgentEntity } from "@/server/lilka/agents/domain/entities/agent.entity";
+import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/entities/execution-trace.entity";
+import { TraceEventEntity } from "@/server/lilka/execution-traces/domain/entities/trace-event.entity";
+import { EffectiveHookPlanResolver } from "@/server/lilka/hooks/application/planning";
+import {
+	HookConfigurationRepository,
+	HookRevisionConflictError,
+} from "@/server/lilka/hooks/domain";
+import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
+import {
+	HookActionConfigSchema,
+	HookActionGraphSchema,
+} from "@/server/shared/hooks";
+import type { UUID } from "@/server/shared/types/uuid";
+import type { HookDefinitionDraft } from "./dtos/hook-configuration.dto";
+
+@Injectable()
+export class HookConfigurationService {
+	private readonly repository: HookConfigurationRepository;
+	private readonly resolver = new EffectiveHookPlanResolver();
+
+	constructor(@InjectDataSource() private readonly dataSource: DataSource) {
+    this.repository = new HookConfigurationRepository(dataSource);
+  }
+
+	validate(draft: HookDefinitionDraft) {
+		const parsed = HookActionGraphSchema.safeParse(
+			draft.actions.map((action) => ({
+				action: action.config,
+				failurePolicy: action.failurePolicy,
+			})),
+		);
+		return {
+			valid: parsed.success,
+			diagnostics: parsed.success
+				? []
+				: parsed.error.issues.map((issue) => ({
+						path: issue.path.join("."),
+						code: issue.message,
+					})),
+		};
+	}
+
+	async list(actorId: string, owner: HookDefinitionDraft["owner"]) {
+		await this.assertOwner(actorId, owner);
+		return this.repository.listForOwner(owner.type, owner.id);
+	}
+
+	async create(actorId: string, draft: HookDefinitionDraft) {
+		await this.assertOwner(actorId, draft.owner);
+		await this.assertReferences(draft);
+		return this.repository.createDefinition(
+			{
+				ownerType: draft.owner.type,
+				ownerId: draft.owner.id,
+				boundary: draft.event.boundary,
+				phase: draft.event.phase,
+				resolution: draft.resolution,
+				enabled: draft.enabled,
+				order: draft.order,
+				condition: draft.condition,
+				revision: 1,
+				migrationSource: null,
+			},
+			draft.actions.map(({ config, failurePolicy }) => ({
+				id: config.id,
+				kind: config.kind,
+				enabled: config.enabled,
+				order: config.order,
+				condition: config.condition,
+				config,
+				failurePolicy,
+				revision: 1,
+			})),
+		);
+	}
+
+	async update(
+		actorId: string,
+		id: string,
+		expectedRevision: number,
+		draft: HookDefinitionDraft,
+	) {
+		const current = await this.owned(actorId, id);
+		if (
+			current.ownerType !== draft.owner.type ||
+			current.ownerId !== draft.owner.id
+		)
+			throw new ForbiddenException("HOOK_OWNER_IMMUTABLE");
+		await this.assertReferences(draft);
+		try {
+			return await this.repository.replaceDefinition(
+				id,
+				expectedRevision,
+				{
+					boundary: draft.event.boundary,
+					phase: draft.event.phase,
+					resolution: draft.resolution,
+					enabled: draft.enabled,
+					order: draft.order,
+					condition: draft.condition,
+				},
+				draft.actions.map(({ config, failurePolicy }) => ({
+					id: config.id,
+					kind: config.kind,
+					enabled: config.enabled,
+					order: config.order,
+					condition: config.condition,
+					config,
+					failurePolicy,
+					revision: 1,
+				})),
+			);
+		} catch (error) {
+			if (error instanceof HookRevisionConflictError)
+				throw new ConflictException(error.message);
+			throw error;
+		}
+	}
+
+	async delete(actorId: string, id: string, expectedRevision: number) {
+		await this.owned(actorId, id);
+		try {
+			await this.repository.deleteDefinition(id, expectedRevision);
+		} catch (error) {
+			if (error instanceof HookRevisionConflictError)
+				throw new ConflictException(error.message);
+			throw error;
+		}
+		return { success: true };
+	}
+
+	async preview(
+		actorId: string,
+		input: {
+			owners: Record<"user" | "project" | "agent", string>;
+			event: { boundary: any; phase: any };
+			metadata: Record<string, unknown>;
+		},
+	) {
+		await this.assertOwner(actorId, {
+			type: "project",
+			id: input.owners.project,
+		});
+		const definitions = (
+			await Promise.all(
+				(["user", "project", "agent"] as const).map((ownerType) =>
+					this.repository.listForOwner(ownerType, input.owners[ownerType]),
+				),
+			)
+		).flat();
+		return this.resolver.resolve({
+			event: input.event,
+			owners: input.owners,
+			metadata: input.metadata,
+			definitions: definitions as any,
+		});
+	}
+
+	async executions(
+		actorId: string,
+		projectId: string,
+		cursor = "0",
+		limit = 50,
+	) {
+		await this.assertOwner(actorId, { type: "project", id: projectId });
+		const offset = Number(cursor);
+		const rows = await this.dataSource
+			.getRepository(TraceEventEntity)
+			.createQueryBuilder("event")
+			.innerJoin(ExecutionTraceEntity, "trace", "trace.id = event.traceId")
+			.where("trace.projectId = :projectId", { projectId })
+			.andWhere("event.type LIKE 'hook.%'")
+			.orderBy("event.occurredAt", "DESC")
+			.addOrderBy("event.sequence", "DESC")
+			.addOrderBy("event.id", "DESC")
+			.skip(offset)
+			.take(limit + 1)
+			.getMany();
+		const items = rows
+			.slice(0, limit)
+			.map((row) => ({
+				id: row.id,
+				traceId: row.traceId,
+				type: row.type,
+				status: row.status ?? null,
+				occurredAt: row.occurredAt.toISOString(),
+				payload: redact(row.payload),
+			}));
+		return {
+			items,
+			nextCursor: rows.length > limit ? String(offset + items.length) : null,
+		};
+	}
+
+	async diagnostics(actorId: string, owner: HookDefinitionDraft["owner"]) {
+		const rows = await this.list(actorId, owner);
+		return rows
+			.filter((row) => row.migrationSource)
+			.map((row) => ({
+				source: `${row.migrationSource!.kind}:${row.migrationSource!.id}`,
+				status: row.enabled ? "enabled" : "disabled",
+				diagnostic: null,
+			}));
+	}
+
+	private async owned(actorId: string, id: string) {
+		const definition = await this.repository.findDefinition(id);
+		if (!definition) throw new NotFoundException("HOOK_NOT_FOUND");
+		await this.assertOwner(actorId, {
+			type: definition.ownerType,
+			id: definition.ownerId,
+		});
+		return definition;
+	}
+
+	private async assertOwner(
+		actorId: string,
+		owner: HookDefinitionDraft["owner"],
+	) {
+		if (owner.type === "user") {
+			if (owner.id !== actorId)
+				throw new ForbiddenException("HOOK_OWNER_FORBIDDEN");
+			return;
+		}
+		if (owner.type === "project") {
+			const project = await this.dataSource
+				.getRepository(ProjectEntity)
+				.findOneBy({ id: owner.id });
+			if (!project || project.ownerId !== actorId)
+				throw new ForbiddenException("HOOK_OWNER_FORBIDDEN");
+			return;
+		}
+		const agent = await this.dataSource
+			.getRepository(AgentEntity)
+			.findOneBy({ id: owner.id as UUID });
+		if (!agent || !agent.scopeProjectId)
+			throw new ForbiddenException("HOOK_OWNER_FORBIDDEN");
+		await this.assertOwner(actorId, {
+			type: "project",
+			id: agent.scopeProjectId,
+		});
+	}
+
+	private async assertReferences(draft: HookDefinitionDraft) {
+		for (const { config } of draft.actions) {
+			const parsed = HookActionConfigSchema.parse(config);
+			const reference =
+				"agent" in parsed
+					? parsed.agent
+					: "tool" in parsed
+						? parsed.tool
+						: "server" in parsed
+							? parsed.server
+							: "source" in parsed
+								? parsed.source
+								: "script" in parsed
+									? parsed.script
+									: "transform" in parsed
+										? parsed.transform
+										: null;
+			if (
+				!reference ||
+				reference.type === "retrieval" ||
+				reference.type === "transform" ||
+				reference.type === "script"
+			)
+				continue;
+			if (
+				reference.type === "agent" &&
+				!(await this.dataSource
+					.getRepository(AgentEntity)
+					.exist({ where: { id: reference.id as UUID } }))
+			)
+				throw new NotFoundException("HOOK_REFERENCE_UNAVAILABLE");
+		}
+	}
+}
+
+function redact(value: unknown): unknown {
+	if (Array.isArray(value)) return value.map(redact);
+	if (!value || typeof value !== "object") return value;
+	return Object.fromEntries(
+		Object.entries(value as Record<string, unknown>).map(([key, item]) => [
+			key,
+			/secret|token|password|memory|content/i.test(key)
+				? "[REDACTED]"
+				: redact(item),
+		]),
+	);
+}

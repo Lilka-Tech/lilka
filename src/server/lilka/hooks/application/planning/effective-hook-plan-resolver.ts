@@ -35,7 +35,7 @@ interface ResolveInput {
   definitions: HookPlanDefinition[];
 }
 
-interface ConditionEvaluation {
+export interface ConditionEvaluation {
   matched: boolean;
   expression: string;
 }

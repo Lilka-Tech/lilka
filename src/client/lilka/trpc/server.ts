@@ -34,6 +34,7 @@ import { CurrentBranchInputSchema, CurrentBranchResponseSchema, ProjectGitOvervi
 import { GuideBindingInputSchema, GuideCreateSchema, GuideDeleteSchema, GuideListSchema, GuideMutationResultSchema, GuideProjectInputSchema, GuideResponseSchema, GuideTypeCreateSchema, GuideTypeDeleteSchema, GuideTypeListSchema, GuideTypeRenameSchema, GuideUnbindInputSchema, GuideUpdateSchema } from "../../../server/lilka/guides/inbound/guide.schemas";
 import { AppendHarnessEventInputSchema, AppendHarnessEventResponseSchema, ApplyProjectSnapshotInputSchema, BuildProjectSnapshotInputSchema, CloneProjectGitOriginsInputSchema, CloneProjectGitOriginsResultSchema, DecideHarnessTrustInputSchema, DeleteProjectResponseSchema, EnsureHarnessSharingResponseSchema, ExecutePortableMigrationInputSchema, GetProjectSyncStateInputSchema, HarnessStatusResponseSchema, ImportRemoteProjectsInputSchema, InitializeHarnessInputSchema, InitializeHarnessResponseSchema, LinkProjectToRemoteInputSchema, MigrateHarnessInputSchema, MutationAddConversationInput, MutationCreateProjectInput, MutationDeleteProjectInput, MutationLinkAgencyInput, MutationLinkAgentInput, MutationRemoveConversationInput, MutationUnlinkAgencyInput, MutationUnlinkAgentInput, MutationUpdateProjectInput, PortableMigrationPreviewSchema, PreviewPortableMigrationInputSchema, ProjectDetailResponseSchema, ProjectGitOriginsResponseSchema, ProjectListResponseSchema, ProjectSyncStateResponseSchema, QueryProjectByIdInput, ReconcileHarnessInputSchema, SaveRemoteProjectsInputSchema, SetHarnessRepositoryInputSchema, SetHarnessRepositoryResponseSchema, SetHarnessSharingInputSchema, SetHarnessSharingResponseSchema, SyncProjectGitOriginsInputSchema, UpdateProjectGitOriginsInputSchema } from "@/server/lilka/projects/inbound/dtos/project.dto";
 import { HarnessReconciliationResultSchema } from "@/server/shared/schemas/harness-git.schema";
+import { HookDefinitionListSchema, HookDefinitionResponseSchema, HookExecutionInputSchema, HookExecutionPageSchema, HookIdInputSchema, HookMigrationDiagnosticsInputSchema, HookMigrationDiagnosticsSchema, HookMutationInputSchema, HookOwnerInputSchema, HookPreviewInputSchema, HookPreviewResponseSchema, HookValidationResponseSchema } from "../../../server/lilka/hooks/inbound/routers/../dtos/hook-configuration.dto";
 import { ImprovementProposalStatus } from "@/server/shared/enums/improvements/improvement-proposal-status.enum";
 import { ImprovementTargetType } from "@/server/shared/enums/improvements/improvement-target-type.enum";
 import { AddSourceSchema, ArtifactListResponseSchema, ArtifactResponseSchema, ChunkListResponseSchema, CreateArtifactSchema, CreateLabSchema, CreateNoteSchema, DeleteArtifactSchema, DeleteLabSchema, DeleteNoteSchema, IncorporateDerivedResponseSchema, IncorporateDerivedSchema, IngestionJobPageResponseSchema, IngestProjectHistoryResponseSchema, IngestProjectHistorySchema, KnowledgeGraphResponseSchema, KnowledgePageInputSchema, LabDetailResponseSchema, LabListResponseSchema, LabResponseSchema, NoteListResponseSchema, NoteResponseSchema, PendingIngestionResponseSchema, ProcessSourceSchema, QueryArtifactsSchema, QueryKnowledgeGraphSchema, QueryLabByIdSchema, QueryLabsSchema, QueryNotesSchema, QueryPendingIngestionSchema, QuerySourcesSchema, RemoveSourceSchema, RetrieveKnowledgeResponseSchema, RetrieveKnowledgeSchema, SearchKnowledgeSchema, SourceListResponseSchema, SourceResponseSchema, SourceVersionPageResponseSchema, UpdateArtifactSchema, UpdateLabSchema, UpdateNoteSchema } from "../../../server/lilka/knowledge-labs/inbound/routers/../dtos/knowledge-labs.dto";
@@ -240,8 +241,7 @@ const appRouter = t.router({
     copyAgentToProject: publicProcedure
       .input(CopyAgentToProjectSchema)
       .output(AgentResponseSchema)
-      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
-
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   appearanceBackgroundRouter: t.router({
     queryAppearanceBackgrounds: publicProcedure
@@ -714,6 +714,39 @@ const appRouter = t.router({
       .input(DecideHarnessTrustInputSchema)
       .output(HarnessStatusResponseSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  hookConfigurationRouter: t.router({
+    listHooks: publicProcedure
+      .input(HookOwnerInputSchema)
+      .output(HookDefinitionListSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    validateHookDraft: publicProcedure
+      .input(HookMutationInputSchema)
+      .output(HookValidationResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    createHook: publicProcedure
+      .input(HookMutationInputSchema)
+      .output(HookDefinitionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    updateHook: publicProcedure
+      .input(HookMutationInputSchema)
+      .output(HookDefinitionResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    deleteHook: publicProcedure
+      .input(HookIdInputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    previewEffectiveHooks: publicProcedure
+      .input(HookPreviewInputSchema)
+      .output(HookPreviewResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    inspectHookExecutions: publicProcedure
+      .input(HookExecutionInputSchema)
+      .output(HookExecutionPageSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    hookMigrationDiagnostics: publicProcedure
+      .input(HookMigrationDiagnosticsInputSchema)
+      .output(HookMigrationDiagnosticsSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   improvementRouter: t.router({
     queryProposals: publicProcedure

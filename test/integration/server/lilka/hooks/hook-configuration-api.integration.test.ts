@@ -1,0 +1,264 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { randomUUID } from "node:crypto";
+import { DataSource } from "typeorm";
+import { AgentEntity } from "@/server/lilka/agents/domain/entities/agent.entity";
+import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/entities/execution-trace.entity";
+import { TraceEventEntity } from "@/server/lilka/execution-traces/domain/entities/trace-event.entity";
+import { HookConfigurationService } from "@/server/lilka/hooks/inbound/hook-configuration.service";
+import { HookConfigurationRouter } from "@/server/lilka/hooks/inbound/routers/hook-configuration.router";
+import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
+import { LILKA_SQLITE_ENTITIES } from "../../../../shared/lilka-sqlite-test-db";
+
+describe("Hook configuration API", () => {
+	let db: DataSource;
+	let router: HookConfigurationRouter;
+	const userId = randomUUID();
+	const otherUserId = randomUUID();
+	const projectId = randomUUID();
+	const agentId = randomUUID();
+	const actor = { userId };
+	const action = (order = 0) => ({
+		config: {
+			id: randomUUID(),
+			kind: "transform" as const,
+			enabled: true,
+			order,
+			condition: null,
+			transform: { type: "transform" as const, id: "rtk" },
+			config: {},
+		},
+		failurePolicy: { kind: "continue" as const },
+	});
+	const draft = (
+		owner: { type: "user" | "project" | "agent"; id: string } = {
+			type: "project",
+			id: projectId,
+		},
+		resolution: "override" | "compose" = "compose",
+	) => ({
+		owner,
+		event: { boundary: "tool" as const, phase: "after" as const },
+		resolution,
+		enabled: true,
+		order: 0,
+		condition: null,
+		actions: [action()],
+	});
+
+	beforeAll(async () => {
+		db = await new DataSource({
+			type: "sqlite",
+			database: ":memory:",
+			synchronize: true,
+			entities: [LILKA_SQLITE_ENTITIES],
+		}).initialize();
+		await db
+			.getRepository(ProjectEntity)
+			.save({ id: projectId, name: "Owned", ownerId: userId });
+		await db
+			.getRepository(AgentEntity)
+			.save({ id: agentId, name: "Scoped", scopeProjectId: projectId });
+		router = new HookConfigurationRouter(new HookConfigurationService(db));
+	});
+	afterAll(() => db.destroy());
+
+	it("creates and lists a Project Hook only for its owner", async () => {
+		const created = await router.createHook({ actor, draft: draft() });
+		expect(
+			await router.listHooks({
+				actor,
+				owner: { type: "project", id: projectId },
+			}),
+		).toEqual([
+			expect.objectContaining({ id: created.id, ownerType: "project" }),
+		]);
+	});
+	it("supports User-scoped Hooks", async () => {
+		const created = await router.createHook({
+			actor,
+			draft: draft({ type: "user", id: userId }),
+		});
+		expect(created).toMatchObject({ ownerType: "user", ownerId: userId });
+	});
+	it("supports Agent-scoped Hooks through its Project owner", async () => {
+		const created = await router.createHook({
+			actor,
+			draft: draft({ type: "agent", id: agentId }),
+		});
+		expect(created).toMatchObject({ ownerType: "agent", ownerId: agentId });
+	});
+	it("rejects ownership failures", async () => {
+		await expect(
+			router.listHooks({
+				actor: { userId: otherUserId },
+				owner: { type: "project", id: projectId },
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
+	});
+	it("returns field-level draft diagnostics", () => {
+		const invalid = draft();
+		invalid.actions[0]!.failurePolicy = {
+			kind: "fallback",
+			actionId: randomUUID(),
+		} as never;
+		expect(router.validateHookDraft({ actor, draft: invalid })).toEqual({
+			valid: false,
+			diagnostics: [
+				expect.objectContaining({ code: "HOOK_FALLBACK_NOT_FOUND" }),
+			],
+		});
+	});
+	it("rejects an unavailable Agent reference", async () => {
+		const missing = draft();
+		missing.actions = [
+			{
+				config: {
+					id: randomUUID(),
+					kind: "agent",
+					enabled: true,
+					order: 0,
+					condition: null,
+					agent: { type: "agent", id: randomUUID() },
+					inputTemplate: "x",
+					timeoutMs: 1000,
+				},
+				failurePolicy: { kind: "continue" },
+			},
+		] as never;
+		await expect(
+			router.createHook({ actor, draft: missing }),
+		).rejects.toMatchObject({ code: "NOT_FOUND" });
+	});
+	it("updates only with the current revision", async () => {
+		const created = await router.createHook({ actor, draft: draft() });
+		const updated = await router.updateHook({
+			actor,
+			id: created.id,
+			expectedRevision: 1,
+			draft: { ...draft(), enabled: false },
+		});
+		expect(updated).toMatchObject({ enabled: false, revision: 2 });
+		await expect(
+			router.updateHook({
+				actor,
+				id: created.id,
+				expectedRevision: 1,
+				draft: draft(),
+			}),
+		).rejects.toMatchObject({ code: "CONFLICT" });
+	});
+	it("deletes only with the current revision", async () => {
+		const created = await router.createHook({ actor, draft: draft() });
+		expect(
+			await router.deleteHook({ actor, id: created.id, expectedRevision: 1 }),
+		).toEqual({ success: true });
+	});
+	it("previews a terminal disabled override", async () => {
+		await router.createHook({
+			actor,
+			draft: {
+				...draft({ type: "project", id: projectId }, "override"),
+				enabled: false,
+			},
+		});
+		const plan = await router.previewEffectiveHooks({
+			actor,
+			owners: { user: userId, project: projectId, agent: agentId },
+			event: { boundary: "tool", phase: "after" },
+			metadata: {},
+		});
+		expect(plan.resolution).toMatchObject({ mode: "override", disabled: true });
+	});
+	it("previews composed definitions in scope order", async () => {
+		const composeProject = randomUUID();
+		await db
+			.getRepository(ProjectEntity)
+			.save({ id: composeProject, name: "Compose", ownerId: userId });
+		const composeAgent = randomUUID();
+		await db.getRepository(AgentEntity).save({
+			id: composeAgent,
+			name: "Compose agent",
+			scopeProjectId: composeProject,
+		});
+		await router.createHook({
+			actor,
+			draft: draft({ type: "user", id: userId }),
+		});
+		await router.createHook({
+			actor,
+			draft: draft({ type: "project", id: composeProject }),
+		});
+		const plan = await router.previewEffectiveHooks({
+			actor,
+			owners: { user: userId, project: composeProject, agent: composeAgent },
+			event: { boundary: "tool", phase: "after" },
+			metadata: {},
+		});
+		const scopes = plan.definitions.map((item: any) => item.ownerType);
+		expect(scopes.at(-1)).toBe("project");
+		expect(scopes.slice(0, -1).every((scope: string) => scope === "user")).toBe(
+			true,
+		);
+	});
+	it("paginates and redacts Hook execution payloads", async () => {
+		const trace = await db.getRepository(ExecutionTraceEntity).save({
+			projectId,
+			principalId: userId,
+			kind: "conversation",
+			status: "completed",
+		});
+		await db.getRepository(TraceEventEntity).save([
+			{
+				traceId: trace.id,
+				sequence: 1,
+				type: "hook.action",
+				payload: { token: "secret", safe: "visible" },
+				occurredAt: new Date(),
+			},
+			{
+				traceId: trace.id,
+				sequence: 2,
+				type: "hook.action",
+				payload: { password: "secret" },
+				occurredAt: new Date(),
+			},
+		]);
+		const first = await router.inspectHookExecutions({
+			actor,
+			projectId,
+			cursor: "0",
+			limit: 1,
+		});
+		expect(first).toMatchObject({
+			items: [{ payload: { password: "[REDACTED]" } }],
+			nextCursor: "1",
+		});
+		expect(
+			(
+				await router.inspectHookExecutions({
+					actor,
+					projectId,
+					cursor: first.nextCursor,
+					limit: 1,
+				})
+			).items[0]?.payload,
+		).toEqual({ token: "[REDACTED]", safe: "visible" });
+	});
+	it("reports migration provenance without secret state", async () => {
+		const repository = db.getRepository("HookDefinitionEntity");
+		const row = (await router.createHook({ actor, draft: draft() })) as any;
+		await repository.update(row.id, {
+			migrationSource: { kind: "behavior", id: "legacy-1" },
+		});
+		expect(
+			await router.hookMigrationDiagnostics({
+				actor,
+				owner: { type: "project", id: projectId },
+			}),
+		).toContainEqual({
+			source: "behavior:legacy-1",
+			status: "enabled",
+			diagnostic: null,
+		});
+	});
+});

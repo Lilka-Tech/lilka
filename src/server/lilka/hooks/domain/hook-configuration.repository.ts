@@ -44,6 +44,40 @@ export class HookConfigurationRepository {
       .find({ where: { ownerType, ownerId }, relations: { actions: true }, order: { order: 'ASC', id: 'ASC', actions: { order: 'ASC', id: 'ASC' } } });
   }
 
+  findDefinition(id: string) {
+    return this.dataSource.getRepository(HookDefinitionEntity).findOne({ where: { id }, relations: { actions: true } });
+  }
+
+  async replaceDefinition(
+    id: string,
+    expectedRevision: number,
+    patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'boundary' | 'phase' | 'resolution'>>,
+    actions: Array<DeepPartial<HookActionEntity>>,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const parsed = HookActionGraphSchema.safeParse(actions.map((action) => ({ action: action.config, failurePolicy: action.failurePolicy })));
+      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'HOOK_ACTION_INVALID');
+      const result = await manager
+        .getRepository(HookDefinitionEntity)
+        .createQueryBuilder()
+        .update()
+        .set({ ...patch, revision: () => 'revision + 1' } as QueryDeepPartialEntity<HookDefinitionEntity>)
+        .where('id = :id AND revision = :expectedRevision', { id, expectedRevision })
+        .execute();
+      if (result.affected !== 1) throw new HookRevisionConflictError();
+      await manager.getRepository(HookActionEntity).delete({ hookDefinitionId: id });
+      await manager
+        .getRepository(HookActionEntity)
+        .save(actions.map((action) => manager.getRepository(HookActionEntity).create({ ...action, hookDefinitionId: id })));
+      return manager.getRepository(HookDefinitionEntity).findOneOrFail({ where: { id }, relations: { actions: true } });
+    });
+  }
+
+  async deleteDefinition(id: string, expectedRevision: number) {
+    const result = await this.dataSource.getRepository(HookDefinitionEntity).delete({ id, revision: expectedRevision });
+    if (result.affected !== 1) throw new HookRevisionConflictError();
+  }
+
   async deleteOwner(ownerType: HookDefinitionEntity['ownerType'], ownerId: string) {
     await this.dataSource.getRepository(HookDefinitionEntity).delete({ ownerType, ownerId });
   }

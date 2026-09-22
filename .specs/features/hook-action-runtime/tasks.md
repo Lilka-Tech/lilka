@@ -567,9 +567,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-01–06, HAR-35, HAR-38–43, HAR-52, HAR-54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Route tests cover all scopes, ownership failures, invalid fields, revision conflict, unavailable references, disabled override, compose preview, redaction, and pagination.
-- [ ] Generated client is refreshed without overwriting the preexisting user-owned baseline accidentally.
-- [ ] Generated gate passes; commit is `feat(hooks): expose configuration api`.
+- [x] Route tests cover all scopes, ownership failures, invalid fields, revision conflict, unavailable references, disabled override, compose preview, redaction, and pagination.
+- [x] Generated client is refreshed without overwriting the preexisting user-owned baseline accidentally.
+- [x] Generated gate passes; commit is `feat(hooks): expose configuration api`.
 **Tests**: integration
 **Gate**: full
 
