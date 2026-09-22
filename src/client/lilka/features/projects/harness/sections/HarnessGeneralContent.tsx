@@ -9,8 +9,6 @@ import { FormField } from '@/client/lilka/components/molecules/FormField/FormFie
 import { RecordingsTtlSelect } from '@/client/lilka/components/molecules/RecordingsTtlSelect/RecordingsTtlSelect';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { BehaviorAgencyRunningIndicator } from '@/client/lilka/features/projects/harness/sections/BehaviorAgencyRunningIndicator';
-import { SessionContextSection } from '@/client/lilka/features/projects/harness/sections/SessionContextSection';
 import { personalSettingsPath } from '@/client/lilka/features/settings/settings-navigation';
 import { t as uiText } from '@/client/lilka/i18n';
 import { type RecordingTtlValue, recordingsTtlFromDays, recordingsTtlToDays } from '@/client/lilka/lib/recordingsTtl';
@@ -134,16 +132,12 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
   const utils = trpc.useUtils();
   const navigate = useNavigate();
   const { projectId, project, refetch } = useActiveProject();
-  const behaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery({ projectId }, { enabled: Boolean(projectId) });
-  const memoryExtractionAgencyId = behaviorsQuery.data?.find((item) => item.key === 'memory-extraction')?.ownedAgencyId ?? null;
   const fieldPrefix = `proj-config-${useId().replace(/:/g, '')}`;
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [localFolderPath, setLocalFolderPath] = useState('');
   const [recordingsTtl, setRecordingsTtl] = useState<RecordingTtlValue>({ kind: 'never' });
-  const [useRtk, setUseRtk] = useState(false);
-  const [injectMemoryContext, setInjectMemoryContext] = useState(true);
   const [folderPickerOpen, setFolderPickerOpen] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
@@ -157,8 +151,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       (name.trim() !== (project.name ?? '') ||
         description.trim() !== (project.description ?? '') ||
         localFolderPath.trim() !== (project.localFolderPath ?? '') ||
-        useRtk !== (project.useRtk ?? false) ||
-        injectMemoryContext !== (project.injectMemoryContext ?? true) ||
         recordingsTtlToDays(recordingsTtl) !== (project.recordingsTtlDays ?? null)),
   );
 
@@ -180,8 +172,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
     setDescription(project.description ?? '');
     setLocalFolderPath(project.localFolderPath ?? '');
     setRecordingsTtl(recordingsTtlFromDays(project.recordingsTtlDays));
-    setUseRtk(project.useRtk ?? false);
-    setInjectMemoryContext(project.injectMemoryContext ?? true);
     setFormHydrated(true);
   }, [project]);
 
@@ -277,8 +267,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       name.trim() === (project.name ?? '') &&
       description.trim() === (project.description ?? '') &&
       localFolderPath.trim() === (project.localFolderPath ?? '') &&
-      useRtk === (project.useRtk ?? false) &&
-      injectMemoryContext === (project.injectMemoryContext ?? true) &&
       recordingsTtlToDays(recordingsTtl) === (project.recordingsTtlDays ?? null)
     ) {
       return;
@@ -295,10 +283,8 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
       description: description.trim() || null,
       ...(folderPathChanged ? { localFolderPath: trimmedFolderPath || null } : {}),
       recordingsTtlDays: recordingsTtlToDays(recordingsTtl),
-      useRtk,
-      injectMemoryContext,
     });
-  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, useRtk, injectMemoryContext, isUpdatePending, updateProject]);
+  }, [formHydrated, projectId, project, name, description, localFolderPath, recordingsTtl, isUpdatePending, updateProject]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -429,18 +415,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           setRecordingsTtl(next);
         }}
         helperText={uiText('projects.optional.number.of.days.to.keep.recordings.before.automatically.092f95')}
-      />
-
-      <Toggle
-        on={useRtk}
-        disabled={updateMutation.isPending}
-        onChange={(next) => {
-          clearSaveError();
-          setUseRtk(next);
-        }}
-        label={uiText('projects.filter.terminal.output.with.rtk.08c78c')}
-        helpText={uiText('projects.prefixes.run.shell.commands.with.rtk.to.reduce.the.45e387')}
-        ariaLabel={uiText('projects.use.rtk.in.this.project.1ea8ff')}
       />
 
       <div style={fieldGroupStyle}>
@@ -608,25 +582,6 @@ export function HarnessGeneralContent({ headerActionsTarget = null }: HarnessGen
           </details>
         </div>
       )}
-
-      {projectId ? (
-        <div style={harnessGitCardStyle}>
-          <div style={{ display: 'grid', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('projects.chat.context.a1c032')}</div>
-              <p style={helperStyle}>{uiText('projects.chat.context.help.a1c033')}</p>
-            </div>
-            <Toggle
-              on={injectMemoryContext}
-              label={uiText('projects.inject.memory.context.a1c034')}
-              helpText={uiText('projects.inject.memory.context.help.a1c035')}
-              onChange={setInjectMemoryContext}
-            />
-            <BehaviorAgencyRunningIndicator agencyId={memoryExtractionAgencyId} label={uiText('projects.memory.extraction.running.label.a1c038')} />
-          </div>
-          <SessionContextSection projectId={projectId} />
-        </div>
-      ) : null}
 
       {/* Danger zone */}
       {!isHomeProject && (

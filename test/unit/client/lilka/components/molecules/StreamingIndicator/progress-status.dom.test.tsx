@@ -128,7 +128,7 @@ it('keeps the phrase as a solid accessible status under reduced motion', async (
   }
 });
 
-it('shows the agent-generated phrase when the behavior runs in agent mode', async () => {
+it('uses the deterministic status phrase after legacy Behavior generation is removed', async () => {
   const window = installEnv();
   mock.module('@/client/lilka/service', () => ({
     ...serviceStub(),
@@ -167,9 +167,10 @@ it('shows the agent-generated phrase when the behavior runs in agent mode', asyn
     for (let i = 0; i < 25; i++) {
       await flush();
       text = container.querySelector('[role="status"]')?.textContent ?? '';
-      if (text.includes('Reviewing the repository layout')) break;
+      if (text.includes('Building the response')) break;
     }
-    expect(text).toContain('Reviewing the repository layout');
+    expect(text).toContain('Building the response');
+    expect(text).not.toContain('Reviewing the repository layout');
   } finally {
     root.unmount();
     console.error = consoleError;

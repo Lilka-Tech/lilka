@@ -19,10 +19,10 @@ describe('Harness responsive navigation and canonical routes', () => {
     });
   });
 
-  it('keeps valid deep links canonical', () => {
-    expect(resolveFromUrl({ sectionId: 'behaviors' }, '/projects/project-1/harness/settings/behaviors')).toMatchObject({
+  it('keeps the Hook settings deep link canonical', () => {
+    expect(resolveFromUrl({ sectionId: 'hooks' }, '/projects/project-1/harness/settings/hooks')).toMatchObject({
       activeCategory: 'settings',
-      activeSection: { id: 'behaviors' },
+      activeSection: { id: 'hooks' },
       canonicalPath: null,
     });
   });

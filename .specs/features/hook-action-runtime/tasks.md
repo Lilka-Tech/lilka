@@ -672,9 +672,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–26, HAR-28, HAR-30, HAR-36, HAR-38–43
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] DOM/E2E assertions prove legacy controls/routes are absent and every migrated capability is reachable through its owner surface.
-- [ ] i18n and generated client contain no user-facing legacy topology/Behavior configuration labels.
-- [ ] Build gate passes; commit is `refactor(ui): remove legacy behavior controls`.
+- [x] DOM/E2E assertions prove legacy controls/routes are absent and every migrated capability is reachable through its owner surface.
+- [x] i18n and generated client contain no user-facing legacy topology/Behavior configuration labels.
+- [x] Build gate passes; commit is `refactor(ui): remove legacy behavior controls`.
 **Tests**: e2e
 **Gate**: build
 

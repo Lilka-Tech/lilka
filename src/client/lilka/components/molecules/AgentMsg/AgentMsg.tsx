@@ -21,7 +21,6 @@ import { usePresentationDisclosure } from '@/client/lilka/contexts/ConversationP
 import { ConversationProgressContext } from '@/client/lilka/contexts/ConversationProgressContext';
 import { conversationReadabilityStyle, useConversationReadability } from '@/client/lilka/contexts/ConversationReadabilityContext';
 import { t as uiText } from '@/client/lilka/i18n';
-import { trpc } from '@/client/lilka/service';
 import type { CognitiveOperationActivity } from '@/client/lilka/utils/cognitive-operation-activity';
 import type { ConversationProgress } from '@/client/lilka/utils/conversation-progress';
 import { collectPresentationSecrets, formatProtectedToolPayload, redactPresentationText } from '@/shared/helpers/presentation-redaction.helper';
@@ -532,19 +531,11 @@ function ExecutionActivityDropdown({
   // The key this activity dropdown was given; child parts get their own derived
   // keys so each tool/reasoning toggles independently (not with the whole group).
   const activityKey = useContext(ExecutionDisclosureContext);
-  const progress = useContext(ConversationProgressContext);
-  const projectId = progress?.projectId ?? null;
-  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined, { staleTime: 60_000 });
-  const behavior = behaviors.data?.find((item) => item.key === 'streaming-status');
-  const mode = behavior?.prompts?.mode === 'fixed' ? 'fixed' : 'agent';
   // The header always shows a short activity summary — never a phase phrase, so a
   // raw tool name/command can never leak into it. Source: the persisted AI
   // summary (agent mode, when available), otherwise the configured "activity
   // summary" preset (or its default).
-  const summaryPresets = resolveStreamingStatusPhrases(
-    'generating',
-    behavior?.prompts?.activitySummary ? { generating: behavior.prompts.activitySummary } : undefined,
-  );
+  const summaryPresets = resolveStreamingStatusPhrases('generating', undefined);
   const persistedSummary = useContext(ActivitySummaryContext);
   // A generated summary describes the whole assistant message, not an individual
   // activity segment. Reusing it for every segment creates identical dropdowns,
@@ -556,7 +547,7 @@ function ExecutionActivityDropdown({
   const cognitiveOnly =
     parts.some((part) => part.type === 'activity' && part.activity.kind === 'cognitive-operation') && !parts.some((part) => part.type === 'tool-call');
   const fallbackSummary = cognitiveOnly ? uiText('components.activity.c1076f') : configuredSummary;
-  const phrase = ((mode === 'agent' && useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
+  const phrase = ((useGeneratedSummary ? persistedSummary?.trim() : '') || fallbackSummary) ?? uiText('components.activity.c1076f');
   return (
     <div style={{ minWidth: 0 }}>
       <button

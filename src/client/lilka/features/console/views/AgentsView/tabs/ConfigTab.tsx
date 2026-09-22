@@ -1,5 +1,4 @@
 import { type CSSProperties, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CollapsibleCard } from '@/client/lilka/components/molecules/Card';
@@ -68,15 +67,13 @@ const contextStrategyOptions = [
  * `useDebouncedAgentUpdate`.
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
-  const navigate = useNavigate();
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
   const scopedProjectId = agent.scopeProjectId ?? null;
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },
   );
-  const systemBehaviorsQuery = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(agent.scopeProjectId ? { projectId: agent.scopeProjectId } : undefined);
-  const compressionEnabled = systemBehaviorsQuery.data?.find((behavior) => behavior.key === 'context-compression')?.enabled !== false;
+  const compressionEnabled = true;
 
   const nativeIdentity = isNativeAgentIdentity(agent);
   const [name, setName] = useState(agent.name ?? '');
@@ -143,30 +140,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
             }}
           />
         </Row>
-      </CollapsibleCard>
-
-      <CollapsibleCard defaultExpanded title={uiText('agents.runtimeContext.movedTitle')} subtitle={uiText('agents.runtimeContext.movedSubtitle')}>
-        <div style={{ display: 'grid', gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.55, color: 'var(--lk-fg-3)' }}>{uiText('agents.runtimeContext.movedHelp')}</p>
-          {scopedProjectId ? (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => navigate(`/projects/${scopedProjectId}/harness/settings/behaviors`, { state: { tab: 'project', selected: 'agent-controller' } })}
-              >
-                {uiText('agents.runtimeContext.openProjectBehaviors')}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate(`/projects/${scopedProjectId}/harness/settings/behaviors`, { state: { tab: 'agents' } })}
-              >
-                {uiText('agents.runtimeContext.openAgentRuntime')}
-              </Button>
-            </div>
-          ) : null}
-        </div>
       </CollapsibleCard>
 
       <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={scopedProjectId ? ['user', 'project'] : ['user']} />

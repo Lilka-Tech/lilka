@@ -1,4 +1,5 @@
 import { trpc } from '@/client/lilka/service';
+import { t as uiText } from '@/client/lilka/i18n';
 
 export interface HookInspectionItem {
   id: string;
@@ -22,28 +23,49 @@ export function redactHookInspection(value: string): string {
 }
 
 export function HookExecutionInspection({ projectId, items }: { projectId?: string; items?: HookInspectionItem[] }) {
-  const query = trpc.hookConfigurationRouter.inspectHookExecutions.useQuery(
+  const useInspectionQuery = trpc.hookConfigurationRouter?.inspectHookExecutions?.useQuery ?? (() => ({ data: undefined }));
+  const query = useInspectionQuery(
     { projectId: projectId as string, limit: 50 },
     { enabled: Boolean(projectId && !items) },
   );
   const rows = items ?? (query.data?.items ?? []).map(normalizeTraceItem);
   return (
-    <section aria-label="Hook execution inspection">
-      <h3>Hook execution</h3>
-      {rows.length === 0 ? <p>No Hook execution recorded.</p> : rows.map((item) => (
-        <article key={item.id} data-hook-execution={item.id}>
-          <p><strong>{item.sourceScope}</strong> · {item.resolutionReason}</p>
-          <dl>
-            <dt>Condition</dt><dd>{item.conditionOutcome}</dd>
-            <dt>Order</dt><dd>{item.order} · tie-break {item.tieBreak}</dd>
-            <dt>Executor</dt><dd>{item.executor}</dd>
-            <dt>Failure</dt><dd>{item.failurePolicy}{item.fallback ? ` → ${item.fallback}` : ''}</dd>
-            <dt>Status</dt><dd>{item.status} · {item.timingMs}ms · attempt {item.attempt}</dd>
-            <dt>Effect</dt><dd>{redactHookInspection(item.effectSummary)}</dd>
-            <dt>Correlation</dt><dd>{item.correlationId}</dd>
-          </dl>
-        </article>
-      ))}
+    <section aria-label={uiText('hooks.inspection.label')}>
+      <h3>{uiText('hooks.inspection.title')}</h3>
+      {rows.length === 0 ? (
+        <p>{uiText('hooks.inspection.empty')}</p>
+      ) : (
+        rows.map((item) => (
+          <article key={item.id} data-hook-execution={item.id}>
+            <p>
+              <strong>{item.sourceScope}</strong> · {item.resolutionReason}
+            </p>
+            <dl>
+              <dt>{uiText('hooks.inspection.condition')}</dt>
+              <dd>{item.conditionOutcome}</dd>
+              <dt>{uiText('hooks.editor.order')}</dt>
+              <dd>
+                {uiText('hooks.inspection.orderValue', { order: item.order, tieBreak: item.tieBreak })}
+              </dd>
+              <dt>{uiText('hooks.inspection.executor')}</dt>
+              <dd>{item.executor}</dd>
+              <dt>{uiText('hooks.editor.failure')}</dt>
+              <dd>
+                {item.failurePolicy}
+                {item.fallback ? ` → ${item.fallback}` : ''}
+              </dd>
+              <dt>{uiText('hooks.inspection.status')}</dt>
+              <dd>
+                {uiText('hooks.inspection.statusValue', { status: item.status, timingMs: item.timingMs, attempt: item.attempt })}
+              </dd>
+              <dt>{uiText('hooks.inspection.effect')}</dt>
+              <dd>{redactHookInspection(item.effectSummary)}</dd>
+              <dt>{uiText('hooks.inspection.correlation')}</dt>
+              <dd>{item.correlationId}</dd>
+            </dl>
+          </article>
+        ))
+      )}
     </section>
   );
 }

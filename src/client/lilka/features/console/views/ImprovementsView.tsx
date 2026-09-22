@@ -118,8 +118,6 @@ function ImprovementsWorkspace({
   }, [initialProposalId]);
 
   const { data: prefs, isLoading: prefsLoading } = trpc.notificationRouter.getPreferences.useQuery();
-  const behaviors = trpc.systemBehaviorRouter.querySystemBehaviors.useQuery(projectId ? { projectId } : undefined);
-  const selfImprovementBehavior = behaviors.data?.find((behavior) => behavior.key === 'self-improvement');
   const updatePreferences = trpc.notificationRouter.updatePreferences.useMutation({
     onSuccess: () => utils.notificationRouter.getPreferences.invalidate(),
   });
@@ -197,12 +195,6 @@ function ImprovementsWorkspace({
           >
             {prefsLoading ? <InlineStatus compact>{uiText('console.loading.preferences.1c0f4e')}</InlineStatus> : null}
             {updatePreferences.isError ? <InlineStatus tone="error">{updatePreferences.error.message}</InlineStatus> : null}
-            <InlineStatus compact tone={selfImprovementBehavior?.enabled ? 'success' : 'warning'}>
-              {uiText('components.self.improvement.behavior.3d0077')}{' '}
-              {selfImprovementBehavior?.enabled ? uiText('components.available.63117b') : uiText('components.disabled.9f8751')} ·{' '}
-              {selfImprovementBehavior?.activeTriggerCount ?? 0} {uiText('components.active.schedules.cece67')}
-            </InlineStatus>
-
             {prefs ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 }}>
                 <PreferenceRow

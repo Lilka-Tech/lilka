@@ -359,7 +359,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
   general: uiText('projects.project.name.local.folder.and.general.settings.a8cdec'),
-  behaviors: uiText('projects.behavior.settings.owned.by.this.project.711b76'),
+  hooks: 'Lifecycle automation owned by this project.',
   subscription: uiText('subscription.section.description.a1f250'),
 };
 
@@ -367,7 +367,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
   const { projectId } = useActiveProject();
   const [triggerHeaderActionsTarget, setTriggerHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
   const [generalHeaderActionsTarget, setGeneralHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
-  const [behaviorsHeaderActionsTarget, setBehaviorsHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
+  const [, setBehaviorsHeaderActionsTarget] = useState<HTMLDivElement | null>(null);
 
   if (!section) {
     return null;
@@ -391,7 +391,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
     );
   }
 
-  if (section.id === 'behaviors') {
+  if (section.id === 'hooks') {
     return (
       <HarnessContentShell
         section={section}
@@ -403,7 +403,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
         headerActions={<div ref={setBehaviorsHeaderActionsTarget} style={{ display: 'contents' }} />}
         flush
       >
-        <HarnessBehaviorsContent headerActionsTarget={behaviorsHeaderActionsTarget} />
+        <HarnessBehaviorsContent />
       </HarnessContentShell>
     );
   }
@@ -439,7 +439,7 @@ function HarnessContentArea({ section, category, sections, onSectionSelect, show
   );
 }
 
-function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], projectId: string) {
+function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'], _projectId: string) {
   switch (sectionId) {
     case 'agents':
       return <HarnessAgentsContent toast={toast} />;

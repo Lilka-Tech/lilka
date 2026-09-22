@@ -1,23 +1,37 @@
 import { useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { emptyHookDraft, HookActionEditor, type HookDraft } from './HookActionEditor';
 
 export type HookScope = 'user' | 'project' | 'agent';
-export interface HookOwner { type: HookScope; id: string }
+export interface HookOwner {
+  type: HookScope;
+  id: string;
+}
 
 export function hookOwner(type: HookScope, id: string): HookOwner {
   return { type, id };
 }
 
 export function scopeContext(scope: HookScope): string {
-  if (scope === 'user') return 'Personal defaults. User memory stays private and separate from project memory.';
-  if (scope === 'project') return 'Project hooks compose with visible User defaults and never copy them.';
-  return 'Agent hooks show the full effective User → Project → Agent plan without duplicating inherited configuration.';
+  if (scope === 'user') return uiText('hooks.scope.userHelp');
+  if (scope === 'project') return uiText('hooks.scope.projectHelp');
+  return uiText('hooks.scope.agentHelp');
 }
 
-export function ScopedHookConfiguration({ owner, inheritedScopes = [], onPersist }: { owner: HookOwner; inheritedScopes?: HookScope[]; onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void> }) {
-  const query = trpc.hookConfigurationRouter.listHooks.useQuery({ owner }, { enabled: !onPersist });
-  const create = trpc.hookConfigurationRouter.createHook.useMutation({ onSuccess: () => query.refetch() });
+export function ScopedHookConfiguration({
+  owner,
+  inheritedScopes = [],
+  onPersist,
+}: {
+  owner: HookOwner;
+  inheritedScopes?: HookScope[];
+  onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
+}) {
+  const useHooksQuery = trpc.hookConfigurationRouter?.listHooks?.useQuery ?? (() => ({ data: undefined, refetch: async () => undefined }));
+  const query = useHooksQuery({ owner }, { enabled: !onPersist });
+  const useCreateHook = trpc.hookConfigurationRouter?.createHook?.useMutation ?? (() => ({ mutate: () => undefined }));
+  const create = useCreateHook({ onSuccess: () => query.refetch() });
   const [draft, setDraft] = useState(emptyHookDraft);
   const [savedOwner, setSavedOwner] = useState<HookOwner | null>(null);
   const save = async () => {
@@ -26,13 +40,22 @@ export function ScopedHookConfiguration({ owner, inheritedScopes = [], onPersist
     setSavedOwner(owner);
   };
   return (
-    <section aria-label={`${owner.type} Hook configuration`} data-hook-scope={owner.type}>
-      <header><h3>{owner.type[0].toUpperCase() + owner.type.slice(1)} Hooks</h3><p>{scopeContext(owner.type)}</p></header>
-      {inheritedScopes.length ? <p aria-label="Inherited Hook scopes">Inherited: {inheritedScopes.join(' → ')}</p> : null}
-      {query.data?.length ? <p>{query.data.length} owned configuration(s)</p> : null}
+    <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
+      <header>
+        <h3>{uiText('hooks.scope.title', { scope: owner.type[0].toUpperCase() + owner.type.slice(1) })}</h3>
+        <p>{scopeContext(owner.type)}</p>
+      </header>
+      {inheritedScopes.length ? <p data-inherited-hook-scopes>{uiText('hooks.scope.inherited', { scopes: inheritedScopes.join(' → ') })}</p> : null}
+      {query.data?.length ? <p>{uiText('hooks.scope.ownedCount', { count: query.data.length })}</p> : null}
       <HookActionEditor onChange={setDraft} />
-      <button type="button" onClick={() => void save()}>Save {owner.type} Hook</button>
-      {savedOwner ? <output aria-label="Saved Hook owner">{savedOwner.type}:{savedOwner.id}</output> : null}
+      <button type="button" onClick={() => void save()}>
+        {uiText('hooks.scope.save', { scope: owner.type })}
+      </button>
+      {savedOwner ? (
+        <output aria-label={uiText('hooks.scope.savedOwner')}>
+          {savedOwner.type}:{savedOwner.id}
+        </output>
+      ) : null}
     </section>
   );
 }

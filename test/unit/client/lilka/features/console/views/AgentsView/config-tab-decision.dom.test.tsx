@@ -121,7 +121,8 @@ it('does not expose legacy shadow and authority edits as a competing execution p
     expect(container.querySelector('[aria-label="Fast decision model"]')).toBeNull();
     expect(container.querySelector('[aria-label="Cognitive preset"]')).toBeNull();
     expect(container.querySelector('[aria-label="Use legacy settings"]')).toBeNull();
-    expect(container.textContent).toContain('Runtime context tools');
+    expect(container.textContent).toContain('Agent Hooks');
+    expect(container.textContent).not.toContain('Runtime context tools');
     expect(updateCalls).toEqual([]);
   });
 });

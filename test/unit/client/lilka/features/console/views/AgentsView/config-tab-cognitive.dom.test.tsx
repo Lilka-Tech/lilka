@@ -88,12 +88,13 @@ async function withConfig(run: (context: { container: HTMLDivElement; render: (a
   }
 }
 
-it('does not expose agent composition editor; runtime context is documented as project behaviors (ACP-UI)', async () => {
+it('does not expose the legacy composition editor and exposes Agent Hooks (ACP-UI)', async () => {
   await withConfig(async ({ container, render }) => {
     await render(baseAgent);
     expect(container.querySelector('[aria-label="Primary engine"]')).toBeNull();
-    expect(container.textContent).toContain('Runtime context tools');
-    expect(container.textContent).toContain('Harness → Behaviors');
+    expect(container.textContent).toContain('Agent Hooks');
+    expect(container.textContent).not.toContain('Runtime context tools');
+    expect(container.textContent).not.toContain('Harness → Behaviors');
     expect(mutations).toEqual([]);
   });
 });
