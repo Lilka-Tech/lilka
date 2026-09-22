@@ -146,6 +146,7 @@ const ArgumentRecordSchema = z.record(
     ]),
     sourceId: z.string(),
     evidence: z.array(z.string()).optional(),
+    version: z.string().optional(),
   }),
 );
 const DecisionAnswerV2Schema = z.discriminatedUnion('kind', [
@@ -272,6 +273,7 @@ export type OperationalArgumentV2 = {
     | 'generative';
   sourceId: string;
   evidence?: string[];
+  version?: string;
 };
 
 export type OperationalOutcomeV2 =

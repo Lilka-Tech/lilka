@@ -13,7 +13,11 @@ import { CognitiveModelRouterService } from '@/server/lilka/cognitive-runtime/ap
 import { DecisionModelRegistryService } from '@/server/lilka/cognitive-runtime/application/services/decision-model-registry.service';
 import { decisionProviderCapabilities } from '@/server/lilka/cognitive-runtime/domain/contracts/decision-model.contract';
 import { CapabilityProposalBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/capability-proposal-builder.service';
-import { type ArgumentSource, ClosedArgumentResolverService } from '@/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service';
+import {
+  type ArgumentSource,
+  ArgumentSourceSchema,
+  ClosedArgumentResolverService,
+} from '@/server/lilka/cognitive-runtime/domain/services/closed-argument-resolver.service';
 import { cognitiveFallbackTrigger } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-fallback';
 import { resolveCognitivePolicy } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
 import { RuntimeStateBuilderService } from '@/server/lilka/cognitive-runtime/domain/services/runtime-state-builder.service';
@@ -619,6 +623,7 @@ export class ClosedConversationSessionService {
         for (const [name, raw] of Object.entries(schema.properties ?? {})) {
           const property = raw as ToolParametersSchema;
           if (Object.hasOwn(values, name)) bindings[name] = { kind: 'user_input', schema: property };
+          else if (property['x-argument-source']) bindings[name] = ArgumentSourceSchema.parse(property['x-argument-source']);
           else if (property.const !== undefined) bindings[name] = { kind: 'constant', value: property.const };
           else if (property.default !== undefined) bindings[name] = { kind: 'schema_default' };
           else if (name === 'projectId' && projectId) bindings[name] = { kind: 'active_project', field: 'id' };
@@ -893,6 +898,7 @@ export class ClosedConversationSessionService {
                 source: argument.source,
                 sourceId: argument.provenance.sourceId,
                 evidence: argument.provenance.evidence,
+                version: argument.provenance.version,
               },
             ]),
           ),

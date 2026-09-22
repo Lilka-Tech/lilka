@@ -157,15 +157,15 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| S1OA-01 | P1: typed provider contract | Execute | Complete (T2, T3) |
+| S1OA-01 | P1: typed provider contract | Execute | Implemented (T35 complete registered-provider catalog contract); independent re-verification pending |
 | S1OA-02 | P1: typed provider contract | Execute | Complete (T1, T8) |
 | S1OA-03 | P1: typed provider contract | Execute | Implemented (T1, T8, T28 composed score codec); independent re-verification pending |
 | S1OA-04 | P1: typed provider contract | Execute | Complete (T1, T8) |
 | S1OA-05 | P1: typed provider contract | Execute | Complete (T2, T8) |
 | S1OA-06 | P1: typed provider contract | Execute | Complete (T3, T8) |
-| S1OA-07 | P1: dynamic closed execution | Execute | Complete (T6/T13-T15 dynamic proposal loop and shared state) |
+| S1OA-07 | P1: dynamic closed execution | Execute | Implemented (T36 seven-kind authorized public catalog); independent re-verification pending |
 | S1OA-08 | P1: dynamic closed execution | Execute | Complete (T7/T11/T14-T16 resolver, lifecycle, observation projection and runtime bindings) |
-| S1OA-09 | P1: dynamic closed execution | Execute | Complete (T7) |
+| S1OA-09 | P1: dynamic closed execution | Execute | Implemented (T36 complete nine-source persisted provenance); independent re-verification pending |
 | S1OA-10 | P1: dynamic closed execution | Execute | Implemented (T7/T11/T12/T20, T29 public SQLite restart/resume); independent re-verification pending |
 | S1OA-11 | P1: dynamic closed execution | Execute | Implemented (T32 public four-composition dispatch and direct/indirect generation interception); independent re-verification pending |
 | S1OA-12 | P1: dynamic closed execution | Execute | Complete (T9) |
@@ -175,12 +175,12 @@ Lilka advertises System 1 engines as agent controllers, but the runtime reduces 
 | S1OA-16 | P1: composition and inspection | Execute | Implemented (T4/T27 deny-all, T32 explicit policy persistence and ordered fallback/escalation); independent re-verification pending |
 | S1OA-17 | P1: composition and inspection | Execute | Complete (T4) |
 | S1OA-18 | P1: composition and inspection | Execute | Implemented (T31 live inspection, T32 profile/override persistence and public preview/run hash parity); independent re-verification pending |
-| S1OA-19 | P1: composition and inspection | Execute | Implemented (T31 exact production-planner/codec preview parity); independent re-verification pending |
+| S1OA-19 | P1: composition and inspection | Execute | Implemented (T31 loop and T35 configured decision-domain production preview parity); independent re-verification pending |
 | S1OA-20 | P1: composition and inspection | Execute | Complete (T5/T8/T16 diagnostics rendered by T17/T18) |
 | S1OA-21 | P1: composition and inspection | Execute | Complete (T6/T16 dynamic catalog surfaced by T17/T18) |
 | S1OA-22 | P1: native chat outcomes | Execute | Complete (T10 schema and T19 native renderer) |
-| S1OA-23 | P1: native chat outcomes | Execute | Complete (T10 bounded collections and T19 declared-field/raw renderers) |
-| S1OA-24 | P1: native chat outcomes | Execute | Implemented (T31 native chat suspend/resume/result and provider failures, Firefox wide/narrow); independent re-verification pending |
+| S1OA-23 | P1: native chat outcomes | Execute | Implemented (T33 actual persisted MCP declared-field projection and native rendering); independent re-verification pending |
+| S1OA-24 | P1: native chat outcomes | Execute | Implemented (T34 exact failed operation and preserved partial state from public runs; T36 clean Firefox keys); independent re-verification pending |
 | S1OA-25 | P1: native chat outcomes | Execute | Implemented (T31 engine/effect identity, T32 exact mixed engine/fallback order and generated observations); independent re-verification pending |
 | S1OA-26 | P1: transport-neutral real gate | Execute | Complete (T22/T23/T24) |
 | S1OA-27 | P1: transport-neutral real gate | Execute | Complete (T23/T24 authorized Jira MCP) |

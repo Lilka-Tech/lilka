@@ -5,6 +5,10 @@ for (const viewport of [
   { width: 390, height: 844 },
 ]) {
   test(`closed operational chat suspends and resumes the same filesystem action at ${viewport.width}px`, async ({ page }) => {
+    const duplicateKeys: string[] = [];
+    page.on('console', (message) => {
+      if (message.text().includes('Encountered two children with the same key')) duplicateKeys.push(message.text());
+    });
     await page.setViewportSize(viewport);
     await openAgentDraft(page, 'Closed Browser Agent');
     await page.getByRole('combobox', { name: /^Agent:/ }).selectOption({ label: 'Closed Browser Agent' });
@@ -34,5 +38,6 @@ for (const viewport of [
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.reload();
     await expect(page.getByText('completed: done', { exact: true })).toBeVisible({ timeout: 20000 });
+    expect(duplicateKeys).toEqual([]);
   });
 }

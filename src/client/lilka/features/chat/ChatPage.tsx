@@ -1746,7 +1746,7 @@ function ActiveChatPaneWithChanges({
             })
           }
         />
-        <ClosedRunInput key={conversation.id} conversationId={conversation.id} />
+        <ClosedRunInput key={`closed-input:${conversation.id}`} conversationId={conversation.id} />
 
         {error && (
           <div className="px-5 py-1.5 text-[11.5px] text-err text-center" role="alert">

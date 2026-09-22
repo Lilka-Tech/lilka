@@ -19,6 +19,7 @@ export class DirToolsProvider {
         readOnly: true,
         group: 'filesystem',
         parametersSchema: {
+          'x-capability-kind': 'filesystem',
           type: 'object',
           properties: {
             cwd: { type: 'string' },

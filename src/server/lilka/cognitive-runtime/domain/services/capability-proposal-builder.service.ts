@@ -124,14 +124,19 @@ export class CapabilityProposalBuilderService {
   }
 
   private fromCatalog(item: CapabilityCatalogItem, stateVersion: string): CapabilityProposal {
+    const declaredKind = item.parametersSchema?.['x-capability-kind'];
     const kind: CapabilityRef['kind'] =
       item.protocolEffect === 'mcp' || item.origin === 'mcp'
         ? 'mcp'
-        : item.protocolEffect === 'fs'
-          ? 'filesystem'
-          : item.origin === 'advisor'
-            ? 'agent'
-            : 'tool';
+        : typeof declaredKind === 'string' && ['tool', 'filesystem', 'knowledge', 'memory', 'agent', 'workflow'].includes(declaredKind)
+          ? (declaredKind as CapabilityRef['kind'])
+          : item.protocolEffect === 'fs'
+            ? 'filesystem'
+            : item.origin === 'advisor' || item.origin === 'subagent-runtime'
+              ? 'agent'
+              : item.origin === 'agency-runtime'
+                ? 'workflow'
+                : 'tool';
     const effect = /(?:write|create|update|delete|remove|send|execute|run)/i.test(item.name) ? 'write' : kind === 'agent' ? 'delegate' : 'read';
     return this.proposal(
       stateVersion,

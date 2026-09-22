@@ -35,6 +35,7 @@ export function fixture(
     policy?: CognitivePolicy;
     failDecisionOnce?: boolean;
     failTool?: boolean;
+    allSources?: boolean;
     missingAnswerOnce?: boolean;
     generativeRouter?: CognitiveModelRouterService;
     engineCalls?: string[];
@@ -84,6 +85,20 @@ export function fixture(
       query: { type: options.invalidSource ? 'number' : 'string' },
       ...(options.missing ? { folder: { type: 'string', minLength: 1 } } : {}),
       ...(options.helper ? { accountName: { type: 'string' } } : {}),
+      ...(options.allSources
+        ? {
+            fixed: { type: 'integer', const: 7 },
+            order: { type: 'string', default: 'newest' },
+            projectId: { type: 'string' },
+            cwd: { type: 'string' },
+            accountUserId: { type: 'string' },
+            status: {
+              type: 'string',
+              enum: ['open', 'closed'],
+              'x-argument-source': { kind: 'finite_choice', candidateIds: ['open', 'closed'], selectedId: 'open' },
+            },
+          }
+        : {}),
     },
     required: ['query', ...(options.missing ? ['folder'] : []), ...(options.helper ? ['accountName'] : [])],
     additionalProperties: false,
@@ -271,7 +286,7 @@ export function fixture(
           return { id: 'message' };
         },
       } as any,
-      { findOne: async () => null } as any,
+      { findOne: async () => (options.allSources ? { localFolderPath: '/workspace' } : null) } as any,
       options.generativeRouter,
     );
   const createService = () =>

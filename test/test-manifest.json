@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-09-22T00:27:01.870Z",
-  "totalFiles": 1351,
-  "totalBatches": 1250,
+  "generatedAt": "2026-09-22T01:16:39.720Z",
+  "totalFiles": 1354,
+  "totalBatches": 1253,
   "batches": [
     {
       "id": "e2e:file:test/e2e/lilka/agencies.e2e.test.ts",
@@ -5514,6 +5514,30 @@
       ]
     },
     {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/operational-catalog.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/operational-catalog.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/operational-catalog.integration.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/operational-contract-api.integration.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/integration/server/lilka/cognitive-runtime/operational-contract-api.integration.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/integration/server/lilka/cognitive-runtime/operational-contract-api.integration.test.ts"
+      ]
+    },
+    {
       "id": "sqlite:file:test/integration/server/lilka/cognitive-runtime/production-compositions.integration.test.ts",
       "tier": "sqlite",
       "mode": "file",
@@ -10011,6 +10035,18 @@
       "concurrency": 2,
       "files": [
         "test/unit/server/lilka/modules/messages/domain/services/mid-generation-compaction.service.test.ts"
+      ]
+    },
+    {
+      "id": "sqlite:file:test/unit/server/lilka/modules/messages/domain/services/operational-collection.test.ts",
+      "tier": "sqlite",
+      "mode": "file",
+      "paths": [
+        "test/unit/server/lilka/modules/messages/domain/services/operational-collection.test.ts"
+      ],
+      "concurrency": 2,
+      "files": [
+        "test/unit/server/lilka/modules/messages/domain/services/operational-collection.test.ts"
       ]
     },
     {

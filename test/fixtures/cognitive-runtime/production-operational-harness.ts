@@ -18,6 +18,7 @@ import { MessageRouter } from '@/server/lilka/messages/inbound/routers/message.r
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
+import type { ToolDefinition } from '@/server/lilka/tools/domain/types/tool.types';
 import { KnowledgeLabTools } from '@/server/lilka/tools/outbound/tools/lilka/knowledge-lab.tools';
 import { DirToolsProvider } from '@/server/lilka/tools/outbound/tools/system/filesystem/dir.tools';
 import { GitCoreToolsProvider } from '@/server/lilka/tools/outbound/tools/system/git/git-core.tools';
@@ -46,7 +47,9 @@ export const operationalPrompts = [
 ];
 
 /** Production Nest/SQLite/registry/MCP stack. Only inference is deterministic by default. */
-export async function createProductionOperationalHarness(options: { layaEndpoint?: string; mcpRead?: () => Promise<Record<string, unknown>> } = {}) {
+export async function createProductionOperationalHarness(
+  options: { layaEndpoint?: string; mcpRead?: () => Promise<Record<string, unknown>>; additionalTools?: ToolDefinition[] } = {},
+) {
   const previousFetch = globalThis.fetch;
   globalThis.fetch = Bun.fetch;
   const previousPrivate = process.env.LILKA_MCP_ALLOW_PRIVATE_NETWORKS;
@@ -174,7 +177,8 @@ export async function createProductionOperationalHarness(options: { layaEndpoint
   registry.register(folder.name, folder);
   registry.register(status.name, status);
   app.get(KnowledgeLabTools).registerAll();
-  const definitions = [folder, status, registry.get('search_project_knowledge')!];
+  for (const definition of options.additionalTools ?? []) registry.register(definition.name, definition);
+  const definitions = [folder, status, registry.get('search_project_knowledge')!, ...(options.additionalTools ?? [])];
   const tools = await db.getRepository(ToolEntity).save(
     definitions.map((definition) => ({
       name: definition.name,

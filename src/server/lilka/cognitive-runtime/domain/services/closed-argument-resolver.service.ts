@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import Ajv from 'ajv';
+import { z } from 'zod';
 import type { ToolParametersSchema } from '@/server/shared/types/tool-parameters-schema';
 
 export type ArgumentSource =
@@ -13,6 +14,19 @@ export type ArgumentSource =
   | { kind: 'prior_result'; observationId: string; jsonPath: string }
   | { kind: 'user_input'; schema: ToolParametersSchema }
   | { kind: 'generative'; operation: 'reasoning' | 'generation' | 'coding' };
+
+export const ArgumentSourceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('constant'), value: z.unknown() }),
+  z.object({ kind: z.literal('schema_default') }),
+  z.object({ kind: z.literal('authenticated_identity'), claim: z.string() }),
+  z.object({ kind: z.literal('active_project'), field: z.string() }),
+  z.object({ kind: z.literal('workspace_context'), field: z.string() }),
+  z.object({ kind: z.literal('message_slot'), slot: z.string(), validator: z.string() }),
+  z.object({ kind: z.literal('finite_choice'), candidateIds: z.array(z.string()), selectedId: z.string() }),
+  z.object({ kind: z.literal('prior_result'), observationId: z.string(), jsonPath: z.string() }),
+  z.object({ kind: z.literal('user_input'), schema: z.record(z.string(), z.unknown()) }),
+  z.object({ kind: z.literal('generative'), operation: z.enum(['reasoning', 'generation', 'coding']) }),
+]);
 
 export type ResolvedArgument = {
   value: unknown;

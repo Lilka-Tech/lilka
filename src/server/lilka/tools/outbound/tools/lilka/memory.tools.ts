@@ -215,6 +215,7 @@ export class MemoryTools {
       group: WORKSPACE_TOOL_GROUP,
       description: `List the permission-classified read and write operations and exact schemas for the ${backend} memory MCP in a server-fixed scope. Supply operation to retrieve only one exact schema and conserve context. Listing schemas never grants write access.`,
       parametersSchema: {
+        'x-capability-kind': 'memory',
         ...this.scopeSchema,
         properties: {
           ...this.scopeSchema.properties,
@@ -265,6 +266,7 @@ export class MemoryTools {
       group: WORKSPACE_TOOL_GROUP,
       description: `${access === 'read' ? 'Execute a read operation against' : 'Write through'} the official ${backend} memory MCP. Lilka fixes the physical user/project store.`,
       parametersSchema: {
+        'x-capability-kind': 'memory',
         type: 'object',
         properties: {
           scopeType: this.scopeSchema.properties.scopeType,

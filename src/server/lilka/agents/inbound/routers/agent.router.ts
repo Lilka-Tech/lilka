@@ -5,8 +5,8 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
 import { z } from 'zod';
 import { CognitiveEngineCatalogService } from '@/server/lilka/cognitive-runtime/application/services/cognitive-engine-catalog.service';
-import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
 import { DECISION_OPERATION } from '@/server/lilka/cognitive-runtime/domain/services/cognitive-policy';
+import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
 import type { DecisionDomain } from '@/server/lilka/cognitive-runtime/domain/types/decision.types';
 import { ClosedConversationSessionService } from '@/server/lilka/messages/domain/services/closed-conversation-session.service';
 import { ProjectRuntimeContextPolicyService } from '@/server/lilka/system-behaviors/application/services/project-runtime-context-policy.service';
@@ -326,17 +326,15 @@ export class AgentRouter {
             : (Object.entries(DECISION_OPERATION).find(([, value]) => value === operation)?.[0] as DecisionDomain | undefined);
         if (operation !== 'loop' && engineRef?.kind === 'decision' && domain && inspection?.state && this.moduleRef) {
           try {
-            operationInspection = await this.moduleRef
-              .get(DecisionOrchestratorService, { strict: false })
-              .inspectOperation(
-                {
-                  agent: { ...agent, cognitivePolicy: policy } as never,
-                  domain,
-                  state: inspection.state,
-                  context: { selectedToolName: input.selectedToolName },
-                },
-                operation,
-              );
+            operationInspection = await this.moduleRef.get(DecisionOrchestratorService, { strict: false }).inspectOperation(
+              {
+                agent: { ...agent, cognitivePolicy: policy } as never,
+                domain,
+                state: inspection.state,
+                context: { selectedToolName: input.selectedToolName },
+              },
+              operation,
+            );
           } catch (error) {
             compatibilityDiagnostics.push({
               code: 'operation_contract_unavailable',

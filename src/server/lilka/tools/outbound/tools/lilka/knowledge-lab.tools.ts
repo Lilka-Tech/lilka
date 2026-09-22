@@ -51,6 +51,7 @@ export class KnowledgeLabTools {
         readOnly: true,
         description: 'Read relevant indexed guidance and source references from the active project knowledge labs using the user request.',
         parametersSchema: {
+          'x-capability-kind': 'knowledge',
           type: 'object',
           properties: {
             projectId: { type: 'string' },

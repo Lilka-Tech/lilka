@@ -62,6 +62,27 @@ describe('ClosedArgumentResolverService', () => {
       provenance: { sourceId: 'folder', version: 'schema-v3', evidence: ['exact phrase: src', 'validator:folder-name'] },
       validatedAgainst: 'schema-v3#/properties/folder',
     });
+    expect(
+      Object.entries(result.resolvedArguments).map(([name, arg]) => [
+        name,
+        arg.value,
+        arg.source,
+        arg.provenance.sourceId,
+        arg.provenance.version,
+        arg.provenance.evidence ?? [],
+        arg.validatedAgainst,
+      ]),
+    ).toEqual([
+      ['constant', 7, 'constant', 'constant:constant', 'schema-v3', [], 'schema-v3#/properties/constant'],
+      ['defaulted', 'newest', 'schema_default', 'schema:defaulted:default', 'schema-v3', [], 'schema-v3#/properties/defaulted'],
+      ['identity', 'user@example.com', 'authenticated_identity', 'identity:email', 'schema-v3', [], 'schema-v3#/properties/identity'],
+      ['project', 'project-1', 'active_project', 'project:id', 'schema-v3', [], 'schema-v3#/properties/project'],
+      ['workspace', '/workspace', 'workspace_context', 'workspace:root', 'schema-v3', [], 'schema-v3#/properties/workspace'],
+      ['folder', 'src', 'message_slot', 'folder', 'schema-v3', ['exact phrase: src', 'validator:folder-name'], 'schema-v3#/properties/folder'],
+      ['choice', 'open', 'finite_choice', 'candidate:open', 'schema-v3', [], 'schema-v3#/properties/choice'],
+      ['prior', 'LILKA-42', 'prior_result', 'obs-1', 'schema-v3', ['jsonPath:$.ticket.key'], 'schema-v3#/properties/prior'],
+      ['asked', 5, 'user_input', 'user_input:asked', 'schema-v3', [], 'schema-v3#/properties/asked'],
+    ]);
     expect(result.inputRequests).toEqual([]);
     expect(result.errors).toEqual([]);
   });

@@ -849,8 +849,9 @@ T29 → T30 → T31 → T32
 **Depends on**: T35
 **Requirement**: S1OA-07, S1OA-09
 **Done when**:
-- [ ] Public catalog exposes all seven authorized capability kinds and all sources preserve value/source/sourceId/version/evidence before effects.
-- [ ] Aggregate, public, browser, typecheck, build and global residual results are recorded; validation remains FAIL pending independent verification.
+- [x] Public catalog exposes all seven authorized capability kinds and all sources preserve value/source/sourceId/version/evidence before effects.
+- [x] Aggregate, public, browser, typecheck, build and global residual results are recorded; validation remains FAIL pending independent verification.
+**T36 status**: Local repair criteria implemented; `second-repair-evidence.md` records 1152 aggregate passes, 6 Firefox passes without duplicate keys, exact public catalog/provenance assertions and 1249/1253 full-runner batches. T32 global gate and independent acceptance remain open.
 **Tests**: public catalog + resolver + full in-scope regression
 **Gate**: build
 **Commit**: `fix(cognitive-runtime): complete catalog and provenance contracts`
@@ -917,6 +918,10 @@ Test files are co-located obligations inside the implementation task and are not
 | T30 | T29 | T29 → T30 | ✅ Match |
 | T31 | T30 | T30 → T31 | ✅ Match |
 | T32 | T31 | T31 → T32 | ✅ Match |
+| T33 | T32 | T32 → T33 | ✅ Match |
+| T34 | T33 | T33 → T34 | ✅ Match |
+| T35 | T34 | T34 → T35 | ✅ Match |
+| T36 | T35 | T35 → T36 | ✅ Match |
 
 ## Test Co-location Validation
 

@@ -9,6 +9,44 @@ afterEach(() => {
 });
 
 describe('production closed conversation entry', () => {
+  it('S1OA-09 persists the complete argument provenance tuple for every source after guarded execution', async () => {
+    const f = fixture({ missing: true, helper: true, allSources: true });
+    const projectId = '44444444-4444-4444-8444-444444444444';
+    const accountUserId = '55555555-5555-4555-8555-555555555555';
+    const started = await f.router.startConversationGeneration({ agentId, conversationId, projectId, accountUserId, userPrompt: 'read status' } as any);
+    const waiting = await settle(f.service, started.runId);
+    expect(waiting.status).toBe('waiting_input');
+    expect(f.effects).toEqual([{}]);
+    await f.service.resumeClosedExecution({ runId: started.runId, expectedVersion: waiting.checkpointVersion!, values: { folder: 'src' } });
+    const completed = await settle(f.service, started.runId);
+    expect(completed.status).toBe('completed');
+    const result = JSON.parse(f.messages.at(-1).text);
+    const observation = result.outcomes.find((outcome: any) => outcome.kind === 'observation' && outcome.capability.id === 'registry:read_status');
+    const version = observation.arguments.query.version;
+    expect(version).toMatch(/^[a-f0-9]{16}$/);
+    expect(
+      Object.fromEntries(
+        Object.entries(observation.arguments).map(([name, raw]) => {
+          const arg = raw as any;
+          return [name, [arg.value, arg.source, arg.sourceId, arg.version, arg.evidence ?? []]];
+        }),
+      ),
+    ).toEqual({
+      query: ['read status', 'message_slot', 'request', version, [`conversation:${conversationId}`, 'validator:tool-schema']],
+      folder: ['src', 'user_input', 'user_input:folder', version, []],
+      accountName: ['caleul', 'prior_result', 'observation:1', version, ['jsonPath:$.accountName']],
+      fixed: [7, 'constant', 'constant:fixed', version, []],
+      order: ['newest', 'schema_default', 'schema:order:default', version, []],
+      projectId: [projectId, 'active_project', 'project:id', version, []],
+      cwd: ['/workspace', 'workspace_context', 'workspace:cwd', version, []],
+      accountUserId: [accountUserId, 'authenticated_identity', 'identity:id', version, []],
+      status: ['open', 'finite_choice', 'candidate:open', version, []],
+    });
+    expect(f.effects).toEqual([
+      {},
+      { query: 'read status', folder: 'src', accountName: 'caleul', fixed: 7, order: 'newest', projectId, cwd: '/workspace', accountUserId, status: 'open' },
+    ]);
+  });
   it('S1OA-24 persists and renders the exact failed operation and recoverable partial state', async () => {
     for (const [options, operation, capability, partial] of [
       [{ revoke: true }, 'read_status', 'registry:read_status', []],
