@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { SecretShareEntity } from '../entities/secret-share.entity';
+import { SecretShareRepository } from '../repositories/secret-share.repository';
 import { ProjectSecretService } from './project-secret.service';
 
 export interface SecretShareView {
@@ -24,12 +23,8 @@ export interface SharedSecretView {
  * share/unshare, and shares are scoped to a single tenant so cross-tenant leakage is impossible by
  * construction.
  */
-@Injectable()
 export class SecretShareService {
-  constructor(
-    @InjectRepository(SecretShareEntity) private readonly shares: Repository<SecretShareEntity>,
-    private readonly secrets: ProjectSecretService,
-  ) {}
+  constructor(private readonly shares: SecretShareRepository, private readonly secrets: ProjectSecretService) {}
 
   /** Owner shares one of their user-scoped secrets with another tenant member. Idempotent. */
   async share(tenantId: string, ownerUserId: string, secretId: string, granteeUserId: string): Promise<SecretShareView> {

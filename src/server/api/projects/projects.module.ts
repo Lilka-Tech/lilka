@@ -12,6 +12,7 @@ import { ProjectSecretAuditEventEntity } from './domain/entities/project-secret-
 import { ProjectSecretMetadataEntity } from './domain/entities/project-secret-metadata.entity';
 import { SecretShareEntity } from './domain/entities/secret-share.entity';
 import { ProjectRepository } from './domain/repositories/project.repository';
+import { SecretShareRepository } from './domain/repositories/secret-share.repository';
 import { ProjectMembershipService } from './domain/services/project-membership.service';
 import { ProjectSecretService } from './domain/services/project-secret.service';
 import { SecretShareService } from './domain/services/secret-share.service';
@@ -30,6 +31,7 @@ import { SyncProjectUseCase } from './domain/use-cases/sync-project.use-case';
 import { ProjectRouter } from './inbound/routers/project.router';
 import { ProjectSecretRouter } from './inbound/routers/project-secret.router';
 import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.repository';
+import { TypeOrmSecretShareRepository } from './outbound/adapters/typeorm-secret-share.repository';
 
 // The circular module dependencies nestjs-doctor reports here originate from the lilka ProjectsModule
 // (merged by class name): ProjectsModule <-> AgencyModule/AgentsModule/CommandsModule are resolved with
@@ -54,10 +56,15 @@ import { TypeOrmProjectRepository } from './outbound/adapters/typeorm-project.re
     ProjectRouter,
     ProjectSecretRouter,
     { provide: ProjectRepository, useClass: TypeOrmProjectRepository },
+    { provide: SecretShareRepository, useClass: TypeOrmSecretShareRepository },
     { provide: SecretVaultPort, useFactory: createConfiguredSecretVault },
     ProjectMembershipService,
     ProjectSecretService,
-    SecretShareService,
+    {
+      provide: SecretShareService,
+      useFactory: (shares: SecretShareRepository, secrets: ProjectSecretService) => new SecretShareService(shares, secrets),
+      inject: [SecretShareRepository, ProjectSecretService],
+    },
     CreateProjectUseCase,
     CreateProjectInviteUseCase,
     RevokeProjectInviteUseCase,
