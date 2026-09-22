@@ -429,9 +429,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–29, HAR-31–36, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Decision coordinator/model-router/telemetry, policy binding, closed-turn materialization, and topology-only AI helpers/tests are removed without changing normal output or Tool-result persistence.
-- [ ] Static search finds no cognitive-runtime import, topology-field read, decision-only carrier, or System 1/System 2 lifecycle branch in AI/model adapters.
-- [ ] Full gate passes; commit is `refactor(runtime): remove ai decision orchestration`.
+- [x] Decision coordinator/model-router/telemetry, policy binding, closed-turn materialization, and topology-only AI helpers/tests are removed without changing normal output or Tool-result persistence.
+- [x] Static search finds no cognitive-runtime import, topology-field read, decision-only carrier, or System 1/System 2 lifecycle branch in AI/model adapters.
+- [x] Full gate passes; commit is `refactor(runtime): remove ai decision orchestration`.
 **Tests**: integration
 **Gate**: full
 
