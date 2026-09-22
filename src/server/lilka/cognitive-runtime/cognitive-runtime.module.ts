@@ -15,6 +15,7 @@ import { DecisionModelRegistryService } from './application/services/decision-mo
 import { DecisionTelemetryService } from './application/services/decision-telemetry.service';
 import { FreeModelPoolService } from './application/services/free-model-pool.service';
 import { DecisionModelEntity } from './domain/entities/decision-model.entity';
+import { FreeAcpCatalogRepository, FreeModelCatalogRepository } from './domain/repositories/free-model-catalog.repository';
 import { DecisionCandidateBuilderService } from './domain/services/decision-candidate-builder.service';
 import { DecisionMaterializationService } from './domain/services/decision-materialization.service';
 import { DecisionOrchestratorService } from './domain/services/decision-orchestrator.service';
@@ -22,6 +23,7 @@ import { DecisionValidationService } from './domain/services/decision-validation
 import { RuntimeStateBuilderService } from './domain/services/runtime-state-builder.service';
 import { FakeDecisionModelAdapter } from './outbound/adapters/fake-decision-model.adapter';
 import { JevDecisionModelAdapter } from './outbound/adapters/jev-decision-model.adapter';
+import { TypeOrmFreeAcpCatalogRepository, TypeOrmFreeModelCatalogRepository } from './outbound/adapters/typeorm-free-model-catalog.repository';
 import { CognitiveRuntimeMigrationSeed } from './outbound/seed/cognitive-runtime-migration.seed';
 import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
 
@@ -50,6 +52,8 @@ import { DecisionModelsSeed } from './outbound/seed/decision-models.seed';
     CognitiveModelRouterService,
     ClosedAgentExecutorService,
     FreeModelPoolService,
+    { provide: FreeModelCatalogRepository, useClass: TypeOrmFreeModelCatalogRepository },
+    { provide: FreeAcpCatalogRepository, useClass: TypeOrmFreeAcpCatalogRepository },
   ],
   exports: [
     DecisionModelRegistryService,

@@ -1,14 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
-import { Repository } from 'typeorm';
-import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
-import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { OAuthConnectionsRepository } from '@/server/lilka/oauth-connections/domain/repositories/oauth-connections.repository';
 import { FREE_ACP_REGISTRY_IDS, isFreeModel, isFreeOAuthAccountProvider } from '@/server/lilka/providers/domain/services/free-provider-allowlist.config';
 import { ProviderClassifier } from '@/server/lilka/providers/domain/services/provider-classifier.service';
 import { languageModelProviderUnavailableReason } from '@/server/shared/modules/ai/model-provider-capabilities';
 import type { CognitiveEngineRef } from '@/server/shared/types/cognitive-policy';
+import { FreeAcpCatalogRepository, FreeModelCatalogRepository, type FreeModelCatalogEntry } from '../../domain/repositories/free-model-catalog.repository';
 
 /** A resolved member of the free pool, tagged so callers can build routes per operation. */
 export type FreePoolEngine = {
@@ -37,10 +34,8 @@ export class FreeModelPoolService {
   constructor(
     @InjectPinoLogger(FreeModelPoolService.name)
     private readonly logger: PinoLogger,
-    @InjectRepository(ModelEntity)
-    private readonly models: Repository<ModelEntity>,
-    @InjectRepository(AcpProviderEntity)
-    private readonly acps: Repository<AcpProviderEntity>,
+    private readonly models: FreeModelCatalogRepository,
+    private readonly acps: FreeAcpCatalogRepository,
     private readonly oauthConnections: OAuthConnectionsRepository,
   ) {}
 
@@ -70,13 +65,13 @@ export class FreeModelPoolService {
       // Copilot-style subscriptions cannot serve a plain LanguageModel; they are
       // reachable only through their ACP/external-loop integration. Keep them out
       // of the model pool so generation routes never pick an unusable engine.
-      if (languageModelProviderUnavailableReason(model.provider?.name)) continue;
+      if (languageModelProviderUnavailableReason(model.provider?.name ?? undefined)) continue;
       engines.push({ ref: { kind: 'model', id: model.id }, supportsLanguageModel: true });
     }
     return engines;
   }
 
-  private isProviderUsable(model: ModelEntity, connectedOAuthProviders: Set<string>): boolean {
+  private isProviderUsable(model: FreeModelCatalogEntry, connectedOAuthProviders: Set<string>): boolean {
     const provider = model.provider;
     if (!provider) return false;
     const name = provider.name?.toLowerCase() ?? '';
