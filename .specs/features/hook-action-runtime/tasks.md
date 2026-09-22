@@ -68,7 +68,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 ### Phase 8: Legacy removal and real closure
 
-`T28 → T29 → T30 → T31 → T32`
+`T28 → T45 → T46 → T47 → T48 → T30 → T31 → T32`
 
 ## Task Breakdown
 
@@ -678,26 +678,71 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Tests**: e2e
 **Gate**: build
 
-### T29: Remove the legacy System Behaviors module and runtime API
+### T45: Cut message and conversation lifecycle over to Hook runtime
 
-**What**: Delete Behavior entities, services, seeds, types, router/module wiring, and all remaining runtime imports after migrated-data proof.
-**Where**: `src/server/lilka/system-behaviors/`
+**What**: Replace message, model, tool, compaction, subagent, conversation archive/delete, and module wiring reads of Behavior lifecycle services with the scoped Hook coordinator and stable lifecycle.
+**Where**: `src/server/lilka/messages/`, `src/server/lilka/conversations/`, `src/server/lilka/hooks/`
 **Depends on**: T28
-**Reuses**: New Hook module and migration diagnostics as the sole replacement.
+**Reuses**: `HookRuntimeCoordinator`, `EffectiveHookPlanResolver`, `StableAgentLifecycle`, context/action adapters, and Hook execution traces.
+**Requirement**: HAR-19–32, HAR-41–42, HAR-44–51
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] MessagesModule provides the Hook runtime coordinator/plan/action seams and no longer imports SystemBehaviorsModule.
+- [ ] Message, model, tool, compaction, subagent, and conversation lifecycle consumers contain no System Behavior service/emitter/session-context imports or dispatch branches.
+- [ ] Integration assertions prove the real stable boundaries still execute through captured Hook plans; Full gate passes; commit is `refactor(hooks): cut message lifecycle to hooks`.
+**Tests**: integration
+**Gate**: full
+
+### T46: Remove Behavior consumers from snapshots, plugins, tools, and automation
+
+**What**: Replace remaining Project snapshot, native plugin, improvement Tool, agency marker, and cron consumers with portable Hook definitions/actions or explicit migration-only decoding.
+**Where**: `src/server/lilka/projects/`, `src/server/lilka/plugins/`, `src/server/lilka/tools/`, `src/server/lilka/agencies/`, `src/server/lilka/triggers/`, shared portable schemas
+**Depends on**: T45
+**Reuses**: Portable Hook snapshot schemas, HookConfigurationRepository, reaction dispatch, and legacy migration diagnostics.
+**Requirement**: HAR-24–26, HAR-30, HAR-33–37, HAR-44–46, HAR-52–54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Runtime snapshot/plugin/tool/agency/cron code imports only Hook contracts; legacy input names are accepted only by migration decoding.
+- [ ] Round-trip and automation tests prove equivalent portable configuration and execution without Behavior services/entities.
+- [ ] Full gate passes; commit is `refactor(hooks): migrate remaining behavior consumers`.
+**Tests**: integration
+**Gate**: full
+
+### T47: Read legacy migration input without runtime entities
+
+**What**: Convert legacy migration to guarded raw SQLite reads so old databases remain importable without registering Behavior entities in the live ORM.
+**Where**: `src/server/lilka/hooks/outbound/migration/`, Hook and Project module entity registration
+**Depends on**: T46
+**Reuses**: Migration provenance, diagnostics, target Hook repositories, and representative old-database fixtures.
+**Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-50, HAR-52, HAR-54
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Old SQLite fixtures migrate twice with stable target rows/diagnostics while the live ORM registers no legacy Behavior entity.
+- [ ] Normal runtime query capture touches only Hook tables after bootstrap migration.
+- [ ] Full gate passes; commit is `refactor(migration): isolate legacy behavior input`.
+**Tests**: integration
+**Gate**: full
+
+### T48: Delete the System Behaviors module and runtime API
+
+**What**: Delete Behavior entities, services, seeds, types, router/module wiring, obsolete tests, and all remaining runtime imports after migrated-data proof.
+**Where**: `src/server/lilka/system-behaviors/`, `src/server/lilka/app.module.ts`, generated router inputs, obsolete shared Behavior contracts
+**Depends on**: T47
+**Reuses**: Hook module and migration diagnostics as the sole replacement.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
 - [ ] Static search and dependency checks find no runtime Behavior import, entity query, special flag read, System 1/System 2 hook/action, or legacy API registration.
-- [ ] Migration fixtures still load old databases and the normal runtime queries only Hook tables.
-- [ ] Quick gate passes; commit is `refactor(hooks): remove system behaviors runtime`.
+- [ ] The 21-file System Behaviors module and obsolete Behavior API/tests are absent; old-database migration fixtures remain green.
+- [ ] Build gate passes; commit is `refactor(hooks): remove system behaviors runtime`.
 **Tests**: integration
-**Gate**: full
+**Gate**: build
 
 ### T30: Regenerate contracts and document the final domain
 
 **What**: Refresh tRPC/test manifests and document lifecycle boundaries, scope resolution, Actions, migration, observability, and extension rules.
 **Where**: `docs/hook-action-runtime.md`
-**Depends on**: T29
+**Depends on**: T48
 **Reuses**: Generated clients, test manifest tooling, architecture documentation style, and AD-023.
 **Requirement**: HAR-01, HAR-25–46
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
@@ -749,7 +794,7 @@ Phase 4: T12 → T13 → T14 → T15 → T16
 Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T41 → T42 → T43 → T44 → T34
 Phase 6: T34 → T21 → T22 → T23 → T24
 Phase 7: T24 → T25 → T26 → T27 → T28
-Phase 8: T28 → T29 → T30 → T31 → T32
+Phase 8: T28 → T45 → T46 → T47 → T48 → T30 → T31 → T32
 ```
 
 ## Task Granularity Check
