@@ -375,7 +375,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     dataSource = moduleRef.get(DataSource);
     applySnapshot = moduleRef.get(ApplyProjectSnapshotUseCase);
     buildSnapshot = moduleRef.get(BuildProjectSnapshotUseCase);
-    projects = moduleRef.get(ProjectRepository) as LateFailingProjectRepositoryAdapter;
+    projects = (applySnapshot as unknown as { projects: LateFailingProjectRepositoryAdapter }).projects;
     project = await dataSource.getRepository(ProjectEntity).save({ name: 'Before', visibility: ProjectVisibility.PRIVATE });
   });
 
