@@ -9,6 +9,8 @@ node_modules/
 !src/infrastructure/env/.env.example
 !src/client/lilka/.env.example
 !src/client/lilka/.env.production
+!src/infrastructure/native/harness-fs/.cargo/
+!src/infrastructure/native/harness-fs/.cargo/mutants.toml
 /graphify-out/
 /output/
 /.lilka/

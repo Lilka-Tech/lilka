@@ -56,7 +56,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 ### Phase 5: One Agent and Engine lifecycle
 
-`T16 → T17 → T18 → T19 → T20 → T35 → T36 → T37 → T33 → T34`
+`T16 → T17 → T18 → T19 → T20 → T40 → T35 → T38 → T39 → T36 → T37 → T33 → T34`
 
 ### Phase 6: Configuration, migration, and portability
 
@@ -375,18 +375,63 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Tests**: integration
 **Gate**: build
 
-### T35: Genericize AI and model stream execution
+### T40: Restore the native mutation gate
 
-**What**: Remove cognitive controller/model-router selection from AI/model streaming so provider execution follows the selected Engine and capability metadata only.
-**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` and model-stream helpers
+**What**: Check in a cargo-mutants configuration accepted by the supported CLI while keeping native mutation concurrency explicit in the official runner.
+**Where**: Native harness mutation-gate configuration and runner
 **Depends on**: T20
+**Reuses**: Existing native mutation runner, bounded-command limits, checked-in score baseline, and `--jobs 4` runner argument.
+**Requirement**: Validation prerequisite for HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [x] The supported cargo-mutants CLI parses the checked-in configuration, while concurrency remains explicitly set by the official runner rather than an unsupported config key.
+- [x] The direct native mutation gate executes through report generation without a configuration error; platform-only score enforcement is reported separately when the local platform is not the Linux baseline platform.
+- [x] Focused gate passes; commit is `fix(ci): restore native mutation gate`.
+**Tests**: integration
+**Gate**: focused
+
+### T35: Genericize AI Tool construction
+
+**What**: Build the AI Tool surface from live permissions, generic Harness modes, discovery capabilities, and common child-Agent Tools without cognitive controller decoration.
+**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` Tool-construction seam
+**Depends on**: T40
 **Reuses**: Ordered Engine plan, Tool lifecycle, capability validation, StableAgentLifecycle, stream collector, and fallback continuation.
 **Requirement**: HAR-12, HAR-25–29, HAR-32, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] AI/model streams contain no decision-only carrier, cognitive model router, configured System 1 invocation, or System 2 allow/deny branch.
-- [ ] Traditional, local/fast, Tool-capable, unsupported-capability, cancellation, partial-output, and explicit fallback cases preserve exact output and lifecycle evidence.
-- [ ] Full gate passes; commit is `refactor(runtime): genericize model streaming`.
+- [ ] Tool construction uses live permissions, `toolUseMode`/`skillUseMode`/`mcpUseMode`, Engine capability metadata, Tool lifecycle hooks, and T18 common child-Agent Tools only.
+- [ ] Cognitive operation Tools, memory wrappers, controller-selected closed tools, and policy filtering no longer decorate the Tool surface; permission, progressive discovery, refresh, and revocation tests remain exact.
+- [ ] Full gate passes; commit is `refactor(tools): genericize ai tool construction`.
+**Tests**: integration
+**Gate**: full
+
+### T38: Genericize provider streaming and Engine fallback
+
+**What**: Make model/provider streaming follow the selected Engine and ordered fallback plan without decision-only carriers, cognitive routers, or System 2 policy wrappers.
+**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` provider-stream seam and model helpers
+**Depends on**: T35
+**Reuses**: Provider adapters, Engine capabilities, stream mapper, idle timeout, partial-output continuation, and StableAgentLifecycle.
+**Requirement**: HAR-12, HAR-25–28, HAR-32, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Provider selection uses the requested Engine only; explicit ordered fallback stays in the owning use case and no decision-only model or System 2 allow/deny wrapper exists.
+- [ ] Traditional, local/fast, GitHub Copilot, unsupported capability, cancellation, partial output, provider error, and stream result tests retain exact outputs and lifecycle evidence.
+- [ ] Full gate passes; commit is `refactor(runtime): genericize provider streaming`.
+**Tests**: integration
+**Gate**: full
+
+### T39: Remove AI decision orchestration and finalization
+
+**What**: Delete decision preparation/finalization, topology telemetry, policy context, and remaining cognitive helpers from the AI adapter after Tools and provider streaming are generic.
+**Where**: `src/server/lilka/messages/outbound/adapters/ai.adapter.ts` decision/finalization seam and topology-only AI helper/tests
+**Depends on**: T38
+**Reuses**: Generic structured Tool results, execution trace/journal, Hook lifecycle, and stream-part persistence.
+**Requirement**: HAR-25–29, HAR-31–36, HAR-53
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Decision coordinator/model-router/telemetry, policy binding, closed-turn materialization, and topology-only AI helpers/tests are removed without changing normal output or Tool-result persistence.
+- [ ] Static search finds no cognitive-runtime import, topology-field read, decision-only carrier, or System 1/System 2 lifecycle branch in AI/model adapters.
+- [ ] Full gate passes; commit is `refactor(runtime): remove ai decision orchestration`.
 **Tests**: integration
 **Gate**: full
 
@@ -394,7 +439,7 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 **What**: Remove cognitive child-policy topology from child/advisor Tools while preserving normal Agent ownership, accumulated authority restrictions, bounds, and correlation.
 **Where**: `src/server/lilka/messages/outbound/adapters/` child/advisor execution files
-**Depends on**: T35
+**Depends on**: T39
 **Reuses**: T18 AgentActionAdapter path, common Tool contract, Agent Engine plan, Hook ownership, and delegation limits.
 **Requirement**: HAR-09, HAR-27, HAR-29, HAR-31, HAR-49, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
@@ -641,7 +686,7 @@ Phase 1: T1 → T2 → T3 → T4
 Phase 2: T4 → T5 → T6 → T7 → T8
 Phase 3: T8 → T9 → T10 → T11 → T12
 Phase 4: T12 → T13 → T14 → T15 → T16
-Phase 5: T16 → T17 → T18 → T19 → T20 → T35 → T36 → T37 → T33 → T34
+Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T35 → T38 → T39 → T36 → T37 → T33 → T34
 Phase 6: T34 → T21 → T22 → T23 → T24
 Phase 7: T24 → T25 → T26 → T27 → T28
 Phase 8: T28 → T29 → T30 → T31 → T32
@@ -656,7 +701,9 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | T9–T12 | One context capability or final context cutover per task | ✅ Granular |
 | T13–T16 | One Agent/reaction adapter or lifecycle seam per task | ✅ Granular |
 | T17–T20 | One Engine/Agent execution or migration seam per task | ✅ Granular |
-| T35–T37 | One model-stream, child-Agent, or ACP/context/module cutover seam per task | ✅ Granular |
+| T40 | One CI configuration compatibility repair | ✅ Granular |
+| T35, T38–T39 | One AI Tool-construction, provider-stream, or decision-finalization seam per task | ✅ Granular |
+| T36–T37 | One child-Agent or ACP/context/module cutover seam per task | ✅ Granular |
 | T33 | Agent persistence, DTO, repository, and shared-schema removal with one schema migration | ✅ Cohesive aggregate |
 | T34 | Cognitive module deletion after all callers and persistence are cut over | ✅ Cohesive aggregate |
 | T21–T24 | One API, portability, copy, or migration aggregate per task | ✅ Granular |
@@ -669,8 +716,11 @@ Phase 8: T28 → T29 → T30 → T31 → T32
 | --- | --- | --- | --- |
 | T1 | None | Start at T1 | ✅ Match |
 | T2–T20 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
-| T35 | T20 | T20 → T35 | ✅ Match |
-| T36 | T35 | T35 → T36 | ✅ Match |
+| T40 | T20 | T20 → T40 | ✅ Match |
+| T35 | T40 | T40 → T35 | ✅ Match |
+| T38 | T35 | T35 → T38 | ✅ Match |
+| T39 | T38 | T38 → T39 | ✅ Match |
+| T36 | T39 | T39 → T36 | ✅ Match |
 | T37 | T36 | T36 → T37 | ✅ Match |
 | T33 | T37 | T37 → T33 | ✅ Match |
 | T34 | T33 | T33 → T34 | ✅ Match |
@@ -684,18 +734,18 @@ No task depends on a later phase. Every phase boundary is represented by the sam
 | Tasks | Layer | Matrix Requires | Task Says | Status |
 | --- | --- | --- | --- | --- |
 | T1, T3, T23, T25–T27, T30 | Pure domain or client/docs contract | unit | unit | ✅ OK |
-| T2, T4–T24, T29, T33–T37 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
+| T2, T4–T24, T29, T33–T40 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
 | T28, T31–T32 | User-visible or real runtime acceptance | e2e | e2e | ✅ OK |
 
 No implementation task defers required tests to another task. Entity/config wiring in T2 is exercised by its co-located integration tests rather than marked `Tests: none`.
 
 ## Planned Batch Packing
 
-The 37 tasks form four sequential phase-aligned batches:
+The 40 tasks form four sequential phase-aligned batches:
 
 1. Batch 1: Phases 1–2, T1–T8.
 2. Batch 2: Phases 3–4, T9–T16.
-3. Batch 3: Phases 5–6, T17–T24 plus the T33–T37 topology-removal split between T20 and T21.
+3. Batch 3: Phases 5–6, T17–T24 plus the T33–T40 topology-removal split and validation prerequisite between T20 and T21.
 4. Batch 4: Phases 7–8, T25–T32.
 
 Each batch worker executes its eight tasks in order and never spawns sub-agents. A fresh independent Verifier runs after T32 regardless of the batching choice.

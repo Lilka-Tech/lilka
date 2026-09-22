@@ -1,0 +1,6 @@
+# Checked-in defaults so `cargo mutants` works from the harness-fs crate with no extra flags.
+exclude_globs = ["src/bin/**", "build.rs"]
+skip_calls_defaults = true
+timeout_multiplier = 4.0
+minimum_test_timeout = 120.0
+cap_lints = true
