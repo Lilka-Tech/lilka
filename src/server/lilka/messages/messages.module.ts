@@ -15,6 +15,8 @@ import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
 import { ModelsModule } from '@/server/lilka/models/models.module';
 import { OAuthConnectionsModule } from '@/server/lilka/oauth-connections/oauth-connections.module';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
+import { ProjectRepositoryAdapter } from '@/server/lilka/projects/outbound/adapters/project.repository.adapter';
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
@@ -144,6 +146,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ConversationGenerationRunService,
     ClosedExecutionCheckpointService,
     ClosedConversationSessionService,
+    { provide: ProjectRepository, useClass: ProjectRepositoryAdapter },
     ConversationGenerationBootstrapService,
     ConversationGenerationSubscribeGuardService,
     ConversationHistoryWindowService,

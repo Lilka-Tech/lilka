@@ -783,8 +783,8 @@ export class ConversationGenerationRunService {
     } satisfies ConversationGenerationInternalEvent);
   }
 
-  private async waitForConversationId(run: ConversationGenerationRun): Promise<UUID> {
-    if (run.conversationId) return run.conversationId;
+  private waitForConversationId(run: ConversationGenerationRun): Promise<UUID> {
+    if (run.conversationId) return Promise.resolve(run.conversationId);
     return new Promise<UUID>((resolve, reject) => {
       run.waiters.push({ resolve, reject });
     });

@@ -58,10 +58,10 @@ export class ClosedExecutionCheckpointService {
     return this.validateResume({ ...input, ownerId: checkpoint.ownerId }, checkpoint);
   }
 
-  private async validateResume(
+  private validateResume(
     input: { runId: UUID; ownerId: UUID; expectedVersion: number; values: Record<string, unknown> },
     checkpoint: ClosedExecutionCheckpoint,
-  ): Promise<ClosedExecutionCheckpoint> {
+  ): ClosedExecutionCheckpoint {
     if (checkpoint.ownerId !== input.ownerId) throw new ForbiddenException('Checkpoint owner does not match the current principal');
     if (checkpoint.version !== input.expectedVersion) throw new ConflictException('Checkpoint version is stale');
     const validate = this.ajv.compile(checkpoint.schema);
