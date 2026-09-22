@@ -336,6 +336,21 @@ describe('ToolSetBuilderAdapter', () => {
       expect(tools.search_skills).toBeUndefined();
     });
 
+    it('keeps progressive discovery enabled when the legacy System 1 guard is active', async () => {
+      const permissions: any[] = [{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'git_status', kind: 'builtin' } }];
+      const tools = await withoutSystem2(() =>
+        createAdapter().buildToolSet(permissions, {
+          toolUseMode: AgentCapabilityMode.DISCOVERY,
+          engineCapabilities: {
+            engineKind: 'fast-local',
+            supportsTools: true,
+            supportsStructuredToolResults: true,
+          },
+        }),
+      );
+      expect(Object.keys(tools).sort()).toEqual(['execute_tool', 'search_tools']);
+    });
+
     it('returns discovery MCP tools only when mcpUseMode is discovery', async () => {
       const discoveryService: any = {
         search: () => [],

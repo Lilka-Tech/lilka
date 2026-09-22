@@ -102,7 +102,7 @@ describe('System 1 Only orchestration boundaries (CRP-30/31/33/37)', () => {
     expect(() => withoutSystem2(() => shell(TaskExecutionAdapter.prototype).executeSafely('queued'))).toThrow('queued_task_dispatch');
   });
 
-  it('derives safe granted tools without discovery queries or opaque executors', async () => {
+  it('does not force progressive discovery back to direct tools for a legacy closed invocation', async () => {
     let effects = 0;
     let customResolutions = 0;
     const definitions = new Map([
@@ -139,9 +139,12 @@ describe('System 1 Only orchestration boundaries (CRP-30/31/33/37)', () => {
       logger as never,
       new ToolSetBuilderService(logger as never),
       {
-        build: () => {
-          throw new Error('no generated discovery');
-        },
+        build: (names: string[]) => ({
+          search_tools: { execute: async () => names },
+          execute_tool: {
+            execute: async ({ name }: { name: string }) => definitions.get(name)?.execute?.({}),
+          },
+        }),
       } as never,
       { get: (name: string) => definitions.get(name) } as never,
       { getSchema: () => undefined, has: () => false } as never,
@@ -174,9 +177,8 @@ describe('System 1 Only orchestration boundaries (CRP-30/31/33/37)', () => {
         } as never,
       ),
     );
-    expect(Object.keys(tools)).toEqual(['closed_read']);
-    expect(await tools.closed_read.execute!({}, {} as never)).toEqual({ status: 'ready' });
-    expect(effects).toBe(1);
+    expect(Object.keys(tools)).toEqual([]);
+    expect(effects).toBe(0);
     expect(customResolutions).toBe(0);
     expect(all).toHaveLength(definitions.size + 4);
   });

@@ -222,6 +222,11 @@ export class AiAdapter implements AiContract {
         ? await child.buildTools()
         : ((await this.toolSetBuilderContract.buildToolSet(capabilities.toolPermissions, {
             cognitivePolicy: agent.cognitivePolicy,
+            engineCapabilities: {
+              engineKind: models[0]?.provider?.name?.toLowerCase().includes('local') ? 'fast-local' : 'traditional',
+              supportsTools: models[0]?.supportsTools ?? false,
+              supportsStructuredToolResults: models[0]?.supportsTools ?? false,
+            },
             onCustomToolResolution: (resolution) => customToolResolutions.set(resolution.ref ?? resolution.reasonCode, resolution),
             toolUseMode: agent.toolUseMode,
             skillUseMode: agent.skillUseMode,

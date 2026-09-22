@@ -26,6 +26,7 @@ import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.
 import { validateSendTaskRoute } from '../../domain/services/send-task-route-validation';
 import { StreamIdlePauseTracker } from '../../domain/services/stream-idle-pause-tracker.service';
 import { ToolSetBuilderService } from '../../domain/services/tool-set-builder.service';
+import { validateAgentHarnessCapabilities } from './agent-harness-capabilities';
 
 const CONVERSATION_MEMORY_TOOL_NAMES = [
   'list_recent_conversations',
@@ -106,8 +107,6 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       // Schemas of already granted tools are runtime data; discovering them needs no generated query.
       options = {
         ...options,
-        toolUseMode: AgentCapabilityMode.DIRECT,
-        skillUseMode: AgentCapabilityMode.DIRECT,
         subagentToolNames: explicitClosed && permissions.some((permission) => permission.tool?.name === 'spawn_subagent') ? ['spawn_subagent'] : [],
         subagentDiscovery: undefined,
         // Declarations alone cannot execute. The cognitive runtime replaces them
@@ -159,6 +158,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const permittedNames = this.domainService.extractPermittedNames(permissions, options);
     const permittedMcpNames = curationAllowed ? [] : this.domainService.extractPermittedMcpNames(permissions);
     const skillNames = this.domainService.extractSkillAccessNames(options);
+    validateAgentHarnessCapabilities({
+      capabilities: options?.engineCapabilities,
+      modes: { tool: toolUseMode, skill: skillUseMode, mcp: mcpUseMode },
+      hasAuthorizedCapabilities: permittedNames.length > 0 || permittedMcpNames.length > 0 || skillNames.length > 0,
+    });
     const directSkillNames = skillUseMode === AgentCapabilityMode.DIRECT ? skillNames.filter((name) => name !== 'search_skills') : [];
     const directNames = [
       ...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []),

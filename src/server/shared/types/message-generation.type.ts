@@ -51,6 +51,7 @@ export type SubagentDiscoveryContext = {
 export type SubagentRole = 'team-leader' | 'worker';
 
 export type ToolSetBuildOptions = {
+  engineCapabilities?: import('@/server/lilka/messages/outbound/adapters/agent-harness-capabilities').AgentHarnessEngineCapabilities;
   cognitivePolicy?: import('./cognitive-policy').CognitivePolicy | null;
   onCustomToolResolution?: (resolution: CustomToolResolution) => void;
   toolUseMode?: AgentCapabilityMode;

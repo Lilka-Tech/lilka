@@ -187,9 +187,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-25–29, HAR-53
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] The same Agent harness exposes direct/progressive tools to traditional and fast/local compatible Engines; incompatible capability fails explicitly.
-- [ ] At least 10 task-owned cases pass and source search finds no System 1 gate in progressive discovery.
-- [ ] Build gate passes; commit is `refactor(harness): generalize progressive discovery`.
+- [x] The same Agent harness exposes direct/progressive tools to traditional and fast/local compatible Engines; incompatible capability fails explicitly.
+- [x] At least 10 task-owned cases pass and source search finds no System 1 gate in progressive discovery.
+- [x] Build gate passes; commit is `refactor(harness): generalize progressive discovery`.
 **Tests**: integration
 **Gate**: build
 
