@@ -91,20 +91,6 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
       if (key === 'system2Only') continue;
       const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
       const expectedToolChoices = [
-        ...(key === 'system1First'
-          ? [
-              {
-                questionId: 'tool_choice',
-                candidateId: 'tool:ask_advisor_system_2_only',
-                kind: 'tool',
-                target: {
-                  toolName: 'ask_advisor_system_2_only',
-                  description: 'Delegate the exact request to System 2 Only.',
-                  openArgumentNames: ['question'],
-                },
-              },
-            ]
-          : []),
         {
           questionId: 'tool_choice',
           candidateId: 'tool:record_status',
@@ -115,6 +101,21 @@ test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact 
             ...(key.startsWith('system1') ? { openArgumentNames: [] } : {}),
           },
         },
+        ...(key === 'system1First'
+          ? [
+              {
+                questionId: 'tool_choice',
+                candidateId: 'tool:ask_advisor_system_2_only',
+                kind: 'tool',
+                target: {
+                  toolName: 'ask_advisor_system_2_only',
+                  description:
+                    'Delegate the exact current request to System 2 only. Produce a bounded draft only when this task needs new text. Preserve supplied evidence and uncertainty, then return control to the principal.',
+                  openArgumentNames: ['question'],
+                },
+              },
+            ]
+          : []),
       ];
       expect((selected.materialization as any[]).filter((item) => item.questionId === 'tool_choice')).toEqual(expectedToolChoices);
       const argumentContract = view.operations.find((item) => item.operation === 'tool_arguments')!;
