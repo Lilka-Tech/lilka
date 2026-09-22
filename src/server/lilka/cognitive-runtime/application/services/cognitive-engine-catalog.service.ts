@@ -74,42 +74,8 @@ export class CognitiveEngineCatalogService {
         continue;
       }
       for (const engine of route.engines) {
-        const key = `${engine.kind}:${engine.id}`;
-        const descriptor = descriptors.get(key);
-        const requiredKind = 'choice';
-        if (denied.has(key)) {
-          diagnostics.push({ operation, engine, code: 'COGNITIVE_ENGINE_DENIED', message: `Engine ${key} is denied for operation ${operation}` });
-        } else if (!descriptor) {
-          diagnostics.push({ operation, engine, code: 'COGNITIVE_ENGINE_NOT_FOUND', message: `Engine ${key} configured for ${operation} was not found` });
-        } else if (descriptor.unavailableReason) {
-          diagnostics.push({
-            operation,
-            engine,
-            code: 'COGNITIVE_ENGINE_UNAVAILABLE',
-            message: `Engine ${key} configured for ${operation} is unavailable: ${descriptor.unavailableReason}`,
-          });
-        } else if (engine.kind === 'decision' && descriptor.questionKinds && !descriptor.questionKinds.includes(requiredKind)) {
-          diagnostics.push({
-            operation,
-            engine,
-            code: 'COGNITIVE_CAPABILITY_UNSUPPORTED',
-            message: `${operation}: decision_question_kind_unsupported:${requiredKind}`,
-          });
-        } else if (!supportsCognitiveOperation(descriptor, operation, policy.controller)) {
-          diagnostics.push({
-            operation,
-            engine,
-            code: 'COGNITIVE_CAPABILITY_UNSUPPORTED',
-            message: `Engine ${key} cannot perform ${operation} with ${policy.controller} control`,
-          });
-        } else if (route.minConfidence !== undefined && !descriptor.capabilities.includes('confidence')) {
-          diagnostics.push({
-            operation,
-            engine,
-            code: 'COGNITIVE_CONFIDENCE_UNSUPPORTED',
-            message: `Engine ${key} does not provide confidence required by ${operation}`,
-          });
-        }
+        const diagnostic = inspectEngine(operation, engine, route.minConfidence, policy.controller, descriptors, denied);
+        if (diagnostic) diagnostics.push(diagnostic);
       }
     }
     return diagnostics;
@@ -127,19 +93,64 @@ export class CognitiveEngineCatalogService {
         confidence: adapter.capabilities?.().confidence.supported === true,
         speculativeFanOut: model.supportsSpeculativeFanOut !== false && adapter.supportsSpeculativeFanOut(),
       });
-      if (model.backendKind === DecisionBackendKind.JEV && !(resolved.apiKey ?? process.env.TYPESAFE_API_KEY)?.trim())
-        descriptor.unavailableReason = 'Add your TypeSafe API key in Console → Providers (typesafe), or set TYPESAFE_API_KEY on the server.';
-      descriptor.decisionContract = {
-        protocolVersion: contract.protocolVersion,
-        questionKinds: contract.questionKinds,
-        maxBatchSize: contract.maxBatchSize,
-        contextLimit: contract.maxContextTokens == null ? { status: 'unknown', tokens: null } : { status: 'known', tokens: contract.maxContextTokens },
-        confidence: { supported: contract.confidence.supported, semantics: contract.confidence.semantics ?? 'unspecified' },
-        availability: descriptor.unavailableReason ? 'unavailable' : 'available',
-      };
+      descriptor.unavailableReason = decisionUnavailableReason(model, resolved.apiKey);
+      descriptor.decisionContract = describeDecisionContract(contract, descriptor.unavailableReason);
       return descriptor;
     } catch {
       return { ...descriptor, unavailableReason: 'decision_adapter_unavailable' };
     }
   }
+}
+
+type EngineRef = NonNullable<CognitivePolicy['routes'][keyof CognitivePolicy['routes']]>['engines'][number];
+
+function inspectEngine(
+  operation: (typeof COGNITIVE_OPERATIONS)[number],
+  engine: EngineRef,
+  minConfidence: number | undefined,
+  controller: CognitivePolicy['controller'],
+  descriptors: Map<string, CognitiveEngineDescriptor>,
+  denied: Set<string>,
+): CognitivePolicyDiagnostic | null {
+  const key = `${engine.kind}:${engine.id}`;
+  const descriptor = descriptors.get(key);
+  if (denied.has(key)) return { operation, engine, code: 'COGNITIVE_ENGINE_DENIED', message: `Engine ${key} is denied for operation ${operation}` };
+  if (!descriptor) return { operation, engine, code: 'COGNITIVE_ENGINE_NOT_FOUND', message: `Engine ${key} configured for ${operation} was not found` };
+  if (descriptor.unavailableReason)
+    return { operation, engine, code: 'COGNITIVE_ENGINE_UNAVAILABLE', message: `Engine ${key} configured for ${operation} is unavailable: ${descriptor.unavailableReason}` };
+  return inspectEngineCapability(operation, engine, minConfidence, controller, descriptor);
+}
+
+function inspectEngineCapability(
+  operation: (typeof COGNITIVE_OPERATIONS)[number],
+  engine: EngineRef,
+  minConfidence: number | undefined,
+  controller: CognitivePolicy['controller'],
+  descriptor: CognitiveEngineDescriptor,
+): CognitivePolicyDiagnostic | null {
+  const key = `${engine.kind}:${engine.id}`;
+  if (engine.kind === 'decision' && descriptor.questionKinds && !descriptor.questionKinds.includes('choice'))
+    return { operation, engine, code: 'COGNITIVE_CAPABILITY_UNSUPPORTED', message: `${operation}: decision_question_kind_unsupported:choice` };
+  if (!supportsCognitiveOperation(descriptor, operation, controller))
+    return { operation, engine, code: 'COGNITIVE_CAPABILITY_UNSUPPORTED', message: `Engine ${key} cannot perform ${operation} with ${controller} control` };
+  return minConfidence !== undefined && !descriptor.capabilities.includes('confidence')
+    ? { operation, engine, code: 'COGNITIVE_CONFIDENCE_UNSUPPORTED', message: `Engine ${key} does not provide confidence required by ${operation}` }
+    : null;
+}
+
+function decisionUnavailableReason(model: DecisionModelEntity, apiKey: string | undefined): string | undefined {
+  return model.backendKind === DecisionBackendKind.JEV && !(apiKey ?? process.env.TYPESAFE_API_KEY)?.trim()
+    ? 'Add your TypeSafe API key in Console → Providers (typesafe), or set TYPESAFE_API_KEY on the server.'
+    : undefined;
+}
+
+function describeDecisionContract(contract: ReturnType<typeof decisionProviderCapabilities>, unavailableReason: string | undefined) {
+  return {
+    protocolVersion: contract.protocolVersion,
+    questionKinds: contract.questionKinds,
+    maxBatchSize: contract.maxBatchSize,
+    contextLimit: contract.maxContextTokens == null ? { status: 'unknown' as const, tokens: null } : { status: 'known' as const, tokens: contract.maxContextTokens },
+    confidence: { supported: contract.confidence.supported, semantics: contract.confidence.semantics ?? 'unspecified' },
+    availability: unavailableReason ? ('unavailable' as const) : ('available' as const),
+  };
 }

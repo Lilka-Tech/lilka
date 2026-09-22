@@ -476,35 +476,22 @@ export class DecisionValidationService {
     }
 
     const routingAction = routingCandidate.id as RoutingAction;
+    return routingAction === ROUTING_ACTION_INVOKE_TOOL
+      ? this.validateInvokedTool(space, result, routingAction)
+      : { valid: true, stale: false, routingAction };
+  }
 
-    if (routingAction === ROUTING_ACTION_INVOKE_TOOL) {
-      const toolSelection = result.selections.find((item) => item.questionId === 'tool_choice');
-      if (!toolSelection) {
-        return {
-          valid: false,
-          stale: false,
-          reason: 'missing_tool_choice',
-          routingAction,
-        };
-      }
-      const toolQuestion = space.questions.find((item) => item.id === 'tool_choice');
-      const toolCandidate = toolQuestion ? choiceOptions(toolQuestion).find((item) => item.id === toolSelection.candidateId) : undefined;
-      if (!toolCandidate) {
-        return {
-          valid: false,
-          stale: true,
-          reason: 'tool_candidate_not_in_space',
-          routingAction,
-        };
-      }
-      return {
-        valid: true,
-        stale: false,
-        routingAction,
-        selectedToolName: (toolCandidate.metadata?.toolName as string | undefined) ?? result.selectedToolName,
-      };
-    }
-
-    return { valid: true, stale: false, routingAction };
+  private validateInvokedTool(space: DecisionSpace, result: DecisionResult, routingAction: RoutingAction): DecisionValidationOutcome {
+    const toolSelection = result.selections.find((item) => item.questionId === 'tool_choice');
+    if (!toolSelection) return { valid: false, stale: false, reason: 'missing_tool_choice', routingAction };
+    const toolQuestion = space.questions.find((item) => item.id === 'tool_choice');
+    const toolCandidate = toolQuestion ? choiceOptions(toolQuestion).find((item) => item.id === toolSelection.candidateId) : undefined;
+    if (!toolCandidate) return { valid: false, stale: true, reason: 'tool_candidate_not_in_space', routingAction };
+    return {
+      valid: true,
+      stale: false,
+      routingAction,
+      selectedToolName: (toolCandidate.metadata?.toolName as string | undefined) ?? result.selectedToolName,
+    };
   }
 }
