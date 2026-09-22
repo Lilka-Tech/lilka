@@ -40,8 +40,8 @@ export function ContextWindowControl({
   const rootRef = useRef<HTMLDivElement>(null);
   const declaredWindow = usage?.contextWindow ?? fallbackContextWindow ?? null;
   const configuredCap = settings.data?.contextWindowCapTokens ?? null;
-  const effectiveWindow = usage?.effectiveContextWindow ?? (declaredWindow ? Math.min(declaredWindow, configuredCap ?? declaredWindow) : configuredCap);
-  const totalWindow = declaredWindow ?? effectiveWindow;
+  const effectiveWindow = usage?.effectiveContextWindow ?? (declaredWindow ? Math.min(declaredWindow, configuredCap ?? declaredWindow) : null);
+  const totalWindow = declaredWindow;
   const usedTokens = Math.max(0, usage?.inputTokens ?? usage?.totalTokens ?? 0);
   const compactAt = effectiveWindow ? Math.floor(effectiveWindow * 0.7) : null;
   const percentage = totalWindow ? Math.min(100, Math.round((usedTokens / totalWindow) * 100)) : 0;

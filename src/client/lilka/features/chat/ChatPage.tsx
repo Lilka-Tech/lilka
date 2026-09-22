@@ -48,6 +48,7 @@ import { ConversationWorkspacePicker } from './components/ConversationWorkspaceP
 import { MessagesList } from './components/MessagesList';
 import { RenameDialog } from './components/RenameDialog';
 import { ShareDialog } from './components/ShareDialog';
+import { resolveChatContextWindow } from './contextWindowPresentation';
 import { pickPreferredConversation } from './conversationPresentation';
 import { type PendingInitialSend, useChatShellState } from './hooks/useChatShellState';
 import { useConversationRouteSelection } from './hooks/useConversationRouteSelection';
@@ -73,6 +74,10 @@ type ChatAgent = {
     inputModalities?: string[] | null;
     contextWindow?: number | null;
   } | null;
+  toolCallPermissions?: Array<{
+    kind: string;
+    advisorAgentId?: string | null;
+  }>;
   executionSequence?: Array<{
     type: string;
     id: string;
@@ -1836,7 +1841,7 @@ function ActiveChatPaneWithChanges({
           contextWindow={{
             conversationId: conversation.id,
             usage: (streaming?.usage ?? [...messages].reverse().find((message) => message.role === MessageRole.ASSISTANT)?.usage) as any,
-            fallbackContextWindow: selectedAssistant?.model?.contextWindow,
+            fallbackContextWindow: resolveChatContextWindow(selectedAssistant, agents),
           }}
         />
 

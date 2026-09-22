@@ -20,6 +20,7 @@ Object.assign(globalThis, {
 });
 
 const compactMutate = mock(async () => ({}));
+let settingsCap: number | null = null;
 
 mock.module('@/client/lilka/service', () => ({
   trpc: {
@@ -28,7 +29,7 @@ mock.module('@/client/lilka/service', () => ({
       userSettingsRouter: { queryUserSettings: { invalidate: mock(async () => {}) } },
     }),
     userSettingsRouter: {
-      queryUserSettings: { useQuery: () => ({ data: { id: 'settings-1', contextWindowCapTokens: null } }) },
+      queryUserSettings: { useQuery: () => ({ data: { id: 'settings-1', contextWindowCapTokens: settingsCap } }) },
       updateUserSettings: { useMutation: () => ({ mutateAsync: mock(async () => {}), isPending: false }) },
     },
     messageRouter: {
@@ -115,4 +116,33 @@ it('omits the focus instruction when no focus text is provided', async () => {
   expect(compactMutate).toHaveBeenCalledTimes(1);
   expect(compactMutate).toHaveBeenCalledWith({ conversationId: 'conversation-1' });
   await act(async () => root.unmount());
+});
+
+it('never presents a global cap as a model context window', async () => {
+  settingsCap = 262_111;
+  const { container, root } = mount();
+
+  await act(async () => {
+    root.render(<ContextWindowControl conversationId="conversation-1" />);
+  });
+
+  expect(container.querySelector('button[aria-expanded]')).toBeNull();
+  await act(async () => root.unmount());
+  settingsCap = null;
+});
+
+it('shows the declared 32k window and applies a larger global cap only as a ceiling', async () => {
+  settingsCap = 262_111;
+  const { container, root } = mount();
+
+  await act(async () => {
+    root.render(<ContextWindowControl conversationId="conversation-1" fallbackContextWindow={32_768} />);
+  });
+  await openPopover(container);
+
+  expect(container.textContent).toContain('0 / 33k');
+  expect(container.textContent).toContain('Compact at 23k');
+  expect(container.textContent).not.toContain('262k');
+  await act(async () => root.unmount());
+  settingsCap = null;
 });
