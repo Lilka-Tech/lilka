@@ -11,6 +11,7 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
+import { isBehaviorHookCronSubscriber } from '@/shared/helpers/cron-schedule.helper';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
@@ -43,7 +44,7 @@ export class FireCronTriggerUseCase {
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
-    if (event.subscriberId.startsWith('hook-reaction:')) {
+    if (isBehaviorHookCronSubscriber(event.subscriberId)) {
       await this.scheduledReactions?.handleTick(event);
       return;
     }

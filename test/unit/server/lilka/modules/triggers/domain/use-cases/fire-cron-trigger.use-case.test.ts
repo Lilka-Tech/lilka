@@ -58,8 +58,7 @@ function buildUseCase(
     } as any,
     { assertRunnable: async () => {} } as any,
     undefined,
-    { findOne: async () => (overrides.behaviorKey ? { behaviorKey: overrides.behaviorKey } : null) } as any,
-    { resolve: async () => ({ enabled: overrides.behaviorEnabled ?? true }) } as any,
+    undefined,
     overrides.behaviorHookCron as any,
   );
 
@@ -113,10 +112,10 @@ describe('FireCronTriggerUseCase', () => {
     expect(createAgencyTask).not.toHaveBeenCalled();
   });
 
-  it('does not run a disabled Memory Extraction behavior', async () => {
+  it('does not consult removed Behavior state before running a trigger', async () => {
     const { useCase, createAgencyTask } = buildUseCase({ behaviorKey: 'memory-extraction', behaviorEnabled: false });
     await useCase.handle({ subscriberId: 'trigger-1', cronExpression: '0 9 * * *' });
-    expect(createAgencyTask).not.toHaveBeenCalled();
+    expect(createAgencyTask).toHaveBeenCalledTimes(1);
   });
 
   it('resumes conversation when trigger has conversationId', async () => {
@@ -139,6 +138,7 @@ describe('FireCronTriggerUseCase', () => {
       conversationId: 'conv-1',
       agentId: 'agent-1',
       userPrompt: 'Wake up and continue',
+      lifecycleTrigger: 'schedule',
     });
     expect(changeTriggerStatus).toHaveBeenCalledWith('project-1', 'trigger-1', false);
     expect(createAgencyTask).not.toHaveBeenCalled();
@@ -169,6 +169,7 @@ describe('FireCronTriggerUseCase', () => {
       conversationId: 'conv-2',
       agentId: 'agent-from-conv',
       userPrompt: 'Continue where you left off.',
+      lifecycleTrigger: 'schedule',
     });
   });
 });
