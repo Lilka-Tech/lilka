@@ -612,9 +612,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one target or diagnostic.
-- [ ] Representative pre-migration databases produce equivalent effective plans and a byte-stable second run.
-- [ ] Build gate passes; commit is `feat(hooks): migrate legacy behavior state`.
+- [x] Every inventoried Behavior, binding, Project flag, Agent field, custom/disabled state, and missing reference maps to one target or diagnostic.
+- [x] Representative pre-migration databases produce equivalent effective plans and a byte-stable second run.
+- [x] Build gate passes; commit is `feat(hooks): migrate legacy behavior state`.
 **Tests**: integration
 **Gate**: build
 

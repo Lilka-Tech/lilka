@@ -1,19 +1,44 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { HookReactionDispatcher, HookReactionWorker, ReactionActionHandlerRegistry, ReactionExecutor, ReactionPublisher, TypeOrmReactionExecutor, WorkerReactionPublisher } from './application/reactions';
-import { HookActionEntity } from './domain/entities/hook-action.entity';
-import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-dispatch.entity';
-import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
-import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
+import { ProjectEntity } from '../projects/domain/entities/project.entity';
+import { BehaviorHookBindingEntity } from '../system-behaviors/domain/entities/behavior-hook-binding.entity';
+import { SystemBehaviorSettingEntity } from '../system-behaviors/domain/entities/system-behavior-setting.entity';
+import {
+  HookReactionDispatcher,
+  HookReactionWorker,
+  ReactionActionHandlerRegistry,
+  ReactionExecutor,
+  ReactionPublisher,
+  TypeOrmReactionExecutor,
+  WorkerReactionPublisher,
+} from './application/reactions';
+import { HookActionEntity } from './domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
+import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-dispatch.entity';
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
+import { HookMigrationDiagnosticEntity } from './outbound/migration/hook-migration-diagnostic.entity';
+import { LegacyHookStateMigrationSeed } from './outbound/migration/legacy-hook-state-migration.seed';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([HookDefinitionEntity, HookReactionDispatchEntity, HookActionEntity, AgentEntity, ProjectEntity, ExecutionTraceEntity, TraceEventEntity])],
+  imports: [
+    TypeOrmModule.forFeature([
+      HookDefinitionEntity,
+      HookReactionDispatchEntity,
+      HookActionEntity,
+      HookMigrationDiagnosticEntity,
+      SystemBehaviorSettingEntity,
+      BehaviorHookBindingEntity,
+      AgentEntity,
+      ProjectEntity,
+      ExecutionTraceEntity,
+      TraceEventEntity,
+    ]),
+  ],
   providers: [
     TypeOrmReactionRepository,
     ReactionActionHandlerRegistry,
@@ -24,7 +49,13 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     HookReactionWorker,
     HookConfigurationService,
     HookConfigurationRouter,
-    { provide: HookReactionDispatcher, useFactory: (repository: TypeOrmReactionRepository, publisher: ReactionPublisher, executor: ReactionExecutor) => new HookReactionDispatcher(repository, publisher, executor), inject: [TypeOrmReactionRepository, ReactionPublisher, ReactionExecutor] },
+    LegacyHookStateMigrationSeed,
+    {
+      provide: HookReactionDispatcher,
+      useFactory: (repository: TypeOrmReactionRepository, publisher: ReactionPublisher, executor: ReactionExecutor) =>
+        new HookReactionDispatcher(repository, publisher, executor),
+      inject: [TypeOrmReactionRepository, ReactionPublisher, ReactionExecutor],
+    },
   ],
   exports: [TypeOrmReactionRepository, HookReactionWorker, ReactionActionHandlerRegistry],
 })
