@@ -202,9 +202,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-10, HAR-19–21, HAR-23, HAR-35
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests prove each source kind, empty result, unavailable source, authorization, limits, source scope, and no cross-scope memory leakage.
-- [ ] At least 12 task-owned integration cases pass and raw retrieved content is absent from traces.
-- [ ] Quick gate passes; commit is `feat(hooks): add scoped retrieval actions`.
+- [x] Tests prove each source kind, empty result, unavailable source, authorization, limits, source scope, and no cross-scope memory leakage.
+- [x] At least 12 task-owned integration cases pass and raw retrieved content is absent from traces.
+- [x] Quick gate passes; commit is `feat(hooks): add scoped retrieval actions`.
 **Tests**: integration
 **Gate**: full
 

@@ -252,7 +252,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-07 | Execute reusable Actions | T1 | In Progress |
 | HAR-08 | Execute reusable Actions | T1 | In Progress |
 | HAR-09 | Execute reusable Actions | T1 | In Progress |
-| HAR-10 | Execute reusable Actions | T1 | In Progress |
+| HAR-10 | Execute reusable Actions | T1, T9 | Complete |
 | HAR-11 | Execute reusable Actions | T1 | In Progress |
 | HAR-12 | Execute reusable Actions | T4 | Complete |
 | HAR-13 | Failure policy | T1 | In Progress |
@@ -261,11 +261,11 @@ Every ambiguity is resolved or recorded here.
 | HAR-16 | Failure policy | T1 | In Progress |
 | HAR-17 | Failure policy | T1 | In Progress |
 | HAR-18 | Failure policy | T4 | Complete |
-| HAR-19 | Memory and context | Design | Pending |
-| HAR-20 | Memory and context | T3 | In Progress |
+| HAR-19 | Memory and context | T9 | In Progress |
+| HAR-20 | Memory and context | T3, T9 | Complete |
 | HAR-21 | Memory and context | Design | Pending |
 | HAR-22 | Memory and context | Design | Pending |
-| HAR-23 | Memory and context | Design | Pending |
+| HAR-23 | Memory and context | T9 | In Progress |
 | HAR-24 | Memory and context | Design | Pending |
 | HAR-25 | Agent loop and tools | Design | Pending |
 | HAR-26 | Agent loop and tools | T1 | In Progress |
@@ -277,7 +277,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-32 | Agent loop and tools | Design | Pending |
 | HAR-33 | Migration | Design | Pending |
 | HAR-34 | Migration | Design | Pending |
-| HAR-35 | Migration | Design | Pending |
+| HAR-35 | Migration | T9 | In Progress |
 | HAR-36 | Migration | Design | Pending |
 | HAR-37 | Migration | Design | Pending |
 | HAR-38 | UI and transparency | Design | Pending |
