@@ -293,9 +293,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-21, HAR-32–36, HAR-44–46, HAR-52
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Each named automation has manual and scheduled/condition-trigger tests, visible provenance, explicit scope, failure recording, and retry deduplication.
-- [ ] No automation calls BehaviorAgencyRunner or Behavior settings at runtime.
-- [ ] Quick gate passes; commit is `refactor(automations): migrate reactions to hooks`.
+- [x] Each named automation has manual and scheduled/condition-trigger tests, visible provenance, explicit scope, failure recording, and retry deduplication.
+- [x] No automation calls BehaviorAgencyRunner or Behavior settings at runtime.
+- [x] Quick gate passes; commit is `refactor(automations): migrate reactions to hooks`.
 **Tests**: integration
 **Gate**: full
 

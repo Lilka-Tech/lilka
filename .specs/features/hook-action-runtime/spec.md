@@ -263,7 +263,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-18 | Failure policy | T4, T14 | Complete |
 | HAR-19 | Memory and context | T9-T12 | Complete |
 | HAR-20 | Memory and context | T3, T9 | Complete |
-| HAR-21 | Memory and context | T12 | In Progress |
+| HAR-21 | Memory and context | T12, T15 | Complete |
 | HAR-22 | Memory and context | T11 | Complete |
 | HAR-23 | Memory and context | T9-T10 | Complete |
 | HAR-24 | Memory and context | T12 | Complete |
@@ -286,15 +286,15 @@ Every ambiguity is resolved or recorded here.
 | HAR-41 | UI and transparency | T3 | In Progress |
 | HAR-42 | UI and transparency | T4 | In Progress |
 | HAR-43 | UI and transparency | Design | Pending |
-| HAR-44 | Post-event reactions | Design | Pending |
+| HAR-44 | Post-event reactions | T15 | Complete |
 | HAR-45 | Post-event reactions | T2, T14 | Complete |
-| HAR-46 | Post-event reactions | Design | Pending |
+| HAR-46 | Post-event reactions | T15 | Complete |
 | HAR-47 | Edge cases | T1-T3 | In Progress |
 | HAR-48 | Edge cases | T1, T11 | Complete |
 | HAR-49 | Edge cases | T1, T13 | Complete |
 | HAR-50 | Edge cases | T2-T3 | In Progress |
 | HAR-51 | Edge cases | T2, T14 | Complete |
-| HAR-52 | Edge cases | Design | Pending |
+| HAR-52 | Edge cases | T15 | In Progress |
 | HAR-53 | Edge cases | T8, T13 | Complete |
 | HAR-54 | Edge cases | T2 | In Progress |
 

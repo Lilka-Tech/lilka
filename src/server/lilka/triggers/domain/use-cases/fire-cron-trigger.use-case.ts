@@ -7,14 +7,10 @@ import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.ent
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
-import { BehaviorHookCronService } from '@/server/lilka/system-behaviors/application/services/behavior-hook-cron.service';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import type { UUID } from '@/server/shared/types/uuid';
-import { isBehaviorHookCronSubscriber } from '@/shared/helpers/cron-schedule.helper';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
@@ -43,13 +39,12 @@ export class FireCronTriggerUseCase {
     private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
     @InjectRepository(AgencyEntity) private readonly agencies?: Repository<AgencyEntity>,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
-    @Optional() private readonly behaviorHookCron?: BehaviorHookCronService,
+    @Optional() private readonly scheduledReactions?: { handleTick(event: CronTickEvent): Promise<void> },
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
-    if (isBehaviorHookCronSubscriber(event.subscriberId)) {
-      await this.behaviorHookCron?.handleTick(event);
+    if (event.subscriberId.startsWith('hook-reaction:')) {
+      await this.scheduledReactions?.handleTick(event);
       return;
     }
 
@@ -121,16 +116,7 @@ export class FireCronTriggerUseCase {
 
     if (!trigger.agencyId) return;
 
-    const agency = await this.agencies?.findOne({ where: { id: trigger.agencyId as never } });
-    // Rename-proof: resolve the owning behavior by marker, not by agency name.
-    const behaviorKey = (agency?.behaviorKey as SystemBehaviorKey | null | undefined) ?? null;
-    if (behaviorKey && this.systemBehaviors) {
-      const behavior = await this.systemBehaviors.resolve(behaviorKey, trigger.projectId);
-      if (!behavior.enabled) {
-        this.logger.info({ triggerId: trigger.id, behaviorKey }, 'Skipping disabled system behavior');
-        return;
-      }
-    }
+    await this.agencies?.findOne({ where: { id: trigger.agencyId as never } });
 
     const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, taskContext);
     if (taskErr) {
