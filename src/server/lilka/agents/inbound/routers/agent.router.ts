@@ -84,6 +84,8 @@ const RuntimeInspectionSchema = z.object({
         capabilities: z.array(z.unknown()).optional(),
       }),
       contract: z.unknown().optional(),
+      contractStatus: z.enum(['available', 'not_applicable', 'unavailable']),
+      contractReason: z.string().optional(),
       materialization: z.array(z.unknown()).optional(),
       executionLimits: z.unknown().optional(),
       completionProbabilityThreshold: z.number().optional(),
@@ -299,6 +301,21 @@ export class AgentRouter {
       ...catalogDiagnostics.map((entry) => ({ code: entry.code, operation: entry.operation, message: entry.message })),
     ];
     let inspection: Awaited<ReturnType<ClosedConversationSessionService['inspect']>> = null;
+    let capabilityInspection: Awaited<ReturnType<ClosedConversationSessionService['inspectCapabilities']>> | null = null;
+    if (this.moduleRef) {
+      try {
+        capabilityInspection = await this.moduleRef.get(ClosedConversationSessionService, { strict: false }).inspectCapabilities({
+          agentId: input.agentId as never,
+          projectId: input.projectId as never,
+          userPrompt: input.userPrompt ?? '',
+        });
+      } catch (error) {
+        compatibilityDiagnostics.push({
+          code: 'capability_inspection_unavailable',
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
     if (policy.controller === 'closed' && this.moduleRef) {
       try {
         inspection = await this.moduleRef.get(ClosedConversationSessionService, { strict: false }).inspect({
@@ -314,6 +331,7 @@ export class AgentRouter {
         });
       }
     }
+    const runtimeFacts = inspection ?? capabilityInspection;
     const operations = await Promise.all(
       COGNITIVE_OPERATIONS.map(async (operation) => {
         const route = policy.routes[operation];
@@ -324,13 +342,13 @@ export class AgentRouter {
           operation === 'context_selection'
             ? 'knowledge_gate'
             : (Object.entries(DECISION_OPERATION).find(([, value]) => value === operation)?.[0] as DecisionDomain | undefined);
-        if (operation !== 'loop' && engineRef?.kind === 'decision' && domain && inspection?.state && this.moduleRef) {
+        if (operation !== 'loop' && engineRef?.kind === 'decision' && domain && runtimeFacts?.state && this.moduleRef) {
           try {
             operationInspection = await this.moduleRef.get(DecisionOrchestratorService, { strict: false }).inspectOperation(
               {
                 agent: { ...agent, cognitivePolicy: policy } as never,
                 domain,
-                state: inspection.state,
+                state: runtimeFacts.state,
                 context: { selectedToolName: input.selectedToolName },
               },
               operation,
@@ -365,7 +383,20 @@ export class AgentRouter {
           questionKind: operationInspection
             ? ((operationInspection.contract as { providerNeutral?: { space?: { questions?: Array<{ kind: 'choice' | 'score' | 'noul' }> } } })?.providerNeutral
                 ?.space?.questions?.[0]?.kind ?? questionKindFor(operation, policy.controller))
-            : questionKindFor(operation, policy.controller),
+            : engineRef?.kind === 'decision'
+              ? questionKindFor(operation, 'closed')
+              : null,
+          contractStatus: operationInspection ? 'available' : engineRef?.kind === 'decision' ? 'unavailable' : 'not_applicable',
+          ...(!operationInspection
+            ? {
+                contractReason:
+                  engineRef?.kind === 'decision'
+                    ? 'decision_contract_unavailable'
+                    : engineRef
+                      ? 'generative_operation_has_no_system1_contract'
+                      : 'operation_unconfigured',
+              }
+            : {}),
           fallbackOn: route?.fallbackOn ?? [],
           onUnsupported: route?.onUnsupported ?? null,
           source: policy.provenance[`routes.${operation}`]?.source ?? null,
@@ -377,8 +408,8 @@ export class AgentRouter {
           },
           argumentCoverage: {
             status: route?.engines.length ? ('dynamic' as const) : ('not_applicable' as const),
-            sources: [...new Set(inspection?.materialization.flatMap((item) => Object.values(item.arguments).map((argument) => argument.source)) ?? [])],
-            capabilities: inspection?.materialization ?? [],
+            sources: [...new Set(runtimeFacts?.materialization.flatMap((item) => Object.values(item.arguments).map((argument) => argument.source)) ?? [])],
+            capabilities: runtimeFacts?.materialization ?? [],
           },
           ...(operationInspection
             ? {
@@ -401,8 +432,8 @@ export class AgentRouter {
     return RuntimeInspectionSchema.parse({
       ...summary,
       effectivePolicyHash: policy.effectivePolicyHash,
-      capabilitySetHash: inspection?.capabilitySetHash ?? null,
-      capabilitySetHashStatus: inspection ? 'available' : 'runtime_snapshot_required',
+      capabilitySetHash: runtimeFacts?.capabilitySetHash ?? null,
+      capabilitySetHashStatus: runtimeFacts ? 'available' : 'runtime_snapshot_required',
       operations,
       compatibilityDiagnostics,
     });

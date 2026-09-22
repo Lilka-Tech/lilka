@@ -6,6 +6,7 @@ type RuntimeOperationPreviewInput = {
   status: string;
   diagnostics: Array<{ code: string; message: string }>;
   contract?: unknown;
+  contractReason?: string;
   materialization?: unknown;
   executionLimits?: unknown;
   completionProbabilityThreshold?: number;
@@ -36,7 +37,9 @@ export function AgentRuntimeOperationPreview({ operation }: { operation: Runtime
             />
           </>
         ) : (
-          <p>{uiText('operational.noRequest')}</p>
+          <p>
+            {uiText(operation.contractReason === 'generative_operation_has_no_system1_contract' ? 'operational.generativeNoContract' : 'operational.noRequest')}
+          </p>
         )}
         {operation.status !== 'compatible' ? (
           <p

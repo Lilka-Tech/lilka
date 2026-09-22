@@ -30,6 +30,7 @@ export const pt: Record<string, Message> = {
   'operational.effectMapping': 'Mapeamento de efeitos',
   'operational.executionLimits': 'Limites de execução',
   'operational.noRequest': 'Nenhuma requisição preparada para esta operação.',
+  'operational.generativeNoContract': 'Esta operação usa um motor generativo; não se aplica um contrato de requisição ou resposta System 1.',
   'operational.requestToInspect': 'Requisição para inspecionar',
   'operational.requestPlaceholder': 'Digite uma requisição para visualizar o contrato exato',
   'operational.fallback': 'Alternativa',

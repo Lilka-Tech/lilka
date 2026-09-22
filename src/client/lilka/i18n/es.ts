@@ -30,6 +30,7 @@ export const es: Record<string, Message> = {
   'operational.effectMapping': 'Mapeo de efectos',
   'operational.executionLimits': 'Límites de ejecución',
   'operational.noRequest': 'Ninguna solicitud preparada para esta operación.',
+  'operational.generativeNoContract': 'Esta operación usa un motor generativo; no se aplica un contrato de solicitud o respuesta System 1.',
   'operational.requestToInspect': 'Solicitud para inspeccionar',
   'operational.requestPlaceholder': 'Escriba una solicitud para ver el contrato exacto',
   'operational.fallback': 'Alternativa',

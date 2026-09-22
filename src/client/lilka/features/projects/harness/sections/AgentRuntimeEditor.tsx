@@ -57,6 +57,7 @@ type RuntimeOperation = {
     capabilities?: unknown[];
   };
   contract?: unknown;
+  contractReason?: string;
   materialization?: unknown[];
   executionLimits?: unknown;
   completionProbabilityThreshold?: number;

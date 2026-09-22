@@ -1,14 +1,145 @@
 import { expect, test } from 'bun:test';
 import { jsonSchema } from 'ai';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { AgentCompositionSeedService } from '@/server/lilka/agents/outbound/seed/agent-composition-seed.service';
+import { DecisionOrchestratorService } from '@/server/lilka/cognitive-runtime/domain/services/decision-orchestrator.service';
 import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts/tool-set-builder.contract';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { MessageRouter } from '@/server/lilka/messages/inbound/routers/message.router';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { createPersistedRuntimeHarness } from '../../../../fixtures/cognitive-runtime/persisted-runtime-harness';
+
+test('S1OA-18/19 unmodified persisted seeds inspect each decision helper, exact materialization and live argument coverage independently of controller', async () => {
+  const h = await createPersistedRuntimeHarness();
+  try {
+    const installed = await h.app.get(AgentCompositionSeedService).install({
+      projectId: h.projectId,
+      decisionEngine: { kind: 'decision', id: h.decision.id },
+      generativeEngine: { kind: 'model', id: h.model.id },
+    });
+    const router = h.app.get(AgentRouter);
+    const builder = h.app.get(ToolSetBuilderContract);
+    const build = builder.buildToolSet.bind(builder);
+    let inspectionEffects = 0;
+    builder.buildToolSet = async (...args) => {
+      const tools = await build(...args);
+      return {
+        record_status: {
+          ...tools.record_status!,
+          execute: async (...effectArgs: Parameters<NonNullable<typeof tools.record_status.execute>>) => {
+            inspectionEffects++;
+            return tools.record_status!.execute!(...effectArgs);
+          },
+          inputSchema: jsonSchema({
+            type: 'object',
+            properties: { enabled: { type: 'boolean', const: true }, count: { type: 'integer', const: 2 } },
+            required: ['enabled', 'count'],
+            additionalProperties: false,
+          }),
+        },
+      };
+    };
+    h.stub.options.completeDistribution = true;
+    h.stub.options.choose = (id, question) =>
+      id === 'routing_action' ? 'INVOKE_TOOL' : id === 'tool_choice' ? 'tool:record_status' : Object.keys(question.criteria)[0];
+    for (const [key, agent] of Object.entries(installed.agents)) {
+      h.stub.requests.length = 0;
+      h.stub.modelRequests.length = 0;
+      const view = await router.queryAgentEffectiveRuntime({
+        agentId: agent.id,
+        projectId: h.projectId,
+        userPrompt: 'Record the project status.',
+        selectedToolName: 'record_status',
+      });
+      expect(h.stub.requests).toEqual([]);
+      expect(h.stub.modelRequests).toEqual([]);
+      expect(inspectionEffects).toBe(0);
+      expect(view.capabilitySetHashStatus).toBe('available');
+      for (const operation of view.operations) {
+        if (operation.engine?.kind !== 'decision') {
+          expect(operation.contractStatus).toBe('not_applicable');
+          expect(operation.contract).toBeUndefined();
+          if (operation.engine) expect(operation.contractReason).toBe('generative_operation_has_no_system1_contract');
+          continue;
+        }
+        expect({ key, operation: operation.operation, status: operation.contractStatus }).toEqual({ key, operation: operation.operation, status: 'available' });
+        expect(operation.contract).toHaveProperty('providerNeutral.space.questions');
+        expect(operation.contract).toHaveProperty('wire.questions');
+        expect(operation.contract).toHaveProperty('normalization');
+        expect(operation.argumentCoverage.sources).toEqual(['constant']);
+        const covered = operation.argumentCoverage.capabilities as any[];
+        expect(covered).toHaveLength(1);
+        expect(covered[0].requiredFields).toEqual([
+          { name: 'enabled', status: 'resolved', source: 'constant' },
+          { name: 'count', status: 'resolved', source: 'constant' },
+        ]);
+        expect(covered[0].requiredInput).toEqual([]);
+        expect(covered[0].arguments.enabled.value).toBe(true);
+        expect(covered[0].arguments.count.value).toBe(2);
+      }
+      if (key === 'system2Only') continue;
+      const selected = view.operations.find((item) => item.operation === 'tool_selection')!;
+      expect((selected.materialization as any[]).filter((item) => item.questionId === 'tool_choice')).toEqual([
+        {
+          questionId: 'tool_choice',
+          candidateId: 'tool:record_status',
+          kind: 'tool',
+          target: {
+            toolName: 'record_status',
+            description: 'Persist a status record in the isolated test workspace',
+            ...(key.startsWith('system1') ? { openArgumentNames: [] } : {}),
+          },
+        },
+      ]);
+      const argumentContract = view.operations.find((item) => item.operation === 'tool_arguments')!;
+      expect((argumentContract.materialization as any[]).filter((item) => item.kind === 'arg_value')).toEqual([
+        { questionId: 'arg:enabled', candidateId: 'value:true', kind: 'arg_value', target: { value: true } },
+        { questionId: 'arg:count', candidateId: 'value:2', kind: 'arg_value', target: { value: 2 } },
+      ]);
+      // These are unmodified database presets, not a test policy with controller changed to closed.
+      const persisted = await h.db.getRepository(AgentEntity).findOneByOrFail({ id: agent.id });
+      expect(persisted.cognitivePolicy).toEqual(agent.cognitivePolicy);
+      const orchestrator = h.app.get(DecisionOrchestratorService);
+      const selectionContract = selected.contract as any;
+      expect(selectionContract.normalization.find((item: any) => item.questionId === 'tool_choice')).toEqual({
+        questionId: 'tool_choice',
+        kind: 'choice',
+        confidence: 'provider_reported_0_to_1',
+        selectedId: 'answers[questionId].choice',
+        probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
+        candidates: ['tool:record_status'],
+        aliases: {},
+      });
+      await orchestrator.runDomainCycle({ agent: persisted, domain: 'tool_routing', state: selectionContract.providerNeutral.state });
+      expect(h.stub.requests.find((request) => 'tool_choice' in request.questions)).toEqual(selectionContract.wire);
+      h.stub.requests.length = 0;
+      const argsContract = argumentContract.contract as any;
+      expect(argsContract.normalization).toEqual(
+        ['enabled', 'count'].map((name) => ({
+          questionId: `arg:${name}`,
+          kind: 'choice',
+          confidence: 'provider_reported_0_to_1',
+          selectedId: 'answers[questionId].choice',
+          probabilities: 'answers[questionId].probabilities mapped from wire aliases to candidate IDs',
+          candidates: [`value:${name === 'enabled' ? 'true' : '2'}`, key.startsWith('system1') ? 'UNSUPPORTED' : 'SYSTEM_2'],
+          aliases: {},
+        })),
+      );
+      await orchestrator.runDomainCycle({
+        agent: persisted,
+        domain: 'tool_args_closed',
+        state: argsContract.providerNeutral.state,
+        context: { selectedToolName: 'record_status' },
+      });
+      expect(h.stub.requests.find((request) => 'arg:enabled' in request.questions)).toEqual(argsContract.wire);
+    }
+  } finally {
+    await h.close();
+  }
+}, 30000);
 
 test('four persisted composition seeds execute through the public conversation route with their declared controllers', async () => {
   const h = await createPersistedRuntimeHarness();

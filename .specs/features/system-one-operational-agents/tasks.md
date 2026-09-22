@@ -856,13 +856,28 @@ T29 → T30 → T31 → T32
 **Gate**: build
 **Commit**: `fix(cognitive-runtime): complete catalog and provenance contracts`
 
+### T37: Inspect decision helpers independently of controller
+
+**What**: Exceptional user-authorized repair after iteration 3: reuse live authorized capabilities and argument resolution for every controller, and expose exact helper contracts with discriminating materialization assertions.
+**Where**: runtime inspection router/session composition and persisted seed public integration tests.
+**Depends on**: T36
+**Requirement**: S1OA-18, S1OA-19
+**Done when**:
+- [x] Unmodified persisted System2First tool selection exposes its exact wire/normalizer/materialization and live argument coverage; System1First/System1Only retain parity.
+- [x] Generative-only operations explicitly have no System 1 contract, and empty materialization mutations fail exact-value assertions.
+- [x] Focused public tests, aggregate, Firefox, typecheck/build and structural validators are recorded, without changing independent validation FAIL.
+**T37 status**: Local repair implemented and verified; `t37-inspection-evidence.md` records exact preset/API/normalization/mapping assertions and a killed M11. Global Build gate remains coordinated by the orchestrator; independent acceptance remains FAIL until a fresh verifier runs.
+**Tests**: public persisted composition inspection, contract API, production runtime and browser regressions.
+**Gate**: build
+**Commit**: `fix(cognitive-runtime): inspect decision helpers across controllers`
+
 ## Phase Execution Map
 
 ```text
 Phase 1 → Phase 2 → Phase 3 → Phase 4 → Phase 5 → Phase 6 → Phase 7 → Phase 8
 
 T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T11 → T12 → T13
-   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29 → T30 → T31 → T32 → T33 → T34 → T35 → T36
+   → T14 → T15 → T16 → T17 → T18 → T19 → T20 → T21 → T22 → T23 → T24 → T25 → T26 → T27 → T28 → T29 → T30 → T31 → T32 → T33 → T34 → T35 → T36 → T37
 ```
 
 Execution is strictly sequential. At Execute, the 25 tasks pack by whole phase into five task-budgeted batches (5, 5, 5, 5, 5). Because this exceeds one batch, sub-agent batch execution must be offered and explicitly confirmed before dispatch; workers run batches sequentially, never concurrently against the shared checkout.
@@ -922,6 +937,7 @@ Test files are co-located obligations inside the implementation task and are not
 | T34 | T33 | T33 → T34 | ✅ Match |
 | T35 | T34 | T34 → T35 | ✅ Match |
 | T36 | T35 | T35 → T36 | ✅ Match |
+| T37 | T36 | T36 → T37 | ✅ Match |
 
 ## Test Co-location Validation
 

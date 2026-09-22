@@ -30,6 +30,7 @@ export const en: Record<string, Message> = {
   'operational.effectMapping': 'Effect mapping',
   'operational.executionLimits': 'Execution limits',
   'operational.noRequest': 'No runtime request prepared for this operation.',
+  'operational.generativeNoContract': 'This operation uses a generative engine; no System 1 request or response contract applies.',
   'operational.requestToInspect': 'Request to inspect',
   'operational.requestPlaceholder': 'Enter a request to preview the exact runtime contract',
   'operational.fallback': 'Fallback',

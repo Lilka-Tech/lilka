@@ -276,6 +276,13 @@ it('previews score and noul as distinct provider contracts (S1OA-19)', async () 
     expect(container.textContent).toContain('"kind": "noul"');
     expect(container.textContent).toContain('"probabilityTrue": "answers[questionId].noul"');
     expect(container.textContent).not.toContain('selectedId');
+    await act(async () =>
+      root.render(
+        <AgentRuntimeOperationPreview operation={{ ...base, operation: 'generation', contractReason: 'generative_operation_has_no_system1_contract' }} />,
+      ),
+    );
+    expect(container.textContent).toContain('no System 1 request or response contract applies');
+    expect(container.querySelector('pre')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     browser.happyDOM.abort();
