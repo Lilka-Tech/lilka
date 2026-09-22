@@ -1,4 +1,4 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { LinkVerificationService } from './link-verification.service';
 
@@ -33,7 +33,6 @@ export interface RuntimeSecretContext {
  * A reference that cannot be resolved is left untouched by default so a missing optional secret does
  * not crash a launch; callers that require strictness can inspect the returned `unresolved` list.
  */
-@Injectable()
 export class SecretRuntimeResolverService {
   constructor(
     private readonly directory: SecretDirectoryPort,

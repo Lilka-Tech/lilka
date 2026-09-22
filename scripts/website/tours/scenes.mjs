@@ -1,5 +1,52 @@
 import { sleep } from './lib/stage.mjs';
 
+async function showLoadedSkills(stage) {
+  const { page } = stage;
+  const skills = page.getByRole('button', { name: /Expand section Skills/ }).first();
+  if (await skills.count()) await stage.click(skills, { after: 900 });
+  const skillItem = page.getByText('api-review-checklist').first();
+  if (await skillItem.count()) await stage.hover(skillItem, { duration: 600, rest: 900 });
+}
+
+async function showTransparency(stage, ids) {
+  await showLoadedSkills(stage);
+  const { page } = stage;
+  await stage.goto(`/projects/${ids.projectId}/work?conversation=${ids.conversationId}`, { settle: 1200 });
+  const trail = page.locator('[data-tool-call-id]').first();
+  if (!(await trail.count())) return;
+  await stage.scroll(-1_000_000, { duration: 1100, within: trail });
+  await sleep(500);
+  await stage.scroll(380, { duration: 1300, within: trail });
+  const readRange = page.locator('[data-tool-call-id]', { hasText: 'file_read_range' }).first();
+  if (await readRange.count()) {
+    await stage.click(readRange, { duration: 650, offset: { x: 0.3, y: 0.3 }, after: 1500 });
+    await stage.scroll(240, { duration: 1100, within: readRange });
+  }
+  await sleep(1300);
+}
+
+async function showContextHighlights(stage) {
+  const { page } = stage;
+  const file = page.getByText('rounding.md', { exact: true }).first();
+  if (await file.count()) await stage.hover(file, { duration: 700, rest: 900 });
+  const reasoning = page.getByText('Reasoning', { exact: true }).first();
+  if (await reasoning.count()) await stage.click(reasoning, { duration: 550, after: 1400 });
+}
+
+async function showRecordedContext(stage) {
+  await showContextHighlights(stage);
+  const { page } = stage;
+  const trail = page.locator('[data-tool-call-id]').first();
+  if (await trail.count()) {
+    await stage.scroll(420, { duration: 1400, within: trail });
+    await sleep(400);
+    await stage.scroll(1_000_000, { duration: 2400, within: trail });
+  }
+  const evidence = page.getByText('Evidence', { exact: true }).last();
+  if (await evidence.count()) await stage.hover(evidence, { duration: 700, rest: 1600 });
+  await sleep(600);
+}
+
 /**
  * Each scene drives the real Lilka UI against the seeded demo instance. A scene is 10–15 s, shows
  * exactly what the landing section claims, and never mutates the demo data.
@@ -13,29 +60,7 @@ export const scenes = {
     entry: (ids) => `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentIds.reviewer}/capabilities`,
     storage: {},
     poster: 10,
-    async run(stage, ids) {
-      const { page } = stage;
-      // What is loaded: skills are a plain list, not a black box.
-      const skills = page.getByRole('button', { name: /Expand section Skills/ }).first();
-      if (await skills.count()) await stage.click(skills, { after: 900 });
-      const skillItem = page.getByText('api-review-checklist').first();
-      if (await skillItem.count()) await stage.hover(skillItem, { duration: 600, rest: 900 });
-
-      // What got called: open the conversation directly (there is no "Work" nav link) and show its trail.
-      await stage.goto(`/projects/${ids.projectId}/work?conversation=${ids.conversationId}`, { settle: 1200 });
-      const trail = page.locator('[data-tool-call-id]').first();
-      if (await trail.count()) {
-        await stage.scroll(-1_000_000, { duration: 1100, within: trail });
-        await sleep(500);
-        await stage.scroll(380, { duration: 1300, within: trail });
-        const readRange = page.locator('[data-tool-call-id]', { hasText: 'file_read_range' }).first();
-        if (await readRange.count()) {
-          await stage.click(readRange, { duration: 650, offset: { x: 0.3, y: 0.3 }, after: 1500 });
-          await stage.scroll(240, { duration: 1100, within: readRange });
-        }
-      }
-      await sleep(1300);
-    },
+    run: showTransparency,
   },
 
   /** Section "Teach by doing": the conversation is the record — attachment, reasoning, evidence. */
@@ -48,22 +73,7 @@ export const scenes = {
       if (await trail.count()) await stage.scrollToTop({ within: trail });
       await sleep(400);
     },
-    async run(stage) {
-      const { page } = stage;
-      const trail = page.locator('[data-tool-call-id]').first();
-      const file = page.getByText('rounding.md', { exact: true }).first();
-      if (await file.count()) await stage.hover(file, { duration: 700, rest: 900 });
-      const reasoning = page.getByText('Reasoning', { exact: true }).first();
-      if (await reasoning.count()) await stage.click(reasoning, { duration: 550, after: 1400 });
-      if (await trail.count()) {
-        await stage.scroll(420, { duration: 1400, within: trail });
-        await sleep(400);
-        await stage.scroll(1_000_000, { duration: 2400, within: trail });
-      }
-      const evidence = page.getByText('Evidence', { exact: true }).last();
-      if (await evidence.count()) await stage.hover(evidence, { duration: 700, rest: 1600 });
-      await sleep(600);
-    },
+    run: showRecordedContext,
   },
 
   /** Section "Agencies": the process is explicit — steps, owners, a review gate that can send work back. */
