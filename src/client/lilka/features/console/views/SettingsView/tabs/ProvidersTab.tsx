@@ -46,7 +46,14 @@ const emptyDraft = (): ProviderDraft => ({
   name: '',
   baseUrl: '',
   apiKey: '',
-  authFields: [createAuthFieldDraft({ target: 'header', name: 'Authorization', value: '', prefix: 'Bearer ' })],
+  authFields: [
+    createAuthFieldDraft({
+      target: 'header',
+      name: 'Authorization',
+      value: '',
+      prefix: 'Bearer ',
+    }),
+  ],
   billingMode: ProviderBillingMode.UNKNOWN,
 });
 
@@ -87,6 +94,174 @@ const providerHasAuth = (provider: { hasApiKey?: boolean; authFields?: Array<{ c
 const canTestProvider = (provider: { name: string; hasApiKey?: boolean; authFields?: Array<{ configured?: boolean }> | null }) =>
   providerHasAuth(provider) || isLocalProvider(provider.name);
 
+type ProviderListItem = {
+  id: string;
+  name: string;
+  baseUrl: string;
+  billingMode: ProviderBillingMode;
+  hasApiKey?: boolean;
+  authFields?: Array<{
+    target: AuthFieldTarget;
+    name: string;
+    prefix?: string | null;
+    configured: boolean;
+  }> | null;
+};
+
+type ProviderTestResult = {
+  ok: boolean;
+  error?: string | null;
+  modelCount?: number;
+};
+
+function providerGridItem(
+  provider: ProviderListItem,
+  state: {
+    isTesting: boolean;
+    testResult?: ProviderTestResult;
+    removePending: boolean;
+  },
+  actions: {
+    openFreeWizard: () => void;
+    test: () => void;
+    edit: () => void;
+    remove: () => void;
+  },
+): ConsoleCatalogGridItem {
+  if (provider.name === ProviderName.LILKA_FREE) {
+    return {
+      id: provider.id,
+      name: providerDisplayName(provider.name),
+      description: uiText('lilkaFree.providerDescription'),
+      icon: 'Model',
+      badges: <Chip tone="ok">{uiText('lilkaFree.free')}</Chip>,
+      footer: (
+        <div
+          style={{
+            display: 'flex',
+            gap: 6,
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={actions.openFreeWizard}>
+            {uiText('lilkaFree.setup')}
+          </Button>
+        </div>
+      ),
+    };
+  }
+
+  const hasAuth = providerHasAuth(provider);
+  const systemProvider = isSystemProvider(provider.name);
+  return {
+    id: provider.id,
+    name: providerDisplayName(provider.name),
+    description: provider.name === ProviderName.TYPESAFE ? 'https://api.typesafe.ai/v1/systemone · decision engine (Jev)' : provider.baseUrl,
+    icon: 'Tool',
+    badges: <ProviderBadges provider={provider} hasAuth={hasAuth} systemProvider={systemProvider} />,
+    footer: (
+      <ProviderCardActions
+        provider={provider}
+        hasAuth={hasAuth}
+        systemProvider={systemProvider}
+        showTest={canTestProvider(provider)}
+        state={state}
+        actions={actions}
+      />
+    ),
+  };
+}
+
+function ProviderBadges({ provider, hasAuth, systemProvider }: { provider: ProviderListItem; hasAuth: boolean; systemProvider: boolean }) {
+  const billingTone = provider.billingMode === 'local' ? 'ok' : provider.billingMode === 'metered' ? 'default' : 'info';
+  const billingLabel =
+    provider.billingMode === 'local'
+      ? 'local'
+      : provider.billingMode === 'metered'
+        ? uiText('components.metered.b0e9c2')
+        : uiText('console.unknown.cost.353cd6');
+  return (
+    <>
+      <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? uiText('components.system.2bd603') : 'custom'}</Chip>
+      {hasAuth ? <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip> : null}
+      <Chip tone={billingTone}>{billingLabel}</Chip>
+    </>
+  );
+}
+
+function ProviderCardActions({
+  provider,
+  hasAuth,
+  systemProvider,
+  showTest,
+  state,
+  actions,
+}: {
+  provider: ProviderListItem;
+  hasAuth: boolean;
+  systemProvider: boolean;
+  showTest: boolean;
+  state: {
+    isTesting: boolean;
+    testResult?: ProviderTestResult;
+    removePending: boolean;
+  };
+  actions: { test: () => void; edit: () => void; remove: () => void };
+}) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        gap: 6,
+        flexWrap: 'wrap',
+        justifyContent: 'flex-end',
+      }}
+    >
+      <ProviderTestStatus result={state.testResult} />
+      {showTest ? (
+        <Button variant="default" size="sm" disabled={state.isTesting} onClick={actions.test}>
+          {state.isTesting ? uiText('components.testing.982c61') : uiText('components.test.25b9d5')}
+        </Button>
+      ) : null}
+      <Button variant={hasAuth ? 'ghost' : 'default'} size="sm" onClick={actions.edit}>
+        {hasAuth ? uiText('chat.edit.2b5f23') : uiText('console.add.api.key.5f9528')}
+      </Button>
+      <ProviderDeleteButton providerName={provider.name} hidden={systemProvider} pending={state.removePending} onRemove={actions.remove} />
+    </div>
+  );
+}
+
+function ProviderTestStatus({ result }: { result?: ProviderTestResult }) {
+  if (!result) return null;
+  const message = result.ok
+    ? uiText('console.models.d910d3', { value0: result.modelCount ?? 0 })
+    : (result.error ?? uiText('console.provider.test.failed.try.again.4a937c'));
+  return (
+    <InlineStatus tone={result.ok ? 'success' : 'error'} compact>
+      {message}
+    </InlineStatus>
+  );
+}
+
+function ProviderDeleteButton({ providerName, hidden, pending, onRemove }: { providerName: string; hidden: boolean; pending: boolean; onRemove: () => void }) {
+  if (hidden) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      iconOnly
+      aria-label={uiText('console.delete.provider.e43ea5', {
+        value0: providerName,
+      })}
+      disabled={pending}
+      onClick={onRemove}
+    >
+      <Icon name="Trash" size="sm" />
+    </Button>
+  );
+}
+
 export function ProvidersTab() {
   const utils = trpc.useUtils();
   const providers = trpc.providerRouter.queryProviders.useQuery();
@@ -110,8 +285,11 @@ export function ProvidersTab() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingDraft, setEditingDraft] = useState<ProviderDraft | null>(null);
   const [testingProviderId, setTestingProviderId] = useState<string | null>(null);
-  const [pendingProviderDelete, setPendingProviderDelete] = useState<{ id: string; name: string } | null>(null);
-  const [testResults, setTestResults] = useState<Record<string, { ok: boolean; error?: string | null; modelCount?: number }>>({});
+  const [pendingProviderDelete, setPendingProviderDelete] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [testResults, setTestResults] = useState<Record<string, ProviderTestResult>>({});
   const [freeWizardOpen, setFreeWizardOpen] = useState(false);
 
   const saveNew = async () => {
@@ -178,84 +356,32 @@ export function ProvidersTab() {
     } catch (error) {
       setTestResults((current) => ({
         ...current,
-        [providerId]: { ok: false, error: error instanceof Error ? error.message : uiText('console.provider.test.failed.1cf592') },
+        [providerId]: {
+          ok: false,
+          error: error instanceof Error ? error.message : uiText('console.provider.test.failed.1cf592'),
+        },
       }));
     } finally {
       setTestingProviderId(null);
     }
   };
 
-  const providerGridItems: ConsoleCatalogGridItem[] = providerList.map((p) => {
-    const hasAuth = providerHasAuth(p);
-    const systemProvider = isSystemProvider(p.name);
-    const showTest = canTestProvider(p);
-    const isTesting = testingProviderId === p.id;
-    const testResult = testResults[p.id];
-
-    if (p.name === ProviderName.LILKA_FREE) {
-      return {
-        id: p.id,
-        name: providerDisplayName(p.name),
-        description: uiText('lilkaFree.providerDescription'),
-        icon: 'Model',
-        badges: <Chip tone="ok">{uiText('lilkaFree.free')}</Chip>,
-        footer: (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-            <Button variant="primary" size="sm" leftIcon={<Icon name="Settings" size="sm" />} onClick={() => setFreeWizardOpen(true)}>
-              {uiText('lilkaFree.setup')}
-            </Button>
-          </div>
-        ),
-      };
-    }
-
-    return {
-      id: p.id,
-      name: providerDisplayName(p.name),
-      description: p.name === ProviderName.TYPESAFE ? 'https://api.typesafe.ai/v1/systemone · decision engine (Jev)' : p.baseUrl,
-      icon: 'Tool',
-      badges: (
-        <>
-          <Chip tone={systemProvider ? 'default' : 'ok'}>{systemProvider ? uiText('components.system.2bd603') : 'custom'}</Chip>
-          {hasAuth ? <Chip tone="ok">{uiText('components.authentication.configured.48df4a')}</Chip> : null}
-          <Chip tone={p.billingMode === 'local' ? 'ok' : p.billingMode === 'metered' ? 'default' : 'info'}>
-            {p.billingMode === 'local' ? 'local' : p.billingMode === 'metered' ? uiText('components.metered.b0e9c2') : uiText('console.unknown.cost.353cd6')}
-          </Chip>
-        </>
-      ),
-      footer: (
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {testResult ? (
-            <InlineStatus tone={testResult.ok ? 'success' : 'error'} compact>
-              {testResult.ok
-                ? uiText('console.models.d910d3', { value0: testResult.modelCount ?? 0 })
-                : (testResult.error ?? uiText('console.provider.test.failed.try.again.4a937c'))}
-            </InlineStatus>
-          ) : null}
-          {showTest ? (
-            <Button variant="default" size="sm" disabled={isTesting} onClick={() => void handleTestProvider(p.id)}>
-              {isTesting ? uiText('components.testing.982c61') : uiText('components.test.25b9d5')}
-            </Button>
-          ) : null}
-          <Button variant={hasAuth ? 'ghost' : 'default'} size="sm" onClick={() => startEdit(p)}>
-            {hasAuth ? uiText('chat.edit.2b5f23') : uiText('console.add.api.key.5f9528')}
-          </Button>
-          {systemProvider ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              iconOnly
-              aria-label={uiText('console.delete.provider.e43ea5', { value0: p.name })}
-              disabled={remove.isPending}
-              onClick={() => setPendingProviderDelete({ id: p.id, name: p.name })}
-            >
-              <Icon name="Trash" size="sm" />
-            </Button>
-          )}
-        </div>
-      ),
-    };
-  });
+  const providerGridItems = providerList.map((provider) =>
+    providerGridItem(
+      provider,
+      {
+        isTesting: testingProviderId === provider.id,
+        testResult: testResults[provider.id],
+        removePending: remove.isPending,
+      },
+      {
+        openFreeWizard: () => setFreeWizardOpen(true),
+        test: () => void handleTestProvider(provider.id),
+        edit: () => startEdit(provider),
+        remove: () => setPendingProviderDelete({ id: provider.id, name: provider.name }),
+      },
+    ),
+  );
 
   const editingProvider = editingId ? providerList.find((p) => p.id === editingId) : null;
 
@@ -277,7 +403,12 @@ export function ProvidersTab() {
         variant="danger"
         isPending={remove.isPending}
         errorMessage={remove.error?.message ?? null}
-        onConfirm={() => pendingProviderDelete && remove.mutate(pendingProviderDelete.id, { onSuccess: () => setPendingProviderDelete(null) })}
+        onConfirm={() =>
+          pendingProviderDelete &&
+          remove.mutate(pendingProviderDelete.id, {
+            onSuccess: () => setPendingProviderDelete(null),
+          })
+        }
         onCancel={() => {
           if (!remove.isPending) setPendingProviderDelete(null);
         }}
@@ -315,7 +446,9 @@ export function ProvidersTab() {
       {editingProvider && editingDraft ? (
         <ProviderEditDialog
           open
-          title={uiText('console.edit.provider.4a699f', { value0: editingProvider.name })}
+          title={uiText('console.edit.provider.4a699f', {
+            value0: editingProvider.name,
+          })}
           draft={editingDraft}
           nameReadOnly={isSystemProvider(editingProvider.name)}
           isPending={update.isPending}
@@ -417,7 +550,13 @@ function ProviderEditDialog({
         tabIndex={-1}
         disabled={isPending}
         onClick={onClose}
-        style={{ position: 'absolute', inset: 0, cursor: 'default', border: 0, background: 'transparent' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          cursor: 'default',
+          border: 0,
+          background: 'transparent',
+        }}
       />
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} style={providerEditDialogStyle}>
         <div
@@ -431,7 +570,17 @@ function ProviderEditDialog({
           }}
         >
           <Icon name="Tool" size="sm" style={{ color: 'var(--lk-accent)', flexShrink: 0 }} aria-hidden />
-          <h2 id={titleId} style={{ margin: 0, flex: 1, minWidth: 0, fontSize: 15, fontWeight: 650, lineHeight: 1.35 }}>
+          <h2
+            id={titleId}
+            style={{
+              margin: 0,
+              flex: 1,
+              minWidth: 0,
+              fontSize: 15,
+              fontWeight: 650,
+              lineHeight: 1.35,
+            }}
+          >
             {title}
           </h2>
           <Button variant="ghost" size="sm" iconOnly aria-label={uiText('components.close.7b2006')} disabled={isPending} onClick={onClose}>
@@ -498,7 +647,13 @@ function ProviderForm({
   return (
     <div style={shellStyle}>
       {title ? <div style={{ fontSize: 12, fontWeight: 600 }}>{title}</div> : null}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 8 }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
+          gap: 8,
+        }}
+      >
         <Field
           label={uiText('console.provider.name.c734ce')}
           hint={nameReadOnly ? uiText('console.the.name.identifies.this.system.integration.and.cannot.be.ad8148') : undefined}
@@ -551,7 +706,15 @@ function ProviderForm({
       </Field>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
           <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{uiText('console.authentication.fields.5f143d')}</div>
           <Button
             variant="ghost"
@@ -581,7 +744,11 @@ function ProviderForm({
                 className="lk-select lk-control-compact"
                 aria-label={uiText('console.authentication.field.target.72498d')}
                 value={field.target}
-                onChange={(e) => updateAuthField(index, { target: e.target.value as AuthFieldTarget })}
+                onChange={(e) =>
+                  updateAuthField(index, {
+                    target: e.target.value as AuthFieldTarget,
+                  })
+                }
                 style={{ ...inputStyle, width: '100%', minWidth: 0 }}
               >
                 <option value="header">Header</option>
@@ -648,7 +815,18 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
       <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--lk-fg-2)' }}>{label}</span>
       {children}
-      {hint ? <span style={{ fontSize: 10.5, lineHeight: 1.35, color: 'var(--lk-fg-3)', overflowWrap: 'anywhere' }}>{hint}</span> : null}
+      {hint ? (
+        <span
+          style={{
+            fontSize: 10.5,
+            lineHeight: 1.35,
+            color: 'var(--lk-fg-3)',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {hint}
+        </span>
+      ) : null}
     </div>
   );
 }
