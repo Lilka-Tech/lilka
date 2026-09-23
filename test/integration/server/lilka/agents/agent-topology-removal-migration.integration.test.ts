@@ -63,4 +63,25 @@ describe('AgentTopologyRemovalMigrationSeed', () => {
     expect(REMOVED_AGENT_TOPOLOGY_COLUMNS.every((name) => columns.some((column) => column.name === name))).toBe(true);
     await source.destroy();
   });
+
+  it('rebuilds while foreign key enforcement is on and a child table references agent_entity', async () => {
+    const source = await database();
+    await source.query('PRAGMA foreign_keys=ON');
+    // A child table with a foreign key to agent_entity is what made DROP TABLE fail.
+    await source.query(
+      'CREATE TABLE task_entity (id varchar PRIMARY KEY NOT NULL, agentId varchar, FOREIGN KEY ("agentId") REFERENCES "agent_entity" ("id") ON DELETE CASCADE)',
+    );
+    await source.query('INSERT INTO task_entity(id, agentId) VALUES (?, ?)', ['task-1', 'agent-1']);
+
+    await new AgentTopologyRemovalMigrationSeed(source).runPostListenBootstrap();
+
+    const columns = (await source.query('PRAGMA table_info("agent_entity")')) as Array<{ name: string }>;
+    expect(columns.map(({ name }) => name)).toEqual(['id', 'name', 'executionSequence', 'toolUseMode']);
+    // FK enforcement must be restored and the referenced row must survive the rebuild.
+    expect(await source.query('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
+    expect(await source.query('PRAGMA foreign_key_check')).toEqual([]);
+    expect(await source.query('SELECT agentId FROM task_entity')).toEqual([{ agentId: 'agent-1' }]);
+    expect((await source.query('SELECT id FROM lilka_schema_migration WHERE id = ?', [AGENT_TOPOLOGY_REMOVAL_MIGRATION_ID])).length).toBe(1);
+    await source.destroy();
+  });
 });

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { AGENT_RUNTIME_CONFIGURATION_MIGRATION_ID } from './execution-sequence-migration.seed';
 
 export const AGENT_TOPOLOGY_REMOVAL_MIGRATION_ID = '202609220002-remove-agent-cognitive-topology';
@@ -68,21 +68,38 @@ export class AgentTopologyRemovalMigrationSeed {
     ])) as Array<{ metadata: string }>;
     if (provenance.length !== 1) throw new Error('Agent topology removal requires completed runtime migration provenance');
 
-    await runSerializedTransaction(this.dataSource, async (manager) => {
-      const schema = (await manager.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'agent_entity'")) as Array<{ sql: string }>;
-      if (!schema[0]?.sql) throw new Error('agent_entity schema is unavailable');
-      const retained = columns.map(({ name }) => name).filter((name) => !(REMOVED_AGENT_TOPOLOGY_COLUMNS as readonly string[]).includes(name));
-      const quoted = retained.map((name) => `"${name.replaceAll('"', '""')}"`).join(', ');
-      const temporaryTable = 'agent_entity_without_topology';
-      await manager.query(`DROP TABLE IF EXISTS "${temporaryTable}"`);
-      await manager.query(rebuildCreateTableSql(schema[0].sql, temporaryTable));
-      await manager.query(`INSERT INTO "${temporaryTable}" (${quoted}) SELECT ${quoted} FROM "agent_entity"`);
-      await manager.query('DROP TABLE "agent_entity"');
-      await manager.query(`ALTER TABLE "${temporaryTable}" RENAME TO "agent_entity"`);
-      await manager.query('INSERT OR IGNORE INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
-        AGENT_TOPOLOGY_REMOVAL_MIGRATION_ID,
-        JSON.stringify({ removedColumns: removedColumns.map(({ name }) => name).sort(), provenance: AGENT_RUNTIME_CONFIGURATION_MIGRATION_ID }),
-      ]);
+    // SQLite ignores foreign_keys changes inside a transaction. Hold the write slot
+    // across disable/rebuild/restore; otherwise dropping agent_entity while it is
+    // referenced by child tables' foreign keys fails with SQLITE_CONSTRAINT.
+    await serializeDataSourceWrite(this.dataSource, async () => {
+      const [{ foreign_keys: enforcement }] = (await this.dataSource.query('PRAGMA foreign_keys')) as Array<{ foreign_keys: number }>;
+      await this.dataSource.query('PRAGMA foreign_keys=OFF');
+      try {
+        await runSerializedTransaction(this.dataSource, async (manager) => {
+          const schema = (await manager.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'agent_entity'")) as Array<{ sql: string }>;
+          if (!schema[0]?.sql) throw new Error('agent_entity schema is unavailable');
+          const definitions = (await manager.query(
+            "SELECT sql FROM sqlite_master WHERE tbl_name = 'agent_entity' AND type IN ('index', 'trigger') AND sql IS NOT NULL",
+          )) as Array<{ sql: string }>;
+          const retained = columns.map(({ name }) => name).filter((name) => !(REMOVED_AGENT_TOPOLOGY_COLUMNS as readonly string[]).includes(name));
+          const quoted = retained.map((name) => `"${name.replaceAll('"', '""')}"`).join(', ');
+          const temporaryTable = 'agent_entity_without_topology';
+          await manager.query(`DROP TABLE IF EXISTS "${temporaryTable}"`);
+          await manager.query(rebuildCreateTableSql(schema[0].sql, temporaryTable));
+          await manager.query(`INSERT INTO "${temporaryTable}" (${quoted}) SELECT ${quoted} FROM "agent_entity"`);
+          await manager.query('DROP TABLE "agent_entity"');
+          await manager.query(`ALTER TABLE "${temporaryTable}" RENAME TO "agent_entity"`);
+          for (const { sql } of definitions) await manager.query(sql);
+          const violations = (await manager.query('PRAGMA foreign_key_check')) as unknown[];
+          if (violations.length) throw new Error(`Agent topology removal failed foreign_key_check (${violations.length} violations)`);
+          await manager.query('INSERT OR IGNORE INTO lilka_schema_migration(id, appliedAt, metadata) VALUES (?, CURRENT_TIMESTAMP, ?)', [
+            AGENT_TOPOLOGY_REMOVAL_MIGRATION_ID,
+            JSON.stringify({ removedColumns: removedColumns.map(({ name }) => name).sort(), provenance: AGENT_RUNTIME_CONFIGURATION_MIGRATION_ID }),
+          ]);
+        });
+      } finally {
+        await this.dataSource.query(`PRAGMA foreign_keys=${enforcement ? 'ON' : 'OFF'}`);
+      }
     });
   }
 }

@@ -90,6 +90,51 @@ it('runs the persisted captured memory Action after the live Action is edited an
   }
 });
 
+it('creates the reaction table on an existing database that never had it', async () => {
+  const db = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: false, entities: [HookReactionDispatchEntity] }).initialize();
+  try {
+    const before = (await db.query('PRAGMA table_info("hook_reaction_dispatch_entity")')) as unknown[];
+    expect(before).toHaveLength(0);
+    const migration = new HookReactionSnapshotMigrationSeed(db);
+    await migration.onModuleInit();
+    const columns = (await db.query('PRAGMA table_info("hook_reaction_dispatch_entity")')) as Array<{ name: string }>;
+    expect(columns.map((column) => column.name)).toEqual(
+      expect.arrayContaining([
+        'id',
+        'hookExecutionId',
+        'actionId',
+        'actionSnapshot',
+        'status',
+        'attempt',
+        'claimedBy',
+        'claimedAt',
+        'failureCode',
+        'createdAt',
+        'updatedAt',
+      ]),
+    );
+    const repository = new TypeOrmReactionRepository(db.getRepository(HookReactionDispatchEntity), migration);
+    const input = {
+      id: randomUUID(),
+      hookExecutionId: randomUUID(),
+      actionId: randomUUID(),
+      actionSnapshot: {
+        kind: 'memory-extraction' as const,
+        config: { kind: 'transform' },
+        revision: 1,
+        scope: { user: randomUUID(), project: randomUUID(), agent: randomUUID() },
+        target: { type: 'user' as const, id: randomUUID() },
+      },
+    };
+    const created = await repository.createUnique(input);
+    expect(created.actionSnapshot).toEqual(input.actionSnapshot);
+    // The unique identity index must prevent duplicate dispatches.
+    expect((await repository.createUnique(input)).id).toBe(created.id);
+  } finally {
+    await db.destroy();
+  }
+});
+
 it('adds the captured Action column once on an existing reaction table', async () => {
   const db = await new DataSource({ type: 'sqlite', database: ':memory:', synchronize: false, entities: [HookReactionDispatchEntity] }).initialize();
   try {
