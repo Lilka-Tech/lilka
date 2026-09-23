@@ -15,11 +15,11 @@ Implement these tasks with the `tlc-spec-driven` skill: activate it by name and 
 | --- | --- | --- | --- | --- |
 | Shared schemas and pure domain services | unit | Every branch maps 1:1 to relevant ACs; every listed ordering, condition, retry, cycle, boundary/effect, and redaction edge case has a dedicated assertion | `test/unit/server/lilka/modules/hooks/*.test.ts` | `bun run test:bounded -- bun test test/unit/server/lilka/modules/hooks` |
 | Persistence, migration, repositories | integration | Real SQLite schema/read/write, ownership deletion, idempotent second run, concurrency claim, missing reference, and rollback/error paths | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
-| Runtime and adapters | integration | Every Action kind and lifecycle boundary: happy path, cancellation, authorization denial, unavailable dependency, invalid effect, failure policy, and correlated trace | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
+| Runtime and adapters | integration | Every Action kind and lifecycle boundary: happy path, cancellation, authorization denial, unavailable dependency, invalid effect, failure policy, and correlated trace; Agent prompts and registered scripts resolve only allowed inputs | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
 | Routes and configuration API | integration | CRUD/preview/inspection happy paths plus every validation, authorization, conflict, and unavailable-reference failure | `test/integration/server/lilka/hooks/*.integration.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/hooks` |
 | Snapshot and Agent copy portability | integration | Round-trip across installations, no local IDs, disabled unresolved binding, customization, atomic rollback, and second import | `test/integration/server/lilka/projects/*hook*.integration.test.ts` and `test/unit/server/lilka/modules/agents/*hook*.test.ts` | `bun run test:bounded -- bun test test/integration/server/lilka/projects test/unit/server/lilka/modules/agents` |
-| React configuration and inspection UI | unit DOM | Every edited field, three scopes, inherited/winning provenance, disabled override, invalid-draft retention, and redacted execution state | `test/unit/client/lilka/features/hooks/*.dom.test.tsx` | `bun run test:bounded -- bun test test/unit/client/lilka/features/hooks` |
-| User-visible desktop lifecycle | e2e | Configure, reload, execute, inspect, disable inheritance, validate field error, and prove removed legacy controls | `test/e2e/lilka/hooks/*.e2e.test.ts` | `bun run test:bounded -- bun test test/e2e/lilka/hooks` |
+| React configuration and inspection UI | unit DOM | Every edited field, three scopes, mixed provenance, disabled override, Agent/script selectors and previews, persisted Action reload, invalid-draft retention, and redacted execution state | `test/unit/client/lilka/features/hooks/*.dom.test.tsx` | `bun run test:bounded -- bun test test/unit/client/lilka/features/hooks` |
+| User-visible desktop lifecycle | e2e | Configure, reload, execute, inspect mixed override/compose, disable only override inheritance, validate Agent/script fields, and prove removed legacy controls | `test/e2e/lilka/hooks/*.e2e.test.ts` | `bun run test:bounded -- bun test test/e2e/lilka/hooks` |
 | Real Engine/memory/tool behavior | e2e | Traditional and fast/local Engines, MCP, shell+RTK, memory reload, AGENTS.md, compression threshold, progressive discovery, child Agent, interruption, and no legacy branch | `test/e2e/lilka/hooks/*.e2e.test.ts` | `bun run test:bounded -- bun test test/e2e/lilka/hooks` |
 | Entity/config/module wiring | none | Typecheck, dependency rules, schema bootstrap, build, and relevant integration consumer prove wiring | source locations | Build gate |
 
@@ -66,9 +66,13 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 
 `T24 → T25 → T26 → T27 → T28`
 
-### Phase 8: Legacy removal and real closure
+### Phase 8: Approved mixed resolution and Action authoring corrections
 
-`T28 → T45 → T46 → T47 → T48 → T30 → T31 → T32`
+`T28 → T49 → T50 → T51 → T52 → T53`
+
+### Phase 9: Legacy removal and real closure
+
+`T53 → T45 → T46 → T47 → T48 → T30 → T31 → T32`
 
 ## Task Breakdown
 
@@ -678,16 +682,92 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Tests**: e2e
 **Gate**: build
 
+### T49: Resolve override and compose independently
+
+**What**: Merge the winning override with applicable compose definitions for one event without losing either chain's provenance.
+**Where**: `src/server/lilka/hooks/application/planning/effective-hook-plan-resolver.ts`
+**Depends on**: T28
+**Reuses**: T3 resolver, bounded conditions, deterministic order comparator, and immutable plan hashing.
+**Requirement**: HAR-02–06, HAR-47, HAR-55–56
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Unit tests assert mixed User/Project/Agent ordering, winning override placement by order and ID, condition-false fallback, disabled override plus surviving compose, empty plan, and stable revision/provenance.
+- [ ] Plan preview and execution consume the same ordered definition list; no event-wide mode switch drops compose definitions.
+- [ ] Quick gate passes; commit is `fix(hooks): compose alongside scoped override`.
+**Tests**: unit
+**Gate**: quick
+
+### T50: Resolve Agent Action prompt templates at execution
+
+**What**: Validate and resolve an editable event-variable prompt before invoking the selected normal Agent.
+**Where**: `src/server/lilka/hooks/outbound/actions/agent-action.adapter.ts`
+**Depends on**: T49
+**Reuses**: T13 Agent runner, frozen Hook event, template validation, live Agent authority, and parent-run correlation.
+**Requirement**: HAR-07, HAR-10, HAR-49, HAR-57
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] The saved Agent Action config contains an Agent reference and bounded prompt template; draft validation rejects unsupported variables and execution revalidates against the event snapshot.
+- [ ] Integration tests prove the resolved prompt reaches the referenced Agent with that Agent's configured Engine plan, and cover missing Agent, unsupported variable, permission denial, cancellation, recursion, and redacted trace.
+- [ ] Full gate passes; commit is `feat(hooks): resolve agent action prompts`.
+**Tests**: integration
+**Gate**: full
+
+### T51: Execute registered script Actions from bounded configuration
+
+**What**: Bind script Actions to registered script references and validated arguments, timeout, output limit, cwd, and permissions.
+**Where**: `src/server/lilka/hooks/outbound/actions/operational-action.adapters.ts`
+**Depends on**: T50
+**Reuses**: T6 `ScriptPort` and controlled process adapter, existing script registration if available, authorization checks, cancellation, and output bounding. A production script catalog adapter is required if only the port exists.
+**Requirement**: HAR-08, HAR-10, HAR-53, HAR-59
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Draft validation rejects inline code, missing registrations, unauthorized scripts, invalid args, and out-of-range limits; runtime rechecks the live registration and authority before process start.
+- [ ] Integration tests prove authorized execution plus denial, removed script, timeout, cancellation, non-zero exit, bounded output, and redacted invocation evidence.
+- [ ] Full gate passes; commit is `feat(hooks): bind registered script actions`.
+**Tests**: integration
+**Gate**: full
+
+### T52: Edit Agent and script Actions with safe previews
+
+**What**: Replace generic reference/input fields for Agent and script kinds with typed selectors, prompt or argument controls, limits, and redacted previews.
+**Where**: `src/client/lilka/features/hooks/HookActionEditor.tsx`
+**Depends on**: T51
+**Reuses**: T25 editor, generated tRPC catalog queries, field diagnostics, and existing redaction UI.
+**Requirement**: HAR-38–41, HAR-43, HAR-58–59
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Agent cards select an existing Agent, edit prompt template, show supported event variables and a redacted resolved preview; Engine choice is displayed from Agent configuration.
+- [ ] Script cards select a registered script, edit structured args/timeout/output limit, and preview cwd/permission/invocation without executing or accepting inline code.
+- [ ] DOM tests cover editable values, validation errors, protected-value redaction, and retained invalid drafts; Quick gate passes; commit is `feat(ui): edit typed hook actions`.
+**Tests**: unit
+**Gate**: quick
+
+### T53: Persist and inspect complete scoped Hook drafts
+
+**What**: Map every edited Action into the mutation, reload the saved definition, and inspect the effective mixed plan and execution result.
+**Where**: `src/client/lilka/features/hooks/ScopedHookConfiguration.tsx`
+**Depends on**: T52
+**Reuses**: T21 Hook configuration API, T26 scope surfaces, T27 inspection, revision conflicts, and generated tRPC hooks.
+**Requirement**: HAR-38–43, HAR-55–56, HAR-58–59
+**Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
+**Done when**:
+- [ ] Create/update awaits server success, preserves Action IDs/config/condition/order/failure policy, reloads persisted data, and displays validation or revision conflicts without false success.
+- [ ] DOM/API integration assertions show the same mixed plan and disabled override reason in preview and execution, with all Agent/script Action fields intact after reload.
+- [ ] Full gate passes; commit is `fix(ui): persist scoped hook actions`.
+**Tests**: unit DOM and integration
+**Gate**: full
+
 ### T45: Cut message and conversation lifecycle over to Hook runtime
 
 **What**: Replace message, model, tool, compaction, subagent, conversation archive/delete, and module wiring reads of Behavior lifecycle services with the scoped Hook coordinator and stable lifecycle.
 **Where**: `src/server/lilka/messages/`, `src/server/lilka/conversations/`, `src/server/lilka/hooks/`
-**Depends on**: T28
+**Depends on**: T53
 **Reuses**: `HookRuntimeCoordinator`, `EffectiveHookPlanResolver`, `StableAgentLifecycle`, context/action adapters, and Hook execution traces.
 **Requirement**: HAR-19–32, HAR-41–42, HAR-44–51
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
 - [ ] MessagesModule provides the Hook runtime coordinator/plan/action seams and no longer imports SystemBehaviorsModule.
+- [ ] The stable lifecycle sink dispatches the captured plan rather than returning without work; real Agent and script adapters are registered in production.
 - [ ] Message, model, tool, compaction, subagent, and conversation lifecycle consumers contain no System Behavior service/emitter/session-context imports or dispatch branches.
 - [ ] Integration assertions prove the real stable boundaries still execute through captured Hook plans; Full gate passes; commit is `refactor(hooks): cut message lifecycle to hooks`.
 **Tests**: integration
@@ -759,10 +839,10 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Where**: `test/e2e/lilka/hooks/`
 **Depends on**: T30
 **Reuses**: Isolated E2E server, desktop fixtures, Hook API, and execution debugger selectors.
-**Requirement**: HAR-02–06, HAR-38–43, HAR-47, HAR-50, HAR-52
+**Requirement**: HAR-02–06, HAR-38–43, HAR-47, HAR-50, HAR-52, HAR-55–56, HAR-58–59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `playwright`, `git-commit-identity`
 **Done when**:
-- [ ] Real browser assertions cover all named user-visible outcomes and confirm legacy controls remain absent after reload.
+- [ ] Real browser assertions cover mixed compose/override, Agent prompt and script previews, Action persistence after reload, execution inspection, disabled override with surviving compose, field errors, and absent legacy controls.
 - [ ] At least 8 task-owned E2E scenarios pass without synthetic state injection.
 - [ ] Quick gate passes; commit is `test(hooks): validate scoped lifecycle ui`.
 **Tests**: e2e
@@ -774,11 +854,11 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Where**: `test/e2e/lilka/hooks/hook-action-runtime.e2e.test.ts`
 **Depends on**: T31
 **Reuses**: Persisted runtime harnesses, real LM Studio/Jev opt-ins, memory lifecycle, MCP/tool fixtures, child Agent fixtures, and migration databases.
-**Requirement**: HAR-01–54
+**Requirement**: HAR-01–59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
 - [ ] Tests execute traditional and fast/local Engines, progressive tools, shell+RTK, MCP, Agent-as-Tool, memory reload, AGENTS.md, compression threshold, interruption, async retry, snapshot round-trip, and double migration.
-- [ ] Source scans prove zero forbidden legacy runtime reads/names; all 54 ACs map to exact assertions in the coverage table.
+- [ ] Source scans prove zero forbidden legacy runtime reads/names; all 59 ACs map to exact assertions in the coverage table.
 - [ ] `bun run generate:check`, `bun run check`, `bun run test`, `bun run test:e2e`, `bun run build`, and relevant real-provider opt-ins pass with counts recorded.
 - [ ] Build gate passes; commit is `test(hooks): prove hook action runtime`.
 **Tests**: e2e
@@ -794,7 +874,8 @@ Phase 4: T12 → T13 → T14 → T15 → T16
 Phase 5: T16 → T17 → T18 → T19 → T20 → T40 → T36 → T37 → T39 → T35 → T38 → T33 → T41 → T42 → T43 → T44 → T34
 Phase 6: T34 → T21 → T22 → T23 → T24
 Phase 7: T24 → T25 → T26 → T27 → T28
-Phase 8: T28 → T45 → T46 → T47 → T48 → T30 → T31 → T32
+Phase 8: T28 → T49 → T50 → T51 → T52 → T53
+Phase 9: T53 → T45 → T46 → T47 → T48 → T30 → T31 → T32
 ```
 
 ## Task Granularity Check
@@ -814,7 +895,8 @@ Phase 8: T28 → T45 → T46 → T47 → T48 → T30 → T31 → T32
 | T34 | Final cognitive module/fixture deletion and global zero proof after all callers are cut over | ✅ Granular |
 | T21–T24 | One API, portability, copy, or migration aggregate per task | ✅ Granular |
 | T25–T28 | One shared UI component/integration/inspection/removal deliverable per task | ✅ Granular |
-| T29–T32 | One legacy removal, docs/generation, UI acceptance, or runtime acceptance deliverable per task | ✅ Granular |
+| T49–T53 | One resolver, Agent prompt, script adapter, typed editor, or persistence/inspection correction per task | ✅ Granular |
+| T45–T48, T30–T32 | One legacy removal, docs/generation, UI acceptance, or runtime acceptance deliverable per task | ✅ Granular |
 
 ## Diagram-Definition Cross-Check
 
@@ -835,7 +917,11 @@ Phase 8: T28 → T45 → T46 → T47 → T48 → T30 → T31 → T32
 | T44 | T43 | T43 → T44 | ✅ Match |
 | T34 | T44 | T44 → T34 | ✅ Match |
 | T21 | T34 | T34 → T21 | ✅ Match |
-| T22–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
+| T22–T28 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
+| T49 | T28 | T28 → T49 | ✅ Match |
+| T50–T53 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
+| T45 | T53 | T53 → T45 | ✅ Match |
+| T46–T48, T30–T32 | Immediately previous task | One incoming arrow from immediately previous task | ✅ Match |
 
 No task depends on a later phase. Every phase boundary is represented by the same preceding-task arrow used in the task body.
 
@@ -843,19 +929,22 @@ No task depends on a later phase. Every phase boundary is represented by the sam
 
 | Tasks | Layer | Matrix Requires | Task Says | Status |
 | --- | --- | --- | --- | --- |
-| T1, T3, T23, T25–T27, T30 | Pure domain or client/docs contract | unit | unit | ✅ OK |
-| T2, T4–T24, T29, T33–T44 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
+| T1, T3, T23, T25–T27, T30, T49, T52 | Pure domain or client/docs contract | unit | unit | ✅ OK |
+| T2, T4–T24, T33–T44, T45–T48, T50–T51 | Persistence/runtime/API/migration | integration | integration | ✅ OK |
+| T53 | Client persistence with API readback | unit DOM and integration | unit DOM and integration | ✅ OK |
 | T28, T31–T32 | User-visible or real runtime acceptance | e2e | e2e | ✅ OK |
 
 No implementation task defers required tests to another task. Entity/config wiring in T2 is exercised by its co-located integration tests rather than marked `Tests: none`.
 
 ## Planned Batch Packing
 
-The 44 tasks form four sequential phase-aligned batches:
+The 52 defined tasks form sequential phase-aligned batches; execution should repack only the unfinished tasks against the live checkout:
 
 1. Batch 1: Phases 1–2, T1–T8.
 2. Batch 2: Phases 3–4, T9–T16.
 3. Batch 3: Phases 5–6, T17–T24 plus the T33–T44 topology-removal split and validation prerequisite between T20 and T21.
-4. Batch 4: Phases 7–8, T25–T32.
+4. Batch 4: Phase 7, T25–T28.
+5. Batch 5: Phase 8, T49–T53.
+6. Batch 6: Phase 9, T45–T48 and T30–T32.
 
-Each batch worker executes its eight tasks in order and never spawns sub-agents. A fresh independent Verifier runs after T32 regardless of the batching choice.
+The listed batches are planning groups, not a new execution decision. A fresh independent Verifier runs after T32 regardless of the batching choice.

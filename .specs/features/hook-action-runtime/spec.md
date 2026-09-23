@@ -56,8 +56,10 @@ Every ambiguity is resolved or recorded here.
 | --- | --- | --- | --- |
 | Stable lifecycle vocabulary | Design will derive the smallest event set from actual run, turn, context, model, tool, completion, error, and cancellation boundaries; current Codex-aligned names are migration inputs, not the target contract. | Hook names must describe stable lifecycle moments rather than features or providers. | y |
 | Scope identity | User hooks belong to the active local User settings identity; Project hooks use `projectId`; Agent hooks use `agentId`. | Reuses persisted identities without inventing a fourth configuration owner. | y |
-| Resolution mode | Each hook definition declares either `override` or `compose`; `override` selects the first enabled definition at Agent > Project > User, while `compose` runs enabled definitions User > Project > Agent and then explicit order within each scope. | Fallback precedence and deterministic side-effect ordering are different concerns and must be visible. | y |
-| Explicit disable in override mode | A higher-scope disabled definition is an intentional stop and prevents fallback; absence permits fallback. | Users must be able to disable an inherited strategy for one Agent without deleting lower-scope defaults. | y |
+| Resolution mode | Each hook definition declares either `override` or `compose`; `override` selects the first matching definition at Agent > Project > User, while independent `compose` definitions still run User > Project > Agent. The enabled override executes at its scope position among the composed definitions. | A scoped replacement must not erase unrelated compositions for the same event. | y |
+| Explicit disable in override mode | A higher-scope disabled definition prevents fallback in the override chain but leaves independent compositions active. | Users can disable an inherited strategy without disabling unrelated Hooks. | y |
+| Agent Action prompt | The Hook selects an existing Agent and an editable prompt template with visible supported event variables; that Agent's configured Engine determines System 1 or System 2 behavior. | Preserves one Agent/Engine authority and makes the prompt inspectable. | y |
+| Script Action authoring | The Hook selects a registered script with editable arguments, timeout, output limit, permission and redacted preview; inline code is excluded. | Keeps execution inside the controlled process boundary. | y |
 | Failure policy | Every Action declares `continue`, `stop`, `retry`, or `fallback`; retry has finite attempts/backoff and fallback names an ordered alternative Action. | Lifecycle consequences cannot remain distributed across arbitrary try/catch blocks. | y |
 | Action effects | Synchronous Actions return validated typed effects/patches; reaction Actions may return no effect but still produce an execution record. | Makes context/tool transformations auditable without forcing every external reaction to mutate runtime state. | y |
 | Action types | Initial persisted kinds are `agent`, `command`, `script`, `tool`, `mcp`, `retrieval`, and `transform`; disabled is configuration state, not an Action kind. | Covers observed behavior without creating feature-specific action classes. | y |
@@ -90,6 +92,8 @@ Every ambiguity is resolved or recorded here.
 4. WHEN a condition evaluates false THEN the system SHALL skip the Action, record the evaluated condition and outcome, and continue without applying effects. (HAR-04)
 5. WHEN no applicable Hook exists THEN the system SHALL continue the core lifecycle without implicit Action execution. (HAR-05)
 6. WHEN a user disables an inherited strategy for one Agent THEN the system SHALL execute no lower-scope override for that Hook and SHALL show the Agent disable as the winning resolution. (HAR-06)
+7. WHEN an event has both override and compose Hooks THEN the system SHALL resolve the override chain in Agent, Project, User precedence, execute every enabled applicable compose Hook, and place the winning enabled override at its scope position in User, Project, Agent execution order. (HAR-55)
+8. WHEN a winning override is disabled THEN the system SHALL skip the override chain, execute applicable compose Hooks, and show the disabled override as the reason for suppressing only that chain. (HAR-56)
 
 **Independent Test**: Persist User, Project, and Agent definitions for the same event and demonstrate override, composition, disabled override, deterministic order, and empty resolution from the resolver API and execution trace.
 
@@ -107,6 +111,7 @@ Every ambiguity is resolved or recorded here.
 4. WHEN a `retrieval` Action runs THEN the system SHALL return typed User-memory, Project-memory, Knowledge, or vector-search results with source identity and SHALL preserve User and Project memory separation. (HAR-10)
 5. WHEN a `transform` Action runs THEN the system SHALL receive an immutable event/effect input and return a schema-validated patch without directly mutating runtime internals. (HAR-11)
 6. WHEN the runtime applies an Action patch THEN the system SHALL validate that the patch is permitted at that lifecycle boundary and SHALL record before/after effect metadata without recording protected secret or memory content. (HAR-12)
+7. WHEN an `agent` Action executes THEN the system SHALL resolve its saved prompt template from supported event variables and send the resulting prompt to the referenced Agent with that Agent's configured Engine plan. (HAR-57)
 
 **Independent Test**: Run one Action of every persisted kind against a real turn fixture and verify authorization, typed result/effect, cancellation, and trace output.
 
@@ -193,6 +198,8 @@ Every ambiguity is resolved or recorded here.
 4. WHEN viewing an effective Hook plan THEN the UI SHALL show lifecycle event, source scope, winning/merged resolution reason, evaluated condition, ordered Action, referenced executor, failure policy, and fallback choice. (HAR-41)
 5. WHEN viewing a completed or active execution THEN the UI SHALL show Action status, timing, attempt, safe effect summary, Engine/Agent/Tool identity, and correlated run/tool IDs without exposing secrets or raw protected memory. (HAR-42)
 6. IF configuration is invalid or references an unavailable capability THEN the UI SHALL block save with a field-level diagnostic and retain the user's unsaved input. (HAR-43)
+7. WHEN configuring an `agent` Action THEN the UI SHALL select an existing Agent, edit its prompt template, show supported event variables, and preview the redacted resolved prompt. (HAR-58)
+8. WHEN configuring a `script` Action THEN the UI SHALL select a registered script, edit arguments, timeout and output limit, and preview the authorized invocation without accepting inline executable code. (HAR-59)
 
 **Independent Test**: Configure User, Project, and Agent hooks through the UI, reload persisted state, inspect effective provenance, disable an inherited hook, trigger real executions, and inspect traces at desktop breakpoints.
 
@@ -297,13 +304,18 @@ Every ambiguity is resolved or recorded here.
 | HAR-52 | Edge cases | T15, T19, T21-T24 | In Progress |
 | HAR-53 | Edge cases | T8, T13, T17, T20, T33-T39 | Complete |
 | HAR-54 | Edge cases | T2, T33 | In Progress |
+| HAR-55 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | Planned |
+| HAR-56 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | Planned |
+| HAR-57 | Execute reusable Actions | T50, T32 | Planned |
+| HAR-58 | UI and transparency | T52–T53, T31–T32 | Planned |
+| HAR-59 | UI and transparency | T51–T53, T31–T32 | Planned |
 
-**Coverage:** 54 total, 28 mapped to implementation tasks, 26 pending implementation.
+**Coverage:** 59 total, 59 mapped to tasks; HAR-55–59 await execution evidence.
 
 ## Success Criteria
 
 - [ ] A user can inspect one effective plan and explain what runs before and after an Agent, where it came from, why it won, and how to disable or replace it.
-- [ ] User, Project, and Agent scopes pass real persistence and runtime tests for override, composition, disabled override, and deterministic ordering.
+- [ ] User, Project, and Agent scopes pass real persistence and runtime tests for override, composition, mixed mode, disabled override, and deterministic ordering.
 - [ ] Memory retrieval/extraction, compression, `AGENTS.md`, RTK, progressive discovery, tool lifecycle, response lifecycle, and Agent-as-Tool run without legacy Behavior or System 1 branches.
 - [ ] Representative existing databases migrate idempotently with no silent target substitution and no runtime reads of removed fields/tables.
 - [ ] Traditional, fast/local, ACP, and child-Agent execution use one Agent lifecycle with capability-based Engine behavior.
