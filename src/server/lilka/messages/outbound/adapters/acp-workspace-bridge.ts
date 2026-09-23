@@ -132,7 +132,6 @@ export class AcpWorkspaceBridge {
       const raw = await this.readBody(request);
       const parsed = JSON.parse(raw) as { name?: string; arguments?: Record<string, unknown> };
       const toolName = parsed.name;
-      const args = parsed.arguments ?? {};
 
       if (typeof toolName !== 'string' || !toolName.trim()) {
         this.respond(response, 400, { error: 'Tool name is required' });
@@ -144,57 +143,81 @@ export class AcpWorkspaceBridge {
         return;
       }
 
-      // Project ownership is authoritative server context. Never trust a projectId
-      // supplied by an ACP process or by a model-generated tool call.
-      delete args.__activeProjectId;
-      delete args.__activeTaskId;
-      delete args.__activeConversationId;
-      delete args.__activeAgentId;
-      delete args.__generationRunId;
-      if (this.activeProjectId) args.__activeProjectId = this.activeProjectId;
-      if (this.activeAgentId) args.__activeAgentId = this.activeAgentId;
-      if (this.generationRunId) args.__generationRunId = this.generationRunId;
-      if (this.executionContext.taskId) args.__activeTaskId = this.executionContext.taskId;
-      if (this.executionContext.conversationId) args.__activeConversationId = this.executionContext.conversationId;
-
-      await yieldToEventLoop();
-      await this.authorizeExecution?.(toolName, this.executionContext.taskId);
-      this.onToolExecuteStart?.();
-      const operationId = randomUUID();
-      const event = {
-        boundary: 'tool' as const,
-        phase: 'before' as const,
-        operationId,
-        runId: this.generationRunId ?? operationId,
-        planRevision: 0,
-        projectId: this.activeProjectId,
-        agentId: this.activeAgentId,
-        toolName,
-      };
-      try {
-        const publicArgs = Object.fromEntries(Object.entries(args).filter(([key]) => !key.startsWith('__')));
-        const before = await this.hookSink?.execute(event, { toolInput: publicArgs });
-        const patchedArgs = {
-          ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
-          __activeProjectId: this.activeProjectId,
-          __activeAgentId: this.activeAgentId,
-          __generationRunId: this.generationRunId,
-          __activeTaskId: this.executionContext.taskId,
-          __activeConversationId: this.executionContext.conversationId,
-        };
-        this.onToolExecute?.(toolName, patchedArgs);
-        const result = await this.executeTool(toolName, patchedArgs);
-        const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: { output: result } });
-        this.respond(response, 200, { result: (after?.toolOutput as { output?: unknown } | undefined)?.output ?? result });
-      } catch (error) {
-        await this.hookSink?.execute({ ...event, phase: 'error' }, {});
-        throw error;
-      } finally {
-        this.onToolExecuteEnd?.();
-      }
+      await this.executePermittedTool(toolName, this.scopedArguments(parsed.arguments ?? {}), response);
     } catch (error) {
       this.respond(response, 500, { error: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  private scopedArguments(input: Record<string, unknown>): Record<string, unknown> {
+    // Project ownership is authoritative server context, never ACP input.
+    const args = { ...input };
+    delete args.__activeProjectId;
+    delete args.__activeTaskId;
+    delete args.__activeConversationId;
+    delete args.__activeAgentId;
+    delete args.__generationRunId;
+    if (this.activeProjectId) args.__activeProjectId = this.activeProjectId;
+    if (this.activeAgentId) args.__activeAgentId = this.activeAgentId;
+    if (this.generationRunId) args.__generationRunId = this.generationRunId;
+    if (this.executionContext.taskId) args.__activeTaskId = this.executionContext.taskId;
+    if (this.executionContext.conversationId) args.__activeConversationId = this.executionContext.conversationId;
+    return args;
+  }
+
+  private async executePermittedTool(toolName: string, args: Record<string, unknown>, response: ServerResponse): Promise<void> {
+    await yieldToEventLoop();
+    await this.authorizeExecution?.(toolName, this.executionContext.taskId);
+    this.onToolExecuteStart?.();
+    const operationId = randomUUID();
+    const event = {
+      boundary: 'tool' as const,
+      phase: 'before' as const,
+      operationId,
+      runId: this.generationRunId ?? operationId,
+      planRevision: 0,
+      projectId: this.activeProjectId,
+      agentId: this.activeAgentId,
+      toolName,
+    };
+    try {
+      const result = await this.executeWithHooks(event, args);
+      this.respond(response, 200, { result });
+    } catch (error) {
+      await this.hookSink?.execute({ ...event, phase: 'error' }, {});
+      throw error;
+    } finally {
+      this.onToolExecuteEnd?.();
+    }
+  }
+
+  private async executeWithHooks(
+    event: {
+      boundary: 'tool';
+      phase: 'before';
+      operationId: string;
+      runId: string;
+      planRevision: number;
+      projectId?: string;
+      agentId?: string;
+      toolName: string;
+    },
+    args: Record<string, unknown>,
+  ): Promise<unknown> {
+    const publicArgs = Object.fromEntries(Object.entries(args).filter(([key]) => !key.startsWith('__')));
+    const before = await this.hookSink?.execute(event, { toolInput: publicArgs });
+    const patchedArgs = {
+      ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
+      __activeProjectId: this.activeProjectId,
+      __activeAgentId: this.activeAgentId,
+      __generationRunId: this.generationRunId,
+      __activeTaskId: this.executionContext.taskId,
+      __activeConversationId: this.executionContext.conversationId,
+    };
+    this.onToolExecute?.(event.toolName, patchedArgs);
+    const result = await this.executeTool(event.toolName, patchedArgs);
+    const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: { output: result } });
+    return (after?.toolOutput as { output?: unknown } | undefined)?.output ?? result;
   }
 
   private resolveFilteredTools(): WorkspaceToolSchema[] {
