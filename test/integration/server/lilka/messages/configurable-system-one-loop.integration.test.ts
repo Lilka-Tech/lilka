@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'bun:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { jsonSchema } from '@ai-sdk/provider-utils';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { ProjectRouter } from '@/server/lilka/projects/inbound/routers/project.router';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import { createTestApp, modules } from '../setup';
@@ -67,6 +72,53 @@ const run = async (graph: DecisionGraphV1, answers: Record<string, unknown>, ext
 };
 
 describe('configured System 1 execution', () => {
+  it('copies a custom graph across projects and exposes missing Tool repair through Agent inspection (CSOL-24)', async () => {
+    const sourcePath = mkdtempSync(join(tmpdir(), 'lilka-graph-source-'));
+    const targetPath = mkdtempSync(join(tmpdir(), 'lilka-graph-target-'));
+    execFileSync('git', ['init', '--quiet', sourcePath]);
+    execFileSync('git', ['init', '--quiet', targetPath]);
+    const { app } = await createTestApp([modules.projects, modules.agents, modules.models, modules.providers, modules.tools]);
+    try {
+      const projects = app.get(ProjectRouter);
+      const sourceProject = await projects.createProject({ name: 'Graph source', localFolderPath: sourcePath });
+      const targetProject = await projects.createProject({ name: 'Graph destination', localFolderPath: targetPath });
+      const provider = await app.get(CreateProviderUseCase).execute({ name: 'Copy graph provider', baseUrl: 'https://api.test.com' });
+      const model = await app.get(CreateModelUseCase).execute({ providerId: provider.id, name: 'Copy graph model', interactionKind: 'choice' });
+      const agents = app.get(AgentRouter);
+      const graph = base(
+        [
+          { id: 'check', kind: 'noul', prompt: 'Remember?', enabled: true, order: 0, threshold: 0.8 },
+          { id: 'remember', kind: 'tool', toolId: 'memory_write', argumentSource: 'fixed', arguments: {} },
+          terminal('done'),
+        ],
+        [edge('yes', 'check', 'match', 'remember'), edge('saved', 'remember', 'success', 'done')],
+      );
+      const source = await agents.createAgent({
+        name: 'Portable graph',
+        modelId: model.id,
+        scopeProjectId: sourceProject.id,
+        scopeType: 'project' as never,
+        decisionGraph: graph,
+      });
+      const copied = await agents.copyAgentToProject({ agentId: source.id, targetProjectId: targetProject.id });
+      expect(copied.decisionGraph).toEqual(graph);
+      expect((await agents.queryAgentById({ id: copied.id })).decisionGraph?.nodes.find((node) => node.id === 'check')).toMatchObject({
+        kind: 'noul',
+        prompt: 'Remember?',
+      });
+      const inspected = await agents.queryAgentEffectiveRuntime({ agentId: copied.id, projectId: targetProject.id });
+      expect(inspected.decisionGraph?.diagnostics).toContainEqual({
+        code: 'unavailable_tool_reference',
+        message: 'remember: Tool memory_write is unavailable in this Agent',
+      });
+      expect(inspected.operations[0]?.status).toBe('incompatible');
+    } finally {
+      await app.close();
+      rmSync(sourcePath, { recursive: true, force: true });
+      rmSync(targetPath, { recursive: true, force: true });
+    }
+  });
+
   it('executes the graph saved through the Agent API and keeps the selected route after reload', async () => {
     const { app } = await createTestApp([modules.agents, modules.models, modules.providers, modules.tools]);
     try {
