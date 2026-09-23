@@ -245,18 +245,7 @@ it('shows each lifecycle event directly and edits its own rule', async () => {
   }
 });
 it('keeps an unsaved Action draft when the Hook list returns a new array', async () => {
-  savedDefinitions = [
-    {
-      id: 'stable',
-      revision: 2,
-      boundary: 'run',
-      phase: 'before',
-      resolution: 'compose',
-      enabled: true,
-      condition: null,
-      actions: [],
-    },
-  ];
+  savedDefinitions = [];
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'));
   try {
     expect(view.container.querySelectorAll('[data-action-kind="agent"]')).toHaveLength(1);
