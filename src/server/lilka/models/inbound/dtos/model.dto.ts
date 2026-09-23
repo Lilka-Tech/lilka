@@ -12,6 +12,7 @@ export const ModelSchemas = createEntitySchemas(ModelEntity, {
 export const CreateModelSchema = z.object({
   providerId: UuidSchema,
   name: z.string().trim().min(1),
+  interactionKind: z.enum(['generative', 'choice']).optional(),
   supportsTools: z.boolean().optional(),
   supportsStreaming: z.boolean().optional(),
   contextWindow: z.number().optional(),
@@ -23,6 +24,7 @@ export const CreateModelSchema = z.object({
 export const UpdateModelSchema = z.object({
   id: UuidSchema,
   name: z.string().trim().min(1).optional(),
+  interactionKind: z.enum(['generative', 'choice']).optional(),
   pricePerMTokensIn: z.number().nonnegative().nullable().optional(),
   pricePerMTokensOut: z.number().nonnegative().nullable().optional(),
   pricePerMTokensCachedIn: z.number().nonnegative().nullable().optional(),

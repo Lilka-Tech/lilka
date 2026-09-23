@@ -53,6 +53,14 @@ afterAll(async () => {
 });
 
 describe('Models module integration', () => {
+  it('defaults existing models to generative and round trips choice through model DTOs', async () => {
+    const ordinary = await createModelUc.execute({ providerId, name: 'interaction-generative' });
+    const choice = await createModelUc.execute({ providerId, name: 'interaction-choice', interactionKind: 'choice' });
+    expect((await queryModelByIdUc.execute(ordinary.id))?.interactionKind).toBe('generative');
+    expect((await queryModelByIdUc.execute(choice.id))?.interactionKind).toBe('choice');
+    expect(CreateModelSchema.safeParse({ providerId, name: 'invalid-kind', interactionKind: 'score' }).success).toBe(false);
+    expect(UpdateModelSchema.safeParse({ id: choice.id, interactionKind: 'score' }).success).toBe(false);
+  });
   it('rejects blank names and provider-local collisions without changing identity, references or prices', async () => {
     const update = app.get(UpdateModelUseCase) as UpdateModelUseCase;
     const source = app.get(DataSource) as DataSource;

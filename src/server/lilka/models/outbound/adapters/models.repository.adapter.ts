@@ -76,6 +76,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
     const model = this.repo.create({
       provider: { id: data.providerId } as ModelEntity['provider'],
       name: data.name,
+      interactionKind: data.interactionKind ?? 'generative',
       supportsTools: data.supportsTools ?? true,
       supportsStreaming: data.supportsStreaming ?? true,
       contextWindow: data.contextWindow,
@@ -163,6 +164,7 @@ export class ModelsRepositoryAdapter implements ModelsRepository {
             innerRepo.create({
               provider: { id: data.providerId } as ModelEntity['provider'],
               name: data.name,
+              interactionKind: data.interactionKind ?? 'generative',
               supportsTools: data.supportsTools ?? true,
               supportsStreaming: data.supportsStreaming ?? true,
               contextWindow: data.contextWindow,

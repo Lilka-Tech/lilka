@@ -3,6 +3,7 @@ import { ModelEntity } from '../entities/model.entity';
 export type ModelCreatePayload = {
   providerId: string;
   name: string;
+  interactionKind?: 'generative' | 'choice';
   supportsTools?: boolean;
   supportsStreaming?: boolean;
   contextWindow?: number;
@@ -16,6 +17,7 @@ export type ModelCreatePayload = {
 
 export type ModelUpdatePayload = {
   name?: string;
+  interactionKind?: 'generative' | 'choice';
   pricePerMTokensIn?: number | null;
   pricePerMTokensOut?: number | null;
   pricePerMTokensCachedIn?: number | null;

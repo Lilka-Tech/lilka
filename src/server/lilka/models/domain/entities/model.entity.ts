@@ -19,6 +19,9 @@ export class ModelEntity {
   @ZodColumn({}, z.string().min(1))
   name!: string;
 
+  @ZodColumn({ type: 'varchar', default: 'generative' }, z.enum(['generative', 'choice']).default('generative'))
+  interactionKind!: 'generative' | 'choice';
+
   @ZodColumn({ default: true }, z.boolean())
   supportsTools!: boolean;
 
