@@ -8,6 +8,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
 import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
@@ -24,6 +25,7 @@ import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/p
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
+import type { UUID } from '@/server/shared/types/uuid';
 import type { ResolvedPortableRoot } from '../../portable/portable-root.types';
 
 const INVALIDATION_DEBOUNCE_MS = 300;
@@ -82,6 +84,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   private timer?: ReturnType<typeof setInterval>;
   private pollTimer?: ReturnType<typeof setInterval>;
   private readonly portableFingerprints = new Map<string, string>();
+  private readonly legacyProjectionStates = new Map<string, { fingerprint: string; mutationVersion: number }>();
   private running = false;
   private stopped = false;
   private rerun = false;
@@ -172,6 +175,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.failureBackoff.clear();
     this.mutationVersions.clear();
     this.portableFingerprints.clear();
+    this.legacyProjectionStates.clear();
     this.activeTransactions.clear();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
@@ -190,7 +194,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     this.transactionEpoch++;
     if (runner.isTransactionActive) return;
     this.activeTransactions.delete(runner);
-    if (this.rerun || this.dirtyProjects.size > 0) this.invalidate();
+    if (this.rerun || this.dirtyProjects.size > 0) this.invalidate(this.dirtyProjects.values().next().value);
   }
 
   invalidate(projectId?: string | null): void {
@@ -211,6 +215,9 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   private captureMutation(event: InsertEvent<unknown> | UpdateEvent<unknown> | RemoveEvent<unknown>): void {
     if (!PROJECTED_TABLES.has(event.metadata.tableName)) return;
+    // A projection imports its own snapshot into SQLite. Publishing those
+    // writes again creates a permanent refresh loop and races chat trace writes.
+    if (this.projectionContext.getStore()) return;
     const entity = (event.entity ?? ('databaseEntity' in event ? event.databaseEntity : null)) as Record<string, unknown> | null;
     const projectId =
       typeof entity?.projectId === 'string'
@@ -220,9 +227,25 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
           : typeof entity?.scopeProjectId === 'string'
             ? entity.scopeProjectId
             : null;
+    if (event.metadata.tableName === 'message_entity' && !projectId) {
+      const conversationId = typeof entity?.conversationId === 'string' ? entity.conversationId : null;
+      if (!conversationId) return;
+      // Messages do not store projectId. Resolve their conversation instead of
+      // refreshing every unrelated project after each chat message.
+      void event.manager
+        .getRepository(ConversationEntity)
+        .findOne({ where: { id: conversationId as UUID } })
+        .then((conversation) => {
+          if (!conversation?.projectId) return;
+          this.mutationVersions.set(conversation.projectId, ++this.mutationVersion);
+          this.invalidate(conversation.projectId);
+        })
+        .catch((error) => this.logger.warn(`Message projection invalidation failed: ${this.message(error)}`));
+      return;
+    }
     // Projection/import writes emit the same TypeORM events as user edits. Only
     // mutations outside this async operation can resolve its failed input.
-    if (!this.projectionContext.getStore()) this.mutationVersions.set(projectId ?? '*', ++this.mutationVersion);
+    this.mutationVersions.set(projectId ?? '*', ++this.mutationVersion);
     this.invalidate(projectId);
   }
 
@@ -239,11 +262,11 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
   async refresh(projectIds?: Set<string>, localInvalidation = false): Promise<void> {
     if (this.shouldAbort() || (this.bootstrapState && !this.bootstrapState.isComplete())) return;
     if (this.activeTransactions.size > 0) {
-      this.rerun = true;
+      if (projectIds || localInvalidation) this.rerun = true;
       return;
     }
     if (this.running) {
-      this.rerun = true;
+      if (projectIds || localInvalidation) this.rerun = true;
       return;
     }
     // Track the in-flight run so shutdown can await it before the DataSource is
@@ -268,7 +291,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       this.running = false;
       if (!this.stopped && (this.rerun || this.dirtyProjects.size > 0)) {
         this.rerun = false;
-        this.invalidate();
+        this.invalidate(this.dirtyProjects.values().next().value);
       }
       this.scheduleBackoffRetry();
     }
@@ -348,7 +371,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     const current = await this.projects.findById(project.id);
     if (!current?.harnessSharingEnabled || current.harnessAdoptionStatus !== 'adopted') return false;
     if (this.shouldAbort()) return true;
-    if (this.projectionTransactionChanged(attempt.epoch)) return false;
+    if (this.projectionTransactionChanged(project.id, attempt.mutationVersion)) return false;
     await this.projectPortableConfiguration(project, portable);
     this.failureBackoff.delete(project.id);
     this.portableSyncState?.clearProjectionFailure(project.id);
@@ -386,8 +409,10 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     return !backoff && !locallyDirty && this.portableFingerprints.get(project.id) === fingerprint;
   }
 
-  private projectionTransactionChanged(epoch: number): boolean {
-    if (this.activeTransactions.size === 0 && this.transactionEpoch === epoch) return false;
+  private projectionTransactionChanged(projectId: string, mutationVersion: number): boolean {
+    // Snapshot reads can open their own short transactions. Only a concurrent
+    // mutation (or a transaction still in progress) makes this snapshot stale.
+    if (this.activeTransactions.size === 0 && this.projectMutationVersion(projectId) === mutationVersion) return false;
     this.rerun = true;
     return true;
   }
@@ -433,11 +458,18 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   private async refreshLegacyProject(project: ProjectEntity, harnessRoot: string, attempt: ProjectionAttempt): Promise<boolean> {
     try {
+      const fingerprint = await this.legacyFingerprint(harnessRoot);
+      const previous = this.legacyProjectionStates.get(project.id);
+      if (previous?.fingerprint === fingerprint && previous.mutationVersion === attempt.mutationVersion) return false;
       const snapshot = await this.prepareLegacyRefresh(project, harnessRoot, attempt);
       if (!snapshot) return false;
       if (this.shouldAbort()) return true;
-      if (this.projectionTransactionChanged(attempt.epoch)) return false;
+      if (this.projectionTransactionChanged(project.id, attempt.mutationVersion)) return false;
       await this.projectionContext.run(true, () => this.migration.migrateV4(harnessRoot, snapshot, project.id));
+      this.legacyProjectionStates.set(project.id, {
+        fingerprint: await this.legacyFingerprint(harnessRoot),
+        mutationVersion: this.projectMutationVersion(project.id),
+      });
       this.failureBackoff.delete(project.id);
     } catch (error) {
       this.registerFailure(project.id);
@@ -524,6 +556,28 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
       'knowledge',
     ])
       await visit(join(root, path));
+    return hash.digest('hex');
+  }
+
+  private async legacyFingerprint(root: string): Promise<string> {
+    const hash = createHash('sha256');
+    const visit = async (path: string): Promise<void> => {
+      const stats = await lstat(path, { bigint: true }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return null;
+        throw error;
+      });
+      if (!stats) {
+        hash.update(`${path}:missing\n`);
+        return;
+      }
+      if (stats.isDirectory()) {
+        for (const entry of (await readdir(path)).sort()) {
+          if (entry.endsWith('.lock') || entry.endsWith('.tmp')) continue;
+          await visit(join(path, entry));
+        }
+      } else hash.update(`${path}:${stats.ino}:${stats.size}:${stats.mtimeNs}:${stats.ctimeNs}\n`);
+    };
+    for (const path of ['manifest.yaml', 'workspace.yaml', 'resources', 'events']) await visit(join(root, path));
     return hash.digest('hex');
   }
 }

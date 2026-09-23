@@ -2,7 +2,7 @@ import { expect, it } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { emptyHookDraft, HookActionEditor, type HookDraft, orderHookActions, redactProtectedEditorValue } from '@/client/lilka/features/hooks';
+import { emptyHookDraft, HookActionEditor, type HookDraft, redactProtectedEditorValue } from '@/client/lilka/features/hooks';
 
 async function render(
   check: (
@@ -115,13 +115,28 @@ it('renders field diagnostics', async () =>
   render(async (container) => expect(container.querySelector('[role="alert"]')?.textContent).toBe('Invalid condition'), {
     diagnostics: { condition: 'Invalid condition' },
   }));
-for (const kind of ['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform'] as const) {
-  it(`adds ${kind} Action`, async () => {
+it('defaults to a single agent action', async () => {
+  let value: HookDraft | undefined;
+  await render(
+    async (container) => {
+      expect(container.querySelector('[data-action-kind="agent"]')).not.toBeNull();
+      expect((value ?? emptyHookDraft()).actions).toHaveLength(1);
+      expect((value ?? emptyHookDraft()).actions[0].kind).toBe('agent');
+    },
+    {
+      onChange: (draft) => {
+        value = draft;
+      },
+    },
+  );
+});
+for (const kind of ['command', 'script', 'tool', 'mcp', 'retrieval', 'transform'] as const) {
+  it(`selects the ${kind} Action kind`, async () => {
     let value!: HookDraft;
     await render(
-      async (container, change, click) => {
-        await change('New Action kind', kind);
-        await click('Add Action');
+      async (container, change) => {
+        await change('Action kind', kind);
+        expect(value.actions).toHaveLength(1);
         expect(value.actions[0].kind).toBe(kind);
         expect(container.querySelector(`[data-action-kind="${kind}"]`)).not.toBeNull();
       },
@@ -133,27 +148,35 @@ for (const kind of ['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 't
     );
   });
 }
-it('orders Actions deterministically by order then id', () =>
-  expect(
-    orderHookActions([
-      { id: 'b', kind: 'tool', enabled: true, order: 1, reference: '', input: '', failurePolicy: 'stop' },
-      { id: 'a', kind: 'agent', enabled: true, order: 1, reference: '', input: '', failurePolicy: 'stop' },
-    ]).map(({ id }) => id),
-  ).toEqual(['a', 'b']));
+it('starts with exactly one action', () => expect(emptyHookDraft().actions).toHaveLength(1));
 it('edits Action reference and failure policy', async () => {
   let value!: HookDraft;
   const initial = {
     ...emptyHookDraft(),
-    actions: [{ id: 'draft-1', kind: 'tool' as const, enabled: true, order: 1, reference: '', input: '', failurePolicy: 'stop' as const }],
+    actions: [
+      {
+        id: 'draft-1',
+        kind: 'tool' as const,
+        enabled: true,
+        order: 1,
+        reference: '',
+        input: '',
+        failurePolicy: 'stop' as const,
+      },
+    ],
   };
   await render(
     async (_c, change) => {
       await change('draft-1 reference', 'tool.read');
       await change('draft-1 failure policy', 'retry');
-      expect(value.actions[0]).toMatchObject({ reference: 'tool.read', failurePolicy: 'retry' });
+      expect(value.actions[0]).toMatchObject({
+        reference: 'tool.read',
+        failurePolicy: 'retry',
+      });
     },
     {
       initial,
+      tools: [{ id: 'tool.read', name: 'Read' }],
       onChange: (draft) => {
         value = draft;
       },
@@ -169,14 +192,26 @@ it('edits an Agent selection and prompt with an event-variable preview and confi
   const initial = {
     ...emptyHookDraft(),
     actions: [
-      { id: 'agent-action', kind: 'agent' as const, enabled: true, order: 1, reference: '', input: '', promptTemplate: '', failurePolicy: 'stop' as const },
+      {
+        id: 'agent-action',
+        kind: 'agent' as const,
+        enabled: true,
+        order: 1,
+        reference: '',
+        input: '',
+        promptTemplate: '',
+        failurePolicy: 'stop' as const,
+      },
     ],
   };
   await render(
     async (container, change) => {
       await change('agent-action agent', 'agent-1');
       await change('agent-action prompt template', 'Handle {{event.boundary}} {{event.phase}}');
-      expect(value.actions[0]).toMatchObject({ reference: 'agent-1', promptTemplate: 'Handle {{event.boundary}} {{event.phase}}' });
+      expect(value.actions[0]).toMatchObject({
+        reference: 'agent-1',
+        promptTemplate: 'Handle {{event.boundary}} {{event.phase}}',
+      });
       expect(container.textContent).toContain('Engine: Fast');
       expect(container.textContent).toContain('{{event.boundary}}');
       expect(container.querySelector('[aria-label="agent-action prompt preview"]')?.textContent).toBe('Handle run before');
@@ -215,14 +250,26 @@ it('edits a registered script and keeps invalid argument drafts with redacted pr
       await change('script-action args', '{invalid token=private');
       await change('script-action timeout', '2000');
       await change('script-action output limit', '64');
-      expect(value.actions[0]).toMatchObject({ reference: 'skill-1:cleanup', scriptArgs: '{invalid token=private', timeoutMs: 2000, outputLimit: 64 });
+      expect(value.actions[0]).toMatchObject({
+        reference: 'skill-1:cleanup',
+        scriptArgs: '{invalid token=private',
+        timeoutMs: 2000,
+        outputLimit: 64,
+      });
       expect(container.querySelector('[aria-label="script-action args"]')?.textContent).toContain('{invalid token=private');
       expect(container.querySelector('[aria-label="script-action script preview"]')?.textContent).toBe('[REDACTED]');
       expect(container.querySelector('[aria-label="script-action code"]')).toBeNull();
     },
     {
       initial,
-      scripts: [{ id: 'skill-1:cleanup', name: 'Cleanup', cwd: '/project', permission: 'allowed' }],
+      scripts: [
+        {
+          id: 'skill-1:cleanup',
+          name: 'Cleanup',
+          cwd: '/project',
+          permission: 'allowed',
+        },
+      ],
       onChange: (draft) => {
         value = draft;
       },

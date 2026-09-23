@@ -1104,6 +1104,7 @@ export const en: Record<string, Message> = {
   'hooks.editor.enabled': 'Hook enabled',
   'hooks.editor.condition': 'Hook condition',
   'hooks.editor.newActionKind': 'New Action kind',
+  'hooks.editor.actionKind': 'Action kind',
   'hooks.editor.addAction': 'Add Action',
   'hooks.editor.orderedActions': 'Ordered Actions',
   'hooks.editor.order': 'Order',

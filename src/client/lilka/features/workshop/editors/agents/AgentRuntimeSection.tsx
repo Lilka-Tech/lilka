@@ -1,5 +1,4 @@
-import { type ComponentProps, useEffect, useState } from 'react';
-import { AgentRuntimeMatrix } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix';
+import { useEffect, useState } from 'react';
 import './decision-graph.css';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -35,7 +34,7 @@ async function persistSelectedModel(input: {
     id: input.agentId,
     modelId: input.modelId,
     executionSequence: [{ type: 'model', id: input.modelId }],
-    decisionEngineId: input.choice ? (input.engineId || null) : null,
+    decisionEngineId: input.choice ? input.engineId || null : null,
   } as never);
 }
 
@@ -70,7 +69,7 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     try {
       const choice = models.find((model) => model.id === nextModelId)?.interactionKind === 'choice';
       const availableEngines = choice && !enginesQuery.data ? (await enginesQuery.refetch()).data : enginesQuery.data;
-      const nextEngineId = choice ? (engineId || availableEngines?.find((engine) => engine.isDefault)?.id) : null;
+      const nextEngineId = choice ? engineId || availableEngines?.find((engine) => engine.isDefault)?.id : null;
       if (choice && !nextEngineId) throw new Error('A engine padrão ainda não está disponível. Tente novamente.');
       await persistSelectedModel({
         agentId: agent.id,
@@ -94,7 +93,11 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     const previousAcpId = acpId;
     setAcpId(nextAcpId);
     try {
-      await save.mutateAsync({ id: agent.id, executionSequence: [{ type: 'acp', id: nextAcpId }], decisionEngineId: null });
+      await save.mutateAsync({
+        id: agent.id,
+        executionSequence: [{ type: 'acp', id: nextAcpId }],
+        decisionEngineId: null,
+      });
       setModelId('');
       setEngineId('');
       setErrors([]);
@@ -122,21 +125,56 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         <h2>Execução do Agent</h2>
         <p>Escolha um modelo ou um provedor ACP. O Agent usa somente o backend selecionado.</p>
       </header>
-      <RuntimeModelSelector models={models} acpProviders={acpProviders} modelId={modelId} acpId={acpId} backendKind={backendKind} onBackendKindChange={setBackendKind} busy={save.isPending} loading={modelsQuery.isLoading} onSelectModel={saveModel} onSelectAcp={saveAcp} />
+      <RuntimeModelSelector
+        models={models}
+        acpProviders={acpProviders}
+        modelId={modelId}
+        acpId={acpId}
+        backendKind={backendKind}
+        onBackendKindChange={setBackendKind}
+        busy={save.isPending}
+        loading={modelsQuery.isLoading}
+        onSelectModel={saveModel}
+        onSelectAcp={saveAcp}
+      />
       {backendKind === 'model' ? <RuntimeModelNotice selectedModel={selectedModel} systemOne={systemOne} decisionModels={decisionModels} /> : null}
-      {backendKind === 'model' && systemOne ? <section className="lk-agent-runtime__flow">
-        <h2>Engine de decisão</h2>
-        <p>Escolha o fluxo que controla perguntas, Tools e repetição. Edite suas regras no Workshop → Engines.</p>
-        <label htmlFor="agent-decision-engine">Engine System 1</label>
-        <select id="agent-decision-engine" aria-label="Engine System 1" value={engineId} disabled={save.isPending} onChange={(event) => void saveEngine(event.target.value)}>
-          <option value="">Selecione uma engine</option>
-          {(enginesQuery.data ?? []).map((engine) => <option key={engine.id} value={engine.id}>{engine.name}{engine.isDefault ? ' · padrão' : ''}</option>)}
-        </select>
-        {engineId ? <p>Fluxo aplicado: {enginesQuery.data?.find((engine) => engine.id === engineId)?.description ?? 'Engine selecionada'}.</p> : <p>Este Agent usa um fluxo próprio antigo. Selecione uma engine para gerenciá-lo no Workshop.</p>}
-        <a href={`/projects/${projectId}/harness/workshop/engines`}>Gerenciar engines no Workshop</a>
-      </section> : null}
+      {backendKind === 'model' && systemOne ? (
+        <section className="lk-agent-runtime__flow">
+          <h2>Engine de decisão</h2>
+          <p>
+            Este modelo escolhe entre as Tools autorizadas e as respostas prontas do Agent. Após cada Tool, a engine decide se continua ou encerra. Ela não
+            escreve uma resposta livre.
+          </p>
+          <label htmlFor="agent-decision-engine">Engine System 1</label>
+          <select
+            id="agent-decision-engine"
+            aria-label="Engine System 1"
+            value={engineId}
+            disabled={save.isPending}
+            onChange={(event) => void saveEngine(event.target.value)}
+          >
+            <option value="">Selecione uma engine</option>
+            {(enginesQuery.data ?? []).map((engine) => (
+              <option key={engine.id} value={engine.id}>
+                {engine.name}
+                {engine.isDefault ? ' · padrão' : ''}
+              </option>
+            ))}
+          </select>
+          {engineId ? (
+            <p>Fluxo aplicado: {enginesQuery.data?.find((engine) => engine.id === engineId)?.description ?? 'Engine selecionada'}.</p>
+          ) : (
+            <p>Selecione uma engine para definir como o Agent escolhe, usa Tools e encerra.</p>
+          )}
+          <a href={`/projects/${projectId}/harness/workshop/engines`}>Gerenciar engines no Workshop</a>
+        </section>
+      ) : null}
       {errors.length ? <p role="alert">{errors.join('; ')}</p> : null}
-      <RuntimeTechnicalInspection visible={systemOne && backendKind === 'model'} data={runtime.data ?? null} />
+      {backendKind === 'model' && systemOne && runtime.data ? (
+        <p className="lk-agent-runtime__status">
+          Configuração efetiva carregada. Tools são autorizadas em Capacidades; as decisões de cada conversa aparecem na execução.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -155,22 +193,11 @@ function RuntimeModelNotice({
     <section className="lk-agent-runtime__notice" aria-label="Tipo da engine selecionada">
       <strong>Este cadastro não oferece decisões tipadas.</strong>
       <p>
-        {selectedModel.name} via {selectedModel.provider?.name ?? 'provedor não informado'} não expõe a interface tipada de decisão. O nome Jev, quando disponível via OpenCode, não muda a capacidade desse cadastro.
+        {selectedModel.name} via {selectedModel.provider?.name ?? 'provedor não informado'} não expõe a interface tipada de decisão. O nome Jev, quando
+        disponível via OpenCode, não muda a capacidade desse cadastro.
         {decisionModels.length ? ` Para usar o loop de decisão, selecione ${decisionModels.map((model) => model.name).join(' ou ')}.` : ''}
       </p>
     </section>
-  );
-}
-
-type RuntimeInspectionData = ComponentProps<typeof AgentRuntimeMatrix>;
-function RuntimeTechnicalInspection({ visible, data }: { visible: boolean; data: RuntimeInspectionData | null }) {
-  if (!visible || !data) return null;
-  return (
-    <details className="lk-agent-runtime__technical">
-      <summary>Inspeção técnica da execução</summary>
-      <p>Plano efetivo e diagnóstico calculados pelo runtime. A edição do loop acontece no fluxo acima; Tools autorizadas são configuradas em Capacidades.</p>
-      <AgentRuntimeMatrix {...data} />
-    </details>
   );
 }
 
@@ -198,49 +225,73 @@ function RuntimeModelSelector({
   onSelectAcp: (id: string) => Promise<void>;
 }) {
   const [search, setSearch] = useState('');
-  const visibleModels = models.filter((model) =>
-    !search.trim() || `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()) || model.id === modelId,
+  const visibleModels = models.filter(
+    (model) => !search.trim() || `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()) || model.id === modelId,
   );
   return (
     <section className="lk-runtime-model" aria-label="Engine do Agent">
       <h2>Quem executa este Agent?</h2>
       <label htmlFor="agent-runtime-backend">Tipo de execução</label>
-      <select id="agent-runtime-backend" aria-label="Tipo de execução" value={backendKind} disabled={busy} onChange={(event) => onBackendKindChange(event.target.value as 'model' | 'acp')}>
+      <select
+        id="agent-runtime-backend"
+        aria-label="Tipo de execução"
+        value={backendKind}
+        disabled={busy}
+        onChange={(event) => onBackendKindChange(event.target.value as 'model' | 'acp')}
+      >
         <option value="model">Modelo</option>
-        <option value="acp" disabled={!acpProviders.length}>ACP{acpProviders.length ? '' : ' (nenhum provedor configurado)'}</option>
-      </select>
-      {backendKind === 'acp' ? <>
-        <label htmlFor="agent-runtime-acp">Provedor ACP</label>
-        <select id="agent-runtime-acp" aria-label="Provedor ACP" value={acpId} disabled={busy} onChange={(event) => void onSelectAcp(event.target.value)}>
-          <option value="" disabled>Selecione um provedor ACP</option>
-          {acpProviders.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-        </select>
-        <p>O modelo interno e as opções da sessão ACP são escolhidos na conversa.</p>
-      </> : null}
-      {backendKind !== 'acp' ? <>
-      <label htmlFor="agent-runtime-model-search">Buscar modelo</label>
-      <input
-        id="agent-runtime-model-search"
-        type="search"
-        value={search}
-        placeholder={loading ? "Carregando modelos…" : `Nome do modelo ou provedor · ${models.length} disponíveis`}
-        onChange={(event) => setSearch(event.currentTarget.value)}
-      />
-      <label htmlFor="agent-runtime-model">Modelo e provedor</label>
-      <select id="agent-runtime-model" aria-label="Modelo de execução" value={modelId} disabled={busy} onChange={(event) => void onSelectModel(event.target.value)}>
-        <option value="" disabled>
-          {loading ? "Carregando modelos…" : "Selecione um modelo"}
+        <option value="acp" disabled={!acpProviders.length}>
+          ACP{acpProviders.length ? '' : ' (nenhum provedor configurado)'}
         </option>
-        {visibleModels.map((model) => (
-          <option key={model.id} value={model.id}>
-            {model.name}
-            {model.provider?.name ? ` (${model.provider.name})` : ''}
-            {model.interactionKind === 'choice' ? ' · decisão System 1' : ' · texto'}
-          </option>
-        ))}
       </select>
-      {search && !visibleModels.length ? <p>Nenhum modelo encontrado.</p> : null}
-      </> : null}
+      {backendKind === 'acp' ? (
+        <>
+          <label htmlFor="agent-runtime-acp">Provedor ACP</label>
+          <select id="agent-runtime-acp" aria-label="Provedor ACP" value={acpId} disabled={busy} onChange={(event) => void onSelectAcp(event.target.value)}>
+            <option value="" disabled>
+              Selecione um provedor ACP
+            </option>
+            {acpProviders.map((provider) => (
+              <option key={provider.id} value={provider.id}>
+                {provider.name}
+              </option>
+            ))}
+          </select>
+          <p>O modelo interno e as opções da sessão ACP são escolhidos na conversa.</p>
+        </>
+      ) : null}
+      {backendKind !== 'acp' ? (
+        <>
+          <label htmlFor="agent-runtime-model-search">Buscar modelo</label>
+          <input
+            id="agent-runtime-model-search"
+            type="search"
+            value={search}
+            placeholder={loading ? 'Carregando modelos…' : `Nome do modelo ou provedor · ${models.length} disponíveis`}
+            onChange={(event) => setSearch(event.currentTarget.value)}
+          />
+          <label htmlFor="agent-runtime-model">Modelo e provedor</label>
+          <select
+            id="agent-runtime-model"
+            aria-label="Modelo de execução"
+            value={modelId}
+            disabled={busy}
+            onChange={(event) => void onSelectModel(event.target.value)}
+          >
+            <option value="" disabled>
+              {loading ? 'Carregando modelos…' : 'Selecione um modelo'}
+            </option>
+            {visibleModels.map((model) => (
+              <option key={model.id} value={model.id}>
+                {model.name}
+                {model.provider?.name ? ` (${model.provider.name})` : ''}
+                {model.interactionKind === 'choice' ? ' · decisão System 1' : ' · texto'}
+              </option>
+            ))}
+          </select>
+          {search && !visibleModels.length ? <p>Nenhum modelo encontrado.</p> : null}
+        </>
+      ) : null}
     </section>
   );
 }

@@ -468,6 +468,8 @@ export function ChatComposer({
     const clearedRevision = draftRevision.current;
     setSubmissionError(null);
     try {
+      // Let the controlled draft clear on screen before upload/bootstrap work starts.
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
       await action?.(submission.text, submission.attachments, submittedCommand);

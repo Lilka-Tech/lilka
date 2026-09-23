@@ -5089,6 +5089,7 @@ export const es: Record<string, Message> = {
   'hooks.editor.enabled': 'Hook habilitado',
   'hooks.editor.condition': 'Condición del Hook',
   'hooks.editor.newActionKind': 'Tipo de nueva Acción',
+  'hooks.editor.actionKind': 'Tipo de Acción',
   'hooks.editor.addAction': 'Agregar Acción',
   'hooks.editor.orderedActions': 'Acciones ordenadas',
   'hooks.editor.order': 'Orden',

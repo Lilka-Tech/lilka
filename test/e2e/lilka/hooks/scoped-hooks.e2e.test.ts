@@ -37,6 +37,10 @@ async function openScope(page: Page, scope: Scope, ids: Identity) {
   const region = page.locator(`[data-hook-scope="${scope}"]`);
   await expect(region).toBeVisible({ timeout: 20_000 });
   await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
+  const savedRule = region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__saved-rule').first();
+  if (await savedRule.count()) await savedRule.locator(':scope > summary').click();
+  else await region.getByRole('button', { name: 'Configurar ação neste momento' }).click();
+  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__simulation > summary').first().click();
   return region;
 }
 
@@ -169,6 +173,7 @@ test('Configured command Action executes in a real chat run and appears in inspe
   await expect(region.getByLabel('Saved Hook owner')).toBeVisible();
   await page.reload();
   await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
+  await region.locator('.lk-scoped-hooks__saved-rule > summary').first().click();
   await expect(region.locator('[data-action-kind="command"]')).toBeVisible();
   await page.goto(`/projects/${ids.projectId}/chat?agent=${ids.agentId}`);
   await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(ids.agentId);
@@ -178,12 +183,14 @@ test('Configured command Action executes in a real chat run and appears in inspe
   await message.press('Enter');
   await expect(page.getByRole('region', { name: 'Conversation messages' }).getByText('Mock response').first()).toBeVisible({ timeout: 20_000 });
   await openScope(page, 'project', ids);
+  await page.locator('.lk-scoped-hooks__history > summary').click();
   await expect(page.locator('[data-hook-execution]').first()).toBeVisible({ timeout: 15_000 });
   const inspection = page.getByRole('region', { name: 'Hook execution inspection' }).first();
   await expect(inspection).toContainText('command');
   await expect(inspection).toContainText('completed');
   await expect(inspection).not.toContainText('/bin/echo');
   await page.reload();
+  await page.locator('.lk-scoped-hooks__history > summary').click();
   await expect(page.getByRole('region', { name: 'Hook execution inspection' }).first()).toContainText('command');
 });
 

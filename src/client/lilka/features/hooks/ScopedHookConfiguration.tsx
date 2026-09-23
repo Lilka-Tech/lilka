@@ -3,7 +3,6 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema } from '@/server/shared/hooks';
 import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft } from './HookActionEditor';
-import { HookExecutionInspection } from './inspection/HookExecutionInspection';
 import './scoped-hooks.css';
 
 export type HookScope = 'user' | 'project' | 'agent';
@@ -44,6 +43,8 @@ export function scopeContext(scope: HookScope): string {
 
 function useHookActionOptions(owner: HookOwner) {
   const agentsQuery = trpc.agentRouter?.queryAgents?.useQuery?.();
+  const toolsQuery = trpc.toolRouter?.queryTools?.useQuery?.();
+  const mcpsQuery = trpc.mcpRouter?.queryMcps?.useQuery?.();
   const agents = agentsQuery?.data ?? [];
   const projectId = projectIdForOwner(owner, agents);
   const skillsQuery = trpc.skillRouter?.querySkills?.useQuery?.({
@@ -65,7 +66,21 @@ function useHookActionOptions(owner: HookOwner) {
         .flatMap((skill) => scriptsFromManifest(skill.id, skill.name, skill.files?.find((file) => file.path === 'manifest.json')?.content, projectId)),
     [skillsQuery?.data, projectId],
   );
-  return { projectId, agentOptions, scriptOptions };
+  const toolOptions = (toolsQuery?.data ?? [])
+    .filter((tool) => !tool.projectId || tool.projectId === projectId)
+    .map((tool) => ({ id: tool.id, name: tool.name }));
+  const mcpOptions = (
+    (mcpsQuery?.data ?? []) as Array<{
+      id: string;
+      name: string;
+      tools?: Array<{ name: string }>;
+    }>
+  ).map((mcp) => ({
+    id: mcp.id,
+    name: mcp.name,
+    tools: (mcp.tools ?? []).map((tool) => tool.name),
+  }));
+  return { projectId, agentOptions, scriptOptions, toolOptions, mcpOptions };
 }
 
 function projectIdForOwner(owner: HookOwner, agents: Array<{ id: string; scopeProjectId?: string | null }>): string | null {
@@ -77,7 +92,9 @@ function projectIdForOwner(owner: HookOwner, agents: Array<{ id: string; scopePr
 function scriptsFromManifest(skillId: string, skillName: string, manifest: string | undefined, projectId: string | null) {
   if (!manifest) return [];
   try {
-    const parsed = JSON.parse(manifest) as { scripts?: Array<{ name: string }> };
+    const parsed = JSON.parse(manifest) as {
+      scripts?: Array<{ name: string }>;
+    };
     return (parsed.scripts ?? []).map((script) => ({
       id: `${skillId}:${script.name}`,
       name: `${skillName} / ${script.name}`,
@@ -106,7 +123,10 @@ async function persistHookDraft({
   draft: HookDraft;
   selected: SavedDefinition | null;
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
-  validateDraft: (draft: MutationDraft) => Promise<{ valid: boolean; diagnostics: Array<{ path: string; code: string }> }>;
+  validateDraft: (draft: MutationDraft) => Promise<{
+    valid: boolean;
+    diagnostics: Array<{ path: string; code: string }>;
+  }>;
   createDraft: (draft: MutationDraft) => Promise<unknown>;
   updateDraft: (selected: SavedDefinition, draft: MutationDraft) => Promise<unknown>;
   reload: () => Promise<SavedDefinition[] | undefined>;
@@ -163,18 +183,62 @@ function effectiveOwners(owner: HookOwner, settingsId: string | undefined, proje
   };
 }
 
-const HOOK_BOUNDARIES: Array<{ id: HookDraft['boundary']; label: string; help: string }> = [
-  { id: 'run', label: 'Execução do Agent', help: 'Uma vez por execução: antes de começar, depois de terminar, em erro ou cancelamento.' },
-  { id: 'turn', label: 'Turno da conversa', help: 'A cada interação do Agent com a conversa; pode acontecer várias vezes na mesma execução.' },
-  { id: 'context', label: 'Preparação do contexto', help: 'Quando o contexto é preparado ou atualizado antes de chegar ao modelo.' },
-  { id: 'model', label: 'Chamada ao modelo', help: 'Em cada chamada ao modelo de execução escolhido para o Agent.' },
-  { id: 'tool', label: 'Chamada a uma Tool', help: 'Em cada uso de Tool autorizado pelo Agent, inclusive nos loops de System 1.' },
+const HOOK_BOUNDARIES: Array<{
+  id: HookDraft['boundary'];
+  label: string;
+  help: string;
+}> = [
+  {
+    id: 'run',
+    label: 'Execução do Agent',
+    help: 'Uma vez por execução: antes de começar, depois de terminar, em erro ou cancelamento.',
+  },
+  {
+    id: 'turn',
+    label: 'Turno da conversa',
+    help: 'A cada interação do Agent com a conversa; pode acontecer várias vezes na mesma execução.',
+  },
+  {
+    id: 'context',
+    label: 'Preparação do contexto',
+    help: 'Quando o contexto é preparado ou atualizado antes de chegar ao modelo.',
+  },
+  {
+    id: 'model',
+    label: 'Chamada ao modelo',
+    help: 'Em cada chamada ao modelo de execução escolhido para o Agent.',
+  },
+  {
+    id: 'tool',
+    label: 'Chamada a uma Tool',
+    help: 'Em cada uso de Tool autorizado pelo Agent, inclusive nos loops de System 1.',
+  },
 ];
-const HOOK_PHASES: Array<{ id: HookDraft['phase']; label: string; help: string }> = [
-  { id: 'before', label: 'Antes', help: 'A regra entra antes de começar esta etapa do ciclo de vida.' },
-  { id: 'after', label: 'Depois', help: 'A regra entra depois que esta etapa conclui com sucesso.' },
-  { id: 'error', label: 'Erro', help: 'A regra entra quando esta etapa falha.' },
-  { id: 'cancel', label: 'Cancelamento', help: 'A regra entra quando esta etapa é cancelada.' },
+const HOOK_PHASES: Array<{
+  id: HookDraft['phase'];
+  label: string;
+  help: string;
+}> = [
+  {
+    id: 'before',
+    label: 'Antes',
+    help: 'A regra entra antes de começar esta etapa do ciclo de vida.',
+  },
+  {
+    id: 'after',
+    label: 'Depois',
+    help: 'A regra entra depois que esta etapa conclui com sucesso.',
+  },
+  {
+    id: 'error',
+    label: 'Erro',
+    help: 'A regra entra quando esta etapa falha.',
+  },
+  {
+    id: 'cancel',
+    label: 'Cancelamento',
+    help: 'A regra entra quando esta etapa é cancelada.',
+  },
 ];
 
 const ScopedHookConfigurationWithOwnerKey = ({
@@ -198,8 +262,9 @@ function ScopedHookConfiguration({
   inheritedScopes: HookScope[];
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
 }) {
+  const [selectedBoundary, setSelectedBoundary] = useState<HookDraft['boundary']>('run');
   const { query } = useScopedHookQueries(owner, onPersist);
-  const { projectId, agentOptions, scriptOptions } = useHookActionOptions(owner);
+  const { projectId, agentOptions, scriptOptions, toolOptions, mcpOptions } = useHookActionOptions(owner);
   const definitions = query.data as SavedDefinition[] | undefined;
   if (!onPersist && definitions === undefined) {
     return (
@@ -212,36 +277,47 @@ function ScopedHookConfiguration({
   return (
     <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type} className="lk-scoped-hooks">
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={definitions?.length ?? 0} />
-      <div className="lk-scoped-hooks__boundaries">
+      <nav className="lk-scoped-hooks__event-list" aria-label="Quando o Hook entra em ação">
         {HOOK_BOUNDARIES.map((boundary) => (
-          <details className="lk-scoped-hooks__boundary" key={boundary.id} data-hook-boundary={boundary.id}>
-            <summary>
-              <strong>{boundary.label}</strong>
-              <span>{(definitions ?? []).filter((definition) => definition.boundary === boundary.id).length} regra(s)</span>
-            </summary>
-            <p>{boundary.help}</p>
-            <div className="lk-scoped-hooks__phases">
-              {HOOK_PHASES.filter((phase) => boundary.id !== 'context' || phase.id !== 'cancel').map((phase) => (
-                <HookPhaseLane
-                  key={phase.id}
-                  owner={owner}
-                  boundary={boundary.id}
-                  phase={phase.id}
-                  label={phase.label}
-                  help={phase.help}
-                  definitions={definitions?.filter((definition) => definition.boundary === boundary.id && definition.phase === phase.id) ?? []}
-                  agents={agentOptions}
-                  scripts={scriptOptions}
-                  projectId={projectId}
-                  onPersist={onPersist}
-                  reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
-                />
-              ))}
-            </div>
-          </details>
+          <button
+            type="button"
+            key={boundary.id}
+            aria-current={selectedBoundary === boundary.id ? 'page' : undefined}
+            onClick={() => setSelectedBoundary(boundary.id)}
+          >
+            <strong>{boundary.label}</strong>
+            <span>{(definitions ?? []).filter((definition) => definition.boundary === boundary.id).length} neste escopo</span>
+          </button>
         ))}
-      </div>
-      {projectId ? <HookExecutionInspection projectId={projectId} /> : null}
+      </nav>
+      {HOOK_BOUNDARIES.filter((boundary) => boundary.id === selectedBoundary).map((boundary) => (
+        <section className="lk-scoped-hooks__selected-event" key={boundary.id} data-hook-boundary={boundary.id}>
+          <header>
+            <h4>{boundary.label}</h4>
+            <p>{boundary.help}</p>
+          </header>
+          <div className="lk-scoped-hooks__phases">
+            {HOOK_PHASES.filter((phase) => boundary.id !== 'context' || phase.id !== 'cancel').map((phase) => (
+              <HookPhaseLane
+                key={phase.id}
+                owner={owner}
+                boundary={boundary.id}
+                phase={phase.id}
+                label={phase.label}
+                help={phase.help}
+                definitions={definitions?.filter((definition) => definition.boundary === boundary.id && definition.phase === phase.id) ?? []}
+                agents={agentOptions}
+                scripts={scriptOptions}
+                tools={toolOptions}
+                mcps={mcpOptions}
+                projectId={projectId}
+                onPersist={onPersist}
+                reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
     </section>
   );
 }
@@ -255,6 +331,8 @@ type HookPhaseLaneProps = {
   definitions: SavedDefinition[];
   agents: Array<{ id: string; name: string; engine: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  tools: Array<{ id: string; name: string }>;
+  mcps: Array<{ id: string; name: string; tools: string[] }>;
   projectId: string | null;
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
   reload: () => Promise<SavedDefinition[] | undefined>;
@@ -273,21 +351,27 @@ function HookPhaseLane(props: HookPhaseLaneProps) {
         <span>
           {props.definitions.length
             ? `${props.definitions.length} regra(s) · ${actionCount} ação(ões)${disabledCount ? ` · ${disabledCount} desativada(s)` : ''}`
-            : 'Sem regras configuradas'}
+            : props.owner.type === 'user'
+              ? 'Sem regras configuradas'
+              : 'Sem regras próprias; pode haver regras herdadas'}
         </span>
       </button>
       {open ? (
         <div className="lk-scoped-hooks__phase-content">
           <p className="lk-scoped-hooks__phase-help">{props.help}</p>
           {props.definitions.map((definition) => (
-            <HookRuleEditor key={`${definition.id}:${definition.revision}`} {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
+            <details key={`${definition.id}:${definition.revision}`} className="lk-scoped-hooks__saved-rule">
+              <summary>
+                {definition.enabled ? 'Ativa' : 'Desativada'} · {definition.actions.length} ação(ões) ·{' '}
+                {definition.resolution === 'compose' ? 'Adiciona às regras herdadas' : 'Substitui a regra herdada'}
+              </summary>
+              <HookRuleEditor {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
+            </details>
           ))}
-          {!props.definitions.length || adding ? (
-            <HookRuleEditor key="new" {...props} saved={null} onCreated={() => setAdding(false)} onSaved={() => setSavedOwner(props.owner)} />
-          ) : null}
-          {props.definitions.length > 0 && !adding ? (
+          {adding ? <HookRuleEditor key="new" {...props} saved={null} onCreated={() => setAdding(false)} onSaved={() => setSavedOwner(props.owner)} /> : null}
+          {!adding ? (
             <button type="button" onClick={() => setAdding(true)}>
-              Adicionar outra regra
+              {props.definitions.length ? 'Adicionar outra ação neste momento' : 'Configurar ação neste momento'}
             </button>
           ) : null}
           {savedOwner ? (
@@ -307,13 +391,19 @@ function HookRuleEditor({
   phase,
   agents,
   scripts,
+  tools,
+  mcps,
   projectId,
   onPersist,
   reload,
   saved,
   onCreated,
   onSaved,
-}: HookPhaseLaneProps & { saved: SavedDefinition | null; onCreated?: () => void; onSaved: () => void }) {
+}: HookPhaseLaneProps & {
+  saved: SavedDefinition | null;
+  onCreated?: () => void;
+  onSaved: () => void;
+}) {
   const [draft, setDraft] = useState<HookDraft>(() => (saved ? fromSavedDefinition(saved) : { ...emptyHookDraft(), boundary, phase }));
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<Record<string, string>>({});
@@ -357,7 +447,11 @@ function HookRuleEditor({
         validateDraft: (mutationDraft) => validate.mutateAsync({ draft: mutationDraft } as never),
         createDraft: (mutationDraft) => create.mutateAsync({ draft: mutationDraft } as never),
         updateDraft: (definition, mutationDraft) =>
-          update.mutateAsync({ id: definition.id, expectedRevision: definition.revision, draft: mutationDraft } as never),
+          update.mutateAsync({
+            id: definition.id,
+            expectedRevision: definition.revision,
+            draft: mutationDraft,
+          } as never),
         reload,
         setDiagnostics,
       });
@@ -387,6 +481,8 @@ function HookRuleEditor({
       diagnostics={diagnostics}
       agents={agents}
       scripts={scripts}
+      tools={tools}
+      mcps={mcps}
       saving={saving}
       save={save}
       error={error}
@@ -412,6 +508,8 @@ function HookRuleFields({
   diagnostics,
   agents,
   scripts,
+  tools,
+  mcps,
   saving,
   save,
   error,
@@ -430,6 +528,8 @@ function HookRuleFields({
   diagnostics: Record<string, string>;
   agents: HookPhaseLaneProps['agents'];
   scripts: HookPhaseLaneProps['scripts'];
+  tools: HookPhaseLaneProps['tools'];
+  mcps: HookPhaseLaneProps['mcps'];
   saving: boolean;
   save: () => Promise<void>;
   error: string | null;
@@ -457,6 +557,8 @@ function HookRuleFields({
         diagnostics={diagnostics}
         agents={agents}
         scripts={scripts}
+        tools={tools}
+        mcps={mcps}
         lockedEvent={{ boundary, phase }}
       />
       <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
@@ -464,9 +566,7 @@ function HookRuleFields({
       </button>
       <details className="lk-scoped-hooks__simulation">
         <summary>Testar sem executar ações</summary>
-        <p>
-          Mostra quais regras seriam selecionadas neste evento. Nenhuma ação será executada ou salva.
-        </p>
+        <p>Mostra quais regras seriam selecionadas neste evento. Nenhuma ação será executada ou salva.</p>
         <label>
           Dados do evento (JSON, opcional)
           <textarea value={sampleMetadata} onChange={(event) => setSampleMetadata(event.target.value)} aria-label="Dados do evento de teste" />
@@ -485,10 +585,20 @@ function ScopeHeader({ owner, inheritedScopes, ownedCount }: { owner: HookOwner;
   return (
     <>
       <header>
-        <h3>{uiText('hooks.scope.title', { scope: owner.type[0].toUpperCase() + owner.type.slice(1) })}</h3>
+        <h3>
+          {uiText('hooks.scope.title', {
+            scope: owner.type[0].toUpperCase() + owner.type.slice(1),
+          })}
+        </h3>
         <p>{scopeContext(owner.type)}</p>
       </header>
-      {inheritedScopes.length ? <p data-inherited-hook-scopes>{uiText('hooks.scope.inherited', { scopes: inheritedScopes.join(' → ') })}</p> : null}
+      {inheritedScopes.length ? (
+        <p data-inherited-hook-scopes>
+          {uiText('hooks.scope.inherited', {
+            scopes: inheritedScopes.join(' → '),
+          })}
+        </p>
+      ) : null}
       {ownedCount ? <p>{uiText('hooks.scope.ownedCount', { count: ownedCount })}</p> : null}
     </>
   );
@@ -552,7 +662,11 @@ function safePlanDefinition(value: unknown): string {
     id?: string;
     ownerType?: string;
     order?: number;
-    actions?: Array<{ id?: string; applicable?: boolean; config?: { kind?: string } }>;
+    actions?: Array<{
+      id?: string;
+      applicable?: boolean;
+      config?: { kind?: string };
+    }>;
   };
   const owner = { user: 'Usuário', project: 'Projeto', agent: 'Agent' }[definition.ownerType as HookScope] ?? definition.ownerType;
   const actions = (definition.actions ?? []).map((action) => `${action.config?.kind ?? 'ação'}${action.applicable === false ? ' (não aplicável)' : ''}`);
@@ -598,9 +712,17 @@ function actionConfig(action: HookActionEditorItem) {
     case 'mcp':
       return { ...previous, ...base, ...mcpActionConfig(action, previous) };
     case 'retrieval':
-      return { ...previous, ...base, ...retrievalActionConfig(action, previous) };
+      return {
+        ...previous,
+        ...base,
+        ...retrievalActionConfig(action, previous),
+      };
     case 'transform':
-      return { ...previous, ...base, ...transformActionConfig(action, previous) };
+      return {
+        ...previous,
+        ...base,
+        ...transformActionConfig(action, previous),
+      };
   }
 }
 

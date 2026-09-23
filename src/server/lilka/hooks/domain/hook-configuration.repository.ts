@@ -1,5 +1,6 @@
 import type { DataSource, DeepPartial, QueryDeepPartialEntity } from 'typeorm';
 import { HookActionGraphSchema } from '@/server/shared/hooks';
+import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { HookActionEntity } from './entities/hook-action.entity';
 import { HookDefinitionEntity } from './entities/hook-definition.entity';
 import { HookReactionDispatchEntity } from './entities/hook-reaction-dispatch.entity';
@@ -14,8 +15,13 @@ export class HookConfigurationRepository {
   constructor(private readonly dataSource: DataSource) {}
 
   createDefinition(input: DeepPartial<HookDefinitionEntity>, actions: Array<DeepPartial<HookActionEntity>> = []) {
-    return this.dataSource.transaction(async (manager) => {
-      const parsed = HookActionGraphSchema.safeParse(actions.map((action) => ({ action: action.config, failurePolicy: action.failurePolicy })));
+    return runSerializedTransaction(this.dataSource, async (manager) => {
+      const parsed = HookActionGraphSchema.safeParse(
+        actions.map((action) => ({
+          action: action.config,
+          failurePolicy: action.failurePolicy,
+        })),
+      );
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'HOOK_ACTION_INVALID');
       const definition = await manager.getRepository(HookDefinitionEntity).save(manager.getRepository(HookDefinitionEntity).create(input));
       definition.actions = await manager
@@ -26,22 +32,36 @@ export class HookConfigurationRepository {
   }
 
   async updateDefinition(id: string, expectedRevision: number, patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition'>>) {
-    const update = { ...patch, revision: () => 'revision + 1' } as QueryDeepPartialEntity<HookDefinitionEntity>;
-    const result = await this.dataSource
-      .getRepository(HookDefinitionEntity)
-      .createQueryBuilder()
-      .update()
-      .set(update)
-      .where('id = :id AND revision = :expectedRevision', { id, expectedRevision })
-      .execute();
+    const update = {
+      ...patch,
+      revision: () => 'revision + 1',
+    } as QueryDeepPartialEntity<HookDefinitionEntity>;
+    const result = await runSerializedRepositoryWrite(this.dataSource.getRepository(HookDefinitionEntity), () =>
+      this.dataSource
+        .getRepository(HookDefinitionEntity)
+        .createQueryBuilder()
+        .update()
+        .set(update)
+        .where('id = :id AND revision = :expectedRevision', {
+          id,
+          expectedRevision,
+        })
+        .execute(),
+    );
     if (result.affected !== 1) throw new HookRevisionConflictError();
     return this.dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ id });
   }
 
   listForOwner(ownerType: HookDefinitionEntity['ownerType'], ownerId: string) {
-    return this.dataSource
-      .getRepository(HookDefinitionEntity)
-      .find({ where: { ownerType, ownerId }, relations: { actions: true }, order: { order: 'ASC', id: 'ASC', actions: { order: 'ASC', id: 'ASC' } } });
+    return this.dataSource.getRepository(HookDefinitionEntity).find({
+      where: { ownerType, ownerId },
+      relations: { actions: true },
+      order: {
+        order: 'ASC',
+        id: 'ASC',
+        actions: { order: 'ASC', id: 'ASC' },
+      },
+    });
   }
 
   findDefinition(id: string) {
@@ -54,15 +74,26 @@ export class HookConfigurationRepository {
     patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'boundary' | 'phase' | 'resolution'>>,
     actions: Array<DeepPartial<HookActionEntity>>,
   ) {
-    return this.dataSource.transaction(async (manager) => {
-      const parsed = HookActionGraphSchema.safeParse(actions.map((action) => ({ action: action.config, failurePolicy: action.failurePolicy })));
+    return runSerializedTransaction(this.dataSource, async (manager) => {
+      const parsed = HookActionGraphSchema.safeParse(
+        actions.map((action) => ({
+          action: action.config,
+          failurePolicy: action.failurePolicy,
+        })),
+      );
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? 'HOOK_ACTION_INVALID');
       const result = await manager
         .getRepository(HookDefinitionEntity)
         .createQueryBuilder()
         .update()
-        .set({ ...patch, revision: () => 'revision + 1' } as QueryDeepPartialEntity<HookDefinitionEntity>)
-        .where('id = :id AND revision = :expectedRevision', { id, expectedRevision })
+        .set({
+          ...patch,
+          revision: () => 'revision + 1',
+        } as QueryDeepPartialEntity<HookDefinitionEntity>)
+        .where('id = :id AND revision = :expectedRevision', {
+          id,
+          expectedRevision,
+        })
         .execute();
       if (result.affected !== 1) throw new HookRevisionConflictError();
       await manager.getRepository(HookActionEntity).delete({ hookDefinitionId: id });
@@ -74,26 +105,39 @@ export class HookConfigurationRepository {
   }
 
   async deleteDefinition(id: string, expectedRevision: number) {
-    const result = await this.dataSource.getRepository(HookDefinitionEntity).delete({ id, revision: expectedRevision });
+    const result = await runSerializedRepositoryWrite(this.dataSource.getRepository(HookDefinitionEntity), () =>
+      this.dataSource.getRepository(HookDefinitionEntity).delete({ id, revision: expectedRevision }),
+    );
     if (result.affected !== 1) throw new HookRevisionConflictError();
   }
 
   async deleteOwner(ownerType: HookDefinitionEntity['ownerType'], ownerId: string) {
-    await this.dataSource.getRepository(HookDefinitionEntity).delete({ ownerType, ownerId });
+    await runSerializedRepositoryWrite(this.dataSource.getRepository(HookDefinitionEntity), () =>
+      this.dataSource.getRepository(HookDefinitionEntity).delete({ ownerType, ownerId }),
+    );
   }
 
   enqueueReaction(input: Pick<HookReactionDispatchEntity, 'hookExecutionId' | 'actionId'>) {
-    return this.dataSource.getRepository(HookReactionDispatchEntity).save(this.dataSource.getRepository(HookReactionDispatchEntity).create(input));
+    return runSerializedRepositoryWrite(this.dataSource.getRepository(HookReactionDispatchEntity), () =>
+      this.dataSource.getRepository(HookReactionDispatchEntity).save(this.dataSource.getRepository(HookReactionDispatchEntity).create(input)),
+    );
   }
 
   async claimReaction(id: string, workerId: string, now = new Date()) {
-    const result = await this.dataSource
-      .getRepository(HookReactionDispatchEntity)
-      .createQueryBuilder()
-      .update()
-      .set({ status: 'running', claimedBy: workerId, claimedAt: now, attempt: () => 'attempt + 1' })
-      .where('id = :id AND status = :status', { id, status: 'pending' })
-      .execute();
+    const result = await runSerializedRepositoryWrite(this.dataSource.getRepository(HookReactionDispatchEntity), () =>
+      this.dataSource
+        .getRepository(HookReactionDispatchEntity)
+        .createQueryBuilder()
+        .update()
+        .set({
+          status: 'running',
+          claimedBy: workerId,
+          claimedAt: now,
+          attempt: () => 'attempt + 1',
+        })
+        .where('id = :id AND status = :status', { id, status: 'pending' })
+        .execute(),
+    );
     return result.affected === 1 ? this.dataSource.getRepository(HookReactionDispatchEntity).findOneByOrFail({ id }) : null;
   }
 }

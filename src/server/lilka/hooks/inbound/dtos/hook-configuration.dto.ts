@@ -15,7 +15,7 @@ export const HookDefinitionDraftSchema = z
     enabled: z.boolean(),
     order: z.number().int(),
     condition: HookConditionSchema.nullable(),
-    actions: z.array(HookActionDraftSchema).max(128),
+    actions: z.array(HookActionDraftSchema).length(1),
   })
   .strict();
 export const HookMutationInputSchema = z

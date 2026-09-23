@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { AGENT_PROMPT_VARIABLES, resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
 
@@ -39,18 +39,31 @@ export interface HookDraft {
   actions: HookActionEditorItem[];
 }
 
+function createHookAction(kind: HookActionKind): HookActionEditorItem {
+  return {
+    id: crypto.randomUUID(),
+    kind,
+    enabled: true,
+    order: 1,
+    reference: '',
+    input: '',
+    promptTemplate: '',
+    scriptArgs: '[]',
+    timeoutMs: 30_000,
+    outputLimit: 10_000,
+    failurePolicy: 'stop',
+    condition: '',
+  };
+}
+
 export const emptyHookDraft = (): HookDraft => ({
   boundary: 'run',
   phase: 'before',
-  resolution: 'override',
+  resolution: 'compose',
   enabled: true,
   condition: '',
-  actions: [],
+  actions: [createHookAction('agent')],
 });
-
-export function orderHookActions(actions: HookActionEditorItem[]): HookActionEditorItem[] {
-  return [...actions].sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
-}
 
 export function redactProtectedEditorValue(value: string): string {
   return /(secret|token|password|bearer)/i.test(value) ? '[REDACTED]' : value;
@@ -62,6 +75,8 @@ export function HookActionEditor({
   onChange,
   agents = [],
   scripts = [],
+  tools = [],
+  mcps = [],
   lockedEvent,
 }: {
   initial?: HookDraft;
@@ -74,39 +89,22 @@ export function HookActionEditor({
     permission: string;
     cwd: string;
   }>;
+  tools?: Array<{ id: string; name: string }>;
+  mcps?: Array<{ id: string; name: string; tools: string[] }>;
   lockedEvent?: { boundary: HookDraft['boundary']; phase: HookDraft['phase'] };
 }) {
-  const [draft, setDraft] = useState(initial);
-  const [kind, setKind] = useState<HookActionKind>('agent');
-  const ordered = useMemo(() => orderHookActions(draft.actions), [draft.actions]);
+  const [draft, setDraft] = useState<HookDraft>(() => (initial.actions.length ? initial : { ...initial, actions: [createHookAction('agent')] }));
   const update = (next: HookDraft) => {
     setDraft(next);
     onChange?.(next);
   };
   const set = <K extends keyof HookDraft>(key: K, value: HookDraft[K]) => update({ ...draft, [key]: value });
 
-  const addAction = () => {
-    const nextIndex = draft.actions.length + 1;
-    update({
-      ...draft,
-      actions: [
-        ...draft.actions,
-        {
-          id: crypto.randomUUID(),
-          kind,
-          enabled: true,
-          order: nextIndex,
-          reference: '',
-          input: '',
-          promptTemplate: '',
-          scriptArgs: '[]',
-          timeoutMs: 30_000,
-          outputLimit: 10_000,
-          failurePolicy: 'stop',
-          condition: '',
-        },
-      ],
-    });
+  const action = draft.actions[0];
+  const setAction = (patch: Partial<HookActionEditorItem>) => update({ ...draft, actions: [{ ...action, ...patch }] });
+  const changeKind = (kind: HookActionKind) => {
+    if (kind === action.kind) return;
+    update({ ...draft, actions: [{ ...createHookAction(kind), id: action.id, enabled: action.enabled, condition: action.condition }] });
   };
 
   return (
@@ -120,7 +118,11 @@ export function HookActionEditor({
             value={draft.boundary}
             onChange={(event) => {
               const boundary = event.target.value as HookDraft['boundary'];
-              update({ ...draft, boundary, phase: boundary === 'context' && draft.phase === 'cancel' ? 'before' : draft.phase });
+              update({
+                ...draft,
+                boundary,
+                phase: boundary === 'context' && draft.phase === 'cancel' ? 'before' : draft.phase,
+              });
             }}
           >
             {['run', 'turn', 'context', 'model', 'tool'].map((value) => (
@@ -152,8 +154,8 @@ export function HookActionEditor({
       </label>
       <p className="lk-hook-editor__help">
         {draft.resolution === 'override'
-          ? 'Substitui apenas a regra de substituição herdada para este mesmo evento. O Agent prevalece sobre o Projeto, que prevalece sobre o Usuário. Regras de composição continuam no plano.'
-          : 'Acrescenta estas ações ao evento, sem remover regras herdadas. As composições executam em ordem Usuário → Projeto → Agent.'}
+          ? 'Neste mesmo evento e fase, esta regra toma o lugar da regra de substituição herdada. Agent vence Projeto; Projeto vence Usuário. Ações configuradas como “Adicionar” continuam funcionando.'
+          : 'Executa estas ações além das regras existentes neste mesmo evento e fase. A ordem entre escopos é Usuário → Projeto → Agent.'}
       </p>
       <label>
         <input aria-label={uiText('hooks.editor.enabled')} type="checkbox" checked={draft.enabled} onChange={(event) => set('enabled', event.target.checked)} />
@@ -169,38 +171,28 @@ export function HookActionEditor({
           {diagnostics.condition}
         </p>
       ) : null}
-      <div className="lk-hook-editor__add">
-        <select aria-label={uiText('hooks.editor.newActionKind')} value={kind} onChange={(event) => setKind(event.target.value as HookActionKind)}>
+      <label>
+        {uiText('hooks.editor.actionKind')}
+        <select aria-label={uiText('hooks.editor.actionKind')} value={action.kind} onChange={(event) => changeKind(event.target.value as HookActionKind)}>
           {(['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform'] as const).map((value) => (
             <option key={value} value={value}>
               {ACTION_KIND_HELP[value]}
             </option>
           ))}
         </select>
-        <button type="button" onClick={addAction}>
-          {uiText('hooks.editor.addAction')}
-        </button>
-      </div>
-      <ol aria-label={uiText('hooks.editor.orderedActions')}>
-        {ordered.map((action) => (
-          <ActionEditorRow
-            key={action.id}
-            action={action}
-            index={draft.actions.findIndex((candidate) => candidate.id === action.id)}
-            diagnostics={diagnostics}
-            agents={agents}
-            scripts={scripts}
-            boundary={draft.boundary}
-            phase={draft.phase}
-            onUpdate={(patch) =>
-              update({
-                ...draft,
-                actions: draft.actions.map((candidate) => (candidate.id === action.id ? { ...candidate, ...patch } : candidate)),
-              })
-            }
-          />
-        ))}
-      </ol>
+      </label>
+      <ActionEditorRow
+        action={action}
+        index={0}
+        diagnostics={diagnostics}
+        agents={agents}
+        scripts={scripts}
+        tools={tools}
+        mcps={mcps}
+        boundary={draft.boundary}
+        phase={draft.phase}
+        onUpdate={setAction}
+      />
     </section>
   );
 }
@@ -211,6 +203,8 @@ function ActionEditorRow({
   diagnostics,
   agents,
   scripts,
+  tools,
+  mcps,
   boundary,
   phase,
   onUpdate,
@@ -220,12 +214,14 @@ function ActionEditorRow({
   diagnostics: Record<string, string>;
   agents: Array<{ id: string; name: string; engine: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  tools: Array<{ id: string; name: string }>;
+  mcps: Array<{ id: string; name: string; tools: string[] }>;
   boundary: HookDraft['boundary'];
   phase: HookDraft['phase'];
   onUpdate: (patch: Partial<HookActionEditorItem>) => void;
 }) {
   return (
-    <li key={action.id} data-action-kind={action.kind}>
+    <div className="lk-hook-editor__action" data-action-kind={action.kind}>
       <strong>{ACTION_KIND_HELP[action.kind]}</strong>
       <label>
         <input aria-label={`${action.id} enabled`} type="checkbox" checked={action.enabled} onChange={(event) => onUpdate({ enabled: event.target.checked })} />
@@ -239,11 +235,7 @@ function ActionEditorRow({
           onInput={(event) => onUpdate({ condition: event.currentTarget.value })}
         />
       </label>
-      <label>
-        {uiText('hooks.editor.order')}
-        <input aria-label={`${action.id} order`} type="number" value={action.order} onChange={(event) => onUpdate({ order: Number(event.target.value) })} />
-      </label>
-      <ActionKindFields action={action} agents={agents} scripts={scripts} boundary={boundary} phase={phase} onUpdate={onUpdate} />
+      <ActionKindFields action={action} agents={agents} scripts={scripts} tools={tools} mcps={mcps} boundary={boundary} phase={phase} onUpdate={onUpdate} />
       <label>
         {uiText('hooks.editor.failure')}
         <select
@@ -268,7 +260,7 @@ function ActionEditorRow({
             {message}
           </p>
         ))}
-    </li>
+    </div>
   );
 }
 
@@ -281,17 +273,96 @@ function ActionKindFields({
   action,
   agents,
   scripts,
+  tools,
+  mcps,
   boundary,
   phase,
   onUpdate,
 }: ActionFieldsProps & {
   agents: Array<{ id: string; name: string; engine: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  tools: Array<{ id: string; name: string }>;
+  mcps: Array<{ id: string; name: string; tools: string[] }>;
   boundary: HookDraft['boundary'];
   phase: HookDraft['phase'];
 }) {
   if (action.kind === 'agent') return <AgentActionFields action={action} agents={agents} boundary={boundary} phase={phase} onUpdate={onUpdate} />;
   if (action.kind === 'script') return <ScriptActionFields action={action} scripts={scripts} onUpdate={onUpdate} />;
+  if (action.kind === 'tool')
+    return (
+      <>
+        <label>
+          Tool autorizada
+          <select aria-label={`${action.id} reference`} value={action.reference} onChange={(event) => onUpdate({ reference: event.currentTarget.value })}>
+            <option value="">Selecione uma Tool</option>
+            {tools.map((tool) => (
+              <option key={tool.id} value={tool.id}>
+                {tool.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Entrada da Tool
+          <textarea aria-label={`${action.id} input`} value={action.input} onInput={(event) => onUpdate({ input: event.currentTarget.value })} />
+        </label>
+        <p>A Tool ainda precisa estar autorizada para o Agent que executa este Hook.</p>
+      </>
+    );
+  if (action.kind === 'mcp')
+    return (
+      <>
+        <label>
+          Servidor MCP
+          <select
+            aria-label={`${action.id} reference`}
+            value={action.reference}
+            onChange={(event) =>
+              onUpdate({
+                reference: event.currentTarget.value,
+                config: { ...action.config, toolName: '' },
+              })
+            }
+          >
+            <option value="">Selecione um servidor</option>
+            {mcps.map((mcp) => (
+              <option key={mcp.id} value={mcp.id}>
+                {mcp.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Tool do servidor
+          <select
+            aria-label={`${action.id} mcp tool`}
+            value={String(action.config?.toolName ?? '')}
+            onChange={(event) =>
+              onUpdate({
+                config: {
+                  ...action.config,
+                  toolName: event.currentTarget.value,
+                },
+              })
+            }
+          >
+            <option value="">Selecione uma Tool</option>
+            {mcps
+              .find((mcp) => mcp.id === action.reference)
+              ?.tools.map((tool) => (
+                <option key={tool} value={tool}>
+                  {tool}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          Entrada da Tool
+          <textarea aria-label={`${action.id} input`} value={action.input} onInput={(event) => onUpdate({ input: event.currentTarget.value })} />
+        </label>
+        <p>O servidor e a Tool precisam estar autorizados para o Agent.</p>
+      </>
+    );
   return <GenericActionFields action={action} onUpdate={onUpdate} />;
 }
 
