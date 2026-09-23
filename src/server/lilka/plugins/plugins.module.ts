@@ -6,7 +6,6 @@ import { CommandsModule } from '../commands/commands.module';
 import { McpsModule } from '../mcps/mcps.module';
 import { SkillsModule } from '../skills/skills.module';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
-import { TriggersModule } from '../triggers/triggers.module';
 import { PluginEntity } from './domain/entities/plugin.entity';
 import { PluginAgentBindingEntity } from './domain/entities/plugin-agent-binding.entity';
 import { PluginComponentEntity } from './domain/entities/plugin-component.entity';
@@ -28,7 +27,6 @@ import { PluginSchemaMigrationSeed } from './outbound/plugin-schema-migration.se
     McpsModule,
     forwardRef(() => AgentsModule),
     CommandsModule,
-    TriggersModule,
     TypeOrmModule.forFeature([
       PluginEntity,
       PluginVersionEntity,

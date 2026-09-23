@@ -45,23 +45,6 @@ function mergeByRef<T extends RefEntity>(localItems: T[], remoteItems: T[]): T[]
   return [...byRef.values()];
 }
 
-function mergeSessionContextHooks(
-  localItems: ProjectSnapshot['harness']['sessionContextHooks'],
-  remoteItems: ProjectSnapshot['harness']['sessionContextHooks'],
-  conflicts: SnapshotSectionConflict[],
-): ProjectSnapshot['harness']['sessionContextHooks'] {
-  const identity = (item: ProjectSnapshot['harness']['sessionContextHooks'][number]) => item.nativeKey ?? `${item.event}:${item.name}`;
-  const byIdentity = new Map(remoteItems.map((item) => [identity(item), item]));
-  for (const item of localItems) {
-    const key = identity(item);
-    const remote = byIdentity.get(key);
-    if (!remote) byIdentity.set(key, item);
-    else if (stableJson(item) !== stableJson(remote))
-      conflicts.push({ section: 'harness', key: `SessionContext:${key}`, label: item.name, localValue: item, remoteValue: remote });
-  }
-  return [...byIdentity.values()];
-}
-
 function mergeArtifacts<T extends { delivery: 'embedded' | 'marketplace' }>(
   localItems: T[],
   remoteItems: T[],
@@ -214,32 +197,23 @@ function mergeConversations(local: ProjectSnapshot, remote: ProjectSnapshot): Pr
   return { items: [...byRef.values()] };
 }
 
-function mergeBehaviors(local: ProjectSnapshot, remote: ProjectSnapshot, conflicts: SnapshotSectionConflict[]): ProjectSnapshot['harness']['behaviors'] {
-  const merged = new Map((remote.harness.behaviors ?? []).map((item) => [item.key, item]));
-  for (const item of local.harness.behaviors ?? []) {
-    const other = merged.get(item.key);
-    if (!other) merged.set(item.key, item);
-    else if (stableJson(item) !== stableJson(other))
-      conflicts.push({
-        section: 'harness',
-        key: `Behavior:${item.key}`,
-        label: uiText('projects.behavior.ae6388', { value0: item.key }),
-        localValue: item,
-        remoteValue: other,
-      });
-  }
-  return [...merged.values()];
-}
-
 export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSnapshot): MergeProjectSnapshotsResult {
   const conflicts: SnapshotSectionConflict[] = [];
+  const mergedHooks = new Map((remote.harness.hooks ?? []).map((hook) => [hook.ref, hook]));
+  for (const hook of local.harness.hooks ?? []) {
+    const other = mergedHooks.get(hook.ref);
+    if (!other) mergedHooks.set(hook.ref, hook);
+    else if (stableJson(hook) !== stableJson(other)) conflicts.push({
+      section: 'harness', key: `Hook:${hook.ref}`, label: hook.ref,
+      localValue: hook, remoteValue: other,
+    });
+  }
 
   const merged: ProjectSnapshot = {
     schemaVersion: PROJECT_SNAPSHOT_VERSION,
     meta: mergeMeta(local, remote, conflicts),
     harness: {
-      behaviors: mergeBehaviors(local, remote, conflicts),
-      sessionContextHooks: mergeSessionContextHooks(local.harness.sessionContextHooks ?? [], remote.harness.sessionContextHooks ?? [], conflicts),
+      hooks: [...mergedHooks.values()],
       guides: mergeByRef(local.harness.guides ?? [], remote.harness.guides ?? []),
       acpProviders: mergeByRef(local.harness.acpProviders ?? [], remote.harness.acpProviders ?? []),
       providers: mergeByRef(local.harness.providers, remote.harness.providers),
@@ -294,16 +268,9 @@ export function applyConflictResolutions(
       continue;
     }
 
-    if (conflict.section === 'harness' && conflict.key.startsWith('SessionContext:')) {
-      const hook = value as ProjectSnapshot['harness']['sessionContextHooks'][number];
-      const identity = (item: typeof hook) => item.nativeKey ?? `${item.event}:${item.name}`;
-      next.harness.sessionContextHooks = next.harness.sessionContextHooks.filter((item) => identity(item) !== identity(hook)).concat(hook);
-      continue;
-    }
-
-    if (conflict.section === 'harness' && conflict.key.startsWith('Behavior:')) {
-      const behavior = value as ProjectSnapshot['harness']['behaviors'][number];
-      next.harness.behaviors = next.harness.behaviors.filter((item) => item.key !== behavior.key).concat(behavior);
+    if (conflict.section === 'harness' && conflict.key.startsWith('Hook:')) {
+      const hook = value as NonNullable<ProjectSnapshot['harness']['hooks']>[number];
+      next.harness.hooks = (next.harness.hooks ?? []).filter((item) => item.ref !== hook.ref).concat(hook);
       continue;
     }
 

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import type { HookEvent } from '@/server/shared/hooks';
 import type { NativePluginComponentDescriptor } from '../plugin.types';
 
 type JsonObject = Record<string, unknown>;
@@ -9,32 +9,30 @@ export type MappedNativeHook = {
   event: string;
   name: string;
   description: string;
-  triggerType: TriggerType | null;
+  hookEvent: HookEvent | null;
   matcher: string | null;
   commands: string[];
   resumePrompt: string;
   compatibility: 'supported' | 'unsupported';
 };
 
-const EVENT_TO_TRIGGER: Record<string, TriggerType> = {
+const EVENT_TO_HOOK: Record<string, HookEvent> = {
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  PostToolUse: TriggerType.AGENT_RESPONSE_COMPLETE,
+  PostToolUse: { boundary: 'tool', phase: 'after' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  PreToolUse: TriggerType.AGENT_RESPONSE_COMPLETE,
+  PreToolUse: { boundary: 'tool', phase: 'before' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  UserPromptSubmit: TriggerType.AGENT_RESPONSE_COMPLETE,
+  UserPromptSubmit: { boundary: 'turn', phase: 'before' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  Notification: TriggerType.AGENT_RESPONSE_COMPLETE,
+  SessionEnd: { boundary: 'run', phase: 'after' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  SessionEnd: TriggerType.CONVERSATION_END,
+  Stop: { boundary: 'run', phase: 'after' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  Stop: TriggerType.CONVERSATION_END,
+  SubagentStop: { boundary: 'run', phase: 'after' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  SubagentStop: TriggerType.TASK_COMPLETE,
+  TaskComplete: { boundary: 'run', phase: 'after' },
   // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  TaskComplete: TriggerType.TASK_COMPLETE,
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  Error: TriggerType.ERROR_DETECTED,
+  Error: { boundary: 'run', phase: 'error' },
 };
 
 @Injectable()
@@ -55,7 +53,7 @@ export class NativePluginHookMapperService {
           compatibility: mapped.compatibility,
           config: {
             event: mapped.event,
-            triggerType: mapped.triggerType,
+            hookEvent: mapped.hookEvent,
             matcher: mapped.matcher,
             commands: mapped.commands,
             resumePrompt: mapped.resumePrompt,
@@ -76,7 +74,7 @@ export class NativePluginHookMapperService {
           compatibility: mapped.compatibility,
           config: {
             event: mapped.event,
-            triggerType: mapped.triggerType,
+            hookEvent: mapped.hookEvent,
             matcher: mapped.matcher,
             commands: mapped.commands,
             resumePrompt: mapped.resumePrompt,
@@ -102,21 +100,21 @@ export class NativePluginHookMapperService {
         return [];
       })
       .filter(Boolean);
-    const triggerType = EVENT_TO_TRIGGER[event] ?? null;
+    const hookEvent = EVENT_TO_HOOK[event] ?? null;
     const name = `${event}${matcher ? `:${matcher}` : ''}${index > 0 ? `:${index + 1}` : ''}`;
     const resumePrompt = this.buildResumePrompt(event, matcher, commands);
     return {
       ref: `hook:${this.slug(event)}${matcher ? `:${this.slug(matcher)}` : ''}${index > 0 ? `:${index + 1}` : ''}`,
       event,
       name,
-      description: triggerType
-        ? `Mapped from native hook "${event}" to Lilka trigger ${triggerType}`
-        : `Native hook "${event}" has no Lilka trigger equivalent yet`,
-      triggerType,
+      description: hookEvent
+        ? `Mapped from native hook "${event}" to Lilka ${hookEvent.boundary}.${hookEvent.phase}`
+        : `Native hook "${event}" has no stable Lilka Hook boundary yet`,
+      hookEvent,
       matcher,
       commands,
       resumePrompt,
-      compatibility: triggerType ? 'supported' : 'unsupported',
+      compatibility: hookEvent ? 'supported' : 'unsupported',
     };
   }
 

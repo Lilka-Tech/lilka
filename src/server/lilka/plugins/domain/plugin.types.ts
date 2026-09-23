@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { SystemBehaviorPackage } from '@/server/shared/schemas/system-behavior-package.schema';
 
 export const NativePluginFormatSchema = z.enum(['codex', 'claude']);
 export const PluginScopeSchema = z.enum(['personal', 'project']);
@@ -41,5 +40,4 @@ export type NativePluginInspection = {
   manifestPath: string;
   components: NativePluginComponentDescriptor[];
   diagnostics: PluginDiagnostic[];
-  systemBehaviors?: SystemBehaviorPackage;
 };

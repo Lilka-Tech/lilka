@@ -41,7 +41,7 @@ describe('NativePluginInspectorService', () => {
     expect((await inspector().inspect(root, 'claude')).format).toBe('claude');
   });
 
-  it('parses Claude agents and maps hooks to Lilka triggers', async () => {
+  it('parses Claude agents and maps supported events to stable Lilka Hook boundaries', async () => {
     const root = await fixture({
       '.claude-plugin/plugin.json': '{"name":"Claude Native"}',
       'agents/reviewer.md': '---\nname: Reviewer\ndescription: Reviews code\n---\nYou review code.',
@@ -50,8 +50,8 @@ describe('NativePluginInspectorService', () => {
     });
     const result = await inspector().inspect(root);
     expect(result.components.some((item) => item.kind === 'agent' && item.compatibility === 'supported')).toBe(true);
-    const mappedHook = result.components.find((item) => item.kind === 'hook' && item.config.triggerType === 'agent-response-complete');
-    const sessionEndHook = result.components.find((item) => item.kind === 'hook' && item.config.triggerType === 'conversation-end');
+    const mappedHook = result.components.find((item) => item.kind === 'hook' && item.config.nativeEvent === 'PostToolUse' && (item.config.hookEvent as any)?.boundary === 'tool');
+    const sessionEndHook = result.components.find((item) => item.kind === 'hook' && item.config.nativeEvent === 'SessionEnd' && (item.config.hookEvent as any)?.boundary === 'run');
     const unsupportedHook = result.components.find((item) => item.kind === 'hook' && item.config.nativeEvent === 'SessionStart');
     expect(mappedHook?.compatibility).toBe('supported');
     expect(sessionEndHook?.compatibility).toBe('supported');

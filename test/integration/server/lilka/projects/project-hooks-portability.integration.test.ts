@@ -31,9 +31,9 @@ const hook = (overrides: Partial<PortableProjectHook> = {}): PortableProjectHook
 });
 
 describe('Project Hook snapshot portability', () => {
-  it('exports the v12 Hook contract without local IDs', () => {
+  it('exports the v13 Hook contract without local IDs', () => {
     const parsed = ProjectSnapshotSchema.parse({ ...structuredClone(EMPTY_PROJECT_SNAPSHOT), harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: [hook()] } });
-    expect(parsed.schemaVersion).toBe(12);
+    expect(parsed.schemaVersion).toBe(13);
     expect(JSON.stringify(parsed.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   });
 

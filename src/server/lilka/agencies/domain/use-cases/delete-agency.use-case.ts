@@ -34,11 +34,6 @@ export class DeleteAgencyUseCase {
   private async deleteWithinTransaction(id: UUID): Promise<AgencyEntity> {
     this.logger.info(`Deleting agency with id ${id}`);
 
-    const target = await this.agencyRepository.findById(id).catch(() => null);
-    if (target?.behaviorKey) {
-      throw new ConflictException({ code: 'BEHAVIOR_MANAGED', resourceType: 'agency', resourceId: id, message: 'This agency is managed in the Behaviors hub' });
-    }
-
     const [stepReferences, taskReferences, triggerReferences] = await Promise.all([
       this.steps.find({ where: { subAgencyId: id }, select: { id: true, agencyId: true, name: true } }),
       this.tasks.find({ where: { agencyId: id }, select: { id: true, projectId: true } }),

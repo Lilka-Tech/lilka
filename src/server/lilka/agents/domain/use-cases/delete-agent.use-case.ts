@@ -37,9 +37,6 @@ export class DeleteAgentUseCase {
     if (isNativeAgentIdentity(agent)) {
       throw new BadRequestException(`Built-in or system agent cannot be deleted: ${agent.name}`);
     }
-    if (agent.behaviorKey) {
-      throw new BadRequestException(`This agent is managed in the Behaviors hub: ${agent.name}`);
-    }
 
     const [references, triggerReferences] = await Promise.all([
       this.steps.find({ where: { agentId: id }, select: { id: true, agencyId: true, name: true } }),

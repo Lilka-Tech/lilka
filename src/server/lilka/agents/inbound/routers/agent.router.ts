@@ -61,8 +61,7 @@ export class AgentRouter {
 
     const agents = await this.queryAgentsUseCase.execute();
 
-    // Behavior-owned agents (marker set) are managed in the Behaviors hub and never user-selectable.
-    return toAgentListResponse(agents.filter((agent) => !agent.behaviorKey));
+    return toAgentListResponse(agents);
   }
 
   @Query({
@@ -74,8 +73,7 @@ export class AgentRouter {
 
     const agents = await this.queryAgentsUseCase.execute(data.projectId);
 
-    // Behavior-owned agents (marker set) are managed in the Behaviors hub and hidden from Workshop.
-    return toAgentListResponse(agents.filter((agent) => !agent.behaviorKey));
+    return toAgentListResponse(agents);
   }
 
   @Query({
@@ -134,11 +132,6 @@ export class AgentRouter {
   })
   async updateAgent(@Input() data: UpdateAgentInput): Promise<AgentResponse> {
     this.logger.info(`Updating agent with id ${data.id}`);
-
-    const existing = await this.queryAgentByIdUseCase.execute(data.id).catch(() => null);
-    if (existing?.behaviorKey) {
-      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This agent is managed in the Behaviors hub' });
-    }
 
     const agent = await this.updateAgentUseCase.execute(data.id, data).catch(throwAgentMutationError);
 

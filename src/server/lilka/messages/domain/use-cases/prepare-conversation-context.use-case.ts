@@ -13,6 +13,7 @@ import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/sc
 import type { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { ConversationCompactionService } from '../services/conversation-compaction.service';
+import { decodeCompressionHookSelection } from '../services/compression-hook-selection';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { HookContentStore } from '../services/hook-content-store';
 
@@ -213,19 +214,24 @@ export class PrepareConversationContextUseCase {
           userId: scope?.userId, projectId, agentId: scope?.agentId, operationKind: 'compression' }
       : null;
     let state: Record<string, unknown> = {};
+    let compressionPrompt: { systemPrompt?: string; taskPrompt?: string } = {};
     try {
       if (event) {
         if (!scope?.generationRunId) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'before', trigger: 'manual' }, {});
         state = await this.hookSink!.execute(event, { context: { tokenCount: this.historyWindow.estimateMessagesTokens(excluded), conversationId } });
         const reference = (state.context as { messages?: unknown } | undefined)?.messages;
-        if (typeof reference !== 'string' || this.hookContent!.take(reference) !== 'compression-selected') {
+        const selected = typeof reference === 'string' ? decodeCompressionHookSelection(this.hookContent!.take(reference)) : null;
+        if (!selected) {
           await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
           return activeCheckpoint;
         }
+        compressionPrompt = selected;
       } else if (this.hookSink) return activeCheckpoint;
       const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
       const checkpoint = await this.compactionService.compact({
         conversationId, existingCheckpoint: activeCheckpoint, messages: excluded, agentModel, focusInstruction,
+        compressionSystemPrompt: compressionPrompt.systemPrompt,
+        compressionTaskPrompt: compressionPrompt.taskPrompt,
         modelMetadata: this.compactionModelMetadata(backend, model), projectId, traceId,
       });
       if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });

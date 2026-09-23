@@ -35,6 +35,7 @@ import { FileContentContract } from "../../domain/contracts/file-content.contrac
 import { KnowledgeContextContract } from "../../domain/contracts/knowledge-context.contract";
 import { MemoryContextContract } from "../../domain/contracts/memory-context.contract";
 import { HookContentStore } from "../../domain/services/hook-content-store";
+import { encodeCompressionHookSelection } from "../../domain/services/compression-hook-selection";
 import type { StableLifecycleEvent } from "../../domain/services/stable-agent-lifecycle";
 import { GenerateConversationStreamUseCase } from "../../domain/use-cases/generate-conversation-stream.use-case";
 
@@ -207,7 +208,7 @@ export class HookLifecycleActionExecutor {
 						{
 							type: "context.replace",
 							target: "messages",
-							contentRef: this.content.put("compression-selected"),
+							contentRef: this.content.put(encodeCompressionHookSelection(config.config)),
 						},
 					],
 				};

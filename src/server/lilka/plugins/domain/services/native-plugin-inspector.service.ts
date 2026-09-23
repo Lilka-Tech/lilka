@@ -2,7 +2,6 @@ import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { parse as parseYaml } from 'yaml';
-import { type SystemBehaviorPackage, SystemBehaviorPackageSchema } from '@/server/shared/schemas/system-behavior-package.schema';
 import type { NativePluginComponentDescriptor, NativePluginFormat, NativePluginInspection, PluginDiagnostic } from '../plugin.types';
 import { NativePluginHookMapperService } from './native-plugin-hook-mapper.service';
 
@@ -32,7 +31,7 @@ export class NativePluginInspectorService {
     await this.inspectCommands(root, namespace, manifest, components, diagnostics);
     await this.inspectHooks(root, namespace, manifest, components, diagnostics);
     await this.inspectUnsupported(root, namespace, format, components);
-    const systemBehaviors = await this.readSystemBehaviors(root, manifest, diagnostics);
+    await this.inspectLegacyBehaviorPackage(root, manifest, diagnostics);
 
     if (components.length === 0) diagnostics.push({ code: 'plugin.empty', severity: 'warning', message: 'No plugin components were discovered' });
     return {
@@ -44,7 +43,6 @@ export class NativePluginInspectorService {
       manifestPath,
       components,
       diagnostics,
-      systemBehaviors,
     };
   }
 
@@ -299,21 +297,19 @@ export class NativePluginInspectorService {
     output.push(...this.hookMapper.mapManifest(raw, namespace, relative));
   }
 
-  private async readSystemBehaviors(root: string, manifest: JsonObject, diagnostics: PluginDiagnostic[]): Promise<SystemBehaviorPackage | undefined> {
-    const inline = manifest.systemBehaviors;
-    if (inline) {
-      const parsed = SystemBehaviorPackageSchema.safeParse(inline);
-      if (parsed.success) return parsed.data;
-    }
+  private async inspectLegacyBehaviorPackage(root: string, manifest: JsonObject, diagnostics: PluginDiagnostic[]): Promise<void> {
+    if (manifest.systemBehaviors !== undefined) diagnostics.push({
+      code: 'plugin.legacy-behavior-package', severity: 'warning',
+      message: 'Legacy systemBehaviors settings require migration to scoped Hook definitions', path: 'manifest.systemBehaviors',
+    });
     const filePath = path.join(root, 'system-behaviors.json');
-    if (!(await this.isFile(filePath))) return undefined;
+    if (!(await this.isFile(filePath))) return;
     try {
-      const parsed = SystemBehaviorPackageSchema.safeParse(JSON.parse(await fs.readFile(filePath, 'utf8')));
-      if (parsed.success) return parsed.data;
+      JSON.parse(await fs.readFile(filePath, 'utf8'));
       diagnostics.push({
-        code: 'plugin.invalid-system-behaviors',
+        code: 'plugin.legacy-behavior-package',
         severity: 'warning',
-        message: 'system-behaviors.json is invalid',
+        message: 'Legacy system-behaviors.json settings require migration to scoped Hook definitions',
         path: 'system-behaviors.json',
       });
     } catch {
@@ -324,7 +320,6 @@ export class NativePluginInspectorService {
         path: 'system-behaviors.json',
       });
     }
-    return undefined;
   }
 
   private stripFrontmatter(content: string): string {

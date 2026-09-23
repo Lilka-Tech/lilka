@@ -24,7 +24,7 @@ const RESOURCE_LAYOUT: Array<{ type: HarnessResourceType; directory: string; val
   { type: 'mcp', directory: 'mcps', values: (snapshot) => snapshot.harness.mcps },
   { type: 'plugin', directory: 'plugins', values: (snapshot) => snapshot.harness.plugins },
   { type: 'tool', directory: 'tools', values: (snapshot) => snapshot.harness.tools },
-  { type: 'behavior', directory: 'behaviors', values: (snapshot) => snapshot.harness.behaviors },
+  { type: 'hook', directory: 'hooks', values: (snapshot) => snapshot.harness.hooks ?? [] },
   { type: 'tool-pack', directory: 'tool-packs', values: (snapshot) => snapshot.harness.toolPacks },
   { type: 'trigger', directory: 'triggers', values: (snapshot) => snapshot.triggers },
   {

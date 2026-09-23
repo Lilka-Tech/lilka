@@ -22,7 +22,6 @@ export class UpdateTriggerUseCase {
       const current = await this.triggerRepository.findByProjectAndId(data.projectId, data.id);
       if (!current) return null;
       if (current.historySettingId) throw new BadRequestException('Manage this automation in Chronicles and Computer History settings');
-      if (current.behaviorKey) throw new BadRequestException('This trigger is managed in the Behaviors hub');
       if (data.name !== undefined && (data.name === null || !data.name.trim())) throw new BadRequestException('Nome do trigger não pode ser vazio');
       if (data.name !== undefined) {
         const existing = (await this.triggerRepository.findAllByProject(data.projectId)).map((trigger) => ({ id: trigger.id, name: trigger.name ?? '' }));

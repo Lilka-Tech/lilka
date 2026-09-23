@@ -782,11 +782,12 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–37, HAR-44–46, HAR-52–54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Runtime snapshot/plugin/tool/agency/cron code imports only Hook contracts; legacy input names are accepted only by migration decoding.
-- [ ] Round-trip and automation tests prove equivalent portable configuration and execution without Behavior services/entities.
-- [ ] Full gate passes; commit is `refactor(hooks): migrate remaining behavior consumers`.
+- [x] Runtime snapshot/plugin/tool/agency/cron code imports only Hook contracts; legacy input names are accepted only by migration decoding.
+- [x] Round-trip and automation tests prove equivalent portable configuration and execution without Behavior services/entities.
+- [x] Full gate passes; commit is `refactor(hooks): migrate remaining behavior consumers`.
 **Tests**: integration
 **Gate**: full
+**Evidence**: `bun run typecheck` passed; focused Full gate passed 868/868 tests across 162 files. V13 Project snapshots round-trip Project Hook Actions, including AGENTS and compression, and record `HOOK_LEGACY_BEHAVIOR_UNSUPPORTED` for unsupported V12 Behavior packages. Native plugin `kind=hook` projects a disabled Project Hook with an Agent Action; cron and seeded Agent/Agency/Trigger resources use generic automation routes. Obsolete tests expecting `harness.behaviors`, hidden marker-owned agencies, native Hook-to-Trigger mapping, and Behavior cron delegation were replaced one-for-one with Hook persistence, visible generic resources, stable boundary mapping, and unknown-subscriber safety assertions; test counts were preserved.
 
 ### T47: Read legacy migration input without runtime entities
 

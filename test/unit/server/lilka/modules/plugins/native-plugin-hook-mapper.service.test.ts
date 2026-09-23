@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { NativePluginHookMapperService } from '@/server/lilka/plugins/domain/services/native-plugin-hook-mapper.service';
-import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 
 describe('NativePluginHookMapperService', () => {
   const mapper = new NativePluginHookMapperService();
 
-  it('maps PostToolUse hooks to agent-response-complete triggers', () => {
+  it('maps PostToolUse to a stable tool.after Hook boundary', () => {
     const components = mapper.mapManifest(
       {
         PostToolUse: [{ matcher: 'Write|Edit', hooks: [{ type: 'command', command: 'echo validate' }] }],
@@ -15,7 +14,7 @@ describe('NativePluginHookMapperService', () => {
     );
     expect(components).toHaveLength(1);
     expect(components[0].compatibility).toBe('supported');
-    expect(components[0].config.triggerType).toBe(TriggerType.AGENT_RESPONSE_COMPLETE);
+    expect(components[0].config.hookEvent).toEqual({ boundary: 'tool', phase: 'after' });
     expect(components[0].config.resumePrompt).toContain('echo validate');
   });
 
@@ -28,10 +27,10 @@ describe('NativePluginHookMapperService', () => {
       'hooks/hooks.json',
     );
     expect(components[0].compatibility).toBe('unsupported');
-    expect(components[0].config.triggerType).toBeNull();
+    expect(components[0].config.hookEvent).toBeNull();
   });
 
-  it('maps SessionEnd hooks to conversation-end triggers', () => {
+  it('maps SessionEnd to a stable run.after Hook boundary', () => {
     const components = mapper.mapManifest(
       {
         SessionEnd: [{ hooks: [{ type: 'command', command: 'echo end' }] }],
@@ -39,6 +38,6 @@ describe('NativePluginHookMapperService', () => {
       'demo-plugin',
       'hooks/hooks.json',
     );
-    expect(components[0].config.triggerType).toBe(TriggerType.CONVERSATION_END);
+    expect(components[0].config.hookEvent).toEqual({ boundary: 'run', phase: 'after' });
   });
 });

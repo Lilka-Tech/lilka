@@ -12,6 +12,7 @@ import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compactio
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HookContentStore } from './hook-content-store';
+import { decodeCompressionHookSelection } from './compression-hook-selection';
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
 const SUMMARY_MAX_TOKENS_RATIO = 0.25;
@@ -60,19 +61,22 @@ export class MidGenerationCompactionService {
           planRevision: 0, projectId: input.projectId, operationKind: 'compression' }
       : null;
     let state: Record<string, unknown> = {};
+    let selectedPrompt: string | undefined;
     try {
       if (event) {
         await this.hookSink!.execute({ ...event, boundary: 'run', trigger: 'manual' }, {});
         state = await this.hookSink!.execute(event, { context: { tokenCount: input.steps.reduce((total, step) => total + this.estimateStepTokens(step), 0) } });
         const reference = (state.context as { messages?: unknown } | undefined)?.messages;
-        if (typeof reference !== 'string' || this.hookContent!.take(reference) !== 'compression-selected') {
+        const selected = typeof reference === 'string' ? decodeCompressionHookSelection(this.hookContent!.take(reference)) : null;
+        if (!selected) {
           const retainedCount = Math.max(1, this.computeRetainedStepCount(input.steps, input.contextWindow));
           const skipped = { summary: '', retainedSteps: input.steps.slice(-retainedCount), fallbackUsed: true };
           await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
           return skipped;
         }
+        selectedPrompt = selected.systemPrompt;
       }
-      const result = await this.compactCore(input);
+      const result = await this.compactCore(input, selectedPrompt);
       if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
       return result;
     } catch (error) {
@@ -83,7 +87,7 @@ export class MidGenerationCompactionService {
     }
   }
 
-  private async compactCore(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
+  private async compactCore(input: MidGenerationCompactionInput, selectedPrompt?: string): Promise<MidGenerationCompactionResult> {
     assertGenerationAllowed('generative_mid_compaction');
     const { model, steps, contextWindow } = input;
     if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
@@ -101,7 +105,7 @@ export class MidGenerationCompactionService {
 
     const stepsText = this.formatStepsForSummary(stepsToCompact);
     const userPrompt = [
-      CODEX_COMPACTION_PROMPT,
+      selectedPrompt ?? CODEX_COMPACTION_PROMPT,
       '',
       '## Your goal (for context)',
       input.userPrompt,

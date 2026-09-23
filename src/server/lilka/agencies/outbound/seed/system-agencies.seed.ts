@@ -4,7 +4,6 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
-import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { IMPROVEMENT_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/improvement-manager-agent.seed';
 import { MEMORY_MANAGER_AGENT_NAME } from '@/server/lilka/agents/outbound/seed/memory-manager-agent.seed';
@@ -21,7 +20,6 @@ import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/q
 import { isTerminalStepKind } from '@/server/shared/constants/step-kind.constants';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import { CreateAgencyUseCase } from '../../domain/use-cases/create-agency.use-case';
 import { QueryAgenciesUseCase } from '../../domain/use-cases/query-agencies.use-case';
 
@@ -78,8 +76,7 @@ type SystemAgencyDefinition = {
   description: string;
   agentName: string;
   cronExpression: string;
-  /** Rename-proof behavior this agency owns. Stamped on the agency, its agent(s), and its trigger. */
-  behaviorKey: SystemBehaviorKey;
+  automationKind: 'conversation-title' | 'chronicle' | 'memory-extraction' | 'self-improvement';
   steps: Array<{ name: string; description: string; maxRetries?: number; curationStage?: CurationStage }>;
 };
 
@@ -87,10 +84,10 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
   {
     id: '00000000-0000-4000-8000-000000000104',
     name: 'Conversation Titles',
-    description: 'Default title generation agency. Configure its trigger in the Behaviors hub.',
+    description: 'Default title generation agency. Configure its Hook in the project settings.',
     agentName: 'Conversation Titler',
     cronExpression: '0 * * * *',
-    behaviorKey: 'conversation-title',
+    automationKind: 'conversation-title',
     steps: [
       {
         name: 'Generate title',
@@ -106,7 +103,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'Creates source-grounded daily Chronicles from user-authorized evidence batches.',
     agentName: 'Chronicle Curator',
     cronExpression: '*/30 * * * *',
-    behaviorKey: 'chronicle',
+    automationKind: 'chronicle',
     steps: [
       {
         name: 'Publicar Chronicles',
@@ -123,7 +120,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'User-triggered curation into scoped ai-memory stores.',
     agentName: MEMORY_MANAGER_AGENT_NAME,
     cronExpression: '0 12 * * *',
-    behaviorKey: 'memory-extraction',
+    automationKind: 'memory-extraction',
     steps: [
       { name: 'Classificar evidência selecionada', curationStage: 'classify', description: MEMORY_REVIEW_STEP_DESCRIPTION, maxRetries: 1 },
       { name: 'Atualizar memória operacional', curationStage: 'operational', description: MEMORY_EXTRACT_STEP_DESCRIPTION, maxRetries: 2 },
@@ -136,7 +133,7 @@ const SYSTEM_AGENCIES: SystemAgencyDefinition[] = [
     description: 'Daily self-improvement review of recent conversations for skill, prompt, and agency upgrades.',
     agentName: IMPROVEMENT_MANAGER_AGENT_NAME,
     cronExpression: '0 13 * * *',
-    behaviorKey: 'self-improvement',
+    automationKind: 'self-improvement',
     steps: [
       { name: 'Coletar evidências de melhoria', description: SELF_IMPROVEMENT_EVIDENCE_STEP_DESCRIPTION, maxRetries: 1 },
       { name: 'Classificar no workspace', description: SELF_IMPROVEMENT_WORKSPACE_STEP_DESCRIPTION, maxRetries: 2 },
@@ -230,8 +227,6 @@ export class SystemAgenciesSeed {
         (isDefaultProject ? agencies.find((agency) => agency.id === definition.id) : undefined) ?? agencies.find((agency) => agency.name === definition.name);
       if (existing) {
         if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) await this.removeLegacyInvestigativeSteps(existing.id, definition);
-        // Existing installs must gain the marker so hiding + resolution work without a reseed.
-        await this.stampBehaviorMarker(projectId, existing.id, agent.id, definition.behaviorKey);
         if (
           isDefaultProject &&
           (definition.name === 'Chronicle Curation' || definition.name === MEMORY_EXTRACTION_AGENCY_NAME || definition.name === SELF_IMPROVEMENT_AGENCY_NAME)
@@ -256,15 +251,12 @@ export class SystemAgenciesSeed {
         await this.ensureAgencyStructure(existing, agent.id, definition);
         if (definition.name === MEMORY_EXTRACTION_AGENCY_NAME) {
           await this.removeSeededMemoryTriggers(projectId, existing.id);
-        } else if (definition.behaviorKey === 'self-improvement') {
+        } else if (definition.automationKind === 'self-improvement') {
           await this.ensureCronTrigger(projectId, existing.id, definition);
         }
         if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
           await this.reconcileLegacyImprovementCronTriggers(existing.id);
         }
-        // A restored missing schedule must gain ownership during this same seed,
-        // before any snapshot can see it as an ordinary user trigger.
-        await this.stampBehaviorMarker(projectId, existing.id, agent.id, definition.behaviorKey);
         continue;
       }
 
@@ -272,34 +264,7 @@ export class SystemAgenciesSeed {
       if (definition.name === SELF_IMPROVEMENT_AGENCY_NAME) {
         await this.reconcileLegacyImprovementCronTriggers(seededAgency.id);
       }
-      await this.stampBehaviorMarker(projectId, seededAgency.id, agent.id, definition.behaviorKey);
     }
-  }
-
-  /**
-   * Stamp the rename-proof `behaviorKey` marker on the agency, its owning SYSTEM agent, and any
-   * cron trigger bound to the agency. Idempotent and best-effort (requires a DataSource). This is
-   * what hides the resources from Workshop/Triggers and lets BehaviorBindingService resolve them.
-   */
-  private async stampBehaviorMarker(projectId: string, agencyId: string, agentId: string, behaviorKey: SystemBehaviorKey): Promise<void> {
-    if (!this.db) return;
-    await this.db.getRepository(AgencyEntity).update({ id: agencyId as never }, { behaviorKey } as never);
-    await this.db.getRepository(AgentEntity).update({ id: agentId as never }, { behaviorKey } as never);
-    // Legacy portable snapshots represented behavior triggers twice and could
-    // clear the generic copy's agencyId. Recover only an explicitly marked,
-    // targetless trigger in this project; keep it paused for a safe restart.
-    await this.db.query(
-      `UPDATE trigger_entity SET agencyId = ?, isActive = 0
-       WHERE projectId = ? AND behaviorKey = ? AND type = 'cron'
-         AND agencyId IS NULL AND agentId IS NULL AND conversationId IS NULL`,
-      [agencyId, projectId, behaviorKey],
-    );
-    await this.db.query('UPDATE trigger_entity SET behaviorKey = ? WHERE projectId = ? AND (agencyId = ? OR (agencyId IS NULL AND agentId = ?))', [
-      behaviorKey,
-      projectId,
-      agencyId,
-      agentId,
-    ]);
   }
 
   /**
@@ -358,7 +323,7 @@ export class SystemAgenciesSeed {
 
     // These are the same defaults on initial installation and every restart.
     // Title generation and curation use their own event/automation policies.
-    if (definition.behaviorKey === 'self-improvement') await this.ensureCronTrigger(projectId, agency.id, definition);
+    if (definition.automationKind === 'self-improvement') await this.ensureCronTrigger(projectId, agency.id, definition);
 
     this.logger.info(`Seeded system agency "${definition.name}"`);
     return agency;

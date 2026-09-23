@@ -47,7 +47,7 @@ export class TriggerRouter {
 
     // Behavior-owned triggers (marker set) and server-managed history triggers are configured in
     // the Behaviors hub / profile and hidden from the Triggers page.
-    const visible = triggers.filter((trigger) => !trigger.behaviorKey && !trigger.historySettingId);
+    const visible = triggers.filter((trigger) => !trigger.historySettingId);
 
     this.logger.debug(`completed count=${visible.length}`);
     return toTriggerListResponse(visible);

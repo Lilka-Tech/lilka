@@ -34,10 +34,6 @@ import { SkillMutationService } from '@/server/lilka/skills/domain/services/skil
 import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { StepRepository } from '@/server/lilka/steps/domain/repositories/step.repository';
 import { AgencyFinalStepService } from '@/server/lilka/steps/domain/services/agency-final-step.service';
-import { BehaviorHookService } from '@/server/lilka/system-behaviors/application/services/behavior-hook.service';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
-import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { TaskCommentEntity } from '@/server/lilka/task-comments/domain/entities/task-comment.entity';
 import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
 import { CustomToolApprovalEntity, CustomToolPackEntity, CustomToolRevisionEntity } from '@/server/lilka/tools/domain/entities/custom-tool-support.entities';
@@ -57,7 +53,6 @@ import { mapConversationProcessingReferences } from '@/server/shared/portable/co
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import { reconcilePortableProjectHooks, type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
-import type { BehaviorHookKey } from '@/server/shared/types/lifecycle-hook';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';
@@ -109,13 +104,9 @@ export class ApplyProjectSnapshotUseCase {
     @Optional() private readonly workspaceSnapshots?: ProjectWorkspaceSnapshotRepository,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly acpProviders?: Repository<AcpProviderEntity>,
     @Optional() private readonly registryBindings?: AcpRegistryBindingsService,
-    @Optional() @InjectRepository(SystemBehaviorSettingEntity) private readonly behaviorSettings?: Repository<SystemBehaviorSettingEntity>,
-    @Optional() @InjectRepository(BehaviorHookBindingEntity) private readonly behaviorHookBindings?: Repository<BehaviorHookBindingEntity>,
     @Optional() @InjectRepository(HookDefinitionEntity) private readonly projectHooks?: Repository<HookDefinitionEntity>,
     @Optional() @InjectRepository(HookActionEntity) private readonly projectHookActions?: Repository<HookActionEntity>,
     @Optional() @InjectRepository(HookMigrationDiagnosticEntity) private readonly hookDiagnostics?: Repository<HookMigrationDiagnosticEntity>,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
-    @Optional() private readonly behaviorHooks?: BehaviorHookService,
     @Optional() private readonly guides?: GuideService,
     @Optional() private readonly skillMutations?: SkillMutationService,
     @Optional() private readonly deleteAgent?: DeleteAgentUseCase,
@@ -127,6 +118,11 @@ export class ApplyProjectSnapshotUseCase {
   async execute(projectId: string, input: ProjectSnapshot, options: ProjectSnapshotApplyOptions = {}): Promise<ProjectEntity> {
     const project = await this.projects.findById(projectId);
     if (!project) throw new NotFoundException(`Project not found: ${projectId}`);
+    const legacyInput = input as unknown as { schemaVersion?: number; harness?: { behaviors?: Array<{ key?: string }> } };
+    const legacyBehaviorKeys =
+      (legacyInput.schemaVersion ?? 0) < 13 && Array.isArray(legacyInput.harness?.behaviors)
+        ? legacyInput.harness.behaviors.map((item, index) => item.key ?? `item-${index}`)
+        : [];
     const snapshot = ProjectSnapshotSchema.parse(input);
     this.warnLegacyNativeMemories(snapshot);
     this.assertAllReferences(snapshot);
@@ -134,10 +130,10 @@ export class ApplyProjectSnapshotUseCase {
     if (!this.unitOfWork) {
       // Kept only for isolated legacy unit tests that construct the use case by
       // hand. Nest always provides the real TypeORM unit of work.
-      return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names);
+      return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys);
     }
     const apply = () =>
-      this.unitOfWork!.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names));
+      this.unitOfWork!.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys));
     return this.skillMutations ? this.skillMutations.withSnapshotFilesystem(preparedSkills.changes, apply) : apply();
   }
 
@@ -162,6 +158,7 @@ export class ApplyProjectSnapshotUseCase {
     project: ProjectEntity,
     options: ProjectSnapshotApplyOptions,
     preparedSkillNames: Map<string, string>,
+    legacyBehaviorKeys: string[],
   ): Promise<ProjectEntity> {
     const acpBindings = await this.resolveAcpBindings(projectId, snapshot, options.acpBindings ?? {});
     await this.projects.update(projectId, {
@@ -706,84 +703,6 @@ export class ApplyProjectSnapshotUseCase {
         toolCallPermissions: toolCallPermissions as never,
       });
     }
-    if (snapshot.harness.behaviors.length && !this.behaviorSettings) throw new BadRequestException('Behavior repository unavailable');
-    for (const item of snapshot.harness.behaviors) {
-      const current = await this.behaviorSettings!.findOne({
-        where: { projectId, behaviorKey: item.key },
-      });
-      const modelId = item.modelRef ? ids.get(item.modelRef) : undefined;
-      if (item.modelRef && !modelId) throw new BadRequestException('Behavior model reference unresolved');
-      const prompts: Record<string, string> = this.remapRuntimeBehaviorPrompts(
-        {
-          ...item.prompts,
-          ...(item.systemPrompt ? { systemPrompt: item.systemPrompt } : {}),
-          ...(item.taskPrompt ? { taskPrompt: item.taskPrompt } : {}),
-          ...(modelId ? { modelId } : {}),
-        },
-        snapshot,
-        ids,
-        item.key,
-      );
-      await this.behaviorSettings!.save(
-        this.behaviorSettings!.create({
-          ...current,
-          projectId,
-          behaviorKey: item.key,
-          enabled: item.enabled,
-          prompts,
-          customized: true,
-          defaultVersion: 'project-behavior/v1',
-        }),
-      );
-      // Reconstruct the portable agency-backed structure onto the recipient's seeded behavior
-      // agency (already created + marked by the system-agencies seed). Best-effort: a recipient
-      // that has not seeded the agency yet simply keeps the imported settings row.
-      if (this.systemBehaviors && (item.steps?.length || item.sharedPrompt || item.triggerCron !== undefined)) {
-        try {
-          if (item.sharedPrompt)
-            await this.systemBehaviors.updateSharedPrompt({
-              behaviorKey: item.key,
-              projectId,
-              prompt: item.sharedPrompt,
-            });
-          if (item.steps?.length) {
-            await this.systemBehaviors.updateSteps({
-              behaviorKey: item.key,
-              projectId,
-              steps: item.steps.map((step) => ({
-                name: step.name,
-                description: step.description,
-                maxRetries: step.maxRetries,
-              })),
-            });
-          }
-          if (item.triggerCron !== undefined || item.triggerTimezone !== undefined) {
-            await this.systemBehaviors.updateTrigger({
-              behaviorKey: item.key,
-              projectId,
-              // Imported triggers stay inert unless the harness was explicitly reviewed.
-              isActive: Boolean(options.reviewedHarness) && item.triggerActive,
-              cronExpression: item.triggerCron ?? undefined,
-              timezone: item.triggerTimezone ?? undefined,
-            });
-          }
-        } catch (error) {
-          this._logger.warn(
-            {
-              behaviorKey: item.key,
-              error: error instanceof Error ? error.message : String(error),
-            },
-            'Could not reconstruct behavior structure on import; settings preserved',
-          );
-        }
-      }
-      if (item.hooks?.length && (item.key === 'memory-extraction' || item.key === 'self-improvement' || item.key === 'chronicle')) {
-        await this.applyBehaviorHooks(projectId, item.key as BehaviorHookKey, item.hooks);
-      }
-    }
-    if (snapshot.harness.sessionContextHooks?.length) {
-      await this.applyBehaviorHooks(projectId, 'session-context', snapshot.harness.sessionContextHooks);
-    }
     if (this.plugins) await this.plugins.applyPortableRequirements(projectId, snapshot.harness.plugins, ids);
     const agencyIds: string[] = [];
     for (const item of snapshot.harness.agencies) {
@@ -1069,18 +988,7 @@ export class ApplyProjectSnapshotUseCase {
     // Desired activation is preserved, but unsafe absolute paths never activate.
     for (const item of snapshot.triggers) {
       const existingId = await this.resolveExistingTrigger(projectId, item.ref);
-      // Older snapshots duplicated behavior schedules as targetless generic
-      // triggers. Never erase their local behavior-owned agency binding.
       const existing = existingId ? await this.triggers.findOneByOrFail({ id: existingId, projectId }) : null;
-      const behaviorTarget =
-        existing &&
-        (existing.behaviorKey ||
-          (existing.agencyId && (await this.agencies.findAgenciesByIds([existing.agencyId as UUID])).some((agency) => agency.behaviorKey)) ||
-          (existing.agentId && (await this.agents.findAgentsByIds([existing.agentId as UUID])).some((agent) => agent.behaviorKey)));
-      if (behaviorTarget) {
-        ids.set(item.ref, existing.id);
-        continue;
-      }
       const payload = {
         type: item.type as TriggerEntity['type'],
         name: item.name ?? undefined,
@@ -1190,13 +1098,11 @@ export class ApplyProjectSnapshotUseCase {
         if (owned) await this.guides?.remove(localId, projectId);
       }
     }
-    await this.applyProjectHooks(projectId, snapshot, ids);
+    await this.applyProjectHooks(projectId, snapshot, ids, legacyBehaviorKeys);
     await this.projects.update(projectId, {
       name: resolveUniqueResourceName(snapshot.meta.name, await this.projects.findAll(), { excludedId: projectId }),
       emoji: snapshot.meta.emoji ?? null,
       description: snapshot.meta.description ?? null,
-      useRtk: snapshot.meta.useRtk,
-      injectMemoryContext: snapshot.meta.injectMemoryContext ?? true,
       visibility: snapshot.meta.visibility,
       linkedAgentIds: snapshot.meta.linkedAgentRefs.map((ref) => this.requiredMapping(ids, ref, 'linked agent')),
       linkedAgencyIds: agencyIds,
@@ -1213,16 +1119,26 @@ export class ApplyProjectSnapshotUseCase {
     return updated;
   }
 
-  private async applyProjectHooks(projectId: string, snapshot: ProjectSnapshot, ids: Map<string, string>): Promise<void> {
+  private async applyProjectHooks(projectId: string, snapshot: ProjectSnapshot, ids: Map<string, string>, legacyBehaviorKeys: string[]): Promise<void> {
     const incoming = snapshot.harness.hooks ?? [];
-    if (!incoming.length) return;
+    if (!incoming.length && !legacyBehaviorKeys.length) return;
     if (!this.projectHooks || !this.projectHookActions || !this.hookDiagnostics) {
-      throw new NotFoundException('Hook repositories are unavailable for Harness v12 import');
+      throw new NotFoundException('Hook repositories are unavailable for Harness v13 import');
     }
-    const available = new Set<string>(['retrieval:project-memory', 'transform:rtk']);
+    const available = new Set<string>([
+      'user-memory', 'project-memory', 'knowledge', 'vector', 'file', 'agents-md',
+      'compression', 'rtk',
+      'retrieval:user-memory', 'retrieval:project-memory', 'retrieval:knowledge',
+      'retrieval:vector', 'retrieval:file', 'retrieval:agents-md',
+      'transform:compression', 'transform:rtk',
+    ]);
     for (const [ref] of ids) available.add(ref);
     for (const ref of snapshot.harness.plugins.map((item) => item.ref)) available.add(ref);
     const { hooks, diagnostics } = reconcilePortableProjectHooks([], incoming, available);
+    await this.hookDiagnostics.delete({ sourceKind: 'portable-legacy-behavior', ownerId: projectId });
+    for (const key of legacyBehaviorKeys) {
+      await this.hookDiagnostics.save(this.hookDiagnostics.create({ sourceKind: 'portable-legacy-behavior', sourceId: key, code: 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED', ownerId: projectId }));
+    }
     await this.hookDiagnostics.delete({ sourceKind: 'portable-project-hook', ownerId: projectId });
     for (const diagnostic of diagnostics) {
       await this.hookDiagnostics.save(
@@ -1261,7 +1177,12 @@ export class ApplyProjectSnapshotUseCase {
       for (const action of hook.actions) {
         const referenceKey = action.kind === 'agent' ? 'agent' : action.kind === 'tool' ? 'tool' : action.kind === 'mcp' ? 'server' : action.kind === 'script' ? 'script' : action.kind === 'retrieval' ? 'source' : action.kind === 'transform' ? 'transform' : null;
         const reference = action.reference
-          ? { type: action.reference.type, id: ids.get(action.reference.ref) ?? action.reference.ref }
+          ? { type: action.reference.type, id: ids.get(action.reference.ref) ?? (
+              (action.reference.type === 'retrieval' || action.reference.type === 'transform') &&
+              action.reference.ref.startsWith(`${action.reference.type}:`)
+                ? action.reference.ref.slice(action.reference.type.length + 1)
+                : action.reference.ref
+            ) }
           : null;
         const config = {
           id: actionIds.get(action.ref)!,
@@ -1486,7 +1407,6 @@ export class ApplyProjectSnapshotUseCase {
   private async resolveAcpBindings(projectId: string, snapshot: ProjectSnapshot, selected: Record<string, string>) {
     const refs = new Set([
       ...(snapshot.harness.acpProviders ?? []).map((item) => item.ref),
-      ...snapshot.harness.behaviors.flatMap((behavior) => this.runtimeBehaviorEngineHarnessRefs(behavior).filter((ref) => ref.startsWith('acp-provider:'))),
       ...snapshot.harness.agents.flatMap((agent) => (agent.executionSequence ?? []).filter((entry) => entry.type === 'acp').map(snapshotExecutionBackendRef)),
     ]);
     for (const ref of Object.keys(selected)) if (!refs.has(ref)) throw new BadRequestException(`ACP local binding is not referenced by this import: ${ref}`);
@@ -1552,33 +1472,12 @@ export class ApplyProjectSnapshotUseCase {
       }
     const agencies = new Set(snapshot.harness.agencies.map((item) => item.ref));
     const agents = new Set(snapshot.harness.agents.map((item) => item.ref));
-    const behaviorModels = new Set(snapshot.harness.models.map((item) => item.ref));
-    for (const behavior of snapshot.harness.behaviors) {
-      if (behavior.agentRef && !agents.has(behavior.agentRef)) throw new BadRequestException('Behavior references a missing agent');
-      if (behavior.modelRef && !behaviorModels.has(behavior.modelRef)) throw new BadRequestException('Behavior references a missing model');
-      // Non-controller ACP behaviors carry `prompts.agentId` as a portable agent reference; it must
-      // resolve to an agent included in the snapshot. 'agent-controller' instead carries a provider
-      // id validated below via the cognitive engine refs.
-      if (behavior.key !== 'agent-controller' && behavior.prompts.executorKind === 'acp' && behavior.prompts.agentId?.trim()) {
-        if (!agents.has(behavior.prompts.agentId.trim()))
-          throw new NotFoundException(`Snapshot behavior ACP agent ref is missing: ${behavior.prompts.agentId.trim()}`);
-      }
-      if ('__agentId' in behavior.prompts || 'prompt' in behavior.prompts)
-        throw new BadRequestException('Behavior snapshot contains local or duplicate agent prompt data');
-    }
     const mcps = new Set(snapshot.harness.mcps.map((item) => item.ref));
     const skills = new Set(snapshot.harness.skills.map((item) => item.ref));
     const conversations = new Set(snapshot.conversations.items.map((item) => item.ref));
     const providers = new Set(snapshot.harness.providers.map((item) => item.ref));
     const models = new Set([...snapshot.harness.models, ...(snapshot.harness.modelRequirements ?? [])].map((item) => item.ref));
     const acpProviders = snapshot.harness.acpProviders ? new Set(snapshot.harness.acpProviders.map((item) => item.ref)) : null;
-    for (const behavior of snapshot.harness.behaviors) {
-      for (const ref of this.runtimeBehaviorEngineHarnessRefs(behavior)) {
-        const kind = ref.startsWith('model:') ? 'model' : ref.startsWith('acp-provider:') ? 'acp' : null;
-        const available = kind === 'model' ? models : kind === 'acp' ? acpProviders : null;
-        if (available && !available.has(ref)) throw new NotFoundException(`Snapshot ${kind} Engine ref is missing: ${ref}`);
-      }
-    }
     const tasks = new Set(snapshot.tasks.items.map((item) => item.ref));
     const tools = new Set(snapshot.harness.tools.map((item) => (item.delivery === 'embedded' ? item.artifact.ref : item.ref)));
     for (const tool of snapshot.harness.builtinToolRequirements ?? []) tools.add(tool.ref);
@@ -1711,131 +1610,6 @@ export class ApplyProjectSnapshotUseCase {
     };
 
     for (const agencyRef of edges.keys()) visit(agencyRef);
-  }
-
-  private async applyBehaviorHooks(
-    projectId: string,
-    behaviorKey: BehaviorHookKey,
-    hooks: NonNullable<ProjectSnapshot['harness']['behaviors'][number]['hooks']>,
-  ): Promise<void> {
-    if (!this.behaviorHookBindings) return;
-    if (this.behaviorHooks) await this.behaviorHooks.ensureNativeHooks(projectId);
-    for (const hook of hooks) {
-      const existing = hook.nativeKey
-        ? await this.behaviorHookBindings.findOne({
-            where: { projectId, behaviorKey, nativeKey: hook.nativeKey },
-          })
-        : await this.behaviorHookBindings.findOne({
-            where: {
-              projectId,
-              behaviorKey,
-              event: hook.event,
-              name: hook.name,
-              kind: 'custom',
-            },
-          });
-      if (existing) {
-        existing.enabled = hook.enabled;
-        existing.matcher = hook.matcher ?? null;
-        existing.handlers = hook.handlers;
-        existing.description = hook.description;
-        existing.cronExpression = hook.cronExpression ?? null;
-        existing.timezone = hook.timezone ?? null;
-        existing.sortOrder = hook.sortOrder;
-        await this.behaviorHookBindings.save(existing);
-        continue;
-      }
-      if (hook.kind === 'native') continue;
-      await this.behaviorHookBindings.save(
-        this.behaviorHookBindings.create({
-          projectId,
-          behaviorKey,
-          event: hook.event,
-          kind: 'custom',
-          nativeKey: null,
-          name: hook.name,
-          description: hook.description,
-          enabled: hook.enabled,
-          matcher: hook.matcher ?? null,
-          handlers: hook.handlers,
-          cronExpression: hook.cronExpression ?? null,
-          timezone: hook.timezone ?? null,
-          sortOrder: hook.sortOrder,
-        }),
-      );
-    }
-  }
-
-  private parseRuntimeBehaviorEngineToken(token: string) {
-    const [kind, id] = token.split(':');
-    if ((kind === 'model' || kind === 'acp') && id?.trim()) return { kind, id: id.trim() } as const;
-    return null;
-  }
-
-  private runtimeBehaviorEngineHarnessRefs(behavior: ProjectSnapshot['harness']['behaviors'][number]): string[] {
-    return [...this.directRuntimeBehaviorEngineHarnessRefs(behavior), ...this.listRuntimeBehaviorEngineHarnessRefs(behavior.prompts)];
-  }
-
-  private directRuntimeBehaviorEngineHarnessRefs(behavior: ProjectSnapshot['harness']['behaviors'][number]): string[] {
-    const refs: string[] = [];
-    const prompts = behavior.prompts;
-    if (prompts.modelId?.trim()) refs.push(`model:${prompts.modelId.trim()}`);
-    // Only 'agent-controller' resolves `agentId` as a cognitive ACP *provider* engine. Every other
-    // behavior carries `agentId` as a portable *agent* reference (validated separately), so it must
-    // not be surfaced here as an ACP provider requirement/binding.
-    if (behavior.key === 'agent-controller' && prompts.executorKind === 'acp' && prompts.agentId?.trim()) refs.push(`acp-provider:${prompts.agentId.trim()}`);
-    return refs;
-  }
-
-  private listRuntimeBehaviorEngineHarnessRefs(prompts: ProjectSnapshot['harness']['behaviors'][number]['prompts']): string[] {
-    const refs: string[] = [];
-    for (const raw of `${prompts.engineRefs ?? ''},${prompts.deniedRefs ?? ''}`.split(',')) {
-      const parsed = this.parseRuntimeBehaviorEngineToken(raw.trim());
-      if (parsed) refs.push(`${parsed.kind === 'model' ? 'model' : 'acp-provider'}:${parsed.id}`);
-    }
-    return refs;
-  }
-
-  private remapRuntimeBehaviorPrompts(
-    prompts: Record<string, string>,
-    snapshot: ProjectSnapshot,
-    ids: Map<string, string>,
-    behaviorKey?: ProjectSnapshot['harness']['behaviors'][number]['key'],
-  ): Record<string, string> {
-    const next = { ...prompts };
-    if (next.modelId?.trim()) {
-      const mapped = ids.get(`model:${next.modelId.trim()}`);
-      if (mapped) next.modelId = mapped;
-    }
-    if (next.agentId?.trim()) {
-      const raw = next.agentId.trim();
-      if (behaviorKey === 'agent-controller') {
-        // agentId is a cognitive ACP provider id, bound to the local provider by acp-provider ref.
-        const mapped = ids.get(`acp-provider:${raw}`);
-        if (mapped) next.agentId = mapped;
-      } else {
-        // agentId is a portable agent reference (`agent:<uuid>`); rebind to the local agent id.
-        const mapped = ids.get(raw);
-        if (mapped) next.agentId = mapped;
-      }
-    }
-    for (const key of ['engineRefs', 'deniedRefs'] as const) {
-      if (!next[key]?.trim()) continue;
-      next[key] = next[key]
-        .split(',')
-        .map((part) => {
-          const token = part.trim();
-          if (!token) return '';
-          const parsed = this.parseRuntimeBehaviorEngineToken(token);
-          if (!parsed) return token;
-          const harnessRef = `${parsed.kind === 'model' ? 'model' : 'acp-provider'}:${parsed.id}`;
-          const mapped = ids.get(harnessRef);
-          return mapped ? `${parsed.kind}:${mapped}` : token;
-        })
-        .filter(Boolean)
-        .join(',');
-    }
-    return next;
   }
 
   private warnLegacyNativeMemories(snapshot: ProjectSnapshot): void {

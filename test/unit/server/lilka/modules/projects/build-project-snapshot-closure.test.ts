@@ -179,7 +179,7 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     }
   });
 
-  it('keeps behavior-owned cron schedules out of the generic trigger projection', async () => {
+  it('exports every project cron schedule through the generic trigger projection', async () => {
     const useCase = createUseCase();
     useCase.triggers = {
       find: async () => [
@@ -188,10 +188,11 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       ],
     };
     const snapshot = await useCase.execute(projectId);
-    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['User schedule']);
+    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['Self Improvement (daily)', 'User schedule']);
+    expect(JSON.stringify(snapshot.triggers)).not.toContain('behaviorKey');
   });
 
-  it('identifies unmarked legacy trigger ownership from agency and agent targets rather than names', async () => {
+  it('preserves renamed cron schedules regardless of legacy target markers', async () => {
     const useCase = createUseCase();
     const ownedAgent = '00000000-0000-4000-8000-000000000092';
     const ownedAgency = '00000000-0000-4000-8000-000000000093';
@@ -207,7 +208,7 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       ],
     };
     const snapshot = await useCase.execute(projectId);
-    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['Conversation Titles (daily)']);
+    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['Renamed agency schedule', 'Renamed agent schedule', 'Conversation Titles (daily)']);
   });
 
   it('uses stable Knowledge lab refs only for the portable sharing build', async () => {
@@ -534,67 +535,48 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     expect(snapshot.harness.agents[0]?.toolPermissionRefs).toEqual([]);
   });
 
-  it('exports a non-controller ACP behavior agentId as a portable agent ref, never as an ACP provider requirement', async () => {
+  function hookTarget(targetId: string) {
+    const actionId = '00000000-0000-4000-8000-0000000000a1';
+    return { id: 'hook-project', ownerType: 'project', ownerId: projectId, boundary: 'run', phase: 'before',
+      resolution: 'compose', enabled: true, order: 0, condition: null, migrationSource: null,
+      actions: [{ id: actionId, kind: 'agent', enabled: true, order: 0, condition: null,
+        config: { id: actionId, kind: 'agent', enabled: true, order: 0, condition: null,
+          agent: { type: 'agent', id: targetId }, inputTemplate: 'Review the run', timeoutMs: 1000 },
+        failurePolicy: { kind: 'continue' } }] };
+  }
+
+  it('exports a Project Hook Agent target through a portable agent ref and closure', async () => {
     const useCase = createUseCase();
-    // The linked agent (agentId) is the behavior executor. context-compression resolves agentId as
-    // an AGENT at runtime, so it must travel as `agent:<id>`, not `acp-provider:<id>`.
-    useCase.behaviorSettings = {
-      find: async () => [
-        {
-          projectId,
-          behaviorKey: 'context-compression',
-          enabled: true,
-          prompts: { executorKind: 'acp', agentId, systemPrompt: 'compact', taskPrompt: 'summarize' },
-        },
-      ],
-    };
+    const targetId = '00000000-0000-4000-8000-0000000000a2';
+    useCase.projectHooks = { find: async () => [hookTarget(targetId)] };
+    useCase.agentRepository.findAgentById = async () => ({ id: targetId, name: 'Hook target', type: AgentType.INTERNAL,
+      scopeProjectId: projectId, toolCallPermissions: [] });
     const snapshot = await useCase.execute(projectId);
-    const behavior = snapshot.harness.behaviors.find((item: { key: string }) => item.key === 'context-compression');
-    expect(behavior.prompts.agentId).toBe(`agent:${agentId}`);
-    expect(behavior.prompts.executorKind).toBe('acp');
-    // No ACP provider requirement is emitted for an agent-backed behavior executor.
-    expect((snapshot.harness.acpProviders ?? []).some((item: { ref: string }) => item.ref === `acp-provider:${agentId}`)).toBe(false);
-    // The referenced agent is carried in the portable agent closure.
-    expect(snapshot.harness.agents.some((item: { ref: string }) => item.ref === `agent:${agentId}`)).toBe(true);
+    expect(snapshot.harness.hooks?.[0].actions[0].reference).toEqual({ type: 'agent', ref: `agent:${targetId}` });
+    expect(snapshot.harness.agents.map((item: { ref: string }) => item.ref)).toContain(`agent:${targetId}`);
+    expect(snapshot.harness.acpProviders ?? []).toEqual([]);
   });
 
-  it('keeps agent-controller ACP agentId as a raw provider id bound through an acp-provider requirement', async () => {
+  it('carries the Hook target Agent ACP Engine as a portable provider requirement', async () => {
     const useCase = createUseCase();
+    const targetId = '00000000-0000-4000-8000-0000000000a3';
     const providerId = '00000000-0000-4000-8000-0000000000c1';
-    useCase.behaviorSettings = {
-      find: async () => [
-        {
-          projectId,
-          behaviorKey: 'agent-controller',
-          enabled: true,
-          prompts: { executorKind: 'acp', agentId: providerId },
-        },
-      ],
-    };
-    useCase.cognitiveAcpProviders = { findOneBy: async ({ id }: { id: string }) => (id === providerId ? { id: providerId, name: 'Cursor CLI' } : null) };
+    useCase.projectHooks = { find: async () => [hookTarget(targetId)] };
+    useCase.agentRepository.findAgentById = async () => ({ id: targetId, name: 'ACP Hook target', type: AgentType.INTERNAL,
+      scopeProjectId: projectId, toolCallPermissions: [], executionSequence: [{ type: 'acp', id: providerId }] });
+    useCase.cognitiveAcpProviders = { findOneBy: async ({ id }: { id: string }) =>
+      id === providerId ? { id: providerId, name: 'Cursor CLI' } : null };
     const snapshot = await useCase.execute(projectId);
-    const behavior = snapshot.harness.behaviors.find((item: { key: string }) => item.key === 'agent-controller');
-    // agent-controller keeps the raw provider id; it is bound via the acp-provider requirement below.
-    expect(behavior.prompts.agentId).toBe(providerId);
-    expect((snapshot.harness.acpProviders ?? []).some((item: { ref: string }) => item.ref === `acp-provider:${providerId}`)).toBe(true);
+    expect(snapshot.harness.hooks?.[0].actions[0].reference).toEqual({ type: 'agent', ref: `agent:${targetId}` });
+    expect((snapshot.harness.acpProviders ?? []).map((item: { ref: string }) => item.ref)).toContain(`acp-provider:${providerId}`);
   });
 
-  it('rejects a non-controller ACP behavior whose agent is missing or outside the project scope', async () => {
+  it('rejects a Project Hook Agent target outside the exported Project', async () => {
     const useCase = createUseCase();
-    const foreignAgentId = '00000000-0000-4000-8000-0000000000f1';
-    useCase.behaviorSettings = {
-      find: async () => [
-        {
-          projectId,
-          behaviorKey: 'context-compression',
-          enabled: true,
-          prompts: { executorKind: 'acp', agentId: foreignAgentId },
-        },
-      ],
-    };
-    useCase.agentRepository.findAgentById = async () => {
-      throw new Error('not found');
-    };
-    await expect(useCase.execute(projectId)).rejects.toThrow('outside the exported project scope');
+    const targetId = '00000000-0000-4000-8000-0000000000f1';
+    useCase.projectHooks = { find: async () => [hookTarget(targetId)] };
+    useCase.agentRepository.findAgentById = async () => ({ id: targetId, scopeProjectId: 'foreign-project' });
+    await expect(useCase.execute(projectId)).rejects.toThrow('Hook Agent target is missing or outside the exported project scope');
   });
+
 });

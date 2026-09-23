@@ -345,7 +345,7 @@ export class HarnessReconciliationService {
     if (grouped.has('mcp')) snapshot.harness.mcps = merge(snapshot.harness.mcps, grouped.get('mcp')!);
     if (grouped.has('plugin')) snapshot.harness.plugins = merge(snapshot.harness.plugins, grouped.get('plugin')!);
     if (grouped.has('tool')) snapshot.harness.tools = merge(snapshot.harness.tools, grouped.get('tool')!);
-    if (grouped.has('behavior')) snapshot.harness.behaviors = merge(snapshot.harness.behaviors, grouped.get('behavior')!);
+    if (grouped.has('hook')) snapshot.harness.hooks = merge(snapshot.harness.hooks ?? [], grouped.get('hook')!) as ProjectSnapshot['harness']['hooks'];
     if (grouped.has('tool-pack')) snapshot.harness.toolPacks = merge(snapshot.harness.toolPacks, grouped.get('tool-pack')!);
     if (grouped.has('trigger')) snapshot.triggers = merge(snapshot.triggers, grouped.get('trigger')!);
     if (grouped.has('agent'))

@@ -138,69 +138,59 @@ it('captures one profile resolver for every ACP requirement in an import', async
   expect(resolves).toBe(2);
 });
 
-it('rebinds a non-controller ACP behavior agentId to the local imported agent without requiring an ACP binding', async () => {
-  const f = fixture();
-  const behaviorSettings = new Map<string, any>();
-  // Behavior repository stub: the import saves the remapped settings row here.
-  f.useCase.behaviorSettings = {
-    findOne: async () => null,
+function hookImportFixture(f: ReturnType<typeof fixture>, targetRef: string) {
+  const definitions: any[] = [];
+  const actions: any[] = [];
+  const diagnostics: any[] = [];
+  f.useCase.projectHooks = {
+    find: async () => definitions,
     create: (value: any) => value,
     save: async (value: any) => {
-      behaviorSettings.set(value.behaviorKey, value);
-      return value;
+      const row = { ...value, id: value.id ?? 'imported-hook' };
+      definitions.push(row);
+      return row;
     },
+    delete: async () => undefined,
   };
-  // A plain conversable agent (no ACP requirement) carried by the snapshot.
+  f.useCase.projectHookActions = {
+    delete: async () => undefined,
+    create: (value: any) => value,
+    save: async (value: any) => { actions.push(value); return value; },
+  };
+  f.useCase.hookDiagnostics = {
+    delete: async () => undefined,
+    create: (value: any) => value,
+    save: async (value: any) => { diagnostics.push(value); return value; },
+  };
+  f.snapshot.harness.hooks = [{
+    ref: 'hook:project/run/before', event: { boundary: 'run', phase: 'before' }, resolution: 'compose',
+    enabled: true, order: 0, condition: null, migrationSource: null,
+    actions: [{ ref: 'hook:project/run/before/action', kind: 'agent', enabled: true, order: 0, condition: null,
+      reference: { type: 'agent', ref: targetRef }, config: { inputTemplate: 'Review this run', timeoutMs: 1000 },
+      failurePolicy: { kind: 'continue' } }],
+  }];
+  return { definitions, actions, diagnostics };
+}
+
+it('rebinds a portable Hook Agent Action to the imported local Agent without an ACP binding', async () => {
+  const f = fixture();
   f.snapshot.harness.acpProviders = [];
-  f.snapshot.meta.linkedAgentRefs = ['agent:portable'];
-  f.snapshot.harness.agents = [
-    {
-      ref: 'agent:portable',
-      name: 'Compaction Agent',
-      description: 'owned',
-      type: 'acp',
-      executionSequence: [],
-      toolPermissionRefs: [],
-      mcpRefs: [],
-      skillRefs: [],
-    },
-  ];
-  // context-compression resolves agentId as an AGENT ref, not an acp-provider requirement.
-  f.snapshot.harness.behaviors = [
-    {
-      ref: 'behavior:context-compression',
-      key: 'context-compression',
-      enabled: true,
-      prompts: { executorKind: 'acp', agentId: 'agent:portable' },
-      agentRef: null,
-      steps: [],
-      triggerActive: false,
-      hooks: [],
-    },
-  ];
+  f.snapshot.harness.agents[0].executionSequence = [];
+  const imported = hookImportFixture(f, 'agent:portable');
   await f.useCase.execute(projectId, f.snapshot);
-  // The imported agent id is 'owned-agent' (see fixture createAgent). The behavior agentId is rebound to it.
-  expect(behaviorSettings.get('context-compression').prompts.agentId).toBe('owned-agent');
-  expect(behaviorSettings.get('context-compression').prompts.executorKind).toBe('acp');
+  expect(imported.actions).toHaveLength(1);
+  expect(imported.actions[0].config.agent).toEqual({ type: 'agent', id: 'owned-agent' });
+  expect(imported.actions[0].enabled).toBe(true);
 });
 
-it('rejects a non-controller ACP behavior whose agent ref is absent from the snapshot', async () => {
+it('keeps a missing Hook Agent binding visible but disabled with a diagnostic', async () => {
   const f = fixture();
   f.snapshot.harness.acpProviders = [];
   f.snapshot.meta.linkedAgentRefs = [];
   f.snapshot.harness.agents = [];
-  f.snapshot.harness.behaviors = [
-    {
-      ref: 'behavior:context-compression',
-      key: 'context-compression',
-      enabled: true,
-      prompts: { executorKind: 'acp', agentId: 'agent:missing' },
-      agentRef: null,
-      steps: [],
-      triggerActive: false,
-      hooks: [],
-    },
-  ];
-  await expect(f.useCase.execute(projectId, f.snapshot)).rejects.toThrow(/behavior ACP agent ref is missing/i);
-  expect(f.writes).toEqual([]);
+  const imported = hookImportFixture(f, 'agent:missing');
+  await f.useCase.execute(projectId, f.snapshot);
+  expect(imported.actions).toHaveLength(1);
+  expect(imported.actions[0].enabled).toBe(false);
+  expect(imported.diagnostics).toMatchObject([{ code: 'HOOK_REFERENCE_UNAVAILABLE', ownerId: projectId }]);
 });

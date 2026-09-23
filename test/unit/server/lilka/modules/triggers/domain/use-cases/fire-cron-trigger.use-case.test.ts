@@ -3,7 +3,6 @@ import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-c
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import { behaviorHookCronSubscriberId } from '@/shared/helpers/cron-schedule.helper';
 
 const loggerStub = { info: () => {}, error: () => {}, debug: () => {}, warn: () => {} } as any;
 
@@ -14,7 +13,6 @@ function buildUseCase(
     resumeResult?: [Record<string, unknown> | null, Error | null];
     behaviorKey?: string;
     behaviorEnabled?: boolean;
-    behaviorHookCron?: { handleTick: (event: { subscriberId: string; cronExpression: string }) => Promise<void> };
   } = {},
 ) {
   const changeTriggerStatus = mock(async () => {});
@@ -59,26 +57,16 @@ function buildUseCase(
     { assertRunnable: async () => {} } as any,
     undefined,
     undefined,
-    overrides.behaviorHookCron as any,
   );
 
   return { useCase, createAgencyTask, executeSafely, conversationResume, changeTriggerStatus };
 }
 
 describe('FireCronTriggerUseCase', () => {
-  it('delegates behavior hook cron ticks to BehaviorHookCronService', async () => {
-    const handleTick = mock(async () => {});
-    const { useCase, createAgencyTask } = buildUseCase({ behaviorHookCron: { handleTick } });
+  it('does not dispatch an unknown cron subscriber as an ordinary task', async () => {
+    const { useCase, createAgencyTask } = buildUseCase({ trigger: null });
 
-    await useCase.handle({
-      subscriberId: behaviorHookCronSubscriberId('hook-1'),
-      cronExpression: '0 9 * * *',
-    });
-
-    expect(handleTick).toHaveBeenCalledWith({
-      subscriberId: behaviorHookCronSubscriberId('hook-1'),
-      cronExpression: '0 9 * * *',
-    });
+    await useCase.handle({ subscriberId: 'unknown-hook', cronExpression: '0 9 * * *' });
     expect(createAgencyTask).not.toHaveBeenCalled();
   });
 

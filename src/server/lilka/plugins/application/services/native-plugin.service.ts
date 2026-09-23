@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -7,6 +8,8 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
 import { CreateCommandUseCase } from '@/server/lilka/commands/domain/use-cases/create-command.use-case';
+import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { McpConnectionContract } from '@/server/lilka/mcps/domain/contracts/mcp-connection.contract';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { CreateMcpUseCase } from '@/server/lilka/mcps/domain/use-cases/create-mcp.use-case';
@@ -23,18 +26,14 @@ import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity'
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { skillStorageKey } from '@/server/lilka/skills/domain/services/skill-storage-root';
 import { CreateSkillUseCase } from '@/server/lilka/skills/domain/use-cases/create-skill.use-case';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
+import { HookEventSchema } from '@/server/shared/hooks';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import { PluginRequirementSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
-import type { SystemBehaviorPackage } from '@/server/shared/schemas/system-behavior-package.schema';
-import type { SystemBehaviorKey } from '@/server/shared/types/system-behavior';
 import type { UUID } from '@/server/shared/types/uuid';
 
 @Injectable()
@@ -54,8 +53,6 @@ export class NativePluginService {
     private readonly mcpConnection: McpConnectionContract,
     @Optional() private readonly createAgent?: CreateAgentUseCase,
     @Optional() private readonly createCommand?: CreateCommandUseCase,
-    @Optional() private readonly createTrigger?: CreateTriggerUseCase,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly skillFiles?: SkillFileSyncService,
   ) {}
 
@@ -148,25 +145,6 @@ export class NativePluginService {
                   projectionType: null,
                 }),
               ),
-              ...(inspection.systemBehaviors
-                ? [
-                    componentRepo.create({
-                      pluginId: plugin.id,
-                      versionId: createdVersion.id,
-                      componentRef: 'package:system-behaviors',
-                      namespace: `${namespace}/package/system-behaviors`,
-                      kind: 'unknown',
-                      name: 'System behaviors',
-                      description: 'Global behavior overrides from plugin package',
-                      sourcePath: null,
-                      compatibility: 'supported',
-                      config: { systemBehaviors: inspection.systemBehaviors },
-                      requiredSecrets: [],
-                      projectionId: null,
-                      projectionType: null,
-                    }),
-                  ]
-                : []),
             ]);
           }
           if (!plugin.activeVersionId) {
@@ -318,6 +296,8 @@ export class NativePluginService {
         .filter((component) => component.projectionType === 'trigger' && component.projectionId)
         .map((component) => component.projectionId!);
       if (triggerIds.length) await this.dataSource.getRepository(TriggerEntity).update(triggerIds, { isActive: false });
+      const hookIds = components.filter((component) => component.projectionType === 'hook' && component.projectionId).map((component) => component.projectionId!);
+      if (hookIds.length) await this.dataSource.getRepository(HookDefinitionEntity).update(hookIds, { enabled: false });
       plugin.trusted = false;
       plugin.status = 'disabled';
       await this.plugins.save(plugin);
@@ -336,10 +316,6 @@ export class NativePluginService {
     await this.validateProjectionInputs(plugin, components);
     for (const component of this.sortComponentsForProjection(components.filter((item) => item.compatibility === 'supported' && !item.projectionId)))
       await this.createProjection(plugin, version, component, touchedSkills);
-    const behaviorComponent = components.find((item) => item.componentRef === 'package:system-behaviors');
-    if (behaviorComponent?.config.systemBehaviors) {
-      await this.applySystemBehaviorPackage(behaviorComponent.config.systemBehaviors as SystemBehaviorPackage, plugin.scope, plugin.projectId);
-    }
     plugin.trusted = true;
     plugin.status = 'active';
     plugin.degradedReason = null;
@@ -429,10 +405,6 @@ export class NativePluginService {
     try {
       for (const component of this.sortComponentsForProjection(targetComponents.filter((item) => item.compatibility === 'supported')))
         await this.createProjection(plugin, version, component, touchedSkills);
-      const behaviorComponent = targetComponents.find((item) => item.componentRef === 'package:system-behaviors');
-      if (behaviorComponent?.config.systemBehaviors) {
-        await this.applySystemBehaviorPackage(behaviorComponent.config.systemBehaviors as SystemBehaviorPackage, plugin.scope, plugin.projectId);
-      }
     } catch (error) {
       await this.retireProjections(pluginId, 'Activation failed');
       throw error;
@@ -643,6 +615,7 @@ export class NativePluginService {
         if (component.projectionType === 'agent') await manager.getRepository(AgentEntity).delete(projectionId);
         if (component.projectionType === 'command') await manager.getRepository(CommandEntity).delete(projectionId);
         if (component.projectionType === 'trigger') await manager.getRepository(TriggerEntity).delete(projectionId);
+        if (component.projectionType === 'hook') await manager.getRepository(HookDefinitionEntity).delete(projectionId);
         await manager.getRepository(PluginComponentEntity).update(component.id, { projectionId: null, projectionType: null });
       }
     });
@@ -656,20 +629,6 @@ export class NativePluginService {
       if (rows.length)
         await manager.getRepository(PluginAgentBindingEntity).update({ pluginId, active: true }, { active: false, degradedReason: reason, permissionId: null });
     });
-  }
-
-  async applySystemBehaviorPackage(packageDef: SystemBehaviorPackage, scope: PluginScope, projectId?: string | null) {
-    if (!this.systemBehaviors) return;
-    const targetProjectId = scope === 'project' ? (projectId ?? null) : null;
-    for (const [behaviorKey, settings] of Object.entries(packageDef)) {
-      if (!settings) continue;
-      await this.systemBehaviors.update({
-        behaviorKey: behaviorKey as SystemBehaviorKey,
-        projectId: targetProjectId,
-        enabled: settings.enabled,
-        prompts: settings.prompts,
-      });
-    }
   }
 
   private applyScopePolicy(inspection: NativePluginInspection, scope: PluginScope) {
@@ -688,7 +647,6 @@ export class NativePluginService {
   }
 
   private async createProjection(plugin: PluginEntity, version: PluginVersionEntity, component: PluginComponentEntity, touchedSkills: Set<string>) {
-    if (component.componentRef === 'package:system-behaviors') return;
     if (component.kind === 'skill' && component.sourcePath) {
       const skillRoot = path.dirname(path.join(version.storagePath, component.sourcePath));
       const files = await this.readTextTree(skillRoot);
@@ -740,22 +698,23 @@ export class NativePluginService {
     }
     if (component.kind === 'hook') {
       if (!plugin.projectId) throw new BadRequestException('Hook projections require a project-scoped plugin');
-      if (!this.createTrigger) throw new BadRequestException('Trigger projection backend is unavailable');
-      const triggerType = component.config.triggerType;
-      if (typeof triggerType !== 'string' || !Object.values(TriggerType).includes(triggerType as TriggerType)) {
-        throw new BadRequestException(`Hook "${component.name}" has no supported Lilka trigger mapping`);
-      }
+      const parsed = HookEventSchema.safeParse(component.config.hookEvent);
+      if (!parsed.success) throw new BadRequestException(`Hook "${component.name}" has no supported stable boundary`);
       const agentId = await this.resolveHookAgentId(version.id, plugin, component);
-      const created = await this.createTrigger.execute({
-        projectId: plugin.projectId,
-        type: triggerType as TriggerType,
-        name: component.namespace,
-        agentId,
-        isActive: false,
-        resumePrompt: typeof component.config.resumePrompt === 'string' ? component.config.resumePrompt : undefined,
+      const definition = await this.dataSource.getRepository(HookDefinitionEntity).save({
+        ownerType: 'project', ownerId: plugin.projectId, boundary: parsed.data.boundary, phase: parsed.data.phase,
+        resolution: 'compose', enabled: false, order: 0, condition: null, revision: 1,
+        migrationSource: { kind: 'native-plugin', id: component.id },
       });
-      component.projectionId = created.id;
-      component.projectionType = 'trigger';
+      const actionId = randomUUID();
+      await this.dataSource.getRepository(HookActionEntity).save({
+        id: actionId, hookDefinitionId: definition.id, kind: 'agent', enabled: true, order: 0, condition: null,
+        config: { id: actionId, kind: 'agent', enabled: true, order: 0, condition: null,
+          agent: { type: 'agent', id: agentId }, inputTemplate: String(component.config.resumePrompt ?? ''), timeoutMs: 30_000 },
+        failurePolicy: { kind: 'continue' }, revision: 1,
+      });
+      component.projectionId = definition.id;
+      component.projectionType = 'hook';
       await this.components.save(component);
       return;
     }
@@ -776,11 +735,6 @@ export class NativePluginService {
     const versionComponents = await this.components.find({ where: { versionId } });
     const projectedAgent = versionComponents.find((component) => component.kind === 'agent' && component.projectionId);
     if (projectedAgent?.projectionId) return projectedAgent.projectionId;
-    const projectedHook = versionComponents.find((component) => component.kind === 'hook' && component.projectionType === 'trigger' && component.projectionId);
-    if (projectedHook?.projectionId) {
-      const trigger = await this.dataSource.getRepository(TriggerEntity).findOne({ where: { id: projectedHook.projectionId as UUID } });
-      if (trigger?.agentId) return trigger.agentId;
-    }
     if (!this.createAgent) throw new BadRequestException('Hook projection requires an agent backend');
     const runnerName = `${plugin.name} Hook Runner`;
     const existing = await this.dataSource.getRepository(AgentEntity).findOne({

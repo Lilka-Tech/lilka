@@ -68,8 +68,7 @@ export class AgencyRouter {
 
     const agencies = await this.queryAgenciesUseCase.execute();
 
-    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
-    return agencies.filter((agency) => !agency.behaviorKey);
+    return agencies;
   }
 
   @Query({
@@ -81,8 +80,7 @@ export class AgencyRouter {
 
     const agencies = await this.queryAgenciesUseCase.execute(data.projectId);
 
-    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
-    return agencies.filter((agency) => !agency.behaviorKey);
+    return agencies;
   }
 
   @Query({
@@ -104,8 +102,7 @@ export class AgencyRouter {
 
     const agencies = await this.queryAgenciesByIdsUseCase.execute(data.ids);
 
-    // Behavior-owned agencies (marker set) are managed in the Behaviors hub and hidden from Workshop.
-    return agencies.filter((agency) => !agency.behaviorKey);
+    return agencies;
   }
 
   @Mutation({
@@ -124,11 +121,6 @@ export class AgencyRouter {
   })
   async updateAgency(@Input() data: UpdateAgencyInput): Promise<AgencyEntity> {
     this.logger.info(`Updating agency with id ${data.id}`);
-
-    const existing = await this.queryAgencyByIdUseCase.execute(data.id).catch(() => null);
-    if (existing?.behaviorKey) {
-      throw new TRPCError({ code: 'BAD_REQUEST', message: 'This agency is managed in the Behaviors hub' });
-    }
 
     return await this.updateAgencyUseCase.execute(data.id, data).catch(throwDomainError);
   }

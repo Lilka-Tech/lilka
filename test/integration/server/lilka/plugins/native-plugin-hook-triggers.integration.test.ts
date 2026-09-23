@@ -5,6 +5,8 @@ import * as path from 'node:path';
 import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { CommandEntity } from '@/server/lilka/commands/domain/entities/command.entity';
+import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { PluginAgentBindingEntity } from '@/server/lilka/plugins/domain/entities/plugin-agent-binding.entity';
 import { PluginComponentEntity } from '@/server/lilka/plugins/domain/entities/plugin-component.entity';
@@ -12,17 +14,12 @@ import { EnsureDefaultProjectUseCase } from '@/server/lilka/projects/domain/use-
 import { SkillFilesystemContract } from '@/server/lilka/skills/domain/contracts/skill-filesystem.contract';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
-import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
-import { CreateTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/create-trigger.use-case';
-import { QueryTriggersUseCase } from '@/server/lilka/triggers/domain/use-cases/query-triggers.use-case';
-import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { createTestApp, modules } from '../setup';
 
 const fixturePath = path.join(__dirname, '../../../../fixtures/plugins/claude-hooks-plugin');
 
 let app: any;
 let plugins: NativePluginService;
-let queryTriggers: QueryTriggersUseCase;
 let projectId: string;
 const skillsRoot = mkdtempSync(path.join(tmpdir(), 'lilka-plugin-skills-'));
 
@@ -30,7 +27,6 @@ beforeAll(async () => {
   ({ app } = await createTestApp([modules.plugins, modules.projects]));
   (app.get(SkillFilesystemContract) as any).skillsDir = skillsRoot;
   plugins = app.get(NativePluginService);
-  queryTriggers = app.get(QueryTriggersUseCase);
   const project = await app.get(EnsureDefaultProjectUseCase).execute();
   projectId = project.id;
 });
@@ -40,29 +36,41 @@ afterAll(async () => {
   rmSync(skillsRoot, { recursive: true, force: true });
 });
 
-describe('Native plugin hook trigger projections', () => {
-  it('imports Claude hooks and projects supported bindings to inactive Lilka triggers', async () => {
+describe('Native plugin Hook projections', () => {
+  it('reports a legacy behavior package without activating legacy settings', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'lilka-plugin-legacy-package-'));
+    try {
+      mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
+      writeFileSync(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'legacy-package',
+        version: '1.0.0', systemBehaviors: { 'context-compression': { enabled: true, prompts: { systemPrompt: 'legacy' } } } }));
+      const inspection = await plugins.inspect(root, 'claude');
+      expect(inspection.diagnostics).toContainEqual(expect.objectContaining({ code: 'plugin.legacy-behavior-package', path: 'manifest.systemBehaviors' }));
+      const imported = await plugins.import(root, 'project', projectId, 'claude');
+      expect(imported.components.some((component) => component.componentRef === 'package:system-behaviors')).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it('imports Claude hooks as disabled Project Hook plans with Agent Actions', async () => {
     const imported = await plugins.import(fixturePath, 'project', projectId, 'claude');
     expect(imported.status).toBe('review-required');
     const hookComponents = imported.components.filter((component) => component.kind === 'hook');
-    expect(hookComponents.some((component) => component.config.triggerType === TriggerType.AGENT_RESPONSE_COMPLETE)).toBe(true);
-    expect(hookComponents.some((component) => component.config.triggerType === TriggerType.CONVERSATION_END)).toBe(true);
+    expect(hookComponents.some((component) => (component.config.hookEvent as { boundary?: string })?.boundary === 'tool')).toBe(true);
+    expect(hookComponents.some((component) => (component.config.hookEvent as { boundary?: string })?.boundary === 'run')).toBe(true);
     expect(hookComponents.some((component) => component.config.nativeEvent === 'SessionStart' && component.compatibility === 'unsupported')).toBe(true);
 
     const trusted = await plugins.setTrust(imported.id, true);
     expect(trusted.trusted).toBe(true);
-    const projectedHooks = trusted.components.filter((component) => component.kind === 'hook' && component.projectionType === 'trigger');
+    const projectedHooks = trusted.components.filter((component) => component.kind === 'hook' && component.projectionType === 'hook');
     expect(projectedHooks.length).toBe(2);
-
-    const triggers = await queryTriggers.execute(projectId);
-    const importedTriggers = triggers.filter((trigger) => projectedHooks.some((component) => component.projectionId === trigger.id));
-    expect(importedTriggers).toHaveLength(2);
+    const dataSource = app.get(DataSource) as DataSource;
     for (const component of projectedHooks) {
-      expect(importedTriggers.find((trigger) => trigger.id === component.projectionId)?.name).toBe(component.namespace);
+      const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ id: component.projectionId! });
+      const action = await dataSource.getRepository(HookActionEntity).findOneByOrFail({ hookDefinitionId: definition.id });
+      expect({ boundary: definition.boundary, phase: definition.phase }).toEqual(component.config.hookEvent);
+      expect(definition.enabled).toBe(false);
+      expect(action.config).toMatchObject({ kind: 'agent', inputTemplate: component.config.resumePrompt });
     }
-    expect(importedTriggers.every((trigger) => trigger.isActive === false)).toBe(true);
-    expect(importedTriggers.some((trigger) => trigger.type === TriggerType.AGENT_RESPONSE_COMPLETE)).toBe(true);
-    expect(importedTriggers.some((trigger) => trigger.type === TriggerType.CONVERSATION_END)).toBe(true);
   });
 
   it('rejects automatically projected components without creating an invalid agent permission', async () => {
@@ -113,8 +121,12 @@ describe('Native plugin hook trigger projections', () => {
 
   it('rolls back SQLite and created skill files after a late projection failure', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'lilka-plugin-late-failure-'));
-    const createTrigger = app.get(CreateTriggerUseCase) as CreateTriggerUseCase;
-    const original = createTrigger.execute;
+    const pluginInternals = plugins as unknown as { createProjection: (...args: unknown[]) => Promise<void> };
+    const original = pluginInternals.createProjection;
+    const failHook = (message: string) => async function(this: unknown, ...args: unknown[]) {
+      if ((args[2] as { kind?: string }).kind === 'hook') throw new Error(message);
+      return original.apply(this, args);
+    };
     try {
       cpSync(fixturePath, root, { recursive: true });
       writeFileSync(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: `late-${Date.now()}`, version: '1.0.0' }));
@@ -130,9 +142,7 @@ describe('Native plugin hook trigger projections', () => {
       const dataSource = app.get(DataSource) as DataSource;
       const repositories = [dataSource.getRepository(AgentEntity), dataSource.getRepository(SkillEntity)];
       const before = await Promise.all(repositories.map((repository) => repository.count()));
-      createTrigger.execute = async () => {
-        throw new Error('Injected late hook failure');
-      };
+      pluginInternals.createProjection = failHook('Injected late hook failure');
       await expect(plugins.setTrust(imported.id, true)).rejects.toThrow('Injected late hook failure');
       expect(await Promise.all(repositories.map((repository) => repository.count()))).toEqual(before);
       const components = await dataSource.getRepository(PluginComponentEntity).findBy({ pluginId: imported.id });
@@ -140,14 +150,12 @@ describe('Native plugin hook trigger projections', () => {
       expect(existsSync(path.join(skillsRoot, 'projects', projectId, imported.components.find((component) => component.kind === 'skill')!.namespace))).toBe(
         false,
       );
-      createTrigger.execute = original;
+      pluginInternals.createProjection = original;
       const retried = await plugins.setTrust(imported.id, true);
       expect(retried.status).toBe('active');
-      const allTriggers = await queryTriggers.execute(projectId);
-      expect(new Set(allTriggers.map((trigger) => trigger.name)).size).toBe(allTriggers.length);
-      for (const component of retried.components.filter((component) => component.projectionType === 'trigger')) {
-        expect(allTriggers.find((trigger) => trigger.id === component.projectionId)?.name).toBe(component.namespace);
-      }
+      const projected = retried.components.filter((component) => component.projectionType === 'hook');
+      expect(projected).toHaveLength(2);
+      expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: projectId })).toBeGreaterThanOrEqual(2);
       const skillPath = path.join(skillsRoot, 'projects', projectId, retried.components.find((component) => component.kind === 'skill')!.namespace);
       expect(existsSync(skillPath)).toBe(true);
       const originalContent = readFileSync(path.join(skillPath, 'SKILL.md'), 'utf8');
@@ -155,13 +163,11 @@ describe('Native plugin hook trigger projections', () => {
       writeFileSync(path.join(root, 'skills/check/SKILL.md'), '---\nname: late-skill\ndescription: Late skill\n---\nUpdated skill content');
       const update = await plugins.import(root, 'project', projectId, 'claude');
       expect(update.pendingVersionId).toBeTruthy();
-      createTrigger.execute = async () => {
-        throw new Error('Injected late version failure');
-      };
+      pluginInternals.createProjection = failHook('Injected late version failure');
       await expect(plugins.activateVersion(imported.id, update.pendingVersionId!)).rejects.toThrow('Injected late version failure');
       expect((await plugins.list()).find((item) => item.id === imported.id)!.activeVersionId).toBe(retried.activeVersionId);
       expect(readFileSync(path.join(skillPath, 'SKILL.md'), 'utf8')).toBe(originalContent);
-      createTrigger.execute = original;
+      pluginInternals.createProjection = original;
       expect((await plugins.activateVersion(imported.id, update.pendingVersionId!)).version).toBe('2.0.0');
       expect(readFileSync(path.join(skillPath, 'SKILL.md'), 'utf8')).toContain('Updated skill content');
 
@@ -182,7 +188,7 @@ describe('Native plugin hook trigger projections', () => {
       expect(reactivated.status).toBe('active');
       expect(readFileSync(path.join(skillPath, 'SKILL.md'), 'utf8')).toContain('Updated skill content');
     } finally {
-      createTrigger.execute = original;
+      pluginInternals.createProjection = original;
       rmSync(root, { recursive: true, force: true });
     }
   });
@@ -190,12 +196,12 @@ describe('Native plugin hook trigger projections', () => {
   it('disables previously activated hooks and does not re-enable them implicitly', async () => {
     const plugin = (await plugins.list()).find((item) => item.name === 'hooks-demo')!;
     const dataSource = app.get(DataSource) as DataSource;
-    const hook = plugin.components.find((component) => component.projectionType === 'trigger')!;
-    await dataSource.getRepository(TriggerEntity).update(hook.projectionId!, { isActive: true });
+    const hook = plugin.components.find((component) => component.projectionType === 'hook')!;
+    await dataSource.getRepository(HookDefinitionEntity).update(hook.projectionId!, { enabled: true });
     await plugins.setTrust(plugin.id, false);
-    expect((await dataSource.getRepository(TriggerEntity).findOneByOrFail({ id: hook.projectionId as any })).isActive).toBe(false);
+    expect((await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ id: hook.projectionId! })).enabled).toBe(false);
     await plugins.setTrust(plugin.id, true);
-    expect((await dataSource.getRepository(TriggerEntity).findOneByOrFail({ id: hook.projectionId as any })).isActive).toBe(false);
+    expect((await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ id: hook.projectionId! })).enabled).toBe(false);
   });
 
   it('suspends existing bindings when a required secret is removed', async () => {

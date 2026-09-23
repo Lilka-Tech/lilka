@@ -102,7 +102,6 @@ export class ConversationProcessingSeedService {
         description:
           'Select source evidence; independently identify events and subjects; assess consequences; catalog and route multiple proposals with original evidence. Review durable changes before applying. Configure participants and routes in Rules. Seed v1; processing and trigger start inactive.',
         projectId,
-        behaviorKey: null,
         cloudEnabled: false,
         conversationProcessing: policy,
       });

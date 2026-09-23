@@ -11,7 +11,6 @@ import { ConversationKind } from '@/server/shared/enums/conversations/conversati
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
-import { isBehaviorHookCronSubscriber } from '@/shared/helpers/cron-schedule.helper';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
 import { TriggerRepository } from '../repositories/trigger.repository';
@@ -40,15 +39,9 @@ export class FireCronTriggerUseCase {
     private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
     @InjectRepository(AgencyEntity) private readonly agencies?: Repository<AgencyEntity>,
-    @Optional() private readonly scheduledReactions?: { handleTick(event: CronTickEvent): Promise<void> },
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
-    if (isBehaviorHookCronSubscriber(event.subscriberId)) {
-      await this.scheduledReactions?.handleTick(event);
-      return;
-    }
-
     this.logger.info({ subscriberId: event.subscriberId, cronExpression: event.cronExpression }, 'Cron trigger fired');
 
     const trigger = await this.triggerRepository.findRunnableById(event.subscriberId);

@@ -48,7 +48,7 @@ const RemovedTopologyFieldSchema = z
   .optional();
 
 /** The only supported project package format. Local v0 state is deliberately reset on upgrade. */
-export const PROJECT_SNAPSHOT_VERSION = 12 as const;
+export const PROJECT_SNAPSHOT_VERSION = 13 as const;
 export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
@@ -149,8 +149,6 @@ export const ProjectSnapshotMetaSchema = z.object({
   name: z.string().min(1).max(100),
   emoji: z.string().max(10).nullable().optional(),
   description: z.string().max(500).nullable().optional(),
-  useRtk: z.boolean().default(false),
-  injectMemoryContext: z.boolean().default(true),
   visibility: z.enum(ProjectVisibility),
   linkedAgentRefs: BoundedRefsSchema,
   linkedAgencyRefs: BoundedRefsSchema,
@@ -809,6 +807,7 @@ const HarnessV5Schema = HarnessV4Schema.extend({
   tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   toolPacks: z.array(CustomToolPackSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
 });
+const HarnessCurrentSchema = HarnessV5Schema.omit({ behaviors: true, sessionContextHooks: true });
 
 const snapshotBody = {
   meta: ProjectSnapshotMetaSchema,
@@ -830,7 +829,7 @@ const snapshotBody = {
 export const ProjectSnapshotV5Schema = z
   .object({
     schemaVersion: z.literal(PROJECT_SNAPSHOT_VERSION),
-    harness: HarnessV5Schema,
+    harness: HarnessCurrentSchema,
     ...snapshotBody,
   })
   .strict()
@@ -846,7 +845,7 @@ export const ProjectSnapshotV5Schema = z
 export const ProjectSnapshotSchema = z.preprocess((value) => {
   const redacted = redactProjectSnapshotValue(value);
   const sourceVersion = Number((redacted as { schemaVersion?: unknown })?.schemaVersion);
-  if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10, 11].includes(sourceVersion)) {
+  if (redacted && typeof redacted === 'object' && [6, 7, 8, 9, 10, 11, 12].includes(sourceVersion)) {
     const legacy = redacted as Record<string, unknown> & {
       harness?: Record<string, unknown>;
     };
@@ -940,8 +939,6 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
     name: 'Untitled',
     emoji: null,
     description: null,
-    useRtk: false,
-    injectMemoryContext: true,
     visibility: ProjectVisibility.PRIVATE,
     linkedAgentRefs: [],
     linkedAgencyRefs: [],
@@ -949,8 +946,6 @@ export const EMPTY_PROJECT_SNAPSHOT: ProjectSnapshot = {
   },
   harness: {
     hooks: [],
-    behaviors: [],
-    sessionContextHooks: [],
     guides: [],
     providers: [],
     models: [],

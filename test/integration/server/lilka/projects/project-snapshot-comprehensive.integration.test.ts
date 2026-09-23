@@ -1112,9 +1112,9 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(await dataSource.getRepository(ProjectSyncMappingEntity).countBy({ projectId: owner.id })).toBe(0);
   });
 
-  it('exports real Project Hooks through the primary v12 snapshot flow without local IDs', async () => {
+  it('exports real Project Hooks through the primary v13 snapshot flow without local IDs', async () => {
     const { snapshot } = await portableRoundTrip();
-    expect(snapshot.schemaVersion).toBe(12);
+    expect(snapshot.schemaVersion).toBe(13);
     expect(snapshot.harness.hooks).toHaveLength(1);
     expect(JSON.stringify(snapshot.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   });
@@ -1123,6 +1123,32 @@ describe.serial('project snapshot comprehensive integration', () => {
     const { target } = await portableRoundTrip();
     expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: target.id })).toBe(1);
     expect(await dataSource.getRepository(HookActionEntity).count()).toBeGreaterThan(0);
+  });
+
+  it('keeps AGENTS and compression Project Actions enabled after a second-install round trip', async () => {
+    const source = await dataSource.getRepository(ProjectEntity).save({ name: `Hook defaults ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const definitions = dataSource.getRepository(HookDefinitionEntity);
+    const actions = dataSource.getRepository(HookActionEntity);
+    for (const [order, kind, reference] of [[0, 'retrieval', 'agents-md'], [1, 'transform', 'compression']] as const) {
+      const definition = await definitions.save(definitions.create({ ownerType: 'project', ownerId: source.id,
+        boundary: 'context', phase: 'before', resolution: 'compose', enabled: true, order, condition: null,
+        revision: 1, migrationSource: null }));
+      const id = randomUUID();
+      await actions.save(actions.create({ id, hookDefinitionId: definition.id, kind, enabled: true, order: 0, condition: null,
+        revision: 1, failurePolicy: { kind: 'continue' }, config: kind === 'retrieval'
+          ? { id, kind, enabled: true, order: 0, condition: null, source: { type: 'retrieval', id: reference }, queryTemplate: '{{prompt}}', limit: 8 }
+          : { id, kind, enabled: true, order: 0, condition: null, transform: { type: 'transform', id: reference }, config: { systemPrompt: 'Keep decisions.' } } }));
+    }
+    const snapshot = await buildSnapshot.execute(source.id);
+    expect(snapshot.harness.hooks?.map((hook) => hook.actions[0].reference?.ref)).toEqual(['retrieval:agents-md', 'transform:compression']);
+    expect('behaviors' in snapshot.harness).toBe(false);
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Hook target ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    await applySnapshot.execute(target.id, snapshot);
+    const imported = await definitions.find({ where: { ownerType: 'project', ownerId: target.id }, relations: { actions: true }, order: { order: 'ASC' } });
+    expect(imported.map((hook) => hook.actions[0].enabled)).toEqual([true, true]);
+    expect(imported.map((hook) => hook.actions[0].config.kind === 'retrieval'
+      ? hook.actions[0].config.source.id : hook.actions[0].config.transform.id)).toEqual(['agents-md', 'compression']);
+    expect((imported[1].actions[0].config as { config?: { systemPrompt?: string } }).config?.systemPrompt).toBe('Keep decisions.');
   });
 
   it('preserves disabled Hook state in the real repository', async () => {
@@ -1177,6 +1203,16 @@ describe.serial('project snapshot comprehensive integration', () => {
     await applySnapshot.execute(target.id, legacy);
     const definitions = await dataSource.getRepository(HookDefinitionEntity).find({ where: { ownerType: 'project', ownerId: target.id } });
     expect(definitions.some((item) => item.boundary === 'tool' && item.phase === 'after')).toBe(true);
+  });
+
+  it('records an explicit diagnostic for a legacy Behavior package that cannot become a Hook', async () => {
+    const target = await dataSource.getRepository(ProjectEntity).save({ name: `Legacy behavior ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
+    const legacy = structuredClone(EMPTY_PROJECT_SNAPSHOT) as any;
+    legacy.schemaVersion = 12;
+    legacy.harness.behaviors = [{ key: 'custom-policy' }];
+    await applySnapshot.execute(target.id, legacy);
+    const diagnostics = await dataSource.getRepository(HookMigrationDiagnosticEntity).find({ where: { sourceKind: 'portable-legacy-behavior', ownerId: target.id } });
+    expect(diagnostics.map((item) => [item.sourceId, item.code])).toEqual([['custom-policy', 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED']]);
   });
 
   it('rolls Hook repository writes back when the final snapshot update fails', async () => {
