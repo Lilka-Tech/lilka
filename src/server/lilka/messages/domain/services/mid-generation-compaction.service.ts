@@ -95,8 +95,8 @@ export class MidGenerationCompactionService {
 
   private async compactCore(input: MidGenerationCompactionInput, selectedPrompt?: string): Promise<MidGenerationCompactionResult> {
     assertGenerationAllowed('generative_mid_compaction');
-    const { model, steps, contextWindow } = input;
-    if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
+    const { steps, contextWindow, taskId } = input;
+    if (!taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
     input.modelMetadata = {
       ...(input.modelMetadata ?? {}),
       compressionPromptVersion: 'mid-generation-compaction/v1',
@@ -120,14 +120,46 @@ export class MidGenerationCompactionService {
       stepsText,
     ].join('\n');
 
-    const trace = await this.executionTraces.ensureTaskTrace(input.taskId);
+    const { journalCall, requestSnapshot } = await this.startCompactionCall(input, taskId, stepsToCompact, retainedSteps, userPrompt);
+    const { summary, fallbackUsed, summaryFailure } = await this.generateCompactionSummary(input, userPrompt, stepsToCompact, retainedSteps, journalCall);
+
+    if (summaryFailure) {
+      await this.persistFailedCheckpoint(input, stepsToCompact, retainedSteps, summaryFailure, journalCall?.id, requestSnapshot?.id);
+    }
+    const checkpoint = await this.persistCheckpoint({
+      input,
+      stepsToCompact,
+      retainedSteps,
+      summary,
+      fallbackUsed,
+      modelCallId: fallbackUsed ? undefined : journalCall?.id,
+      contextSnapshotId: requestSnapshot?.id,
+    });
+    return {
+      summary,
+      retainedSteps,
+      checkpointId: checkpoint.id,
+      checkpointVersion: checkpoint.version,
+      modelCallId: fallbackUsed ? undefined : journalCall?.id,
+      fallbackUsed,
+    };
+  }
+
+  private async startCompactionCall(
+    input: MidGenerationCompactionInput,
+    taskId: string,
+    stepsToCompact: StoredStreamPart[],
+    retainedSteps: StoredStreamPart[],
+    userPrompt: string,
+  ) {
+    const trace = await this.executionTraces.ensureTaskTrace(taskId);
     const sourceReferences = stepsToCompact.map((step, index) => this.stepReference(step, index));
     const retainedSourceReferences = retainedSteps.map((step, index) => this.stepReference(step, stepsToCompact.length + index));
     const journalCall =
       trace && this.executionJournal
         ? await this.executionJournal.startModelCall({
             executionId: trace.id,
-            idempotencyKey: `compaction:${this.idempotencyKey(input.taskId, input.stepId, input.compactionIteration, sourceReferences, retainedSourceReferences)}`,
+            idempotencyKey: `compaction:${this.idempotencyKey(taskId, input.stepId, input.compactionIteration, sourceReferences, retainedSourceReferences)}`,
             phase: 'compaction',
             backendAttempt: input.compactionIteration ?? 1,
             providerKind: typeof input.modelMetadata?.provider === 'string' ? input.modelMetadata.provider : null,
@@ -135,22 +167,31 @@ export class MidGenerationCompactionService {
           })
         : null;
     const requestSnapshot = journalCall
-      ? await this.executionTraces.captureTaskContext(input.taskId, {
+      ? await this.executionTraces.captureTaskContext(taskId, {
           stepId: input.stepId,
           modelCallId: journalCall.id,
           context: { kind: 'context-compaction-request', scope: 'mid-generation', messages: [{ role: 'user', content: userPrompt }] },
         })
       : null;
     if (journalCall) await this.executionJournal?.markModelCallSent(journalCall.id);
+    return { journalCall, requestSnapshot };
+  }
 
+  private async generateCompactionSummary(
+    input: MidGenerationCompactionInput,
+    userPrompt: string,
+    stepsToCompact: StoredStreamPart[],
+    retainedSteps: StoredStreamPart[],
+    journalCall: Awaited<ReturnType<ExecutionJournalService['startModelCall']>> | null,
+  ) {
     let summary: string;
     let fallbackUsed = false;
     let summaryFailure: unknown;
     try {
       const { generateText } = await loadAiRuntime();
-      const summaryMaxTokens = Math.min(SUMMARY_MAX_TOKENS_CAP, Math.floor(contextWindow * SUMMARY_MAX_TOKENS_RATIO));
+      const summaryMaxTokens = Math.min(SUMMARY_MAX_TOKENS_CAP, Math.floor(input.contextWindow * SUMMARY_MAX_TOKENS_RATIO));
       const result = await generateText({
-        model,
+        model: input.model,
         messages: [{ role: 'user', content: userPrompt }],
         maxOutputTokens: summaryMaxTokens,
         temperature: 0.2,
@@ -182,27 +223,7 @@ export class MidGenerationCompactionService {
       summary = this.fallbackSummary(stepsToCompact);
       if (journalCall) await this.executionJournal?.closeModelCall(journalCall.id, 'failed', { error: error instanceof Error ? error.message : String(error) });
     }
-
-    if (summaryFailure) {
-      await this.persistFailedCheckpoint(input, stepsToCompact, retainedSteps, summaryFailure, journalCall?.id, requestSnapshot?.id);
-    }
-    const checkpoint = await this.persistCheckpoint({
-      input,
-      stepsToCompact,
-      retainedSteps,
-      summary,
-      fallbackUsed,
-      modelCallId: fallbackUsed ? undefined : journalCall?.id,
-      contextSnapshotId: requestSnapshot?.id,
-    });
-    return {
-      summary,
-      retainedSteps,
-      checkpointId: checkpoint.id,
-      checkpointVersion: checkpoint.version,
-      modelCallId: fallbackUsed ? undefined : journalCall?.id,
-      fallbackUsed,
-    };
+    return { summary, fallbackUsed, summaryFailure };
   }
 
   private async persistFailedCheckpoint(
