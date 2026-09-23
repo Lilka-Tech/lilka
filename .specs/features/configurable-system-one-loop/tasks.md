@@ -198,14 +198,14 @@ T13 → T14
 
 #### Phase 4: Acceptance
 
-### T13: Prove full graph execution in integration
+### T13: Prove full graph execution in integration — implemented, final gate pending
 
 **What:** Exercise custom Choice/Noul/Score flows, two true Noul branches, Tool actions, and termination through Agent APIs.
 **Where:** `test/integration/server/lilka/messages/configurable-system-one-loop.integration.test.ts`
 **Depends on:** T12
 **Reuses:** System 1 chat integration harness.
 **Requirement:** CSOL-01 through CSOL-24
-**Done when:** At least 8 spec-derived scenarios pass and the current preset parity suite remains green.
+**Done when:** At least 8 spec-derived scenarios pass and the current preset parity suite remains green. Nine new scenarios and 15 preset/adapter regressions pass; broad gate remains for final validation.
 **Tests:** integration
 **Gate:** full
 
