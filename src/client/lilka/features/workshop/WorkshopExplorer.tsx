@@ -266,6 +266,13 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
+  const createEngine = trpc.decisionEngineRouter.create.useMutation({
+    onSuccess: (engine) => {
+      void utils.decisionEngineRouter.list.invalidate({ projectId });
+      onSelectResource(engine.id);
+      toast.showSuccess('Engine criada. Configure o fluxo antes de associá-la a um Agent.');
+    },
+  });
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
@@ -307,6 +314,14 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       void utils.commandRouter.queryCommands.invalidate({ projectId });
       if (activeResourceId === variables.id) onSelectResource('');
       toast.showInfo(uiText('components.command.deleted.716ad5'));
+    },
+  });
+  const deleteEngine = trpc.decisionEngineRouter.remove.useMutation({
+    onSuccess: () => {
+      setDeleteConfirm(null);
+      void utils.decisionEngineRouter.list.invalidate({ projectId });
+      onSelectResource('');
+      toast.showInfo('Engine excluída.');
     },
   });
   const deleteTool = trpc.customToolRouter.remove.useMutation({
@@ -360,11 +375,12 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     if (!deleteConfirm) return;
     const { id, type } = deleteConfirm;
     if (type === 'agents') deleteAgent.mutate({ id });
+    else if (type === 'engines') deleteEngine.mutate({ projectId, id });
     else if (type === 'agencies') deleteAgency.mutate({ id });
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
     else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
     else if (type === 'tools') deleteTool.mutate({ projectId, toolRef: id, force: false });
-  }, [deleteConfirm, deleteAgent, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
+  }, [deleteConfirm, deleteAgent, deleteEngine, deleteAgency, deleteCommand, deleteTool, deleteToolPack, projectId]);
 
   const handleCancelDelete = useCallback(() => {
     setDeleteConfirm(null);
@@ -373,6 +389,10 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const handleCreate = () => {
     if (resourceType === 'agents') {
       setShowNewAgentDialog(true);
+      return;
+    }
+    if (resourceType === 'engines') {
+      createEngine.mutate({ projectId, name: 'Nova engine System 1', description: '' });
       return;
     }
     if (resourceType === 'agencies') {
@@ -589,7 +609,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           iconOnly
           onClick={handleCreate}
           aria-label={uiText('workshop.create.65fcd4', { value0: typeConfig.labelSingular })}
-          disabled={createAgency.isPending || createCommand.isPending}
+          disabled={createAgency.isPending || createCommand.isPending || createEngine.isPending}
           style={{ height: 28, width: 28 }}
         >
           <Icon name="Plus" size="sm" />
@@ -637,9 +657,10 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           type={deleteConfirm.type}
           onConfirm={handleConfirmDelete}
           onCancel={handleCancelDelete}
-          isPending={deleteAgent.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
+          isPending={deleteAgent.isPending || deleteEngine.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
           errorMessage={
             deleteAgent.error?.message ??
+            deleteEngine.error?.message ??
             deleteAgency.error?.message ??
             deleteCommand.error?.message ??
             deleteTool.error?.message ??
@@ -672,6 +693,8 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
           onContextMenu={onContextMenu}
         />
       );
+    case 'engines':
+      return <EngineExplorerList projectId={projectId} activeResourceId={activeResourceId} onSelectResource={onSelectResource} search={search} onContextMenu={onContextMenu} />;
     case 'agencies':
       return (
         <AgencyExplorerList
@@ -703,6 +726,24 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
         />
       );
   }
+}
+
+function EngineExplorerList({ projectId, activeResourceId, onSelectResource, search, onContextMenu }: {
+  projectId: string;
+  activeResourceId: string | null;
+  onSelectResource: (id: string) => void;
+  search: string;
+  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
+}) {
+  const query = trpc.decisionEngineRouter.list.useQuery({ projectId });
+  if (query.isLoading) return <InlineStatus icon="Refresh" compact>Carregando engines…</InlineStatus>;
+  if (query.isError) return <p role="alert">Não foi possível carregar as engines.</p>;
+  const engines = (query.data ?? []).filter((engine) => `${engine.name} ${engine.description}`.toLowerCase().includes(search.toLowerCase()));
+  return <div style={{ ...listStyle, padding: undefined }} className={harnessStyles.workshopList} role="listbox" aria-label="Engines System 1">
+    {engines.map((engine) => <ResourceListItem key={engine.id} id={engine.id} name={engine.name} description={engine.description}
+      isActive={engine.id === activeResourceId} onSelect={onSelectResource} badges={engine.isDefault ? ['Padrão'] : [`v${engine.revision}`]}
+      onContextMenu={(event) => onContextMenu(event, engine.id, engine.name, engine.isDefault)} />)}
+  </div>;
 }
 
 function ToolExplorerList({

@@ -2,10 +2,8 @@ import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboard
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
-import { DecisionGraphEditor } from '@/client/lilka/features/workshop/editors/agents/DecisionGraphEditor';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 const dialogBackdropStyle: CSSProperties = {
   position: 'fixed',
@@ -176,6 +174,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const [backendKind, setBackendKind] = useState<'none' | 'model' | 'acp'>('none');
   const [selectedModelId, setSelectedModelId] = useState('');
   const [selectedAcpProviderId, setSelectedAcpProviderId] = useState('');
+  const [selectedDecisionEngineId, setSelectedDecisionEngineId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
@@ -188,6 +187,9 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
   const systemOneSelected = backendKind === 'model' && models.some((model) => model.id === selectedModelId && model.interactionKind === 'choice');
+  const enginesQuery = trpc.decisionEngineRouter.list.useQuery({ projectId: scopeProjectId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: systemOneSelected });
+  const engines = enginesQuery.data ?? [];
+  const effectiveEngineId = selectedDecisionEngineId || engines.find((engine) => engine.isDefault)?.id;
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
@@ -236,7 +238,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       name: trimmedName,
       description: trimmedDescription,
       executionSequence,
-      ...(systemOneSelected ? { decisionGraph: createSystemOneGraphPreset() } : {}),
+      ...(systemOneSelected && effectiveEngineId ? { decisionEngineId: effectiveEngineId } : {}),
       ...(scopeProjectId ? { scopeProjectId } : {}),
       ...(trimmedSystemPrompt ? { systemPrompt: trimmedSystemPrompt } : {}),
       ...(backendKind === 'model' ? { temperature: 0.7, topP: 0.95, frequencyPenalty: 0 } : {}),
@@ -396,22 +398,13 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                 {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
               </span>
             ) : null}
-            {systemOneSelected && (
-              <div>
-                <strong>Engine de decisão System 1</strong>
-                <p>
-                  Este Agent será criado com o fluxo padrão abaixo: escolhe uma ação autorizada, prepara argumentos, executa a Tool e volta a decidir até
-                  concluir ou atingir o limite de passos. Você poderá editar o fluxo na seção Corre.
-                </p>
-                <div
-                  role="region"
-                  aria-label={uiText('decisionFlow.presetPreview')}
-                  style={{ maxHeight: 260, overflow: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 8 }}
-                >
-                  <DecisionGraphEditor graph={createSystemOneGraphPreset()} onChange={() => undefined} preview />
-                </div>
-              </div>
-            )}
+            {systemOneSelected ? <label style={fieldStyle}>
+              <span style={fieldLabelStyle}>Engine System 1</span>
+              <select className="lk-select lk-control-compact" value={effectiveEngineId ?? ''} onChange={(event) => setSelectedDecisionEngineId(event.target.value)} style={controlStyle}>
+                {engines.map((engine) => <option key={engine.id} value={engine.id}>{engine.name}{engine.isDefault ? ' · padrão' : ''}</option>)}
+              </select>
+              <span>Define perguntas, Tools e repetição. Gerencie engines no Workshop.</span>
+            </label> : null}
           </div>
 
           {errorMessage && (

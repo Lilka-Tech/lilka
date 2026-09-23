@@ -157,12 +157,39 @@
 .lk-agent-runtime {
   box-sizing: border-box;
   display: grid;
+  align-content: start;
   gap: 22px;
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
   padding: 24px clamp(16px, 4vw, 32px);
 }
+.lk-agent-runtime > label {
+  display: grid;
+  gap: 6px;
+  max-width: 680px;
+}
+.lk-agent-runtime > label input,
+.lk-agent-runtime > label textarea,
+.lk-agent-runtime__flow select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  color: var(--lk-fg);
+  background: var(--lk-bg-2);
+  font: inherit;
+}
+.lk-agent-runtime__graph-editor {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+}
+.lk-agent-runtime__graph-editor summary { cursor: pointer; }
+.lk-agent-runtime__graph-editor[open] > .lk-decision-graph { margin-top: 14px; }
 .lk-agent-runtime__eyebrow {
   color: var(--lk-accent);
   font-size: 12px;

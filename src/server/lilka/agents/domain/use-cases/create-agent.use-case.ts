@@ -1,4 +1,4 @@
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
@@ -18,6 +18,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectLinkContract } from '../contracts/project-link.contract';
 import type { AgentEntity } from '../entities/agent.entity';
 import { assertCustomAgentIdentity, type NativeAgentMigrationOptions } from '../native-agent-identity.policy';
+import { DEFAULT_DECISION_ENGINE_ID, DecisionEngineEntity } from '../entities/decision-engine.entity';
 import { AgentRepository } from '../repositories/agent.repository';
 
 type AgentMutationData = DeepPartial<AgentEntity> & {
@@ -120,11 +121,22 @@ export class CreateAgentUseCase {
     return data.knowledgeLabIds !== undefined && this.knowledgeBindings ? this.agentRepository.findAgentById(agent.id as UUID) : agent;
   }
 
-  private async initialDecisionGraph(data: AgentMutationData, modelId: string | null | undefined): Promise<Pick<AgentMutationData, 'decisionGraph'>> {
+  private async initialDecisionGraph(data: AgentMutationData, modelId: string | null | undefined): Promise<Pick<AgentMutationData, 'decisionGraph' | 'decisionEngineId'>> {
+    const model = modelId && this.database ? await this.database.getRepository(ModelEntity).findOneBy({ id: modelId as UUID }) : null;
+    if (data.decisionEngineId && this.database) {
+      if (model?.interactionKind !== 'choice') throw new BadRequestException('Engine de decisão exige um modelo System 1');
+      const engine = await this.database.getRepository(DecisionEngineEntity).findOneBy({ id: String(data.decisionEngineId) });
+      if (!engine || (engine.projectId !== null && engine.projectId !== data.scopeProjectId)) throw new BadRequestException('Engine de decisão indisponível neste projeto');
+      return { decisionEngineId: engine.id as UUID, decisionGraph: structuredClone(engine.graph) };
+    }
     if (data.decisionGraph !== undefined) return { decisionGraph: data.decisionGraph };
     if (!modelId || !this.database) return {};
-    const model = await this.database.getRepository(ModelEntity).findOneBy({ id: modelId as UUID });
-    return model?.interactionKind === 'choice' ? { decisionGraph: createSystemOneGraphPreset() } : {};
+    if (model?.interactionKind !== 'choice') return {};
+    try {
+      const engine = await this.database.getRepository(DecisionEngineEntity).findOneBy({ id: DEFAULT_DECISION_ENGINE_ID });
+      if (engine) return { decisionEngineId: engine.id as UUID, decisionGraph: structuredClone(engine.graph) };
+    } catch { /* Older databases fall back to the built-in preset until the engine catalog is initialized. */ }
+    return { decisionGraph: createSystemOneGraphPreset() };
   }
 
   /**

@@ -1,0 +1,38 @@
+import { expect, it, mock } from 'bun:test';
+import { Window } from 'happy-dom';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+
+const engineId = '00000000-0000-4000-8000-000000000099';
+let saved: Record<string, unknown> | null = null;
+mock.module('@/client/lilka/service', () => ({ trpc: {
+  useUtils: () => ({ decisionEngineRouter: { list: { invalidate: async () => undefined } }, agentRouter: { queryAgentsByProject: { invalidate: async () => undefined } } }),
+  decisionEngineRouter: {
+    list: { useQuery: () => ({ data: [{ id: engineId, name: 'Test Engine', description: 'Decide', projectId: 'project-1', isDefault: false, revision: 2, graph: createSystemOneGraphPreset() }] }) },
+    update: { useMutation: () => ({ isPending: false, mutateAsync: async (input: Record<string, unknown>) => { saved = input; return input; } }) },
+  },
+} }));
+
+it('edits and saves a reusable System 1 engine rather than editing the Agent', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, { window: browser, document: browser.document, HTMLElement: browser.HTMLElement, Node: browser.Node, IS_REACT_ACT_ENVIRONMENT: true });
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const root = document.createElement('div'); document.body.append(root);
+  const app = createRoot(root); saved = null;
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
+    expect(root.textContent).toContain('Test Engine');
+    expect(root.querySelector('[aria-label="Decision flow diagram"]')).not.toBeNull();
+    const steps = root.querySelector<HTMLInputElement>('input[type="number"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')?.set?.call(steps, '9');
+      steps.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      steps.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    await act(async () => [...root.querySelectorAll('button')].find((button) => button.textContent === 'Salvar engine')!.click());
+    expect(saved).toMatchObject({ id: engineId, expectedRevision: 2, graph: { maxSteps: 9 } });
+  } finally {
+    await act(async () => app.unmount()); root.remove(); browser.happyDOM.abort();
+  }
+});

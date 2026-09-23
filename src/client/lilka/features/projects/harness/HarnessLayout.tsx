@@ -5,6 +5,7 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { HarnessKnowledgeContent } from '@/client/lilka/features/projects/harness/sections/HarnessKnowledgeContent';
 import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
 import { AgentEditorShell } from '@/client/lilka/features/workshop/editors/agents/AgentEditorShell';
+import { DecisionEngineEditor } from '@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor';
 import { CommandEditorShell } from '@/client/lilka/features/workshop/editors/commands/CommandEditorShell';
 import { ToolEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolEditorShell';
 import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell';
@@ -160,7 +161,7 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
   const resourceId = params.resourceId ?? null;
   const section = params.section ?? null;
 
-  const validTypes: WorkshopResourceType[] = ['agents', 'agencies', 'commands', 'tools'];
+  const validTypes: WorkshopResourceType[] = ['agents', 'engines', 'agencies', 'commands', 'tools'];
   const activeType = validTypes.includes(resourceType) ? resourceType : 'agents';
   if (!validTypes.includes(resourceType)) return <Navigate to={`/projects/${projectId}/harness/workshop/agents`} replace />;
   if (section && !getSectionsForType(activeType).some((candidate) => candidate.id === section)) {
@@ -254,6 +255,8 @@ function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSe
   switch (resourceType) {
     case 'agents':
       return <AgentEditorShell agentId={resourceId} section={section ?? 'overview'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
+    case 'engines':
+      return <DecisionEngineEditor engineId={resourceId} projectId={projectId} />;
     case 'agencies':
       return <AgencyEditorShell agencyId={resourceId} section={section ?? 'flow'} onSectionChange={onSectionChange} projectId={projectId} toast={toast} />;
     case 'commands':
