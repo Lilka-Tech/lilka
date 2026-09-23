@@ -39,7 +39,7 @@ test('saved Hook Action executes around a Jev Engine chat and keeps its trace af
   });
   await mutate('projectRouter.linkAgent', { projectId: project.id, agentId: agent.id });
   try {
-    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/runtime`);
+    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/hooks`);
     const editor = page.locator('[data-hook-scope="agent"]');
     await expect(editor).toBeVisible({ timeout: 20_000 });
     await editor.getByLabel('Hook boundary').selectOption('run');
@@ -65,7 +65,7 @@ test('saved Hook Action executes around a Jev Engine chat and keeps its trace af
       page.getByRole('region', { name: 'Conversation messages' }).getByText('Não foi possível atender ao pedido com as Tools disponíveis.').first(),
     ).toBeVisible({ timeout: 20_000 });
 
-    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/runtime`);
+    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/hooks`);
     const inspection = page.getByRole('region', { name: 'Hook execution inspection' }).first();
     await expect(inspection).toContainText('command', { timeout: 15_000 });
     await expect(inspection).toContainText('completed');

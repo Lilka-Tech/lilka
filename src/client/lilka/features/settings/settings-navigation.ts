@@ -1,7 +1,7 @@
 import type { IconName } from '@/client/lilka/components/atoms/Icon';
 import { t as uiText } from '@/client/lilka/i18n';
 
-export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications' | 'agents' | 'voice' | 'memory';
+export type PersonalSettingsSection = 'account' | 'appearance' | 'notifications' | 'agents' | 'voice' | 'memory' | 'hooks';
 export type ProjectsHubView = 'projects' | 'notifications' | 'marketplace' | 'console' | 'settings';
 
 export const PERSONAL_SETTINGS_SECTIONS: readonly { id: PersonalSettingsSection; label: string; icon: IconName }[] = [
@@ -11,6 +11,7 @@ export const PERSONAL_SETTINGS_SECTIONS: readonly { id: PersonalSettingsSection;
   { id: 'agents', label: uiText('components.agents.9930c6'), icon: 'Agents' },
   { id: 'voice', label: uiText('components.voice.0d1c9a'), icon: 'Mic' },
   { id: 'memory', label: uiText('console.my.memory.c4baca'), icon: 'Brain' },
+  { id: 'hooks', label: 'Hooks', icon: 'Bolt' },
 ];
 
 export const DEFAULT_PERSONAL_SETTINGS_SECTION: PersonalSettingsSection = 'account';

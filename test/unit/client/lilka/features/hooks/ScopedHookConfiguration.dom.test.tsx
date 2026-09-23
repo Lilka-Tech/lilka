@@ -42,7 +42,7 @@ mock.module('@/client/lilka/service', () => ({
       },
     },
     hookConfigurationRouter: {
-      listHooks: { useQuery: () => ({ data: savedDefinitions, refetch: async () => ({ data: savedDefinitions }) }) },
+      listHooks: { useQuery: () => ({ data: [...savedDefinitions], refetch: async () => ({ data: savedDefinitions }) }) },
       createHook: {
         useMutation: () => ({
           mutateAsync: async (input: Record<string, unknown>) => {
@@ -136,6 +136,48 @@ it('identifies every surface by its owner scope', async () => {
   expect(view.container.querySelector('[data-hook-scope="agent"]')).not.toBeNull();
   await act(async () => view.root.unmount());
   view.browser.happyDOM.abort();
+});
+it('edits the selected definition and starts a separate new Hook', async () => {
+  mutationInput = null;
+  nextSavedDefinition = null;
+  savedDefinitions = [
+    { id: 'first', revision: 1, boundary: 'run', phase: 'before', resolution: 'override', enabled: true, condition: null, actions: [] },
+    { id: 'second', revision: 3, boundary: 'tool', phase: 'after', resolution: 'compose', enabled: true, condition: null, actions: [] },
+  ];
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    await act(async () =>
+      [...view.container.querySelectorAll('.lk-scoped-hooks__list button')].find((button) => button.textContent?.includes('tool'))!.click(),
+    );
+    expect((view.container.querySelector('[aria-label="Hook boundary"]') as HTMLSelectElement).value).toBe('tool');
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(mutationInput).toMatchObject({ id: 'second', expectedRevision: 3 });
+    await act(async () => [...view.container.querySelectorAll('.lk-scoped-hooks__list button')].at(-1)!.click());
+    expect((view.container.querySelector('[aria-label="Hook boundary"]') as HTMLSelectElement).value).toBe('run');
+  } finally {
+    savedDefinitions = [];
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+  }
+});
+it('keeps an unsaved Action draft when the Hook list returns a new array', async () => {
+  savedDefinitions = [{ id: 'stable', revision: 2, boundary: 'run', phase: 'before', resolution: 'compose', enabled: true, condition: null, actions: [] }];
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'));
+  try {
+    await act(async () => view.container.querySelector<HTMLButtonElement>('.lk-hook-editor__add button')!.click());
+    expect(view.container.querySelectorAll('[data-action-kind="agent"]')).toHaveLength(1);
+    const condition = view.container.querySelector<HTMLTextAreaElement>('[aria-label="Hook condition"]')!;
+    await act(async () => {
+      condition.value = '{"op":"exists","path":"tool.name"}';
+      condition.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
+    });
+    expect(view.container.querySelectorAll('[data-action-kind="agent"]')).toHaveLength(1);
+    expect(view.container.querySelector<HTMLTextAreaElement>('[aria-label="Hook condition"]')?.value).toBe('{"op":"exists","path":"tool.name"}');
+  } finally {
+    savedDefinitions = [];
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+  }
 });
 it('maps Agent and script fields, conditions, order, IDs, and failure policy into persistence', () => {
   const agentId = '00000000-0000-4000-8000-000000000010';

@@ -29,10 +29,10 @@ async function identity(): Promise<Identity> {
 async function openScope(page: Page, scope: Scope, ids: Identity) {
   const path =
     scope === 'user'
-      ? '/projects?view=settings&section=memory'
+      ? '/projects?view=settings&section=hooks'
       : scope === 'project'
         ? `/projects/${ids.projectId}/harness/settings/hooks`
-        : `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/runtime`;
+        : `/projects/${ids.projectId}/harness/workshop/agents/${ids.agentId}/hooks`;
   await page.goto(path);
   const region = page.locator(`[data-hook-scope="${scope}"]`);
   await expect(region).toBeVisible({ timeout: 20_000 });
@@ -75,13 +75,13 @@ test('Project Hook editor is reachable without legacy Behavior controls', async 
   await expect(page.locator('[data-project-hooks]')).toBeVisible();
 });
 
-test('User memory settings expose User-owned Hook configuration', async ({ page }) => {
+test('Personal Hook settings expose User-owned Hook configuration', async ({ page }) => {
   const region = await openScope(page, 'user', await identity());
   await expect(region.getByLabel('Hook resolution')).toBeVisible();
   await expect(region.getByRole('button', { name: 'Save user Hook' })).toBeVisible();
 });
 
-test('Agent Runtime tab exposes inherited User and Project scopes', async ({ page }) => {
+test('Agent Hooks tab exposes inherited User and Project scopes', async ({ page }) => {
   const region = await openScope(page, 'agent', await identity());
   await expect(region.locator('[data-inherited-hook-scopes]')).toContainText('user → project');
   await expect(region.getByRole('button', { name: 'Save agent Hook' })).toBeVisible();

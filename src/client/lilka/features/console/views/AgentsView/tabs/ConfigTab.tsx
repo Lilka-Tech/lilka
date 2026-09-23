@@ -7,7 +7,6 @@ import { Row } from '@/client/lilka/components/molecules/Row';
 import { Slider } from '@/client/lilka/components/molecules/Slider';
 import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
-import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { useDebouncedAgentUpdate } from '@/client/lilka/hooks';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -68,7 +67,6 @@ const contextStrategyOptions = [
  */
 export function ConfigTab({ agent, actions }: ConfigTabProps) {
   const { updateField, status, error, lastSavedAt } = useDebouncedAgentUpdate(agent.id);
-  const scopedProjectId = agent.scopeProjectId ?? null;
   const knowledgeLabsQuery = trpc.knowledgeLabsRouter.queryLabs.useQuery(
     { projectId: agent.scopeProjectId as never },
     { enabled: Boolean(agent.scopeProjectId) },
@@ -141,8 +139,6 @@ export function ConfigTab({ agent, actions }: ConfigTabProps) {
           />
         </Row>
       </CollapsibleCard>
-
-      <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={scopedProjectId ? ['user', 'project'] : ['user']} />
 
       <CollapsibleCard
         defaultExpanded

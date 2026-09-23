@@ -99,14 +99,17 @@ export function HookActionEditor({
   };
 
   return (
-    <section aria-label={uiText('hooks.editor.label')} style={{ display: 'grid', gap: 12, maxWidth: 880 }}>
-      <h2>{uiText('hooks.editor.title')}</h2>
+    <section className="lk-hook-editor" aria-label={uiText('hooks.editor.label')}>
+      <h3>{uiText('hooks.editor.title')}</h3>
       <label>
         {uiText('hooks.editor.boundary')}
         <select
           aria-label={uiText('hooks.editor.boundary')}
           value={draft.boundary}
-          onChange={(event) => set('boundary', event.target.value as HookDraft['boundary'])}
+          onChange={(event) => {
+            const boundary = event.target.value as HookDraft['boundary'];
+            update({ ...draft, boundary, phase: boundary === 'context' && draft.phase === 'cancel' ? 'before' : draft.phase });
+          }}
         >
           {['run', 'turn', 'context', 'model', 'tool'].map((value) => (
             <option key={value}>{value}</option>
@@ -116,7 +119,7 @@ export function HookActionEditor({
       <label>
         {uiText('hooks.editor.phase')}
         <select aria-label={uiText('hooks.editor.phase')} value={draft.phase} onChange={(event) => set('phase', event.target.value as HookDraft['phase'])}>
-          {['before', 'after', 'error', 'cancel'].map((value) => (
+          {(draft.boundary === 'context' ? ['before', 'after', 'error'] : ['before', 'after', 'error', 'cancel']).map((value) => (
             <option key={value}>{value}</option>
           ))}
         </select>
@@ -132,6 +135,7 @@ export function HookActionEditor({
           <option value="compose">{uiText('hooks.editor.compose')}</option>
         </select>
       </label>
+      <p className="lk-hook-editor__help">{draft.resolution === 'override' ? uiText('hooks.editor.overrideHelp') : uiText('hooks.editor.composeHelp')}</p>
       <label>
         <input aria-label={uiText('hooks.editor.enabled')} type="checkbox" checked={draft.enabled} onChange={(event) => set('enabled', event.target.checked)} />
         {uiText('hooks.editor.enabled')}
@@ -145,7 +149,7 @@ export function HookActionEditor({
           {diagnostics.condition}
         </p>
       ) : null}
-      <div>
+      <div className="lk-hook-editor__add">
         <select aria-label={uiText('hooks.editor.newActionKind')} value={kind} onChange={(event) => setKind(event.target.value as HookActionKind)}>
           {['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform'].map((value) => (
             <option key={value}>{value}</option>

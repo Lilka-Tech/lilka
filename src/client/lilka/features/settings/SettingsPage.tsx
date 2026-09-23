@@ -92,6 +92,8 @@ function PersonalSection({ section }: { section: PersonalSettingsSection }): Rea
       return <VoicePreferenceSettings />;
     case 'memory':
       return <PersonalMemorySettings />;
+    case 'hooks':
+      return <PersonalHookSettings />;
   }
 }
 
@@ -425,7 +427,6 @@ function VoicePreferenceSettings() {
 
 function PersonalMemorySettings() {
   const auth = useAuth();
-  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   return (
     <PersonalContent
       title={uiText('console.my.memory.c4baca')}
@@ -438,6 +439,14 @@ function PersonalMemorySettings() {
           : uiText('settings.local.profile.available.offline.on.this.device.758971')}
       </InlineStatus>
       <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
+    </PersonalContent>
+  );
+}
+
+function PersonalHookSettings() {
+  const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
+  return (
+    <PersonalContent title="Hooks" description={uiText('hooks.scope.personalSettingsHelp')} icon="Bolt">
       {settings.data?.id ? <ScopedHookConfiguration owner={{ type: 'user', id: settings.data.activeAccountId ?? settings.data.id }} /> : null}
     </PersonalContent>
   );

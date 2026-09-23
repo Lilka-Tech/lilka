@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema } from '@/server/shared/hooks';
 import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft } from './HookActionEditor';
 import { HookExecutionInspection } from './inspection/HookExecutionInspection';
+import './scoped-hooks.css';
 
 export type HookScope = 'user' | 'project' | 'agent';
 export interface HookOwner {
@@ -121,10 +122,10 @@ async function persistHookDraft({
     setDiagnostics(Object.fromEntries(checked.diagnostics.map((item) => [diagnosticPath(item.path), item.code])));
     throw new Error(uiText('hooks.scope.validationFailed'));
   }
+  const created = selected ? null : ((await createDraft(mutationDraft)) as SavedDefinition | null);
   if (selected) await updateDraft(selected, mutationDraft);
-  else await createDraft(mutationDraft);
   const definitions = await reload();
-  const saved = definitions?.find((definition) => definition.id === selected?.id) ?? definitions?.[0];
+  const saved = definitions?.find((definition) => definition.id === (selected?.id ?? created?.id));
   if (!saved) throw new Error(uiText('hooks.scope.reloadFailed'));
   return saved;
 }
@@ -193,18 +194,13 @@ export function ScopedHookConfiguration({
 }) {
   const { query, create, update, validate, settingsQuery } = useScopedHookQueries(owner, onPersist);
   const { projectId, agentOptions, scriptOptions } = useHookActionOptions(owner);
-  const [draft, setDraft] = useState(emptyHookDraft);
-  const [selected, setSelected] = useState<SavedDefinition | null>(null);
+  const { draft, setDraft, selected, selectedId, selectDefinition, applySavedDefinition } = useHookDefinitionSelection(
+    query.data as SavedDefinition[] | undefined,
+  );
   const [savedOwner, setSavedOwner] = useState<HookOwner | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    const first = (query.data as SavedDefinition[] | undefined)?.[0];
-    if (!first) return;
-    setSelected(first);
-    setDraft(fromSavedDefinition(first));
-  }, [query.data]);
   const preview = useScopedHookPreview(
     owner,
     settingsQuery?.data ? (settingsQuery.data.activeAccountId ?? settingsQuery.data.id) : undefined,
@@ -230,8 +226,7 @@ export function ScopedHookConfiguration({
         setDiagnostics,
       });
       if (saved) {
-        setSelected(saved);
-        setDraft(fromSavedDefinition(saved));
+        applySavedDefinition(saved);
         await preview.refetch();
       }
       setSavedOwner(owner);
@@ -241,28 +236,100 @@ export function ScopedHookConfiguration({
       setSaving(false);
     }
   };
+  if (!onPersist && query.data === undefined) {
+    return (
+      <section className="lk-scoped-hooks" aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
+        <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={0} />
+        <p role="status">{uiText('hooks.scope.loading')}</p>
+      </section>
+    );
+  }
   return (
     <section
       aria-label={uiText('hooks.scope.configuration', { scope: owner.type })}
       data-hook-scope={owner.type}
       data-hook-definition-id={definitionId(selected)}
+      className="lk-scoped-hooks"
     >
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={query.data?.length ?? 0} />
+      <HookDefinitionSelector
+        definitions={query.data as SavedDefinition[] | undefined}
+        selectedId={selected?.id}
+        onSelect={(definition) => {
+          selectDefinition(definition);
+          setDiagnostics({});
+        }}
+      />
       <HookActionEditor
-        key={selected ? `${selected.id}:${selected.revision}` : 'new'}
+        key={selected ? `${selected.id}:${selected.revision}` : `new:${selectedId}`}
         initial={draft}
         onChange={setDraft}
         diagnostics={diagnostics}
         agents={agentOptions}
         scripts={scriptOptions}
       />
-      <button type="button" disabled={saving} onClick={() => void save()}>
+      <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
         {uiText('hooks.scope.save', { scope: owner.type })}
       </button>
       <ScopeFeedback error={error} savedOwner={savedOwner} />
       <ScopePreview data={preview.data} />
       {projectId ? <HookExecutionInspection projectId={projectId} /> : null}
     </section>
+  );
+}
+
+function useHookDefinitionSelection(definitions: SavedDefinition[] | undefined) {
+  const [draft, setDraft] = useState(emptyHookDraft);
+  const [selected, setSelected] = useState<SavedDefinition | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const loadedRevision = useRef<string | null>(null);
+  useEffect(() => {
+    if (!definitions) return;
+    const current = definitions.find((definition) => definition.id === selectedId) ?? (selectedId === null ? definitions[0] : undefined);
+    if (!current) return;
+    const revision = `${current.id}:${current.revision}`;
+    if (loadedRevision.current === revision) return;
+    loadedRevision.current = revision;
+    setSelected(current);
+    setSelectedId(current.id);
+    setDraft(fromSavedDefinition(current));
+  }, [definitions, selectedId]);
+  const selectDefinition = (definition: SavedDefinition | null) => {
+    loadedRevision.current = definition ? `${definition.id}:${definition.revision}` : 'new';
+    setSelected(definition);
+    setSelectedId(definition?.id ?? 'new');
+    setDraft(definition ? fromSavedDefinition(definition) : emptyHookDraft());
+  };
+  const applySavedDefinition = (definition: SavedDefinition) => selectDefinition(definition);
+  return { draft, setDraft, selected, selectedId, selectDefinition, applySavedDefinition };
+}
+
+function HookDefinitionSelector({
+  definitions,
+  selectedId,
+  onSelect,
+}: {
+  definitions?: SavedDefinition[];
+  selectedId?: string;
+  onSelect: (definition: SavedDefinition | null) => void;
+}) {
+  return (
+    <fieldset className="lk-scoped-hooks__list" aria-label={uiText('hooks.scope.list')}>
+      {definitions?.map((definition) => (
+        <button key={definition.id} type="button" aria-pressed={selectedId === definition.id} onClick={() => onSelect(definition)}>
+          <strong>
+            {definition.boundary} · {definition.phase}
+          </strong>
+          <span>
+            {definition.resolution}
+            {definition.enabled ? '' : ' · desativado'}
+          </span>
+        </button>
+      ))}
+      <button type="button" aria-pressed={!selectedId} onClick={() => onSelect(null)}>
+        {uiText('hooks.scope.new')}
+      </button>
+    </fieldset>
   );
 }
 

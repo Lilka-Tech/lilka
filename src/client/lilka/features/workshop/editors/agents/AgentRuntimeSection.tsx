@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { AgentRuntimeMatrix } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
@@ -71,7 +70,6 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
           decisionGraph={runtime.data.decisionGraph}
         />
       ) : null}
-      <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={projectId ? ['user', 'project'] : ['user']} />
     </div>
   );
 }

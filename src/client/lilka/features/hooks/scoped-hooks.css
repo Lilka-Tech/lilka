@@ -1,0 +1,140 @@
+.lk-scoped-hooks {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--lk-border);
+  border-radius: var(--lk-r-lg);
+  background: var(--lk-panel);
+  color: var(--lk-fg);
+}
+
+.lk-hook-editor h3,
+.lk-scoped-hooks > header h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.lk-scoped-hooks > p,
+.lk-scoped-hooks > header p {
+  margin: 0;
+  color: var(--lk-fg-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lk-scoped-hooks__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.lk-scoped-hooks__list button {
+  display: grid;
+  gap: 3px;
+  min-width: 130px;
+  padding: 9px 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  text-align: left;
+  cursor: pointer;
+}
+.lk-scoped-hooks__list button[aria-pressed="true"] {
+  border-color: var(--lk-accent);
+  background: color-mix(in srgb, var(--lk-accent) 10%, var(--lk-bg-2));
+}
+.lk-scoped-hooks__list button span {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+}
+
+.lk-hook-editor {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.lk-hook-editor > label,
+.lk-hook-editor li > label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--lk-fg-2);
+}
+.lk-hook-editor > label:has(input[type="checkbox"]),
+.lk-hook-editor li > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+}
+.lk-hook-editor select,
+.lk-hook-editor textarea,
+.lk-hook-editor input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font: inherit;
+}
+.lk-hook-editor textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+.lk-hook-editor__help {
+  margin: -6px 0 0;
+  color: var(--lk-fg-3);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.lk-hook-editor__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lk-hook-editor__add select {
+  width: min(220px, 100%);
+}
+.lk-hook-editor button,
+.lk-scoped-hooks__save {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  cursor: pointer;
+}
+.lk-scoped-hooks__save {
+  justify-self: start;
+  border-color: var(--lk-accent);
+  background: var(--lk-accent);
+  color: var(--lk-bg);
+}
+.lk-hook-editor ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-hook-editor li {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  min-width: 0;
+}
+.lk-hook-editor li strong {
+  text-transform: capitalize;
+}
+.lk-scoped-hooks > section:not(.lk-hook-editor) {
+  min-width: 0;
+}

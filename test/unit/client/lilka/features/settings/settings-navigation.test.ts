@@ -7,7 +7,7 @@ describe('personal settings navigation', () => {
   });
 
   it('contains account, private memory and personal preferences', () => {
-    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications', 'agents', 'voice', 'memory']);
+    expect(PERSONAL_SETTINGS_SECTIONS.map((section) => section.id)).toEqual(['account', 'appearance', 'notifications', 'agents', 'voice', 'memory', 'hooks']);
     expect(isPersonalSettingsSection('memory')).toBe(true);
     expect(isPersonalSettingsSection('updates')).toBe(false);
   });
