@@ -122,6 +122,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(messages): build bounded choice snapshots`
 
 ### T7: Share ordinary Tool invocation
+**Status:** Complete
 **What:** Extract one invocation path for direct/progressive Tools with live grant, schema, confirmation, Hook, and journal checks.
 **Where:** `src/server/lilka/messages/outbound/adapters/tool-invocation.adapter.ts`
 **Depends on:** T6
