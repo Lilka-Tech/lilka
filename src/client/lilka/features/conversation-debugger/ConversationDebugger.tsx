@@ -2,9 +2,9 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { CognitiveOperationDetails, cognitiveEventPresentation } from '@/client/lilka/components/molecules/CognitiveOperationDetails';
+import { HookExecutionInspection } from '@/client/lilka/features/hooks';
 import { UI_LOCALE, t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
-import { HookExecutionInspection } from '@/client/lilka/features/hooks';
 
 type DebugEvent = {
   id: string;

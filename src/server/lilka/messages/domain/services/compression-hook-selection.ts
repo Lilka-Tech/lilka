@@ -3,9 +3,7 @@ export type CompressionHookSelection = { systemPrompt?: string; taskPrompt?: str
 export function encodeCompressionHookSelection(config: Record<string, unknown>): string {
   const systemPrompt = typeof config.systemPrompt === 'string' ? config.systemPrompt : undefined;
   const taskPrompt = typeof config.taskPrompt === 'string' ? config.taskPrompt : undefined;
-  return systemPrompt || taskPrompt
-    ? JSON.stringify({ kind: 'compression-selected', systemPrompt, taskPrompt })
-    : 'compression-selected';
+  return systemPrompt || taskPrompt ? JSON.stringify({ kind: 'compression-selected', systemPrompt, taskPrompt }) : 'compression-selected';
 }
 
 export function decodeCompressionHookSelection(value: string): CompressionHookSelection | null {

@@ -1,5 +1,5 @@
-import { trpc } from '@/client/lilka/service';
 import { t as uiText } from '@/client/lilka/i18n';
+import { trpc } from '@/client/lilka/service';
 
 export interface HookInspectionItem {
   id: string;
@@ -24,10 +24,7 @@ export function redactHookInspection(value: string): string {
 
 export function HookExecutionInspection({ projectId, items }: { projectId?: string; items?: HookInspectionItem[] }) {
   const useInspectionQuery = trpc.hookConfigurationRouter?.inspectHookExecutions?.useQuery ?? (() => ({ data: undefined }));
-  const query = useInspectionQuery(
-    { projectId: projectId as string, limit: 50 },
-    { enabled: Boolean(projectId && !items) },
-  );
+  const query = useInspectionQuery({ projectId: projectId as string, limit: 50 }, { enabled: Boolean(projectId && !items) });
   const rows = items ?? (query.data?.items ?? []).map(normalizeTraceItem);
   return (
     <section aria-label={uiText('hooks.inspection.label')}>
@@ -44,9 +41,7 @@ export function HookExecutionInspection({ projectId, items }: { projectId?: stri
               <dt>{uiText('hooks.inspection.condition')}</dt>
               <dd>{item.conditionOutcome}</dd>
               <dt>{uiText('hooks.editor.order')}</dt>
-              <dd>
-                {uiText('hooks.inspection.orderValue', { order: item.order, tieBreak: item.tieBreak })}
-              </dd>
+              <dd>{uiText('hooks.inspection.orderValue', { order: item.order, tieBreak: item.tieBreak })}</dd>
               <dt>{uiText('hooks.inspection.executor')}</dt>
               <dd>{item.executor}</dd>
               <dt>{uiText('hooks.editor.failure')}</dt>
@@ -55,9 +50,7 @@ export function HookExecutionInspection({ projectId, items }: { projectId?: stri
                 {item.fallback ? ` → ${item.fallback}` : ''}
               </dd>
               <dt>{uiText('hooks.inspection.status')}</dt>
-              <dd>
-                {uiText('hooks.inspection.statusValue', { status: item.status, timingMs: item.timingMs, attempt: item.attempt })}
-              </dd>
+              <dd>{uiText('hooks.inspection.statusValue', { status: item.status, timingMs: item.timingMs, attempt: item.attempt })}</dd>
               <dt>{uiText('hooks.inspection.effect')}</dt>
               <dd>{redactHookInspection(item.effectSummary)}</dd>
               <dt>{uiText('hooks.inspection.correlation')}</dt>

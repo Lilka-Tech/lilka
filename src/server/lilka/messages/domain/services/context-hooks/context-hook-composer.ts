@@ -1,10 +1,23 @@
-export interface ContextSnapshot { sections: string[]; tokens: number; metadata?: Readonly<Record<string, unknown>> }
-export interface ContextActionSpec { id: string; kind: 'retrieve' | 'filter' | 'compress' | 'inject'; whenTokensAtLeast?: number }
+export interface ContextSnapshot {
+  sections: string[];
+  tokens: number;
+  metadata?: Readonly<Record<string, unknown>>;
+}
+export interface ContextActionSpec {
+  id: string;
+  kind: 'retrieve' | 'filter' | 'compress' | 'inject';
+  whenTokensAtLeast?: number;
+}
 export type ContextPatch = { op: 'append'; value: string } | { op: 'replace'; sections: string[] } | { op: 'filter'; indexes: number[] };
-export interface ContextActionPort { run(input: Readonly<ContextSnapshot>, signal?: AbortSignal): Promise<ContextPatch | null> }
+export interface ContextActionPort {
+  run(input: Readonly<ContextSnapshot>, signal?: AbortSignal): Promise<ContextPatch | null>;
+}
 
 export class ContextHookComposer {
-  constructor(private readonly actions: Readonly<Record<string, ContextActionPort>>, private readonly fallback?: ContextActionPort) {}
+  constructor(
+    private readonly actions: Readonly<Record<string, ContextActionPort>>,
+    private readonly fallback?: ContextActionPort,
+  ) {}
 
   async compose(initial: ContextSnapshot, plan: readonly ContextActionSpec[], signal?: AbortSignal) {
     let working: ContextSnapshot = { ...initial, sections: [...initial.sections], metadata: Object.freeze({ ...(initial.metadata ?? {}) }) };

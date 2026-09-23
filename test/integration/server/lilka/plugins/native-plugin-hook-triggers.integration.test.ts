@@ -41,8 +41,14 @@ describe('Native plugin Hook projections', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'lilka-plugin-legacy-package-'));
     try {
       mkdirSync(path.join(root, '.claude-plugin'), { recursive: true });
-      writeFileSync(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: 'legacy-package',
-        version: '1.0.0', systemBehaviors: { 'context-compression': { enabled: true, prompts: { systemPrompt: 'legacy' } } } }));
+      writeFileSync(
+        path.join(root, '.claude-plugin/plugin.json'),
+        JSON.stringify({
+          name: 'legacy-package',
+          version: '1.0.0',
+          systemBehaviors: { 'context-compression': { enabled: true, prompts: { systemPrompt: 'legacy' } } },
+        }),
+      );
       const inspection = await plugins.inspect(root, 'claude');
       expect(inspection.diagnostics).toContainEqual(expect.objectContaining({ code: 'plugin.legacy-behavior-package', path: 'manifest.systemBehaviors' }));
       const imported = await plugins.import(root, 'project', projectId, 'claude');
@@ -123,10 +129,11 @@ describe('Native plugin Hook projections', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'lilka-plugin-late-failure-'));
     const pluginInternals = plugins as unknown as { createProjection: (...args: unknown[]) => Promise<void> };
     const original = pluginInternals.createProjection;
-    const failHook = (message: string) => async function(this: unknown, ...args: unknown[]) {
-      if ((args[2] as { kind?: string }).kind === 'hook') throw new Error(message);
-      return original.apply(this, args);
-    };
+    const failHook = (message: string) =>
+      async function (this: unknown, ...args: unknown[]) {
+        if ((args[2] as { kind?: string }).kind === 'hook') throw new Error(message);
+        return original.apply(this, args);
+      };
     try {
       cpSync(fixturePath, root, { recursive: true });
       writeFileSync(path.join(root, '.claude-plugin/plugin.json'), JSON.stringify({ name: `late-${Date.now()}`, version: '1.0.0' }));

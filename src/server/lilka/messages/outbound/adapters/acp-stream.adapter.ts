@@ -12,6 +12,7 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { EMPTY_TOOL_AFTER_PLAN, includesToolAfterTransform, resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
@@ -65,7 +66,6 @@ import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { resolveAcpToolStrategy } from './resolve-acp-tool-strategy';
 
 type JsonRpcRequest = {
@@ -1515,9 +1515,16 @@ export class AcpStreamAdapter {
 
     try {
       const sink = method === 'session/request_permission' ? undefined : this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
-      const event = { boundary: 'tool' as const, phase: 'before' as const, operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
-        runId: context.generationRunId, planRevision: 0, projectId: context.projectId, agentId: context.agentId,
-        toolName: method.startsWith('terminal/') ? 'run_shell' : method };
+      const event = {
+        boundary: 'tool' as const,
+        phase: 'before' as const,
+        operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
+        runId: context.generationRunId,
+        planRevision: 0,
+        projectId: context.projectId,
+        agentId: context.agentId,
+        toolName: method.startsWith('terminal/') ? 'run_shell' : method,
+      };
       const before = await sink?.execute(event, { toolInput: message.params ?? {} });
       const params = (before?.toolInput as Record<string, unknown> | undefined) ?? message.params;
       const result = await this.dispatchClientRequest(method, params, context);
@@ -1528,10 +1535,19 @@ export class AcpStreamAdapter {
       writeResult(id, method === 'terminal/output' && result && typeof result === 'object' ? { ...result, output: patched } : patched);
     } catch (error) {
       if (method !== 'session/request_permission') {
-        await this.moduleRef?.get(ScopedLifecycleSink, { strict: false }).execute({ boundary: 'tool', phase: 'error',
-          operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`, runId: context.generationRunId,
-          planRevision: 0, projectId: context.projectId, agentId: context.agentId,
-          toolName: method.startsWith('terminal/') ? 'run_shell' : method }, {});
+        await this.moduleRef?.get(ScopedLifecycleSink, { strict: false }).execute(
+          {
+            boundary: 'tool',
+            phase: 'error',
+            operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
+            runId: context.generationRunId,
+            planRevision: 0,
+            projectId: context.projectId,
+            agentId: context.agentId,
+            toolName: method.startsWith('terminal/') ? 'run_shell' : method,
+          },
+          {},
+        );
       }
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`ACP client request "${method}" failed: ${errorMessage}`);

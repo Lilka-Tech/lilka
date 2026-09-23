@@ -2,19 +2,19 @@ import type {
   ClosedAgentExecutorService,
   ClosedExecutionInput,
   ClosedExecutionResult,
-} from "@/server/lilka/messages/domain/services/resumable-agent-executor.service";
+} from '@/server/lilka/messages/domain/services/resumable-agent-executor.service';
 
-export type AgentExecutorKind = "closed" | "generative" | "external";
+export type AgentExecutorKind = 'closed' | 'generative' | 'external';
 
 export type AgentExecutionDispatchEvent =
-  | { type: "execution-started"; controller: AgentExecutorKind }
+  | { type: 'execution-started'; controller: AgentExecutorKind }
   | {
-      type: "closed-observation";
+      type: 'closed-observation';
       index: number;
-      observation: ClosedExecutionResult["observations"][number];
+      observation: ClosedExecutionResult['observations'][number];
     }
   | {
-      type: "execution-completed";
+      type: 'execution-completed';
       controller: AgentExecutorKind;
       result: unknown;
     };
@@ -23,27 +23,26 @@ export type AgentExecutionDispatchEvent =
 export async function* dispatchAgentExecution(
   input:
     | {
-        controller: "closed";
+        controller: 'closed';
         executor: ClosedAgentExecutorService;
         execution: ClosedExecutionInput;
       }
     | {
-        controller: "generative" | "external";
+        controller: 'generative' | 'external';
         signal: AbortSignal;
         execute: () => AsyncIterable<unknown>;
       },
 ): AsyncGenerator<AgentExecutionDispatchEvent, unknown> {
-  const signal =
-    input.controller === "closed" ? input.execution.signal : input.signal;
+  const signal = input.controller === 'closed' ? input.execution.signal : input.signal;
   signal.throwIfAborted();
-  yield { type: "execution-started", controller: input.controller };
-  if (input.controller === "closed") {
+  yield { type: 'execution-started', controller: input.controller };
+  if (input.controller === 'closed') {
     const result = await input.executor.execute(input.execution);
     for (const [index, observation] of result.observations.entries()) {
       signal.throwIfAborted();
-      yield { type: "closed-observation", index, observation };
+      yield { type: 'closed-observation', index, observation };
     }
-    yield { type: "execution-completed", controller: "closed", result };
+    yield { type: 'execution-completed', controller: 'closed', result };
     return result;
   }
   const values: unknown[] = [];
@@ -52,6 +51,6 @@ export async function* dispatchAgentExecution(
     values.push(value);
   }
   const result = values.at(-1);
-  yield { type: "execution-completed", controller: input.controller, result };
+  yield { type: 'execution-completed', controller: input.controller, result };
   return result;
 }

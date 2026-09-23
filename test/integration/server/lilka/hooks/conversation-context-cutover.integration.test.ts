@@ -7,13 +7,20 @@ const plan = { revision: 7, instructions: 'secure:instructions', turnContext: 's
 describe('conversation context Hook cutover', () => {
   it('captures one immutable plan with memory, knowledge, and instructions', async () => {
     let executions = 0;
-    const result = await new ConversationContextHookService({ execute: async () => (executions += 1, plan) }).capture(input);
+    const result = await new ConversationContextHookService({
+      execute: async () => {
+        executions += 1;
+        return plan;
+      },
+    }).capture(input);
     expect(result).toEqual(plan);
     expect(executions).toBe(1);
     expect(Object.isFrozen(result)).toBe(true);
   });
   it('preserves the captured compression result', async () => {
-    const result = await new ConversationContextHookService({ execute: async () => ({ ...plan, context: { sections: ['summary'], tokens: 4 } }) }).capture(input);
+    const result = await new ConversationContextHookService({ execute: async () => ({ ...plan, context: { sections: ['summary'], tokens: 4 } }) }).capture(
+      input,
+    );
     expect(result.context?.sections).toEqual(['summary']);
   });
   it('captures reload output as a new revision', async () => {
@@ -21,17 +28,35 @@ describe('conversation context Hook cutover', () => {
     expect(await service.capture(input)).toMatchObject({ revision: 8, instructions: 'secure:reloaded' });
   });
   it('preserves an explicit context error', async () => {
-    const service = new ConversationContextHookService({ execute: async () => { throw new Error('HOOK_CONTEXT_SOURCE_FAILED'); } });
+    const service = new ConversationContextHookService({
+      execute: async () => {
+        throw new Error('HOOK_CONTEXT_SOURCE_FAILED');
+      },
+    });
     await expect(service.capture(input)).rejects.toThrow('HOOK_CONTEXT_SOURCE_FAILED');
   });
   it('cancels before plan execution', async () => {
-    const controller = new AbortController(); controller.abort(); let called = false;
-    await expect(new ConversationContextHookService({ execute: async () => (called = true, plan) }).capture({ ...input, signal: controller.signal })).rejects.toThrow('HOOK_CONTEXT_CANCELLED');
+    const controller = new AbortController();
+    controller.abort();
+    let called = false;
+    await expect(
+      new ConversationContextHookService({
+        execute: async () => {
+          called = true;
+          return plan;
+        },
+      }).capture({ ...input, signal: controller.signal }),
+    ).rejects.toThrow('HOOK_CONTEXT_CANCELLED');
     expect(called).toBe(false);
   });
   it('cancels after resolution without publishing a plan', async () => {
     const controller = new AbortController();
-    const service = new ConversationContextHookService({ execute: async () => (controller.abort(), plan) });
+    const service = new ConversationContextHookService({
+      execute: async () => {
+        controller.abort();
+        return plan;
+      },
+    });
     await expect(service.capture({ ...input, signal: controller.signal })).rejects.toThrow('HOOK_CONTEXT_CANCELLED');
   });
   it('uses an empty Hook plan when no context Actions are configured', async () => {

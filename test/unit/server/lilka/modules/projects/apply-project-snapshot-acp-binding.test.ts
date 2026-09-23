@@ -155,20 +155,42 @@ function hookImportFixture(f: ReturnType<typeof fixture>, targetRef: string) {
   f.useCase.projectHookActions = {
     delete: async () => undefined,
     create: (value: any) => value,
-    save: async (value: any) => { actions.push(value); return value; },
+    save: async (value: any) => {
+      actions.push(value);
+      return value;
+    },
   };
   f.useCase.hookDiagnostics = {
     delete: async () => undefined,
     create: (value: any) => value,
-    save: async (value: any) => { diagnostics.push(value); return value; },
+    save: async (value: any) => {
+      diagnostics.push(value);
+      return value;
+    },
   };
-  f.snapshot.harness.hooks = [{
-    ref: 'hook:project/run/before', event: { boundary: 'run', phase: 'before' }, resolution: 'compose',
-    enabled: true, order: 0, condition: null, migrationSource: null,
-    actions: [{ ref: 'hook:project/run/before/action', kind: 'agent', enabled: true, order: 0, condition: null,
-      reference: { type: 'agent', ref: targetRef }, config: { inputTemplate: 'Review this run', timeoutMs: 1000 },
-      failurePolicy: { kind: 'continue' } }],
-  }];
+  f.snapshot.harness.hooks = [
+    {
+      ref: 'hook:project/run/before',
+      event: { boundary: 'run', phase: 'before' },
+      resolution: 'compose',
+      enabled: true,
+      order: 0,
+      condition: null,
+      migrationSource: null,
+      actions: [
+        {
+          ref: 'hook:project/run/before/action',
+          kind: 'agent',
+          enabled: true,
+          order: 0,
+          condition: null,
+          reference: { type: 'agent', ref: targetRef },
+          config: { inputTemplate: 'Review this run', timeoutMs: 1000 },
+          failurePolicy: { kind: 'continue' },
+        },
+      ],
+    },
+  ];
   return { definitions, actions, diagnostics };
 }
 

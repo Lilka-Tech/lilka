@@ -5,8 +5,19 @@ const setup = (initial: AgentsInstructionsState | null = null, readResult: unkno
   let state = initial;
   let reads = 0;
   const action = new AgentsInstructionsContextAction(
-    { read: async () => state, write: async (_id, next) => { state = next; } },
-    { read: async () => { reads += 1; if (readResult instanceof Error) throw readResult; return readResult as never; } },
+    {
+      read: async () => state,
+      write: async (_id, next) => {
+        state = next;
+      },
+    },
+    {
+      read: async () => {
+        reads += 1;
+        if (readResult instanceof Error) throw readResult;
+        return readResult as never;
+      },
+    },
   );
   return { action, state: () => state, reads: () => reads };
 };
@@ -14,7 +25,10 @@ const setup = (initial: AgentsInstructionsState | null = null, readResult: unkno
 describe('AGENTS instructions context action', () => {
   it('loads AGENTS.md on first use and returns an append effect', async () => {
     const { action } = setup();
-    expect(await action.execute({ conversationId: 'c1', cwd: '/repo' })).toMatchObject({ effect: { type: 'context.append', section: 'instructions', contentRef: 'secure:agents' }, trace: { fileId: '/repo/AGENTS.md', cacheDecision: 'loaded' } });
+    expect(await action.execute({ conversationId: 'c1', cwd: '/repo' })).toMatchObject({
+      effect: { type: 'context.append', section: 'instructions', contentRef: 'secure:agents' },
+      trace: { fileId: '/repo/AGENTS.md', cacheDecision: 'loaded' },
+    });
   });
   it('reuses cached context for the same cwd', async () => {
     const { action, reads } = setup({ contentRef: 'secure:cached', cwd: '/repo' });
@@ -42,7 +56,10 @@ describe('AGENTS instructions context action', () => {
   });
   it('inherits a side-chat snapshot without re-reading AGENTS.md', async () => {
     const { action, reads } = setup({ contentRef: 'secure:parent', cwd: '/repo', parentConversationId: 'parent' });
-    expect(await action.execute({ conversationId: 'child', cwd: '/different' })).toMatchObject({ effect: { contentRef: 'secure:parent' }, trace: { cacheDecision: 'side-chat-inherited' } });
+    expect(await action.execute({ conversationId: 'child', cwd: '/different' })).toMatchObject({
+      effect: { contentRef: 'secure:parent' },
+      trace: { cacheDecision: 'side-chat-inherited' },
+    });
     expect(reads()).toBe(0);
   });
   it('forces reload for a root conversation', async () => {

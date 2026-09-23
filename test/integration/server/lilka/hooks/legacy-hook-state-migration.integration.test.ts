@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookActionEntity, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
-import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
-import { ScopedRetrievalActions } from '@/server/lilka/hooks/outbound/retrieval/scoped-retrieval-actions';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/outbound/migration/hook-migration-diagnostic.entity';
 import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
+import { ScopedRetrievalActions } from '@/server/lilka/hooks/outbound/retrieval/scoped-retrieval-actions';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ToolHookLifecycleService } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import { applyRtkToolOutputTransform } from '@/server/lilka/tools/outbound/tools/system/bash/rtk-output-transform';
@@ -22,13 +22,7 @@ describe('legacy Hook state migration', () => {
       type: 'sqlite',
       database: ':memory:',
       synchronize: true,
-      entities: [
-        ProjectEntity,
-        HookDefinitionEntity,
-        HookActionEntity,
-        HookReactionDispatchEntity,
-        HookMigrationDiagnosticEntity,
-      ],
+      entities: [ProjectEntity, HookDefinitionEntity, HookActionEntity, HookReactionDispatchEntity, HookMigrationDiagnosticEntity],
     }).initialize();
     await db.query('CREATE TABLE "system_behavior_setting_entity" ("id" varchar PRIMARY KEY, "behaviorKey" varchar, "projectId" varchar, "enabled" boolean)');
     await db.query('CREATE TABLE "behavior_hook_binding_entity" ("id" varchar PRIMARY KEY, "projectId" varchar)');
@@ -39,15 +33,27 @@ describe('legacy Hook state migration', () => {
   async function seed() {
     await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Legacy', useRtk: true, injectMemoryContext: false });
     await db.getRepository(ProjectEntity).save({ id: memoryProjectId, name: 'Legacy memory', useRtk: false, injectMemoryContext: true });
-    await db.query('INSERT INTO "system_behavior_setting_entity" ("id", "behaviorKey", "projectId", "enabled") VALUES (?, ?, ?, ?)', [randomUUID(), 'memory-extraction', projectId, 0]);
-    await db.query('INSERT INTO "system_behavior_setting_entity" ("id", "behaviorKey", "projectId", "enabled") VALUES (?, ?, ?, ?)', [randomUUID(), 'chronicle', null, 1]);
+    await db.query('INSERT INTO "system_behavior_setting_entity" ("id", "behaviorKey", "projectId", "enabled") VALUES (?, ?, ?, ?)', [
+      randomUUID(),
+      'memory-extraction',
+      projectId,
+      0,
+    ]);
+    await db.query('INSERT INTO "system_behavior_setting_entity" ("id", "behaviorKey", "projectId", "enabled") VALUES (?, ?, ?, ?)', [
+      randomUUID(),
+      'chronicle',
+      null,
+      1,
+    ]);
     await db.query('INSERT INTO "behavior_hook_binding_entity" ("id", "projectId") VALUES (?, ?)', [randomUUID(), projectId]);
     await db.query('INSERT INTO "behavior_hook_binding_entity" ("id", "projectId") VALUES (?, ?)', [randomUUID(), randomUUID()]);
   }
 
   it('maps every owned source to a Hook and every orphan to a diagnostic', async () => {
     await seed();
-    expect(db.entityMetadatas.some((item) => item.tableName === 'system_behavior_setting_entity' || item.tableName === 'behavior_hook_binding_entity')).toBe(false);
+    expect(db.entityMetadatas.some((item) => item.tableName === 'system_behavior_setting_entity' || item.tableName === 'behavior_hook_binding_entity')).toBe(
+      false,
+    );
     expect(await migration.run()).toEqual({ definitions: 8, diagnostics: 4 });
     expect(await db.getRepository(HookDefinitionEntity).count()).toBe(8);
     expect(await db.getRepository(HookMigrationDiagnosticEntity).count()).toBe(4);
@@ -62,7 +68,14 @@ describe('legacy Hook state migration', () => {
     await seed();
     await migration.run();
     const queries: string[] = [];
-    (db as any).logger = { logQuery: (query: string) => queries.push(query), logQueryError: () => {}, logQuerySlow: () => {}, logSchemaBuild: () => {}, logMigration: () => {}, log: () => {} };
+    (db as any).logger = {
+      logQuery: (query: string) => queries.push(query),
+      logQueryError: () => {},
+      logQuerySlow: () => {},
+      logSchemaBuild: () => {},
+      logMigration: () => {},
+      log: () => {},
+    };
     await new HookConfigurationRepository(db).listForOwner('project', projectId);
     expect(queries.length).toBeGreaterThan(0);
     expect(queries.every((query) => !/system_behavior_setting_entity|behavior_hook_binding_entity/i.test(query))).toBe(true);
@@ -102,7 +115,9 @@ describe('legacy Hook state migration', () => {
   it('records source identity for a global Behavior without inventing an owner', async () => {
     await seed();
     await migration.run();
-    expect(await db.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ sourceKind: 'behavior-setting', code: 'HOOK_MIGRATION_OWNER_MISSING' })).toMatchObject({
+    expect(
+      await db.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ sourceKind: 'behavior-setting', code: 'HOOK_MIGRATION_OWNER_MISSING' }),
+    ).toMatchObject({
       code: 'HOOK_MIGRATION_OWNER_MISSING',
       ownerId: null,
     });
@@ -110,7 +125,9 @@ describe('legacy Hook state migration', () => {
   it('records the missing Project identity for an orphan binding', async () => {
     await seed();
     await migration.run();
-    expect(await db.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ sourceKind: 'behavior-hook-binding', code: 'HOOK_MIGRATION_PROJECT_MISSING' })).toMatchObject({
+    expect(
+      await db.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ sourceKind: 'behavior-hook-binding', code: 'HOOK_MIGRATION_PROJECT_MISSING' }),
+    ).toMatchObject({
       code: 'HOOK_MIGRATION_PROJECT_MISSING',
     });
   });
@@ -139,7 +156,8 @@ describe('legacy Hook state migration', () => {
       authorize: () => undefined,
       emit: () => undefined,
       execute: () => ({ output: 'raw', exitCode: 0, signal: null, timedOut: false }),
-      transformResult: (executed) => applyRtkToolOutputTransform({ toolName: 'run_shell', result: executed, plan, transform: (output) => `rtk:${output}` }).then((item) => item.result),
+      transformResult: (executed) =>
+        applyRtkToolOutputTransform({ toolName: 'run_shell', result: executed, plan, transform: (output) => `rtk:${output}` }).then((item) => item.result),
     });
     expect(result.output).toBe('rtk:raw');
     expect(plan.transforms).toEqual(['rtk']);
@@ -147,8 +165,8 @@ describe('legacy Hook state migration', () => {
   it('executes the migrated project-memory target through the scoped retrieval adapter', async () => {
     await seed();
     await migration.run();
-    const definition = (await new HookConfigurationRepository(db).listForOwner('project', memoryProjectId)).find(
-      (item) => item.migrationSource?.id.endsWith(':injectMemoryContext'),
+    const definition = (await new HookConfigurationRepository(db).listForOwner('project', memoryProjectId)).find((item) =>
+      item.migrationSource?.id.endsWith(':injectMemoryContext'),
     )!;
     const config = definition.actions[0].config as any;
     const retrieval = new ScopedRetrievalActions(
@@ -156,7 +174,10 @@ describe('legacy Hook state migration', () => {
       { assertAllowed: () => undefined },
     );
     const result = await retrieval.execute({ kind: config.source.id, query: 'prompt', limit: config.limit, userId: randomUUID(), projectId: memoryProjectId });
-    expect(result).toMatchObject({ items: [{ contentRef: 'memory://1', source: { kind: 'project-memory', ownerId: memoryProjectId } }], trace: { resultCount: 1 } });
+    expect(result).toMatchObject({
+      items: [{ contentRef: 'memory://1', source: { kind: 'project-memory', ownerId: memoryProjectId } }],
+      trace: { resultCount: 1 },
+    });
   });
   it('is byte-stable and emits no new work on a second run', async () => {
     await seed();

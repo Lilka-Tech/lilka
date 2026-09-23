@@ -203,10 +203,14 @@ export function mergeProjectSnapshots(local: ProjectSnapshot, remote: ProjectSna
   for (const hook of local.harness.hooks ?? []) {
     const other = mergedHooks.get(hook.ref);
     if (!other) mergedHooks.set(hook.ref, hook);
-    else if (stableJson(hook) !== stableJson(other)) conflicts.push({
-      section: 'harness', key: `Hook:${hook.ref}`, label: hook.ref,
-      localValue: hook, remoteValue: other,
-    });
+    else if (stableJson(hook) !== stableJson(other))
+      conflicts.push({
+        section: 'harness',
+        key: `Hook:${hook.ref}`,
+        label: hook.ref,
+        localValue: hook,
+        remoteValue: other,
+      });
   }
 
   const merged: ProjectSnapshot = {

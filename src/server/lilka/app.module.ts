@@ -64,8 +64,8 @@ import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-per
 import { ToolsModule } from './tools/tools.module';
 import { WorkspaceToolsModule } from './tools/workspace-tools.module';
 import { TriggersModule } from './triggers/triggers.module';
-import { UserSettingsModule } from './user-settings/user-settings.module';
 import { DesktopTrpcContext } from './user-settings/inbound/middlewares/desktop-trpc.context';
+import { UserSettingsModule } from './user-settings/user-settings.module';
 import { WorktreesModule } from './worktrees/worktrees.module';
 
 const databasePath = process.env.LILKA_DATABASE_PATH ? path.resolve(process.env.LILKA_DATABASE_PATH) : path.join(os.homedir(), '.lilka', 'lilka.db');

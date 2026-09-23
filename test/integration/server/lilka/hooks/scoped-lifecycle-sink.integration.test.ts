@@ -1,718 +1,665 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DataSource } from "typeorm";
-import { ConversationEntity } from "@/server/lilka/conversations/domain/entities/conversation.entity";
-import type { ExecutionTraceService } from "@/server/lilka/execution-traces/application/services/execution-trace.service";
-import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/entities/execution-trace.entity";
-import { ScopedLifecycleSink } from "@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink";
-import { HookConfigurationRepository } from "@/server/lilka/hooks/domain/hook-configuration.repository";
-import { LegacyHookStateMigrationSeed } from "@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed";
-import { HookContentStore } from "@/server/lilka/messages/domain/services/hook-content-store";
-import type { StableLifecycleEvent } from "@/server/lilka/messages/domain/services/stable-agent-lifecycle";
-import { HookLifecycleActionExecutor } from "@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor";
-import { HookLifecycleTraceWriter } from "@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer";
-import { ScopedConversationContextPlanExecutor } from "@/server/lilka/messages/outbound/adapters/scoped-conversation-context-plan.executor";
-import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
-import { ConversationKind } from "@/server/shared/enums/conversations/conversation-kind.enum";
-import { ConversationSurface } from "@/server/shared/enums/conversations/conversation-surface.enum";
-import { LILKA_SQLITE_ENTITIES } from "../../../../shared/lilka-sqlite-test-db";
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import type { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
+import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
+import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
+import type { StableLifecycleEvent } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
+import { HookLifecycleTraceWriter } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer';
+import { ScopedConversationContextPlanExecutor } from '@/server/lilka/messages/outbound/adapters/scoped-conversation-context-plan.executor';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
+import { ConversationSurface } from '@/server/shared/enums/conversations/conversation-surface.enum';
+import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
-describe("scoped lifecycle sink", () => {
-	let db: DataSource;
-	const scope = {
-		user: randomUUID(),
-		project: randomUUID(),
-		agent: randomUUID(),
-	};
-	const actionId = randomUUID();
-	const seen: string[] = [];
-	const event = (
-		phase: StableLifecycleEvent["phase"],
-	): StableLifecycleEvent => ({
-		boundary: "run",
-		phase,
-		operationId: "run-1",
-		runId: "run-1",
-		planRevision: 0,
-		userId: scope.user,
-		projectId: scope.project,
-		agentId: scope.agent,
-	});
+describe('scoped lifecycle sink', () => {
+  let db: DataSource;
+  const scope = {
+    user: randomUUID(),
+    project: randomUUID(),
+    agent: randomUUID(),
+  };
+  const actionId = randomUUID();
+  const seen: string[] = [];
+  const event = (phase: StableLifecycleEvent['phase']): StableLifecycleEvent => ({
+    boundary: 'run',
+    phase,
+    operationId: 'run-1',
+    runId: 'run-1',
+    planRevision: 0,
+    userId: scope.user,
+    projectId: scope.project,
+    agentId: scope.agent,
+  });
 
-	beforeAll(async () => {
-		db = await new DataSource({
-			type: "sqlite",
-			database: ":memory:",
-			synchronize: true,
-			entities: [LILKA_SQLITE_ENTITIES],
-		}).initialize();
-	});
-	afterAll(() => db.destroy());
+  beforeAll(async () => {
+    db = await new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      synchronize: true,
+      entities: [LILKA_SQLITE_ENTITIES],
+    }).initialize();
+  });
+  afterAll(() => db.destroy());
 
-	it("executes a persisted scoped plan and retains the captured revision through completion", async () => {
-		const repository = new HookConfigurationRepository(db);
-		await repository.createDefinition(
-			{
-				ownerType: "project",
-				ownerId: scope.project,
-				boundary: "run",
-				phase: "after",
-				resolution: "compose",
-				enabled: true,
-				order: 0,
-				revision: 1,
-			},
-			[
-				{
-					id: actionId,
-					kind: "transform",
-					enabled: true,
-					order: 0,
-					condition: null,
-					config: {
-						id: actionId,
-						kind: "transform",
-						enabled: true,
-						order: 0,
-						condition: null,
-						transform: { type: "transform", id: "test" },
-						config: {},
-					},
-					failurePolicy: { kind: "stop" },
-					revision: 1,
-				},
-			],
-		);
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => scope.user,
-			async (action) => {
-				seen.push(action.id);
-				return {};
-			},
-		);
-		await sink.emit(event("before"));
-		await db
-			.getRepository("HookDefinitionEntity")
-			.update({ ownerId: scope.project }, { enabled: false });
-		await sink.emit(event("after"));
-		expect(seen).toEqual([actionId]);
-	});
+  it('executes a persisted scoped plan and retains the captured revision through completion', async () => {
+    const repository = new HookConfigurationRepository(db);
+    await repository.createDefinition(
+      {
+        ownerType: 'project',
+        ownerId: scope.project,
+        boundary: 'run',
+        phase: 'after',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        revision: 1,
+      },
+      [
+        {
+          id: actionId,
+          kind: 'transform',
+          enabled: true,
+          order: 0,
+          condition: null,
+          config: {
+            id: actionId,
+            kind: 'transform',
+            enabled: true,
+            order: 0,
+            condition: null,
+            transform: { type: 'transform', id: 'test' },
+            config: {},
+          },
+          failurePolicy: { kind: 'stop' },
+          revision: 1,
+        },
+      ],
+    );
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => scope.user,
+      async (action) => {
+        seen.push(action.id);
+        return {};
+      },
+    );
+    await sink.emit(event('before'));
+    await db.getRepository('HookDefinitionEntity').update({ ownerId: scope.project }, { enabled: false });
+    await sink.emit(event('after'));
+    expect(seen).toEqual([actionId]);
+  });
 
-	it("dispatches captured run, turn, model and cancellation boundaries", async () => {
-		const projectId = randomUUID();
-		const userId = randomUUID();
-		const agentId = randomUUID();
-		const seen: string[] = [];
-		for (const [boundary, phase] of [["run", "before"], ["turn", "before"], ["model", "before"], ["run", "cancel"]] as const) {
-			const id = randomUUID();
-			await new HookConfigurationRepository(db).createDefinition(
-				{ ownerType: "project", ownerId: projectId, boundary, phase, resolution: "compose", enabled: true, order: 0, revision: 1 },
-				[{ id, kind: "command", enabled: true, order: 0, condition: null,
-					config: { id, kind: "command", enabled: true, order: 0, condition: null, argv: ["true"], cwd: "project", timeoutMs: 1000, outputLimit: 1024 },
-					failurePolicy: { kind: "stop" }, revision: 1 }],
-			);
-		}
-		const sink = new ScopedLifecycleSink(db, async () => userId, async (_action, boundary) => { seen.push(`${boundary.boundary}.${boundary.phase}`); return {}; });
-		const base = { ...event("before"), runId: randomUUID(), operationId: "captured-boundaries", projectId, userId, agentId };
-		await sink.emit(base);
-		await sink.emit({ ...base, boundary: "turn" });
-		await sink.emit({ ...base, boundary: "model" });
-		const cancellation = new AbortController();
-		cancellation.abort();
-		await sink.emit({ ...base, phase: "cancel", signal: cancellation.signal });
-		expect(seen).toEqual(["run.before", "turn.before", "model.before", "run.cancel"]);
-	});
+  it('dispatches captured run, turn, model and cancellation boundaries', async () => {
+    const projectId = randomUUID();
+    const userId = randomUUID();
+    const agentId = randomUUID();
+    const seen: string[] = [];
+    for (const [boundary, phase] of [
+      ['run', 'before'],
+      ['turn', 'before'],
+      ['model', 'before'],
+      ['run', 'cancel'],
+    ] as const) {
+      const id = randomUUID();
+      await new HookConfigurationRepository(db).createDefinition(
+        { ownerType: 'project', ownerId: projectId, boundary, phase, resolution: 'compose', enabled: true, order: 0, revision: 1 },
+        [
+          {
+            id,
+            kind: 'command',
+            enabled: true,
+            order: 0,
+            condition: null,
+            config: { id, kind: 'command', enabled: true, order: 0, condition: null, argv: ['true'], cwd: 'project', timeoutMs: 1000, outputLimit: 1024 },
+            failurePolicy: { kind: 'stop' },
+            revision: 1,
+          },
+        ],
+      );
+    }
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => userId,
+      async (_action, boundary) => {
+        seen.push(`${boundary.boundary}.${boundary.phase}`);
+        return {};
+      },
+    );
+    const base = { ...event('before'), runId: randomUUID(), operationId: 'captured-boundaries', projectId, userId, agentId };
+    await sink.emit(base);
+    await sink.emit({ ...base, boundary: 'turn' });
+    await sink.emit({ ...base, boundary: 'model' });
+    const cancellation = new AbortController();
+    cancellation.abort();
+    await sink.emit({ ...base, phase: 'cancel', signal: cancellation.signal });
+    expect(seen).toEqual(['run.before', 'turn.before', 'model.before', 'run.cancel']);
+  });
 
-	it("applies tool input and output patches to the payload passed across the boundary", async () => {
-		const repository = new HookConfigurationRepository(db);
-		const beforeId = randomUUID();
-		const afterId = randomUUID();
-		for (const [phase, id] of [
-			["before", beforeId],
-			["after", afterId],
-		] as const) {
-			await repository.createDefinition(
-				{
-					ownerType: "agent",
-					ownerId: scope.agent,
-					boundary: "tool",
-					phase,
-					resolution: "compose",
-					enabled: true,
-					order: 0,
-					revision: 1,
-					condition: { op: "eq", path: "tool.name", value: "run_shell" },
-				},
-				[
-					{
-						id,
-						kind: "transform",
-						enabled: true,
-						order: 0,
-						condition: null,
-						config: {
-							id,
-							kind: "transform",
-							enabled: true,
-							order: 0,
-							condition: null,
-							transform: { type: "transform", id: "test" },
-							config: {},
-						},
-						failurePolicy: { kind: "stop" },
-						revision: 1,
-					},
-				],
-			);
-		}
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => scope.user,
-			async (action) => ({
-				effects:
-					action.id === beforeId
-						? [
-								{
-									type: "tool.input.patch",
-									patch: [{ op: "replace", path: "/command", value: "safe" }],
-								},
-							]
-						: [
-								{
-									type: "tool.output.patch",
-									patch: [
-										{ op: "replace", path: "/output", value: "filtered" },
-									],
-								},
-							],
-			}),
-		);
-		const run = {
-			...event("before"),
-			operationId: "run-tool",
-			runId: "run-tool",
-		};
-		await sink.emit(run);
-		const tool = {
-			...run,
-			boundary: "tool" as const,
-			operationId: "tool-1",
-			toolName: "run_shell",
-		};
-		const before = await sink.execute(
-			{ ...tool, phase: "before" },
-			{ toolInput: { command: "unsafe" } },
-		);
-		const after = await sink.execute(
-			{ ...tool, phase: "after" },
-			{ toolOutput: { output: "raw" } },
-		);
-		expect(before.toolInput).toEqual({ command: "safe" });
-		expect(after.toolOutput).toEqual({ output: "filtered" });
-	});
+  it('applies tool input and output patches to the payload passed across the boundary', async () => {
+    const repository = new HookConfigurationRepository(db);
+    const beforeId = randomUUID();
+    const afterId = randomUUID();
+    for (const [phase, id] of [
+      ['before', beforeId],
+      ['after', afterId],
+    ] as const) {
+      await repository.createDefinition(
+        {
+          ownerType: 'agent',
+          ownerId: scope.agent,
+          boundary: 'tool',
+          phase,
+          resolution: 'compose',
+          enabled: true,
+          order: 0,
+          revision: 1,
+          condition: { op: 'eq', path: 'tool.name', value: 'run_shell' },
+        },
+        [
+          {
+            id,
+            kind: 'transform',
+            enabled: true,
+            order: 0,
+            condition: null,
+            config: {
+              id,
+              kind: 'transform',
+              enabled: true,
+              order: 0,
+              condition: null,
+              transform: { type: 'transform', id: 'test' },
+              config: {},
+            },
+            failurePolicy: { kind: 'stop' },
+            revision: 1,
+          },
+        ],
+      );
+    }
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => scope.user,
+      async (action) => ({
+        effects:
+          action.id === beforeId
+            ? [
+                {
+                  type: 'tool.input.patch',
+                  patch: [{ op: 'replace', path: '/command', value: 'safe' }],
+                },
+              ]
+            : [
+                {
+                  type: 'tool.output.patch',
+                  patch: [{ op: 'replace', path: '/output', value: 'filtered' }],
+                },
+              ],
+      }),
+    );
+    const run = {
+      ...event('before'),
+      operationId: 'run-tool',
+      runId: 'run-tool',
+    };
+    await sink.emit(run);
+    const tool = {
+      ...run,
+      boundary: 'tool' as const,
+      operationId: 'tool-1',
+      toolName: 'run_shell',
+    };
+    const before = await sink.execute({ ...tool, phase: 'before' }, { toolInput: { command: 'unsafe' } });
+    const after = await sink.execute({ ...tool, phase: 'after' }, { toolOutput: { output: 'raw' } });
+    expect(before.toolInput).toEqual({ command: 'safe' });
+    expect(after.toolOutput).toEqual({ output: 'filtered' });
+  });
 
-	it("injects retrieved context content from the protected reference into the prepared prompt", async () => {
-		const content = new HookContentStore();
-		const id = randomUUID();
-		await new HookConfigurationRepository(db).createDefinition(
-			{
-				ownerType: "user",
-				ownerId: scope.user,
-				boundary: "context",
-				phase: "before",
-				resolution: "compose",
-				enabled: true,
-				order: 0,
-				revision: 1,
-			},
-			[
-				{
-					id,
-					kind: "retrieval",
-					enabled: true,
-					order: 0,
-					condition: null,
-					config: {
-						id,
-						kind: "retrieval",
-						enabled: true,
-						order: 0,
-						condition: null,
-						source: { type: "retrieval", id: "user-memory" },
-						queryTemplate: "request",
-						limit: 1,
-					},
-					failurePolicy: { kind: "stop" },
-					revision: 1,
-				},
-			],
-		);
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => scope.user,
-			async () => ({
-				effects: [
-					{
-						type: "context.append",
-						section: "memory",
-						contentRef: content.put("Remember the current project choice"),
-					},
-				],
-			}),
-		);
-		await sink.emit({
-			...event("before"),
-			operationId: "run-context",
-			runId: "run-context",
-		});
-		const prepared = await new ScopedConversationContextPlanExecutor(
-			sink,
-			content,
-		).execute({
-			projectId: scope.project,
-			agentId: scope.agent,
-			conversationId: randomUUID(),
-			generationRunId: "run-context",
-			prompt: "request",
-		});
-		expect(prepared.turnContext).toBe("Remember the current project choice");
-		expect(prepared.context.sections).toEqual([
-			"Remember the current project choice",
-		]);
-	});
+  it('injects retrieved context content from the protected reference into the prepared prompt', async () => {
+    const content = new HookContentStore();
+    const id = randomUUID();
+    await new HookConfigurationRepository(db).createDefinition(
+      {
+        ownerType: 'user',
+        ownerId: scope.user,
+        boundary: 'context',
+        phase: 'before',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        revision: 1,
+      },
+      [
+        {
+          id,
+          kind: 'retrieval',
+          enabled: true,
+          order: 0,
+          condition: null,
+          config: {
+            id,
+            kind: 'retrieval',
+            enabled: true,
+            order: 0,
+            condition: null,
+            source: { type: 'retrieval', id: 'user-memory' },
+            queryTemplate: 'request',
+            limit: 1,
+          },
+          failurePolicy: { kind: 'stop' },
+          revision: 1,
+        },
+      ],
+    );
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => scope.user,
+      async () => ({
+        effects: [
+          {
+            type: 'context.append',
+            section: 'memory',
+            contentRef: content.put('Remember the current project choice'),
+          },
+        ],
+      }),
+    );
+    await sink.emit({
+      ...event('before'),
+      operationId: 'run-context',
+      runId: 'run-context',
+    });
+    const prepared = await new ScopedConversationContextPlanExecutor(sink, content).execute({
+      projectId: scope.project,
+      agentId: scope.agent,
+      conversationId: randomUUID(),
+      generationRunId: 'run-context',
+      prompt: 'request',
+    });
+    expect(prepared.turnContext).toBe('Remember the current project choice');
+    expect(prepared.context.sections).toEqual(['Remember the current project choice']);
+  });
 
-	it("keeps mixed retrieval sections in declared Action order", async () => {
-		const projectId = randomUUID();
-		const userId = randomUUID();
-		const first = randomUUID();
-		const second = randomUUID();
-		await new HookConfigurationRepository(db).createDefinition(
-			{
-				ownerType: "project",
-				ownerId: projectId,
-				boundary: "context",
-				phase: "before",
-				resolution: "compose",
-				enabled: true,
-				order: 0,
-				revision: 1,
-			},
-			[first, second].map((id, order) => ({
-				id,
-				kind: "retrieval",
-				enabled: true,
-				order,
-				condition: null,
-				config: {
-					id,
-					kind: "retrieval",
-					enabled: true,
-					order,
-					condition: null,
-					source: { type: "retrieval", id: "file" },
-					queryTemplate: "content",
-					limit: 1,
-				},
-				failurePolicy: { kind: "stop" },
-				revision: 1,
-			})),
-		);
-		const content = new HookContentStore();
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => userId,
-			async (action) => ({
-				effects: [
-					{
-						type: "context.append",
-						section: action.id === first ? "files" : "memory",
-						contentRef: content.put(
-							action.id === first ? "First file" : "Second memory",
-						),
-					},
-				],
-			}),
-		);
-		const prepared = await new ScopedConversationContextPlanExecutor(
-			sink,
-			content,
-		).execute({
-			projectId,
-			agentId: scope.agent,
-			conversationId: randomUUID(),
-			prompt: "request",
-		});
-		expect(prepared.context.sections).toEqual(["First file", "Second memory"]);
-		expect(prepared.turnContext).toBe("First file\n\nSecond memory");
-	});
+  it('keeps mixed retrieval sections in declared Action order', async () => {
+    const projectId = randomUUID();
+    const userId = randomUUID();
+    const first = randomUUID();
+    const second = randomUUID();
+    await new HookConfigurationRepository(db).createDefinition(
+      {
+        ownerType: 'project',
+        ownerId: projectId,
+        boundary: 'context',
+        phase: 'before',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        revision: 1,
+      },
+      [first, second].map((id, order) => ({
+        id,
+        kind: 'retrieval',
+        enabled: true,
+        order,
+        condition: null,
+        config: {
+          id,
+          kind: 'retrieval',
+          enabled: true,
+          order,
+          condition: null,
+          source: { type: 'retrieval', id: 'file' },
+          queryTemplate: 'content',
+          limit: 1,
+        },
+        failurePolicy: { kind: 'stop' },
+        revision: 1,
+      })),
+    );
+    const content = new HookContentStore();
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => userId,
+      async (action) => ({
+        effects: [
+          {
+            type: 'context.append',
+            section: action.id === first ? 'files' : 'memory',
+            contentRef: content.put(action.id === first ? 'First file' : 'Second memory'),
+          },
+        ],
+      }),
+    );
+    const prepared = await new ScopedConversationContextPlanExecutor(sink, content).execute({
+      projectId,
+      agentId: scope.agent,
+      conversationId: randomUUID(),
+      prompt: 'request',
+    });
+    expect(prepared.context.sections).toEqual(['First file', 'Second memory']);
+    expect(prepared.turnContext).toBe('First file\n\nSecond memory');
+  });
 
-	it("uses the configured compression transform to select the core compressor", async () => {
-		const projectId = randomUUID();
-		const userId = randomUUID();
-		const actionId = randomUUID();
-		const repository = new HookConfigurationRepository(db);
-		const definition = await repository.createDefinition(
-			{
-				ownerType: "project",
-				ownerId: projectId,
-				boundary: "context",
-				phase: "before",
-				resolution: "compose",
-				enabled: true,
-				order: 0,
-				revision: 1,
-				condition: { op: "eq", path: "operation.kind", value: "compression" },
-			},
-			[
-				{
-					id: actionId,
-					kind: "transform",
-					enabled: true,
-					order: 0,
-					condition: null,
-					config: {
-						id: actionId,
-						kind: "transform",
-						enabled: true,
-						order: 0,
-						condition: null,
-						transform: { type: "transform", id: "compression" },
-						config: {},
-					},
-					failurePolicy: { kind: "stop" },
-					revision: 1,
-				},
-			],
-		);
-		const content = new HookContentStore();
-		const executor = Object.assign(
-			Object.create(HookLifecycleActionExecutor.prototype),
-			{ content },
-		) as HookLifecycleActionExecutor;
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => userId,
-			(action, boundary, owners, state) =>
-				executor.execute(action, boundary, owners, state),
-		);
-		const event = {
-			boundary: "context" as const,
-			phase: "before" as const,
-			operationId: "compression",
-			planRevision: 0,
-			projectId,
-			operationKind: "compression",
-			runId: randomUUID(),
-			userId,
-		};
-		const enabled = await sink.execute(event, { context: { tokenCount: 100 } });
-		expect(
-			content.take((enabled.context as { messages: string }).messages),
-		).toBe("compression-selected");
-		await db
-			.getRepository("HookDefinitionEntity")
-			.update({ id: definition.id }, { enabled: false });
-		const disabled = await sink.execute(
-			{ ...event, runId: randomUUID() },
-			{ context: { tokenCount: 100 } },
-		);
-		expect(
-			(disabled.context as { messages?: string }).messages,
-		).toBeUndefined();
-	});
+  it('uses the configured compression transform to select the core compressor', async () => {
+    const projectId = randomUUID();
+    const userId = randomUUID();
+    const actionId = randomUUID();
+    const repository = new HookConfigurationRepository(db);
+    const definition = await repository.createDefinition(
+      {
+        ownerType: 'project',
+        ownerId: projectId,
+        boundary: 'context',
+        phase: 'before',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        revision: 1,
+        condition: { op: 'eq', path: 'operation.kind', value: 'compression' },
+      },
+      [
+        {
+          id: actionId,
+          kind: 'transform',
+          enabled: true,
+          order: 0,
+          condition: null,
+          config: {
+            id: actionId,
+            kind: 'transform',
+            enabled: true,
+            order: 0,
+            condition: null,
+            transform: { type: 'transform', id: 'compression' },
+            config: {},
+          },
+          failurePolicy: { kind: 'stop' },
+          revision: 1,
+        },
+      ],
+    );
+    const content = new HookContentStore();
+    const executor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), { content }) as HookLifecycleActionExecutor;
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => userId,
+      (action, boundary, owners, state) => executor.execute(action, boundary, owners, state),
+    );
+    const event = {
+      boundary: 'context' as const,
+      phase: 'before' as const,
+      operationId: 'compression',
+      planRevision: 0,
+      projectId,
+      operationKind: 'compression',
+      runId: randomUUID(),
+      userId,
+    };
+    const enabled = await sink.execute(event, { context: { tokenCount: 100 } });
+    expect(content.take((enabled.context as { messages: string }).messages)).toBe('compression-selected');
+    await db.getRepository('HookDefinitionEntity').update({ id: definition.id }, { enabled: false });
+    const disabled = await sink.execute({ ...event, runId: randomUUID() }, { context: { tokenCount: 100 } });
+    expect((disabled.context as { messages?: string }).messages).toBeUndefined();
+  });
 
-	it("skips the compressor below its Hook token threshold", async () => {
-		const projectId = randomUUID();
-		const userId = randomUUID();
-		const id = randomUUID();
-		await new HookConfigurationRepository(db).createDefinition(
-			{
-				ownerType: "project",
-				ownerId: projectId,
-				boundary: "context",
-				phase: "before",
-				resolution: "compose",
-				enabled: true,
-				order: 0,
-				revision: 1,
-				condition: { op: "gte", path: "context.tokenCount", value: 100 },
-			},
-			[
-				{
-					id,
-					kind: "transform",
-					enabled: true,
-					order: 0,
-					condition: null,
-					config: {
-						id,
-						kind: "transform",
-						enabled: true,
-						order: 0,
-						condition: null,
-						transform: { type: "transform", id: "compression" },
-						config: {},
-					},
-					failurePolicy: { kind: "stop" },
-					revision: 1,
-				},
-			],
-		);
-		const content = new HookContentStore();
-		const executor = Object.assign(
-			Object.create(HookLifecycleActionExecutor.prototype),
-			{ content },
-		) as HookLifecycleActionExecutor;
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => userId,
-			(action, boundary, owners, state) =>
-				executor.execute(action, boundary, owners, state),
-		);
-		const event = {
-			boundary: "context" as const,
-			phase: "before" as const,
-			operationId: "compression-threshold",
-			planRevision: 0,
-			projectId,
-			userId,
-			operationKind: "compression",
-			runId: randomUUID(),
-		};
-		const below = await sink.execute(event, { context: { tokenCount: 99 } });
-		expect((below.context as { messages?: string }).messages).toBeUndefined();
-		const above = await sink.execute(
-			{ ...event, runId: randomUUID() },
-			{ context: { tokenCount: 100 } },
-		);
-		expect(content.take((above.context as { messages: string }).messages)).toBe(
-			"compression-selected",
-		);
-	});
+  it('skips the compressor below its Hook token threshold', async () => {
+    const projectId = randomUUID();
+    const userId = randomUUID();
+    const id = randomUUID();
+    await new HookConfigurationRepository(db).createDefinition(
+      {
+        ownerType: 'project',
+        ownerId: projectId,
+        boundary: 'context',
+        phase: 'before',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        revision: 1,
+        condition: { op: 'gte', path: 'context.tokenCount', value: 100 },
+      },
+      [
+        {
+          id,
+          kind: 'transform',
+          enabled: true,
+          order: 0,
+          condition: null,
+          config: {
+            id,
+            kind: 'transform',
+            enabled: true,
+            order: 0,
+            condition: null,
+            transform: { type: 'transform', id: 'compression' },
+            config: {},
+          },
+          failurePolicy: { kind: 'stop' },
+          revision: 1,
+        },
+      ],
+    );
+    const content = new HookContentStore();
+    const executor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), { content }) as HookLifecycleActionExecutor;
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => userId,
+      (action, boundary, owners, state) => executor.execute(action, boundary, owners, state),
+    );
+    const event = {
+      boundary: 'context' as const,
+      phase: 'before' as const,
+      operationId: 'compression-threshold',
+      planRevision: 0,
+      projectId,
+      userId,
+      operationKind: 'compression',
+      runId: randomUUID(),
+    };
+    const below = await sink.execute(event, { context: { tokenCount: 99 } });
+    expect((below.context as { messages?: string }).messages).toBeUndefined();
+    const above = await sink.execute({ ...event, runId: randomUUID() }, { context: { tokenCount: 100 } });
+    expect(content.take((above.context as { messages: string }).messages)).toBe('compression-selected');
+  });
 
-	it("loads configured AGENTS instructions once and preserves a side-chat snapshot", async () => {
-		const directory = await mkdtemp(join(tmpdir(), "lilka-agents-hook-"));
-		try {
-			await mkdir(join(directory, ".agents"));
-			await writeFile(
-				join(directory, ".agents", "agents.md"),
-				"Use the project checklist.",
-			);
-			const projectId = randomUUID();
-			const rootId = randomUUID();
-			const childId = randomUUID();
-			await db.getRepository(ProjectEntity).save({
-				id: projectId,
-				name: "Instructions",
-				localFolderPath: directory,
-			});
-			await db.getRepository(ConversationEntity).save({
-				id: rootId,
-				title: "Root",
-				kind: ConversationKind.AGENT,
-				surface: ConversationSurface.CHAT,
-				projectId,
-			});
-			await db.getRepository(ConversationEntity).save({
-				id: childId,
-				title: "Side",
-				kind: ConversationKind.AGENT,
-				surface: ConversationSurface.CHAT,
-				projectId,
-				parentConversationId: rootId,
-				sessionContext: "Inherited transcript",
-			});
-			const content = new HookContentStore();
-			const executor = Object.assign(
-				Object.create(HookLifecycleActionExecutor.prototype),
-				{ dataSource: db, content },
-			) as HookLifecycleActionExecutor;
-			const id = randomUUID();
-			const action = {
-				id,
-				applicable: true,
-				expression: "always",
-				failurePolicy: { kind: "stop" },
-				config: {
-					id,
-					kind: "retrieval",
-					enabled: true,
-					order: 0,
-					condition: null,
-					source: { type: "retrieval", id: "agents-md" },
-					queryTemplate: "",
-					limit: 1,
-				},
-			};
-			const boundary = {
-				...event("before"),
-				boundary: "context" as const,
-				operationKind: "assembly",
-				projectId,
-			};
-			const loaded = await executor.execute(
-				action,
-				boundary,
-				{ user: scope.user, project: projectId, agent: scope.agent },
-				{ context: { cwd: directory, conversationId: rootId } },
-			);
-			expect(
-				content.take(
-					(loaded.effects?.[0] as { contentRef: string }).contentRef,
-				),
-			).toContain("Use the project checklist.");
-			expect(loaded.metadata).toMatchObject({ cacheDecision: "loaded", fileId: `${projectId}:workspace:agents.md` });
-			expect(JSON.stringify(loaded.metadata)).not.toContain("Use the project checklist.");
-			expect(
-				(
-					await db
-						.getRepository(ConversationEntity)
-						.findOneByOrFail({ id: rootId })
-				).sessionContext,
-			).toContain("Use the project checklist.");
-			const inherited = await executor.execute(
-				action,
-				boundary,
-				{ user: scope.user, project: projectId, agent: scope.agent },
-				{ context: { cwd: "/different", conversationId: childId } },
-			);
-			expect(
-				content.take(
-					(inherited.effects?.[0] as { contentRef: string }).contentRef,
-				),
-			).toBe("Inherited transcript");
-			expect(inherited.metadata).toMatchObject({ cacheDecision: "side-chat-inherited", fileId: null });
-		} finally {
-			await rm(directory, { recursive: true, force: true });
-		}
-	});
+  it('loads configured AGENTS instructions once and preserves a side-chat snapshot', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'lilka-agents-hook-'));
+    try {
+      await mkdir(join(directory, '.agents'));
+      await writeFile(join(directory, '.agents', 'agents.md'), 'Use the project checklist.');
+      const projectId = randomUUID();
+      const rootId = randomUUID();
+      const childId = randomUUID();
+      await db.getRepository(ProjectEntity).save({
+        id: projectId,
+        name: 'Instructions',
+        localFolderPath: directory,
+      });
+      await db.getRepository(ConversationEntity).save({
+        id: rootId,
+        title: 'Root',
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.CHAT,
+        projectId,
+      });
+      await db.getRepository(ConversationEntity).save({
+        id: childId,
+        title: 'Side',
+        kind: ConversationKind.AGENT,
+        surface: ConversationSurface.CHAT,
+        projectId,
+        parentConversationId: rootId,
+        sessionContext: 'Inherited transcript',
+      });
+      const content = new HookContentStore();
+      const executor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), { dataSource: db, content }) as HookLifecycleActionExecutor;
+      const id = randomUUID();
+      const action = {
+        id,
+        applicable: true,
+        expression: 'always',
+        failurePolicy: { kind: 'stop' },
+        config: {
+          id,
+          kind: 'retrieval',
+          enabled: true,
+          order: 0,
+          condition: null,
+          source: { type: 'retrieval', id: 'agents-md' },
+          queryTemplate: '',
+          limit: 1,
+        },
+      };
+      const boundary = {
+        ...event('before'),
+        boundary: 'context' as const,
+        operationKind: 'assembly',
+        projectId,
+      };
+      const loaded = await executor.execute(
+        action,
+        boundary,
+        { user: scope.user, project: projectId, agent: scope.agent },
+        { context: { cwd: directory, conversationId: rootId } },
+      );
+      expect(content.take((loaded.effects?.[0] as { contentRef: string }).contentRef)).toContain('Use the project checklist.');
+      expect(loaded.metadata).toMatchObject({ cacheDecision: 'loaded', fileId: `${projectId}:workspace:agents.md` });
+      expect(JSON.stringify(loaded.metadata)).not.toContain('Use the project checklist.');
+      expect((await db.getRepository(ConversationEntity).findOneByOrFail({ id: rootId })).sessionContext).toContain('Use the project checklist.');
+      const inherited = await executor.execute(
+        action,
+        boundary,
+        { user: scope.user, project: projectId, agent: scope.agent },
+        { context: { cwd: '/different', conversationId: childId } },
+      );
+      expect(content.take((inherited.effects?.[0] as { contentRef: string }).contentRef)).toBe('Inherited transcript');
+      expect(inherited.metadata).toMatchObject({ cacheDecision: 'side-chat-inherited', fileId: null });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 
-	it("emits context.error without publishing partial context when an Action fails", async () => {
-		const id = randomUUID();
-		const owner = randomUUID();
-		await new HookConfigurationRepository(db).createDefinition(
-			{
-				ownerType: "project",
-				ownerId: owner,
-				boundary: "context",
-				phase: "before",
-				resolution: "compose",
-				enabled: true,
-				order: 0,
-				revision: 1,
-			},
-			[
-				{
-					id,
-					kind: "retrieval",
-					enabled: true,
-					order: 0,
-					condition: null,
-					config: {
-						id,
-						kind: "retrieval",
-						enabled: true,
-						order: 0,
-						condition: null,
-						source: { type: "retrieval", id: "file" },
-						queryTemplate: "missing",
-						limit: 1,
-					},
-					failurePolicy: { kind: "stop" },
-					revision: 1,
-				},
-			],
-		);
-		const boundaries: string[] = [];
-		const sink = new ScopedLifecycleSink(
-			db,
-			async () => scope.user,
-			async () => {
-				throw new Error("SOURCE_FAILED");
-			},
-			undefined,
-			(boundary) => {
-				boundaries.push(`${boundary.boundary}.${boundary.phase}`);
-			},
-		);
-		const executor = new ScopedConversationContextPlanExecutor(
-			sink,
-			new HookContentStore(),
-		);
-		await expect(
-			executor.execute({
-				projectId: owner,
-				agentId: scope.agent,
-				conversationId: randomUUID(),
-				prompt: "request",
-			}),
-		).rejects.toThrow();
-		expect(boundaries).toEqual(["context.error"]);
-	});
+  it('emits context.error without publishing partial context when an Action fails', async () => {
+    const id = randomUUID();
+    const owner = randomUUID();
+    await new HookConfigurationRepository(db).createDefinition(
+      {
+        ownerType: 'project',
+        ownerId: owner,
+        boundary: 'context',
+        phase: 'before',
+        resolution: 'compose',
+        enabled: true,
+        order: 0,
+        revision: 1,
+      },
+      [
+        {
+          id,
+          kind: 'retrieval',
+          enabled: true,
+          order: 0,
+          condition: null,
+          config: {
+            id,
+            kind: 'retrieval',
+            enabled: true,
+            order: 0,
+            condition: null,
+            source: { type: 'retrieval', id: 'file' },
+            queryTemplate: 'missing',
+            limit: 1,
+          },
+          failurePolicy: { kind: 'stop' },
+          revision: 1,
+        },
+      ],
+    );
+    const boundaries: string[] = [];
+    const sink = new ScopedLifecycleSink(
+      db,
+      async () => scope.user,
+      async () => {
+        throw new Error('SOURCE_FAILED');
+      },
+      undefined,
+      (boundary) => {
+        boundaries.push(`${boundary.boundary}.${boundary.phase}`);
+      },
+    );
+    const executor = new ScopedConversationContextPlanExecutor(sink, new HookContentStore());
+    await expect(
+      executor.execute({
+        projectId: owner,
+        agentId: scope.agent,
+        conversationId: randomUUID(),
+        prompt: 'request',
+      }),
+    ).rejects.toThrow();
+    expect(boundaries).toEqual(['context.error']);
+  });
 
-	it("persists pre-conversation Action events in a provisional trace without protected payloads", async () => {
-		const persisted: Array<{
-			traceId: string;
-			event: Record<string, unknown>;
-		}> = [];
-		const writer = new HookLifecycleTraceWriter(db, {
-			appendExecutionEvent: async (
-				traceId: string,
-				event: Record<string, unknown>,
-			) => {
-				persisted.push({ traceId, event });
-			},
-		} as unknown as ExecutionTraceService);
-		const runId = randomUUID();
-		const boundary = { ...event("before"), operationId: runId, runId };
-		await writer.record(
-			{
-				hookExecutionId: "hook-1",
-				actionExecutionId: "action-execution-1",
-				actionId: actionId,
-				planRevision: "revision-1",
-				event: { boundary: "run", phase: "before" },
-				status: "completed",
-				attempt: 1,
-				condition: { expression: "always", matched: true },
-				effectTypes: [],
-				identity: { agentId: scope.agent },
-				errorCode: null,
-				cancellationReason: null,
-			},
-			boundary,
-		);
-		const trace = await db
-			.getRepository(ExecutionTraceEntity)
-			.findOneByOrFail({ generationRunId: runId });
-		expect(trace).toMatchObject({
-			projectId: scope.project,
-			conversationId: null,
-			generationRunId: runId,
-		});
-		expect(persisted[0]?.traceId).toBe(trace.id);
-		expect(JSON.stringify(persisted[0]?.event)).not.toContain(
-			"protected-memory",
-		);
-	});
+  it('persists pre-conversation Action events in a provisional trace without protected payloads', async () => {
+    const persisted: Array<{
+      traceId: string;
+      event: Record<string, unknown>;
+    }> = [];
+    const writer = new HookLifecycleTraceWriter(db, {
+      appendExecutionEvent: async (traceId: string, event: Record<string, unknown>) => {
+        persisted.push({ traceId, event });
+      },
+    } as unknown as ExecutionTraceService);
+    const runId = randomUUID();
+    const boundary = { ...event('before'), operationId: runId, runId };
+    await writer.record(
+      {
+        hookExecutionId: 'hook-1',
+        actionExecutionId: 'action-execution-1',
+        actionId: actionId,
+        planRevision: 'revision-1',
+        event: { boundary: 'run', phase: 'before' },
+        status: 'completed',
+        attempt: 1,
+        condition: { expression: 'always', matched: true },
+        effectTypes: [],
+        identity: { agentId: scope.agent },
+        errorCode: null,
+        cancellationReason: null,
+      },
+      boundary,
+    );
+    const trace = await db.getRepository(ExecutionTraceEntity).findOneByOrFail({ generationRunId: runId });
+    expect(trace).toMatchObject({
+      projectId: scope.project,
+      conversationId: null,
+      generationRunId: runId,
+    });
+    expect(persisted[0]?.traceId).toBe(trace.id);
+    expect(JSON.stringify(persisted[0]?.event)).not.toContain('protected-memory');
+  });
 
-	it("creates a visible User memory Hook once and respects later deletion", async () => {
-		const userId = randomUUID();
-		const migration = new LegacyHookStateMigrationSeed(db);
-		await migration.ensureUserMemory(userId);
-		const repository = new HookConfigurationRepository(db);
-		const definitions = await repository.listForOwner("user", userId);
-		expect(definitions).toHaveLength(1);
-		expect(definitions[0]?.actions[0]?.config).toMatchObject({
-			kind: "retrieval",
-			source: { id: "user-memory" },
-		});
-		await repository.deleteDefinition(definitions[0]!.id, 1);
-		await migration.ensureUserMemory(userId);
-		expect(await repository.listForOwner("user", userId)).toEqual([]);
-	});
+  it('creates a visible User memory Hook once and respects later deletion', async () => {
+    const userId = randomUUID();
+    const migration = new LegacyHookStateMigrationSeed(db);
+    await migration.ensureUserMemory(userId);
+    const repository = new HookConfigurationRepository(db);
+    const definitions = await repository.listForOwner('user', userId);
+    expect(definitions).toHaveLength(1);
+    expect(definitions[0]?.actions[0]?.config).toMatchObject({
+      kind: 'retrieval',
+      source: { id: 'user-memory' },
+    });
+    await repository.deleteDefinition(definitions[0]!.id, 1);
+    await migration.ensureUserMemory(userId);
+    expect(await repository.listForOwner('user', userId)).toEqual([]);
+  });
 });

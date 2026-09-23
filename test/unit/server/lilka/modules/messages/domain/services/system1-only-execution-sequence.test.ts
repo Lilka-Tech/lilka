@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { resolveAgentExecutionEntries } from '@/server/lilka/messages/domain/services/agent-execution-sequence';
+
 test('HAR-27: a local Engine runs through the same ordered Engine configuration', () => {
   const local = { type: 'model', id: 'local', entity: { id: 'local', name: 'Local', supportsTools: true } };
   const entries = resolveAgentExecutionEntries({ id: 'agent', resolvedExecutionSequence: [local] } as never);

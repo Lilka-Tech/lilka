@@ -17,11 +17,7 @@ import {
   type HarnessReconciliationResult,
   type HarnessResourceType,
 } from '@/server/shared/schemas/harness-git.schema';
-import {
-  AcpProviderRequirementSchema,
-  type ProjectSnapshot,
-  snapshotExecutionBackendRef,
-} from '@/server/shared/schemas/project-snapshot.schema';
+import { AcpProviderRequirementSchema, type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
 
 const DIRECTORY_TO_TYPE: Record<string, HarnessResourceType> = {
   'acp-providers': 'acp-provider',
@@ -147,11 +143,7 @@ export class HarnessReconciliationService {
     );
   }
 
-  async apply(
-    projectId: string,
-    harnessRoot: string,
-    acpBindings?: Record<string, string>,
-  ): Promise<HarnessReconciliationResult> {
+  async apply(projectId: string, harnessRoot: string, acpBindings?: Record<string, string>): Promise<HarnessReconciliationResult> {
     const analysis = await this.analyze(harnessRoot, projectId);
     if (analysis.result.conflicts.length || analysis.result.rejected.length) return analysis.result;
     const approved = analysis.documents.filter((item) => item.approved);

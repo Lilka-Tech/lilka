@@ -1,148 +1,138 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { randomUUID } from "node:crypto";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { DataSource } from "typeorm";
-import { AgentEntity } from "@/server/lilka/agents/domain/entities/agent.entity";
-import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/entities/execution-trace.entity";
-import { TraceEventEntity } from "@/server/lilka/execution-traces/domain/entities/trace-event.entity";
-import { HookConfigurationService } from "@/server/lilka/hooks/inbound/hook-configuration.service";
-import { HookMutationInputSchema } from "@/server/lilka/hooks/inbound/dtos/hook-configuration.dto";
-import { HookRuntimeCoordinator, type RuntimePlan } from "@/server/lilka/hooks/application/runtime";
-import { HookConfigurationRouter } from "@/server/lilka/hooks/inbound/routers/hook-configuration.router";
-import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
-import { OperationalActionAdapters } from "@/server/lilka/hooks/outbound/actions";
-import { RegisteredSkillScriptCatalog } from "@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog";
-import { SkillEntity } from "@/server/lilka/skills/domain/entities/skill.entity";
-import type { SkillFileSyncService } from "@/server/lilka/skills/domain/services/skill-file-sync.service";
-import type { SkillScriptService } from "@/server/lilka/skills/domain/services/skill-script.service";
-import { LILKA_SQLITE_ENTITIES } from "../../../../shared/lilka-sqlite-test-db";
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { randomUUID } from 'node:crypto';
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DataSource } from 'typeorm';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
+import { HookRuntimeCoordinator, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
+import { HookMutationInputSchema } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
+import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
+import { HookConfigurationRouter } from '@/server/lilka/hooks/inbound/routers/hook-configuration.router';
+import { OperationalActionAdapters } from '@/server/lilka/hooks/outbound/actions';
+import { RegisteredSkillScriptCatalog } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
+import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
+import type { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
+import type { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
+import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
-describe("Hook configuration API", () => {
-	let db: DataSource;
-	let router: HookConfigurationRouter;
-	const userId = randomUUID();
-	const otherUserId = randomUUID();
-	const projectId = randomUUID();
-	const agentId = randomUUID();
-	const actor = { userId };
-	const otherActor = { userId: otherUserId };
-	const action = (order = 0) => ({
-		config: {
-			id: randomUUID(),
-			kind: "transform" as const,
-			enabled: true,
-			order,
-			condition: null,
-			transform: { type: "transform" as const, id: "rtk" },
-			config: {},
-		},
-		failurePolicy: { kind: "continue" as const },
-	});
-	const draft = (
-		owner: { type: "user" | "project" | "agent"; id: string } = {
-			type: "project",
-			id: projectId,
-		},
-		resolution: "override" | "compose" = "compose",
-	) => ({
-		owner,
-		event: { boundary: "tool" as const, phase: "after" as const },
-		resolution,
-		enabled: true,
-		order: 0,
-		condition: null,
-		actions: [action()],
-	});
+describe('Hook configuration API', () => {
+  let db: DataSource;
+  let router: HookConfigurationRouter;
+  const userId = randomUUID();
+  const otherUserId = randomUUID();
+  const projectId = randomUUID();
+  const agentId = randomUUID();
+  const actor = { userId };
+  const otherActor = { userId: otherUserId };
+  const action = (order = 0) => ({
+    config: {
+      id: randomUUID(),
+      kind: 'transform' as const,
+      enabled: true,
+      order,
+      condition: null,
+      transform: { type: 'transform' as const, id: 'rtk' },
+      config: {},
+    },
+    failurePolicy: { kind: 'continue' as const },
+  });
+  const draft = (
+    owner: { type: 'user' | 'project' | 'agent'; id: string } = {
+      type: 'project',
+      id: projectId,
+    },
+    resolution: 'override' | 'compose' = 'compose',
+  ) => ({
+    owner,
+    event: { boundary: 'tool' as const, phase: 'after' as const },
+    resolution,
+    enabled: true,
+    order: 0,
+    condition: null,
+    actions: [action()],
+  });
 
-	beforeAll(async () => {
-		db = await new DataSource({
-			type: "sqlite",
-			database: ":memory:",
-			synchronize: true,
-			entities: [LILKA_SQLITE_ENTITIES],
-		}).initialize();
-		await db
-			.getRepository(ProjectEntity)
-			.save({ id: projectId, name: "Owned", ownerId: userId });
-		await db
-			.getRepository(AgentEntity)
-			.save({ id: agentId, name: "Scoped", scopeProjectId: projectId });
-		router = new HookConfigurationRouter(new HookConfigurationService(db));
-	});
-	afterAll(() => db.destroy());
+  beforeAll(async () => {
+    db = await new DataSource({
+      type: 'sqlite',
+      database: ':memory:',
+      synchronize: true,
+      entities: [LILKA_SQLITE_ENTITIES],
+    }).initialize();
+    await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Owned', ownerId: userId });
+    await db.getRepository(AgentEntity).save({ id: agentId, name: 'Scoped', scopeProjectId: projectId });
+    router = new HookConfigurationRouter(new HookConfigurationService(db));
+  });
+  afterAll(() => db.destroy());
 
-	it("creates and lists a Project Hook only for its owner", async () => {
-		const created = await router.createHook(actor, { draft: draft() });
-		expect(
-			await router.listHooks(actor, {
-				owner: { type: "project", id: projectId },
-			}),
-		).toEqual([
-			expect.objectContaining({ id: created.id, ownerType: "project" }),
-		]);
-	});
-	it("supports User-scoped Hooks", async () => {
-		const created = await router.createHook(actor, {
-			draft: draft({ type: "user", id: userId }),
-		});
-		expect(created).toMatchObject({ ownerType: "user", ownerId: userId });
-	});
-	it("supports Agent-scoped Hooks through its Project owner", async () => {
-		const created = await router.createHook(actor, {
-			draft: draft({ type: "agent", id: agentId }),
-		});
-		expect(created).toMatchObject({ ownerType: "agent", ownerId: agentId });
-	});
-	it("rejects ownership failures", async () => {
-		await expect(
-			router.listHooks(otherActor, {
-				owner: { type: "project", id: projectId },
-			}),
-		).rejects.toMatchObject({ code: "FORBIDDEN" });
-	});
-	it("cannot spoof an owner through public request input", async () => {
-		expect(HookMutationInputSchema.safeParse({ actor: { userId }, draft: draft() }).success).toBe(false);
-		await expect(router.createHook(otherActor, { draft: draft() })).rejects.toMatchObject({ code: "FORBIDDEN" });
-	});
-	it("requires an authenticated server context", async () => {
-		expect(() => router.createHook({ userId: null }, { draft: draft() })).toThrow("AUTHENTICATION_REQUIRED");
-	});
-	it("returns field-level draft diagnostics", async () => {
-		const invalid = draft();
-		invalid.actions[0]!.failurePolicy = {
-			kind: "fallback",
-			actionId: randomUUID(),
-		} as never;
-		expect(await router.validateHookDraft(actor, { draft: invalid })).toEqual({
-			valid: false,
-			diagnostics: [
-				expect.objectContaining({ code: "HOOK_FALLBACK_NOT_FOUND" }),
-			],
-		});
-	});
-	it("rejects an unavailable Agent reference", async () => {
-		const missing = draft();
-		missing.actions = [
-			{
-				config: {
-					id: randomUUID(),
-					kind: "agent",
-					enabled: true,
-					order: 0,
-					condition: null,
-					agent: { type: "agent", id: randomUUID() },
-					inputTemplate: "x",
-					timeoutMs: 1000,
-				},
-				failurePolicy: { kind: "continue" },
-			},
-		] as never;
-		await expect(
-			router.createHook(actor, { draft: missing }),
-		).rejects.toMatchObject({ code: "NOT_FOUND" });
-	});
+  it('creates and lists a Project Hook only for its owner', async () => {
+    const created = await router.createHook(actor, { draft: draft() });
+    expect(
+      await router.listHooks(actor, {
+        owner: { type: 'project', id: projectId },
+      }),
+    ).toEqual([expect.objectContaining({ id: created.id, ownerType: 'project' })]);
+  });
+  it('supports User-scoped Hooks', async () => {
+    const created = await router.createHook(actor, {
+      draft: draft({ type: 'user', id: userId }),
+    });
+    expect(created).toMatchObject({ ownerType: 'user', ownerId: userId });
+  });
+  it('supports Agent-scoped Hooks through its Project owner', async () => {
+    const created = await router.createHook(actor, {
+      draft: draft({ type: 'agent', id: agentId }),
+    });
+    expect(created).toMatchObject({ ownerType: 'agent', ownerId: agentId });
+  });
+  it('rejects ownership failures', async () => {
+    await expect(
+      router.listHooks(otherActor, {
+        owner: { type: 'project', id: projectId },
+      }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('cannot spoof an owner through public request input', async () => {
+    expect(HookMutationInputSchema.safeParse({ actor: { userId }, draft: draft() }).success).toBe(false);
+    await expect(router.createHook(otherActor, { draft: draft() })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('requires an authenticated server context', async () => {
+    expect(() => router.createHook({ userId: null }, { draft: draft() })).toThrow('AUTHENTICATION_REQUIRED');
+  });
+  it('returns field-level draft diagnostics', async () => {
+    const invalid = draft();
+    invalid.actions[0]!.failurePolicy = {
+      kind: 'fallback',
+      actionId: randomUUID(),
+    } as never;
+    expect(await router.validateHookDraft(actor, { draft: invalid })).toEqual({
+      valid: false,
+      diagnostics: [expect.objectContaining({ code: 'HOOK_FALLBACK_NOT_FOUND' })],
+    });
+  });
+  it('rejects an unavailable Agent reference', async () => {
+    const missing = draft();
+    missing.actions = [
+      {
+        config: {
+          id: randomUUID(),
+          kind: 'agent',
+          enabled: true,
+          order: 0,
+          condition: null,
+          agent: { type: 'agent', id: randomUUID() },
+          inputTemplate: 'x',
+          timeoutMs: 1000,
+        },
+        failurePolicy: { kind: 'continue' },
+      },
+    ] as never;
+    await expect(router.createHook(actor, { draft: missing })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
   it('validates registered script references, arguments, and scope before save', async () => {
     const skillId = randomUUID();
     await db.getRepository(SkillEntity).save({ id: skillId, name: 'hook-skill', description: 'test', originProjectId: projectId });
@@ -154,11 +144,13 @@ describe("Hook configuration API", () => {
     const priorDataRoot = process.env.LILKA_DATA_DIR;
     process.env.LILKA_DATA_DIR = dataRoot;
     const scriptPath = join(dataRoot, 'skills', 'projects', projectId, 'hook-skill', 'cleanup.sh');
-    const fileSync = { syncToFilesystem: async () => {
-      await mkdir(join(dataRoot, 'skills', 'projects', projectId, 'hook-skill'), { recursive: true });
-      await writeFile(scriptPath, '#!/bin/sh\nprintf done\n');
-      await chmod(scriptPath, 0o600);
-    } } as unknown as SkillFileSyncService;
+    const fileSync = {
+      syncToFilesystem: async () => {
+        await mkdir(join(dataRoot, 'skills', 'projects', projectId, 'hook-skill'), { recursive: true });
+        await writeFile(scriptPath, '#!/bin/sh\nprintf done\n');
+        await chmod(scriptPath, 0o600);
+      },
+    } as unknown as SkillFileSyncService;
     const localRouter = new HookConfigurationRouter(new HookConfigurationService(db, scriptService, fileSync));
     const scriptAction = {
       config: {
@@ -228,149 +220,151 @@ describe("Hook configuration API", () => {
     else process.env.LILKA_DATA_DIR = priorDataRoot;
     await rm(dataRoot, { recursive: true, force: true });
   });
-	it("updates only with the current revision", async () => {
-		const created = await router.createHook(actor, { draft: draft() });
-		const updated = await router.updateHook(actor, {
-			id: created.id,
-			expectedRevision: 1,
-			draft: { ...draft(), enabled: false },
-		});
-		expect(updated).toMatchObject({ enabled: false, revision: 2 });
-		await expect(
-			router.updateHook(actor, {
-				id: created.id,
-				expectedRevision: 1,
-				draft: draft(),
-			}),
-		).rejects.toMatchObject({ code: "CONFLICT" });
-	});
-	it("deletes only with the current revision", async () => {
-		const created = await router.createHook(actor, { draft: draft() });
-		expect(
-			await router.deleteHook(actor, { id: created.id, expectedRevision: 1 }),
-		).toEqual({ success: true });
-	});
-	it("previews a terminal disabled override", async () => {
-		await router.createHook(actor, {
-			draft: {
-				...draft({ type: "project", id: projectId }, "override"),
-				enabled: false,
-			},
-		});
-		const plan = await router.previewEffectiveHooks(actor, {
-			owners: { user: userId, project: projectId, agent: agentId },
-			event: { boundary: "tool", phase: "after" },
-			metadata: {},
-		});
-		expect(plan.resolution).toMatchObject({ mode: "override", disabled: true });
-	});
-	it("previews User defaults without requiring a Project context", async () => {
-		const plan = await router.previewEffectiveHooks(actor, {
-			owners: { user: userId, project: '00000000-0000-0000-0000-000000000000', agent: '00000000-0000-0000-0000-000000000000' },
-			event: { boundary: 'tool', phase: 'after' }, metadata: {},
-		});
-		expect((plan.definitions as Array<{ ownerType: string }>).every((definition) => definition.ownerType === 'user')).toBe(true);
-	});
-	it("previews composed definitions in scope order", async () => {
-		const composeProject = randomUUID();
-		await db
-			.getRepository(ProjectEntity)
-			.save({ id: composeProject, name: "Compose", ownerId: userId });
-		const composeAgent = randomUUID();
-		await db.getRepository(AgentEntity).save({
-			id: composeAgent,
-			name: "Compose agent",
-			scopeProjectId: composeProject,
-		});
-		await router.createHook(actor, {
-			draft: draft({ type: "user", id: userId }),
-		});
-		await router.createHook(actor, {
-			draft: draft({ type: "project", id: composeProject }),
-		});
-		const plan = await router.previewEffectiveHooks(actor, {
-			owners: { user: userId, project: composeProject, agent: composeAgent },
-			event: { boundary: "tool", phase: "after" },
-			metadata: {},
-		});
-		const scopes = plan.definitions.map((item: any) => item.ownerType);
-		expect(scopes.at(-1)).toBe("project");
-		expect(scopes.slice(0, -1).every((scope: string) => scope === "user")).toBe(
-			true,
-		);
-	});
-	it("uses the same mixed ordered plan for preview and execution while retaining the disabled override reason", async () => {
-		const mixedProject = randomUUID();
-		const mixedAgent = randomUUID();
-		await db.getRepository(ProjectEntity).save({ id: mixedProject, name: 'Mixed', ownerId: userId });
-		await db.getRepository(AgentEntity).save({ id: mixedAgent, name: 'Mixed Agent', scopeProjectId: mixedProject });
-		const event = { boundary: 'model' as const, phase: 'before' as const };
-		const user = await router.createHook(actor, { draft: { ...draft({ type: 'user', id: userId }, 'compose'), event } });
-		const project = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
-		const disabled = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event, enabled: false } });
-		const preview = await router.previewEffectiveHooks(actor, { owners: { user: userId, project: mixedProject, agent: mixedAgent }, event, metadata: {} });
-		expect(preview.resolution).toMatchObject({ winnerId: disabled.id, disabled: true });
-		expect((preview.definitions as Array<{ id: string }>).map((item) => item.id)).toEqual([user.id, project.id]);
-		const executed: string[] = [];
-		await new HookRuntimeCoordinator().execute({ plan: preview as unknown as RuntimePlan, state: {}, executeAction: async (action) => { executed.push(action.id); return {}; } });
-		expect(executed).toEqual((preview.definitions as Array<{ actions: Array<{ id: string }> }>).flatMap((item) => item.actions.map((action) => action.id)));
-	});
-	it("paginates and redacts Hook execution payloads", async () => {
-		const trace = await db.getRepository(ExecutionTraceEntity).save({
-			projectId,
-			principalId: userId,
-			kind: "conversation",
-			status: "completed",
-		});
-		await db.getRepository(TraceEventEntity).save([
-			{
-				traceId: trace.id,
-				sequence: 1,
-				type: "hook.action",
-				payload: { token: "secret", safe: "visible" },
-				occurredAt: new Date(),
-			},
-			{
-				traceId: trace.id,
-				sequence: 2,
-				type: "hook.action",
-				payload: { password: "secret" },
-				occurredAt: new Date(),
-			},
-		]);
-		const first = await router.inspectHookExecutions(actor, {
-			projectId,
-			cursor: "0",
-			limit: 1,
-		});
-		expect(first).toMatchObject({
-			items: [{ payload: { password: "[REDACTED]" } }],
-			nextCursor: "1",
-		});
-		expect(
-			(
-				await router.inspectHookExecutions(actor, {
-					projectId,
-					cursor: first.nextCursor,
-					limit: 1,
-				})
-			).items[0]?.payload,
-		).toEqual({ token: "[REDACTED]", safe: "visible" });
-	});
-	it("reports migration provenance without secret state", async () => {
-		const repository = db.getRepository("HookDefinitionEntity");
-		const row = (await router.createHook(actor, { draft: draft() })) as any;
-		await repository.update(row.id, {
-			migrationSource: { kind: "behavior", id: "legacy-1" },
-		});
-		expect(
-			await router.hookMigrationDiagnostics(actor, {
-				owner: { type: "project", id: projectId },
-			}),
-		).toContainEqual({
-			source: "behavior:legacy-1",
-			status: "enabled",
-			diagnostic: null,
-		});
-	});
+  it('updates only with the current revision', async () => {
+    const created = await router.createHook(actor, { draft: draft() });
+    const updated = await router.updateHook(actor, {
+      id: created.id,
+      expectedRevision: 1,
+      draft: { ...draft(), enabled: false },
+    });
+    expect(updated).toMatchObject({ enabled: false, revision: 2 });
+    await expect(
+      router.updateHook(actor, {
+        id: created.id,
+        expectedRevision: 1,
+        draft: draft(),
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+  it('deletes only with the current revision', async () => {
+    const created = await router.createHook(actor, { draft: draft() });
+    expect(await router.deleteHook(actor, { id: created.id, expectedRevision: 1 })).toEqual({ success: true });
+  });
+  it('previews a terminal disabled override', async () => {
+    await router.createHook(actor, {
+      draft: {
+        ...draft({ type: 'project', id: projectId }, 'override'),
+        enabled: false,
+      },
+    });
+    const plan = await router.previewEffectiveHooks(actor, {
+      owners: { user: userId, project: projectId, agent: agentId },
+      event: { boundary: 'tool', phase: 'after' },
+      metadata: {},
+    });
+    expect(plan.resolution).toMatchObject({ mode: 'override', disabled: true });
+  });
+  it('previews User defaults without requiring a Project context', async () => {
+    const plan = await router.previewEffectiveHooks(actor, {
+      owners: { user: userId, project: '00000000-0000-0000-0000-000000000000', agent: '00000000-0000-0000-0000-000000000000' },
+      event: { boundary: 'tool', phase: 'after' },
+      metadata: {},
+    });
+    expect((plan.definitions as Array<{ ownerType: string }>).every((definition) => definition.ownerType === 'user')).toBe(true);
+  });
+  it('previews composed definitions in scope order', async () => {
+    const composeProject = randomUUID();
+    await db.getRepository(ProjectEntity).save({ id: composeProject, name: 'Compose', ownerId: userId });
+    const composeAgent = randomUUID();
+    await db.getRepository(AgentEntity).save({
+      id: composeAgent,
+      name: 'Compose agent',
+      scopeProjectId: composeProject,
+    });
+    await router.createHook(actor, {
+      draft: draft({ type: 'user', id: userId }),
+    });
+    await router.createHook(actor, {
+      draft: draft({ type: 'project', id: composeProject }),
+    });
+    const plan = await router.previewEffectiveHooks(actor, {
+      owners: { user: userId, project: composeProject, agent: composeAgent },
+      event: { boundary: 'tool', phase: 'after' },
+      metadata: {},
+    });
+    const scopes = plan.definitions.map((item: any) => item.ownerType);
+    expect(scopes.at(-1)).toBe('project');
+    expect(scopes.slice(0, -1).every((scope: string) => scope === 'user')).toBe(true);
+  });
+  it('uses the same mixed ordered plan for preview and execution while retaining the disabled override reason', async () => {
+    const mixedProject = randomUUID();
+    const mixedAgent = randomUUID();
+    await db.getRepository(ProjectEntity).save({ id: mixedProject, name: 'Mixed', ownerId: userId });
+    await db.getRepository(AgentEntity).save({ id: mixedAgent, name: 'Mixed Agent', scopeProjectId: mixedProject });
+    const event = { boundary: 'model' as const, phase: 'before' as const };
+    const user = await router.createHook(actor, { draft: { ...draft({ type: 'user', id: userId }, 'compose'), event } });
+    const project = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
+    const disabled = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event, enabled: false } });
+    const preview = await router.previewEffectiveHooks(actor, { owners: { user: userId, project: mixedProject, agent: mixedAgent }, event, metadata: {} });
+    expect(preview.resolution).toMatchObject({ winnerId: disabled.id, disabled: true });
+    expect((preview.definitions as Array<{ id: string }>).map((item) => item.id)).toEqual([user.id, project.id]);
+    const executed: string[] = [];
+    await new HookRuntimeCoordinator().execute({
+      plan: preview as unknown as RuntimePlan,
+      state: {},
+      executeAction: async (action) => {
+        executed.push(action.id);
+        return {};
+      },
+    });
+    expect(executed).toEqual((preview.definitions as Array<{ actions: Array<{ id: string }> }>).flatMap((item) => item.actions.map((action) => action.id)));
+  });
+  it('paginates and redacts Hook execution payloads', async () => {
+    const trace = await db.getRepository(ExecutionTraceEntity).save({
+      projectId,
+      principalId: userId,
+      kind: 'conversation',
+      status: 'completed',
+    });
+    await db.getRepository(TraceEventEntity).save([
+      {
+        traceId: trace.id,
+        sequence: 1,
+        type: 'hook.action',
+        payload: { token: 'secret', safe: 'visible' },
+        occurredAt: new Date(),
+      },
+      {
+        traceId: trace.id,
+        sequence: 2,
+        type: 'hook.action',
+        payload: { password: 'secret' },
+        occurredAt: new Date(),
+      },
+    ]);
+    const first = await router.inspectHookExecutions(actor, {
+      projectId,
+      cursor: '0',
+      limit: 1,
+    });
+    expect(first).toMatchObject({
+      items: [{ payload: { password: '[REDACTED]' } }],
+      nextCursor: '1',
+    });
+    expect(
+      (
+        await router.inspectHookExecutions(actor, {
+          projectId,
+          cursor: first.nextCursor,
+          limit: 1,
+        })
+      ).items[0]?.payload,
+    ).toEqual({ token: '[REDACTED]', safe: 'visible' });
+  });
+  it('reports migration provenance without secret state', async () => {
+    const repository = db.getRepository('HookDefinitionEntity');
+    const row = (await router.createHook(actor, { draft: draft() })) as any;
+    await repository.update(row.id, {
+      migrationSource: { kind: 'behavior', id: 'legacy-1' },
+    });
+    expect(
+      await router.hookMigrationDiagnostics(actor, {
+        owner: { type: 'project', id: projectId },
+      }),
+    ).toContainEqual({
+      source: 'behavior:legacy-1',
+      status: 'enabled',
+      diagnostic: null,
+    });
+  });
 });

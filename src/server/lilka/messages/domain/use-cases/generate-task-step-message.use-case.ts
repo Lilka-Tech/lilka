@@ -300,7 +300,7 @@ export class GenerateTaskStepMessageUseCase {
       finalStepId: step.finalStepId,
       failStepId: step.failStepId,
     });
-    let agencyContext = this.formatAgencySystemContext({
+    const agencyContext = this.formatAgencySystemContext({
       baseSystemPrompt: agent.systemPrompt,
       stepName: step.name,
       stepDescription: step.description,
@@ -375,16 +375,16 @@ export class GenerateTaskStepMessageUseCase {
     };
 
     try {
-      let [memoryContext, preparedKnowledge] = await Promise.all([
+      const [memoryContext, preparedKnowledge] = await Promise.all([
         this.memoryContext.buildContext({
-              userProfileId: privateMemoryPrincipal ?? undefined,
-              projectId: taskProjectId,
-              conversationId: null,
-              query: input.input,
-              agent,
-              abortSignal: input.abortSignal,
-              traceId: taskTrace?.id,
-            }),
+          userProfileId: privateMemoryPrincipal ?? undefined,
+          projectId: taskProjectId,
+          conversationId: null,
+          query: input.input,
+          agent,
+          abortSignal: input.abortSignal,
+          traceId: taskTrace?.id,
+        }),
         prepareKnowledgeContext(this.knowledgeContext, {
           agentId: step.agentId as UUID,
           projectId: (input.projectId ?? null) as UUID | null,
@@ -418,11 +418,7 @@ export class GenerateTaskStepMessageUseCase {
         const runtimeAgencyContext = this.fallbackContinuation.appendToConversationContext(agencyContext, continuationHandoff) ?? agencyContext;
 
         try {
-          await startJournalAttempt(
-            index + 1,
-            entry.type,
-            entry.type === 'model' ? entry.entity.id : entry.entity.name,
-          );
+          await startJournalAttempt(index + 1, entry.type, entry.type === 'model' ? entry.entity.id : entry.entity.name);
           if (entry.type === 'acp') {
             await markJournalCallSent();
             resultStream = this.acpStream.generateStream({
@@ -588,11 +584,7 @@ export class GenerateTaskStepMessageUseCase {
               },
             });
           }
-          const canRetry =
-            !input.abortSignal?.aborted &&
-            !this.isAbortError(error) &&
-            nextEntry !== undefined &&
-            this.isRetryableError(error, entry.type);
+          const canRetry = !input.abortSignal?.aborted && !this.isAbortError(error) && nextEntry !== undefined && this.isRetryableError(error, entry.type);
           if (canRetry) {
             continuationState = this.fallbackContinuation.mergeAttempt(continuationState, partialText, partialStreamParts, {
               name: entryName,

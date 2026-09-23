@@ -23,9 +23,7 @@ export async function referencedModelIds(manager: EntityManager, ids: string[], 
     }
   }
   if (manager.connection.hasMetadata(AgentEntity)) {
-    const agents = await manager
-      .getRepository(AgentEntity)
-      .find({ select: { id: true, executionSequence: true, fallbackModelIds: true } });
+    const agents = await manager.getRepository(AgentEntity).find({ select: { id: true, executionSequence: true, fallbackModelIds: true } });
     for (const agent of agents) {
       for (const entry of agent.executionSequence ?? []) if (entry.type === 'model' && candidates.has(entry.id)) referenced.add(entry.id);
       for (const id of agent.fallbackModelIds ?? []) if (candidates.has(id)) referenced.add(id);

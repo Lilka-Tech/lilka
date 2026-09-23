@@ -1,11 +1,11 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
 import { WORKSPACE_TOOL_GROUP } from '@server/lilka/tools/domain/types/tool.types';
 import { ToolRegistryAdapter as ToolRegistry } from '@server/lilka/tools/outbound/adapters/tool-registry.adapter';
-import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
+import { DataSource } from 'typeorm';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
+import { CreateImprovementProposalUseCase } from '@/server/lilka/improvements/domain/use-cases/create-improvement-proposal.use-case';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
 import { HookActionConfigSchema } from '@/server/shared/hooks';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
@@ -35,7 +35,10 @@ export class ImprovementTools {
         execute: async (_input, _signal, scope) => {
           if (!scope?.projectId || !scope.agentId) throw new Error('Permission denied: execution project and agent required');
           const action = await this.compressionAction(scope.projectId);
-          return { prompt: typeof action.config.config.systemPrompt === 'string' ? action.config.config.systemPrompt : CODEX_COMPACTION_PROMPT, revision: `${action.id}:${action.revision}` };
+          return {
+            prompt: typeof action.config.config.systemPrompt === 'string' ? action.config.config.systemPrompt : CODEX_COMPACTION_PROMPT,
+            revision: `${action.id}:${action.revision}`,
+          };
         },
       },
       {
@@ -59,10 +62,9 @@ export class ImprovementTools {
           const action = await this.compressionAction(scope.projectId);
           if (input.expectedRevision !== `${action.id}:${action.revision}`) throw new ConflictException('HOOK_REVISION_CONFLICT');
           const config = HookActionConfigSchema.parse({ ...action.config, config: { ...action.config.config, systemPrompt: input.prompt } });
-          const update = await this.dataSource.getRepository(HookActionEntity).update(
-            { id: action.id, revision: action.revision },
-            { config: config as never, revision: action.revision + 1 },
-          );
+          const update = await this.dataSource
+            .getRepository(HookActionEntity)
+            .update({ id: action.id, revision: action.revision }, { config: config as never, revision: action.revision + 1 });
           if (update.affected !== 1) throw new ConflictException('HOOK_REVISION_CONFLICT');
           return { revision: `${action.id}:${action.revision + 1}`, updated: true };
         },
@@ -146,9 +148,9 @@ export class ImprovementTools {
       relations: { actions: true },
       order: { order: 'ASC', id: 'ASC' },
     });
-    const action = definitions.flatMap((definition) => definition.actions).find(
-      (candidate) => candidate.kind === 'transform' && candidate.config.kind === 'transform' && candidate.config.transform.id === 'compression',
-    );
+    const action = definitions
+      .flatMap((definition) => definition.actions)
+      .find((candidate) => candidate.kind === 'transform' && candidate.config.kind === 'transform' && candidate.config.transform.id === 'compression');
     if (!action || action.config.kind !== 'transform') throw new NotFoundException('HOOK_COMPRESSION_NOT_CONFIGURED');
     return action as HookActionEntity & { config: Extract<HookActionEntity['config'], { kind: 'transform' }> };
   }

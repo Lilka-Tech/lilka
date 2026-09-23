@@ -14,7 +14,10 @@ interface InstructionsReader {
 }
 
 export class AgentsInstructionsContextAction {
-  constructor(private readonly states: StatePort, private readonly reader: InstructionsReader) {}
+  constructor(
+    private readonly states: StatePort,
+    private readonly reader: InstructionsReader,
+  ) {}
 
   async execute(input: { conversationId: string; cwd: string; reload?: boolean; clear?: boolean }) {
     const existing = await this.states.read(input.conversationId);
@@ -27,15 +30,19 @@ export class AgentsInstructionsContextAction {
     try {
       const loaded = await this.reader.read(input.cwd);
       await this.states.write(input.conversationId, { contentRef: loaded?.contentRef ?? null, cwd: input.cwd });
-      return { effect: loaded ? { type: 'context.append' as const, section: 'instructions' as const, contentRef: loaded.contentRef } : null,
-        trace: { fileId: loaded?.fileId ?? null, cacheDecision: loaded ? 'loaded' : 'missing', cwd: input.cwd } };
+      return {
+        effect: loaded ? { type: 'context.append' as const, section: 'instructions' as const, contentRef: loaded.contentRef } : null,
+        trace: { fileId: loaded?.fileId ?? null, cacheDecision: loaded ? 'loaded' : 'missing', cwd: input.cwd },
+      };
     } catch {
       return this.result(null, 'read-error');
     }
   }
 
   private result(contentRef: string | null, cacheDecision: string) {
-    return { effect: contentRef ? { type: 'context.append' as const, section: 'instructions' as const, contentRef } : null,
-      trace: { fileId: contentRef ? 'cached:AGENTS.md' : null, cacheDecision } };
+    return {
+      effect: contentRef ? { type: 'context.append' as const, section: 'instructions' as const, contentRef } : null,
+      trace: { fileId: contentRef ? 'cached:AGENTS.md' : null, cacheDecision },
+    };
   }
 }

@@ -298,10 +298,13 @@ export class NativePluginInspectorService {
   }
 
   private async inspectLegacyBehaviorPackage(root: string, manifest: JsonObject, diagnostics: PluginDiagnostic[]): Promise<void> {
-    if (manifest.systemBehaviors !== undefined) diagnostics.push({
-      code: 'plugin.legacy-behavior-package', severity: 'warning',
-      message: 'Legacy systemBehaviors settings require migration to scoped Hook definitions', path: 'manifest.systemBehaviors',
-    });
+    if (manifest.systemBehaviors !== undefined)
+      diagnostics.push({
+        code: 'plugin.legacy-behavior-package',
+        severity: 'warning',
+        message: 'Legacy systemBehaviors settings require migration to scoped Hook definitions',
+        path: 'manifest.systemBehaviors',
+      });
     const filePath = path.join(root, 'system-behaviors.json');
     if (!(await this.isFile(filePath))) return;
     try {

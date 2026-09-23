@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import type { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
 import type { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
 import { type ToolDefinition, WORKSPACE_TOOL_GROUP } from '@/server/lilka/tools/domain/types/tool.types';
 import { yieldToEventLoop } from '@/server/shared/helpers/yield-event-loop.helper';
 import type { ResolvedToolAfterPlan } from '@/server/shared/hooks/tool-after-plan';
-import type { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { resolveAcpMcpScript } from './acp-mcp-script-path';
 import type { AcpClientCapabilities } from './acp-types';
 
@@ -161,16 +161,27 @@ export class AcpWorkspaceBridge {
       await this.authorizeExecution?.(toolName, this.executionContext.taskId);
       this.onToolExecuteStart?.();
       const operationId = randomUUID();
-      const event = { boundary: 'tool' as const, phase: 'before' as const, operationId,
-        runId: this.generationRunId ?? operationId, planRevision: 0, projectId: this.activeProjectId,
-        agentId: this.activeAgentId, toolName };
+      const event = {
+        boundary: 'tool' as const,
+        phase: 'before' as const,
+        operationId,
+        runId: this.generationRunId ?? operationId,
+        planRevision: 0,
+        projectId: this.activeProjectId,
+        agentId: this.activeAgentId,
+        toolName,
+      };
       try {
         const publicArgs = Object.fromEntries(Object.entries(args).filter(([key]) => !key.startsWith('__')));
         const before = await this.hookSink?.execute(event, { toolInput: publicArgs });
-        const patchedArgs = { ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
-          __activeProjectId: this.activeProjectId, __activeAgentId: this.activeAgentId,
-          __generationRunId: this.generationRunId, __activeTaskId: this.executionContext.taskId,
-          __activeConversationId: this.executionContext.conversationId };
+        const patchedArgs = {
+          ...((before?.toolInput as Record<string, unknown> | undefined) ?? publicArgs),
+          __activeProjectId: this.activeProjectId,
+          __activeAgentId: this.activeAgentId,
+          __generationRunId: this.generationRunId,
+          __activeTaskId: this.executionContext.taskId,
+          __activeConversationId: this.executionContext.conversationId,
+        };
         this.onToolExecute?.(toolName, patchedArgs);
         const result = await this.executeTool(toolName, patchedArgs);
         const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: { output: result } });

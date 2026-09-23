@@ -208,7 +208,11 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
       ],
     };
     const snapshot = await useCase.execute(projectId);
-    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual(['Renamed agency schedule', 'Renamed agent schedule', 'Conversation Titles (daily)']);
+    expect(snapshot.triggers.map((trigger: { name: string }) => trigger.name)).toEqual([
+      'Renamed agency schedule',
+      'Renamed agent schedule',
+      'Conversation Titles (daily)',
+    ]);
   });
 
   it('uses stable Knowledge lab refs only for the portable sharing build', async () => {
@@ -537,20 +541,51 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
 
   function hookTarget(targetId: string) {
     const actionId = '00000000-0000-4000-8000-0000000000a1';
-    return { id: 'hook-project', ownerType: 'project', ownerId: projectId, boundary: 'run', phase: 'before',
-      resolution: 'compose', enabled: true, order: 0, condition: null, migrationSource: null,
-      actions: [{ id: actionId, kind: 'agent', enabled: true, order: 0, condition: null,
-        config: { id: actionId, kind: 'agent', enabled: true, order: 0, condition: null,
-          agent: { type: 'agent', id: targetId }, inputTemplate: 'Review the run', timeoutMs: 1000 },
-        failurePolicy: { kind: 'continue' } }] };
+    return {
+      id: 'hook-project',
+      ownerType: 'project',
+      ownerId: projectId,
+      boundary: 'run',
+      phase: 'before',
+      resolution: 'compose',
+      enabled: true,
+      order: 0,
+      condition: null,
+      migrationSource: null,
+      actions: [
+        {
+          id: actionId,
+          kind: 'agent',
+          enabled: true,
+          order: 0,
+          condition: null,
+          config: {
+            id: actionId,
+            kind: 'agent',
+            enabled: true,
+            order: 0,
+            condition: null,
+            agent: { type: 'agent', id: targetId },
+            inputTemplate: 'Review the run',
+            timeoutMs: 1000,
+          },
+          failurePolicy: { kind: 'continue' },
+        },
+      ],
+    };
   }
 
   it('exports a Project Hook Agent target through a portable agent ref and closure', async () => {
     const useCase = createUseCase();
     const targetId = '00000000-0000-4000-8000-0000000000a2';
     useCase.projectHooks = { find: async () => [hookTarget(targetId)] };
-    useCase.agentRepository.findAgentById = async () => ({ id: targetId, name: 'Hook target', type: AgentType.INTERNAL,
-      scopeProjectId: projectId, toolCallPermissions: [] });
+    useCase.agentRepository.findAgentById = async () => ({
+      id: targetId,
+      name: 'Hook target',
+      type: AgentType.INTERNAL,
+      scopeProjectId: projectId,
+      toolCallPermissions: [],
+    });
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.harness.hooks?.[0].actions[0].reference).toEqual({ type: 'agent', ref: `agent:${targetId}` });
     expect(snapshot.harness.agents.map((item: { ref: string }) => item.ref)).toContain(`agent:${targetId}`);
@@ -562,10 +597,15 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     const targetId = '00000000-0000-4000-8000-0000000000a3';
     const providerId = '00000000-0000-4000-8000-0000000000c1';
     useCase.projectHooks = { find: async () => [hookTarget(targetId)] };
-    useCase.agentRepository.findAgentById = async () => ({ id: targetId, name: 'ACP Hook target', type: AgentType.INTERNAL,
-      scopeProjectId: projectId, toolCallPermissions: [], executionSequence: [{ type: 'acp', id: providerId }] });
-    useCase.cognitiveAcpProviders = { findOneBy: async ({ id }: { id: string }) =>
-      id === providerId ? { id: providerId, name: 'Cursor CLI' } : null };
+    useCase.agentRepository.findAgentById = async () => ({
+      id: targetId,
+      name: 'ACP Hook target',
+      type: AgentType.INTERNAL,
+      scopeProjectId: projectId,
+      toolCallPermissions: [],
+      executionSequence: [{ type: 'acp', id: providerId }],
+    });
+    useCase.cognitiveAcpProviders = { findOneBy: async ({ id }: { id: string }) => (id === providerId ? { id: providerId, name: 'Cursor CLI' } : null) };
     const snapshot = await useCase.execute(projectId);
     expect(snapshot.harness.hooks?.[0].actions[0].reference).toEqual({ type: 'agent', ref: `agent:${targetId}` });
     expect((snapshot.harness.acpProviders ?? []).map((item: { ref: string }) => item.ref)).toContain(`acp-provider:${providerId}`);
@@ -578,5 +618,4 @@ describe('BuildProjectSnapshotUseCase capability closure', () => {
     useCase.agentRepository.findAgentById = async () => ({ id: targetId, scopeProjectId: 'foreign-project' });
     await expect(useCase.execute(projectId)).rejects.toThrow('Hook Agent target is missing or outside the exported project scope');
   });
-
 });

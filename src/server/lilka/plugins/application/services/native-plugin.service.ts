@@ -1,5 +1,5 @@
-import { promises as fs } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { promises as fs } from 'node:fs';
 import * as path from 'node:path';
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -31,8 +31,8 @@ import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.e
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
-import { HookEventSchema } from '@/server/shared/hooks';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { HookEventSchema } from '@/server/shared/hooks';
 import { PluginRequirementSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -296,7 +296,9 @@ export class NativePluginService {
         .filter((component) => component.projectionType === 'trigger' && component.projectionId)
         .map((component) => component.projectionId!);
       if (triggerIds.length) await this.dataSource.getRepository(TriggerEntity).update(triggerIds, { isActive: false });
-      const hookIds = components.filter((component) => component.projectionType === 'hook' && component.projectionId).map((component) => component.projectionId!);
+      const hookIds = components
+        .filter((component) => component.projectionType === 'hook' && component.projectionId)
+        .map((component) => component.projectionId!);
       if (hookIds.length) await this.dataSource.getRepository(HookDefinitionEntity).update(hookIds, { enabled: false });
       plugin.trusted = false;
       plugin.status = 'disabled';
@@ -702,16 +704,37 @@ export class NativePluginService {
       if (!parsed.success) throw new BadRequestException(`Hook "${component.name}" has no supported stable boundary`);
       const agentId = await this.resolveHookAgentId(version.id, plugin, component);
       const definition = await this.dataSource.getRepository(HookDefinitionEntity).save({
-        ownerType: 'project', ownerId: plugin.projectId, boundary: parsed.data.boundary, phase: parsed.data.phase,
-        resolution: 'compose', enabled: false, order: 0, condition: null, revision: 1,
+        ownerType: 'project',
+        ownerId: plugin.projectId,
+        boundary: parsed.data.boundary,
+        phase: parsed.data.phase,
+        resolution: 'compose',
+        enabled: false,
+        order: 0,
+        condition: null,
+        revision: 1,
         migrationSource: { kind: 'native-plugin', id: component.id },
       });
       const actionId = randomUUID();
       await this.dataSource.getRepository(HookActionEntity).save({
-        id: actionId, hookDefinitionId: definition.id, kind: 'agent', enabled: true, order: 0, condition: null,
-        config: { id: actionId, kind: 'agent', enabled: true, order: 0, condition: null,
-          agent: { type: 'agent', id: agentId }, inputTemplate: String(component.config.resumePrompt ?? ''), timeoutMs: 30_000 },
-        failurePolicy: { kind: 'continue' }, revision: 1,
+        id: actionId,
+        hookDefinitionId: definition.id,
+        kind: 'agent',
+        enabled: true,
+        order: 0,
+        condition: null,
+        config: {
+          id: actionId,
+          kind: 'agent',
+          enabled: true,
+          order: 0,
+          condition: null,
+          agent: { type: 'agent', id: agentId },
+          inputTemplate: String(component.config.resumePrompt ?? ''),
+          timeoutMs: 30_000,
+        },
+        failurePolicy: { kind: 'continue' },
+        revision: 1,
       });
       component.projectionId = definition.id;
       component.projectionType = 'hook';

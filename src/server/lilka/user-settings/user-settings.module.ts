@@ -11,8 +11,8 @@ import { GetUserSettingsByIdUseCase } from './domain/use-cases/get-user-settings
 import { QueryModelPreferencesUseCase } from './domain/use-cases/query-model-preferences.use-case';
 import { RemoveModelPreferenceUseCase } from './domain/use-cases/remove-model-preference.use-case';
 import { UpdateUserSettingsUseCase } from './domain/use-cases/update-user-settings.use-case';
-import { UserSettingsRouter } from './inbound/routers/user-settings.router';
 import { DesktopTrpcContext } from './inbound/middlewares/desktop-trpc.context';
+import { UserSettingsRouter } from './inbound/routers/user-settings.router';
 import { AuthorIdentityMigrationSeed } from './outbound/seed/author-identity-migration.seed';
 import { ContextWindowCapMigrationSeed } from './outbound/seed/context-window-cap-migration.seed';
 import { FileViewPreferenceMigrationSeed } from './outbound/seed/file-view-preference-migration.seed';

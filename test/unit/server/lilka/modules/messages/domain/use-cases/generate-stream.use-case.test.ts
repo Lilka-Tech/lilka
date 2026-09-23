@@ -104,7 +104,6 @@ describe('GenerateTaskStepMessageUseCase', () => {
         createAssistantTaskMessage: async () => ({ id: 'message-1' }),
         findHistoryByTaskId: async () => [],
         updateMessage: async () => ({}),
-        updateMessage: async () => ({}),
       } as any,
       {
         queryAgentById: async () => agentWithModel({ systemPrompt: 'Write the response' }),

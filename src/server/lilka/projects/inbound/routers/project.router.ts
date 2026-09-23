@@ -207,9 +207,7 @@ export class ProjectRouter {
   }
 
   @Mutation({ input: ApplyProjectSnapshotInputSchema, output: ProjectDetailResponseSchema })
-  async applyProjectSnapshot(
-    @Input() data: { projectId: string; snapshot: unknown; acpBindings?: Record<string, string> },
-  ) {
+  async applyProjectSnapshot(@Input() data: { projectId: string; snapshot: unknown; acpBindings?: Record<string, string> }) {
     this.logger.info(`Applying snapshot for project ${data.projectId}`);
     const project = await this.applyProjectSnapshotUseCase.execute(data.projectId, data.snapshot as never, {
       acpBindings: data.acpBindings,

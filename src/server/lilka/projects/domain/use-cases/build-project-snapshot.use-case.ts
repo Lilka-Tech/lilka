@@ -11,8 +11,8 @@ import { ConversationRepository } from '@/server/lilka/conversations/domain/repo
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { GuideService } from '@/server/lilka/guides/application/guide.service';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
+import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -105,8 +105,7 @@ export class BuildProjectSnapshotUseCase {
     for (const action of projectHookRows.flatMap((hook) => hook.actions ?? [])) {
       if (action.config.kind !== 'agent' || includedAgents.has(action.config.agent.id as UUID)) continue;
       const target = await this.agentRepository.findAgentById(action.config.agent.id as UUID).catch(() => null);
-      if (!target || target.scopeProjectId !== projectId)
-        throw new BadRequestException('Hook Agent target is missing or outside the exported project scope');
+      if (!target || target.scopeProjectId !== projectId) throw new BadRequestException('Hook Agent target is missing or outside the exported project scope');
       includedAgents.set(target.id, target);
       agents.push(target);
     }
@@ -740,8 +739,23 @@ export class BuildProjectSnapshotUseCase {
           actions: await Promise.all(
             row.actions.map(async (action) => {
               const config = structuredClone(action.config) as Record<string, unknown> & { kind: string };
-              const referenceKey = action.kind === 'agent' ? 'agent' : action.kind === 'tool' ? 'tool' : action.kind === 'mcp' ? 'server' : action.kind === 'script' ? 'script' : action.kind === 'retrieval' ? 'source' : action.kind === 'transform' ? 'transform' : null;
-              const localReference = referenceKey ? (config[referenceKey] as { type: 'agent' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform'; id: string } | undefined) : undefined;
+              const referenceKey =
+                action.kind === 'agent'
+                  ? 'agent'
+                  : action.kind === 'tool'
+                    ? 'tool'
+                    : action.kind === 'mcp'
+                      ? 'server'
+                      : action.kind === 'script'
+                        ? 'script'
+                        : action.kind === 'retrieval'
+                          ? 'source'
+                          : action.kind === 'transform'
+                            ? 'transform'
+                            : null;
+              const localReference = referenceKey
+                ? (config[referenceKey] as { type: 'agent' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform'; id: string } | undefined)
+                : undefined;
               let reference = localReference ? { type: localReference.type, ref: localReference.id } : null;
               if (localReference && (localReference.type === 'retrieval' || localReference.type === 'transform')) {
                 const prefix = `${localReference.type}:`;

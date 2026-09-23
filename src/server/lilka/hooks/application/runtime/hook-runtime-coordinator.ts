@@ -196,8 +196,8 @@ export class HookRuntimeCoordinator {
     await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'started', attempt, [], null, null, {}, planRevision));
     const result = await input.executeAction(action, { attempt, signal: input.signal, state: structuredClone(state) });
     replaceObject(state, this.applyEffectsAtomically(input.plan.event, state, result.effects ?? []));
-    await emit(
-      { ...this.event(
+    await emit({
+      ...this.event(
         input.plan,
         hookExecutionId,
         action,
@@ -209,8 +209,9 @@ export class HookRuntimeCoordinator {
         null,
         result.identity ?? {},
         planRevision,
-      ), ...(result.metadata ? { metadata: result.metadata } : {}) },
-    );
+      ),
+      ...(result.metadata ? { metadata: result.metadata } : {}),
+    });
   }
 
   private async handleFailure(

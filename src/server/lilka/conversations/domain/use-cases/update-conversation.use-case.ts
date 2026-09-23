@@ -1,6 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { randomUUID } from 'node:crypto';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial } from 'typeorm';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
@@ -74,9 +74,16 @@ export class UpdateConversationUseCase {
     const closing = data.archived === true && prior && !prior.archived && prior.projectId && prior.kind !== ConversationKind.AGENCY;
     const sink = closing ? this.moduleRef?.get(ScopedLifecycleSink, { strict: false }) : undefined;
     const runId = randomUUID();
-    const lifecycle = { boundary: 'run' as const, operationId: runId, runId, planRevision: 0,
-      projectId: prior?.projectId ?? undefined, agentId: prior?.kind === ConversationKind.AGENT ? prior.targetId ?? undefined : undefined,
-      trigger: 'manual' as const, operationKind: 'conversation-archive' };
+    const lifecycle = {
+      boundary: 'run' as const,
+      operationId: runId,
+      runId,
+      planRevision: 0,
+      projectId: prior?.projectId ?? undefined,
+      agentId: prior?.kind === ConversationKind.AGENT ? (prior.targetId ?? undefined) : undefined,
+      trigger: 'manual' as const,
+      operationKind: 'conversation-archive',
+    };
     if (closing) await sink?.emit({ ...lifecycle, phase: 'before' });
     let updated: ConversationEntity;
     try {

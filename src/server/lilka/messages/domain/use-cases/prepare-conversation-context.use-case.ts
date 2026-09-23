@@ -3,17 +3,17 @@ import type { LanguageModel } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import type { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
-import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { decodeCompressionHookSelection } from '../services/compression-hook-selection';
+import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { HookContentStore } from '../services/hook-content-store';
 
@@ -208,11 +208,20 @@ export class PrepareConversationContextUseCase {
     scope?: { agentId?: UUID; userId?: UUID; generationRunId?: string },
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
-    const event = projectId && this.hookSink && this.hookContent
-      ? { boundary: 'context' as const, phase: 'before' as const, operationId: `compression:${conversationId}`,
-          runId: scope?.generationRunId ?? `manual-compaction:${conversationId}`, planRevision: 0,
-          userId: scope?.userId, projectId, agentId: scope?.agentId, operationKind: 'compression' }
-      : null;
+    const event =
+      projectId && this.hookSink && this.hookContent
+        ? {
+            boundary: 'context' as const,
+            phase: 'before' as const,
+            operationId: `compression:${conversationId}`,
+            runId: scope?.generationRunId ?? `manual-compaction:${conversationId}`,
+            planRevision: 0,
+            userId: scope?.userId,
+            projectId,
+            agentId: scope?.agentId,
+            operationKind: 'compression',
+          }
+        : null;
     let state: Record<string, unknown> = {};
     let compressionPrompt: { systemPrompt?: string; taskPrompt?: string } = {};
     try {
@@ -229,10 +238,16 @@ export class PrepareConversationContextUseCase {
       } else if (this.hookSink) return activeCheckpoint;
       const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
       const checkpoint = await this.compactionService.compact({
-        conversationId, existingCheckpoint: activeCheckpoint, messages: excluded, agentModel, focusInstruction,
+        conversationId,
+        existingCheckpoint: activeCheckpoint,
+        messages: excluded,
+        agentModel,
+        focusInstruction,
         compressionSystemPrompt: compressionPrompt.systemPrompt,
         compressionTaskPrompt: compressionPrompt.taskPrompt,
-        modelMetadata: this.compactionModelMetadata(backend, model), projectId, traceId,
+        modelMetadata: this.compactionModelMetadata(backend, model),
+        projectId,
+        traceId,
       });
       if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
       return checkpoint;
@@ -245,7 +260,13 @@ export class PrepareConversationContextUseCase {
   }
 
   private compactionModelMetadata(backend: 'model' | 'acp', model: ModelEntity | undefined): Record<string, unknown> {
-    return { backend, modelId: model?.id ?? null, modelName: model?.name ?? null, provider: model?.provider?.name ?? 'ACP', contextWindow: model?.contextWindow ?? null };
+    return {
+      backend,
+      modelId: model?.id ?? null,
+      modelName: model?.name ?? null,
+      provider: model?.provider?.name ?? 'ACP',
+      contextWindow: model?.contextWindow ?? null,
+    };
   }
 
   private async resolveCompactionModel(model?: ModelEntity): Promise<LanguageModel | null> {

@@ -136,7 +136,9 @@ export function planAgentRuntimeMigration(
   if (agent.decisionModelId) diagnostics.push({ source: 'decisionModelId', code: 'decision_engine_requires_hook_action', reference: agent.decisionModelId });
   const hookSources = [
     ...(agent.runtimeProfile && agent.runtimeProfile !== 'inherit' ? [`runtimeProfile:${agent.runtimeProfile}`] : []),
-    ...Object.keys(agent.runtimeBehaviorOverrides ?? {}).sort().map((key) => `runtimeBehaviorOverrides:${key}`),
+    ...Object.keys(agent.runtimeBehaviorOverrides ?? {})
+      .sort()
+      .map((key) => `runtimeBehaviorOverrides:${key}`),
   ];
   return {
     before: { executionSequence: current, legacyFields },

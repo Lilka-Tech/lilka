@@ -1,22 +1,36 @@
 import { describe, expect, it } from 'bun:test';
+import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 import { MidGenerationCompactionService } from '@/server/lilka/messages/domain/services/mid-generation-compaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
-import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 
 describe('MidGenerationCompactionService checkpoints', () => {
   it('uses a bounded retained tail when the captured compression Hook skips the model compressor', async () => {
     const phases: string[] = [];
-    const service = new MidGenerationCompactionService(createPinoLoggerMock() as any,
-      { append: async () => { throw new Error('unexpected checkpoint'); } } as any,
-      {} as any, undefined,
-      { execute: async (event: { boundary: string; phase: string }, state: Record<string, unknown>) => {
-        phases.push(`${event.boundary}.${event.phase}`);
-        return state;
-      } } as any,
-      new HookContentStore());
-    const result = await service.compact({ model: {} as any, userPrompt: 'continue',
+    const service = new MidGenerationCompactionService(
+      createPinoLoggerMock() as any,
+      {
+        append: async () => {
+          throw new Error('unexpected checkpoint');
+        },
+      } as any,
+      {} as any,
+      undefined,
+      {
+        execute: async (event: { boundary: string; phase: string }, state: Record<string, unknown>) => {
+          phases.push(`${event.boundary}.${event.phase}`);
+          return state;
+        },
+      } as any,
+      new HookContentStore(),
+    );
+    const result = await service.compact({
+      model: {} as any,
+      userPrompt: 'continue',
       steps: [{ type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'long result' }] as any,
-      contextWindow: 100, taskId: 'task-id', projectId: 'project-id' });
+      contextWindow: 100,
+      taskId: 'task-id',
+      projectId: 'project-id',
+    });
     expect(result).toMatchObject({ summary: '', fallbackUsed: true });
     expect(result.retainedSteps).toHaveLength(1);
     expect(phases).toEqual(['run.before', 'context.before', 'context.after', 'run.after']);

@@ -96,17 +96,13 @@ describe('conversation lifecycle', () => {
       deleteConversation: async () => ({ id }),
     };
     const worktrees = { cleanupOwnedSelection: async () => [] };
-    const deletion = new DeleteConversationUseCase(
-      logger,
-      repo as never,
-      worktrees as never,
-      moduleRef as never,
-    );
+    const deletion = new DeleteConversationUseCase(logger, repo as never, worktrees as never, moduleRef as never);
 
     await deletion.execute(id);
 
     expect(hookEvents.map((event) => [event.phase, event.projectId, event.operationKind])).toEqual([
-      ['before', projectId, 'conversation-delete'], ['after', projectId, 'conversation-delete'],
+      ['before', projectId, 'conversation-delete'],
+      ['after', projectId, 'conversation-delete'],
     ]);
   });
 
@@ -144,7 +140,9 @@ describe('conversation lifecycle', () => {
   it('dispatches stable run boundaries when archiving a project conversation', async () => {
     const projectId = '22222222-2222-4222-8222-222222222222' as const;
     const hookEvents: string[] = [];
-    const moduleRef = { get: () => ({ emit: async (event: { phase: string; operationKind: string }) => hookEvents.push(`${event.operationKind}.${event.phase}`) }) };
+    const moduleRef = {
+      get: () => ({ emit: async (event: { phase: string; operationKind: string }) => hookEvents.push(`${event.operationKind}.${event.phase}`) }),
+    };
     const update = new UpdateConversationUseCase(
       logger,
       {

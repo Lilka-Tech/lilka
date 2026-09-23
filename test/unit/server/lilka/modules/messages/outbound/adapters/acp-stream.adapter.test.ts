@@ -285,7 +285,6 @@ describe('AcpStreamAdapter', () => {
 
       expect(result.finishReason).toBe('stop');
     });
-
   });
 
   it('does not derive the Tool lifecycle from the removed Project RTK switch', async () => {

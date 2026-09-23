@@ -240,6 +240,8 @@ describe('Hook runtime coordinator', () => {
         ],
       }),
     });
-    expect(result.state).toEqual({ context: { sections: { memory: ['secure:1'] }, orderedRefs: [{ section: 'memory', contentRef: 'secure:1' }], instructions: 'secure:2' } });
+    expect(result.state).toEqual({
+      context: { sections: { memory: ['secure:1'] }, orderedRefs: [{ section: 'memory', contentRef: 'secure:1' }], instructions: 'secure:2' },
+    });
   });
 });

@@ -94,8 +94,8 @@ function matchingDefinitions(input: ResolveInput): HookPlanDefinition[] {
 function selectDefinitions(candidates: HookPlanDefinition[], metadata: Metadata) {
   const override = selectOverride(candidates, metadata);
   const compose = selectComposed(candidates, metadata);
-  const selected = [...compose.selected, ...override.selected].sort((left, right) =>
-    COMPOSE_SCOPE_ORDER.indexOf(left.ownerType) - COMPOSE_SCOPE_ORDER.indexOf(right.ownerType) || compareOrdered(left, right),
+  const selected = [...compose.selected, ...override.selected].sort(
+    (left, right) => COMPOSE_SCOPE_ORDER.indexOf(left.ownerType) - COMPOSE_SCOPE_ORDER.indexOf(right.ownerType) || compareOrdered(left, right),
   );
   return { selected, evaluations: [...override.evaluations, ...compose.evaluations], winnerId: override.winnerId, disabled: override.disabled };
 }

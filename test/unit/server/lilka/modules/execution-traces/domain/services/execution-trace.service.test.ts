@@ -6,7 +6,12 @@ import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/se
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function matches(record: Record<string, unknown>, where: Record<string, unknown> | undefined): boolean {
-  return !where || Object.entries(where).every(([key, value]) => value && typeof value === 'object' && '_type' in value && value._type === 'isNull' ? record[key] == null : record[key] === value);
+  return (
+    !where ||
+    Object.entries(where).every(([key, value]) =>
+      value && typeof value === 'object' && '_type' in value && value._type === 'isNull' ? record[key] == null : record[key] === value,
+    )
+  );
 }
 
 function fakeRepository<T extends Record<string, any>>(seed: T[] = []) {

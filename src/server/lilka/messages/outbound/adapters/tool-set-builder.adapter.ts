@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
@@ -493,16 +493,11 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                   args.conversationId = options.conversationId;
                 }
 
-                return this.executeTool(
-                  definition.name,
-                  args,
-                  options,
-                  signal ?? abortSignal,
-                  (patchedArgs) =>
-                    this.workspaceDispatcher.execute(definition.name, patchedArgs, signal ?? abortSignal, {
-                      projectId: options?.projectId,
-                      agentId: options?.agentId,
-                    }),
+                return this.executeTool(definition.name, args, options, signal ?? abortSignal, (patchedArgs) =>
+                  this.workspaceDispatcher.execute(definition.name, patchedArgs, signal ?? abortSignal, {
+                    projectId: options?.projectId,
+                    agentId: options?.agentId,
+                  }),
                 );
               }
             : definitionExecute
@@ -542,7 +537,9 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.conversationId = options.conversationId;
                   }
                   try {
-                    return await this.executeTool(definition.name, args, options, signal ?? abortSignal, (patchedArgs) => definitionExecute(patchedArgs, signal ?? abortSignal));
+                    return await this.executeTool(definition.name, args, options, signal ?? abortSignal, (patchedArgs) =>
+                      definitionExecute(patchedArgs, signal ?? abortSignal),
+                    );
                   } catch (error) {
                     return this.toToolFailure(definition.name, error);
                   }
@@ -584,24 +581,43 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }));
   }
 
-  private async executeTool<T>(name: string, args: Record<string, unknown>, options: ToolSetBuildOptions | undefined, signal: AbortSignal | undefined, execute: (args: Record<string, unknown>) => Promise<T>): Promise<T> {
+  private async executeTool<T>(
+    name: string,
+    args: Record<string, unknown>,
+    options: ToolSetBuildOptions | undefined,
+    signal: AbortSignal | undefined,
+    execute: (args: Record<string, unknown>) => Promise<T>,
+  ): Promise<T> {
     const operationId = randomUUID();
     const runId = options?.generationRunId ?? operationId;
-    const event = { boundary: 'tool' as const, operationId, runId, planRevision: 0, projectId: options?.projectId, agentId: options?.agentId, toolName: name, signal };
+    const event = {
+      boundary: 'tool' as const,
+      operationId,
+      runId,
+      planRevision: 0,
+      projectId: options?.projectId,
+      agentId: options?.agentId,
+      toolName: name,
+      signal,
+    };
     const before = await this.hookSink?.execute({ ...event, phase: 'before' }, { toolInput: args });
     const patchedArgs = (before?.toolInput ?? args) as Record<string, unknown>;
     const perform = () => execute(patchedArgs);
     try {
-      const result = options?.generationRunId && this.streamIdlePauseTracker
-        ? await this.streamIdlePauseTracker.runPaused(options.generationRunId as UUID, 'tool-execute', perform)
-        : await perform();
+      const result =
+        options?.generationRunId && this.streamIdlePauseTracker
+          ? await this.streamIdlePauseTracker.runPaused(options.generationRunId as UUID, 'tool-execute', perform)
+          : await perform();
       const structuredOutput = result !== null && typeof result === 'object' && !Array.isArray(result);
-      const output = structuredOutput ? result as Record<string, unknown> : { value: result };
+      const output = structuredOutput ? (result as Record<string, unknown>) : { value: result };
       const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: output });
       const patchedOutput = (after?.toolOutput ?? output) as Record<string, unknown>;
       return (structuredOutput ? patchedOutput : patchedOutput.value) as T;
     } catch (error) {
-      await this.hookSink?.execute({ ...event, phase: signal?.aborted ? 'cancel' : 'error' }, { toolOutput: { error: error instanceof Error ? error.message : String(error) } });
+      await this.hookSink?.execute(
+        { ...event, phase: signal?.aborted ? 'cancel' : 'error' },
+        { toolOutput: { error: error instanceof Error ? error.message : String(error) } },
+      );
       throw error;
     }
   }

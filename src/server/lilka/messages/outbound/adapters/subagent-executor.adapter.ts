@@ -4,7 +4,6 @@ import { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart, ToolSet } from 'ai';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -13,6 +12,7 @@ import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/ent
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
+import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type {
   AttachedSkillMetadata,
   DomainLanguageModelUsage,

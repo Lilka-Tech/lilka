@@ -66,21 +66,25 @@ describe('EffectiveHookPlanResolver', () => {
       definition('user', { id: 'user-compose', resolution: 'compose' }),
     ];
     const plan = resolver.resolve(input(definitions));
-    expect(plan.definitions.map((item) => item.id)).toEqual([
-      'user-compose', 'project-compose-a', 'project-compose-z', 'project-override', 'agent-compose',
-    ]);
+    expect(plan.definitions.map((item) => item.id)).toEqual(['user-compose', 'project-compose-a', 'project-compose-z', 'project-override', 'agent-compose']);
     expect(plan.resolution.winnerId).toBe('project-override');
     expect(plan.definitions.map((item) => [item.ownerType, item.revision])).toEqual([
-      ['user', 1], ['project', 1], ['project', 1], ['project', 1], ['agent', 1],
+      ['user', 1],
+      ['project', 1],
+      ['project', 1],
+      ['project', 1],
+      ['agent', 1],
     ]);
     expect(resolver.resolve(input(definitions)).revision).toBe(plan.revision);
   });
   it('retains compose definitions when a disabled override suppresses its own chain', () => {
-    const plan = resolver.resolve(input([
-      definition('user', { resolution: 'compose' }),
-      definition('project', { resolution: 'override' }),
-      definition('agent', { resolution: 'override', enabled: false }),
-    ]));
+    const plan = resolver.resolve(
+      input([
+        definition('user', { resolution: 'compose' }),
+        definition('project', { resolution: 'override' }),
+        definition('agent', { resolution: 'override', enabled: false }),
+      ]),
+    );
     expect(plan.definitions.map((item) => item.id)).toEqual(['user-hook']);
     expect(plan.resolution).toMatchObject({ winnerId: 'agent-hook', disabled: true });
   });

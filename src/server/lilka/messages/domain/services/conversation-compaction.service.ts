@@ -258,5 +258,4 @@ export class ConversationCompactionService {
       })
       .join('\n\n');
   }
-
 }

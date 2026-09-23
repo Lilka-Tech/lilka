@@ -16,7 +16,11 @@ export class WorkspaceCommandSafetyService {
     return `${sandbox.shell} ${sandbox.args.map((arg) => this.shellQuote(arg)).join(' ')} /bin/zsh -lc ${this.shellQuote(`GIT_OPTIONAL_LOCKS=0 ${command}`)}`;
   }
 
-  sandboxProcess(workspaceCwd: string, deniedReadPaths: string[] = [], allowedReadPaths: string[] = []): { shell: string; args: string[]; env: Record<string, string> } {
+  sandboxProcess(
+    workspaceCwd: string,
+    deniedReadPaths: string[] = [],
+    allowedReadPaths: string[] = [],
+  ): { shell: string; args: string[]; env: Record<string, string> } {
     if (process.platform !== 'darwin') {
       throw new BadRequestException({
         code: 'WORKSPACE_SANDBOX_UNAVAILABLE',

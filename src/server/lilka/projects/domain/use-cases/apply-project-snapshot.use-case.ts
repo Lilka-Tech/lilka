@@ -1,7 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { randomUUID } from 'node:crypto';
 import { In, Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AcpRegistryBindingsService } from '@/server/lilka/acps/domain/services/acp-registry-bindings.service';
@@ -15,10 +15,10 @@ import { CommandRepository } from '@/server/lilka/commands/domain/repositories/c
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { GuideService } from '@/server/lilka/guides/application/guide.service';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/outbound/migration/hook-migration-diagnostic.entity';
+import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
@@ -51,7 +51,12 @@ import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.hel
 import { type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
-import { reconcilePortableProjectHooks, type ProjectSnapshot, ProjectSnapshotSchema, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
+import {
+  type ProjectSnapshot,
+  ProjectSnapshotSchema,
+  reconcilePortableProjectHooks,
+  snapshotExecutionBackendRef,
+} from '@/server/shared/schemas/project-snapshot.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -133,7 +138,9 @@ export class ApplyProjectSnapshotUseCase {
       return this.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys);
     }
     const apply = () =>
-      this.unitOfWork!.run(this, (transactional) => transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys));
+      this.unitOfWork!.run(this, (transactional) =>
+        transactional.applyValidatedSnapshot(projectId, snapshot, project, options, preparedSkills.names, legacyBehaviorKeys),
+      );
     return this.skillMutations ? this.skillMutations.withSnapshotFilesystem(preparedSkills.changes, apply) : apply();
   }
 
@@ -1126,18 +1133,31 @@ export class ApplyProjectSnapshotUseCase {
       throw new NotFoundException('Hook repositories are unavailable for Harness v13 import');
     }
     const available = new Set<string>([
-      'user-memory', 'project-memory', 'knowledge', 'vector', 'file', 'agents-md',
-      'compression', 'rtk',
-      'retrieval:user-memory', 'retrieval:project-memory', 'retrieval:knowledge',
-      'retrieval:vector', 'retrieval:file', 'retrieval:agents-md',
-      'transform:compression', 'transform:rtk',
+      'user-memory',
+      'project-memory',
+      'knowledge',
+      'vector',
+      'file',
+      'agents-md',
+      'compression',
+      'rtk',
+      'retrieval:user-memory',
+      'retrieval:project-memory',
+      'retrieval:knowledge',
+      'retrieval:vector',
+      'retrieval:file',
+      'retrieval:agents-md',
+      'transform:compression',
+      'transform:rtk',
     ]);
     for (const [ref] of ids) available.add(ref);
     for (const ref of snapshot.harness.plugins.map((item) => item.ref)) available.add(ref);
     const { hooks, diagnostics } = reconcilePortableProjectHooks([], incoming, available);
     await this.hookDiagnostics.delete({ sourceKind: 'portable-legacy-behavior', ownerId: projectId });
     for (const key of legacyBehaviorKeys) {
-      await this.hookDiagnostics.save(this.hookDiagnostics.create({ sourceKind: 'portable-legacy-behavior', sourceId: key, code: 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED', ownerId: projectId }));
+      await this.hookDiagnostics.save(
+        this.hookDiagnostics.create({ sourceKind: 'portable-legacy-behavior', sourceId: key, code: 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED', ownerId: projectId }),
+      );
     }
     await this.hookDiagnostics.delete({ sourceKind: 'portable-project-hook', ownerId: projectId });
     for (const diagnostic of diagnostics) {
@@ -1175,14 +1195,30 @@ export class ApplyProjectSnapshotUseCase {
       await this.projectHookActions.delete({ hookDefinitionId: definition.id });
       const actionIds = new Map(hook.actions.map((action) => [action.ref, randomUUID()]));
       for (const action of hook.actions) {
-        const referenceKey = action.kind === 'agent' ? 'agent' : action.kind === 'tool' ? 'tool' : action.kind === 'mcp' ? 'server' : action.kind === 'script' ? 'script' : action.kind === 'retrieval' ? 'source' : action.kind === 'transform' ? 'transform' : null;
+        const referenceKey =
+          action.kind === 'agent'
+            ? 'agent'
+            : action.kind === 'tool'
+              ? 'tool'
+              : action.kind === 'mcp'
+                ? 'server'
+                : action.kind === 'script'
+                  ? 'script'
+                  : action.kind === 'retrieval'
+                    ? 'source'
+                    : action.kind === 'transform'
+                      ? 'transform'
+                      : null;
         const reference = action.reference
-          ? { type: action.reference.type, id: ids.get(action.reference.ref) ?? (
-              (action.reference.type === 'retrieval' || action.reference.type === 'transform') &&
-              action.reference.ref.startsWith(`${action.reference.type}:`)
-                ? action.reference.ref.slice(action.reference.type.length + 1)
-                : action.reference.ref
-            ) }
+          ? {
+              type: action.reference.type,
+              id:
+                ids.get(action.reference.ref) ??
+                ((action.reference.type === 'retrieval' || action.reference.type === 'transform') &&
+                action.reference.ref.startsWith(`${action.reference.type}:`)
+                  ? action.reference.ref.slice(action.reference.type.length + 1)
+                  : action.reference.ref),
+            }
           : null;
         const config = {
           id: actionIds.get(action.ref)!,

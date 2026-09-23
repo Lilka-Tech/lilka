@@ -23,10 +23,10 @@ import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/h
 import { HarnessManifestParser } from '@/server/lilka/harness/domain/services/harness-manifest-parser.service';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
 import { HarnessSecurityService } from '@/server/lilka/harness/domain/services/harness-security.service';
-import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { HookActionEntity } from '@/server/lilka/hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/outbound/migration/hook-migration-diagnostic.entity';
+import { ImprovementProposalEntity } from '@/server/lilka/improvements/domain/entities/improvement-proposal.entity';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -426,24 +426,56 @@ describe.serial('project snapshot comprehensive integration', () => {
     const actions = dataSource.getRepository(HookActionEntity);
     const definition = await definitions.save(
       definitions.create({
-        ownerType: 'project', ownerId: projectId, boundary: 'context', phase: 'before', resolution: 'compose',
-        enabled: options.enabled ?? true, order: 4, condition: { op: 'eq', path: 'trigger.kind', value: 'message' }, revision: 1, migrationSource: null,
+        ownerType: 'project',
+        ownerId: projectId,
+        boundary: 'context',
+        phase: 'before',
+        resolution: 'compose',
+        enabled: options.enabled ?? true,
+        order: 4,
+        condition: { op: 'eq', path: 'trigger.kind', value: 'message' },
+        revision: 1,
+        migrationSource: null,
       }),
     );
     const firstId = randomUUID();
     const secondId = randomUUID();
     await actions.save(
       actions.create({
-        id: firstId, hookDefinitionId: definition.id, kind: 'retrieval', enabled: true, order: 1, condition: null, revision: 1,
-        config: { id: firstId, kind: 'retrieval', enabled: true, order: 1, condition: null, source: { type: 'retrieval', id: options.reference ?? 'retrieval:project-memory' }, queryTemplate: '{{prompt}}', limit: options.limit ?? 8 },
+        id: firstId,
+        hookDefinitionId: definition.id,
+        kind: 'retrieval',
+        enabled: true,
+        order: 1,
+        condition: null,
+        revision: 1,
+        config: {
+          id: firstId,
+          kind: 'retrieval',
+          enabled: true,
+          order: 1,
+          condition: null,
+          source: { type: 'retrieval', id: options.reference ?? 'retrieval:project-memory' },
+          queryTemplate: '{{prompt}}',
+          limit: options.limit ?? 8,
+        },
         failurePolicy: options.fallback ? { kind: 'fallback', actionId: secondId } : { kind: 'continue' },
       }),
     );
-    if (options.fallback) await actions.save(actions.create({
-      id: secondId, hookDefinitionId: definition.id, kind: 'transform', enabled: true, order: 2, condition: null, revision: 1,
-      config: { id: secondId, kind: 'transform', enabled: true, order: 2, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} },
-      failurePolicy: { kind: 'continue' },
-    }));
+    if (options.fallback)
+      await actions.save(
+        actions.create({
+          id: secondId,
+          hookDefinitionId: definition.id,
+          kind: 'transform',
+          enabled: true,
+          order: 2,
+          condition: null,
+          revision: 1,
+          config: { id: secondId, kind: 'transform', enabled: true, order: 2, condition: null, transform: { type: 'transform', id: 'rtk' }, config: {} },
+          failurePolicy: { kind: 'continue' },
+        }),
+      );
     return definition;
   }
 
@@ -1129,15 +1161,49 @@ describe.serial('project snapshot comprehensive integration', () => {
     const source = await dataSource.getRepository(ProjectEntity).save({ name: `Hook defaults ${randomUUID()}`, visibility: ProjectVisibility.PRIVATE });
     const definitions = dataSource.getRepository(HookDefinitionEntity);
     const actions = dataSource.getRepository(HookActionEntity);
-    for (const [order, kind, reference] of [[0, 'retrieval', 'agents-md'], [1, 'transform', 'compression']] as const) {
-      const definition = await definitions.save(definitions.create({ ownerType: 'project', ownerId: source.id,
-        boundary: 'context', phase: 'before', resolution: 'compose', enabled: true, order, condition: null,
-        revision: 1, migrationSource: null }));
+    for (const [order, kind, reference] of [
+      [0, 'retrieval', 'agents-md'],
+      [1, 'transform', 'compression'],
+    ] as const) {
+      const definition = await definitions.save(
+        definitions.create({
+          ownerType: 'project',
+          ownerId: source.id,
+          boundary: 'context',
+          phase: 'before',
+          resolution: 'compose',
+          enabled: true,
+          order,
+          condition: null,
+          revision: 1,
+          migrationSource: null,
+        }),
+      );
       const id = randomUUID();
-      await actions.save(actions.create({ id, hookDefinitionId: definition.id, kind, enabled: true, order: 0, condition: null,
-        revision: 1, failurePolicy: { kind: 'continue' }, config: kind === 'retrieval'
-          ? { id, kind, enabled: true, order: 0, condition: null, source: { type: 'retrieval', id: reference }, queryTemplate: '{{prompt}}', limit: 8 }
-          : { id, kind, enabled: true, order: 0, condition: null, transform: { type: 'transform', id: reference }, config: { systemPrompt: 'Keep decisions.' } } }));
+      await actions.save(
+        actions.create({
+          id,
+          hookDefinitionId: definition.id,
+          kind,
+          enabled: true,
+          order: 0,
+          condition: null,
+          revision: 1,
+          failurePolicy: { kind: 'continue' },
+          config:
+            kind === 'retrieval'
+              ? { id, kind, enabled: true, order: 0, condition: null, source: { type: 'retrieval', id: reference }, queryTemplate: '{{prompt}}', limit: 8 }
+              : {
+                  id,
+                  kind,
+                  enabled: true,
+                  order: 0,
+                  condition: null,
+                  transform: { type: 'transform', id: reference },
+                  config: { systemPrompt: 'Keep decisions.' },
+                },
+        }),
+      );
     }
     const snapshot = await buildSnapshot.execute(source.id);
     expect(snapshot.harness.hooks?.map((hook) => hook.actions[0].reference?.ref)).toEqual(['retrieval:agents-md', 'transform:compression']);
@@ -1146,8 +1212,9 @@ describe.serial('project snapshot comprehensive integration', () => {
     await applySnapshot.execute(target.id, snapshot);
     const imported = await definitions.find({ where: { ownerType: 'project', ownerId: target.id }, relations: { actions: true }, order: { order: 'ASC' } });
     expect(imported.map((hook) => hook.actions[0].enabled)).toEqual([true, true]);
-    expect(imported.map((hook) => hook.actions[0].config.kind === 'retrieval'
-      ? hook.actions[0].config.source.id : hook.actions[0].config.transform.id)).toEqual(['agents-md', 'compression']);
+    expect(
+      imported.map((hook) => (hook.actions[0].config.kind === 'retrieval' ? hook.actions[0].config.source.id : hook.actions[0].config.transform.id)),
+    ).toEqual(['agents-md', 'compression']);
     expect((imported[1].actions[0].config as { config?: { systemPrompt?: string } }).config?.systemPrompt).toBe('Keep decisions.');
   });
 
@@ -1160,7 +1227,9 @@ describe.serial('project snapshot comprehensive integration', () => {
     const { target } = await portableRoundTrip({ reference: 'retrieval:missing' });
     const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ ownerType: 'project', ownerId: target.id });
     expect((await dataSource.getRepository(HookActionEntity).findOneByOrFail({ hookDefinitionId: definition.id })).enabled).toBe(false);
-    expect(await dataSource.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ ownerId: target.id })).toMatchObject({ code: 'HOOK_REFERENCE_UNAVAILABLE' });
+    expect(await dataSource.getRepository(HookMigrationDiagnosticEntity).findOneByOrFail({ ownerId: target.id })).toMatchObject({
+      code: 'HOOK_REFERENCE_UNAVAILABLE',
+    });
   });
 
   it('preserves customized configuration, condition, order, and failure policy', async () => {
@@ -1211,7 +1280,9 @@ describe.serial('project snapshot comprehensive integration', () => {
     legacy.schemaVersion = 12;
     legacy.harness.behaviors = [{ key: 'custom-policy' }];
     await applySnapshot.execute(target.id, legacy);
-    const diagnostics = await dataSource.getRepository(HookMigrationDiagnosticEntity).find({ where: { sourceKind: 'portable-legacy-behavior', ownerId: target.id } });
+    const diagnostics = await dataSource
+      .getRepository(HookMigrationDiagnosticEntity)
+      .find({ where: { sourceKind: 'portable-legacy-behavior', ownerId: target.id } });
     expect(diagnostics.map((item) => [item.sourceId, item.code])).toEqual([['custom-policy', 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED']]);
   });
 

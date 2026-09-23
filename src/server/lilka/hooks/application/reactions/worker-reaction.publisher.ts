@@ -5,7 +5,9 @@ import { HookReactionWorker } from './hook-reaction-worker';
 
 @Injectable()
 export class WorkerReactionPublisher extends ReactionPublisher {
-  constructor(private readonly modules: ModuleRef) { super(); }
+  constructor(private readonly modules: ModuleRef) {
+    super();
+  }
   async publish(id: string) {
     setImmediate(() => void this.modules.get(HookReactionWorker, { strict: false }).handle(id));
   }

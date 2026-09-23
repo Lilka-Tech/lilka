@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  buildExecutionSequenceFromLegacy,
-  planAgentRuntimeMigration,
-} from '@/server/lilka/agents/outbound/seed/execution-sequence-migration.seed';
+import { buildExecutionSequenceFromLegacy, planAgentRuntimeMigration } from '@/server/lilka/agents/outbound/seed/execution-sequence-migration.seed';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 
 describe('buildExecutionSequenceFromLegacy', () => {
@@ -128,10 +125,26 @@ describe('planAgentRuntimeMigration', () => {
 
   it('maps an explicit cognitive Engine order without topology substitution', () => {
     const plan = planAgentRuntimeMigration(
-      { ...base, model: null, cognitivePolicy: { routes: { loop: { engines: [{ kind: 'acp', id: 'acp-1' }, { kind: 'model', id: 'model-2' }] } } } },
+      {
+        ...base,
+        model: null,
+        cognitivePolicy: {
+          routes: {
+            loop: {
+              engines: [
+                { kind: 'acp', id: 'acp-1' },
+                { kind: 'model', id: 'model-2' },
+              ],
+            },
+          },
+        },
+      },
       available,
     );
-    expect(plan.after.executionSequence).toEqual([{ type: 'acp', id: 'acp-1' }, { type: 'model', id: 'model-2' }]);
+    expect(plan.after.executionSequence).toEqual([
+      { type: 'acp', id: 'acp-1' },
+      { type: 'model', id: 'model-2' },
+    ]);
   });
 
   it('preserves an already edited target byte-for-byte', () => {

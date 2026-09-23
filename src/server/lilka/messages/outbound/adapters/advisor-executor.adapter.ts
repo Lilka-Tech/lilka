@@ -8,7 +8,6 @@ import type { FinishReason, LanguageModelUsage, ProviderMetadata, TextStreamPart
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
-import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import { GuideResolverService } from '@/server/lilka/guides/application/guide-resolver.service';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
@@ -21,6 +20,7 @@ import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import { applyAiCallSettingsPolicy } from '@/server/shared/modules/ai/ai-call-settings-policy';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
+import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import { withAuthorizedAgentGeneration } from '@/server/shared/modules/ai/generation-execution-policy';
 import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';

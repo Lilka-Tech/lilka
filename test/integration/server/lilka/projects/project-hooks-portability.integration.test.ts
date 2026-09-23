@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import {
   EMPTY_PROJECT_SNAPSHOT,
+  type PortableProjectHook,
   PortableProjectHookSchema,
   ProjectSnapshotSchema,
   reconcilePortableProjectHooks,
-  type PortableProjectHook,
 } from '@/server/shared/schemas/project-snapshot.schema';
 
 const hook = (overrides: Partial<PortableProjectHook> = {}): PortableProjectHook => ({
@@ -32,23 +32,42 @@ const hook = (overrides: Partial<PortableProjectHook> = {}): PortableProjectHook
 
 describe('Project Hook snapshot portability', () => {
   it('exports the v13 Hook contract without local IDs', () => {
-    const parsed = ProjectSnapshotSchema.parse({ ...structuredClone(EMPTY_PROJECT_SNAPSHOT), harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: [hook()] } });
+    const parsed = ProjectSnapshotSchema.parse({
+      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
+      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: [hook()] },
+    });
     expect(parsed.schemaVersion).toBe(13);
     expect(JSON.stringify(parsed.harness.hooks)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
   });
 
   it('migrates an old RTK flag into a portable transform Hook', () => {
-    const legacy = { ...structuredClone(EMPTY_PROJECT_SNAPSHOT), schemaVersion: 11, meta: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.meta), useRtk: true }, harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined } };
-    expect(ProjectSnapshotSchema.parse(legacy).harness.hooks).toContainEqual(expect.objectContaining({ ref: 'legacy:project:rtk', event: { boundary: 'tool', phase: 'after' } }));
+    const legacy = {
+      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
+      schemaVersion: 11,
+      meta: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.meta), useRtk: true },
+      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
+    };
+    expect(ProjectSnapshotSchema.parse(legacy).harness.hooks).toContainEqual(
+      expect.objectContaining({ ref: 'legacy:project:rtk', event: { boundary: 'tool', phase: 'after' } }),
+    );
   });
 
   it('migrates enabled memory injection into a retrieval Hook', () => {
-    const legacy = { ...structuredClone(EMPTY_PROJECT_SNAPSHOT), schemaVersion: 11, harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined } };
+    const legacy = {
+      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
+      schemaVersion: 11,
+      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
+    };
     expect(ProjectSnapshotSchema.parse(legacy).harness.hooks?.map((item) => item.ref)).toContain('legacy:project:memory-context');
   });
 
   it('preserves a disabled legacy memory outcome by omitting its Hook', () => {
-    const legacy = { ...structuredClone(EMPTY_PROJECT_SNAPSHOT), schemaVersion: 11, meta: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.meta), injectMemoryContext: false }, harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined } };
+    const legacy = {
+      ...structuredClone(EMPTY_PROJECT_SNAPSHOT),
+      schemaVersion: 11,
+      meta: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.meta), injectMemoryContext: false },
+      harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
+    };
     expect(ProjectSnapshotSchema.parse(legacy).harness.hooks?.map((item) => item.ref)).not.toContain('legacy:project:memory-context');
   });
 
@@ -57,18 +76,26 @@ describe('Project Hook snapshot portability', () => {
   });
 
   it('rejects a bare installation-local Hook ID', () => {
-    expect(() => PortableProjectHookSchema.parse(hook({ ref: '6f81de04-2adf-41a0-832a-a75444615445' }))).toThrow('Hook snapshot refs must not contain bare local IDs');
+    expect(() => PortableProjectHookSchema.parse(hook({ ref: '6f81de04-2adf-41a0-832a-a75444615445' }))).toThrow(
+      'Hook snapshot refs must not contain bare local IDs',
+    );
   });
 
   it('disables an Action whose required binding is unavailable', () => {
     const result = reconcilePortableProjectHooks([], [hook()], new Set());
     expect(result.hooks[0]?.actions[0]?.enabled).toBe(false);
-    expect(result.diagnostics).toEqual([{ hookRef: 'hook:project:context', actionRef: 'action:project:memory', code: 'HOOK_REFERENCE_UNAVAILABLE', reference: 'retrieval:project-memory' }]);
+    expect(result.diagnostics).toEqual([
+      { hookRef: 'hook:project:context', actionRef: 'action:project:memory', code: 'HOOK_REFERENCE_UNAVAILABLE', reference: 'retrieval:project-memory' },
+    ]);
   });
 
   it('preserves customization, condition, order, and failure policy', () => {
     const imported = reconcilePortableProjectHooks([], [hook()], new Set(['retrieval:project-memory'])).hooks[0]!;
-    expect(imported).toMatchObject({ order: 4, condition: { op: 'eq', value: 'message' }, actions: [{ order: 2, config: { limit: 8 }, failurePolicy: { kind: 'retry', maxAttempts: 2, delayMs: 50 } }] });
+    expect(imported).toMatchObject({
+      order: 4,
+      condition: { op: 'eq', value: 'message' },
+      actions: [{ order: 2, config: { limit: 8 }, failurePolicy: { kind: 'retry', maxAttempts: 2, delayMs: 50 } }],
+    });
   });
 
   it('keeps current state unchanged when snapshot validation fails', () => {
@@ -89,7 +116,11 @@ describe('Project Hook snapshot portability', () => {
   });
 
   it('orders imported Hooks deterministically by order then portable ref', () => {
-    const result = reconcilePortableProjectHooks([], [hook({ ref: 'hook:z', order: 1 }), hook({ ref: 'hook:a', order: 1 }), hook({ ref: 'hook:first', order: 0 })], new Set(['retrieval:project-memory']));
+    const result = reconcilePortableProjectHooks(
+      [],
+      [hook({ ref: 'hook:z', order: 1 }), hook({ ref: 'hook:a', order: 1 }), hook({ ref: 'hook:first', order: 0 })],
+      new Set(['retrieval:project-memory']),
+    );
     expect(result.hooks.map((item) => item.ref)).toEqual(['hook:first', 'hook:a', 'hook:z']);
   });
 });

@@ -6,13 +6,13 @@ import { ContextCheckpointService } from '@/server/lilka/execution-traces/applic
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
-import { HookContentStore } from './hook-content-store';
 import { decodeCompressionHookSelection } from './compression-hook-selection';
+import { HookContentStore } from './hook-content-store';
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
 const SUMMARY_MAX_TOKENS_RATIO = 0.25;
@@ -54,12 +54,18 @@ export class MidGenerationCompactionService {
   ) {}
 
   async compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
-    const event = input.projectId && this.hookSink && this.hookContent
-      ? { boundary: 'context' as const, phase: 'before' as const,
-          operationId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
-          runId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
-          planRevision: 0, projectId: input.projectId, operationKind: 'compression' }
-      : null;
+    const event =
+      input.projectId && this.hookSink && this.hookContent
+        ? {
+            boundary: 'context' as const,
+            phase: 'before' as const,
+            operationId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
+            runId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
+            planRevision: 0,
+            projectId: input.projectId,
+            operationKind: 'compression',
+          }
+        : null;
     let state: Record<string, unknown> = {};
     let selectedPrompt: string | undefined;
     try {

@@ -66,7 +66,9 @@ export class HookConfigurationRouter {
   }
 }
 
-export interface DesktopAuthenticatedContext { userId: string | null }
+export interface DesktopAuthenticatedContext {
+  userId: string | null;
+}
 
 function requireActor(ctx: DesktopAuthenticatedContext): string {
   if (!ctx?.userId) throw new TRPCError({ code: 'UNAUTHORIZED', message: 'AUTHENTICATION_REQUIRED' });

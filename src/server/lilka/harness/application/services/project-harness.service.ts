@@ -271,19 +271,18 @@ export class ProjectHarnessService {
         originReview: null,
         manifestVersion: manifest?.schemaVersion ?? 1,
         resourceCounts: counts,
-        reconciliation:
-          sync
-            ? {
-                created: [],
-                updated: [],
-                archived: [],
-                conflicts: [],
-                pendingReview: [],
-                rejected: [],
-                pendingLocalChanges: sync?.pendingLocalChanges,
-                pendingFilesystemChanges: sync?.pendingFilesystemChanges,
-              }
-            : null,
+        reconciliation: sync
+          ? {
+              created: [],
+              updated: [],
+              archived: [],
+              conflicts: [],
+              pendingReview: [],
+              rejected: [],
+              pendingLocalChanges: sync?.pendingLocalChanges,
+              pendingFilesystemChanges: sync?.pendingFilesystemChanges,
+            }
+          : null,
         portable: {
           migrationState: portable.migrationState,
           root: portable.root,

@@ -8,7 +8,12 @@ test('catalog cleanup retains every model in the ordered Engine plan', async () 
     connection: { entityMetadatas: [], hasMetadata: (entity: unknown) => entity === AgentEntity },
     getRepository: () => ({
       find: async () => [
-        { executionSequence: [{ type: 'model', id: 'primary' }, { type: 'model', id: 'fallback' }] },
+        {
+          executionSequence: [
+            { type: 'model', id: 'primary' },
+            { type: 'model', id: 'fallback' },
+          ],
+        },
         { executionSequence: [{ type: 'acp', id: 'acp' }] },
       ],
     }),

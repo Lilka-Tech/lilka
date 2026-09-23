@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { ModuleRef } from '@nestjs/core';
 import type { FinishReason, LanguageModelUsage, TextStreamPart, ToolSet } from 'ai';
 import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
-import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engine-operation-error';
 import type { EngineRef } from '@/server/shared/types/execution-sequence';
 import type {
   AdvisorStreamEvent,
