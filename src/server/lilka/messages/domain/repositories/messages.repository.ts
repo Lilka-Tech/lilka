@@ -15,7 +15,12 @@ export abstract class MessagesRepository {
     generationRunId?: string,
     authorName?: string | null,
   ): Promise<MessageEntity>;
-  abstract createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity>;
+  abstract createAssistantConversationMessage(
+    conversationId: UUID,
+    result: AssistantGenerationResult,
+    actorUserId?: UUID | null,
+    generationRunId?: string,
+  ): Promise<MessageEntity>;
   abstract createUserTaskMessage(
     taskId: UUID,
     stepId: UUID | null,

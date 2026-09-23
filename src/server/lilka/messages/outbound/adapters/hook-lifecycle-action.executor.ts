@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { dirname } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
@@ -8,6 +9,7 @@ import { ConversationEntity } from '@/server/lilka/conversations/domain/entities
 import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
+import { HookReactionDispatcher } from '@/server/lilka/hooks/application/reactions';
 import type { ActionExecutionResult, RuntimeAction } from '@/server/lilka/hooks/application/runtime';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
@@ -50,6 +52,7 @@ export class HookLifecycleActionExecutor {
     private readonly discovery: ToolDiscoveryService,
     private readonly portableRoots: PortableRootResolver,
     private readonly portableFiles: PortableFilesystem,
+    private readonly reactions: HookReactionDispatcher,
   ) {}
 
   execute(
@@ -63,7 +66,7 @@ export class HookLifecycleActionExecutor {
     if (config.kind === 'command') return this.executeCommand(config, event, scope, state);
     if (config.kind === 'tool') return this.executeTool(config, event, scope, state);
     if (config.kind === 'mcp') return this.executeMcp(config, event, scope, state);
-    if (config.kind === 'transform') return this.executeTransform(config, event, scope, state);
+    if (config.kind === 'transform') return this.executeTransform(action, config, event, scope, state);
     if (config.kind === 'agent') return this.executeAgent(config, event, scope, state);
     if (config.kind === 'script') return this.executeScript(config, event, scope, state);
     throw new Error('HOOK_ACTION_UNAVAILABLE');
@@ -180,11 +183,15 @@ export class HookLifecycleActionExecutor {
   }
 
   private async executeTransform(
+    action: RuntimeAction,
     config: Extract<HookActionConfig, { kind: 'transform' }>,
     event: StableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
+    if (config.transform.id === 'memory-extraction') {
+      return this.dispatchMemoryExtraction(action, config, event, scope);
+    }
     if (config.transform.id === 'compression') {
       if (event.operationKind !== 'compression') return {};
       return {
@@ -210,6 +217,26 @@ export class HookLifecycleActionExecutor {
         },
       ],
     };
+  }
+
+  private async dispatchMemoryExtraction(
+    action: RuntimeAction,
+    config: Extract<HookActionConfig, { kind: 'transform' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+  ): Promise<ActionExecutionResult> {
+    if (event.boundary !== 'turn' || event.phase !== 'after' || event.trigger !== 'conversation') return {};
+    const revision = action.revision;
+    if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1) throw new Error('HOOK_MEMORY_REVISION_REQUIRED');
+    const runId = event.runId ?? event.operationId;
+    const target = memoryExtractionTarget(config.config.scope, event.projectId, scope.user);
+    await this.reactions.enqueue({
+      id: randomUUID(),
+      hookExecutionId: runId,
+      actionId: config.id,
+      actionSnapshot: { kind: 'memory-extraction', config: structuredClone(config), revision, scope: { ...scope }, target },
+    });
+    return {};
   }
 
   private async executeAgent(
@@ -356,4 +383,11 @@ export class HookLifecycleActionExecutor {
       child.stdin.end(output);
     });
   }
+}
+
+function memoryExtractionTarget(scope: unknown, projectId: string | undefined, userId: string): { type: 'user' | 'project'; id: string } {
+  if (scope === 'user') return { type: 'user', id: userId };
+  if (scope !== 'project') throw new Error('HOOK_MEMORY_SCOPE_REQUIRED');
+  if (!projectId) throw new Error('HOOK_MEMORY_PROJECT_REQUIRED');
+  return { type: 'project', id: projectId };
 }

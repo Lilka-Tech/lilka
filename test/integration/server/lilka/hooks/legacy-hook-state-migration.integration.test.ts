@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookActionEntity, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
@@ -28,7 +31,9 @@ describe('legacy Hook state migration', () => {
     await db.query('CREATE TABLE "behavior_hook_binding_entity" ("id" varchar PRIMARY KEY, "projectId" varchar)');
     migration = new LegacyHookStateMigrationSeed(db);
   });
-  afterEach(() => db.destroy());
+  afterEach(async () => {
+    if (db.isInitialized) await db.destroy();
+  });
 
   async function seed() {
     await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Legacy', useRtk: true, injectMemoryContext: false });
@@ -194,6 +199,44 @@ describe('legacy Hook state migration', () => {
       diagnostics: await db.getRepository(HookMigrationDiagnosticEntity).find({ order: { id: 'ASC' } }),
     });
     expect(after).toBe(before);
+  });
+  it('remains byte-stable when migration resumes after a database restart', async () => {
+    await db.destroy();
+    const directory = mkdtempSync(join(tmpdir(), 'hook-migration-restart-'));
+    const database = join(directory, 'lilka.sqlite');
+    const connect = () =>
+      new DataSource({
+        type: 'sqlite',
+        database,
+        synchronize: true,
+        entities: [ProjectEntity, HookDefinitionEntity, HookActionEntity, HookReactionDispatchEntity, HookMigrationDiagnosticEntity],
+      }).initialize();
+    try {
+      db = await connect();
+      await db.query('CREATE TABLE "system_behavior_setting_entity" ("id" varchar PRIMARY KEY, "behaviorKey" varchar, "projectId" varchar, "enabled" boolean)');
+      await db.query('CREATE TABLE "behavior_hook_binding_entity" ("id" varchar PRIMARY KEY, "projectId" varchar)');
+      migration = new LegacyHookStateMigrationSeed(db);
+      await seed();
+      expect(await migration.run()).toEqual({ definitions: 8, diagnostics: 4 });
+      const before = JSON.stringify({
+        definitions: await db.getRepository(HookDefinitionEntity).find({ order: { id: 'ASC' } }),
+        actions: await db.getRepository(HookActionEntity).find({ order: { id: 'ASC' } }),
+        diagnostics: await db.getRepository(HookMigrationDiagnosticEntity).find({ order: { id: 'ASC' } }),
+      });
+      await db.destroy();
+      db = await connect();
+      migration = new LegacyHookStateMigrationSeed(db);
+      expect(await migration.run()).toEqual({ definitions: 0, diagnostics: 0 });
+      const after = JSON.stringify({
+        definitions: await db.getRepository(HookDefinitionEntity).find({ order: { id: 'ASC' } }),
+        actions: await db.getRepository(HookActionEntity).find({ order: { id: 'ASC' } }),
+        diagnostics: await db.getRepository(HookMigrationDiagnosticEntity).find({ order: { id: 'ASC' } }),
+      });
+      expect(after).toBe(before);
+    } finally {
+      if (db.isInitialized) await db.destroy();
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
   it('rolls back all target writes when one target insert fails', async () => {
     await seed();

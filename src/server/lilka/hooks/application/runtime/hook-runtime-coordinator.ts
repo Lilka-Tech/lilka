@@ -5,6 +5,7 @@ type JsonObject = Record<string, unknown>;
 
 export interface RuntimeAction {
   id: string;
+  revision?: number;
   applicable: boolean;
   expression: string;
   config: Record<string, unknown>;

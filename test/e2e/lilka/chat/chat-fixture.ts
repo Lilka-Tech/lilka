@@ -45,25 +45,27 @@ export async function openAgentDraft(page: Page, agentName = 'Assistente Geral')
 export async function expectToolCall(page: Page, toolName: string): Promise<void> {
   const messages = page.getByRole('region', { name: 'Conversation messages' });
   const displayedName = toolName.replaceAll('_', ' ');
-  const modernDisclosure = messages.getByRole('button', { name: new RegExp(`^(?:Show|Hide) details for tool ${displayedName}$`, 'i') }).first();
+  const modernDisclosure = messages
+    .getByRole('button', { name: new RegExp(`^(?:Show|Hide) details for tool ${displayedName}(?: - (?:success|fail))?$`, 'i') })
+    .first();
   const activity = messages.getByRole('button', {
     name: 'Show activity details',
     exact: true,
   });
   const title = messages.getByTitle(toolName, { exact: true }).first();
   await expect(modernDisclosure.or(activity).or(title).first()).toBeVisible({ timeout: 15_000 });
-  if (await modernDisclosure.isVisible()) {
-    if ((await modernDisclosure.getAttribute('aria-expanded')) === 'false') await modernDisclosure.click();
-    await expect(modernDisclosure).toHaveAttribute('aria-expanded', 'true');
-    const detailsId = await modernDisclosure.getAttribute('aria-controls');
-    expect(detailsId).toBeTruthy();
-    await expect(page.locator(`[id="${detailsId}"]`)).toBeVisible();
-    return;
-  }
   // Persistence can regroup inline steps after the composer leaves streaming.
   // Re-resolve the current presentation until the actual card is accessible.
   await expect(async () => {
     if (await activity.isVisible()) await activity.click({ timeout: 1_000 });
+    if (await modernDisclosure.isVisible()) {
+      if ((await modernDisclosure.getAttribute('aria-expanded')) === 'false') await modernDisclosure.click({ timeout: 1_000 });
+      await expect(modernDisclosure).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+      const detailsId = await modernDisclosure.getAttribute('aria-controls', { timeout: 500 });
+      if (!detailsId) throw new Error(`Tool ${toolName} has no details association`);
+      await expect(page.locator(`[id="${detailsId}"]`)).toBeVisible({ timeout: 500 });
+      return;
+    }
     await expect(title).toBeVisible({ timeout: 500 });
     const disclosure = title.locator('xpath=ancestor::*[@role="button"][1]');
     const closedDisclosure = disclosure.locator('xpath=self::*[@aria-expanded="false"]');

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, Optional } 
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import type { Repository } from 'typeorm';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { ProjectSnapshotUnitOfWorkContract } from '@/server/lilka/projects/domain/contracts/project-snapshot-unit-of-work.contract';
 import { StepEntity } from '@/server/lilka/steps/domain/entities/step.entity';
 import { TriggerEntity } from '@/server/lilka/triggers/domain/entities/trigger.entity';
@@ -23,6 +24,7 @@ export class DeleteAgentUseCase {
     @Inject(ProjectLinkContract)
     private readonly projectLinkContract?: ProjectLinkContract,
     @Optional() private readonly unitOfWork?: ProjectSnapshotUnitOfWorkContract,
+    @Optional() @InjectRepository(HookDefinitionEntity) private readonly hooks?: Repository<HookDefinitionEntity>,
   ) {}
 
   async execute(id: UUID): Promise<AgentEntity> {
@@ -55,6 +57,7 @@ export class DeleteAgentUseCase {
     }
 
     await this.projectLinkContract?.unlinkAgentFromAllProjects(id);
+    await this.hooks?.delete({ ownerType: 'agent', ownerId: id });
     const deleted = await this.agentRepository.deleteAgent(id);
 
     this.logger.info(`Agent with id ${id} deleted`);

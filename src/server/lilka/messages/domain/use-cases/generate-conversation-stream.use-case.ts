@@ -848,7 +848,12 @@ export class GenerateConversationStreamUseCase {
         generation.usage.effectiveContextWindow = resolveEffectiveContextWindow(costModel.contextWindow, userSettings.contextWindowCapTokens) ?? undefined;
       }
 
-      const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(conversationId, generation, activeAccountId as UUID | null);
+      const assistantMessage = await this.messagesRepository.createAssistantConversationMessage(
+        conversationId,
+        generation,
+        activeAccountId as UUID | null,
+        generationRunId,
+      );
       if (journalState.call) {
         await this.executionJournal?.correlateMessage(journalState.call.id, assistantMessage.id);
         await this.executionJournal?.closeModelCall(journalState.call.id, 'completed', { finishReason: generation.finishReason, usage: generation.usage });

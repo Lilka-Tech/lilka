@@ -218,6 +218,7 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
           description: `E2E ACP agent: ${agentName}`,
           type: 'acp',
           acpProvider: { id: acpProvider.id },
+          executionSequence: [{ type: 'acp', id: acpProvider.id }],
           systemPrompt: `You are ${agentName}`,
         });
       } else {
@@ -225,6 +226,7 @@ async function seedAgency(app: INestApplication, seed: SeedPayload): Promise<See
           name: agentName,
           description: `E2E agent: ${agentName}`,
           model: { id: model.id },
+          executionSequence: [{ type: 'model', id: model.id }],
           systemPrompt: `You are ${agentName}`,
         });
       }

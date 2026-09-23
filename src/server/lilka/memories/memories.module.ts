@@ -115,6 +115,7 @@ import { MemoryCurationSchemaMigrationSeed } from './outbound/seed/memory-curati
     CurationTaskToolPolicyService,
     HistoryTriggerSchemaMigrationSeed,
     HistoryTriggerService,
+    HistoryCurationService,
   ],
 })
 export class MemoriesModule {}

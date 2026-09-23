@@ -258,6 +258,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     { provide: AdvisorExecutorContract, useClass: AdvisorExecutorAdapter },
   ],
   exports: [
+    StableAgentLifecycle,
     GenerateTaskStepMessageUseCase,
     MessageQueryService,
     ConversationGenerationRunService,

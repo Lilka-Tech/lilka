@@ -1,3 +1,5 @@
+import type { ReactionActionSnapshot } from '../../domain/entities/hook-reaction-dispatch.entity';
+
 export type ReactionStatus = 'pending' | 'running' | 'retry' | 'completed' | 'failed';
 export interface ReactionDispatch {
   id: string;
@@ -6,6 +8,7 @@ export interface ReactionDispatch {
   status: ReactionStatus;
   attempt: number;
   errorCode?: string;
+  actionSnapshot?: ReactionActionSnapshot;
 }
 export interface ReactionRepository {
   createUnique(input: Omit<ReactionDispatch, 'status' | 'attempt'>): Promise<ReactionDispatch>;

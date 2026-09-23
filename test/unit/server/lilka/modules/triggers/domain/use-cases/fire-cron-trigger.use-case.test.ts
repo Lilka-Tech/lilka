@@ -1,4 +1,5 @@
 import { describe, expect, it, mock } from 'bun:test';
+import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { ChangeTriggerStatusUseCase } from '@/server/lilka/triggers/domain/use-cases/change-trigger-status.use-case';
 import { FireCronTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-cron-trigger.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -57,6 +58,7 @@ function buildUseCase(
     { assertRunnable: async () => {} } as any,
     undefined,
     undefined,
+    new StableAgentLifecycle({ emit: async () => {} }),
   );
 
   return { useCase, createAgencyTask, executeSafely, conversationResume, changeTriggerStatus };

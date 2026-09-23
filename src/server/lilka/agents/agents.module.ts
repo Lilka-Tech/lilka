@@ -1,6 +1,7 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { HookDefinitionEntity } from '@/server/lilka/hooks/domain/entities/hook-definition.entity';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { ProjectsModule } from '@/server/lilka/projects/projects.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
@@ -35,7 +36,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity]),
+    TypeOrmModule.forFeature([AgentEntity, ToolCallPermissionEntity, ModelEntity, AcpProviderEntity, StepEntity, TriggerEntity, HookDefinitionEntity]),
     ToolsModule,
     forwardRef(() => ProjectsModule),
     SkillsModule,

@@ -862,10 +862,11 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-01–59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Tests execute traditional and fast/local Engines, progressive tools, shell+RTK, MCP, Agent-as-Tool, memory reload, AGENTS.md, compression threshold, interruption, async retry, snapshot round-trip, and double migration.
-- [ ] Source scans prove zero forbidden legacy runtime reads/names; all 59 ACs map to exact assertions in the coverage table.
-- [ ] `bun run generate:check`, `bun run check`, `bun run test`, `bun run test:e2e`, `bun run build`, and relevant real-provider opt-ins pass with counts recorded.
-- [ ] Build gate passes; commit is `test(hooks): prove hook action runtime`.
+- [x] Tests execute traditional and fast/local Engines, progressive tools, shell+RTK, MCP, Agent-as-Tool, memory reload, AGENTS.md, compression threshold, interruption, async retry, snapshot round-trip, and double migration.
+- [x] Source scans prove zero forbidden legacy runtime reads/names; all 59 ACs map to exact assertions in the coverage table.
+- [x] `bun run generate:check`, `bun run check`, `bun run test`, `bun run test:e2e`, `bun run build`, and relevant real-provider opt-ins pass with counts recorded.
+- [x] Build gate passes; commit is `test(hooks): prove hook action runtime`.
+**Evidence**: `bun run generate:check`, `bun run check`, and `bun run build` passed. The full Bun suite passed 1185/1185 batches with mutation suite passed; the browser suite passed 237/237 active scenarios with one provider opt-in skipped. The separate LM Studio opt-in passed 1/1; the real ai-memory provider opt-in passed 1/1 with 17 assertions. Scheduled Hook, memory extraction, immutable queued Action snapshot, and existing SQLite migration tests passed in the full suite. The forbidden legacy runtime source scan returned zero matches, and `coverage.md` maps HAR-01–59 to 206 existing file:line assertions. The independent Verifier follows this task commit.
 **Tests**: e2e
 **Gate**: build
 

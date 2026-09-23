@@ -58,6 +58,7 @@ export class HookLifecycleTraceWriter {
           actionId: item.actionId,
           planRevision: item.planRevision,
           event: item.event,
+          ...(boundary.triggerId ? { trigger: { kind: boundary.trigger, id: boundary.triggerId } } : {}),
           attempt: item.attempt,
           condition: item.condition,
           effectTypes: item.effectTypes,

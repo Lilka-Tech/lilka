@@ -3,11 +3,16 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, LessThanOrEqual, Repository } from 'typeorm';
 import type { ReactionDispatch, ReactionRepository } from '../../application/reactions';
 import { HookReactionDispatchEntity } from '../../domain/entities/hook-reaction-dispatch.entity';
+import { HookReactionSnapshotMigrationSeed } from '../migration/hook-reaction-snapshot-migration.seed';
 
 @Injectable()
 export class TypeOrmReactionRepository implements ReactionRepository {
-  constructor(@InjectRepository(HookReactionDispatchEntity) private readonly rows: Repository<HookReactionDispatchEntity>) {}
+  constructor(
+    @InjectRepository(HookReactionDispatchEntity) private readonly rows: Repository<HookReactionDispatchEntity>,
+    private readonly migration?: HookReactionSnapshotMigrationSeed,
+  ) {}
   async createUnique(input: Omit<ReactionDispatch, 'status' | 'attempt'>): Promise<ReactionDispatch> {
+    await this.migration?.run();
     const existing = await this.rows.findOneBy({ hookExecutionId: input.hookExecutionId, actionId: input.actionId });
     if (existing) return this.toDispatch(existing);
     try {
@@ -17,6 +22,7 @@ export class TypeOrmReactionRepository implements ReactionRepository {
     }
   }
   async claim(id: string): Promise<ReactionDispatch | null> {
+    await this.migration?.run();
     const result = await this.rows
       .createQueryBuilder()
       .update()
@@ -35,9 +41,11 @@ export class TypeOrmReactionRepository implements ReactionRepository {
     await this.rows.update({ id }, { status: 'failed', failureCode: errorCode });
   }
   async recoverRunning(staleBefore = new Date()) {
+    await this.migration?.run();
     const stale = await this.rows.findBy({ status: 'running', claimedAt: LessThanOrEqual(staleBefore) });
     if (stale.length) await this.rows.update({ id: In(stale.map(({ id }) => id)) }, { status: 'retry', claimedAt: null, claimedBy: null });
-    return stale.map(({ id }) => id);
+    const ready = await this.rows.findBy([{ status: 'pending' }, { status: 'retry' }]);
+    return ready.map(({ id }) => id);
   }
   private toDispatch(row: HookReactionDispatchEntity): ReactionDispatch {
     return {
@@ -46,6 +54,7 @@ export class TypeOrmReactionRepository implements ReactionRepository {
       actionId: row.actionId,
       status: row.status,
       attempt: row.attempt,
+      ...(row.actionSnapshot ? { actionSnapshot: row.actionSnapshot } : {}),
       ...(row.failureCode ? { errorCode: row.failureCode } : {}),
     };
   }

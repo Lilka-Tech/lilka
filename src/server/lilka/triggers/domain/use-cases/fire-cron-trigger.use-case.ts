@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -6,6 +7,7 @@ import { Repository } from 'typeorm';
 import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { QueryConversationByIdUseCase } from '@/server/lilka/conversations/domain/use-cases/query-conversation-by-id.use-case';
 import { HistoryTriggerContract } from '@/server/lilka/memories/domain/contracts/history-trigger.contract';
+import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { CreateNotificationUseCase } from '@/server/lilka/notifications/domain/use-cases/create-notification.use-case';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { NotificationType } from '@/server/shared/enums/notifications/notification-type.enum';
@@ -13,9 +15,10 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ConversationResumeContract } from '../contracts/conversation-resume.contract';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
+import type { TriggerEntity } from '../entities/trigger.entity';
 import { TriggerRepository } from '../repositories/trigger.repository';
 import { TriggerScopePolicyService } from '../services/trigger-scope-policy.service';
-import { createTriggerExecutionEnvelope } from '../types/trigger-execution.types';
+import { createTriggerExecutionEnvelope, type TriggeredTaskContext } from '../types/trigger-execution.types';
 import { ChangeTriggerStatusUseCase } from './change-trigger-status.use-case';
 
 const DEFAULT_RESUME_PROMPT = 'Continue where you left off.';
@@ -39,25 +42,17 @@ export class FireCronTriggerUseCase {
     private readonly triggerScopePolicy: TriggerScopePolicyService,
     @Optional() private readonly createNotificationUseCase?: CreateNotificationUseCase,
     @InjectRepository(AgencyEntity) private readonly agencies?: Repository<AgencyEntity>,
+    @Optional() private readonly lifecycle?: StableAgentLifecycle,
   ) {}
 
   async handle(event: CronTickEvent): Promise<void> {
     this.logger.info({ subscriberId: event.subscriberId, cronExpression: event.cronExpression }, 'Cron trigger fired');
 
-    const trigger = await this.triggerRepository.findRunnableById(event.subscriberId);
-    if (!trigger || trigger.type !== TriggerType.CRON || !trigger.isActive) {
-      this.logger.debug({ subscriberId: event.subscriberId }, 'Skipping inactive or missing cron trigger');
-      return;
-    }
-    try {
-      await this.triggerScopePolicy.assertRunnable(trigger);
-    } catch (error) {
-      this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale cron trigger');
-      return;
-    }
+    const trigger = await this.findRunnable(event.subscriberId);
+    if (!trigger) return;
 
     if (trigger.historySettingId) {
-      await this.moduleRef.get(HistoryTriggerContract, { strict: false }).fire(trigger);
+      await this.runScheduledLifecycle(trigger, () => this.moduleRef.get(HistoryTriggerContract, { strict: false }).fire(trigger));
       return;
     }
 
@@ -90,45 +85,80 @@ export class FireCronTriggerUseCase {
       }),
     };
 
-    if (trigger.agentId) {
-      const [task, taskErr] = await this.taskExecution.createAgentTask(trigger.agentId, input, taskContext);
-      if (taskErr) {
-        this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create agent task for cron trigger');
-        if (this.createNotificationUseCase) {
-          void this.createNotificationUseCase.execute({
-            type: NotificationType.TRIGGER_FAILED,
-            title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
-            description: taskErr.message,
-            metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
-          });
-        }
-        return;
-      }
-      if (task) this.taskExecution.executeSafely(task.id);
-      return;
+    await this.runScheduledLifecycle(
+      trigger,
+      async () => {
+        await this.dispatchTask(trigger, input, taskContext, event);
+      },
+      taskContext.triggerExecution.id,
+    );
+  }
+
+  private async findRunnable(subscriberId: string): Promise<TriggerEntity | null> {
+    const trigger = await this.triggerRepository.findRunnableById(subscriberId);
+    if (!trigger || trigger.type !== TriggerType.CRON || !trigger.isActive) {
+      this.logger.debug({ subscriberId }, 'Skipping inactive or missing cron trigger');
+      return null;
     }
+    try {
+      await this.triggerScopePolicy.assertRunnable(trigger);
+      return trigger;
+    } catch (error) {
+      this.logger.warn({ triggerId: trigger.id, reason: error instanceof Error ? error.message : String(error) }, 'Skipping stale cron trigger');
+      return null;
+    }
+  }
 
-    if (!trigger.agencyId) return;
+  private async runScheduledLifecycle(
+    trigger: { id: string; projectId: string | null; agentId: string | null; agencyId: string | null },
+    dispatch: () => Promise<void>,
+    operationId: string = randomUUID(),
+  ): Promise<void> {
+    if (!this.lifecycle) throw new Error('Scheduled Hook lifecycle is unavailable');
+    await this.lifecycle.execute(
+      {
+        boundary: 'run',
+        operationId,
+        runId: operationId,
+        planRevision: 0,
+        projectId: trigger.projectId ?? undefined,
+        agentId: trigger.agentId ?? undefined,
+        operationKind: 'scheduled-automation',
+        trigger: 'schedule',
+        triggerId: trigger.id,
+      },
+      dispatch,
+    );
+  }
 
-    await this.agencies?.findOne({ where: { id: trigger.agencyId as never } });
-
-    const [task, taskErr] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, taskContext);
+  private async dispatchTask(
+    trigger: { id: string; projectId: string | null; name: string | null; agentId: string | null; agencyId: string | null },
+    input: string,
+    taskContext: TriggeredTaskContext,
+    event: CronTickEvent,
+  ): Promise<void> {
+    const { agentId, agencyId } = trigger;
+    if (!agentId && !agencyId) return;
+    if (!agentId && agencyId) await this.agencies?.findOne({ where: { id: agencyId as never } });
+    const [task, taskErr] = agentId
+      ? await this.taskExecution.createAgentTask(agentId, input, taskContext)
+      : await this.taskExecution.createAgencyTask(agencyId as string, input, taskContext);
     if (taskErr) {
       this.logger.error({ triggerId: trigger.id, error: taskErr.message }, 'Failed to create task for cron trigger');
-      if (this.createNotificationUseCase) {
-        void this.createNotificationUseCase.execute({
-          type: NotificationType.TRIGGER_FAILED,
-          title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
-          description: taskErr.message,
-          metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
-        });
-      }
+      this.notifyTaskFailure(trigger, event, taskErr.message);
       return;
     }
+    if (task) this.taskExecution.executeSafely(task.id);
+  }
 
-    if (task) {
-      this.taskExecution.executeSafely(task.id);
-    }
+  private notifyTaskFailure(trigger: { id: string; name: string | null }, event: CronTickEvent, message: string): void {
+    if (!this.createNotificationUseCase) return;
+    void this.createNotificationUseCase.execute({
+      type: NotificationType.TRIGGER_FAILED,
+      title: `Trigger falhou: ${trigger.name ?? 'Cron trigger'}`,
+      description: message,
+      metadata: { triggerId: trigger.id, cronExpression: event.cronExpression },
+    });
   }
 
   private async handleConversationResume(

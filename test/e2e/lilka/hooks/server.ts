@@ -8,7 +8,7 @@ async function main() {
   const runtime = isolateServerRuntime();
   exitWhenOrphaned();
   const { createChatE2EServer } = await import('../chat/setup');
-  const { baseUrl } = await createChatE2EServer();
+  const { baseUrl } = await createChatE2EServer({ realProvider: process.env.LILKA_HOOK_REAL_PROVIDER === '1' });
   writeFileSync(path.resolve(__dirname, '.server-url'), baseUrl);
   const vite = await createServer({
     root: path.resolve(__dirname, '../../../../src/client/lilka'),

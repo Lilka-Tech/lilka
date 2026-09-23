@@ -310,7 +310,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-58 | UI and transparency | T52–T53, T31–T32 | In Progress |
 | HAR-59 | UI and transparency | T51–T53, T31–T32 | In Progress |
 
-**Coverage:** 59 total, 59 mapped to tasks; HAR-55–59 await execution evidence.
+**Coverage:** 59 total, 59 mapped to tasks and to exact assertions in `coverage.md`. T32 execution gates passed; rows still marked In Progress remain open for the independent Verifier's outcome and discrimination checks.
 
 ## Success Criteria
 

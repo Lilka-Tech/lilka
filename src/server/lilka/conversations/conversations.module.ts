@@ -56,6 +56,7 @@ import { ConversationTransitionLogMigrationSeed } from './outbound/seed/conversa
     ConversationPortableMetadataMigrationSeed,
   ],
   exports: [
+    forwardRef(() => MessagesModule),
     ConversationTargetScopeService,
     ConversationRepository,
     CreateConversationUseCase,

@@ -38,6 +38,7 @@ export class HistoryCurationService implements OnModuleDestroy {
   private busy = false;
   private stopping = false;
   private activeRun: Promise<void> = Promise.resolve();
+  private memoryRunQueue: Promise<void> = Promise.resolve();
   private interruptActive?: (reason: 'curation-budget-exceeded' | 'curation-shutdown') => Promise<void>;
   constructor(
     @InjectDataSource() private readonly db: DataSource,
@@ -51,6 +52,7 @@ export class HistoryCurationService implements OnModuleDestroy {
     this.stopping = true;
     await this.interruptActive?.('curation-shutdown');
     await this.activeRun;
+    await this.memoryRunQueue;
   }
 
   async validateAgency(purpose: 'memory' | 'chronicle', images: boolean): Promise<CurationStageBindings> {
@@ -95,7 +97,29 @@ export class HistoryCurationService implements OnModuleDestroy {
     return this.run(batch.authority.target.type === 'project' ? batch.authority.target.id : undefined, batchId);
   }
 
-  async run(projectId?: string, reassessmentBatchId?: string): Promise<{ processed: number }> {
+  async runGenerationMemory(generationRunId: string, scope: 'user' | 'project', targetId?: string): Promise<{ processed: number }> {
+    const scheduled = this.memoryRunQueue.then(async () => {
+      while (this.busy && !this.stopping) await this.activeRun;
+      if (this.stopping) throw new Error('HOOK_MEMORY_CURATION_STOPPING');
+      const projectId = scope === 'project' ? await this.lilkaSources.projectForGenerationRun(generationRunId) : undefined;
+      const resolvedTargetId = projectId ?? (await this.history.principal());
+      if (targetId && targetId !== resolvedTargetId) throw new Error('HOOK_MEMORY_CAPTURED_SCOPE_CHANGED');
+      const sources = await this.lilkaSources.collectGenerationRun(generationRunId, projectId);
+      if (!sources.length) return { processed: 0 };
+      return this.run(
+        projectId,
+        undefined,
+        sources.map((source) => source.id),
+      );
+    });
+    this.memoryRunQueue = scheduled.then(
+      () => undefined,
+      () => undefined,
+    );
+    return await scheduled;
+  }
+
+  async run(projectId?: string, reassessmentBatchId?: string, exactSourceIds?: string[]): Promise<{ processed: number }> {
     if (this.busy || this.stopping) throw new Error('History curation is already running');
     this.busy = true;
     let finishRun!: () => void;
@@ -105,15 +129,28 @@ export class HistoryCurationService implements OnModuleDestroy {
     try {
       const setting = await this.history.setting(projectId);
       const personal = projectId ? await this.history.setting() : setting;
-      if (!reassessmentBatchId) await this.lilkaSources.collect(projectId);
+      if (!reassessmentBatchId && !exactSourceIds) await this.lilkaSources.collect(projectId);
       await this.batches.recoverExpired();
       let processed = 0;
+      let exactBatchId: string | undefined;
       for (const purpose of ['memory', 'chronicle'] as const) {
         if (this.stopping) break;
+        if (exactSourceIds && purpose !== 'memory') continue;
         if (reassessmentBatchId && purpose !== 'memory') continue;
         if (purpose === 'chronicle' && !setting.chroniclesEnabled) continue;
-        if (!reassessmentBatchId && purpose === 'memory' && !personal.policy.enabled) continue;
-        const pending = reassessmentBatchId ? [] : await pendingCurationSources(this.db, setting, personal, purpose);
+        if (!reassessmentBatchId && !exactSourceIds && purpose === 'memory' && !personal.policy.enabled) continue;
+        const pending = reassessmentBatchId
+          ? []
+          : exactSourceIds
+            ? await this.db
+                .getRepository(HistorySourceEntity)
+                .createQueryBuilder('source')
+                .where('source.id IN (:...ids)', { ids: exactSourceIds })
+                .andWhere('source.principalId = :principal AND source.state = :state', { principal: setting.principalId, state: 'available' })
+                .andWhere(setting.scopeType === 'project' ? 'source.projectId = :projectId' : '1 = 1', { projectId: setting.scopeId })
+                .getMany()
+            : await pendingCurationSources(this.db, setting, personal, purpose);
+        if (exactSourceIds && pending.length !== exactSourceIds.length) throw new Error('HOOK_MEMORY_SOURCE_SCOPE_CHANGED');
         const queueQuery = this.db
           .getRepository(CurationBatchEntity)
           .createQueryBuilder('batch')
@@ -132,29 +169,31 @@ export class HistoryCurationService implements OnModuleDestroy {
           .orderBy('batch.createdAt', 'ASC')
           .addOrderBy('batch.id', 'ASC')
           .take(1);
-        const queue = await queueQuery.getMany();
-        if (pending.length)
-          queue.push(
-            await this.batches.enqueue({
-              purpose,
-              authority: {
-                principalId: setting.principalId,
-                target: { type: setting.scopeType as MemoryStoreScopeType, id: setting.scopeId },
-                policyVersion: setting.version,
-                deviceId: personal.deviceId,
-                capturePolicyVersion: personal.version,
-              },
-              sources: pending.map((source) => ({
-                id: source.id,
-                kind: source.kind,
-                hash: source.hash,
-                observedAt: source.observedAt.toISOString(),
-                localDate: source.localDate,
-              })),
-            }),
-          );
+        const queue = exactSourceIds ? [] : await queueQuery.getMany();
+        if (pending.length) {
+          const admitted = await this.batches.enqueue({
+            purpose,
+            authority: {
+              principalId: setting.principalId,
+              target: { type: setting.scopeType as MemoryStoreScopeType, id: setting.scopeId },
+              policyVersion: setting.version,
+              deviceId: personal.deviceId,
+              capturePolicyVersion: personal.version,
+            },
+            sources: pending.map((source) => ({
+              id: source.id,
+              kind: source.kind,
+              hash: source.hash,
+              observedAt: source.observedAt.toISOString(),
+              localDate: source.localDate,
+            })),
+          });
+          queue.push(admitted);
+          if (exactSourceIds) exactBatchId = admitted.id;
+        }
         for (const batch of queue.slice(0, 1)) {
           if (this.stopping) break;
+          if (batch.state !== 'pending') continue;
           if (
             batch.authority.policyVersion !== setting.version ||
             ((batch.authority.reassessment || batch.sources.some((source) => source.kind === 'computer-history')) &&
@@ -302,6 +341,10 @@ export class HistoryCurationService implements OnModuleDestroy {
             await this.batches.finish(batch.id, claimed.leaseToken!, 'unknown').catch(() => {});
           }
         }
+      }
+      if (exactBatchId) {
+        const finalBatch = await this.db.getRepository(CurationBatchEntity).findOneByOrFail({ id: exactBatchId });
+        if (finalBatch.state !== 'completed') throw new Error(finalBatch.errorCode ?? 'HOOK_MEMORY_CURATION_INCOMPLETE');
       }
       await this.db.getRepository(HistorySettingEntity).update(setting.id, { lastProcessedAt: new Date() });
       await this.history.expire();

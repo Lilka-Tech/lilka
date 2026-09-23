@@ -103,7 +103,12 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result;
   }
 
-  async createAssistantConversationMessage(conversationId: UUID, result: AssistantGenerationResult, actorUserId?: UUID | null): Promise<MessageEntity> {
+  async createAssistantConversationMessage(
+    conversationId: UUID,
+    result: AssistantGenerationResult,
+    actorUserId?: UUID | null,
+    generationRunId?: string,
+  ): Promise<MessageEntity> {
     const normalizedText = this.normalizeAssistantText(result.text);
     this.logger.info(
       `Creating assistant conversation message: ${JSON.stringify({ conversationId, textLength: normalizedText.length, streamParts: result.streamParts.length })}`,
@@ -115,6 +120,7 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
       this.messageRepo.save({
         role: MessageRole.ASSISTANT,
         actorUserId: actorUserId ?? null,
+        generationRunId: generationRunId ?? null,
         content: normalizedText,
         output: normalizedText,
         streamParts: result.streamParts,

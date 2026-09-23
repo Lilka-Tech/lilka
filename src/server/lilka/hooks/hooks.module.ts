@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
+import { MemoriesModule } from '../memories/memories.module';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { SkillFileSyncService } from '../skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '../skills/domain/services/skill-script.service';
@@ -24,12 +25,14 @@ import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-disp
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
 import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
+import { HookReactionSnapshotMigrationSeed } from './outbound/migration/hook-reaction-snapshot-migration.seed';
 import { LegacyHookStateMigrationSeed } from './outbound/migration/legacy-hook-state-migration.seed';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
 @Module({
   imports: [
     SkillsModule,
+    MemoriesModule,
     TypeOrmModule.forFeature([
       HookDefinitionEntity,
       HookReactionDispatchEntity,
@@ -42,6 +45,7 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     ]),
   ],
   providers: [
+    HookReactionSnapshotMigrationSeed,
     TypeOrmReactionRepository,
     ReactionActionHandlerRegistry,
     TypeOrmReactionExecutor,
@@ -64,6 +68,13 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       inject: [TypeOrmReactionRepository, ReactionPublisher, ReactionExecutor],
     },
   ],
-  exports: [TypeOrmReactionRepository, HookReactionWorker, ReactionActionHandlerRegistry, RegisteredSkillScriptCatalog, LegacyHookStateMigrationSeed],
+  exports: [
+    TypeOrmReactionRepository,
+    HookReactionDispatcher,
+    HookReactionWorker,
+    ReactionActionHandlerRegistry,
+    RegisteredSkillScriptCatalog,
+    LegacyHookStateMigrationSeed,
+  ],
 })
 export class HooksModule {}

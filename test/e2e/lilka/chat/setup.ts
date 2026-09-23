@@ -64,7 +64,7 @@ export interface ChatE2EContext {
   mockAi: MockAiAdapter;
 }
 
-export async function createChatE2EServer(): Promise<ChatE2EContext> {
+export async function createChatE2EServer(options: { realProvider?: boolean } = {}): Promise<ChatE2EContext> {
   const mockAi = new MockAiAdapter();
 
   const builder = Test.createTestingModule({
@@ -91,7 +91,7 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
     ],
   });
 
-  builder.overrideProvider(AiContract).useValue(mockAi);
+  if (!options.realProvider) builder.overrideProvider(AiContract).useValue(mockAi);
   builder.overrideProvider(ProvidersSeed).useClass(NoOpSeed);
   builder.overrideProvider(ModelPreferenceSeed).useClass(NoOpSeed);
   builder.overrideProvider(ToolBootstrapService).useClass(NoOpSeed);
@@ -193,7 +193,7 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   const dataSource = app.get(DataSource);
   const settings = await app.get(GetOrCreateDefaultUserSettingsUseCase).execute();
   await app.get(AgentSeed).runPostListenBootstrap();
-  await configureDefaultAgentModel(app);
+  await configureDefaultAgentModel(app, options);
   const project = (await app.get(DataSource).getRepository('ProjectEntity').find())[0];
   const provider = await app.get(CreateProviderUseCase).execute({ name: 'typesafe', apiKey: 'e2e-key', baseUrl: 'https://e2e-typesafe.local' });
   const model = await app
@@ -226,7 +226,12 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
     systemPrompt: 'Answer through the ACP stream.',
   });
   await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: acpAgent.id });
-  const generativeModel = await app.get(DataSource).getRepository('ModelEntity').findOneByOrFail({ name: 'e2e-mock-model' });
+  const generativeModel = await app
+    .get(DataSource)
+    .getRepository('ModelEntity')
+    .findOneByOrFail({
+      name: options.realProvider ? 'qwen/qwen3-4b' : 'e2e-mock-model',
+    });
   const advisor = await app.get(CreateAgentUseCase).execute({
     name: 'Research E2E Advisor',
     description: 'Inspector delegation fixture',
@@ -283,14 +288,12 @@ async function clearConversationState(app: INestApplication): Promise<void> {
   await dataSource.createQueryBuilder().delete().from(ConversationEntity).execute();
 }
 
-async function configureDefaultAgentModel(app: INestApplication): Promise<void> {
-  const provider = await app.get(CreateProviderUseCase).execute({
-    name: 'e2e-mock-provider',
-    baseUrl: 'http://mock.local',
-  });
+async function configureDefaultAgentModel(app: INestApplication, options: { realProvider?: boolean }): Promise<void> {
+  const fixture = modelFixture(options);
+  const provider = await app.get(CreateProviderUseCase).execute(fixture.provider);
   const model = await app.get(CreateModelUseCase).execute({
     providerId: provider.id,
-    name: 'e2e-mock-model',
+    name: fixture.modelName,
     supportsStreaming: true,
     supportsTools: true,
   });
@@ -306,4 +309,10 @@ async function configureDefaultAgentModel(app: INestApplication): Promise<void> 
     app.get(EnsureDefaultProjectUseCase).execute = async () => (await db.getRepository('ProjectEntity').findOneByOrFail({ id: project.id })) as never;
     await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: defaultAgent.id });
   }
+}
+
+function modelFixture(options: { realProvider?: boolean }) {
+  return options.realProvider
+    ? { provider: { name: 'lmstudio', baseUrl: 'http://127.0.0.1:1234/v1' }, modelName: 'qwen/qwen3-4b' }
+    : { provider: { name: 'e2e-mock-provider', baseUrl: 'http://mock.local' }, modelName: 'e2e-mock-model' };
 }

@@ -43,6 +43,7 @@ async function saveEmptyHook(page: Page, scope: Scope, ids: Identity, resolution
   const region = await openScope(page, scope, ids);
   const settings = scope === 'user' ? await query<{ id: string; activeAccountId: string | null }>('userSettingsRouter.queryUserSettings') : null;
   const ownerId = scope === 'user' ? (settings?.activeAccountId ?? settings?.id) : scope === 'project' ? ids.projectId : ids.agentId;
+  if (!ownerId) throw new Error(`No ${scope} Hook owner`);
   const existing = await query<Array<{ id: string }>>('hookConfigurationRouter.listHooks', { owner: { type: scope, id: ownerId } });
   if (existing[0]) await expect(region).toHaveAttribute('data-hook-definition-id', existing[0].id);
   await region.getByLabel('Hook boundary').selectOption('run');
@@ -51,6 +52,19 @@ async function saveEmptyHook(page: Page, scope: Scope, ids: Identity, resolution
   await region.getByLabel('Hook enabled').setChecked(enabled);
   await region.getByRole('button', { name: `Save ${scope} Hook` }).click();
   await expect(region.getByLabel('Saved Hook owner')).toBeVisible();
+  await expect
+    .poll(async () => {
+      const definitionId = await region.getAttribute('data-hook-definition-id');
+      const definitions = await query<Array<{ id: string; boundary: string; phase: string; resolution: string; enabled: boolean }>>(
+        'hookConfigurationRouter.listHooks',
+        {
+          owner: { type: scope, id: ownerId },
+        },
+      );
+      const saved = definitions.find((definition) => definition.id === definitionId);
+      return saved && [saved.boundary, saved.phase, saved.resolution, saved.enabled];
+    })
+    .toEqual(['run', 'before', resolution, enabled]);
   return region;
 }
 
@@ -135,6 +149,7 @@ test('Configured command Action executes in a real chat run and appears in inspe
   await page.reload();
   await expect(region.locator('[data-action-kind="command"]')).toBeVisible();
   await page.goto(`/projects/${ids.projectId}/chat?agent=${ids.agentId}`);
+  await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(ids.agentId);
   const message = page.getByRole('textbox', { name: 'Message', exact: true });
   await expect(message).toBeEnabled({ timeout: 15_000 });
   await message.fill('Hook lifecycle inspection');

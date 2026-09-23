@@ -14,6 +14,7 @@ export interface StableLifecycleEvent {
   operationKind?: string;
   parentRunId?: string;
   trigger?: 'conversation' | 'child' | 'manual' | 'schedule';
+  triggerId?: string;
   fallback?: boolean;
   signal?: AbortSignal;
 }
