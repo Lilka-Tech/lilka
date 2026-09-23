@@ -6,7 +6,7 @@ import { TraceRedactionService } from '@/server/lilka/execution-traces/domain/se
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 function matches(record: Record<string, unknown>, where: Record<string, unknown> | undefined): boolean {
-  return !where || Object.entries(where).every(([key, value]) => record[key] === value);
+  return !where || Object.entries(where).every(([key, value]) => value && typeof value === 'object' && '_type' in value && value._type === 'isNull' ? record[key] == null : record[key] === value);
 }
 
 function fakeRepository<T extends Record<string, any>>(seed: T[] = []) {
@@ -72,6 +72,27 @@ function fakeRepository<T extends Record<string, any>>(seed: T[] = []) {
 }
 
 describe('ExecutionTraceService', () => {
+  it('attaches a provisional Hook trace to the conversation without losing its identity', async () => {
+    const projectId = randomUUID();
+    const conversationId = randomUUID();
+    const generationRunId = randomUUID();
+    const provisional = { id: randomUUID(), projectId, conversationId: null, generationRunId, status: 'running' };
+    const traces = fakeRepository([provisional]);
+    const service = new ExecutionTraceService(
+      createPinoLoggerMock() as any,
+      traces as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      fakeRepository() as any,
+      new TraceRedactionService(),
+    );
+    const trace = await service.ensureConversationTrace({ projectId, conversationId, generationRunId });
+    expect(trace.id).toBe(provisional.id);
+    expect(traces.rows).toHaveLength(1);
+    expect(traces.rows[0]?.conversationId).toBe(conversationId);
+  });
   it('persists monotonic events and enforces project scope when reading', async () => {
     const projectId = randomUUID();
     const taskId = randomUUID();

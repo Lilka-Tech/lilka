@@ -1,8 +1,9 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
+import { randomUUID } from 'node:crypto';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { type DeepPartial } from 'typeorm';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
-import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { MemoryExtractionStatus } from '@/server/shared/enums/memories/memory-extraction-status.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -24,8 +25,7 @@ export class UpdateConversationUseCase {
     private readonly transitions: ConversationTransitionService,
     private readonly queryConversationById: QueryConversationByIdUseCase,
     @Optional() private readonly autoIngest?: ConversationAutoIngestContract,
-    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
-    @Optional() private readonly sessionContextService?: SessionContextService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   async execute(input: UpdateConversationInput) {
@@ -71,16 +71,20 @@ export class UpdateConversationUseCase {
       }
     }
 
-    const updated = await this.conversationRepository.updateConversation(id, data);
-
-    if (data.archived === true && prior && !prior.archived && updated.projectId && updated.kind !== ConversationKind.AGENCY) {
-      await this.lifecycleHooks?.emitAndWait({
-        hookEvent: 'SessionEnd',
-        projectId: updated.projectId,
-        conversationId: id,
-        sessionId: id,
-      });
-      await this.sessionContextService?.clear(id);
+    const closing = data.archived === true && prior && !prior.archived && prior.projectId && prior.kind !== ConversationKind.AGENCY;
+    const sink = closing ? this.moduleRef?.get(ScopedLifecycleSink, { strict: false }) : undefined;
+    const runId = randomUUID();
+    const lifecycle = { boundary: 'run' as const, operationId: runId, runId, planRevision: 0,
+      projectId: prior?.projectId ?? undefined, agentId: prior?.kind === ConversationKind.AGENT ? prior.targetId ?? undefined : undefined,
+      trigger: 'manual' as const, operationKind: 'conversation-archive' };
+    if (closing) await sink?.emit({ ...lifecycle, phase: 'before' });
+    let updated: ConversationEntity;
+    try {
+      updated = await this.conversationRepository.updateConversation(id, data);
+      if (closing) await sink?.emit({ ...lifecycle, phase: 'after' });
+    } catch (error) {
+      if (closing) await sink?.emit({ ...lifecycle, phase: 'error' });
+      throw error;
     }
 
     if (data.memoryExtractionStatus === MemoryExtractionStatus.COMPLETED && updated.projectId && this.autoIngest) {

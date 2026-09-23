@@ -68,6 +68,6 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       inject: [TypeOrmReactionRepository, ReactionPublisher, ReactionExecutor],
     },
   ],
-  exports: [TypeOrmReactionRepository, HookReactionWorker, ReactionActionHandlerRegistry, RegisteredSkillScriptCatalog],
+  exports: [TypeOrmReactionRepository, HookReactionWorker, ReactionActionHandlerRegistry, RegisteredSkillScriptCatalog, LegacyHookStateMigrationSeed],
 })
 export class HooksModule {}

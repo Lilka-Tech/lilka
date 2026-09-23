@@ -16,7 +16,7 @@ export class WorkspaceCommandSafetyService {
     return `${sandbox.shell} ${sandbox.args.map((arg) => this.shellQuote(arg)).join(' ')} /bin/zsh -lc ${this.shellQuote(`GIT_OPTIONAL_LOCKS=0 ${command}`)}`;
   }
 
-  sandboxProcess(workspaceCwd: string, deniedReadPaths: string[] = []): { shell: string; args: string[]; env: Record<string, string> } {
+  sandboxProcess(workspaceCwd: string, deniedReadPaths: string[] = [], allowedReadPaths: string[] = []): { shell: string; args: string[]; env: Record<string, string> } {
     if (process.platform !== 'darwin') {
       throw new BadRequestException({
         code: 'WORKSPACE_SANDBOX_UNAVAILABLE',
@@ -26,6 +26,8 @@ export class WorkspaceCommandSafetyService {
     const root = realpathSync(resolve(workspaceCwd));
     const writableRoots = [root, ...readWorkspaceBundleRootsSync(root)].map((path) => this.sandboxLiteral(path));
     const allowedWorkspacePaths = `(require-any ${writableRoots.map((path) => `(subpath "${path}")`).join(' ')})`;
+    const allowedReadRoots = allowedReadPaths.map((path) => this.sandboxLiteral(realpathSync(resolve(path))));
+    const allowedHomeReads = `(require-any ${[...writableRoots, ...allowedReadRoots].map((path) => `(subpath "${path}")`).join(' ')})`;
     const rootArtifacts = basename(dirname(root)) === 'terminals' ? dirname(dirname(root)) : null;
     const deniedRootReads = rootArtifacts
       ? [`(deny file-read* (require-all (subpath "${this.sandboxLiteral(rootArtifacts)}") (require-not (subpath "${this.sandboxLiteral(root)}"))))`]
@@ -35,7 +37,7 @@ export class WorkspaceCommandSafetyService {
       '(version 1)',
       '(allow default)',
       `(deny file-write* (require-not ${allowedWorkspacePaths}))`,
-      `(deny file-read* (require-all (subpath "${this.sandboxLiteral(realpathSync(homedir()))}") (require-not ${allowedWorkspacePaths})))`,
+      `(deny file-read* (require-all (subpath "${this.sandboxLiteral(realpathSync(homedir()))}") (require-not ${allowedHomeReads})))`,
       ...deniedRootReads,
       ...deniedReads,
     ].join(' ');

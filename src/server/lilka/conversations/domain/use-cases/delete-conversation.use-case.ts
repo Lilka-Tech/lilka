@@ -1,10 +1,10 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { ModuleRef } from '@nestjs/core';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { AcpWarmSessionService } from '@/server/lilka/messages/domain/services/acp-warm-session.service';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
-import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -19,14 +19,21 @@ export class DeleteConversationUseCase {
     private readonly conversationRepository: ConversationRepository,
     private readonly worktrees: WorktreeService,
     private readonly moduleRef: ModuleRef,
-    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
-    @Optional() private readonly sessionContextService?: SessionContextService,
   ) {}
 
   async execute(id: UUID): Promise<ConversationEntity> {
     this.logger.info(`Deleting conversation with id ${id}`);
 
     const existing = await this.conversationRepository.findConversationById(id);
+    const closing = existing.projectId && existing.kind !== ConversationKind.AGENCY && !existing.archived;
+    const sink = closing ? this.moduleRef.get(ScopedLifecycleSink, { strict: false }) : null;
+    const runId = randomUUID();
+    const lifecycle = { boundary: 'run' as const, operationId: runId, runId, planRevision: 0,
+      projectId: existing.projectId ?? undefined, agentId: existing.kind === ConversationKind.AGENT ? existing.targetId ?? undefined : undefined,
+      trigger: 'manual' as const, operationKind: 'conversation-delete' };
+    if (closing) await sink?.emit({ ...lifecycle, phase: 'before' });
+
+    try {
 
     // Side chats are hidden children reachable only through this parent; deleting
     // the parent must not leave them orphaned and unreachable. Cascade-delete them
@@ -38,16 +45,6 @@ export class DeleteConversationUseCase {
       } catch (error) {
         this.logger.warn(`Failed to delete side chat ${child.id} of parent ${id}: ${error instanceof Error ? error.message : String(error)}`);
       }
-    }
-
-    if (existing.projectId && existing.kind !== ConversationKind.AGENCY && !existing.archived) {
-      await this.lifecycleHooks?.emitAndWait({
-        hookEvent: 'SessionEnd',
-        projectId: existing.projectId,
-        conversationId: id,
-        sessionId: id,
-      });
-      await this.sessionContextService?.clear(id);
     }
 
     // Resolve at execution time: Messages consumes Conversations and owns the
@@ -73,6 +70,12 @@ export class DeleteConversationUseCase {
 
     this.logger.info(`Conversation with id ${id} deleted`);
 
+    if (closing) await sink?.emit({ ...lifecycle, phase: 'after' });
+
     return conversation;
+    } catch (error) {
+      if (closing) await sink?.emit({ ...lifecycle, phase: 'error' });
+      throw error;
+    }
   }
 }

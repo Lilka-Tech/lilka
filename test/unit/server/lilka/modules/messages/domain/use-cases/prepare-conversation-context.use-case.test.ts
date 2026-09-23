@@ -2,8 +2,33 @@ import { describe, expect, it, mock } from 'bun:test';
 import { PrepareConversationContextUseCase } from '@/server/lilka/messages/domain/use-cases/prepare-conversation-context.use-case';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
+import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 
 describe('PrepareConversationContextUseCase checkpoints', () => {
+  it('runs the core compressor only when the captured compression Hook selects it', async () => {
+    const content = new HookContentStore();
+    let selected = false;
+    const compact = mock(async () => ({ id: 'checkpoint', summary: 'selected summary' }));
+    const service = new PrepareConversationContextUseCase(
+      { estimateMessagesTokens: () => 100, boundWithExclusions: () => ({ history: [], excluded: [{ id: 'old' }] }) } as any,
+      { findHistoryByConversationId: async () => [{ id: 'old' }, { id: 'new-1' }, { id: 'new-2' }], markMessagesExcludedFromContext: async () => undefined } as any,
+      { findActive: async () => null } as any,
+      { compact } as any,
+      { getModelInstanceAsync: async () => ({}) } as any,
+      createPinoLoggerMock() as any,
+      { execute: async (_event: unknown, state: Record<string, unknown>) => selected
+        ? { context: { ...(state.context as object), messages: content.put('compression-selected') } }
+        : state } as any,
+      content,
+    );
+    const input = { conversationId: 'conversation-id' as any, projectId: 'project-id' as any, backend: 'model' as const,
+      model: { id: 'model', name: 'Model' } as any };
+    expect(await service.compactNow(input)).toBeNull();
+    expect(compact).not.toHaveBeenCalled();
+    selected = true;
+    expect(await service.compactNow(input)).toMatchObject({ summary: 'selected summary' });
+    expect(compact).toHaveBeenCalledTimes(1);
+  });
   it('manually compacts eligible history while retaining the latest complete turn for model and ACP conversations', async () => {
     const history = ['old-user', 'old-assistant', 'latest-user', 'latest-assistant'].map((id) => ({ id, content: id }));
     const compacted: string[][] = [];

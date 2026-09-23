@@ -5,7 +5,7 @@ import { AgentGuideBindingEntity } from '../domain/entities/agent-guide-binding.
 import type { ResolvedGuide, ResolvedGuideContext } from '../domain/guide.types';
 import { GuideService } from './guide.service';
 
-export type GuideResolutionInput = { projectId: string; agentId?: string; prompt?: string; paths?: string[]; tools?: string[] };
+export type GuideResolutionInput = { projectId: string; agentId?: string; prompt?: string; paths?: string[]; tools?: string[]; skipProjectInstructions?: boolean };
 
 @Injectable()
 export class GuideResolverService {
@@ -15,7 +15,7 @@ export class GuideResolverService {
   ) {}
 
   async resolve(input: GuideResolutionInput): Promise<ResolvedGuideContext> {
-    const guides = (await this.service.list(input.projectId)).filter((guide) => guide.isActive);
+    const guides = (await this.service.list(input.projectId)).filter((guide) => guide.isActive && !(input.skipProjectInstructions && guide.kind === 'project-instructions'));
     const agentBindings = input.agentId ? await this.bindings.find({ where: { agentId: input.agentId } }) : [];
     const bindingByGuide = new Map(agentBindings.map((binding) => [binding.guideId, binding.alwaysLoadForAgent]));
     const injected: ResolvedGuide[] = [];

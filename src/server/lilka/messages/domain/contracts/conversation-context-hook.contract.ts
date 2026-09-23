@@ -12,6 +12,7 @@ export abstract class ConversationContextHookContract {
     projectId: string;
     agentId: string;
     conversationId: string;
+    generationRunId?: string;
     cwd?: string;
     prompt: string;
     signal?: AbortSignal;

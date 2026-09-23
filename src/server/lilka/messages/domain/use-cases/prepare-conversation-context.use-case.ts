@@ -4,17 +4,17 @@ import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { ContextCheckpointService } from '@/server/lilka/execution-traces/application/services/context-checkpoint.service';
 import type { ContextCheckpointEntity } from '@/server/lilka/execution-traces/domain/entities/context-checkpoint.entity';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context-strategy.enum';
 import { AiPort } from '@/server/shared/modules/ai/ai.port';
 import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import type { ParsedUserPrompt } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import type { MessageEntity } from '../entities/message.entity';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
+import { HookContentStore } from '../services/hook-content-store';
 
 const COMPACTION_SUMMARY_RESERVE_TOKENS = 1600;
 
@@ -28,8 +28,8 @@ export class PrepareConversationContextUseCase {
     private readonly aiPort: AiPort,
     @InjectPinoLogger(PrepareConversationContextUseCase.name)
     private readonly logger: PinoLogger,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
-    @Optional() private readonly modelsRepository?: ModelsRepository,
+    @Optional() private readonly hookSink?: ScopedLifecycleSink,
+    @Optional() private readonly hookContent?: HookContentStore,
   ) {}
 
   async compactNow(input: {
@@ -38,6 +38,9 @@ export class PrepareConversationContextUseCase {
     model?: ModelEntity;
     projectId?: UUID | null;
     focusInstruction?: string;
+    agentId?: UUID;
+    userId?: UUID;
+    generationRunId?: string;
   }): Promise<ContextCheckpointEntity | null> {
     const durableHistory = (await this.messagesRepository.findHistoryByConversationId(input.conversationId)).filter(
       (message) =>
@@ -64,6 +67,7 @@ export class PrepareConversationContextUseCase {
       input.projectId,
       null,
       input.focusInstruction,
+      { agentId: input.agentId, userId: input.userId, generationRunId: input.generationRunId },
     );
     if (!checkpoint || checkpoint.id === activeCheckpoint?.id) return checkpoint;
     await this.messagesRepository.markMessagesExcludedFromContext(
@@ -84,10 +88,12 @@ export class PrepareConversationContextUseCase {
     contextOverhead?: string[];
     projectId?: UUID | null;
     traceId?: string | null;
+    agentId?: UUID;
+    userId?: UUID;
+    generationRunId?: string;
   }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
     const backend = input.backend ?? 'model';
-    const compression = await this.systemBehaviors?.resolve('context-compression', input.projectId);
-    const strategy = compression?.enabled === false ? AgentContextStrategy.SLIDING_WINDOW : input.strategy;
+    const strategy = input.strategy;
     this.logger.info(
       `Preparing conversation context: ${JSON.stringify({ conversationId: input.conversationId, requestedStrategy: input.strategy, strategy, backend })}`,
     );
@@ -119,6 +125,9 @@ export class PrepareConversationContextUseCase {
     contextOverhead?: string[];
     projectId?: UUID | null;
     traceId?: string | null;
+    agentId?: UUID;
+    userId?: UUID;
+    generationRunId?: string;
   }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
     const storedActiveCheckpoint = await this.checkpoints.findActive('conversation', input.conversationId);
     const supersededIds = new Set(
@@ -160,11 +169,13 @@ export class PrepareConversationContextUseCase {
       input.model,
       input.projectId,
       input.traceId,
+      undefined,
+      { agentId: input.agentId, userId: input.userId, generationRunId: input.generationRunId },
     );
 
     await this.messagesRepository.markMessagesExcludedFromContext(
       window.excluded.map((message) => message.id),
-      AgentContextStrategy.COMPACTION,
+      this.hookSink && checkpoint?.id === activeCheckpoint?.id ? AgentContextStrategy.SLIDING_WINDOW : AgentContextStrategy.COMPACTION,
     );
 
     this.logger.info(
@@ -193,44 +204,38 @@ export class PrepareConversationContextUseCase {
     projectId?: UUID | null,
     traceId?: string | null,
     focusInstruction?: string,
+    scope?: { agentId?: UUID; userId?: UUID; generationRunId?: string },
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
-
-    const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
-
-    // Context-compression is agent-less: its system/task prompt and optional model override live in
-    // the project's behavior settings. When a behavior model is configured, it takes precedence over
-    // the conversation's agent model; otherwise we fall back to the agent model.
-    let behaviorModel: LanguageModel | null = null;
-    let behaviorSystemPrompt: string | undefined;
-    let behaviorTaskPrompt: string | undefined;
+    const event = projectId && this.hookSink && this.hookContent
+      ? { boundary: 'context' as const, phase: 'before' as const, operationId: `compression:${conversationId}`,
+          runId: scope?.generationRunId ?? `manual-compaction:${conversationId}`, planRevision: 0,
+          userId: scope?.userId, projectId, agentId: scope?.agentId, operationKind: 'compression' }
+      : null;
+    let state: Record<string, unknown> = {};
     try {
-      const behavior = await this.systemBehaviors?.resolve('context-compression', projectId);
-      if (behavior) {
-        behaviorSystemPrompt = behavior.prompts.systemPrompt ?? behavior.prompts.conversation;
-        behaviorTaskPrompt = behavior.prompts.taskPrompt;
-        const behaviorModelId = behavior.prompts.modelId;
-        if (behaviorModelId && this.modelsRepository) {
-          const configured = await this.modelsRepository.findById(behaviorModelId);
-          behaviorModel = await this.resolveCompactionModel(configured ?? undefined);
+      if (event) {
+        if (!scope?.generationRunId) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'before', trigger: 'manual' }, {});
+        state = await this.hookSink!.execute(event, { context: { tokenCount: this.historyWindow.estimateMessagesTokens(excluded), conversationId } });
+        const reference = (state.context as { messages?: unknown } | undefined)?.messages;
+        if (typeof reference !== 'string' || this.hookContent!.take(reference) !== 'compression-selected') {
+          await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
+          return activeCheckpoint;
         }
-      }
+      } else if (this.hookSink) return activeCheckpoint;
+      const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
+      const checkpoint = await this.compactionService.compact({
+        conversationId, existingCheckpoint: activeCheckpoint, messages: excluded, agentModel, focusInstruction,
+        modelMetadata: this.compactionModelMetadata(backend, model), projectId, traceId,
+      });
+      if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
+      return checkpoint;
     } catch (error) {
-      this.logger.warn(`Failed to resolve context-compression behavior model, using agent model: ${error}`);
+      if (event) await this.hookSink!.execute({ ...event, phase: 'error' }, { context: state.context });
+      throw error;
+    } finally {
+      if (event && !scope?.generationRunId) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'after' }, {});
     }
-
-    return this.compactionService.compact({
-      conversationId,
-      existingCheckpoint: activeCheckpoint,
-      messages: excluded,
-      agentModel: behaviorModel ?? agentModel,
-      compressionSystemPrompt: behaviorSystemPrompt,
-      compressionTaskPrompt: behaviorTaskPrompt,
-      focusInstruction,
-      modelMetadata: this.compactionModelMetadata(backend, model),
-      projectId,
-      traceId,
-    });
   }
 
   private compactionModelMetadata(backend: 'model' | 'acp', model: ModelEntity | undefined): Record<string, unknown> {

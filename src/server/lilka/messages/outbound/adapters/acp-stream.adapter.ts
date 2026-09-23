@@ -24,7 +24,6 @@ import {
 } from '@/server/lilka/messages/domain/services/acp-user-prompt-conversion';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { WorkspaceToolDispatcher } from '@/server/lilka/tools/application/services/workspace-tool-dispatcher.service';
@@ -66,6 +65,7 @@ import { AcpProcessManager } from './acp-process-manager.adapter';
 import { AcpSessionUpdateMapper } from './acp-session-update.mapper';
 import { AcpToolInputTracker } from './acp-tool-input-tracker';
 import { AcpWorkspaceBridge } from './acp-workspace-bridge';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { resolveAcpToolStrategy } from './resolve-acp-tool-strategy';
 
 type JsonRpcRequest = {
@@ -988,6 +988,7 @@ export class AcpStreamAdapter {
       nativePermissionPolicy: params.nativePermissionPolicy,
       workspaceCwd,
       projectId: params.projectId,
+      agentId: params.agent.id,
       conversationId: params.conversationId,
       sessionId: params.conversationId ?? params.taskId,
       terminals,
@@ -1473,33 +1474,6 @@ export class AcpStreamAdapter {
     }
   }
 
-  private emitAcpLifecycleHook(
-    context: AcpIncomingRequestContext,
-    hookEvent: 'PreToolUse' | 'PostToolUse' | 'PermissionRequest',
-    method: string,
-    params?: Record<string, unknown>,
-  ): void {
-    if (!context.projectId || !this.moduleRef) return;
-    try {
-      const emitter = this.moduleRef.get(LifecycleHookEmitter, {
-        strict: false,
-      });
-      const toolName = this.acpMethodToToolName(method);
-      const toolInput = params && typeof params === 'object' ? (params as Record<string, unknown>) : undefined;
-      emitter.emit({
-        hookEvent,
-        projectId: context.projectId,
-        conversationId: context.conversationId,
-        sessionId: context.sessionId ?? context.conversationId,
-        cwd: context.workspaceCwd,
-        toolName,
-        toolInput,
-      });
-    } catch {
-      // Lifecycle hooks are optional during bootstrap.
-    }
-  }
-
   private acpMethodToToolName(method: string): string {
     if (method === 'fs/read_text_file') return 'Read';
     if (method === 'fs/write_text_file') return 'Write';
@@ -1540,13 +1514,25 @@ export class AcpStreamAdapter {
     }
 
     try {
-      this.emitAcpLifecycleHook(context, 'PreToolUse', method, message.params);
-      const result = await this.dispatchClientRequest(method, message.params, context);
-      this.observeClientToolInput(context, method, message.params);
-      this.emitAcpLifecycleHook(context, 'PostToolUse', method, message.params);
-      writeResult(id, result);
+      const sink = method === 'session/request_permission' ? undefined : this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
+      const event = { boundary: 'tool' as const, phase: 'before' as const, operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
+        runId: context.generationRunId, planRevision: 0, projectId: context.projectId, agentId: context.agentId,
+        toolName: method.startsWith('terminal/') ? 'run_shell' : method };
+      const before = await sink?.execute(event, { toolInput: message.params ?? {} });
+      const params = (before?.toolInput as Record<string, unknown> | undefined) ?? message.params;
+      const result = await this.dispatchClientRequest(method, params, context);
+      this.observeClientToolInput(context, method, params);
+      const output = method === 'terminal/output' && result && typeof result === 'object' ? (result as { output?: unknown }).output : result;
+      const after = await sink?.execute({ ...event, phase: 'after' }, { toolOutput: { output } });
+      const patched = (after?.toolOutput as { output?: unknown } | undefined)?.output ?? output;
+      writeResult(id, method === 'terminal/output' && result && typeof result === 'object' ? { ...result, output: patched } : patched);
     } catch (error) {
-      if (method !== 'session/request_permission') this.emitAcpLifecycleHook(context, 'PostToolUse', method, message.params);
+      if (method !== 'session/request_permission') {
+        await this.moduleRef?.get(ScopedLifecycleSink, { strict: false }).execute({ boundary: 'tool', phase: 'error',
+          operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`, runId: context.generationRunId,
+          planRevision: 0, projectId: context.projectId, agentId: context.agentId,
+          toolName: method.startsWith('terminal/') ? 'run_shell' : method }, {});
+      }
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`ACP client request "${method}" failed: ${errorMessage}`);
       writeError(id, -32000, errorMessage);
@@ -1789,7 +1775,6 @@ export class AcpStreamAdapter {
       this.logger.info('ACP native tool permission denied by the configured auxiliary boundary');
       return { outcome: { outcome: 'cancelled' } };
     }
-    if (context) this.emitAcpLifecycleHook(context, 'PermissionRequest', 'session/request_permission', params);
     const options = Array.isArray(params?.options)
       ? (params.options as Array<{
           optionId: string;
@@ -1910,6 +1895,7 @@ export class AcpStreamAdapter {
       },
       agent.id,
       generationRunId,
+      this.moduleRef?.get(ScopedLifecycleSink, { strict: false }),
     );
   }
 

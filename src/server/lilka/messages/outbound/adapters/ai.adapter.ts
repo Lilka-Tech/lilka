@@ -14,7 +14,6 @@ import type { MemoryContextBundle } from '@/server/lilka/memories/domain/service
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { CustomToolResolution } from '@/server/lilka/tools/domain/types/tool.types';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
@@ -105,7 +104,6 @@ export class AiAdapter implements AiContract {
     private readonly midGenerationCompaction: MidGenerationCompactionService,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     @Optional() private readonly moduleRef?: ModuleRef,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
     @Optional() private readonly executionTraces?: ExecutionTraceService,
     @Optional() private readonly hookConfigurations?: HookConfigurationRepository,
@@ -123,6 +121,10 @@ export class AiAdapter implements AiContract {
         boundary: 'model',
         operationId: params.modelCallId ?? params.generationRunId ?? randomUUID(),
         planRevision: 0,
+        runId: params.generationRunId,
+        userId: params.userProfileId ?? undefined,
+        projectId: params.projectId,
+        agentId: params.agent.id,
         parentRunId: params.childExecution ? params.generationRunId : undefined,
         trigger: params.childExecution ? 'child' : 'conversation',
         signal: params.abortSignal,
@@ -154,8 +156,7 @@ export class AiAdapter implements AiContract {
       maxDepth: maxChildDepth,
       ancestorDeniedEngines: child?.ancestorDeniedEngines,
     };
-    const compressionBehavior = !params.childExecution ? await this.systemBehaviors?.resolve('context-compression', params.projectId) : undefined;
-    const compressionEnabled = !params.childExecution && compressionBehavior?.enabled !== false;
+    const compressionEnabled = !params.childExecution;
     const resolvedCapabilities = await this.agentCapabilityResolver.resolve(agent.id, params.projectId as never);
     const toolAfterPlan = await resolveProjectToolAfterPlan(this.hookConfigurations, params.projectId);
     const customToolResolutions = new Map<string, CustomToolResolution>();
@@ -316,7 +317,7 @@ export class AiAdapter implements AiContract {
           useCompaction: compressionEnabled,
           maxToolSteps: child?.maxToolSteps,
           traceId: params.traceId,
-          preflightPrompt: compressionBehavior?.prompts.preflight,
+          preflightPrompt: undefined,
           taskId: params.taskId,
           stepId: params.taskContext?.stepId ?? undefined,
           conversationId: params.conversationId,

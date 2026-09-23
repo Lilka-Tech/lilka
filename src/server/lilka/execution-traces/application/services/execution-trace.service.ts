@@ -110,6 +110,14 @@ export class ExecutionTraceService {
   }
 
   async ensureConversationTrace(input: { projectId: string; conversationId: string; generationRunId?: string | null }): Promise<ExecutionTraceEntity> {
+    if (input.generationRunId) {
+      const provisional = await this.traces.findOne({ where: { projectId: input.projectId, generationRunId: input.generationRunId, conversationId: IsNull() } });
+      if (provisional) {
+        await runSerializedRepositoryWrite(this.traces, () => this.traces.update(provisional.id, { conversationId: input.conversationId }));
+        provisional.conversationId = input.conversationId;
+        return provisional;
+      }
+    }
     const existing = await this.traces.findOne({
       where: input.generationRunId
         ? { projectId: input.projectId, conversationId: input.conversationId, generationRunId: input.generationRunId }

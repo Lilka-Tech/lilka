@@ -1,7 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { CurationTaskToolPolicyService } from '@/server/lilka/memories/domain/services/curation-task-tool-policy.service';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { TaskCommentService } from '@/server/lilka/task-comments/domain/services/task-comment.service';
 import type { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
@@ -72,7 +73,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     @Optional() private readonly customToolRuntime?: CustomToolRuntimeService,
     @Optional() private readonly streamIdlePauseTracker?: StreamIdlePauseTracker,
     @Optional() private readonly curationPolicy?: CurationTaskToolPolicyService,
-    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
+    @Optional() private readonly hookSink?: ScopedLifecycleSink,
   ) {}
 
   async buildToolSet(initialPermissions: ToolCallPermissionEntity[], initialOptions?: ToolSetBuildOptions): Promise<DomainToolSet> {
@@ -398,8 +399,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
         };
       }
     }
-    const withHooks = this.applyLifecycleHooksToToolSet(tools, options);
-    return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(withHooks, options?.abortSignal) : withHooks;
+    return toolExecutionMode === ToolExecutionMode.ASYNC ? this.injectBackgroundProcessTools(tools, options?.abortSignal) : tools;
   }
 
   private buildAdvisorTools(
@@ -494,12 +494,15 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                 }
 
                 return this.executeTool(
-                  () =>
-                    this.workspaceDispatcher.execute(definition.name, args, signal ?? abortSignal, {
+                  definition.name,
+                  args,
+                  options,
+                  signal ?? abortSignal,
+                  (patchedArgs) =>
+                    this.workspaceDispatcher.execute(definition.name, patchedArgs, signal ?? abortSignal, {
                       projectId: options?.projectId,
                       agentId: options?.agentId,
                     }),
-                  options?.generationRunId,
                 );
               }
             : definitionExecute
@@ -539,7 +542,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
                     args.conversationId = options.conversationId;
                   }
                   try {
-                    return await this.executeTool(() => definitionExecute(args, signal ?? abortSignal), options?.generationRunId);
+                    return await this.executeTool(definition.name, args, options, signal ?? abortSignal, (patchedArgs) => definitionExecute(patchedArgs, signal ?? abortSignal));
                   } catch (error) {
                     return this.toToolFailure(definition.name, error);
                   }
@@ -581,44 +584,26 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     }));
   }
 
-  private async executeTool<T>(execute: () => Promise<T>, generationRunId?: string): Promise<T> {
-    if (!generationRunId || !this.streamIdlePauseTracker) return execute();
-    return this.streamIdlePauseTracker.runPaused(generationRunId as UUID, 'tool-execute', execute);
-  }
-
-  private applyLifecycleHooksToToolSet(tools: DomainToolSet, options?: ToolSetBuildOptions): DomainToolSet {
-    if (!this.lifecycleHooks || !options?.projectId) return tools;
-    for (const [name, definition] of Object.entries(tools)) {
-      const execute = definition.execute;
-      if (!execute) continue;
-      definition.execute = async (input: unknown, signal?: AbortSignal) => {
-        const toolInput = this.toToolInput(input);
-        const basePayload = {
-          projectId: options.projectId!,
-          conversationId: options.conversationId,
-          sessionId: options.conversationId,
-          cwd: options.workspaceCwd,
-          toolName: name,
-          toolInput,
-        };
-        this.lifecycleHooks?.emit({ hookEvent: 'PreToolUse', ...basePayload });
-        try {
-          const result = await execute(input, signal);
-          this.lifecycleHooks?.emit({
-            hookEvent: 'PostToolUse',
-            ...basePayload,
-          });
-          return result;
-        } catch (error) {
-          this.lifecycleHooks?.emit({
-            hookEvent: 'PostToolUse',
-            ...basePayload,
-          });
-          throw error;
-        }
-      };
+  private async executeTool<T>(name: string, args: Record<string, unknown>, options: ToolSetBuildOptions | undefined, signal: AbortSignal | undefined, execute: (args: Record<string, unknown>) => Promise<T>): Promise<T> {
+    const operationId = randomUUID();
+    const runId = options?.generationRunId ?? operationId;
+    const event = { boundary: 'tool' as const, operationId, runId, planRevision: 0, projectId: options?.projectId, agentId: options?.agentId, toolName: name, signal };
+    const before = await this.hookSink?.execute({ ...event, phase: 'before' }, { toolInput: args });
+    const patchedArgs = (before?.toolInput ?? args) as Record<string, unknown>;
+    const perform = () => execute(patchedArgs);
+    try {
+      const result = options?.generationRunId && this.streamIdlePauseTracker
+        ? await this.streamIdlePauseTracker.runPaused(options.generationRunId as UUID, 'tool-execute', perform)
+        : await perform();
+      const structuredOutput = result !== null && typeof result === 'object' && !Array.isArray(result);
+      const output = structuredOutput ? result as Record<string, unknown> : { value: result };
+      const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: output });
+      const patchedOutput = (after?.toolOutput ?? output) as Record<string, unknown>;
+      return (structuredOutput ? patchedOutput : patchedOutput.value) as T;
+    } catch (error) {
+      await this.hookSink?.execute({ ...event, phase: signal?.aborted ? 'cancel' : 'error' }, { toolOutput: { error: error instanceof Error ? error.message : String(error) } });
+      throw error;
     }
-    return tools;
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {

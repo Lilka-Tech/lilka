@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { extname, isAbsolute, join, relative } from 'node:path';
+import { stat } from 'node:fs/promises';
 import type { DataSource } from 'typeorm';
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
@@ -12,13 +13,17 @@ export class RegisteredSkillScriptCatalog {
     private readonly fileSync: SkillFileSyncService,
   ) {}
 
-  async resolve(reference: string): Promise<{ argv: string[]; arguments: Array<{ required: boolean; type: string }> } | null> {
+  async resolve(reference: string): Promise<{ argv: string[]; arguments: Array<{ required: boolean; type: string }>; readRoot: string } | null> {
     const registration = await this.registration(reference);
     if (!registration) return null;
     await this.fileSync.syncToFilesystem(registration.skill.id);
-    const skillDir = join(resolveSkillStorageRoot(), skillStorageKey(registration.skill));
+    const storageRoot = resolveSkillStorageRoot();
+    const skillDir = join(storageRoot, skillStorageKey(registration.skill));
+    const relativeSkillDir = relative(storageRoot, skillDir);
+    if (relativeSkillDir.startsWith('..') || isAbsolute(relativeSkillDir)) throw new Error('HOOK_SCRIPT_INVALID_ROOT');
     const path = SkillScriptService.resolveSkillScriptPath(skillDir, registration.script.entrypoint);
-    return { argv: [path], arguments: registration.script.arguments };
+    const mode = (await stat(path)).mode;
+    return { argv: registeredScriptArgv(path, mode), arguments: registration.script.arguments, readRoot: skillDir };
   }
 
   async registration(reference: string) {
@@ -31,6 +36,16 @@ export class RegisteredSkillScriptCatalog {
     const script = (await this.scripts.getSkillScripts(skillId)).find((item) => item.name === name);
     return script ? { skill, script } : null;
   }
+}
+
+export function registeredScriptArgv(path: string, mode: number): string[] {
+  if ((mode & 0o111) !== 0) return [path];
+  const extension = extname(path).toLowerCase();
+  if (extension === '.sh') return ['/bin/sh', path];
+  if (extension === '.bash') return ['/bin/bash', path];
+  if (extension === '.py') return ['python3', path];
+  if (extension === '.js' || extension === '.mjs' || extension === '.ts') return [process.execPath, path];
+  throw new Error('HOOK_SCRIPT_NOT_EXECUTABLE');
 }
 
 export function validateScriptArguments(args: string[], definitions: Array<{ required: boolean; type: string }>): boolean {

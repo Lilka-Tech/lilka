@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { DataSource } from "typeorm";
 import { AgentEntity } from "@/server/lilka/agents/domain/entities/agent.entity";
 import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/entities/execution-trace.entity";
@@ -147,7 +150,15 @@ describe("Hook configuration API", () => {
       { name: 'cleanup', description: 'test', entrypoint: 'cleanup.sh', arguments: [{ name: 'mode', type: 'string', required: true, description: 'mode' }] },
     ];
     const scriptService = { getSkillScripts: async () => registrations } as unknown as SkillScriptService;
-    const fileSync = { syncToFilesystem: async () => undefined } as unknown as SkillFileSyncService;
+    const dataRoot = await mkdtemp(join(tmpdir(), 'lilka-hook-catalog-'));
+    const priorDataRoot = process.env.LILKA_DATA_DIR;
+    process.env.LILKA_DATA_DIR = dataRoot;
+    const scriptPath = join(dataRoot, 'skills', 'projects', projectId, 'hook-skill', 'cleanup.sh');
+    const fileSync = { syncToFilesystem: async () => {
+      await mkdir(join(dataRoot, 'skills', 'projects', projectId, 'hook-skill'), { recursive: true });
+      await writeFile(scriptPath, '#!/bin/sh\nprintf done\n');
+      await chmod(scriptPath, 0o600);
+    } } as unknown as SkillFileSyncService;
     const localRouter = new HookConfigurationRouter(new HookConfigurationService(db, scriptService, fileSync));
     const scriptAction = {
       config: {
@@ -188,7 +199,7 @@ describe("Hook configuration API", () => {
     const agentDraft = { ...valid, owner: { type: 'agent' as const, id: agentId } };
     expect(await localRouter.validateHookDraft(actor, { draft: agentDraft })).toEqual({ valid: true, diagnostics: [] });
     const catalog = new RegisteredSkillScriptCatalog(db, scriptService, fileSync);
-    expect((await catalog.resolve(`${skillId}:cleanup`))?.argv[0]).toContain('hook-skill/cleanup.sh');
+    expect((await catalog.resolve(`${skillId}:cleanup`))?.argv).toEqual(['/bin/sh', scriptPath]);
     const invocations: Array<{ argv: string[]; timeoutMs: number; outputLimit: number }> = [];
     const adapters = new OperationalActionAdapters(
       {
@@ -206,13 +217,16 @@ describe("Hook configuration API", () => {
       stdout: 'done',
       exitCode: 0,
     });
-    expect(invocations[0]).toMatchObject({ argv: [expect.stringContaining('hook-skill/cleanup.sh'), 'safe'], timeoutMs: 1000, outputLimit: 1000 });
+    expect(invocations[0]).toMatchObject({ argv: ['/bin/sh', scriptPath, 'safe'], timeoutMs: 1000, outputLimit: 1000 });
     registrations = [];
     expect(await catalog.resolve(`${skillId}:cleanup`)).toBeNull();
     await expect(
       adapters.script({ scriptId: `${skillId}:cleanup`, args: ['safe'], projectCwd: '/project', timeoutMs: 1000, outputLimit: 1000 }),
     ).rejects.toThrow('HOOK_SCRIPT_NOT_FOUND');
     expect(await localRouter.validateHookDraft(actor, { draft: valid })).toMatchObject({ valid: false, diagnostics: [{ code: 'HOOK_SCRIPT_NOT_FOUND' }] });
+    if (priorDataRoot === undefined) delete process.env.LILKA_DATA_DIR;
+    else process.env.LILKA_DATA_DIR = priorDataRoot;
+    await rm(dataRoot, { recursive: true, force: true });
   });
 	it("updates only with the current revision", async () => {
 		const created = await router.createHook(actor, { draft: draft() });

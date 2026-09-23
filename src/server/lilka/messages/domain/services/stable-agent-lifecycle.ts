@@ -1,12 +1,13 @@
-export type StableBoundary = 'run' | 'turn' | 'model';
+export type StableBoundary = 'run' | 'turn' | 'context' | 'model' | 'tool';
 export type StablePhase = 'before' | 'after' | 'error' | 'cancel';
-export interface StableLifecycleEvent { boundary: StableBoundary; phase: StablePhase; operationId: string; planRevision: number; parentRunId?: string; trigger?: 'conversation' | 'child' | 'manual' | 'schedule'; fallback?: boolean }
+export interface StableLifecycleEvent { boundary: StableBoundary; phase: StablePhase; operationId: string; planRevision: number; runId?: string; userId?: string; projectId?: string; agentId?: string; actionPath?: string[]; toolName?: string; operationKind?: string; parentRunId?: string; trigger?: 'conversation' | 'child' | 'manual' | 'schedule'; fallback?: boolean; signal?: AbortSignal }
+type StableLifecycleInput = Omit<StableLifecycleEvent, 'phase'> & { signal?: AbortSignal };
 export abstract class StableLifecycleSink { abstract emit(event: StableLifecycleEvent): void | Promise<void> }
 
 export class StableAgentLifecycle {
   private readonly emitted = new Set<string>();
   constructor(private readonly sink: StableLifecycleSink) {}
-  async execute<T>(input: { boundary: StableBoundary; operationId: string; planRevision: number; parentRunId?: string; trigger?: StableLifecycleEvent['trigger']; fallback?: boolean; signal?: AbortSignal }, work: () => Promise<T>) {
+  async execute<T>(input: StableLifecycleInput, work: () => Promise<T>) {
     await this.once({ ...input, phase: 'before' });
     if (input.signal?.aborted) { await this.once({ ...input, phase: 'cancel' }); throw new Error('HOOK_LIFECYCLE_CANCELLED'); }
     try {
@@ -20,10 +21,10 @@ export class StableAgentLifecycle {
       throw error;
     }
   }
-  async *executeStream<T>(input: { boundary: StableBoundary; operationId: string; planRevision: number; parentRunId?: string; trigger?: StableLifecycleEvent['trigger']; fallback?: boolean; signal?: AbortSignal }, stream: AsyncGenerator<unknown, T, unknown>): AsyncGenerator<unknown, T, unknown> {
+  async *executeStream<T>(input: StableLifecycleInput, stream: AsyncGenerator<unknown, T, unknown>): AsyncGenerator<unknown, T, unknown> {
     return yield* this.stream(input, stream);
   }
-  private async *stream<T>(input: { boundary: StableBoundary; operationId: string; planRevision: number; parentRunId?: string; trigger?: StableLifecycleEvent['trigger']; fallback?: boolean; signal?: AbortSignal }, stream: AsyncGenerator<unknown, T, unknown>): AsyncGenerator<unknown, T, unknown> {
+  private async *stream<T>(input: StableLifecycleInput, stream: AsyncGenerator<unknown, T, unknown>): AsyncGenerator<unknown, T, unknown> {
     await this.once({ ...input, phase: 'before' });
     try {
       while (true) {

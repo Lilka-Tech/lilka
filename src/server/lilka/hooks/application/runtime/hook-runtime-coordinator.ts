@@ -20,6 +20,7 @@ export interface RuntimePlan {
 export interface ActionExecutionResult {
   effects?: HookEffect[];
   identity?: { agentId?: string; engineId?: string; toolId?: string };
+  metadata?: { fileId?: string | null; cacheDecision?: string };
 }
 
 export interface HookRuntimeEvent {
@@ -33,6 +34,7 @@ export interface HookRuntimeEvent {
   condition: { expression: string; matched: boolean } | null;
   effectTypes: string[];
   identity: { agentId?: string; engineId?: string; toolId?: string };
+  metadata?: { fileId?: string | null; cacheDecision?: string };
   errorCode: string | null;
   cancellationReason: string | null;
 }
@@ -50,7 +52,7 @@ export class HookRuntimeError extends Error {
 interface ExecuteInput {
   plan: RuntimePlan;
   state: JsonObject;
-  executeAction: (action: RuntimeAction, context: { attempt: number; signal?: AbortSignal }) => Promise<ActionExecutionResult>;
+  executeAction: (action: RuntimeAction, context: { attempt: number; signal?: AbortSignal; state: JsonObject }) => Promise<ActionExecutionResult>;
   signal?: AbortSignal;
   cancellationReason?: () => string | undefined;
   onEvent?: (event: HookRuntimeEvent) => void | Promise<void>;
@@ -192,10 +194,10 @@ export class HookRuntimeCoordinator {
     emit: (event: HookRuntimeEvent) => Promise<void>,
   ): Promise<void> {
     await emit(this.event(input.plan, hookExecutionId, action, actionExecutionId, 'started', attempt, [], null, null, {}, planRevision));
-    const result = await input.executeAction(action, { attempt, signal: input.signal });
+    const result = await input.executeAction(action, { attempt, signal: input.signal, state: structuredClone(state) });
     replaceObject(state, this.applyEffectsAtomically(input.plan.event, state, result.effects ?? []));
     await emit(
-      this.event(
+      { ...this.event(
         input.plan,
         hookExecutionId,
         action,
@@ -207,7 +209,7 @@ export class HookRuntimeCoordinator {
         null,
         result.identity ?? {},
         planRevision,
-      ),
+      ), ...(result.metadata ? { metadata: result.metadata } : {}) },
     );
   }
 
@@ -295,6 +297,8 @@ function applyEffect(state: JsonObject, effect: HookEffect): void {
     const sections = objectAt(context, 'sections');
     const values = Array.isArray(sections[effect.section]) ? (sections[effect.section] as unknown[]) : [];
     sections[effect.section] = [...values, effect.contentRef];
+    const ordered = Array.isArray(context.orderedRefs) ? (context.orderedRefs as unknown[]) : [];
+    context.orderedRefs = [...ordered, { section: effect.section, contentRef: effect.contentRef }];
     return;
   }
   if (effect.type === 'context.replace') objectAt(state, 'context')[effect.target] = effect.contentRef;

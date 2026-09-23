@@ -26,6 +26,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       const migrated = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
       let definitions = 0;
       let diagnostics = 0;
+      const settings = await this.findAllIfRegistered(manager, SystemBehaviorSettingEntity);
       for (const project of await this.findAllIfRegistered(manager, ProjectEntity)) {
         definitions += await this.ensureProjectFlag(manager, migrated, project, 'useRtk', project.useRtk, 'tool', 'after', 'transform', 'rtk');
         definitions += await this.ensureProjectFlag(
@@ -39,8 +40,10 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
           'retrieval',
           'project-memory',
         );
+        definitions += await this.ensureProjectCompression(manager, migrated, project, settings);
+        definitions += await this.ensureProjectInstructions(manager, migrated, project);
       }
-      for (const setting of await this.findAllIfRegistered(manager, SystemBehaviorSettingEntity)) {
+      for (const setting of settings) {
         if (!setting.projectId) {
           diagnostics += await this.diagnostic(manager, 'behavior-setting', setting.id, 'HOOK_MIGRATION_OWNER_MISSING', null);
           continue;
@@ -59,7 +62,71 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     });
   }
 
+  async ensureUserMemory(ownerId: string): Promise<void> {
+    await this.ensureTargetSchema();
+    await this.dataSource.transaction(async (manager) => {
+      const identity = `user-memory:${ownerId}`;
+      const marker = await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity]);
+      if (marker.length) return;
+      const existing = await manager.getRepository(HookDefinitionEntity).findOneBy({ ownerType: 'user', ownerId, boundary: 'context', phase: 'before', migrationSource: { kind: 'user-memory-default', id: ownerId } });
+      if (!existing) {
+        await this.ensureDefinition(manager, new Set(), {
+          sourceKind: 'user-memory-default', sourceId: ownerId, ownerType: 'user', ownerId, enabled: true, order: 0,
+          boundary: 'context', phase: 'before', actionKind: 'retrieval', referenceId: 'user-memory', config: {},
+        });
+      }
+      await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [identity]);
+    });
+  }
+
+  async ensureProjectDefaults(projectId: string): Promise<void> {
+    await this.ensureTargetSchema();
+    await this.dataSource.transaction(async (manager) => {
+      const project = await manager.getRepository(ProjectEntity).findOneBy({ id: projectId });
+      if (!project) return;
+      const existing = await manager.getRepository(HookDefinitionEntity).find();
+      const migrated = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
+      const settings = await this.findAllIfRegistered(manager, SystemBehaviorSettingEntity);
+      await this.ensureProjectCompression(manager, migrated, project, settings);
+      await this.ensureProjectInstructions(manager, migrated, project);
+    });
+  }
+
+  private async ensureProjectCompression(
+    manager: EntityManager,
+    migrated: Set<string>,
+    project: ProjectEntity,
+    settings: SystemBehaviorSettingEntity[],
+  ): Promise<number> {
+    const identity = `project-compression:${project.id}`;
+    const marker = await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity]);
+    if (marker.length) return 0;
+    const setting = settings.find((row) => row.behaviorKey === 'context-compression' && row.projectId === project.id);
+    const created = await this.ensureDefinition(manager, migrated, {
+      sourceKind: 'project-compression-default', sourceId: project.id, ownerId: project.id,
+      enabled: setting?.enabled ?? true, order: 100, boundary: 'context', phase: 'before',
+      actionKind: 'transform', referenceId: 'compression', config: {},
+      condition: { op: 'eq', path: 'operation.kind', value: 'compression' },
+    });
+    await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [identity]);
+    return created;
+  }
+
+  private async ensureProjectInstructions(manager: EntityManager, migrated: Set<string>, project: ProjectEntity): Promise<number> {
+    const identity = `project-instructions:${project.id}`;
+    const marker = await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity]);
+    if (marker.length) return 0;
+    const created = await this.ensureDefinition(manager, migrated, {
+      sourceKind: 'project-instructions-default', sourceId: project.id, ownerId: project.id,
+      enabled: true, order: 10, boundary: 'context', phase: 'before', actionKind: 'retrieval', referenceId: 'agents-md',
+      config: {}, condition: { op: 'eq', path: 'operation.kind', value: 'assembly' },
+    });
+    await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [identity]);
+    return created;
+  }
+
   private async ensureTargetSchema() {
+    await this.dataSource.query('CREATE TABLE IF NOT EXISTS "hook_migration_marker" ("identity" varchar PRIMARY KEY NOT NULL)');
     await this.dataSource.query(
       `CREATE TABLE IF NOT EXISTS "hook_definition_entity" ("id" varchar PRIMARY KEY NOT NULL, "ownerType" varchar NOT NULL, "ownerId" varchar NOT NULL, "boundary" varchar NOT NULL, "phase" varchar NOT NULL, "resolution" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "revision" integer NOT NULL DEFAULT (1), "migrationSource" text, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')))`,
     );
@@ -109,6 +176,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     input: {
       sourceKind: string;
       sourceId: string;
+      ownerType?: 'user' | 'project';
       ownerId: string;
       enabled: boolean;
       order: number;
@@ -117,19 +185,20 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       actionKind: 'transform' | 'retrieval';
       referenceId: string;
       config: Record<string, unknown>;
+      condition?: { op: 'eq'; path: 'operation.kind'; value: string };
     },
   ) {
     const identity = `${input.sourceKind}:${input.sourceId}`;
     if (migrated.has(identity)) return 0;
     const definition = await manager.getRepository(HookDefinitionEntity).save({
-      ownerType: 'project',
+      ownerType: input.ownerType ?? 'project',
       ownerId: input.ownerId,
       boundary: input.boundary,
       phase: input.phase,
       resolution: 'compose',
       enabled: input.enabled,
       order: input.order,
-      condition: null,
+      condition: input.condition ?? null,
       revision: 1,
       migrationSource: { kind: input.sourceKind, id: input.sourceId },
     });

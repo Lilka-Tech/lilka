@@ -132,6 +132,31 @@ describe('AcpWorkspaceBridge', () => {
     expect(data.result).toEqual({ executed: 'list_agencies', args: {} });
   });
 
+  it('applies captured tool Hook input and output while keeping authoritative owner fields', async () => {
+    const dispatcher = createMockDispatcher([{ name: 'run_shell', group: 'workspace', description: 'Shell', parametersSchema: {} }]);
+    let executedArgs: Record<string, unknown> | null = null;
+    dispatcher.execute = async (_name: string, args: Record<string, unknown>) => { executedArgs = args; return { executed: 'raw' }; };
+    const boundaries: string[] = [];
+    const sink = { execute: async (event: { phase: string }, state: Record<string, unknown>) => {
+      boundaries.push(event.phase);
+      if (event.phase === 'before') return { toolInput: { command: 'safe' } };
+      return { toolOutput: { output: { executed: 'patched' } } };
+    } };
+    const bridge = new AcpWorkspaceBridge(['run_shell'], dispatcher, createMockRegistry([]), {}, undefined, undefined, undefined, undefined,
+      new Map(), 'project-owner', undefined, 'agent-owner', 'run-owner', sink as any);
+    bridges.push(bridge);
+    const config = await bridge.open();
+    const env = Object.fromEntries(config.env.map(({ name, value }) => [name, value]));
+    const response = await fetch(`${env.LILKA_WORKSPACE_URL}/execute`, {
+      method: 'POST', headers: { Authorization: `Bearer ${env.LILKA_WORKSPACE_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'run_shell', arguments: { command: 'unsafe', __activeProjectId: 'forged' } }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ result: { executed: 'patched' } });
+    expect(executedArgs).toMatchObject({ command: 'safe', __activeProjectId: 'project-owner', __activeAgentId: 'agent-owner' });
+    expect(boundaries).toEqual(['before', 'after']);
+  });
+
   it('injects the authoritative project into ACP workspace history calls', async () => {
     const dispatcher = createMockDispatcher([
       { name: 'search_conversations', group: 'workspace', description: 'Search conversations', parametersSchema: { type: 'object', properties: {} } },

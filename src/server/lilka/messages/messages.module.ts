@@ -1,6 +1,6 @@
 import { forwardRef, Module } from '@nestjs/common';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
-import type { Repository } from 'typeorm';
+import { DataSource, type Repository } from 'typeorm';
 import { AcpBindingsModule } from '@/server/lilka/acps/acp-bindings.module';
 import { AgencyCoreModule } from '@/server/lilka/agencies/agencies-core.module';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
@@ -20,7 +20,9 @@ import { ProjectRepositoryAdapter } from '@/server/lilka/projects/outbound/adapt
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
-import { SystemBehaviorsModule } from '@/server/lilka/system-behaviors/system-behaviors.module';
+import { HooksModule } from '@/server/lilka/hooks/hooks.module';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
@@ -58,6 +60,8 @@ import { ClosedExecutionCheckpointService } from './domain/services/closed-execu
 import { SystemOneCheckpointService } from './domain/services/system-one-checkpoint.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
 import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
+import { ConversationContextPlanExecutorContract } from './domain/services/conversation-context-hook.service';
+import { HookContentStore } from './domain/services/hook-content-store';
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
@@ -90,6 +94,9 @@ import { ConversationCompactionRepositoryAdapter } from './outbound/adapters/con
 import { ConversationGenerationRunRepositoryAdapter } from './outbound/adapters/conversation-generation-run.repository.adapter';
 import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
+import { HookLifecycleActionExecutor } from './outbound/adapters/hook-lifecycle-action.executor';
+import { HookLifecycleTraceWriter } from './outbound/adapters/hook-lifecycle-trace.writer';
+import { ScopedConversationContextPlanExecutor } from './outbound/adapters/scoped-conversation-context-plan.executor';
 import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
@@ -117,7 +124,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FilesystemModule,
     forwardRef(() => ConversationsModule),
     StepsModule,
-    forwardRef(() => SystemBehaviorsModule),
+    HooksModule,
     MemoriesModule,
     ModelsModule,
     ModelEnginesModule,
@@ -147,12 +154,30 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     GenerateConversationStreamUseCase,
     GenerateTaskStepMessageUseCase,
     PrepareConversationContextUseCase,
+    HookContentStore,
+    ScopedConversationContextPlanExecutor,
+    { provide: ConversationContextPlanExecutorContract, useExisting: ScopedConversationContextPlanExecutor },
     ConversationContextHookService,
     {
       provide: ConversationContextHookContract,
       useExisting: ConversationContextHookService,
     },
-    { provide: StableLifecycleSink, useValue: { emit: () => undefined } },
+    HookLifecycleActionExecutor,
+    HookLifecycleTraceWriter,
+    {
+      provide: ScopedLifecycleSink,
+      useFactory: (db: DataSource, settings: UserSettingsContract, actions: HookLifecycleActionExecutor, writer: HookLifecycleTraceWriter, migration: LegacyHookStateMigrationSeed) =>
+        new ScopedLifecycleSink(db, async (preferred) => {
+          const user = await settings.getOrCreateDefault();
+          const userId = preferred ?? user.activeAccountId ?? user.id;
+          await migration.ensureUserMemory(userId);
+          return userId;
+        }, (action, event, scope, state) => actions.execute(action, event, scope, state),
+        (runtimeEvent, boundary) => writer.record(runtimeEvent, boundary), (boundary) => writer.flush(boundary),
+        (projectId) => migration.ensureProjectDefaults(projectId)),
+      inject: [DataSource, UserSettingsContract, HookLifecycleActionExecutor, HookLifecycleTraceWriter, LegacyHookStateMigrationSeed],
+    },
+    { provide: StableLifecycleSink, useExisting: ScopedLifecycleSink },
     {
       provide: StableAgentLifecycle,
       useFactory: (sink: StableLifecycleSink) => new StableAgentLifecycle(sink),

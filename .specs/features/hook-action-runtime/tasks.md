@@ -766,10 +766,10 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-19–32, HAR-41–42, HAR-44–51
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] MessagesModule provides the Hook runtime coordinator/plan/action seams and no longer imports SystemBehaviorsModule.
-- [ ] The stable lifecycle sink dispatches the captured plan rather than returning without work; real Agent and script adapters are registered in production.
-- [ ] Message, model, tool, compaction, subagent, and conversation lifecycle consumers contain no System Behavior service/emitter/session-context imports or dispatch branches.
-- [ ] Integration assertions prove the real stable boundaries still execute through captured Hook plans; Full gate passes; commit is `refactor(hooks): cut message lifecycle to hooks`.
+- [x] MessagesModule provides the Hook runtime coordinator/plan/action seams and no longer imports SystemBehaviorsModule.
+- [x] The stable lifecycle sink dispatches the captured plan rather than returning without work; real Agent and script adapters are registered in production.
+- [x] Message, model, tool, compaction, subagent, and conversation lifecycle consumers contain no System Behavior service/emitter/session-context imports or dispatch branches.
+- [x] Integration assertions prove the real stable boundaries still execute through captured Hook plans; Full gate passes; commit is `refactor(hooks): cut message lifecycle to hooks`.
 **Tests**: integration
 **Gate**: full
 

@@ -14,11 +14,9 @@ import { GuideResolverService } from '@/server/lilka/guides/application/guide-re
 import type { ResolvedGuideContext } from '@/server/lilka/guides/domain/guide.types';
 import { HarnessCheckpointService } from '@/server/lilka/harness/application/services/harness-checkpoint.service';
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
-import { renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { EMPTY_MEMORY_CONTEXT, renderMemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { resolvePrivateMemoryPrincipal } from '@/server/lilka/memories/domain/services/private-memory-principal';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ActivityMessageService } from '@/server/lilka/system-behaviors/application/services/activity-message.service';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { IdleTimerRegistryContract } from '@/server/lilka/triggers/domain/contracts/idle-timer-registry.contract';
 import { FireEventTriggerUseCase } from '@/server/lilka/triggers/domain/use-cases/fire-event-trigger.use-case';
 import { resolveAuthorIdentity } from '@/server/lilka/user-settings/domain/services/author-identity.resolver';
@@ -30,7 +28,6 @@ import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
-import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 import type {
   AssistantGenerationResult,
   ConversationContextCheckpoint,
@@ -47,7 +44,7 @@ import { AgentContract } from '../contracts/agent.contract';
 import { AiContract } from '../contracts/ai.contract';
 import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
 import { ConversationContract } from '../contracts/conversation.contract';
-import { KnowledgeContextContract, prepareKnowledgeContext } from '../contracts/knowledge-context.contract';
+import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
@@ -141,6 +138,7 @@ export class GenerateConversationStreamUseCase {
     lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule';
     parentRunId?: string;
     systemOneResume?: SystemOneResumeState;
+    hookActionPath?: string[];
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
     const agent = await this.agentService.queryAgentById(input.agentId);
@@ -152,8 +150,10 @@ export class GenerateConversationStreamUseCase {
     ]) as StoredStreamPart[];
     const stream = this.executeForAgent(scopedInput, agent, observedStreamParts);
     if (!this.stableLifecycle) return yield* stream;
-    const turn = this.stableLifecycle.executeStream({ boundary: 'turn', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, stream);
-    const run = this.stableLifecycle.executeStream({ boundary: 'run', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, turn);
+    const lifecycleProjectId = input.projectId ?? (input.conversationId ? (await this.conversationService.queryById(input.conversationId)).projectId ?? undefined : undefined) ?? agent.scopeProjectId ?? undefined;
+    const lifecycleScope = { runId: scopedInput.generationRunId, agentId: agent.id, projectId: lifecycleProjectId, userId: input.accountUserId, actionPath: input.hookActionPath };
+    const turn = this.stableLifecycle.executeStream({ boundary: 'turn', operationId: scopedInput.generationRunId, planRevision: 0, ...lifecycleScope, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, stream);
+    const run = this.stableLifecycle.executeStream({ boundary: 'run', operationId: scopedInput.generationRunId, planRevision: 0, ...lifecycleScope, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, turn);
     return yield* run as AsyncGenerator<MessageStreamChunk, string, unknown>;
   }
 
@@ -293,41 +293,18 @@ export class GenerateConversationStreamUseCase {
           projectId,
           agentId: input.agentId,
           conversationId,
+          generationRunId,
           cwd: workspacePath ?? undefined,
           prompt: input.userPrompt,
           signal: input.abortSignal,
         })
       : undefined;
-    if (projectId && conversation.kind !== ConversationKind.AGENCY) {
-      const sessionStartSource = input.conversationId ? 'resume' : 'startup';
-      const isFirstMessage = activeContextHistory.length === 0;
-      sessionContext = capturedContextPlan?.instructions ?? null;
-      if (isFirstMessage) {
-        this.fireLifecycleHook({
-          hookEvent: 'SessionStart',
-          projectId,
-          conversationId,
-          sessionId: conversationId,
-          sessionStartSource,
-          cwd: workspacePath ?? undefined,
-        });
-      }
-      this.fireLifecycleHook({
-        hookEvent: 'UserPromptSubmit',
-        projectId,
-        conversationId,
-        sessionId: conversationId,
-        agentId: input.agentId,
-        userPrompt: input.userPrompt,
-        cwd: workspacePath ?? undefined,
-      });
-    }
-
     const activeProjectId = conversation.projectId ?? input.projectId ?? null;
     if (activeProjectId && this.guideResolver) {
       const guideCapabilities = await this.capabilityResolver.resolve(input.agentId, activeProjectId as UUID);
       guideContext = await this.guideResolver.resolve({
         projectId: activeProjectId,
+        skipProjectInstructions: true,
         agentId: input.agentId,
         prompt: input.userPrompt,
         paths: [
@@ -341,8 +318,13 @@ export class GenerateConversationStreamUseCase {
         ].filter((value): value is string => Boolean(value)),
         tools: guideCapabilities.toolPermissions.flatMap((permission) => (permission.tool?.name ? [permission.tool.name] : [])),
       });
-      if (guideContext.injected.some((guide) => guide.kind === 'project-instructions')) sessionContext = null;
     }
+    sessionContext = selectConversationSessionContext({
+      inherited: conversation.parentConversationId ? conversation.sessionContext : null,
+      persisted: conversation.sessionContext,
+      hookInstructions: capturedContextPlan?.instructions,
+      guideInstructionsLoaded: guideContext?.injected.some((guide) => guide.kind === 'project-instructions') ?? false,
+    });
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
     // Editing a past user message resends an edited prompt: supersede that
     // message and everything after it (marks them context-excluded/superseded)
@@ -441,25 +423,8 @@ export class GenerateConversationStreamUseCase {
     );
 
     try {
-      let [memoryContext, preparedKnowledge] = await Promise.all([
-        this.memoryContext.buildContext({
-              userProfileId: privateMemoryPrincipal,
-              projectId: activeProjectId,
-              conversationId,
-              query: input.userPrompt,
-              agent,
-              abortSignal: input.abortSignal,
-              traceId: conversationTrace?.id,
-            }),
-        prepareKnowledgeContext(this.knowledgeContext, {
-          agentId: input.agentId,
-          projectId: activeProjectId,
-          query: input.userPrompt,
-          agent,
-          abortSignal: input.abortSignal,
-          traceId: conversationTrace?.id,
-        }),
-      ]);
+      let memoryContext: MemoryContextBundle = EMPTY_MEMORY_CONTEXT;
+      const preparedKnowledge = { context: '', citations: [] };
       const linkedKnowledgeContext = preparedKnowledge.context;
       const executionSequence = resolveAgentExecutionEntries(agent);
       if (input.commandOrigin === 'acp-native' && executionSequence[0]?.type !== 'acp') {
@@ -520,6 +485,9 @@ export class GenerateConversationStreamUseCase {
                 contextOverhead: [renderMemoryContextBundle(memoryContext)],
                 projectId: conversation.projectId ?? input.projectId,
                 traceId: conversationTrace?.id,
+                agentId: agent.id,
+                userId: input.accountUserId,
+                generationRunId,
               });
               executionContextHistory = backendContext.history;
               const conversationContextWithHandoff = this.fallbackContinuation.appendToConversationContext(
@@ -585,6 +553,9 @@ export class GenerateConversationStreamUseCase {
                 contextOverhead: [renderMemoryContextBundle(memoryContext)],
                 projectId: conversation.projectId ?? input.projectId,
                 traceId: conversationTrace?.id,
+                agentId: agent.id,
+                userId: input.accountUserId,
+                generationRunId,
               });
               executionContextHistory = backendContext.history;
               const conversationContextWithHandoff = this.fallbackContinuation.appendToConversationContext(
@@ -812,26 +783,6 @@ export class GenerateConversationStreamUseCase {
         lilkaGenerationMetrics: observedMetrics.result(generation.providerMetadata?.lilkaGenerationMetrics),
         agent: { id: agent.id, name: agent.name },
       };
-      // When the activity-message behavior is in "agent" mode, generate a short
-      // past-tense summary of this completed block (tools + reasoning + reply) and
-      // persist it on the message so the Activity header can show it. Best-effort:
-      // resolved lazily to avoid a DI cycle and never blocks/breaks the response.
-      if (projectId) {
-        try {
-          const activitySummaries = this.moduleRef.get(ActivityMessageService, { strict: false });
-          const summary = await activitySummaries?.summarizeCompleted({
-            runId: generationRunId,
-            conversationId,
-            projectId,
-            finalText: generation.text,
-          });
-          if (summary) {
-            generation.providerMetadata = { ...(generation.providerMetadata ?? {}), activitySummary: summary };
-          }
-        } catch (error) {
-          this.logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Activity summary generation skipped');
-        }
-      }
       yield { type: 'generation-progress', phase: 'finalizing' };
       const citationValidation = this.knowledgeContext?.validateResponse?.(preparedKnowledge, generation.text);
       if (citationValidation && (citationValidation.valid.length || citationValidation.invalid.length)) {
@@ -954,14 +905,6 @@ export class GenerateConversationStreamUseCase {
           })
           .catch(() => undefined);
         await this.executionTraces?.closeExecution(conversationTrace.id, this.isAbortError(error) ? 'cancelled' : 'failed', { error }).catch(() => undefined);
-      }
-      if (projectId && this.isAbortError(error)) {
-        this.fireLifecycleHook({
-          hookEvent: 'Interrupt',
-          projectId,
-          conversationId: resolvedConversationId ?? undefined,
-          sessionId: resolvedConversationId ?? undefined,
-        });
       }
       const interruptionParts: StoredStreamPart[] = [
         ...continuationState.partialStreamParts,
@@ -1130,7 +1073,6 @@ export class GenerateConversationStreamUseCase {
 
   private fireAgentResponseCompleteTriggers(conversationId: UUID, projectId?: UUID | null): void {
     if (!projectId) return;
-    this.fireLifecycleHook({ hookEvent: 'Stop', projectId, conversationId, sessionId: conversationId });
     try {
       const fireEventTrigger = this.moduleRef.get(FireEventTriggerUseCase, { strict: false });
       const context = `Agent response completed for conversation ${conversationId}.`;
@@ -1139,27 +1081,6 @@ export class GenerateConversationStreamUseCase {
       fireEventTrigger.execute({ type: TriggerType.CONVERSATION_END, projectId, context, source: { conversationId } }).catch(() => {});
     } catch (error) {
       this.logger.warn(`Agent response complete trigger unavailable: ${this.errorMessage(error)}`);
-    }
-  }
-
-  private fireLifecycleHook(input: {
-    hookEvent: LifecycleHookEvent;
-    projectId: string;
-    agentId?: string;
-    conversationId?: string;
-    sessionId?: string;
-    userPrompt?: string;
-    cwd?: string;
-    toolName?: string;
-    toolInput?: Record<string, unknown>;
-    compactionTrigger?: 'manual' | 'auto';
-    sessionStartSource?: 'startup' | 'resume' | 'clear' | 'compact';
-    subagentType?: string;
-  }): void {
-    try {
-      this.moduleRef.get(LifecycleHookEmitter, { strict: false }).emit(input);
-    } catch {
-      // Lifecycle hooks are optional during bootstrap.
     }
   }
 
@@ -1229,4 +1150,15 @@ export class GenerateConversationStreamUseCase {
     const normalized = prompt.trim().replace(/\s+/g, ' ');
     return normalized.length > 80 ? `${normalized.slice(0, 77)}...` : normalized || 'Nova conversa';
   }
+}
+
+export function selectConversationSessionContext(input: {
+  inherited?: string | null;
+  persisted?: string | null;
+  hookInstructions?: string | null;
+  guideInstructionsLoaded: boolean;
+}): string | null {
+  if (input.inherited) return input.inherited.trim() || null;
+  if (input.guideInstructionsLoaded) return null;
+  return input.hookInstructions ?? null;
 }

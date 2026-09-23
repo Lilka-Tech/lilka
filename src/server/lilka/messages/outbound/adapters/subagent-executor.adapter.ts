@@ -8,7 +8,6 @@ import { EngineOperationUnsupportedError } from '@/server/shared/modules/ai/engi
 import type { MemoryContextBundle } from '@/server/lilka/memories/domain/services/memory-context.types';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { SkillWithFiles } from '@/server/lilka/skills/domain/repositories/skill.repository';
-import { LifecycleHookEmitter } from '@/server/lilka/system-behaviors/application/services/lifecycle-hook-emitter.service';
 import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -113,7 +112,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     private readonly agentCapabilityResolver: AgentCapabilityResolverService,
     private readonly githubCopilotStream: GitHubCopilotStreamAdapter,
     private readonly advisorExecutor: AdvisorExecutorContract,
-    @Optional() private readonly lifecycleHooks?: LifecycleHookEmitter,
     @Optional()
     private readonly dialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly moduleRef?: ModuleRef,
@@ -166,7 +164,6 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
     }
 
     this.logger.info(`Starting subagent ${subagentId} at depth ${depth}`);
-    this.emitSubagentHook('SubagentStart', params.executionContext, role);
     yield { type: 'subagent-start', subagentId, depth, role: systemPrompt };
 
     try {
@@ -213,26 +210,8 @@ export class SubagentExecutorAdapter implements SubagentExecutorContract {
       };
       return generation;
     } finally {
-      this.emitSubagentHook('SubagentStop', params.executionContext, role);
+      // StableAgentLifecycle owns child run terminalization.
     }
-  }
-
-  private emitSubagentHook(
-    hookEvent: 'SubagentStart' | 'SubagentStop',
-    executionContext?: {
-      projectId?: string | null;
-      conversationId?: string | null;
-    },
-    subagentType?: string,
-  ): void {
-    if (!this.lifecycleHooks || !executionContext?.projectId) return;
-    this.lifecycleHooks.emit({
-      hookEvent,
-      projectId: executionContext.projectId,
-      conversationId: executionContext.conversationId ?? undefined,
-      sessionId: executionContext.conversationId ?? undefined,
-      subagentType,
-    });
   }
 
   async *executeTeamStream(params: {

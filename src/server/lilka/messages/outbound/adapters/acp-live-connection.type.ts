@@ -40,6 +40,7 @@ export type AcpIncomingRequestContext = {
   workspaceCwd?: string;
   sessionId?: string;
   projectId?: string;
+  agentId?: string;
   conversationId?: string;
   generationRunId?: string;
   terminals: Map<string, AcpTerminalHandle>;

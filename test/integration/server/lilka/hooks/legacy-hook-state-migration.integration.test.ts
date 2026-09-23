@@ -81,8 +81,8 @@ describe('legacy Hook state migration', () => {
 
   it('maps every owned source to a Hook and every orphan to a diagnostic', async () => {
     await seed();
-    expect(await migration.run()).toEqual({ definitions: 4, diagnostics: 4 });
-    expect(await db.getRepository(HookDefinitionEntity).count()).toBe(4);
+    expect(await migration.run()).toEqual({ definitions: 8, diagnostics: 4 });
+    expect(await db.getRepository(HookDefinitionEntity).count()).toBe(8);
     expect(await db.getRepository(HookMigrationDiagnosticEntity).count()).toBe(4);
   });
   it('maps RTK to the common tool-after transform', async () => {

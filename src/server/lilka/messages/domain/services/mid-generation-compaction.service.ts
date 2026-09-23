@@ -6,11 +6,12 @@ import { ContextCheckpointService } from '@/server/lilka/execution-traces/applic
 import { ExecutionJournalService } from '@/server/lilka/execution-traces/application/services/execution-journal.service';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { traceSourceReference } from '@/server/lilka/execution-traces/domain/services/trace-source-reference';
-import { SystemBehaviorService } from '@/server/lilka/system-behaviors/application/services/system-behavior.service';
 import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { HookContentStore } from './hook-content-store';
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
 const SUMMARY_MAX_TOKENS_RATIO = 0.25;
@@ -46,22 +47,50 @@ export class MidGenerationCompactionService {
     private readonly logger: PinoLogger,
     private readonly checkpoints: ContextCheckpointService,
     private readonly executionTraces: ExecutionTraceService,
-    @Optional() private readonly systemBehaviors?: SystemBehaviorService,
     @Optional() private readonly executionJournal?: ExecutionJournalService,
+    @Optional() private readonly hookSink?: ScopedLifecycleSink,
+    @Optional() private readonly hookContent?: HookContentStore,
   ) {}
 
   async compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
+    const event = input.projectId && this.hookSink && this.hookContent
+      ? { boundary: 'context' as const, phase: 'before' as const,
+          operationId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
+          runId: `mid-compression:${input.taskId ?? 'task'}:${input.compactionIteration ?? 1}`,
+          planRevision: 0, projectId: input.projectId, operationKind: 'compression' }
+      : null;
+    let state: Record<string, unknown> = {};
+    try {
+      if (event) {
+        await this.hookSink!.execute({ ...event, boundary: 'run', trigger: 'manual' }, {});
+        state = await this.hookSink!.execute(event, { context: { tokenCount: input.steps.reduce((total, step) => total + this.estimateStepTokens(step), 0) } });
+        const reference = (state.context as { messages?: unknown } | undefined)?.messages;
+        if (typeof reference !== 'string' || this.hookContent!.take(reference) !== 'compression-selected') {
+          const retainedCount = Math.max(1, this.computeRetainedStepCount(input.steps, input.contextWindow));
+          const skipped = { summary: '', retainedSteps: input.steps.slice(-retainedCount), fallbackUsed: true };
+          await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
+          return skipped;
+        }
+      }
+      const result = await this.compactCore(input);
+      if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
+      return result;
+    } catch (error) {
+      if (event) await this.hookSink!.execute({ ...event, phase: 'error' }, { context: state.context });
+      throw error;
+    } finally {
+      if (event) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'after' }, {});
+    }
+  }
+
+  private async compactCore(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
     assertGenerationAllowed('generative_mid_compaction');
     const { model, steps, contextWindow } = input;
     if (!input.taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
-    const behavior = await this.systemBehaviors?.resolve('context-compression', input.projectId);
-    if (behavior?.enabled === false) throw new Error('CONTEXT_COMPRESSION_DISABLED');
     input.modelMetadata = {
       ...(input.modelMetadata ?? {}),
-      compressionPromptVersion: behavior?.defaultVersion ?? 'mid-generation-compaction/v1',
+      compressionPromptVersion: 'mid-generation-compaction/v1',
       compressionPromptVariant: 'toolCalls',
-      compressionPromptRevision: behavior?.promptRevision,
-      compressionAgentId: behavior?.agentId,
     };
 
     this.logger.info(`Mid-generation compaction started: ${JSON.stringify({ steps: steps.length, contextWindow })}`);
@@ -72,7 +101,7 @@ export class MidGenerationCompactionService {
 
     const stepsText = this.formatStepsForSummary(stepsToCompact);
     const userPrompt = [
-      behavior?.prompts.toolCalls ?? CODEX_COMPACTION_PROMPT,
+      CODEX_COMPACTION_PROMPT,
       '',
       '## Your goal (for context)',
       input.userPrompt,
