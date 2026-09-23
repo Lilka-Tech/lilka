@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, EntitySchema } from 'typeorm';
+import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { cascadeDeleteProjectOwnedResources, deleteProjectLocalMetadata } from '@/server/lilka/projects/domain/services/project-deletion-policy';
+
+const AgentScopeSchema = new EntitySchema<{ id: string; scopeProjectId: string | null }>({
+  name: 'DeletionScopeAgent',
+  tableName: 'agent_entity',
+  columns: { id: { type: String, primary: true }, scopeProjectId: { type: String, nullable: true } },
+});
+
 import {
   HookActionEntity,
   HookConfigurationRepository,
@@ -44,7 +53,7 @@ describe('Hook persistence', () => {
       type: 'sqlite',
       database: ':memory:',
       synchronize: true,
-      entities: [HookDefinitionEntity, HookActionEntity, HookReactionDispatchEntity],
+      entities: [HookDefinitionEntity, HookActionEntity, HookReactionDispatchEntity, ExecutionTraceEntity, AgentScopeSchema],
     }).initialize();
     repository = new HookConfigurationRepository(db);
   });
@@ -82,6 +91,28 @@ describe('Hook persistence', () => {
     await repository.deleteOwner('project', ownerId);
     expect(await repository.listForOwner('project', ownerId)).toEqual([]);
     expect(await db.getRepository(HookActionEntity).count()).toBe(0);
+  });
+  it('removes Project Hook configuration and traces under Project deletion policy', async () => {
+    const otherProjectId = randomUUID();
+    const owned = await repository.createDefinition(definition(), [action()]);
+    const agentId = randomUUID();
+    await db.getRepository(AgentScopeSchema).save({ id: agentId, scopeProjectId: ownerId });
+    const agentOwned = await repository.createDefinition({ ...definition(), ownerType: 'agent', ownerId: agentId }, [action()]);
+    const unrelated = await repository.createDefinition({ ...definition(), ownerId: otherProjectId }, [action()]);
+    const trace = await db.getRepository(ExecutionTraceEntity).save({ projectId: ownerId, kind: 'conversation', status: 'completed' });
+    const otherTrace = await db.getRepository(ExecutionTraceEntity).save({ projectId: otherProjectId, kind: 'conversation', status: 'completed' });
+    await db.transaction(async (manager) => {
+      await cascadeDeleteProjectOwnedResources(manager, ownerId);
+      await deleteProjectLocalMetadata(manager, ownerId);
+    });
+    expect(await repository.listForOwner('project', ownerId)).toEqual([]);
+    expect(await db.getRepository(HookActionEntity).countBy({ hookDefinitionId: owned.id })).toBe(0);
+    expect(await repository.listForOwner('agent', agentId)).toEqual([]);
+    expect(await db.getRepository(HookActionEntity).countBy({ hookDefinitionId: agentOwned.id })).toBe(0);
+    expect(await repository.listForOwner('project', otherProjectId)).toHaveLength(1);
+    expect(await db.getRepository(HookActionEntity).countBy({ hookDefinitionId: unrelated.id })).toBe(1);
+    expect(await db.getRepository(ExecutionTraceEntity).findOneBy({ id: trace.id })).toBeNull();
+    expect(await db.getRepository(ExecutionTraceEntity).findOneBy({ id: otherTrace.id })).not.toBeNull();
   });
   it('rolls back a definition when Action persistence fails', async () => {
     const duplicate = action();

@@ -52,8 +52,15 @@ function metadataFor(manager: EntityManager, table: string) {
  * because the whole project and all of its resources are going away together.
  */
 export async function cascadeDeleteProjectOwnedResources(manager: EntityManager, projectId: string): Promise<ProjectDeletionSideEffects> {
-  const sideEffects: ProjectDeletionSideEffects = { recordings: [], triggers: [], mcpIds: [] };
+  const sideEffects = await collectDeletionSideEffects(manager, projectId);
+  await deleteOwnedHooks(manager, projectId);
+  await deleteOwnedAgencySteps(manager, projectId);
+  await deleteCascadeRows(manager, projectId);
+  return sideEffects;
+}
 
+async function collectDeletionSideEffects(manager: EntityManager, projectId: string): Promise<ProjectDeletionSideEffects> {
+  const sideEffects: ProjectDeletionSideEffects = { recordings: [], triggers: [], mcpIds: [] };
   // Collect side effects before deleting the rows they describe.
   if (tableExists(manager, 'trigger_entity')) {
     const metadata = metadataFor(manager, 'trigger_entity');
@@ -76,6 +83,36 @@ export async function cascadeDeleteProjectOwnedResources(manager: EntityManager,
     }
   }
 
+  return sideEffects;
+}
+
+async function deleteOwnedHooks(manager: EntityManager, projectId: string): Promise<void> {
+  const metadata = manager.connection?.entityMetadatas ?? [];
+  const hookDefinitions = metadata.find((item) => item.tableName === 'hook_definition_entity');
+  const hookActions = metadata.find((item) => item.tableName === 'hook_action_entity');
+  if (hookDefinitions) {
+    const agentEntity = metadata.find((item) => item.tableName === 'agent_entity');
+    const agents = agentEntity ? await manager.getRepository(agentEntity.target).findBy({ scopeProjectId: projectId }) : [];
+    const ownerIds = [projectId, ...agents.map((agent) => agent.id as string)];
+    const definitions = await manager
+      .getRepository(hookDefinitions.target)
+      .createQueryBuilder('hook')
+      .where('(hook.ownerType = :project AND hook.ownerId = :projectId) OR (hook.ownerType = :agent AND hook.ownerId IN (:...agentIds))', {
+        project: 'project',
+        projectId,
+        agent: 'agent',
+        agentIds: ownerIds,
+      })
+      .getMany();
+    if (definitions.length) {
+      const ids = definitions.map((definition) => definition.id as string);
+      if (hookActions) await manager.getRepository(hookActions.target).createQueryBuilder().delete().where('hookDefinitionId IN (:...ids)', { ids }).execute();
+      await manager.getRepository(hookDefinitions.target).delete(ids);
+    }
+  }
+}
+
+async function deleteOwnedAgencySteps(manager: EntityManager, projectId: string): Promise<void> {
   // Remove steps of every agency owned by the project first. Steps have a
   // NOT NULL agencyId with ON DELETE CASCADE, but we delete them explicitly to
   // also clear steps whose subAgencyId points at an agency being removed.
@@ -92,7 +129,9 @@ export async function cascadeDeleteProjectOwnedResources(manager: EntityManager,
       }
     }
   }
+}
 
+async function deleteCascadeRows(manager: EntityManager, projectId: string): Promise<void> {
   for (const [table, ownerColumn] of cascade) {
     if (!ownerColumn) continue; // step_entity is handled explicitly above.
     if (!tableExists(manager, table)) continue; // The module may be absent in a reduced application.
@@ -100,8 +139,6 @@ export async function cascadeDeleteProjectOwnedResources(manager: EntityManager,
     if (!metadata) continue;
     await manager.getRepository(metadata.target).createQueryBuilder().delete().where(`${ownerColumn} = :projectId`, { projectId }).execute();
   }
-
-  return sideEffects;
 }
 
 /** Remove local project configuration; never traverse its workspace or Harness. */
