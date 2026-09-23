@@ -238,15 +238,16 @@ export class HookConfigurationService {
     const catalog = new RegisteredSkillScriptCatalog(this.dataSource, this.skillScripts, this.skillFileSync);
     const found = await catalog.registration(reference);
     if (!found) throw new NotFoundException('HOOK_SCRIPT_NOT_FOUND');
-    let projectId: string | null = null;
-    if (owner.type === 'project') projectId = owner.id;
-    if (owner.type === 'agent') {
-      const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: owner.id as UUID });
-      projectId = agent?.scopeProjectId ?? null;
-    }
+    const projectId = await this.ownerProjectId(owner);
     if (found.skill.originProjectId && found.skill.originProjectId !== projectId) throw new ForbiddenException('HOOK_SCRIPT_SCOPE_FORBIDDEN');
     if (!validateScriptArguments(args, found.script.arguments)) throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
     if (actorId) await this.assertOwner(actorId, owner);
+  }
+  private async ownerProjectId(owner: HookDefinitionDraft['owner']): Promise<string | null> {
+    if (owner.type === 'project') return owner.id;
+    if (owner.type !== 'agent') return null;
+    const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: owner.id as UUID });
+    return agent?.scopeProjectId ?? null;
   }
 }
 

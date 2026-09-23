@@ -27,6 +27,10 @@ export class AgentsInstructionsContextAction {
     }
     if (existing?.parentConversationId) return this.result(existing.contentRef, 'side-chat-inherited');
     if (!input.reload && existing?.contentRef && existing.cwd === input.cwd) return this.result(existing.contentRef, 'cache-hit');
+    return this.load(input);
+  }
+
+  private async load(input: { conversationId: string; cwd: string }) {
     try {
       const loaded = await this.reader.read(input.cwd);
       await this.states.write(input.conversationId, { contentRef: loaded?.contentRef ?? null, cwd: input.cwd });

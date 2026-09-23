@@ -47,18 +47,7 @@ export class OperationalActionAdapters {
     outputLimit: number;
     signal?: AbortSignal;
   }): Promise<OperationalResult> {
-    if (input.signal?.aborted) throw new Error('HOOK_SCRIPT_CANCELLED');
-    if (!input.scriptId || input.args.length > 128 || input.args.some((arg) => typeof arg !== 'string' || arg.length > 2_000))
-      throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
-    if (
-      !Number.isInteger(input.timeoutMs) ||
-      input.timeoutMs < 1 ||
-      input.timeoutMs > 3_600_000 ||
-      !Number.isInteger(input.outputLimit) ||
-      input.outputLimit < 1 ||
-      input.outputLimit > 10_000_000
-    )
-      throw new Error('HOOK_SCRIPT_INVALID_LIMITS');
+    this.validateScriptInput(input);
     await this.authority.assertAllowed('script', input.scriptId);
     const script = await this.scripts.resolve(input.scriptId);
     if (!script) throw new Error('HOOK_SCRIPT_NOT_FOUND');
@@ -71,6 +60,21 @@ export class OperationalActionAdapters {
       stdout: result.stdout?.slice(0, input.outputLimit),
       stderr: result.stderr?.slice(0, input.outputLimit),
     };
+  }
+
+  private validateScriptInput(input: { scriptId: string; args: string[]; timeoutMs: number; outputLimit: number; signal?: AbortSignal }): void {
+    if (input.signal?.aborted) throw new Error('HOOK_SCRIPT_CANCELLED');
+    if (!input.scriptId || input.args.length > 128 || input.args.some((arg) => typeof arg !== 'string' || arg.length > 2_000))
+      throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
+    if (
+      !Number.isInteger(input.timeoutMs) ||
+      input.timeoutMs < 1 ||
+      input.timeoutMs > 3_600_000 ||
+      !Number.isInteger(input.outputLimit) ||
+      input.outputLimit < 1 ||
+      input.outputLimit > 10_000_000
+    )
+      throw new Error('HOOK_SCRIPT_INVALID_LIMITS');
   }
 
   async tool(input: { toolName: string; payload: unknown; signal?: AbortSignal }): Promise<OperationalResult> {

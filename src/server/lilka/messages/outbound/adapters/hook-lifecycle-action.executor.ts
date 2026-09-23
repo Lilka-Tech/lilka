@@ -21,7 +21,7 @@ import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
-import { HookActionConfigSchema } from '@/server/shared/hooks';
+import { type HookActionConfig, HookActionConfigSchema } from '@/server/shared/hooks';
 import { resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
 import { WorkspaceCommandSafetyService } from '@/server/shared/services/workspace-command-safety.service';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -52,179 +52,229 @@ export class HookLifecycleActionExecutor {
     private readonly portableFiles: PortableFilesystem,
   ) {}
 
-  async execute(
+  execute(
     action: RuntimeAction,
     event: StableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
     const config = HookActionConfigSchema.parse(action.config);
-    if (config.kind === 'retrieval') {
-      const context = state.context as { query?: string; cwd?: string } | undefined;
-      if (config.source.id === 'agents-md')
-        return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string } | undefined);
-      const query = config.queryTemplate.replaceAll('{{prompt}}', context?.query ?? '');
-      let value = '';
-      let section: 'memory' | 'knowledge' | 'files' = 'memory';
-      if (config.source.id === 'user-memory' || config.source.id === 'project-memory') {
-        const userMemory = config.source.id === 'user-memory';
-        const bundle = await this.memories.buildContext({
-          userProfileId: userMemory ? scope.user : null,
-          projectId: userMemory ? null : (scope.project as UUID),
-          query,
-        });
-        const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
-        value = selected ? renderMemoryScopeInstructions(selected) : '';
-      } else if (config.source.id === 'knowledge' || config.source.id === 'vector') {
-        section = 'knowledge';
-        value = await this.knowledge.buildContext({
-          agentId: scope.agent as UUID,
-          projectId: scope.project as UUID,
-          query,
-        });
-      } else if (config.source.id === 'file') {
-        section = 'files';
-        value = await this.files.readText(query, scope.project);
-      } else throw new Error('HOOK_RETRIEVAL_SOURCE_UNAVAILABLE');
-      return value
-        ? {
-            effects: [
-              {
-                type: 'context.append',
-                section,
-                contentRef: this.content.put(value),
-              },
-            ],
-          }
-        : {};
-    }
-    if (config.kind === 'command') {
-      const cwd = (await this.worktrees.listProjectWorktrees(scope.project)).workspacePath;
-      const sandbox = this.safety.sandboxProcess(cwd);
-      const result = await ExecHelper.execFile(sandbox.shell, [...sandbox.args, ...config.argv], {
-        cwd,
-        timeout: config.timeoutMs,
-        maxBuffer: config.outputLimit,
-        abortSignal: event.signal,
-        env: { ...process.env, ...sandbox.env },
-      });
-      if (result.exitCode !== 0) throw new Error('HOOK_PROCESS_NON_ZERO_EXIT');
-      return {};
-    }
-    if (config.kind === 'tool') {
-      const tool = await this.dataSource.getRepository(ToolEntity).findOneBy({ id: config.tool.id });
-      const permitted = await this.dataSource.getRepository(ToolCallPermissionEntity).exist({
-        where: {
-          agentId: scope.agent as UUID,
-          kind: ToolCallPermissionKind.TOOL,
-          toolId: config.tool.id as UUID,
-        },
-      });
-      if (!tool || !permitted || (tool.projectId && tool.projectId !== scope.project)) throw new Error('HOOK_TOOL_NOT_AUTHORIZED');
-      const definition = tool.kind === 'custom' ? await this.customTools.definition(tool, scope.project, new Set([tool.ref ?? ''])) : this.tools.get(tool.name);
-      if (!definition?.execute) throw new Error('HOOK_TOOL_UNAVAILABLE');
-      const payload = JSON.parse(config.inputTemplate) as Record<string, unknown>;
-      await definition.execute(payload, event.signal, {
-        projectId: scope.project,
-        agentId: scope.agent,
-      });
-      return { identity: { toolId: tool.id } };
-    }
-    if (config.kind === 'mcp') {
-      const mcp = await this.dataSource.getRepository(McpEntity).findOneBy({ id: config.server.id as UUID });
-      const permitted = await this.dataSource.getRepository(ToolCallPermissionEntity).exist({
-        where: {
-          agentId: scope.agent as UUID,
-          kind: ToolCallPermissionKind.MCP,
-          mcpId: config.server.id as UUID,
-        },
-      });
-      if (!mcp || !permitted || (mcp.originProjectId && mcp.originProjectId !== scope.project)) throw new Error('HOOK_MCP_NOT_AUTHORIZED');
-      await this.discovery.executeMcp(config.toolName, JSON.parse(config.inputTemplate) as Record<string, unknown>, [mcp.name], event.signal);
-      return {};
-    }
-    if (config.kind === 'transform') {
-      if (config.transform.id === 'compression') {
-        if (event.operationKind !== 'compression') return {};
-        return {
+    if (config.kind === 'retrieval') return this.executeRetrieval(config, event, scope, state);
+    if (config.kind === 'command') return this.executeCommand(config, event, scope, state);
+    if (config.kind === 'tool') return this.executeTool(config, event, scope, state);
+    if (config.kind === 'mcp') return this.executeMcp(config, event, scope, state);
+    if (config.kind === 'transform') return this.executeTransform(config, event, scope, state);
+    if (config.kind === 'agent') return this.executeAgent(config, event, scope, state);
+    if (config.kind === 'script') return this.executeScript(config, event, scope, state);
+    throw new Error('HOOK_ACTION_UNAVAILABLE');
+  }
+
+  private async executeRetrieval(
+    config: Extract<HookActionConfig, { kind: 'retrieval' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const context = state.context as { query?: string; cwd?: string } | undefined;
+    if (config.source.id === 'agents-md')
+      return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string } | undefined);
+    const query = config.queryTemplate.replaceAll('{{prompt}}', context?.query ?? '');
+    const { value, section } = await this.resolveRetrievalSource(config.source.id, query, scope);
+    return value
+      ? {
           effects: [
             {
-              type: 'context.replace',
-              target: 'messages',
-              contentRef: this.content.put(encodeCompressionHookSelection(config.config)),
+              type: 'context.append',
+              section,
+              contentRef: this.content.put(value),
             },
           ],
-        };
-      }
-      if (config.transform.id !== 'rtk') throw new Error('HOOK_TRANSFORM_UNAVAILABLE');
-      if (event.boundary !== 'tool' || event.phase !== 'after' || event.toolName !== 'run_shell') return {};
-      const output = (state.toolOutput as { output?: unknown } | undefined)?.output;
-      if (typeof output !== 'string' || !output) return {};
-      const filtered = await this.filterRtk(output, event.signal);
+        }
+      : {};
+  }
+
+  private async resolveRetrievalSource(
+    sourceId: string,
+    query: string,
+    scope: { user: string; project: string; agent: string },
+  ): Promise<{ value: string; section: 'memory' | 'knowledge' | 'files' }> {
+    if (sourceId === 'user-memory' || sourceId === 'project-memory') {
+      const userMemory = sourceId === 'user-memory';
+      const bundle = await this.memories.buildContext({
+        userProfileId: userMemory ? scope.user : null,
+        projectId: userMemory ? null : (scope.project as UUID),
+        query,
+      });
+      const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
+      return { value: selected ? renderMemoryScopeInstructions(selected) : '', section: 'memory' };
+    }
+    if (sourceId === 'knowledge' || sourceId === 'vector') {
+      const value = await this.knowledge.buildContext({ agentId: scope.agent as UUID, projectId: scope.project as UUID, query });
+      return { value, section: 'knowledge' };
+    }
+    if (sourceId === 'file') return { value: await this.files.readText(query, scope.project), section: 'files' };
+    throw new Error('HOOK_RETRIEVAL_SOURCE_UNAVAILABLE');
+  }
+
+  private async executeCommand(
+    config: Extract<HookActionConfig, { kind: 'command' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const cwd = (await this.worktrees.listProjectWorktrees(scope.project)).workspacePath;
+    const sandbox = this.safety.sandboxProcess(cwd);
+    const result = await ExecHelper.execFile(sandbox.shell, [...sandbox.args, ...config.argv], {
+      cwd,
+      timeout: config.timeoutMs,
+      maxBuffer: config.outputLimit,
+      abortSignal: event.signal,
+      env: { ...process.env, ...sandbox.env },
+    });
+    if (result.exitCode !== 0) throw new Error('HOOK_PROCESS_NON_ZERO_EXIT');
+    return {};
+  }
+
+  private async executeTool(
+    config: Extract<HookActionConfig, { kind: 'tool' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const tool = await this.dataSource.getRepository(ToolEntity).findOneBy({ id: config.tool.id });
+    const permitted = await this.dataSource.getRepository(ToolCallPermissionEntity).exist({
+      where: {
+        agentId: scope.agent as UUID,
+        kind: ToolCallPermissionKind.TOOL,
+        toolId: config.tool.id as UUID,
+      },
+    });
+    if (!tool || !permitted || (tool.projectId && tool.projectId !== scope.project)) throw new Error('HOOK_TOOL_NOT_AUTHORIZED');
+    const definition = tool.kind === 'custom' ? await this.customTools.definition(tool, scope.project, new Set([tool.ref ?? ''])) : this.tools.get(tool.name);
+    if (!definition?.execute) throw new Error('HOOK_TOOL_UNAVAILABLE');
+    const payload = JSON.parse(config.inputTemplate) as Record<string, unknown>;
+    await definition.execute(payload, event.signal, {
+      projectId: scope.project,
+      agentId: scope.agent,
+    });
+    return { identity: { toolId: tool.id } };
+  }
+
+  private async executeMcp(
+    config: Extract<HookActionConfig, { kind: 'mcp' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const mcp = await this.dataSource.getRepository(McpEntity).findOneBy({ id: config.server.id as UUID });
+    const permitted = await this.dataSource.getRepository(ToolCallPermissionEntity).exist({
+      where: {
+        agentId: scope.agent as UUID,
+        kind: ToolCallPermissionKind.MCP,
+        mcpId: config.server.id as UUID,
+      },
+    });
+    if (!mcp || !permitted || (mcp.originProjectId && mcp.originProjectId !== scope.project)) throw new Error('HOOK_MCP_NOT_AUTHORIZED');
+    await this.discovery.executeMcp(config.toolName, JSON.parse(config.inputTemplate) as Record<string, unknown>, [mcp.name], event.signal);
+    return {};
+  }
+
+  private async executeTransform(
+    config: Extract<HookActionConfig, { kind: 'transform' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    if (config.transform.id === 'compression') {
+      if (event.operationKind !== 'compression') return {};
       return {
         effects: [
           {
-            type: 'tool.output.patch',
-            patch: [{ op: 'replace', path: '/output', value: filtered }],
+            type: 'context.replace',
+            target: 'messages',
+            contentRef: this.content.put(encodeCompressionHookSelection(config.config)),
           },
         ],
       };
     }
-    if (config.kind === 'agent') {
-      const reference = config.agent as { id: string };
-      const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
-      if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
-      const path = event.actionPath ?? [scope.agent];
-      if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
-      const prompt = resolveAgentPromptTemplate(String(config.inputTemplate), event);
-      const cancellation = new AbortController();
-      const abort = () => cancellation.abort();
-      event.signal?.addEventListener('abort', abort, { once: true });
-      const timeout = setTimeout(abort, config.timeoutMs);
-      const stream = this.moduleRef.get(GenerateConversationStreamUseCase, { strict: false }).execute({
-        agentId: reference.id as UUID,
-        projectId: scope.project as UUID,
-        accountUserId: scope.user as UUID,
-        userPrompt: prompt,
-        lifecycleTrigger: 'child',
-        parentRunId: event.runId ?? event.operationId,
-        hookActionPath: [...path, reference.id],
-        abortSignal: cancellation.signal,
-      });
-      try {
-        while (!(await stream.next()).done) {
-          /* Drain the normal Agent run. */
-        }
-      } finally {
-        clearTimeout(timeout);
-        event.signal?.removeEventListener('abort', abort);
+    if (config.transform.id !== 'rtk') throw new Error('HOOK_TRANSFORM_UNAVAILABLE');
+    if (event.boundary !== 'tool' || event.phase !== 'after' || event.toolName !== 'run_shell') return {};
+    const output = (state.toolOutput as { output?: unknown } | undefined)?.output;
+    if (typeof output !== 'string' || !output) return {};
+    const filtered = await this.filterRtk(output, event.signal);
+    return {
+      effects: [
+        {
+          type: 'tool.output.patch',
+          patch: [{ op: 'replace', path: '/output', value: filtered }],
+        },
+      ],
+    };
+  }
+
+  private async executeAgent(
+    config: Extract<HookActionConfig, { kind: 'agent' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const reference = config.agent as { id: string };
+    const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
+    if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
+    const path = event.actionPath ?? [scope.agent];
+    if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
+    const prompt = resolveAgentPromptTemplate(String(config.inputTemplate), event);
+    const cancellation = new AbortController();
+    const abort = () => cancellation.abort();
+    event.signal?.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, config.timeoutMs);
+    const stream = this.moduleRef.get(GenerateConversationStreamUseCase, { strict: false }).execute({
+      agentId: reference.id as UUID,
+      projectId: scope.project as UUID,
+      accountUserId: scope.user as UUID,
+      userPrompt: prompt,
+      lifecycleTrigger: 'child',
+      parentRunId: event.runId ?? event.operationId,
+      hookActionPath: [...path, reference.id],
+      abortSignal: cancellation.signal,
+    });
+    try {
+      while (!(await stream.next()).done) {
+        /* Drain the normal Agent run. */
       }
-      return { identity: { agentId: reference.id } };
+    } finally {
+      clearTimeout(timeout);
+      event.signal?.removeEventListener('abort', abort);
     }
-    if (config.kind === 'script') {
-      const reference = config.script as { id: string };
-      const registration = await this.scripts.registration(reference.id);
-      if (!registration || (registration.skill.originProjectId && registration.skill.originProjectId !== scope.project))
-        throw new Error('HOOK_SCRIPT_NOT_FOUND');
-      const resolved = await this.scripts.resolve(reference.id);
-      if (!resolved) throw new Error('HOOK_SCRIPT_NOT_FOUND');
-      const scriptPath = resolved.argv[0];
-      if (!scriptPath) throw new Error('HOOK_SCRIPT_NOT_FOUND');
-      if (!validateScriptArguments(config.args, registration.script.arguments)) throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
-      const argv = [...resolved.argv, ...config.args];
-      const cwd = (await this.worktrees.listProjectWorktrees(scope.project)).workspacePath;
-      const sandbox = this.safety.sandboxProcess(cwd, [], [resolved.readRoot ?? dirname(scriptPath)]);
-      const result = await ExecHelper.execFile(sandbox.shell, [...sandbox.args, ...argv], {
-        cwd,
-        timeout: config.timeoutMs,
-        maxBuffer: config.outputLimit,
-        abortSignal: event.signal,
-        env: { ...process.env, ...sandbox.env },
-      });
-      if (result.exitCode !== 0) throw new Error('HOOK_PROCESS_NON_ZERO_EXIT');
-      return {};
-    }
-    throw new Error('HOOK_ACTION_UNAVAILABLE');
+    return { identity: { agentId: reference.id } };
+  }
+
+  private async executeScript(
+    config: Extract<HookActionConfig, { kind: 'script' }>,
+    event: StableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const reference = config.script as { id: string };
+    const registration = await this.scripts.registration(reference.id);
+    if (!registration || (registration.skill.originProjectId && registration.skill.originProjectId !== scope.project)) throw new Error('HOOK_SCRIPT_NOT_FOUND');
+    const resolved = await this.scripts.resolve(reference.id);
+    if (!resolved) throw new Error('HOOK_SCRIPT_NOT_FOUND');
+    const scriptPath = resolved.argv[0];
+    if (!scriptPath) throw new Error('HOOK_SCRIPT_NOT_FOUND');
+    if (!validateScriptArguments(config.args, registration.script.arguments)) throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
+    const argv = [...resolved.argv, ...config.args];
+    const cwd = (await this.worktrees.listProjectWorktrees(scope.project)).workspacePath;
+    const sandbox = this.safety.sandboxProcess(cwd, [], [resolved.readRoot ?? dirname(scriptPath)]);
+    const result = await ExecHelper.execFile(sandbox.shell, [...sandbox.args, ...argv], {
+      cwd,
+      timeout: config.timeoutMs,
+      maxBuffer: config.outputLimit,
+      abortSignal: event.signal,
+      env: { ...process.env, ...sandbox.env },
+    });
+    if (result.exitCode !== 0) throw new Error('HOOK_PROCESS_NON_ZERO_EXIT');
+    return {};
   }
 
   private async loadAgentsInstructions(
@@ -239,62 +289,40 @@ export class HookLifecycleActionExecutor {
     });
     if (!conversation) throw new Error('HOOK_CONVERSATION_NOT_FOUND');
     if (conversation.parentConversationId) {
-      const inherited = conversation.sessionContext?.trim();
-      return inherited
-        ? {
-            metadata: { fileId: null, cacheDecision: 'side-chat-inherited' },
-            effects: [
-              {
-                type: 'context.append',
-                section: 'instructions',
-                contentRef: this.content.put(inherited),
-              },
-            ],
-          }
-        : { metadata: { fileId: null, cacheDecision: 'side-chat-inherited' } };
+      return this.instructionResult(conversation.sessionContext?.trim() ?? '', null, 'side-chat-inherited');
     }
     const cwd = context.cwd ?? null;
     const cached = conversation.sessionContext?.trim();
     if (cached && conversation.sessionContextCwd === cwd) {
-      return {
-        metadata: { fileId: `${projectId}:agents.md`, cacheDecision: 'cache-hit' },
-        effects: [
-          {
-            type: 'context.append',
-            section: 'instructions',
-            contentRef: this.content.put(cached),
-          },
-        ],
-      };
+      return this.instructionResult(cached, `${projectId}:agents.md`, 'cache-hit');
     }
+    const { value, fileId } = await this.readProjectAgentsInstructions(projectId);
+    await updateConversationState(conversations, conversation.id, {
+      sessionContext: value || null,
+      sessionContextCwd: cwd,
+    });
+    return this.instructionResult(value, fileId, value ? 'loaded' : 'missing');
+  }
+
+  private async readProjectAgentsInstructions(projectId: string): Promise<{ value: string; fileId: string | null }> {
     const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId as UUID });
     if (!project) throw new Error('HOOK_PROJECT_NOT_FOUND');
-    let value = '';
     let fileId: string | null = null;
     try {
       const location = await this.portableRoots.resolveForProject(project);
       fileId = `${projectId}:${location.mode}:agents.md`;
       const raw = (await this.portableFiles.readText(location.root, 'agents.md')).trim();
-      value = raw ? `# ${location.mode === 'dedicated' ? 'Harness repository' : '.agents'}/agents.md\n\n${raw}` : '';
+      return { value: raw ? `# ${location.mode === 'dedicated' ? 'Harness repository' : '.agents'}/agents.md\n\n${raw}` : '', fileId };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      return { value: '', fileId };
     }
-    await updateConversationState(conversations, conversation.id, {
-      sessionContext: value || null,
-      sessionContextCwd: cwd,
-    });
-    return value
-      ? {
-          metadata: { fileId, cacheDecision: 'loaded' },
-          effects: [
-            {
-              type: 'context.append',
-              section: 'instructions',
-              contentRef: this.content.put(value),
-            },
-          ],
-        }
-      : { metadata: { fileId, cacheDecision: 'missing' } };
+  }
+
+  private instructionResult(value: string, fileId: string | null, cacheDecision: string): ActionExecutionResult {
+    const metadata = { fileId, cacheDecision };
+    if (!value) return { metadata };
+    return { metadata, effects: [{ type: 'context.append', section: 'instructions', contentRef: this.content.put(value) }] };
   }
 
   private filterRtk(output: string, signal?: AbortSignal): Promise<string> {

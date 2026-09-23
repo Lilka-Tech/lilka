@@ -33,38 +33,7 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
         },
       });
       if (input.signal?.aborted) throw new Error('HOOK_CONTEXT_CANCELLED');
-      const context = state.context as
-        | {
-            sections?: Record<string, string[]>;
-            orderedRefs?: Array<{ section: string; contentRef: string }>;
-          }
-        | undefined;
-      const sections = context?.sections ?? {};
-      const resolve = (values: string[] | undefined) => (values ?? []).map((reference) => this.content.take(reference));
-      const instructions = resolve(sections.instructions);
-      const ordered = context?.orderedRefs?.filter((entry) => entry.section !== 'instructions') ?? [];
-      const actions = Object.fromEntries(
-        ordered.map((entry, index) => [
-          String(index),
-          {
-            run: async () => ({
-              op: 'append' as const,
-              value: this.content.take(entry.contentRef),
-            }),
-          },
-        ]),
-      );
-      const composed = await new ContextHookComposer(actions).compose(
-        { sections: [], tokens: 0 },
-        ordered.map((_, index) => ({
-          id: String(index),
-          kind: 'inject' as const,
-        })),
-        input.signal,
-      );
-      const turnSections = ordered.length
-        ? composed.context.sections
-        : [...resolve(sections.memory), ...resolve(sections.knowledge), ...resolve(sections.files)];
+      const { instructions, turnSections } = await this.composeContext(state.context, input.signal);
       await this.sink.execute({ ...event, phase: 'after' }, { context: state.context });
       if (input.signal?.aborted) throw new Error('HOOK_CONTEXT_CANCELLED');
       return {
@@ -77,5 +46,38 @@ export class ScopedConversationContextPlanExecutor implements ConversationContex
       await this.sink.execute({ ...event, phase: input.signal?.aborted ? 'cancel' : 'error' }, {});
       throw error;
     }
+  }
+  private async composeContext(contextValue: unknown, signal?: AbortSignal): Promise<{ instructions: string[]; turnSections: string[] }> {
+    const context = contextValue as
+      | {
+          sections?: Record<string, string[]>;
+          orderedRefs?: Array<{ section: string; contentRef: string }>;
+        }
+      | undefined;
+    const sections = context?.sections ?? {};
+    const resolve = (values: string[] | undefined) => (values ?? []).map((reference) => this.content.take(reference));
+    const instructions = resolve(sections.instructions);
+    const ordered = context?.orderedRefs?.filter((entry) => entry.section !== 'instructions') ?? [];
+    const actions = Object.fromEntries(
+      ordered.map((entry, index) => [
+        String(index),
+        {
+          run: async () => ({
+            op: 'append' as const,
+            value: this.content.take(entry.contentRef),
+          }),
+        },
+      ]),
+    );
+    const composed = await new ContextHookComposer(actions).compose(
+      { sections: [], tokens: 0 },
+      ordered.map((_, index) => ({
+        id: String(index),
+        kind: 'inject' as const,
+      })),
+      signal,
+    );
+    const turnSections = ordered.length ? composed.context.sections : [...resolve(sections.memory), ...resolve(sections.knowledge), ...resolve(sections.files)];
+    return { instructions, turnSections };
   }
 }
