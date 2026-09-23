@@ -42,8 +42,7 @@ test('saved Hook Action executes around a Jev Engine chat and keeps its trace af
     await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/hooks`);
     const editor = page.locator('[data-hook-scope="agent"]');
     await expect(editor).toBeVisible({ timeout: 20_000 });
-    await editor.getByLabel('Hook boundary').selectOption('run');
-    await editor.getByLabel('Hook phase').selectOption('before');
+    await editor.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
     await editor.getByLabel('Hook resolution').selectOption('compose');
     await editor.getByLabel('New Action kind').selectOption('command');
     await editor.getByRole('button', { name: 'Add Action' }).click();
@@ -78,6 +77,35 @@ test('saved Hook Action executes around a Jev Engine chat and keeps its trace af
   }
 });
 
+test('Agent without a runtime selects one System 1 model and opens its decision flow', async ({ page }) => {
+  const folder = mkdtempSync(join(tmpdir(), 'lilka-runtime-choice-e2e-'));
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: folder });
+  const project = await mutate<{ id: string }>('projectRouter.createProject', { name: `Runtime choice ${Date.now()}`, localFolderPath: folder });
+  try {
+    const model = (await query<Array<{ id: string; name: string }>>('modelRouter.queryModels')).find((item) => item.name === 'jev-latest');
+    if (!model) throw new Error('Jev E2E model was not seeded');
+    const agent = await mutate<{ id: string }>('agentRouter.createAgent', { name: `Unconfigured Agent ${Date.now()}`, scopeProjectId: project.id });
+    await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/runtime`);
+    const selector = page.getByRole('combobox', { name: 'Modelo de execução' });
+    await expect(selector).toHaveValue('');
+    await expect(page.getByLabel('Decision flow diagram')).toHaveCount(0);
+    await selector.selectOption(model.id);
+    await expect(page.getByLabel('Decision flow diagram')).toBeVisible({ timeout: 15_000 });
+    const diagram = page.getByLabel('Decision diagram');
+    await expect(diagram).toHaveCSS('display', 'grid');
+    await expect(diagram.locator('.lk-decision-graph-node').first()).toBeVisible();
+    await expect(diagram.locator('svg')).toHaveCount(0);
+    await expect(selector).toBeEnabled({ timeout: 15_000 });
+    const agents = await query<Array<{ id: string; executionSequence: Array<{ type: string; id: string }> }>>('agentRouter.queryAgentsByProject', {
+      projectId: project.id,
+    });
+    expect(agents.find((item) => item.id === agent.id)?.executionSequence.map(({ type, id }) => ({ type, id }))).toEqual([{ type: 'model', id: model.id }]);
+  } finally {
+    await mutate('projectRouter.deleteProject', { id: project.id });
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('real LM Studio Engine completes a chat with a persisted Hook Action', async ({ page }) => {
   test.skip(process.env.LILKA_HOOK_REAL_PROVIDER !== '1', 'Opt in with local LM Studio qwen/qwen3-4b');
   test.setTimeout(120_000);
@@ -91,8 +119,7 @@ test('real LM Studio Engine completes a chat with a persisted Hook Action', asyn
   await page.goto(`/projects/${project.id}/harness/settings/hooks`);
   const editor = page.locator('[data-hook-scope="project"]');
   await expect(editor).toBeVisible({ timeout: 20_000 });
-  await editor.getByLabel('Hook boundary').selectOption('run');
-  await editor.getByLabel('Hook phase').selectOption('before');
+  await editor.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
   await editor.getByLabel('New Action kind').selectOption('command');
   await editor.getByRole('button', { name: 'Add Action' }).click();
   await editor.locator('[data-action-kind="command"] textarea[aria-label$=" input"]').fill('["/bin/echo","real-provider-hook"]');

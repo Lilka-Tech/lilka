@@ -103,6 +103,9 @@ async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project
   await act(async () =>
     root.render(<ScopedHookConfiguration owner={owner} inheritedScopes={inheritedScopes} onPersist={usePersist ? (value) => saved.push(value) : undefined} />),
   );
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
+  );
   return { container, saved, browser, root };
 }
 
@@ -143,23 +146,27 @@ it('identifies every surface by its owner scope', async () => {
   await act(async () => view.root.unmount());
   view.browser.happyDOM.abort();
 });
-it('edits the selected definition and starts a separate new Hook', async () => {
+it('shows each lifecycle event directly and edits its own rule', async () => {
   mutationInput = null;
   nextSavedDefinition = null;
   savedDefinitions = [
     { id: 'first', revision: 1, boundary: 'run', phase: 'before', resolution: 'override', enabled: true, condition: null, actions: [] },
-    { id: 'second', revision: 3, boundary: 'tool', phase: 'after', resolution: 'compose', enabled: true, condition: null, actions: [] },
+    { id: 'second', revision: 3, boundary: 'tool', phase: 'after', resolution: 'compose', enabled: false, condition: null, actions: [] },
   ];
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
   try {
+    expect(view.container.querySelectorAll('[data-hook-boundary]')).toHaveLength(5);
+    expect(view.container.querySelector('[data-hook-boundary="context"] [data-hook-phase="cancel"]')).toBeNull();
+    expect(view.container.querySelector('[data-hook-boundary="tool"] [data-hook-phase="after"]')?.textContent).toContain('1 desativada(s)');
     await act(async () =>
-      [...view.container.querySelectorAll('.lk-scoped-hooks__list button')].find((button) => button.textContent?.includes('tool'))!.click(),
+      view.container.querySelector<HTMLButtonElement>('[data-hook-boundary="tool"] [data-hook-phase="after"] .lk-scoped-hooks__phase-toggle')!.click(),
     );
-    expect((view.container.querySelector('[aria-label="Hook boundary"]') as HTMLSelectElement).value).toBe('tool');
-    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    const lane = view.container.querySelector('[data-hook-boundary="tool"] [data-hook-phase="after"]')!;
+    expect(lane.querySelector('[data-hook-definition-id="second"]')).not.toBeNull();
+    expect(lane.querySelector('[aria-label="Hook boundary"]')).toBeNull();
+    await act(async () => [...lane.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toMatchObject({ id: 'second', expectedRevision: 3 });
-    await act(async () => [...view.container.querySelectorAll('.lk-scoped-hooks__list button')].at(-1)!.click());
-    expect((view.container.querySelector('[aria-label="Hook boundary"]') as HTMLSelectElement).value).toBe('run');
+    expect(view.container.querySelector('[data-hook-boundary="run"] [data-hook-phase="before"] [data-hook-definition-id="first"]')).not.toBeNull();
   } finally {
     savedDefinitions = [];
     await act(async () => view.root.unmount());
@@ -190,7 +197,7 @@ it('clears the selected Hook and draft when the owner changes without unmounting
   const secondOwner = hookOwner('project', '00000000-0000-4000-8000-000000000021');
   definitionsByOwner = {
     [`${firstOwner.type}:${firstOwner.id}`]: [
-      { id: 'first-owner-hook', revision: 2, boundary: 'tool', phase: 'after', resolution: 'compose', enabled: true, condition: null, actions: [] },
+      { id: 'first-owner-hook', revision: 2, boundary: 'run', phase: 'before', resolution: 'compose', enabled: true, condition: null, actions: [] },
     ],
     [`${secondOwner.type}:${secondOwner.id}`]: [],
   };
@@ -198,8 +205,11 @@ it('clears the selected Hook and draft when the owner changes without unmounting
   try {
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('first-owner-hook');
     await act(async () => view.root.render(<ScopedHookConfiguration owner={secondOwner} />));
+    await act(async () =>
+      view.container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
+    );
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('');
-    expect(view.container.querySelector<HTMLSelectElement>('[aria-label="Hook boundary"]')?.value).toBe('run');
+    expect(view.container.querySelector('[data-hook-boundary="run"] [data-hook-phase="before"]')).not.toBeNull();
     expect(view.container.textContent).not.toContain('first-owner-hook');
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toMatchObject({ draft: { owner: secondOwner } });
@@ -319,6 +329,7 @@ it('waits for persistence and reloads the saved Agent Action', async () => {
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toMatchObject({ draft: { owner: { type: 'project', id: '00000000-0000-4000-8000-000000000020' }, actions: [] } });
     expect(view.container.querySelector('[aria-label="Saved Hook owner"]')?.textContent).toBe('project:00000000-0000-4000-8000-000000000020');
+    await act(async () => view.root.render(<ScopedHookConfiguration owner={hookOwner('project', '00000000-0000-4000-8000-000000000020')} />));
     expect((view.container.querySelector('[aria-label="00000000-0000-4000-8000-000000000061 prompt template"]') as HTMLTextAreaElement)?.value).toBe(
       'saved prompt',
     );

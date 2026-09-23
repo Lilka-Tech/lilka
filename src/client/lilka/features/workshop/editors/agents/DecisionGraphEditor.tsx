@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import './decision-graph.css';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DecisionGraphEdge, DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 
@@ -89,7 +90,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
     connectTo(to);
   };
   return (
-    <section aria-label={uiText('decisionFlow.diagram')} style={{ display: 'grid', gap: 12 }}>
+    <section className="lk-decision-graph" aria-label={uiText('decisionFlow.diagram')}>
       <header>
         <h2>{uiText('decisionFlow.title')}</h2>
         <p>{uiText('decisionFlow.help')}</p>
@@ -110,115 +111,67 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
           ))}
         </div>
       )}
-      <div role="group" aria-label={uiText('decisionFlow.diagramCanvas')} style={{ overflowX: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8 }}>
-        <div style={{ position: 'relative', width: Math.max(240, graph.nodes.length * 240), height: Math.max(200, 180 + graph.edges.length * 25) }}>
-          <svg aria-hidden="true" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-            <title>{uiText('decisionFlow.routes')}</title>
-            <defs>
-              <marker id="decision-route-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                <path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor" />
-              </marker>
-            </defs>
-            {graph.edges
-              .filter((edge) => edge.enabled)
-              .map((edge, index) => {
-                const sourceIndex = graph.nodes.findIndex((node) => node.id === edge.from);
-                const targetIndex = graph.nodes.findIndex((node) => node.id === edge.to);
-                if (sourceIndex < 0 || targetIndex < 0) return null;
-                const x1 = sourceIndex * 240 + 190;
-                const x2 = targetIndex * 240 + 20;
-                const bend = 170 + index * 25;
-                return (
-                  <g key={edge.id} stroke="var(--lk-fg-3)" fill="none">
-                    <path d={`M ${x1} 85 L ${x1 + 12} ${bend} L ${x2 - 12} ${bend} L ${x2} 85`} markerEnd="url(#decision-route-arrow)" />
-                    <text x={(x1 + x2) / 2} y={bend - 5} textAnchor="middle" fill="var(--lk-fg-3)" stroke="none" fontSize="11">
-                      {edge.port} · {edge.priority}
-                    </text>
-                  </g>
-                );
-              })}
-          </svg>
-          {!preview &&
-            graph.edges.map((edge, index) => {
-              const sourceIndex = graph.nodes.findIndex((node) => node.id === edge.from);
-              const targetIndex = graph.nodes.findIndex((node) => node.id === edge.to);
-              if (sourceIndex < 0 || targetIndex < 0) return null;
-              return (
-                <button
-                  key={edge.id}
-                  type="button"
-                  aria-label={uiText('decisionFlow.routeLabel', { id: edge.id })}
-                  aria-pressed={selectedEdgeId === edge.id}
-                  onClick={() => setSelectedEdgeId(edge.id)}
-                  style={{
-                    position: 'absolute',
-                    top: 152 + index * 25,
-                    left: Math.max(0, ((sourceIndex + targetIndex) * 240 + 210) / 2 - 30),
-                    fontSize: 10,
-                    opacity: edge.enabled ? 1 : 0.5,
-                  }}
-                >
-                  {edge.port} →
-                </button>
-              );
-            })}
-          {graph.nodes.map((node, index) => (
-            <div key={node.id} style={{ position: 'absolute', top: 40, left: index * 240 + 20, width: 170 }}>
-              <button
-                type="button"
-                aria-label={uiText('decisionFlow.nodeLabel', { kind: node.kind, id: node.id })}
-                aria-invalid={errors.some((error) => error.startsWith(`nodes.${index}.`)) || undefined}
-                aria-current={selectedId === node.id ? 'step' : undefined}
-                onClick={() => {
-                  if (preview) return;
-                  if (from && port) connectTo(node.id);
-                  else setSelectedId(node.id);
-                }}
-                style={{
-                  minWidth: 170,
-                  minHeight: 90,
-                  border: errors.some((error) => error.startsWith(`nodes.${index}.`))
-                    ? '2px solid var(--lk-err)'
-                    : graph.entryNodeId === node.id
-                      ? '2px solid var(--lk-accent)'
-                      : '1px solid var(--lk-border)',
-                  borderRadius: 8,
-                  background: 'var(--lk-panel)',
-                  color: 'var(--lk-fg)',
-                  textAlign: 'left',
-                  padding: 12,
-                  width: 170,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                <strong>{node.kind}</strong>
-                <br />
-                {question(node) ? node.prompt : node.kind === 'tool' ? node.toolId : node.result}
-                <br />
-                <small>{node.id}</small>
-              </button>
-              {!preview && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, position: 'relative', zIndex: 1 }}>
-                  {ports(node).map((result) => (
-                    <button
-                      key={result}
-                      type="button"
-                      aria-label={uiText('decisionFlow.connectPort', { id: node.id, port: result })}
-                      aria-pressed={from === node.id && port === result}
-                      onClick={() => {
-                        setFrom(node.id);
-                        setPort(result);
-                      }}
-                      style={{ fontSize: 10 }}
-                    >
-                      {result}
-                    </button>
-                  ))}
-                </div>
-              )}
+      <div role="group" aria-label={uiText('decisionFlow.diagramCanvas')} className="lk-decision-graph-canvas">
+        {graph.nodes.map((node, index) => (
+          <div key={node.id} className="lk-decision-graph-node">
+            <button
+              type="button"
+              aria-label={uiText('decisionFlow.nodeLabel', { kind: node.kind, id: node.id })}
+              aria-invalid={errors.some((error) => error.startsWith(`nodes.${index}.`)) || undefined}
+              aria-current={selectedId === node.id ? 'step' : undefined}
+              data-entry={graph.entryNodeId === node.id || undefined}
+              onClick={() => {
+                if (preview) return;
+                if (from && port) connectTo(node.id);
+                else setSelectedId(node.id);
+              }}
+              className="lk-decision-graph-node__main"
+            >
+              <strong>{node.kind}</strong>
+              <span>{question(node) ? node.prompt : node.kind === 'tool' ? node.toolId : node.result}</span>
+              <small>{node.id}</small>
+            </button>
+            {!preview && (
+              <div className="lk-decision-graph-node__ports">
+                {ports(node).map((result) => (
+                  <button
+                    key={result}
+                    type="button"
+                    aria-label={uiText('decisionFlow.connectPort', { id: node.id, port: result })}
+                    aria-pressed={from === node.id && port === result}
+                    onClick={() => {
+                      setFrom(node.id);
+                      setPort(result);
+                    }}
+                  >
+                    {result}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="lk-decision-graph-node__routes">
+              {graph.edges
+                .filter((edge) => edge.from === node.id)
+                .map((edge) => (
+                  <button
+                    key={edge.id}
+                    type="button"
+                    aria-label={uiText('decisionFlow.routeLabel', { id: edge.id })}
+                    aria-pressed={selectedEdgeId === edge.id}
+                    onClick={() => setSelectedEdgeId(edge.id)}
+                    disabled={preview}
+                  >
+                    <span>
+                      {edge.port} → {graph.nodes.find((target) => target.id === edge.to)?.kind ?? edge.to}
+                    </span>
+                    <small>
+                      {edge.to} · {edge.priority}
+                    </small>
+                  </button>
+                ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
       {!preview && (
         <div role="group" aria-label={uiText('decisionFlow.selectedConnection')} style={{ display: 'grid', gap: 6 }}>

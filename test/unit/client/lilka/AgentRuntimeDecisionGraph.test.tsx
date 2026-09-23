@@ -11,15 +11,25 @@ const invalidate = mock(async () => undefined);
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({ agentRouter: { queryAgentsByProject: { invalidate } } }),
+    modelRouter: {
+      queryModels: {
+        useQuery: () => ({
+          data: [
+            { id: 'choice-model', name: 'Local System 1', interactionKind: 'choice' },
+            { id: 'text-model', name: 'Generative', interactionKind: 'generative' },
+          ],
+        }),
+      },
+    },
     agentRouter: {
-      queryAgentEffectiveRuntime: { useQuery: () => ({ data: null }) },
+      queryAgentEffectiveRuntime: { useQuery: () => ({ data: null, refetch: async () => undefined }) },
       updateAgent: {
         useMutation: () => ({
           isPending: false,
-          mutateAsync: async (input: { id: string; decisionGraph: DecisionGraphV1 }) => {
+          mutateAsync: async (input: { id: string; decisionGraph?: DecisionGraphV1 }) => {
             saveCalls.push(input);
             if (rejectSave) throw new Error('Revision conflict');
-            persisted = input.decisionGraph;
+            if (input.decisionGraph) persisted = input.decisionGraph;
             return { decisionGraph: persisted };
           },
         }),
@@ -42,6 +52,7 @@ const initial = (): DecisionGraphV1 => ({
 async function mount(
   run: (ui: { root: HTMLDivElement; click: (name: string) => Promise<void>; render: () => Promise<void> }) => Promise<void>,
   startingGraph: DecisionGraphV1 | null = initial(),
+  hasModel = true,
 ) {
   const browser = new Window();
   Object.assign(globalThis, {
@@ -61,7 +72,21 @@ async function mount(
   rejectSave = false;
   invalidate.mockClear();
   const render = async () =>
-    act(async () => reactRoot.render(<AgentRuntimeSection agent={{ id: 'agent-1', decisionGraph: agentGraph } as never} projectId="project-1" />));
+    act(async () =>
+      reactRoot.render(
+        <AgentRuntimeSection
+          agent={
+            {
+              id: 'agent-1',
+              decisionGraph: agentGraph,
+              model: hasModel ? { id: 'choice-model', interactionKind: 'choice' } : null,
+              executionSequence: hasModel ? [{ type: 'model', id: 'choice-model' }] : [],
+            } as never
+          }
+          projectId="project-1"
+        />,
+      ),
+    );
   const click = async (name: string) => {
     const button = [...root.querySelectorAll('button')].find((item) => item.textContent?.trim() === name);
     expect(button).toBeDefined();
@@ -143,12 +168,45 @@ it('keeps the draft and last saved revision when server rejects a save (CSOL-18)
     expect(persisted.nodes).toHaveLength(1);
   }));
 
-it('leaves an Agent without a graph visibly unconfigured (CSOL-05)', async () =>
+it('offers a System 1 decision flow when the selected model has none (CSOL-05)', async () =>
   mount(async ({ root }) => {
-    expect(root.textContent).toContain('Decision flow is not configured for this Agent.');
+    expect(root.textContent).toContain('Criar fluxo de decisão');
     expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
     expect(saveCalls).toHaveLength(0);
   }, null));
+
+it('configures a model and System 1 flow from an Agent with no runtime', async () =>
+  mount(
+    async ({ root }) => {
+      const model = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
+      expect(model.value).toBe('');
+      expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
+      await act(async () => {
+        model.value = 'choice-model';
+        model.dispatchEvent(new (model.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+      });
+      expect(saveCalls.at(-1)).toMatchObject({
+        modelId: 'choice-model',
+        executionSequence: [{ type: 'model', id: 'choice-model' }],
+        decisionGraph: { entryNodeId: 'next_action' },
+      });
+      expect(root.querySelector('[aria-label="Decision flow diagram"]')).not.toBeNull();
+    },
+    null,
+    false,
+  ));
+
+it('saves one selected model and hides decision controls for a generative LLM', async () =>
+  mount(async ({ root }) => {
+    const model = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
+    await act(async () => {
+      model.value = 'text-model';
+      model.dispatchEvent(new (model.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+    });
+    expect(saveCalls.at(-1)).toMatchObject({ modelId: 'text-model', executionSequence: [{ type: 'model', id: 'text-model' }] });
+    expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
+    expect(root.textContent).not.toContain('Criar fluxo de decisão');
+  }));
 
 it('connects a canvas output, saves it, and restores its route (CSOL-09/18)', async () =>
   mount(async ({ root, click, render }) => {

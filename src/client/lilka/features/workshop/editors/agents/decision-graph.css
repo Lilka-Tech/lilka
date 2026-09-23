@@ -1,0 +1,141 @@
+.lk-decision-graph {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.lk-decision-graph > header h2,
+.lk-decision-graph > header p {
+  margin: 0 0 6px;
+}
+.lk-decision-graph > header p {
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+.lk-decision-graph [role="toolbar"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lk-decision-graph button {
+  cursor: pointer;
+}
+.lk-decision-graph [role="toolbar"] button,
+.lk-decision-graph [role="group"] > button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+.lk-decision-graph label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.lk-decision-graph select,
+.lk-decision-graph textarea,
+.lk-decision-graph input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  font: inherit;
+}
+.lk-decision-graph textarea {
+  min-height: 80px;
+}
+
+.lk-decision-graph-canvas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.lk-decision-graph-node {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.lk-decision-graph-node__main {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-height: 110px;
+  padding: 14px;
+  text-align: left;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-panel);
+  color: var(--lk-fg);
+  overflow-wrap: anywhere;
+}
+.lk-decision-graph-node__main[data-entry="true"] {
+  border: 2px solid var(--lk-accent);
+}
+.lk-decision-graph-node__main[aria-invalid="true"] {
+  border: 2px solid var(--lk-err);
+}
+.lk-decision-graph-node__main small {
+  color: var(--lk-fg-3);
+}
+
+.lk-decision-graph-node__ports,
+.lk-decision-graph-node__routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.lk-decision-graph-node__ports button,
+.lk-decision-graph-node__routes button {
+  padding: 6px 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  overflow-wrap: anywhere;
+}
+.lk-decision-graph-node__ports button[aria-pressed="true"],
+.lk-decision-graph-node__routes button[aria-pressed="true"] {
+  border-color: var(--lk-accent);
+}
+.lk-decision-graph-node__routes button {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.lk-decision-graph-node__routes small {
+  color: var(--lk-fg-3);
+}
+
+.lk-runtime-model {
+  display: grid;
+  gap: 8px;
+}
+.lk-runtime-model h2,
+.lk-runtime-model p {
+  margin: 0;
+}
+.lk-runtime-model p {
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+.lk-runtime-model select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}

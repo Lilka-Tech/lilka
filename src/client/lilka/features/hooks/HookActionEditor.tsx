@@ -53,6 +53,7 @@ export function HookActionEditor({
   onChange,
   agents = [],
   scripts = [],
+  lockedEvent,
 }: {
   initial?: HookDraft;
   diagnostics?: Record<string, string>;
@@ -64,6 +65,7 @@ export function HookActionEditor({
     permission: string;
     cwd: string;
   }>;
+  lockedEvent?: { boundary: HookDraft['boundary']; phase: HookDraft['phase'] };
 }) {
   const [draft, setDraft] = useState(initial);
   const [kind, setKind] = useState<HookActionKind>('agent');
@@ -101,29 +103,33 @@ export function HookActionEditor({
   return (
     <section className="lk-hook-editor" aria-label={uiText('hooks.editor.label')}>
       <h3>{uiText('hooks.editor.title')}</h3>
-      <label>
-        {uiText('hooks.editor.boundary')}
-        <select
-          aria-label={uiText('hooks.editor.boundary')}
-          value={draft.boundary}
-          onChange={(event) => {
-            const boundary = event.target.value as HookDraft['boundary'];
-            update({ ...draft, boundary, phase: boundary === 'context' && draft.phase === 'cancel' ? 'before' : draft.phase });
-          }}
-        >
-          {['run', 'turn', 'context', 'model', 'tool'].map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        {uiText('hooks.editor.phase')}
-        <select aria-label={uiText('hooks.editor.phase')} value={draft.phase} onChange={(event) => set('phase', event.target.value as HookDraft['phase'])}>
-          {(draft.boundary === 'context' ? ['before', 'after', 'error'] : ['before', 'after', 'error', 'cancel']).map((value) => (
-            <option key={value}>{value}</option>
-          ))}
-        </select>
-      </label>
+      {!lockedEvent && (
+        <label>
+          {uiText('hooks.editor.boundary')}
+          <select
+            aria-label={uiText('hooks.editor.boundary')}
+            value={draft.boundary}
+            onChange={(event) => {
+              const boundary = event.target.value as HookDraft['boundary'];
+              update({ ...draft, boundary, phase: boundary === 'context' && draft.phase === 'cancel' ? 'before' : draft.phase });
+            }}
+          >
+            {['run', 'turn', 'context', 'model', 'tool'].map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!lockedEvent && (
+        <label>
+          {uiText('hooks.editor.phase')}
+          <select aria-label={uiText('hooks.editor.phase')} value={draft.phase} onChange={(event) => set('phase', event.target.value as HookDraft['phase'])}>
+            {(draft.boundary === 'context' ? ['before', 'after', 'error'] : ['before', 'after', 'error', 'cancel']).map((value) => (
+              <option key={value}>{value}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <label>
         {uiText('hooks.editor.resolution')}
         <select

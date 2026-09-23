@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema } from '@/server/shared/hooks';
@@ -183,6 +183,20 @@ function effectiveOwners(owner: HookOwner, settingsId: string | undefined, proje
   };
 }
 
+const HOOK_BOUNDARIES: Array<{ id: HookDraft['boundary']; label: string; help: string }> = [
+  { id: 'run', label: 'Execução', help: 'Início e encerramento da execução do Agent.' },
+  { id: 'turn', label: 'Turno', help: 'Antes e depois de cada interação.' },
+  { id: 'context', label: 'Contexto', help: 'Preparação e manutenção do contexto.' },
+  { id: 'model', label: 'Modelo', help: 'Chamadas ao modelo de execução.' },
+  { id: 'tool', label: 'Tool', help: 'Chamadas às Tools autorizadas.' },
+];
+const HOOK_PHASES: Array<{ id: HookDraft['phase']; label: string }> = [
+  { id: 'before', label: 'Antes' },
+  { id: 'after', label: 'Depois' },
+  { id: 'error', label: 'Erro' },
+  { id: 'cancel', label: 'Cancelamento' },
+];
+
 const ScopedHookConfigurationWithOwnerKey = ({
   owner,
   inheritedScopes = [],
@@ -204,15 +218,124 @@ function ScopedHookConfiguration({
   inheritedScopes: HookScope[];
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
 }) {
-  const { query, create, update, validate, settingsQuery } = useScopedHookQueries(owner, onPersist);
+  const { query } = useScopedHookQueries(owner, onPersist);
   const { projectId, agentOptions, scriptOptions } = useHookActionOptions(owner);
-  const { draft, setDraft, selected, selectedId, selectDefinition, applySavedDefinition } = useHookDefinitionSelection(
-    query.data as SavedDefinition[] | undefined,
+  const definitions = query.data as SavedDefinition[] | undefined;
+  if (!onPersist && definitions === undefined) {
+    return (
+      <section className="lk-scoped-hooks" aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
+        <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={0} />
+        <p role="status">{uiText('hooks.scope.loading')}</p>
+      </section>
+    );
+  }
+  return (
+    <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type} className="lk-scoped-hooks">
+      <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={definitions?.length ?? 0} />
+      <div className="lk-scoped-hooks__boundaries">
+        {HOOK_BOUNDARIES.map((boundary) => (
+          <section className="lk-scoped-hooks__boundary" key={boundary.id} data-hook-boundary={boundary.id}>
+            <header>
+              <h4>{boundary.label}</h4>
+              <p>{boundary.help}</p>
+            </header>
+            <div className="lk-scoped-hooks__phases">
+              {HOOK_PHASES.filter((phase) => boundary.id !== 'context' || phase.id !== 'cancel').map((phase) => (
+                <HookPhaseLane
+                  key={phase.id}
+                  owner={owner}
+                  boundary={boundary.id}
+                  phase={phase.id}
+                  label={phase.label}
+                  definitions={definitions?.filter((definition) => definition.boundary === boundary.id && definition.phase === phase.id) ?? []}
+                  agents={agentOptions}
+                  scripts={scriptOptions}
+                  projectId={projectId}
+                  onPersist={onPersist}
+                  reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
+                />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      {projectId ? <HookExecutionInspection projectId={projectId} /> : null}
+    </section>
   );
+}
+
+type HookPhaseLaneProps = {
+  owner: HookOwner;
+  boundary: HookDraft['boundary'];
+  phase: HookDraft['phase'];
+  label: string;
+  definitions: SavedDefinition[];
+  agents: Array<{ id: string; name: string; engine: string }>;
+  scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  projectId: string | null;
+  onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
+  reload: () => Promise<SavedDefinition[] | undefined>;
+};
+
+function HookPhaseLane(props: HookPhaseLaneProps) {
+  const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [savedOwner, setSavedOwner] = useState<HookOwner | null>(null);
+  const actionCount = props.definitions.reduce((total, definition) => total + definition.actions.length, 0);
+  const disabledCount = props.definitions.filter((definition) => !definition.enabled).length;
+  return (
+    <section className="lk-scoped-hooks__phase" data-hook-phase={props.phase}>
+      <button type="button" className="lk-scoped-hooks__phase-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <strong>{props.label}</strong>
+        <span>
+          {props.definitions.length
+            ? `${props.definitions.length} regra(s) · ${actionCount} ação(ões)${disabledCount ? ` · ${disabledCount} desativada(s)` : ''}`
+            : 'Sem regras configuradas'}
+        </span>
+      </button>
+      {open ? (
+        <div className="lk-scoped-hooks__phase-content">
+          {props.definitions.map((definition) => (
+            <HookRuleEditor key={`${definition.id}:${definition.revision}`} {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
+          ))}
+          {!props.definitions.length || adding ? (
+            <HookRuleEditor key="new" {...props} saved={null} onCreated={() => setAdding(false)} onSaved={() => setSavedOwner(props.owner)} />
+          ) : null}
+          {props.definitions.length > 0 && !adding ? (
+            <button type="button" onClick={() => setAdding(true)}>
+              Adicionar outra regra
+            </button>
+          ) : null}
+          {savedOwner ? (
+            <output aria-label={uiText('hooks.scope.savedOwner')}>
+              {savedOwner.type}:{savedOwner.id}
+            </output>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function HookRuleEditor({
+  owner,
+  boundary,
+  phase,
+  agents,
+  scripts,
+  projectId,
+  onPersist,
+  reload,
+  saved,
+  onCreated,
+  onSaved,
+}: HookPhaseLaneProps & { saved: SavedDefinition | null; onCreated?: () => void; onSaved: () => void }) {
+  const [draft, setDraft] = useState<HookDraft>(() => (saved ? fromSavedDefinition(saved) : { ...emptyHookDraft(), boundary, phase }));
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const { create, update, validate } = useScopedHookMutations();
+  const settingsQuery = trpc.userSettingsRouter?.queryUserSettings?.useQuery?.();
   const preview = useScopedHookPreview(
     owner,
     settingsQuery?.data ? (settingsQuery.data.activeAccountId ?? settingsQuery.data.id) : undefined,
@@ -225,123 +348,104 @@ function ScopedHookConfiguration({
     setDiagnostics({});
     setSaving(true);
     try {
-      const saved = await persistHookDraft({
+      const result = await persistHookDraft({
         owner,
-        draft,
-        selected,
+        draft: { ...draft, boundary, phase },
+        selected: saved,
         onPersist,
         validateDraft: (mutationDraft) => validate.mutateAsync({ draft: mutationDraft } as never),
         createDraft: (mutationDraft) => create.mutateAsync({ draft: mutationDraft } as never),
-        updateDraft: (savedDefinition, mutationDraft) =>
-          update.mutateAsync({ id: savedDefinition.id, expectedRevision: savedDefinition.revision, draft: mutationDraft } as never),
-        reload: async () => (await query.refetch()).data as SavedDefinition[] | undefined,
+        updateDraft: (definition, mutationDraft) =>
+          update.mutateAsync({ id: definition.id, expectedRevision: definition.revision, draft: mutationDraft } as never),
+        reload,
         setDiagnostics,
       });
-      if (saved) {
-        applySavedDefinition(saved);
+      onSaved();
+      if (result) {
+        setDraft(fromSavedDefinition(result));
         await preview.refetch();
+        if (!saved) onCreated?.();
       }
-      setSavedOwner(owner);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setSaving(false);
     }
   };
-  if (!onPersist && query.data === undefined) {
-    return (
-      <section className="lk-scoped-hooks" aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
-        <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={0} />
-        <p role="status">{uiText('hooks.scope.loading')}</p>
-      </section>
-    );
-  }
   return (
-    <section
-      aria-label={uiText('hooks.scope.configuration', { scope: owner.type })}
-      data-hook-scope={owner.type}
-      data-hook-definition-id={definitionId(selected)}
-      className="lk-scoped-hooks"
-    >
-      <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={query.data?.length ?? 0} />
-      <HookDefinitionSelector
-        definitions={query.data as SavedDefinition[] | undefined}
-        selectedId={selected?.id}
-        onSelect={(definition) => {
-          selectDefinition(definition);
-          setDiagnostics({});
-        }}
-      />
+    <HookRuleFields
+      owner={owner}
+      boundary={boundary}
+      phase={phase}
+      saved={saved}
+      draft={draft}
+      setDraft={setDraft}
+      diagnostics={diagnostics}
+      agents={agents}
+      scripts={scripts}
+      saving={saving}
+      save={save}
+      error={error}
+      preview={preview.data}
+    />
+  );
+}
+
+function HookRuleFields({
+  owner,
+  boundary,
+  phase,
+  saved,
+  draft,
+  setDraft,
+  diagnostics,
+  agents,
+  scripts,
+  saving,
+  save,
+  error,
+  preview,
+}: {
+  owner: HookOwner;
+  boundary: HookDraft['boundary'];
+  phase: HookDraft['phase'];
+  saved: SavedDefinition | null;
+  draft: HookDraft;
+  setDraft: (draft: HookDraft) => void;
+  diagnostics: Record<string, string>;
+  agents: HookPhaseLaneProps['agents'];
+  scripts: HookPhaseLaneProps['scripts'];
+  saving: boolean;
+  save: () => Promise<void>;
+  error: string | null;
+  preview: ReturnType<typeof useScopedHookPreview>['data'];
+}) {
+  return (
+    <div className="lk-scoped-hooks__rule" data-hook-definition-id={definitionId(saved)}>
+      {saved ? (
+        <p>
+          {saved.resolution === 'compose' ? 'Compor' : 'Substituir'} · {saved.enabled ? 'Ativo' : 'Desativado'} · {saved.actions.length} ação(ões)
+        </p>
+      ) : (
+        <p>
+          Nova regra para {boundary} · {phase}
+        </p>
+      )}
       <HookActionEditor
-        key={selected ? `${selected.id}:${selected.revision}` : `new:${selectedId}`}
+        key={saved ? `${saved.id}:${saved.revision}` : 'new'}
         initial={draft}
         onChange={setDraft}
         diagnostics={diagnostics}
-        agents={agentOptions}
-        scripts={scriptOptions}
+        agents={agents}
+        scripts={scripts}
+        lockedEvent={{ boundary, phase }}
       />
       <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
         {uiText('hooks.scope.save', { scope: owner.type })}
       </button>
-      <ScopeFeedback error={error} savedOwner={savedOwner} />
-      <ScopePreview data={preview.data} />
-      {projectId ? <HookExecutionInspection projectId={projectId} /> : null}
-    </section>
-  );
-}
-
-function useHookDefinitionSelection(definitions: SavedDefinition[] | undefined) {
-  const [draft, setDraft] = useState(emptyHookDraft);
-  const [selected, setSelected] = useState<SavedDefinition | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const loadedRevision = useRef<string | null>(null);
-  useEffect(() => {
-    if (!definitions) return;
-    const current = definitions.find((definition) => definition.id === selectedId) ?? (selectedId === null ? definitions[0] : undefined);
-    if (!current) return;
-    const revision = `${current.id}:${current.revision}`;
-    if (loadedRevision.current === revision) return;
-    loadedRevision.current = revision;
-    setSelected(current);
-    setSelectedId(current.id);
-    setDraft(fromSavedDefinition(current));
-  }, [definitions, selectedId]);
-  const selectDefinition = (definition: SavedDefinition | null) => {
-    loadedRevision.current = definition ? `${definition.id}:${definition.revision}` : 'new';
-    setSelected(definition);
-    setSelectedId(definition?.id ?? 'new');
-    setDraft(definition ? fromSavedDefinition(definition) : emptyHookDraft());
-  };
-  const applySavedDefinition = (definition: SavedDefinition) => selectDefinition(definition);
-  return { draft, setDraft, selected, selectedId, selectDefinition, applySavedDefinition };
-}
-
-function HookDefinitionSelector({
-  definitions,
-  selectedId,
-  onSelect,
-}: {
-  definitions?: SavedDefinition[];
-  selectedId?: string;
-  onSelect: (definition: SavedDefinition | null) => void;
-}) {
-  return (
-    <fieldset className="lk-scoped-hooks__list" aria-label={uiText('hooks.scope.list')}>
-      {definitions?.map((definition) => (
-        <button key={definition.id} type="button" aria-pressed={selectedId === definition.id} onClick={() => onSelect(definition)}>
-          <strong>
-            {definition.boundary} · {definition.phase}
-          </strong>
-          <span>
-            {definition.resolution}
-            {definition.enabled ? '' : ' · desativado'}
-          </span>
-        </button>
-      ))}
-      <button type="button" aria-pressed={!selectedId} onClick={() => onSelect(null)}>
-        {uiText('hooks.scope.new')}
-      </button>
-    </fieldset>
+      <ScopeFeedback error={error} savedOwner={null} />
+      <ScopePreview data={preview} />
+    </div>
   );
 }
 
