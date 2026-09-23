@@ -13,7 +13,10 @@ describe('System One choice state', () => {
     };
     const first = adapter.compose(input);
     const later = adapter.compose({ ...input, observations: [{ result: '11.0.0' }] });
-    expect(first.instructions).toEqual({ agent: 'Use authorized Tools to answer.', blocks: [{ source: 'project-instructions', content: 'Read the package manifest.' }] });
+    expect(first.instructions).toEqual({
+      agent: 'Use authorized Tools to answer.',
+      blocks: [{ source: 'project-instructions', content: 'Read the package manifest.' }],
+    });
     expect(later.instructions).toEqual(first.instructions);
     expect(first.observations).toEqual([]);
     expect(later.observations).toEqual([{ result: '11.0.0' }]);

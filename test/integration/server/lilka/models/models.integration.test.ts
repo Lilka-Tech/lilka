@@ -3,7 +3,6 @@ import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
 import { EstimateCostUseCase } from '@/server/lilka/models/domain/use-cases/estimate-cost.use-case';
@@ -13,6 +12,7 @@ import { QueryModelsByProviderUseCase } from '@/server/lilka/models/domain/use-c
 import { SyncProviderModelsUseCase } from '@/server/lilka/models/domain/use-cases/sync-provider-models.use-case';
 import { UpdateModelUseCase } from '@/server/lilka/models/domain/use-cases/update-model.use-case';
 import { CreateModelSchema, UpdateModelSchema } from '@/server/lilka/models/inbound/dtos/model.dto';
+import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import { ProjectSyncMappingEntity } from '@/server/lilka/projects/domain/entities/project-sync-mapping.entity';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ModelPreferenceEntity } from '@/server/lilka/user-settings/domain/entities/model-preference.entity';

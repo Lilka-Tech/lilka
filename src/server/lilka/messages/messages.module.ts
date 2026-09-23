@@ -9,6 +9,9 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { GuidesModule } from '@/server/lilka/guides/guides.module';
+import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { HooksModule } from '@/server/lilka/hooks/hooks.module';
+import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
 import { KnowledgeLabsModule } from '@/server/lilka/knowledge-labs/knowledge-labs.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { ModelEnginesModule } from '@/server/lilka/models/model-engines.module';
@@ -20,9 +23,6 @@ import { ProjectRepositoryAdapter } from '@/server/lilka/projects/outbound/adapt
 import { SchedulerModule } from '@/server/lilka/scheduler/scheduler.module';
 import { SkillsModule } from '@/server/lilka/skills/skills.module';
 import { StepsModule } from '@/server/lilka/steps/steps.module';
-import { HooksModule } from '@/server/lilka/hooks/hooks.module';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
-import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
 import { TaskCommentsModule } from '@/server/lilka/task-comments/task-comments.module';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
@@ -57,16 +57,14 @@ import { AcpWarmSessionService } from './domain/services/acp-warm-session.servic
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
 import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
-import { SystemOneCheckpointService } from './domain/services/system-one-checkpoint.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
-import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
-import { ConversationContextPlanExecutorContract } from './domain/services/conversation-context-hook.service';
-import { HookContentStore } from './domain/services/hook-content-store';
+import { ConversationContextHookService, ConversationContextPlanExecutorContract } from './domain/services/conversation-context-hook.service';
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
 import { ConversationGenerationRunService } from './domain/services/conversation-generation-run.service';
 import { ConversationGenerationSubscribeGuardService } from './domain/services/conversation-generation-subscribe-guard.service';
 import { ConversationHistoryWindowService } from './domain/services/conversation-history-window.service';
 import { FallbackContinuationService } from './domain/services/fallback-continuation.service';
+import { HookContentStore } from './domain/services/hook-content-store';
 import { LocalAttachmentResolverService } from './domain/services/local-attachment-resolver.service';
 import { MessageQueryService } from './domain/services/message-query.service';
 import { MessageStreamService } from './domain/services/message-stream.service';
@@ -75,6 +73,7 @@ import { PromptDirectiveResolverService } from './domain/services/prompt-directi
 import { StableAgentLifecycle, StableLifecycleSink } from './domain/services/stable-agent-lifecycle';
 import { StreamIdlePauseTracker } from './domain/services/stream-idle-pause-tracker.service';
 import { SubagentDialogueCoordinator } from './domain/services/subagent-dialogue-coordinator.service';
+import { SystemOneCheckpointService } from './domain/services/system-one-checkpoint.service';
 import { ToolSetBuilderService } from './domain/services/tool-set-builder.service';
 import { UserPromptParserService } from './domain/services/user-prompt-parser.service';
 import { GenerateConversationStreamUseCase } from './domain/use-cases/generate-conversation-stream.use-case';
@@ -96,16 +95,16 @@ import { FileContentAdapter } from './outbound/adapters/file-content.adapter';
 import { GitHubCopilotStreamAdapter } from './outbound/adapters/github-copilot-stream.adapter';
 import { HookLifecycleActionExecutor } from './outbound/adapters/hook-lifecycle-action.executor';
 import { HookLifecycleTraceWriter } from './outbound/adapters/hook-lifecycle-trace.writer';
-import { ScopedConversationContextPlanExecutor } from './outbound/adapters/scoped-conversation-context-plan.executor';
 import { KnowledgeContextAdapter } from './outbound/adapters/knowledge-context.adapter';
 import { MemoryContextAdapter } from './outbound/adapters/memory-context.adapter';
 import { MessagesRepositoryAdapter } from './outbound/adapters/messages.repository.adapter';
 import { ProgressiveInstructionAdapter } from './outbound/adapters/progressive-instruction.adapter';
+import { ScopedConversationContextPlanExecutor } from './outbound/adapters/scoped-conversation-context-plan.executor';
 import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
-import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { SystemOneChatAdapter } from './outbound/adapters/system-one-chat.adapter';
+import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
@@ -166,15 +165,26 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     HookLifecycleTraceWriter,
     {
       provide: ScopedLifecycleSink,
-      useFactory: (db: DataSource, settings: UserSettingsContract, actions: HookLifecycleActionExecutor, writer: HookLifecycleTraceWriter, migration: LegacyHookStateMigrationSeed) =>
-        new ScopedLifecycleSink(db, async (preferred) => {
-          const user = await settings.getOrCreateDefault();
-          const userId = preferred ?? user.activeAccountId ?? user.id;
-          await migration.ensureUserMemory(userId);
-          return userId;
-        }, (action, event, scope, state) => actions.execute(action, event, scope, state),
-        (runtimeEvent, boundary) => writer.record(runtimeEvent, boundary), (boundary) => writer.flush(boundary),
-        (projectId) => migration.ensureProjectDefaults(projectId)),
+      useFactory: (
+        db: DataSource,
+        settings: UserSettingsContract,
+        actions: HookLifecycleActionExecutor,
+        writer: HookLifecycleTraceWriter,
+        migration: LegacyHookStateMigrationSeed,
+      ) =>
+        new ScopedLifecycleSink(
+          db,
+          async (preferred) => {
+            const user = await settings.getOrCreateDefault();
+            const userId = preferred ?? user.activeAccountId ?? user.id;
+            await migration.ensureUserMemory(userId);
+            return userId;
+          },
+          (action, event, scope, state) => actions.execute(action, event, scope, state),
+          (runtimeEvent, boundary) => writer.record(runtimeEvent, boundary),
+          (boundary) => writer.flush(boundary),
+          (projectId) => migration.ensureProjectDefaults(projectId),
+        ),
       inject: [DataSource, UserSettingsContract, HookLifecycleActionExecutor, HookLifecycleTraceWriter, LegacyHookStateMigrationSeed],
     },
     { provide: StableLifecycleSink, useExisting: ScopedLifecycleSink },

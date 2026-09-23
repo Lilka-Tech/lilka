@@ -1408,7 +1408,6 @@ export class AiAdapter implements AiContract {
     }
     this.logger.info(message);
   }
-
 }
 
 function isContextCompactionActivityEvent(chunk: TextStreamPart<ToolSet> | ContextCompactionActivityEvent): chunk is ContextCompactionActivityEvent {
