@@ -282,7 +282,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-30 | Agent loop and tools | T7, T24 | Complete |
 | HAR-31 | Agent loop and tools | T13, T18, T20, T34-T39 | Complete |
 | HAR-32 | Agent loop and tools | T12, T16, T35-T39 | Complete |
-| HAR-33 | New configuration persistence | T2, T21, T31 | In Progress |
+| HAR-33 | New configuration persistence | T2, T21, T31, F9 | Complete |
 | HAR-34 | New configuration persistence | T2, T21, T31, F7 | Complete; independent verification pending |
 | HAR-35 | New configuration validation | T21, T25-T31 | In Progress |
 | HAR-36 | Runtime authority | T12, T20, T22, T24, T33-T39 | Complete |
