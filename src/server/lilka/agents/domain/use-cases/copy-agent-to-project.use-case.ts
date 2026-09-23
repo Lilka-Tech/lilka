@@ -1,6 +1,7 @@
 import { ConflictException, Inject, Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/project.repository';
 import { HarnessRefResolverService } from '@/server/lilka/projects/domain/services/harness-ref-resolver.service';
@@ -8,7 +9,6 @@ import { resolveUniqueResourceName } from '@/server/lilka/shared/domain/resource
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import { CloneSkillToProjectUseCase } from '@/server/lilka/skills/domain/use-cases/clone-skill-to-project.use-case';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
-import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { buildHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
