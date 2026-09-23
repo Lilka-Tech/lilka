@@ -48,6 +48,8 @@ export class HookLifecycleActionExecutor {
     private readonly tools: ToolRegistryContract,
     private readonly customTools: CustomToolRuntimeService,
     private readonly discovery: ToolDiscoveryService,
+    private readonly portableRoots: PortableRootResolver,
+    private readonly portableFiles: PortableFilesystem,
   ) {}
 
   async execute(
@@ -270,9 +272,9 @@ export class HookLifecycleActionExecutor {
     let value = '';
     let fileId: string | null = null;
     try {
-      const location = await new PortableRootResolver().resolveForProject(project);
+      const location = await this.portableRoots.resolveForProject(project);
       fileId = `${projectId}:${location.mode}:agents.md`;
-      const raw = (await new PortableFilesystem().readText(location.root, 'agents.md')).trim();
+      const raw = (await this.portableFiles.readText(location.root, 'agents.md')).trim();
       value = raw ? `# ${location.mode === 'dedicated' ? 'Harness repository' : '.agents'}/agents.md\n\n${raw}` : '';
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

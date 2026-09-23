@@ -48,7 +48,7 @@ export class HookConfigurationRepository {
     return this.dataSource.getRepository(HookDefinitionEntity).findOne({ where: { id }, relations: { actions: true } });
   }
 
-  async replaceDefinition(
+  replaceDefinition(
     id: string,
     expectedRevision: number,
     patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'boundary' | 'phase' | 'resolution'>>,

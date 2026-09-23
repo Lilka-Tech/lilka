@@ -9,7 +9,7 @@ import { HookConfigurationRepository, HookRevisionConflictError } from '@/server
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
-import { HookActionConfigSchema, HookActionGraphSchema } from '@/server/shared/hooks';
+import { HookActionConfigSchema, HookActionGraphSchema, type HookEvent } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '../outbound/actions/registered-skill-script.catalog';
 import type { HookDefinitionDraft } from './dtos/hook-configuration.dto';
@@ -130,7 +130,7 @@ export class HookConfigurationService {
     actorId: string,
     input: {
       owners: Record<'user' | 'project' | 'agent', string>;
-      event: { boundary: any; phase: any };
+      event: HookEvent;
       metadata: Record<string, unknown>;
     },
   ) {
@@ -145,7 +145,7 @@ export class HookConfigurationService {
       event: input.event,
       owners: input.owners,
       metadata: input.metadata,
-      definitions: definitions as any,
+      definitions,
     });
   }
 
@@ -180,13 +180,17 @@ export class HookConfigurationService {
 
   async diagnostics(actorId: string, owner: HookDefinitionDraft['owner']) {
     const rows = await this.list(actorId, owner);
-    return rows
-      .filter((row) => row.migrationSource)
-      .map((row) => ({
-        source: `${row.migrationSource!.kind}:${row.migrationSource!.id}`,
-        status: row.enabled ? 'enabled' : 'disabled',
-        diagnostic: null,
-      }));
+    return rows.flatMap((row) =>
+      row.migrationSource
+        ? [
+            {
+              source: `${row.migrationSource.kind}:${row.migrationSource.id}`,
+              status: row.enabled ? 'enabled' : 'disabled',
+              diagnostic: null,
+            },
+          ]
+        : [],
+    );
   }
 
   private async owned(actorId: string, id: string) {
@@ -220,27 +224,12 @@ export class HookConfigurationService {
   private async assertReferences(draft: HookDefinitionDraft) {
     for (const { config } of draft.actions) {
       const parsed = HookActionConfigSchema.parse(config);
-      const reference =
-        'agent' in parsed
-          ? parsed.agent
-          : 'tool' in parsed
-            ? parsed.tool
-            : 'server' in parsed
-              ? parsed.server
-              : 'source' in parsed
-                ? parsed.source
-                : 'script' in parsed
-                  ? parsed.script
-                  : 'transform' in parsed
-                    ? parsed.transform
-                    : null;
       if (parsed.kind === 'script') {
         await this.assertScriptReference('', draft.owner, parsed.script.id, parsed.args);
-        continue;
+      } else if (parsed.kind === 'agent') {
+        const exists = await this.dataSource.getRepository(AgentEntity).exist({ where: { id: parsed.agent.id as UUID } });
+        if (!exists) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
       }
-      if (!reference || reference.type === 'retrieval' || reference.type === 'transform' || reference.type === 'script') continue;
-      if (reference.type === 'agent' && !(await this.dataSource.getRepository(AgentEntity).exist({ where: { id: reference.id as UUID } })))
-        throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
     }
   }
 

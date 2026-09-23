@@ -7,6 +7,8 @@ import { DataSource } from 'typeorm';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import type { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
+import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
 import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
@@ -501,7 +503,12 @@ describe('scoped lifecycle sink', () => {
         sessionContext: 'Inherited transcript',
       });
       const content = new HookContentStore();
-      const executor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), { dataSource: db, content }) as HookLifecycleActionExecutor;
+      const executor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), {
+        dataSource: db,
+        content,
+        portableRoots: new PortableRootResolver(),
+        portableFiles: new PortableFilesystem(),
+      }) as HookLifecycleActionExecutor;
       const id = randomUUID();
       const action = {
         id,

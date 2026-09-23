@@ -9,6 +9,8 @@ import { ConversationsModule } from '@/server/lilka/conversations/conversations.
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { GuidesModule } from '@/server/lilka/guides/guides.module';
+import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
+import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
 import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HooksModule } from '@/server/lilka/hooks/hooks.module';
 import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
@@ -162,6 +164,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
       provide: ConversationContextHookContract,
       useExisting: ConversationContextHookService,
     },
+    PortableFilesystem,
+    PortableRootResolver,
     HookLifecycleActionExecutor,
     HookLifecycleTraceWriter,
     {
