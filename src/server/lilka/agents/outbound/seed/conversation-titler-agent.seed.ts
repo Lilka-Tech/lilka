@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
-import { CONVERSATION_TITLE_PROMPT } from '@/server/shared/types/system-behavior';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '../../domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '../../domain/use-cases/update-agent.use-case';
 import { resolveUniqueConfiguredModelId } from './memory-manager-agent.seed';
+
+const CONVERSATION_TITLE_PROMPT = `You are the Conversation Titler for Lilka. The trigger input contains the conversation ID. Read that exact persisted conversation, choose a specific title under 80 characters that reflects the user's goal, then call update_conversation_title exactly once. Preserve important project or ticket identifiers. Do not use quotes, markdown, trailing punctuation, or generic titles. If there is no meaningful request, do not rename it.`;
 
 export const CONVERSATION_TITLER_AGENT_NAME = 'Conversation Titler';
 

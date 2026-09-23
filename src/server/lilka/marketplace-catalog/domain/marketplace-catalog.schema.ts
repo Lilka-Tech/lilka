@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { SystemBehaviorPackageSchema } from '@/server/shared/schemas/system-behavior-package.schema';
+
+// Accepted solely to decode archived catalog records; no runtime settings are applied.
+const LegacyBehaviorPackageSchema = z.record(z.string(), z.object({ enabled: z.boolean(), prompts: z.record(z.string(), z.string()).optional() }).strict());
 
 const CatalogEntryTypeSchema = z.enum(['agent', 'agency', 'skill', 'theme', 'iconTheme', 'plugin', 'tool', 'toolPack']);
 
@@ -38,7 +40,7 @@ export const MarketplaceCatalogEntryV1Schema = z
     license: z.string().max(200).optional(),
     redistributionAttested: z.boolean().optional(),
     compatibilityReportVersion: z.number().int().positive().optional(),
-    systemBehaviors: SystemBehaviorPackageSchema.optional(),
+    systemBehaviors: LegacyBehaviorPackageSchema.optional(),
   })
   .superRefine((entry, context) => {
     if (entry.type !== 'plugin') return;
@@ -69,7 +71,7 @@ export const MarketplaceCatalogEntryV2Schema = z
     publishedAt: z.string().datetime(),
     pluginFormat: z.enum(['codex', 'claude']).optional(),
     license: z.string().max(200).optional(),
-    systemBehaviors: SystemBehaviorPackageSchema.optional(),
+    systemBehaviors: LegacyBehaviorPackageSchema.optional(),
   })
   .superRefine((entry, context) => {
     if (entry.type !== 'plugin') return;
@@ -119,7 +121,6 @@ export type ResolvedMarketplaceCatalogEntry = {
   pluginFormat?: 'codex' | 'claude';
   license?: string;
   redistributionAttested?: boolean;
-  systemBehaviors?: z.infer<typeof SystemBehaviorPackageSchema>;
 };
 
 export function resolveMarketplaceCatalogEntry(entry: MarketplaceCatalogEntry): ResolvedMarketplaceCatalogEntry {
@@ -140,7 +141,6 @@ export function resolveMarketplaceCatalogEntry(entry: MarketplaceCatalogEntry): 
       publishedAt: entry.publishedAt,
       pluginFormat: format,
       license: entry.license,
-      systemBehaviors: entry.systemBehaviors,
     };
   }
   return {
@@ -161,7 +161,6 @@ export function resolveMarketplaceCatalogEntry(entry: MarketplaceCatalogEntry): 
     pluginFormat: entry.pluginFormat,
     license: entry.license,
     redistributionAttested: entry.redistributionAttested,
-    systemBehaviors: entry.systemBehaviors,
   };
 }
 

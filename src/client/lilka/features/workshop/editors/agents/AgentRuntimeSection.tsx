@@ -1,5 +1,5 @@
 import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
-import { AgentRuntimeMatrix } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeEditor';
+import { AgentRuntimeMatrix } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 

@@ -15,7 +15,6 @@ import { PortableDatabaseHistoryProjector } from '@/server/lilka/harness/history
 import { PortableHistoryProjectionService } from '@/server/lilka/harness/history/portable-history-projection.service';
 import { PortableHistorySanitizer } from '@/server/lilka/harness/history/portable-history-sanitizer.service';
 import { PortableJournalService } from '@/server/lilka/harness/history/portable-journal.service';
-import { SessionContextService } from '@/server/lilka/system-behaviors/application/services/session-context.service';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
 import { createLilkaSqliteDataSource } from '../../../../shared/lilka-sqlite-test-db';
 import { createPinoLoggerMock } from '../../../../utils/logger.mock';
@@ -71,7 +70,7 @@ describe('conversation metadata revisions across installations', () => {
     const id = await sharedConversation();
     const edited = await adapter(b).updateConversation(id, { title: 'Renamed by B', archived: true });
     expect(edited.updatedAt.getTime()).toBe(initialTime.getTime() + 1);
-    await new SessionContextService(logger, b.getRepository(ConversationEntity)).clear(id);
+    await b.getRepository(ConversationEntity).update({ id }, { sessionContext: null, sessionContextCwd: null });
     await project(b, projectB);
     await load(a, projectA);
     expect(await adapter(a).findConversationById(id)).toMatchObject({ title: 'Renamed by B', archived: true });

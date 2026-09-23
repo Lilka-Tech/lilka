@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { CurationAuthority } from '@/server/lilka/memories/domain/history.types';
 import type { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
-import type { LifecycleHookEvent } from '@/server/shared/types/lifecycle-hook';
 
 export type TriggerSourceRefs = {
   conversationId?: string;
@@ -12,7 +11,7 @@ export type TriggerSourceRefs = {
   filePath?: string;
   chronicleId?: string;
   computerHistorySegmentId?: string;
-  hookEvent?: LifecycleHookEvent;
+  hookEvent?: string;
   toolName?: string;
 };
 
@@ -26,7 +25,7 @@ export type TriggerExecutionEnvelope = {
   source: TriggerSourceRefs;
   curation?: CurationAuthority;
   hookBindingId?: string;
-  hookEvent?: LifecycleHookEvent;
+  hookEvent?: string;
   workflowMode?: 'simple' | 'complex';
   stepIds?: string[];
 };

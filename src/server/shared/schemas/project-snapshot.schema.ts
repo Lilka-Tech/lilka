@@ -14,10 +14,9 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
-import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
-import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import { HookEventSchema } from '../hooks';
 import {
   ToolArtifactV1Schema,
@@ -29,19 +28,6 @@ import {
 } from './custom-tool.schema';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
 
-const BehaviorHookSnapshotSchema = z.object({
-  event: LifecycleHookEventSchema,
-  kind: z.enum(['native', 'custom']),
-  nativeKey: z.string().max(120).nullable().optional(),
-  name: z.string().max(200),
-  description: z.string().max(2000),
-  enabled: z.boolean(),
-  matcher: z.string().max(500).nullable().optional(),
-  handlers: z.array(HookHandlerSchema).max(20),
-  cronExpression: z.string().max(200).nullable().optional(),
-  timezone: z.string().max(200).nullable().optional(),
-  sortOrder: z.number().int(),
-});
 const RemovedTopologyFieldSchema = z
   .any()
   .refine(() => false, 'Agent cognitive topology fields were removed')
@@ -53,7 +39,9 @@ export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
 const PortableHookRefSchema = RefSchema.refine((value) => !z.uuid().safeParse(value).success, 'Hook snapshot refs must not contain bare local IDs');
-const PortableHookReferenceSchema = z.object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema }).strict();
+const PortableHookReferenceSchema = z
+  .object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema })
+  .strict();
 const PortableActionFailurePolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('continue') }).strict(),
   z.object({ kind: z.literal('stop') }).strict(),
@@ -81,7 +69,10 @@ export const PortableProjectHookSchema = z
     order: z.number().int(),
     condition: z.json().nullable(),
     actions: z.array(PortableProjectHookActionSchema).max(128),
-    migrationSource: z.object({ kind: z.string().max(120), ref: PortableHookRefSchema }).nullable().default(null),
+    migrationSource: z
+      .object({ kind: z.string().max(120), ref: PortableHookRefSchema })
+      .nullable()
+      .default(null),
   })
   .strict();
 export const SnapshotExecutionBackendSchema = ExecutionBackendEntrySchema.extend({ ref: RefSchema.optional() });
@@ -741,62 +732,6 @@ const HarnessV4Schema = z.object({
 const HarnessV5Schema = HarnessV4Schema.extend({
   hooks: z.array(PortableProjectHookSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
   guides: z.array(GuideSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
-  behaviors: z
-    .array(
-      z.object({
-        ref: z.string(),
-        key: z.enum([
-          'context-compression',
-          'conversation-title',
-          'agent-controller',
-          'memory-context',
-          'knowledge-context',
-          'context-filter',
-          'tool-routing',
-          'engine-denylist',
-          'reasoning-auxiliary',
-          'generation-auxiliary',
-          'coding-auxiliary',
-          'memory-write-tool',
-          'subagent-delegation',
-          'workflow-transition',
-          'memory-extraction',
-          'self-improvement',
-          'streaming-status',
-          'chronicle',
-        ]),
-        enabled: z.boolean(),
-        prompts: z.record(z.string(), z.string()),
-        // Agent-less behaviors (compression, streaming) carry their config inline. Agency-backed
-        // behaviors never carry an agentRef; their execution lives in the seeded agency.
-        systemPrompt: SafeTextSchema.nullable().optional(),
-        taskPrompt: SafeTextSchema.nullable().optional(),
-        modelRef: RefSchema.nullable().optional(),
-        agentRef: z.string().nullable(),
-        // Agency-backed portable structure: the shared prompt applied to every step, the ordered
-        // steps, and the trigger schedule. Reconstructed onto the recipient's seeded behavior agency.
-        sharedPrompt: SafeTextSchema.nullable().optional(),
-        steps: z
-          .array(
-            z.object({
-              name: z.string().min(1).max(200),
-              description: z.string().max(20_000),
-              maxRetries: z.number().int().nonnegative().default(1),
-              curationStage: z.enum(['classify', 'operational', 'investigative', 'summary', 'chronicle']).nullable().optional(),
-            }),
-          )
-          .max(MAX_PROJECT_SNAPSHOT_NESTED_ITEMS)
-          .default([]),
-        triggerCron: z.string().max(200).nullable().optional(),
-        triggerTimezone: z.string().max(200).nullable().optional(),
-        triggerActive: z.boolean().default(false),
-        hooks: z.array(BehaviorHookSnapshotSchema).max(64).default([]),
-      }),
-    )
-    .max(6)
-    .refine((items) => new Set(items.map((item) => item.key)).size === items.length, 'Duplicate behavior key')
-    .default([]),
-  sessionContextHooks: z.array(BehaviorHookSnapshotSchema).max(8).default([]),
   acpProviders: z
     .array(AcpProviderRequirementSchema)
     .max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS)
@@ -807,7 +742,7 @@ const HarnessV5Schema = HarnessV4Schema.extend({
   tools: z.array(CustomToolSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
   toolPacks: z.array(CustomToolPackSnapshotSchema).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).default([]),
 });
-const HarnessCurrentSchema = HarnessV5Schema.omit({ behaviors: true, sessionContextHooks: true });
+const HarnessCurrentSchema = HarnessV5Schema;
 
 const snapshotBody = {
   meta: ProjectSnapshotMetaSchema,
@@ -866,7 +801,10 @@ export const ProjectSnapshotSchema = z.preprocess((value) => {
       // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
       // that older packages simply omit (agent-less config falls back to defaults on import).
       // v9 predates embedded authorship; authorId/authorName are optional and simply absent.
-      harness: migrateLegacyProjectHooks(sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] }, legacy.meta),
+      harness: migrateLegacyProjectHooks(
+        sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] },
+        legacy.meta,
+      ),
       tasks: { ...tasks, comments },
     };
   }
@@ -913,14 +851,21 @@ function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unkno
   const legacyMeta = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {};
   const migrated: PortableProjectHook[] = [];
   if (legacyMeta.useRtk === true) migrated.push(legacyFlagHook('legacy:project:rtk', 'tool', 'after', 'transform', 'transform:rtk'));
-  if (legacyMeta.injectMemoryContext !== false) migrated.push(legacyFlagHook('legacy:project:memory-context', 'context', 'before', 'retrieval', 'retrieval:project-memory'));
+  if (legacyMeta.injectMemoryContext !== false)
+    migrated.push(legacyFlagHook('legacy:project:memory-context', 'context', 'before', 'retrieval', 'retrieval:project-memory'));
   for (const [index, item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
     migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'context', 'before', 'script', `script:session-context:${index}`));
   }
   return { ...harness, hooks: migrated };
 }
 
-function legacyFlagHook(ref: string, boundary: 'tool' | 'context', phase: 'before' | 'after', kind: 'transform' | 'retrieval' | 'script', reference: string): PortableProjectHook {
+function legacyFlagHook(
+  ref: string,
+  boundary: 'tool' | 'context',
+  phase: 'before' | 'after',
+  kind: 'transform' | 'retrieval' | 'script',
+  reference: string,
+): PortableProjectHook {
   return {
     ref,
     event: { boundary, phase },
@@ -929,7 +874,18 @@ function legacyFlagHook(ref: string, boundary: 'tool' | 'context', phase: 'befor
     order: 0,
     condition: null,
     migrationSource: { kind: 'legacy-project-setting', ref },
-    actions: [{ ref: `${ref}:action`, kind, enabled: true, order: 0, condition: null, reference: { type: kind, ref: reference }, config: {}, failurePolicy: { kind: 'continue' } }],
+    actions: [
+      {
+        ref: `${ref}:action`,
+        kind,
+        enabled: true,
+        order: 0,
+        condition: null,
+        reference: { type: kind, ref: reference },
+        config: {},
+        failurePolicy: { kind: 'continue' },
+      },
+    ],
   };
 }
 

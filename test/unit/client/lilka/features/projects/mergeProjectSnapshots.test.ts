@@ -3,25 +3,24 @@ import { applyConflictResolutions, mergeProjectSnapshots } from '@/client/lilka/
 import { EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 
 describe('mergeProjectSnapshots', () => {
-  it('preserves session hooks and applies an explicit local conflict resolution', () => {
+  it('preserves portable Hooks and applies an explicit local conflict resolution', () => {
     const hook = {
-      event: 'SessionStart' as const,
-      kind: 'native' as const,
-      nativeKey: 'codex.session-start',
-      name: 'Session',
-      description: '',
+      ref: 'hook:session',
+      event: { boundary: 'run' as const, phase: 'before' as const },
+      resolution: 'compose' as const,
       enabled: true,
-      handlers: [],
-      sortOrder: 0,
+      order: 0,
+      condition: null,
+      actions: [],
     };
-    const local = { ...EMPTY_PROJECT_SNAPSHOT, harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, sessionContextHooks: [hook] } };
-    const remote = { ...EMPTY_PROJECT_SNAPSHOT, harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, sessionContextHooks: [{ ...hook, enabled: false }] } };
+    const local = { ...EMPTY_PROJECT_SNAPSHOT, harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, hooks: [hook] } };
+    const remote = { ...EMPTY_PROJECT_SNAPSHOT, harness: { ...EMPTY_PROJECT_SNAPSHOT.harness, hooks: [{ ...hook, enabled: false }] } };
     const result = mergeProjectSnapshots(local, remote);
     expect(result.conflicts).toHaveLength(1);
-    expect(result.merged.harness.sessionContextHooks[0]?.enabled).toBe(false);
+    expect(result.merged.harness.hooks[0]?.enabled).toBe(false);
     const resolved = applyConflictResolutions(local, remote, result.conflicts, { [result.conflicts[0].key]: 'local' });
-    expect(resolved.harness.sessionContextHooks).toEqual([hook]);
-    expect(mergeProjectSnapshots(local, EMPTY_PROJECT_SNAPSHOT).merged.harness.sessionContextHooks).toEqual([hook]);
+    expect(resolved.harness.hooks).toEqual([hook]);
+    expect(mergeProjectSnapshots(local, EMPTY_PROJECT_SNAPSHOT).merged.harness.hooks).toEqual([hook]);
   });
 
   it('merges memory entries by ref using last-write-wins', () => {
@@ -112,16 +111,18 @@ describe('mergeProjectSnapshots', () => {
   });
 });
 
-it('preserves ACP registry requirements and resolves behavior conflicts by role', () => {
+it('preserves ACP registry requirements and resolves portable Hook conflicts by role', () => {
   const local = structuredClone(EMPTY_PROJECT_SNAPSHOT);
   const remote = structuredClone(EMPTY_PROJECT_SNAPSHOT);
-  local.harness.behaviors = [{ ref: 'behavior:status', key: 'streaming-status', enabled: true, prompts: { mode: 'fixed' }, agentRef: null }];
-  remote.harness.behaviors = [{ ...local.harness.behaviors[0]!, prompts: { mode: 'agent' } }];
+  local.harness.hooks = [
+    { ref: 'hook:status', event: { boundary: 'turn', phase: 'after' }, resolution: 'compose', enabled: true, order: 0, condition: null, actions: [] },
+  ];
+  remote.harness.hooks = [{ ...local.harness.hooks[0]!, enabled: false }];
   remote.harness.acpProviders = [{ ref: 'acp:cursor', name: 'Cursor', registryId: 'cursor' }];
   const { merged, conflicts } = mergeProjectSnapshots(local, remote);
   expect(merged.harness.acpProviders?.[0]?.registryId).toBe('cursor');
-  expect(conflicts.map((entry) => entry.key)).toEqual(['Behavior:streaming-status']);
-  const resolved = applyConflictResolutions(local, remote, conflicts, { 'Behavior:streaming-status': 'local' });
-  expect(resolved.harness.behaviors).toEqual(local.harness.behaviors);
+  expect(conflicts.map((entry) => entry.key)).toEqual(['Hook:hook:status']);
+  const resolved = applyConflictResolutions(local, remote, conflicts, { 'Hook:hook:status': 'local' });
+  expect(resolved.harness.hooks).toEqual(local.harness.hooks);
   expect(resolved.harness.agencies).toHaveLength(0);
 });

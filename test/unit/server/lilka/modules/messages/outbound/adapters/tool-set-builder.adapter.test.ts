@@ -18,7 +18,15 @@ describe('ToolSetBuilderAdapter', () => {
     ).toBe('server-task');
     expect(adapter.applyProjectOutputFilters('publish_reassessment_decision', { __activeTaskId: 'spoofed' }, {}).__activeTaskId).toBeNull();
   });
-  const createAdapter = (curationPolicy?: any, lifecycleHooks?: { emit: (payload: { hookEvent: string; toolName?: string }) => void }) => {
+  const createAdapter = (
+    curationPolicy?: any,
+    hookSink?: {
+      execute: (
+        event: { boundary: string; phase: string; toolName?: string; projectId?: string },
+        state: Record<string, unknown>,
+      ) => Promise<Record<string, unknown>>;
+    },
+  ) => {
     const domainService = new ToolSetBuilderService(createPinoLoggerMock() as any);
     const backgroundProcessRegistry = new BackgroundProcessRegistry(createPinoLoggerMock() as any);
     const discoveryService: any = {
@@ -88,7 +96,7 @@ describe('ToolSetBuilderAdapter', () => {
       { execute: async ({ execute }: { execute: () => Promise<unknown> }) => execute() } as any,
       { resolve: () => null } as any,
       curationPolicy,
-      lifecycleHooks,
+      hookSink,
     );
   };
 
@@ -720,19 +728,26 @@ describe('ToolSetBuilderAdapter', () => {
       expect(tools.send_task).toBeDefined();
     });
 
-    it('emits PreToolUse and PostToolUse lifecycle hooks around tool execution', async () => {
-      const emitted: Array<{ hookEvent: string; toolName?: string; projectId?: string }> = [];
-      const lifecycleHooks = { emit: (payload: { hookEvent: string; toolName?: string; projectId?: string }) => emitted.push(payload) };
-      const tools = (await createAdapter(undefined, lifecycleHooks).buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
+    it('executes tool.before and tool.after through the scoped Hook sink', async () => {
+      const emitted: Array<{ boundary: string; phase: string; toolName?: string; projectId?: string; state: Record<string, unknown> }> = [];
+      const hookSink = {
+        execute: async (event: { boundary: string; phase: string; toolName?: string; projectId?: string }, state: Record<string, unknown>) => {
+          emitted.push({ ...event, state });
+          return state;
+        },
+      };
+      const tools = (await createAdapter(undefined, hookSink).buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
         projectId: 'project-1',
         conversationId: 'conv-1',
       })) as Record<string, { execute: (input: unknown, signal?: AbortSignal) => Promise<unknown> }>;
 
       await tools.run_shell.execute({ command: 'echo hi' }, undefined);
 
-      expect(emitted.map((event) => event.hookEvent)).toEqual(['PreToolUse', 'PostToolUse']);
+      expect(emitted.map((event) => `${event.boundary}.${event.phase}`)).toEqual(['tool.before', 'tool.after']);
       expect(emitted[0]?.toolName).toBe('run_shell');
       expect(emitted[0]?.projectId).toBe('project-1');
+      expect(emitted[0]?.state.toolInput).toEqual({ command: 'echo hi' });
+      expect(emitted[1]?.state.toolOutput).toEqual({ value: 'shell:echo hi' });
     });
   });
 });

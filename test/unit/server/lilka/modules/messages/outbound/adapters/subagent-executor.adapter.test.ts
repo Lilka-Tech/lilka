@@ -323,7 +323,6 @@ describe('SubagentExecutorAdapter', () => {
         mockBindingResolver,
         mockGithubCopilotStream,
         mockAdvisorExecutor,
-        undefined,
         coordinator as any,
       );
       const events: any[] = [];
@@ -367,7 +366,6 @@ describe('SubagentExecutorAdapter', () => {
         mockBindingResolver,
         mockGithubCopilotStream,
         mockAdvisorExecutor,
-        undefined,
         coordinator as any,
       );
       const gen = (service as any).resolveParentAnswer({ questionId: 'q-3', question: 'X?' }, 'child', 1, undefined, {
@@ -474,7 +472,6 @@ describe('SubagentExecutorAdapter', () => {
         mockBindingResolver,
         mockGithubCopilotStream,
         mockAdvisorExecutor,
-        undefined,
         coordinator,
       );
       (service as any).startStream = async (

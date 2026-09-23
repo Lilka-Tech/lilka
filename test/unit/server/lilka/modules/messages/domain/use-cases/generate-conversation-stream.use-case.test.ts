@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';
+import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
@@ -186,7 +186,7 @@ describe('GenerateConversationStreamUseCase', () => {
           execute: async (input: any) => {
             prepareCalls += 1;
             expect(input.history).toEqual(activeHistory);
-            expect(input.contextOverhead[0]).toContain('remembered context');
+            expect(input.contextOverhead[0]).toBe('');
             if (input.backend === 'model') {
               expect(input.model).toBe(model);
               return { history: recomposedHistory, conversationContext: 'checkpoint', excluded: activeHistory };
@@ -253,7 +253,7 @@ describe('GenerateConversationStreamUseCase', () => {
         effectivePrompt: 'TARGET=api',
       });
       expect(capturedModelInput.conversationContext).toBe('checkpoint');
-      expect(capturedModelInput.memoryContext.userMemory.entries[0].content).toBe('remembered context');
+      expect(capturedModelInput.memoryContext.userMemory).toBeUndefined();
       expect(capturedModelInput.agent.fallbackModels).toEqual([]);
       expect(persistedGeneration.providerMetadata.agent).toEqual({ id: agentId, name: 'ACP then model' });
       expect(persistedGeneration.providerMetadata.fallbackEvents).toEqual([
@@ -445,11 +445,10 @@ describe('GenerateConversationStreamUseCase', () => {
     expect(events.slice(0, 2)).toEqual(['touch', 'user-message']);
   });
 
-  it('builds memory context and forwards it to the ACP execution branch (ACP is an execution backend, not a memory boundary)', async () => {
+  it('forwards configured Hook context to the ACP execution branch', async () => {
     const conversationId = '00000000-0000-0000-0000-000000000003';
     const agentId = '00000000-0000-0000-0000-000000000004';
     let capturedAcpStreamParams: any;
-    let capturedMemoryContextInput: any;
     let memoryContextBuildCalls = 0;
 
     const useCase = new GenerateConversationStreamUseCase(
@@ -483,7 +482,7 @@ describe('GenerateConversationStreamUseCase', () => {
           id: conversationId,
           kind: ConversationKind.AGENT,
           surface: ConversationSurface.CHAT,
-          projectId: null,
+          projectId: 'project-1',
           updatedAt: new Date(),
         }),
       } as any,
@@ -522,7 +521,7 @@ describe('GenerateConversationStreamUseCase', () => {
       /* memoryContext */ {
         buildContext: async (input: any) => {
           memoryContextBuildCalls++;
-          capturedMemoryContextInput = input;
+          expect(input).toBeDefined();
           return {
             userMemory: {
               scopeType: 'user',
@@ -540,14 +539,17 @@ describe('GenerateConversationStreamUseCase', () => {
       createFallbackContinuation(),
       /* logger */ createLogger(),
     );
+    (useCase as any).contextHooks = {
+      capture: async () => ({ revision: 1, instructions: null, turnContext: 'remembered: user likes concise answers', context: null }),
+    };
+    (useCase as any).worktrees = { listProjectWorktrees: async () => ({ repositories: [], workspacePath: '/tmp/project-1' }) };
 
     const chunks = [];
     for await (const chunk of useCase.execute({ conversationId: conversationId as any, agentId: agentId as any, userPrompt: 'hello' })) chunks.push(chunk);
 
-    expect(memoryContextBuildCalls).toBe(1);
-    expect(capturedMemoryContextInput.userProfileId).toBe('local-settings-1');
-    expect(capturedAcpStreamParams.memoryContext.userMemory.entries[0].content).toBe('remembered: user likes concise answers');
-    expect(capturedAcpStreamParams.conversationContext).toBe('checkpoint handoff');
+    expect(memoryContextBuildCalls).toBe(0);
+    expect(capturedAcpStreamParams.conversationContext).toContain('remembered: user likes concise answers');
+    expect(capturedAcpStreamParams.conversationContext).toBe('checkpoint handoff\n\n---\n\nremembered: user likes concise answers');
     expect(chunks).toContainEqual({
       type: 'context-compacted',
       checkpoint: expect.objectContaining({ id: 'checkpoint-1', backend: 'acp', continuity: 'not_retransmitted', coveredUntilMessageId: 'old-1' }),
@@ -951,17 +953,22 @@ describe('GenerateConversationStreamUseCase', () => {
   });
 });
 
-it('persists a failed conversation message when closed knowledge selection is unsupported before generation (CRP-31/36)', async () => {
+it('persists a failed conversation message when live capability resolution rejects the selected Engine (HAR-29/32)', async () => {
   const messages: Array<Record<string, any>> = [];
   let modelCalls = 0;
   const controller = new AbortController();
-  let knowledgeSignal: AbortSignal | undefined;
   const failure = new GenerationUnsupportedError('confidence');
   const useCase = Object.assign(Object.create(GenerateConversationStreamUseCase.prototype), {
     logger: createLogger(),
     fallbackContinuation: createFallbackContinuation(),
     moduleRef: createModuleRef(),
-    agentService: { queryAgentById: async () => ({ id: 'agent-1' }) },
+    agentService: {
+      queryAgentById: async () => ({
+        id: 'agent-1',
+        model: { id: 'model-1', name: 'Model', provider: { name: 'test' } },
+        resolvedExecutionSequence: [{ type: 'model', id: 'model-1', entity: { id: 'model-1', name: 'Model', provider: { name: 'test' } } }],
+      }),
+    },
     conversationService: {
       queryById: async () => ({ id: 'conversation-1', projectId: null }),
       touch: async () => ({ id: 'conversation-1', projectId: null, kind: ConversationKind.AGENT }),
@@ -969,18 +976,23 @@ it('persists a failed conversation message when closed knowledge selection is un
     promptDirectiveResolver: { resolve: async (prompt: string) => ({ prompt, originalPrompt: prompt, parts: [] }) },
     localAttachmentResolver: { resolve: async () => [] },
     userSettingsService: { getOrCreateDefault: async () => ({}) },
-    userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
-    memoryContext: { buildContext: async () => ({}) },
-    knowledgeContext: {
-      prepareContext: async (input: { abortSignal?: AbortSignal }) => {
-        knowledgeSignal = input.abortSignal;
+    capabilityResolver: {
+      resolve: async () => {
         throw failure;
       },
     },
+    userPromptParser: { parse: (text: string) => [{ type: 'text', text }] },
+    memoryContext: { buildContext: async () => ({}) },
+    knowledgeContext: {
+      prepareContext: async () => {
+        throw new Error('knowledge selection must come from a Hook');
+      },
+    },
     aiContract: {
-      generateStream: () => {
+      // biome-ignore lint/correctness/useYield: The Engine fixture rejects before producing a stream chunk.
+      generateStream: async function* () {
         modelCalls++;
-        throw new Error('must not generate');
+        throw failure;
       },
     },
     messagesRepository: {
@@ -1019,5 +1031,4 @@ it('persists a failed conversation message when closed knowledge selection is un
   });
   expect(messages[1]?.failedAt).toBeInstanceOf(Date);
   expect(modelCalls).toBe(0);
-  expect(knowledgeSignal).toBe(controller.signal);
 });

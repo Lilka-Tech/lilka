@@ -27,6 +27,6 @@ describe('resolveMarketplaceCatalogEntry', () => {
     expect(resolved.repository).toBe('acme/demo-plugin');
     expect(resolved.path).toBe('plugins/demo');
     expect(resolved.pluginFormat).toBe('claude');
-    expect(resolved.systemBehaviors?.['streaming-status']?.enabled).toBe(true);
+    expect('systemBehaviors' in resolved).toBe(false);
   });
 });

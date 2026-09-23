@@ -241,8 +241,27 @@ describe('Git-native harness core', () => {
       meta: { ...EMPTY_PROJECT_SNAPSHOT.meta, name: 'Portable project' },
       harness: {
         ...EMPTY_PROJECT_SNAPSHOT.harness,
-        behaviors: [
-          { ref: 'behavior:streaming-status', key: 'streaming-status', enabled: true, prompts: { mode: 'fixed', connecting: 'Working' }, agentRef: null },
+        hooks: [
+          {
+            ref: 'hook:status',
+            event: { boundary: 'run', phase: 'before' },
+            resolution: 'compose',
+            enabled: true,
+            order: 0,
+            condition: null,
+            actions: [
+              {
+                ref: 'hook:status:action',
+                kind: 'transform',
+                enabled: true,
+                order: 0,
+                condition: null,
+                reference: { type: 'transform', ref: 'transform:compression' },
+                config: { instruction: 'Working' },
+                failurePolicy: { kind: 'continue' },
+              },
+            ],
+          },
         ],
         providers: [
           {
@@ -269,8 +288,8 @@ describe('Git-native harness core', () => {
     expect(manifest.project).toMatchObject({ name: 'Portable project', originId: 'origin-project' });
     expect(resourceFiles).toEqual(expect.arrayContaining(['resources/commands/portable-command.yaml', 'resources/providers/portable-provider.yaml']));
     expect(serialized).toContain('https://models.example.test/v1');
-    expect(manifest.resources.behavior).toHaveLength(1);
-    expect(serialized).toContain('streaming-status');
+    expect(manifest.resources.hook).toHaveLength(1);
+    expect(serialized).toContain('hook:status');
     expect(serialized).toContain('Working');
     expect(serialized).toContain('Authorization');
     expect(serialized).toContain('Bearer');

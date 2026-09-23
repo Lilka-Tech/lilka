@@ -26,14 +26,6 @@ export class AgencyEntity {
   @ZodColumn({ type: 'simple-json', nullable: true }, ConversationProcessingPolicySchema.nullable().optional())
   conversationProcessing?: ConversationProcessingPolicy | null;
 
-  /**
-   * Rename-proof marker binding this agency to a system behavior (e.g. `memory-extraction`,
-   * `chronicle`). When set, the agency is owned by the Behaviors hub: it is hidden from
-   * Workshop/participant pickers and blocked from ordinary edit/delete. Null for user-owned agencies.
-   */
-  @ZodColumn({ type: 'varchar', nullable: true }, NullableStringSchema)
-  behaviorKey?: string | null;
-
   @ZodColumn({ nullable: true }, NullableStringSchema)
   outputPath?: string | null;
 

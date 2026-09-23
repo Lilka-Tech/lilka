@@ -120,7 +120,6 @@ function fixture(run: AiContract['generateStream'] = () => textResult('child ans
     capabilities as never,
     {} as never,
     advisor,
-    undefined,
     coordinator,
     moduleRef as never,
   );

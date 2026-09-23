@@ -814,11 +814,12 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-44
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Static search and dependency checks find no runtime Behavior import, entity query, special flag read, System 1/System 2 hook/action, or legacy API registration.
-- [ ] The 21-file System Behaviors module and obsolete Behavior API/tests are absent; old-database migration fixtures remain green.
-- [ ] Build gate passes; commit is `refactor(hooks): remove system behaviors runtime`.
+- [x] Static search and dependency checks find no runtime Behavior import, entity query, special flag read, System 1/System 2 hook/action, or legacy API registration.
+- [x] The System Behaviors source module (22 files in this checkout) and obsolete Behavior UI/tests are absent; old-database migration fixtures remain green.
+- [x] Build gate passes; commit is `refactor(hooks): remove system behaviors runtime`.
 **Tests**: integration
 **Gate**: build
+**Evidence**: The System Behaviors source module and dead UI/tests are deleted. Indexed-source scan leaves legacy flag/table reads only in guarded migration, plugin diagnostics, and schema-compatibility seeds. Generated `src/client/lilka/trpc/server.ts` has no legacy router or `@ts-nocheck`. Focused 493/493 integration tests passed. The Build gate passed after repairing the existing Biome, Knip, dependency-cruiser, and quality baselines: `bun run check` exited 0, `bun run test` passed 1178/1178 batches with `CI_BASE_SHA=HEAD` and a temporarily regenerated manifest, and `bun run build` exited 0. The original dirty `test/test-manifest.json` was restored byte-for-byte after the test run. A separate TypeScript mutation run scored 64.50 against the 61 break threshold. The impact-scoped run skipped native mutation because no `harness-fs` source changed; a prior unscoped macOS run was interrupted once it reached the native Linux-only baseline.
 
 ### T30: Regenerate contracts and document the final domain
 

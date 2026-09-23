@@ -18,8 +18,6 @@ export type UpdateProjectInput = {
   localFolderPath?: string | null;
   harnessRepositoryPath?: string | null;
   recordingsTtlDays?: number | null;
-  useRtk?: boolean;
-  injectMemoryContext?: boolean;
 };
 
 @Injectable()
@@ -74,12 +72,6 @@ export class UpdateProjectUseCase {
       }
       if (fields.recordingsTtlDays !== undefined) {
         updateData.recordingsTtlDays = fields.recordingsTtlDays;
-      }
-      if (fields.useRtk !== undefined) {
-        updateData.useRtk = fields.useRtk;
-      }
-      if (fields.injectMemoryContext !== undefined) {
-        updateData.injectMemoryContext = fields.injectMemoryContext;
       }
       const harnessTransition =
         fields.localFolderPath !== undefined || fields.harnessRepositoryPath !== undefined

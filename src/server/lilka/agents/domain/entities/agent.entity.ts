@@ -44,14 +44,6 @@ export class AgentEntity {
   @ZodColumn({ type: 'varchar', default: AgentType.INTERNAL }, z.enum(AgentType).default(AgentType.INTERNAL))
   type!: AgentType;
 
-  /**
-   * Rename-proof marker binding this agent to a system behavior (e.g. `context-compression`,
-   * `memory-extraction`). When set, the agent is owned by the Behaviors hub: it is hidden from
-   * Workshop and blocked from ordinary edit/delete. Null for user-owned agents.
-   */
-  @ZodColumn({ type: 'varchar', nullable: true }, NullableStringSchema)
-  behaviorKey?: string | null;
-
   @ZodColumn({}, z.string().min(1))
   name!: string;
 
