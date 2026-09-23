@@ -5,7 +5,7 @@
 Execute with the `tlc-spec-driven` skill, including its per-task verification, atomic Conventional Commits, independent Verifier and discrimination sensor. Preserve concurrent changes; stage only owned hunks.
 
 **Design:** `.specs/features/shared-agentic-decision-loop/design.md`
-**Status:** Approved for execution; T1–T3 complete
+**Status:** Approved for execution; Phase 1 complete (T1–T4)
 
 ## Test Coverage Matrix
 
@@ -81,6 +81,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(agents): configure default responses`
 
 ### T4: Implement TypeSafe choice codec
+**Status:** Complete
 **What:** Encode the `next_action` candidate set and decode only offered IDs, with typed follow-up choices.
 **Where:** `src/server/lilka/messages/outbound/adapters/typesafe-choice.codec.ts`
 **Depends on:** T3
