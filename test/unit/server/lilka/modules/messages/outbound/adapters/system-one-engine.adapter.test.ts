@@ -188,4 +188,23 @@ describe('System One bounded action loop', () => {
     expect(result.result.finishReason).toBe('cancelled');
     expect(result.chunks).toEqual([]);
   });
+
+  it('never sends more than 255 candidates after adding terminal actions', async () => {
+    const tools = Object.fromEntries(Array.from({ length: 255 }, (_, index) => [`tool_${index}`, { inputSchema: noArgs }]));
+    let count = 0;
+    const result = await collect(
+      engine.run({
+        model: 'jev-latest',
+        userMessages: ['Stop'],
+        defaultResponses: [],
+        resolveTools: async () => tools,
+        choice: async (request) => {
+          count = Object.keys(request.questions.next_action!.criteria).length;
+          return respond(request, 'blocked');
+        },
+      }),
+    );
+    expect(count).toBe(255);
+    expect(result.result.finishReason).toBe('blocked');
+  });
 });

@@ -7,9 +7,18 @@ import { SystemOneStateAdapter } from './system-one-state.adapter';
 import { SystemOneToolInvocationAdapter } from './tool-invocation.adapter';
 import { type ChoiceCandidate, type ChoiceRequest, TypeSafeChoiceCodec } from './typesafe-choice.codec';
 
-type Observation = { toolCallId: string; toolName: string; ok: boolean; result?: unknown; error?: string };
+export type SystemOneObservation = { toolCallId: string; toolName: string; ok: boolean; result?: unknown; error?: string };
+export type SystemOnePendingInput = {
+  requestId: string;
+  toolCallId: string;
+  toolName: string;
+  schema: Record<string, unknown>;
+  observations: SystemOneObservation[];
+  completedEffectFingerprints: string[];
+};
+export type SystemOneResumeState = SystemOnePendingInput & { values: Record<string, unknown> };
 type Choice = (request: ChoiceRequest, signal?: AbortSignal) => Promise<unknown>;
-type RunInput = {
+export type RunInput = {
   model: string;
   systemPrompt?: string | null;
   instructionBlocks?: Parameters<SystemOneStateAdapter['compose']>[0]['instructionBlocks'];
@@ -22,6 +31,8 @@ type RunInput = {
   signal?: AbortSignal;
   maxSteps?: number;
   workspaceRoot?: string;
+  onInputRequest?: (pending: SystemOnePendingInput) => Promise<{ version: number }>;
+  resume?: SystemOneResumeState;
 };
 
 /** Runs bounded choice/effect/observation turns without a generative model call. */
@@ -32,9 +43,10 @@ export class SystemOneEngineAdapter {
   private readonly tools = new SystemOneToolInvocationAdapter();
 
   async *run(input: RunInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const observations: Observation[] = [];
+    const observations: SystemOneObservation[] = [...(input.resume?.observations ?? [])];
     const parts: MessageStreamChunk[] = [];
-    const completedEffects = new Set<string>();
+    const completedEffects = new Set(input.resume?.completedEffectFingerprints ?? []);
+    let pending = input.resume;
     const emit = (part: MessageStreamChunk) => {
       parts.push(part);
       return part;
@@ -43,86 +55,110 @@ export class SystemOneEngineAdapter {
       text,
       streamParts: parts,
       finishReason: reason,
-      providerMetadata: { engine: 'system-one', observations },
+      providerMetadata: { engine: 'system-one', observations, completedEffectFingerprints: [...completedEffects] },
     });
 
     for (let step = 0; step < (input.maxSteps ?? 12); step += 1) {
       if (input.signal?.aborted) return finish('', 'cancelled');
       const toolSet = await input.resolveTools();
-      const snapshot = this.snapshots.build({ tools: toolSet, defaultResponses: input.defaultResponses, observations });
-      const resultCandidates: ChoiceCandidate[] = observations
-        .filter((observation) => observation.ok)
-        .map((observation) => ({
-          id: `result:${observation.toolCallId}`,
-          description: `Return the result of ${observation.toolName} to the user`,
-        }));
-      const candidates = [
-        ...snapshot.candidates.filter((candidate) => candidate.id !== 'blocked'),
-        ...resultCandidates,
-        { id: 'blocked', description: 'Stop because no authorized action can make progress' },
-      ];
-      const state = this.states.compose({
-        systemPrompt: input.systemPrompt,
-        instructionBlocks: input.instructionBlocks,
-        userMessages: input.userMessages,
-        observations: snapshot.observations,
-      });
-      const decision = this.codec.decodeNextAction(await input.choice(this.codec.encodeNextAction(state, candidates, input.model), input.signal), candidates);
-      if (decision.id === 'blocked') return finish('', 'blocked');
-      const action = snapshot.actions.get(decision.id);
-      if (action?.type === 'default') {
-        yield emit({ type: 'text-delta', text: action.text });
-        yield emit({ type: 'finish', finishReason: 'stop' });
-        return finish(action.text, 'stop');
+      let toolName: string;
+      let schema: unknown;
+      let args: Record<string, unknown> | null;
+      let toolCallId: string;
+      if (pending) {
+        ({ toolName, schema, toolCallId } = pending);
+        args = pending.values;
+        pending = undefined;
+      } else {
+        const snapshot = this.snapshots.build({ tools: toolSet, defaultResponses: input.defaultResponses, observations });
+        const resultCandidates: ChoiceCandidate[] = observations
+          .filter((observation) => observation.ok)
+          .slice(-16)
+          .map((observation) => ({ id: `result:${observation.toolCallId}`, description: `Return the result of ${observation.toolName} to the user` }));
+        const candidates = [
+          ...snapshot.candidates.filter((candidate) => candidate.id !== 'blocked').slice(0, 254 - resultCandidates.length),
+          ...resultCandidates,
+          { id: 'blocked', description: 'Stop because no authorized action can make progress' },
+        ];
+        const state = this.states.compose({
+          systemPrompt: input.systemPrompt,
+          instructionBlocks: input.instructionBlocks,
+          userMessages: input.userMessages,
+          observations: snapshot.observations,
+        });
+        const decision = this.codec.decodeNextAction(await input.choice(this.codec.encodeNextAction(state, candidates, input.model), input.signal), candidates);
+        if (decision.id === 'blocked') return finish('', 'blocked');
+        const action = snapshot.actions.get(decision.id);
+        if (action?.type === 'default') {
+          yield emit({ type: 'text-delta', text: action.text });
+          yield emit({ type: 'finish', finishReason: 'stop' });
+          return finish(action.text, 'stop');
+        }
+        if (decision.id.startsWith('result:')) {
+          const result = observations.find((observation) => observation.toolCallId === decision.id.slice(7) && observation.ok);
+          if (!result) throw new Error('SYSTEM_ONE_RESULT_NOT_FOUND');
+          const text = this.renderResult(result.result);
+          yield emit({ type: 'text-delta', text });
+          yield emit({ type: 'finish', finishReason: 'stop' });
+          return finish(text, 'stop');
+        }
+        if (action?.type !== 'tool') throw new Error('SYSTEM_ONE_ACTION_NOT_AVAILABLE');
+        toolName = action.toolName;
+        const tool = toolSet[toolName];
+        if (!tool) throw new Error('SYSTEM_ONE_ACTION_NOT_AVAILABLE');
+        schema = await this.schemaOf(tool.inputSchema);
+        args = await this.chooseArguments(input, toolName, schema, observations);
+        toolCallId = randomUUID();
+        if (args === null) {
+          const requestId = randomUUID();
+          const checkpoint: SystemOnePendingInput = {
+            requestId,
+            toolCallId,
+            toolName,
+            schema: schema as Record<string, unknown>,
+            observations,
+            completedEffectFingerprints: [...completedEffects],
+          };
+          const saved = await input.onInputRequest?.(checkpoint);
+          yield emit({ type: 'closed-input-request', requestId, version: saved?.version ?? 1, schema: checkpoint.schema });
+          return finish('', 'waiting_input');
+        }
       }
-      if (decision.id.startsWith('result:')) {
-        const result = observations.find((observation) => observation.toolCallId === decision.id.slice(7) && observation.ok);
-        if (!result) throw new Error('SYSTEM_ONE_RESULT_NOT_FOUND');
-        const text = this.renderResult(result.result);
-        yield emit({ type: 'text-delta', text });
-        yield emit({ type: 'finish', finishReason: 'stop' });
-        return finish(text, 'stop');
-      }
-      if (action?.type !== 'tool') throw new Error('SYSTEM_ONE_ACTION_NOT_AVAILABLE');
-      const tool = toolSet[action.toolName];
-      if (!tool) throw new Error('SYSTEM_ONE_ACTION_NOT_AVAILABLE');
-      const schema = await this.schemaOf(tool.inputSchema);
-      const args = await this.chooseArguments(input, action.toolName, schema, observations);
-      if (args === null) {
-        yield emit({ type: 'closed-input-request', requestId: randomUUID(), version: 1, schema: schema as Record<string, unknown> });
-        return finish('', 'waiting_input');
-      }
-      const fingerprint = JSON.stringify([action.toolName, args]);
+      const fingerprint = JSON.stringify([toolName, args]);
       if (completedEffects.has(fingerprint)) return finish('', 'repeated_effect');
-      const toolCallId = randomUUID();
-      yield emit({ type: 'tool-call', toolCallId, toolName: action.toolName, input: args });
+      yield emit({ type: 'tool-call', toolCallId, toolName, input: args });
       try {
-        const result =
-          input.invokeAgentTool && !tool.execute
-            ? await input.invokeAgentTool(action.toolName, args, toolCallId)
-            : await this.tools.invoke({
-                toolName: action.toolName,
-                args,
-                decisionSchema: schema,
-                resolveLiveTools: input.resolveTools,
-                signal: input.signal,
-                toolCallId,
-                emit: input.onToolLifecycle ?? (() => {}),
-              });
+        const selectedArgs = args;
+        const agentToolInvoker = input.invokeAgentTool;
+        const result = await this.tools.invoke({
+          toolName,
+          args,
+          decisionSchema: schema,
+          resolveLiveTools: input.resolveTools,
+          signal: input.signal,
+          toolCallId,
+          emit: input.onToolLifecycle ?? (() => {}),
+          ...(agentToolInvoker && !toolSet[toolName]?.execute ? { delegate: () => agentToolInvoker(toolName, selectedArgs, toolCallId) } : {}),
+        });
         completedEffects.add(fingerprint);
-        observations.push({ toolCallId, toolName: action.toolName, ok: true, result });
-        yield emit({ type: 'tool-result', toolCallId, toolName: action.toolName, output: result });
+        observations.push({ toolCallId, toolName, ok: true, result });
+        yield emit({ type: 'tool-result', toolCallId, toolName, output: result });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        observations.push({ toolCallId, toolName: action.toolName, ok: false, error: message });
-        yield emit({ type: 'tool-error', toolCallId, toolName: action.toolName, error: message });
+        observations.push({ toolCallId, toolName, ok: false, error: message });
+        yield emit({ type: 'tool-error', toolCallId, toolName, error: message });
         if (input.signal?.aborted) return finish('', 'cancelled');
       }
     }
     return finish('', 'step_limit');
   }
 
-  private async chooseArguments(input: RunInput, toolName: string, schema: unknown, observations: Observation[]): Promise<Record<string, unknown> | null> {
+  private async chooseArguments(
+    input: RunInput,
+    toolName: string,
+    schema: unknown,
+    observations: SystemOneObservation[],
+  ): Promise<Record<string, unknown> | null> {
     if (!schema || typeof schema !== 'object') return {};
     const shape = schema as { properties?: Record<string, { type?: string; enum?: unknown[]; const?: unknown; default?: unknown }>; required?: string[] };
     const args: Record<string, unknown> = {};
@@ -147,7 +183,7 @@ export class SystemOneEngineAdapter {
     return args;
   }
 
-  private groundedValues(toolName: string, property: string, observations: Observation[], workspaceRoot?: string): string[] {
+  private groundedValues(toolName: string, property: string, observations: SystemOneObservation[], workspaceRoot?: string): string[] {
     if (property !== 'path') return [];
     if (toolName === 'file_list' || toolName === 'dir_list') return workspaceRoot ? [workspaceRoot] : [];
     if (toolName !== 'file_read') return [];

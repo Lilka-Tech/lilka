@@ -161,6 +161,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(messages): execute bounded System 1 loop`
 
 ### T10: Support resumable input
+**Status:** Complete
 **What:** Connect `ASK_USER` to the normal run checkpoint and validate resumed choice inputs.
 **Where:** `src/server/lilka/messages/domain/services/system-one-checkpoint.service.ts`
 **Depends on:** T9

@@ -12,6 +12,8 @@ type InvokeInput = {
   signal?: AbortSignal;
   toolCallId?: string;
   emit: (event: ToolLifecycleEvent) => void | Promise<void>;
+  /** Declaration-only Agent Tools execute through their child Agent bridge. */
+  delegate?: () => Promise<unknown>;
 };
 
 /** Rechecks the live ToolSet before invoking its existing executor. */
@@ -32,7 +34,7 @@ export class SystemOneToolInvocationAdapter {
         const tool = liveTools[input.toolName] as
           | (DomainToolSet[string] & { needsApproval?: boolean | ((args: unknown) => boolean | Promise<boolean>) })
           | undefined;
-        if (!tool?.execute) throw new Error('TOOL_GRANT_REVOKED');
+        if (!tool || (!tool.execute && !input.delegate)) throw new Error('TOOL_GRANT_REVOKED');
         const liveSchema = await this.schemaOf(tool.inputSchema);
         if (this.canonical(liveSchema) !== this.canonical(input.decisionSchema)) throw new Error('TOOL_SCHEMA_CHANGED');
         if (!this.ajv.validate(liveSchema as object, input.args)) throw new Error('TOOL_INPUT_INVALID');
@@ -40,7 +42,7 @@ export class SystemOneToolInvocationAdapter {
         if (approval && !input.confirmed) throw new Error('TOOL_CONFIRMATION_REQUIRED');
         execute = tool.execute;
       },
-      execute: async () => execute?.(input.args, { abortSignal: input.signal, toolCallId }),
+      execute: async () => (input.delegate ? input.delegate() : execute?.(input.args, { abortSignal: input.signal, toolCallId })),
     });
   }
 
