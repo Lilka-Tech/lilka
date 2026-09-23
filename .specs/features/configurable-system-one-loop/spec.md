@@ -122,9 +122,9 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| CSOL-01 | Default loop | Specify | Pending |
-| CSOL-02 | Default loop | Specify | Pending |
-| CSOL-03 | Default loop | Specify | Pending |
+| CSOL-01 | Default loop | T2 | In progress |
+| CSOL-02 | Default loop | T2 | In progress |
+| CSOL-03 | Default loop | T2 | In progress |
 | CSOL-04 | Default loop | Specify | Pending |
 | CSOL-05 | Default loop | Specify | Pending |
 | CSOL-06 | Typed questions | T1 | In progress |

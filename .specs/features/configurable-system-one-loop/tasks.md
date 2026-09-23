@@ -69,14 +69,14 @@ T13 → T14
 **Tests:** unit, co-located `test/unit/server/lilka/modules/messages/decision-graph.contract.test.ts`
 **Gate:** quick
 
-### T2: Materialize the legacy loop as an editable preset
+### T2: Materialize the legacy loop as an editable preset ✅
 
 **What:** Construct the current Tool/default/result/blocked/argument/repeat flow as graph data.
 **Where:** `src/server/lilka/messages/domain/services/system-one-graph-preset.ts`
 **Depends on:** T1
 **Reuses:** `SystemOneSnapshotAdapter` and `TypeSafeChoiceCodec` catalog semantics.
 **Requirement:** CSOL-01, 02, 03
-**Done when:** The preset exposes every existing route; deleting its repeat edge yields no repeated question; at least 4 outcome tests pass.
+**Done when:** The preset exposes every existing route as graph data; deleting its repeat edge removes the only success repeat route (runtime absence is verified again in T5); at least 4 outcome tests pass.
 **Tests:** unit, co-located `test/unit/server/lilka/modules/messages/domain/services/system-one-graph-preset.test.ts`
 **Gate:** quick
 

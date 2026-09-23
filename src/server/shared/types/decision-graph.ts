@@ -11,7 +11,7 @@ const choiceNode = z.object({
   enabled: z.boolean(),
   order: priority,
   options: z.array(z.object({ id, description: z.string().trim().min(1).max(1_000) })).max(255),
-  sources: z.array(z.enum(['authorized_tools', 'default_responses', 'prior_results'])).max(3),
+  sources: z.array(z.enum(['authorized_tools', 'default_responses', 'prior_results', 'schema_arguments'])).max(4),
 });
 const noulNode = z.object({
   id,
@@ -34,6 +34,7 @@ const toolNode = z.object({
   id,
   kind: z.literal('tool'),
   toolId: id,
+  selectedCandidate: z.boolean().optional(),
   argumentSource: z.enum(['fixed', 'schema_choice', 'user_input', 'prior_result']),
   arguments: z.record(z.string(), z.unknown()).optional(),
 });
@@ -41,6 +42,7 @@ const terminalNode = z.object({
   id,
   kind: z.literal('terminal'),
   result: z.enum(['completed', 'blocked']),
+  selectedCandidate: z.enum(['default_response', 'prior_result']).optional(),
   reason: z.string().max(1_000).optional(),
 });
 export const DecisionGraphNodeSchema = z.discriminatedUnion('kind', [choiceNode, noulNode, scoreNode, toolNode, terminalNode]);
@@ -91,7 +93,7 @@ export const DecisionGraphV1Schema = z.object({
     if (!nodes.has(edge.to)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'to'], message: 'Target node is missing' });
     const source = nodes.get(edge.from);
     if (source?.kind === 'terminal') ctx.addIssue({ code: 'custom', path: ['edges', index, 'from'], message: 'Terminal cannot have outgoing edges' });
-    if (source?.kind === 'choice' && !['error', 'abstain', ...source.options.map((option) => option.id), ...source.sources].includes(edge.port)) {
+    if (source?.kind === 'choice' && !['error', 'abstain', ...source.options.map((option) => option.id), ...source.sources, ...(source.sources.includes('schema_arguments') ? ['selected'] : [])].includes(edge.port)) {
       ctx.addIssue({ code: 'custom', path: ['edges', index, 'port'], message: 'Unknown choice port' });
     }
     if (source?.kind === 'noul' && !['match', 'nonmatch', 'error', 'abstain'].includes(edge.port)) {
