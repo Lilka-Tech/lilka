@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
@@ -30,6 +31,18 @@ afterAll(async () => {
 });
 
 describe('AgentRouter integration', () => {
+  it('persists default responses through create, update and query while rejecting invalid entries', async () => {
+    const id = crypto.randomUUID();
+    const original = [{ id, label: 'Não posso', text: 'Não tenho acesso a esse recurso.' }];
+    const agent = await agentRouter.createAgent({ name: 'Choice defaults', description: '', defaultResponses: original });
+    expect(agent.defaultResponses).toEqual(original);
+    const revised = [{ id, label: 'Concluído', text: 'A tarefa foi concluída.' }];
+    expect((await agentRouter.updateAgent({ id: agent.id, defaultResponses: revised })).defaultResponses).toEqual(revised);
+    expect((await agentRouter.queryAgentById({ id: agent.id })).defaultResponses).toEqual(revised);
+    expect(CreateAgentSchema.safeParse({ name: 'Invalid defaults', defaultResponses: [original[0], original[0]] }).success).toBe(false);
+    expect(UpdateAgentSchema.safeParse({ id: agent.id, defaultResponses: [{ id, label: 'Long', text: 'x'.repeat(4001) }] }).success).toBe(false);
+    expect((await agentRouter.updateAgent({ id: agent.id, defaultResponses: [] })).defaultResponses).toEqual([]);
+  });
   let agentId: any;
 
   it('creates an agent through router', async () => {

@@ -113,6 +113,7 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           supportsTools: true,
           supportsStreaming: true,
           contextWindow: 128000,
+          interactionKind: 'choice',
           inputModalities: ['text'],
           outputModalities: ['text'],
           remoteId: 'vendor/imported-model',
@@ -126,6 +127,7 @@ function comprehensiveSnapshot(name = 'Imported project'): ProjectSnapshot {
           name: 'Main agent',
           description: 'Comprehensive fixture agent',
           type: AgentType.INTERNAL,
+          defaultResponses: [{ id: '11111111-1111-4111-8111-111111111111', label: 'Sem acesso', text: 'Não tenho acesso.' }],
           toolUseMode: AgentCapabilityMode.DIRECT,
           skillUseMode: AgentCapabilityMode.DIRECT,
           mcpUseMode: AgentCapabilityMode.DIRECT,
@@ -544,6 +546,10 @@ describe.serial('project snapshot comprehensive integration', () => {
     expect(JSON.stringify(roundTrip)).not.toContain('value');
     expect(JSON.stringify(roundTrip.tasks.traces)).not.toContain('instructionContexts');
     expect(roundTrip.harness.agents[0]?.modelRef).toBe(roundTrip.harness.models[0]?.ref);
+    expect(roundTrip.harness.models[0]?.interactionKind).toBe('choice');
+    expect(roundTrip.harness.agents[0]?.defaultResponses).toEqual([
+      { id: '11111111-1111-4111-8111-111111111111', label: 'Sem acesso', text: 'Não tenho acesso.' },
+    ]);
     expect(roundTrip.memories).toEqual({
       entries: [],
       profile: null,

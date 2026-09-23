@@ -420,6 +420,7 @@ export class ApplyProjectSnapshotUseCase {
       const payload = {
         name: item.name,
         supportsTools: item.supportsTools,
+        interactionKind: item.interactionKind,
         supportsStreaming: item.supportsStreaming,
         contextWindow: item.contextWindow ?? undefined,
         inputModalities: item.inputModalities,
@@ -465,6 +466,7 @@ export class ApplyProjectSnapshotUseCase {
         description: item.description,
         type: item.type,
         systemPrompt: item.systemPrompt ?? null,
+        defaultResponses: item.defaultResponses,
         toolUseMode: item.toolUseMode,
         skillUseMode: item.skillUseMode,
         mcpUseMode: item.mcpUseMode,

@@ -5,7 +5,7 @@
 Execute with the `tlc-spec-driven` skill, including its per-task verification, atomic Conventional Commits, independent Verifier and discrimination sensor. Preserve concurrent changes; stage only owned hunks.
 
 **Design:** `.specs/features/shared-agentic-decision-loop/design.md`
-**Status:** Approved for execution; T1–T2 complete
+**Status:** Approved for execution; T1–T3 complete
 
 ## Test Coverage Matrix
 
@@ -68,6 +68,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(models): register Jev choice engine`
 
 ### T3: Persist Agent default responses
+**Status:** Complete
 **What:** Add bounded, stable-ID default responses to Agent configuration and portable round trips.
 **Where:** `src/server/lilka/agents`
 **Depends on:** T2

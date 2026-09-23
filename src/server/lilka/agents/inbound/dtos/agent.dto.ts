@@ -7,6 +7,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -150,6 +151,7 @@ export const AgentResponseSchema = z.object({
   displayName: z.string().min(1).optional(),
   description: z.string().max(20_000),
   systemPrompt: z.string().nullable().optional(),
+  defaultResponses: AgentDefaultResponsesSchema,
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
@@ -237,6 +239,7 @@ function toModelResponse(model: NonNullable<AgentEntity['model']>): z.infer<type
   return {
     id: model.id,
     name: model.name,
+    interactionKind: model.interactionKind,
     supportsTools: model.supportsTools,
     supportsStreaming: model.supportsStreaming,
     contextWindow: model.contextWindow,
@@ -263,6 +266,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     name: entity.name,
     description: entity.description,
     systemPrompt: entity.systemPrompt ?? null,
+    defaultResponses: entity.defaultResponses ?? [],
     acpCommand: entity.acpCommand ?? null,
     acpArgs: entity.acpArgs ?? null,
     acpEnv: entity.acpEnv ?? null,

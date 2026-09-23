@@ -236,6 +236,7 @@ export class CopyAgentToProjectUseCase {
         name: uniqueName,
         description: portableText('description') as string,
         systemPrompt: portableText('systemPrompt'),
+        defaultResponses: source.defaultResponses ?? [],
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),
         // ACP environment values are credentials/configuration owned by the source.

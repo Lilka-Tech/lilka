@@ -21,6 +21,7 @@ import { UpdateAgentUseCase } from './domain/use-cases/update-agent.use-case';
 import { AgentRouter } from './inbound/routers/agent.router';
 import { AgentRepositoryAdapter } from './outbound/adapters/agent.repository.adapter';
 import { AdvisorToolsMigrationSeed } from './outbound/seed/advisor-tools-migration.seed';
+import { AgentDefaultResponsesMigrationSeed } from './outbound/seed/agent-default-responses-migration.seed';
 import { AgentTopologyRemovalMigrationSeed } from './outbound/seed/agent-topology-removal-migration.seed';
 import { AgentSeed } from './outbound/seed/agents.seed';
 import { ConversationTitlerAgentSeed } from './outbound/seed/conversation-titler-agent.seed';
@@ -50,6 +51,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
     DeleteAgentUseCase,
     CopyAgentToProjectUseCase,
     AgentSeed,
+    AgentDefaultResponsesMigrationSeed,
     AdvisorToolsMigrationSeed,
     InjectionTogglesMigrationSeed,
     EntityEmojiRemovalSeed,

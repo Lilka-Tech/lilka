@@ -106,3 +106,28 @@ describe('copy Agent Hooks portably', () => {
     expect(serialized).not.toContain(actionId);
   });
 });
+
+it('preserves configured default responses when copying an Agent to another project', async () => {
+  const sourceId = randomUUID();
+  const targetProjectId = randomUUID();
+  const responses = [{ id: randomUUID(), label: 'Sem acesso', text: 'Não tenho acesso a esse recurso.' }];
+  const source = {
+    id: sourceId,
+    name: 'Choice Agent',
+    description: '',
+    scopeProjectId: null,
+    executionSequence: [],
+    resolvedExecutionSequence: [],
+    toolCallPermissions: [],
+    defaultResponses: responses,
+  } as never;
+  let created: any;
+  const copied = { id: randomUUID(), scopeProjectId: targetProjectId, defaultResponses: responses } as never;
+  const useCase = new CopyAgentToProjectUseCase(
+    { info() {} } as never,
+    { findAgentById: async () => source, findByProjectId: async () => [] } as never,
+    { execute: async (input: any) => { created = input; return copied; } } as never,
+  );
+  expect((await useCase.execute(sourceId as never, targetProjectId as never)).defaultResponses).toEqual(responses);
+  expect(created.defaultResponses).toEqual(responses);
+});

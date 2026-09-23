@@ -9,6 +9,7 @@ import { AgentContextStrategy } from '@/server/shared/enums/agents/agent-context
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -59,6 +60,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'text', nullable: true }, z.string().nullable().optional())
   systemPrompt?: string | null;
+
+  @ZodColumn({ type: 'simple-json', default: '[]' }, AgentDefaultResponsesSchema.default([]))
+  defaultResponses!: AgentDefaultResponse[];
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpCommand?: string | null;

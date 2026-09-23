@@ -14,9 +14,11 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
+import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
+import { HookEventSchema } from '../hooks';
 import {
   ToolArtifactV1Schema,
   ToolCompatibilitySchema,
@@ -26,7 +28,6 @@ import {
   ToolRuntimeNameSchema,
 } from './custom-tool.schema';
 import { HarnessReferenceAliasesSchema } from './harness-reference-aliases.schema';
-import { HookEventSchema } from '../hooks';
 
 const BehaviorHookSnapshotSchema = z.object({
   event: LifecycleHookEventSchema,
@@ -178,6 +179,7 @@ export const ModelSnapshotSchema = z.object({
   ref: RefSchema,
   providerRef: RefSchema,
   name: z.string().min(1).max(200),
+  interactionKind: z.enum(['generative', 'choice']).default('generative'),
   supportsTools: z.boolean().default(true),
   supportsStreaming: z.boolean().default(true),
   contextWindow: z.number().int().positive().nullable().optional(),
@@ -368,6 +370,7 @@ export const AgentSnapshotSchema = z.preprocess(
       description: z.string().max(20_000).optional().default(''),
       type: z.enum(AgentType).default(AgentType.INTERNAL),
       systemPrompt: SafeTextSchema.nullable().optional(),
+      defaultResponses: AgentDefaultResponsesSchema.default([]),
       toolUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
       skillUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
       mcpUseMode: z.enum(AgentCapabilityMode).default(AgentCapabilityMode.DIRECT),
