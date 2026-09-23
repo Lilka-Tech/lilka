@@ -5,7 +5,7 @@
 Execute with the `tlc-spec-driven` skill, including its per-task verification, atomic Conventional Commits, independent Verifier and discrimination sensor. Preserve concurrent changes; stage only owned hunks.
 
 **Design:** `.specs/features/shared-agentic-decision-loop/design.md`
-**Status:** Approved for execution; Phase 1 complete (T1–T4)
+**Status:** T1–T15 implemented locally; independent verification pending.
 
 ## Test Coverage Matrix
 
@@ -230,16 +230,21 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `test(messages): cover System 1 chat journeys`
 
 ### T15: Reconcile traceability and final gates
+**Status:** Complete; independent feature verification pending
 **What:** Record actual evidence for every acceptance criterion and resolve discovered regressions before completion.
 **Where:** `.specs/features/shared-agentic-decision-loop`
 **Depends on:** T14
 **Reuses:** Spec traceability and skill validation scripts
 **Requirement:** SADL-01 through SADL-19
 **Tools:** local repository tools; skill `tlc-spec-driven`
-**Done when:** Spec/design/tasks/decision log agree; build gate, E2E, generation check and optional real Jev probe are recorded distinctly; independent Verifier reports evidence-or-zero.
+**Done when:** Spec/design/tasks/decision log agree; build gate, E2E, generation check and optional real Jev probe are recorded distinctly, including blockers and exact evidence.
 **Tests:** none
 **Gate:** build
 **Commit:** `docs(spec): verify System 1 decision loop`
+
+## Feature Closure
+
+After T15 is committed, a fresh Verifier independently checks every SADL criterion against asserted outcomes, runs the discrimination sensor, and writes `validation.md`. Feature closure requires `validate_state.py` to pass on that report. This step is outside T15 so the task records evidence before the Verifier reviews it.
 
 ## Phase Execution Map
 
@@ -264,7 +269,7 @@ Phase 4: T14 → T15
 | Task | Depends On | Diagram Shows | Status |
 | --- | --- | --- | --- |
 | T1 | None | None | ✅ |
-| T2–T15, T5 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
+| T2–T15 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
 
 ## Test Co-location Validation
 
