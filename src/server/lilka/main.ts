@@ -20,39 +20,7 @@ process.once('unhandledRejection', (error) => exitAfterFatalError('unhandledReje
 
 async function bootstrap() {
   const startedAt = performance.now();
-  // #region agent log
-  fetch('http://127.0.0.1:7458/ingest/e4441d6a-1523-4df8-be51-b735a8259798', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '853203' },
-    body: JSON.stringify({
-      sessionId: '853203',
-      runId: process.env.LILKA_DEBUG_BOOT_RUN_ID ?? 'pre-fix',
-      hypothesisId: 'B',
-      location: 'src/server/lilka/main.ts:bootstrap',
-      message: 'lilka-server-bootstrap-start',
-      data: { pid: process.pid },
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
-  const createStartedAt = performance.now();
   const app = await CreateNestAppHelper.create(AppModule);
-  const createMs = Math.round(performance.now() - createStartedAt);
-  // #region agent log
-  fetch('http://127.0.0.1:7458/ingest/e4441d6a-1523-4df8-be51-b735a8259798', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '853203' },
-    body: JSON.stringify({
-      sessionId: '853203',
-      runId: process.env.LILKA_DEBUG_BOOT_RUN_ID ?? 'pre-fix',
-      hypothesisId: 'B',
-      location: 'src/server/lilka/main.ts:bootstrap',
-      message: 'lilka-server-nest-create-done',
-      data: { createMs, pid: process.pid },
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
   NestShutdownHelper.register(app);
 
   // The desktop runtime owns local project data (including traces and prompts).
@@ -61,24 +29,7 @@ async function bootstrap() {
   // decouples the client from any fixed port. 3000 remains the standalone
   // default for `bun run` outside the packaged app.
   const requestedPort = Number(process.env.PORT ?? 3000);
-  const listenStartedAt = performance.now();
   await app.listen(requestedPort, '127.0.0.1');
-  const listenMs = Math.round(performance.now() - listenStartedAt);
-  // #region agent log
-  fetch('http://127.0.0.1:7458/ingest/e4441d6a-1523-4df8-be51-b735a8259798', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '853203' },
-    body: JSON.stringify({
-      sessionId: '853203',
-      runId: process.env.LILKA_DEBUG_BOOT_RUN_ID ?? 'pre-fix',
-      hypothesisId: 'B',
-      location: 'src/server/lilka/main.ts:bootstrap',
-      message: 'lilka-server-listen-done',
-      data: { listenMs, port: requestedPort, pid: process.pid },
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
   // Resolve the port the server actually bound to and publish it. The desktop
   // main process reads this endpoint file to point the renderer at the exact
   // port, so the client never depends on a hardcoded port.

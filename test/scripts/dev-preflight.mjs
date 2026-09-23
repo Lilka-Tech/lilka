@@ -31,24 +31,6 @@ function runBunScript(script, label) {
   console.log(`[dev-preflight] ran ${label}`);
 }
 
-function logDebug(message, data) {
-  // #region agent log
-  fetch('http://127.0.0.1:7458/ingest/e4441d6a-1523-4df8-be51-b735a8259798', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '853203' },
-    body: JSON.stringify({
-      sessionId: '853203',
-      runId: process.env.LILKA_DEBUG_BOOT_RUN_ID ?? 'pre-fix',
-      hypothesisId: 'A',
-      location: 'test/scripts/dev-preflight.mjs',
-      message,
-      data,
-      timestamp: Date.now(),
-    }),
-  }).catch(() => {});
-  // #endregion
-}
-
 const generateInputs = [resolve('scripts/ci/prepare-trpc.mjs'), resolve('src/server/lilka/app.module.ts'), resolve('src/server/api/app.module.ts')];
 const generateOutputs = [resolve('src/client/lilka/trpc/server.ts'), resolve('src/client/lilka/trpc/api.ts')];
 
@@ -60,7 +42,6 @@ if (generateStale) {
 } else {
   console.log('[dev-preflight] skipped generate (tRPC artifacts up to date)');
 }
-logDebug('dev-preflight-generate', { skipped: !generateStale, forced: force });
 
 const viteFingerprint = fingerprintViteOptimize();
 let cached = {};
@@ -80,4 +61,3 @@ if (viteOptimizeStale) {
 } else {
   console.log('[dev-preflight] skipped dev:optimize (cache hit)');
 }
-logDebug('dev-preflight-vite-optimize', { skipped: !viteOptimizeStale, forced: force, viteFingerprint });

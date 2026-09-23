@@ -76,12 +76,10 @@ const POST_LISTEN_STEPS: Array<{ name: string; token: Type<unknown> }> = [
 export class PostListenBootstrapRunner {
   constructor(private readonly moduleRef: ModuleRef) {}
 
-  async runAll(logStep: (step: string, stepMs: number) => void): Promise<void> {
-    for (const { name, token } of POST_LISTEN_STEPS) {
-      const t0 = performance.now();
+  async runAll(): Promise<void> {
+    for (const { token } of POST_LISTEN_STEPS) {
       const instance = this.moduleRef.get(token, { strict: false }) as PostListenBootstrappable;
       await instance.runPostListenBootstrap();
-      logStep(name, Math.round(performance.now() - t0));
     }
   }
 }
