@@ -80,7 +80,7 @@ T13 → T14
 **Tests:** unit, co-located `test/unit/server/lilka/modules/messages/domain/services/system-one-graph-preset.test.ts`
 **Gate:** quick
 
-### T3: Normalize typed provider questions and answers
+### T3: Normalize typed provider questions and answers ✅
 
 **What:** Extend the provider-neutral question port and TypeSafe adapter for Choice, Noul, and Score.
 **Where:** `src/server/lilka/messages/outbound/adapters/typesafe-question.codec.ts`

@@ -132,12 +132,12 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-08 | Typed questions | T1 | In progress |
 | CSOL-09 | Typed questions | T1 | In progress |
 | CSOL-10 | Typed questions | Specify | Pending |
-| CSOL-11 | Typed questions | Specify | Pending |
+| CSOL-11 | Typed questions | T3 | In progress |
 | CSOL-12 | Safe effects | Specify | Pending |
 | CSOL-13 | Safe effects | Specify | Pending |
 | CSOL-14 | Safe effects | Specify | Pending |
 | CSOL-15 | Safe effects | T1 | In progress |
-| CSOL-16 | Safe effects | Specify | Pending |
+| CSOL-16 | Safe effects | T3 | In progress |
 | CSOL-17 | Safe effects | T1 | In progress |
 | CSOL-18 | Inspection | Specify | Pending |
 | CSOL-19 | Inspection | Specify | Pending |
