@@ -214,11 +214,12 @@ function ScopedHookConfiguration({
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={definitions?.length ?? 0} />
       <div className="lk-scoped-hooks__boundaries">
         {HOOK_BOUNDARIES.map((boundary) => (
-          <section className="lk-scoped-hooks__boundary" key={boundary.id} data-hook-boundary={boundary.id}>
-            <header>
-              <h4>{boundary.label}</h4>
-              <p>{boundary.help}</p>
-            </header>
+          <details className="lk-scoped-hooks__boundary" key={boundary.id} data-hook-boundary={boundary.id}>
+            <summary>
+              <strong>{boundary.label}</strong>
+              <span>{(definitions ?? []).filter((definition) => definition.boundary === boundary.id).length} regra(s)</span>
+            </summary>
+            <p>{boundary.help}</p>
             <div className="lk-scoped-hooks__phases">
               {HOOK_PHASES.filter((phase) => boundary.id !== 'context' || phase.id !== 'cancel').map((phase) => (
                 <HookPhaseLane
@@ -237,7 +238,7 @@ function ScopedHookConfiguration({
                 />
               ))}
             </div>
-          </section>
+          </details>
         ))}
       </div>
       {projectId ? <HookExecutionInspection projectId={projectId} /> : null}
@@ -461,10 +462,10 @@ function HookRuleFields({
       <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
         {uiText('hooks.scope.save', { scope: owner.type })}
       </button>
-      <div className="lk-scoped-hooks__simulation">
-        <strong>Testar esta regra antes de salvar</strong>
+      <details className="lk-scoped-hooks__simulation">
+        <summary>Testar sem executar ações</summary>
         <p>
-          Simula a seleção das regras para {boundary} · {phase}. Nenhuma ação será executada.
+          Mostra quais regras seriam selecionadas neste evento. Nenhuma ação será executada ou salva.
         </p>
         <label>
           Dados do evento (JSON, opcional)
@@ -473,7 +474,7 @@ function HookRuleFields({
         <button type="button" onClick={() => void testDraft()} disabled={testing}>
           {testing ? 'Simulando…' : 'Simular plano efetivo'}
         </button>
-      </div>
+      </details>
       <ScopeFeedback error={error} savedOwner={null} />
       <ScopePreview data={preview} />
     </div>
@@ -533,7 +534,7 @@ function ScopePreview({
       </p>
       <ol>
         {data.definitions.map((definition, index) => (
-          <li key={safePlanDefinition(definition)}>
+          <li key={`${planDefinitionId(definition)}:${index}`}>
             {safePlanDefinition(definition)}
             {data.definitions.slice(0, index).some((earlier) => samePlanPosition(earlier, definition))
               ? ' · regras com a mesma ordem seguem um desempate estável'

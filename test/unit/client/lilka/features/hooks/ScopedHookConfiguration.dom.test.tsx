@@ -71,6 +71,7 @@ mock.module('@/client/lilka/service', () => ({
       validateHookDraft: {
         useMutation: () => ({ mutateAsync: async () => ({ valid: validationDiagnostics.length === 0, diagnostics: validationDiagnostics }) }),
       },
+      simulateHookDraft: { useMutation: () => ({ isPending: false, mutateAsync: async () => previewData ?? { definitions: [], resolution: { winnerId: null, disabled: false } } }) },
       previewEffectiveHooks: { useQuery: () => ({ data: previewData, refetch: async () => undefined }) },
       inspectHookExecutions: { useQuery: () => ({ data: { items: [] } }) },
     },
@@ -103,6 +104,7 @@ async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project
   await act(async () =>
     root.render(<ScopedHookConfiguration owner={owner} inheritedScopes={inheritedScopes} onPersist={usePersist ? (value) => saved.push(value) : undefined} />),
   );
+  container.querySelector<HTMLDetailsElement>('[data-hook-boundary="run"]')!.open = true;
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
   );
@@ -205,6 +207,7 @@ it('clears the selected Hook and draft when the owner changes without unmounting
   try {
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('first-owner-hook');
     await act(async () => view.root.render(<ScopedHookConfiguration owner={secondOwner} />));
+    view.container.querySelector<HTMLDetailsElement>('[data-hook-boundary="run"]')!.open = true;
     await act(async () =>
       view.container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
     );
@@ -432,12 +435,12 @@ it('shows mixed plan provenance and disabled override reason without exposing Ac
     resolution: { mode: 'override', winnerId: 'agent-hook', disabled: true },
     definitions: [{ id: 'user-compose', ownerType: 'user', order: 1, actions: [{ id: 'safe-action', config: { token: 'private-token' } }] }],
   };
-  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'));
+  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'), [], false);
   try {
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Simular plano efetivo')!.click());
     const preview = view.container.querySelector('[aria-label="Effective Hook plan"]');
-    expect(preview?.textContent).toContain('agent-hook');
-    expect(preview?.textContent).toContain('Disabled override suppresses only the override chain');
-    expect(preview?.textContent).toContain('user-compose');
+    expect(preview?.textContent).toContain('substituição mais específica está desativada');
+    expect(preview?.textContent).toContain('Usuário');
     expect(preview?.textContent).not.toContain('private-token');
   } finally {
     await act(async () => view.root.unmount());
@@ -453,11 +456,12 @@ it('explains persisted ID ordering for equal-order definitions in the effective 
       { id: 'b-hook', ownerType: 'user', order: 2, actions: [] },
     ],
   };
-  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'));
+  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'), [], false);
   try {
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Simular plano efetivo')!.click());
     const rows = view.container.querySelectorAll('[aria-label="Effective Hook plan"] li');
-    expect(rows[0]?.textContent).not.toContain('equal order');
-    expect(rows[1]?.textContent).toContain('equal order resolved by persisted ID: b-hook');
+    expect(rows[0]?.textContent).not.toContain('desempate estável');
+    expect(rows[1]?.textContent).toContain('desempate estável');
   } finally {
     await act(async () => view.root.unmount());
     view.browser.happyDOM.abort();

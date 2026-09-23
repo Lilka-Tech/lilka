@@ -42,6 +42,7 @@ test('saved Hook Action executes around a Jev Engine chat and keeps its trace af
     await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/hooks`);
     const editor = page.locator('[data-hook-scope="agent"]');
     await expect(editor).toBeVisible({ timeout: 20_000 });
+    await editor.locator('[data-hook-boundary="run"] > summary').click();
     await editor.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
     await editor.getByLabel('Hook resolution').selectOption('compose');
     await editor.getByLabel('New Action kind').selectOption('command');
@@ -77,7 +78,7 @@ test('saved Hook Action executes around a Jev Engine chat and keeps its trace af
   }
 });
 
-test('Agent without a runtime selects one System 1 model and opens its decision flow', async ({ page }) => {
+test('Agent without a runtime selects one System 1 model and attaches a Workshop engine', async ({ page }) => {
   const folder = mkdtempSync(join(tmpdir(), 'lilka-runtime-choice-e2e-'));
   execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: folder });
   const project = await mutate<{ id: string }>('projectRouter.createProject', { name: `Runtime choice ${Date.now()}`, localFolderPath: folder });
@@ -88,22 +89,18 @@ test('Agent without a runtime selects one System 1 model and opens its decision 
     await page.goto(`/projects/${project.id}/harness/workshop/agents/${agent.id}/runtime`);
     const selector = page.getByRole('combobox', { name: 'Modelo de execução' });
     await expect(selector).toHaveValue('');
-    await expect(page.getByLabel('Decision flow diagram')).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toHaveCount(0);
     await selector.selectOption(model.id);
-    await expect(page.getByLabel('Decision flow diagram')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: 'Como a engine decide e repete o loop' })).toBeVisible();
-    await expect(page.getByRole('spinbutton', { name: 'Máximo de etapas por execução' })).toHaveValue('12');
+    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('combobox', { name: 'Engine System 1' })).not.toHaveValue('');
     await expect(page.getByText('Inspeção técnica da execução')).toBeVisible();
-    await expect(page.getByText('Operações efetivas (somente leitura)')).toBeHidden();
-    const diagram = page.getByLabel('Decision diagram');
-    await expect(diagram).toHaveCSS('display', 'grid');
-    await expect(diagram.locator('.lk-decision-graph-node').first()).toBeVisible();
-    await expect(diagram.locator('svg')).toHaveCount(0);
     await expect(selector).toBeEnabled({ timeout: 15_000 });
-    const agents = await query<Array<{ id: string; executionSequence: Array<{ type: string; id: string }> }>>('agentRouter.queryAgentsByProject', {
+    const agents = await query<Array<{ id: string; decisionEngineId: string; decisionGraph: { maxSteps: number }; executionSequence: Array<{ type: string; id: string }> }>>('agentRouter.queryAgentsByProject', {
       projectId: project.id,
     });
     expect(agents.find((item) => item.id === agent.id)?.executionSequence.map(({ type, id }) => ({ type, id }))).toEqual([{ type: 'model', id: model.id }]);
+    expect(agents.find((item) => item.id === agent.id)?.decisionEngineId).toBeTruthy();
+    expect(agents.find((item) => item.id === agent.id)?.decisionGraph.maxSteps).toBe(12);
   } finally {
     await mutate('projectRouter.deleteProject', { id: project.id });
     rmSync(folder, { recursive: true, force: true });

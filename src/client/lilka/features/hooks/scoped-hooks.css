@@ -2,7 +2,7 @@
   display: grid;
   gap: 18px;
   min-width: 0;
-  padding: 20px;
+  padding: 16px;
   border: 1px solid var(--lk-border);
   border-radius: var(--lk-r-lg);
   background: var(--lk-panel);
@@ -31,13 +31,29 @@
   min-width: 0;
 }
 .lk-scoped-hooks__boundary {
-  display: grid;
-  gap: 14px;
-  padding: 18px;
+  padding: 0;
   border: 1px solid var(--lk-border);
   border-radius: 10px;
   background: var(--lk-bg-2);
   min-width: 0;
+}
+.lk-scoped-hooks__boundary > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  cursor: pointer;
+}
+.lk-scoped-hooks__boundary > summary span {
+  color: var(--lk-fg-3);
+  font-size: 11px;
+}
+.lk-scoped-hooks__boundary > p {
+  padding: 0 14px 10px;
+}
+.lk-scoped-hooks__boundary > .lk-scoped-hooks__phases {
+  padding: 0 14px 14px;
 }
 .lk-scoped-hooks__boundary h4,
 .lk-scoped-hooks__boundary p {
@@ -51,7 +67,7 @@
   font-size: 12px;
 }
 .lk-scoped-hooks__phases {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   align-items: start;
 }
 .lk-scoped-hooks__phase {
@@ -184,12 +200,18 @@
   line-height: 1.45;
 }
 .lk-scoped-hooks__simulation {
-  display: grid;
-  gap: 8px;
   padding: 12px;
   border: 1px solid var(--lk-border);
   border-radius: 8px;
   background: var(--lk-bg-2);
+}
+.lk-scoped-hooks__simulation[open] {
+  display: grid;
+  gap: 8px;
+}
+.lk-scoped-hooks__simulation summary {
+  cursor: pointer;
+  font-weight: 600;
 }
 .lk-scoped-hooks__simulation p {
   margin: 0;

@@ -111,7 +111,7 @@ export function HookActionEditor({
 
   return (
     <section className="lk-hook-editor" aria-label={uiText('hooks.editor.label')}>
-      <h3>{uiText('hooks.editor.title')}</h3>
+      {!lockedEvent ? <h3>{uiText('hooks.editor.title')}</h3> : null}
       {!lockedEvent && (
         <label>
           {uiText('hooks.editor.boundary')}
@@ -150,7 +150,6 @@ export function HookActionEditor({
           <option value="compose">{uiText('hooks.editor.compose')}</option>
         </select>
       </label>
-      <p className="lk-hook-editor__help">{draft.resolution === 'override' ? uiText('hooks.editor.overrideHelp') : uiText('hooks.editor.composeHelp')}</p>
       <p className="lk-hook-editor__help">
         {draft.resolution === 'override'
           ? 'Substitui apenas a regra de substituição herdada para este mesmo evento. O Agent prevalece sobre o Projeto, que prevalece sobre o Usuário. Regras de composição continuam no plano.'
@@ -160,14 +159,11 @@ export function HookActionEditor({
         <input aria-label={uiText('hooks.editor.enabled')} type="checkbox" checked={draft.enabled} onChange={(event) => set('enabled', event.target.checked)} />
         {uiText('hooks.editor.enabled')}
       </label>
-      <label>
-        {uiText('hooks.editor.condition')}
+      <details className="lk-hook-editor__advanced">
+        <summary>{uiText('hooks.editor.condition')} (opcional)</summary>
+        <p className="lk-hook-editor__help">A regra vale sempre quando vazio. Para filtrar pelo evento, informe uma condição JSON.</p>
         <textarea aria-label={uiText('hooks.editor.condition')} value={draft.condition} onInput={(event) => set('condition', event.currentTarget.value)} />
-      </label>
-      <p className="lk-hook-editor__help">
-        Deixe vazio para aplicar sempre. Uma condição JSON é avaliada sobre os dados do evento antes de escolher a regra. Exemplo:{' '}
-        <code>{'{"op":"eq","path":"tool.name","value":"read_file"}'}</code>.
-      </p>
+      </details>
       {diagnostics.condition ? (
         <p role="alert" data-field="condition">
           {diagnostics.condition}
@@ -185,7 +181,6 @@ export function HookActionEditor({
           {uiText('hooks.editor.addAction')}
         </button>
       </div>
-      <p className="lk-hook-editor__help">Selecione o tipo de ação e clique em “Adicionar Ação”. Sem ações, esta regra não executa trabalho.</p>
       <ol aria-label={uiText('hooks.editor.orderedActions')}>
         {ordered.map((action) => (
           <ActionEditorRow
