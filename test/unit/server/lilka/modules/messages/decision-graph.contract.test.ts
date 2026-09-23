@@ -36,6 +36,28 @@ const issuePaths = (value: unknown) => {
 };
 
 describe('DecisionGraphV1', () => {
+  test('accepts only Score legend sizes supported by the current typed transport', () => {
+    const graphWithLevels = (count: number) => ({
+      ...base(),
+      entryNodeId: 'score',
+      nodes: [
+        {
+          id: 'score',
+          kind: 'score' as const,
+          prompt: 'Risk?',
+          enabled: true,
+          order: 0,
+          legend: Array.from({ length: count }, (_, index) => ({ id: `level-${index}`, label: `Level ${index}`, value: index })),
+          ranges: [{ id: 'all', minimum: 0, maximum: 10 }],
+        },
+      ],
+      edges: [],
+    });
+    expect(DecisionGraphV1Schema.safeParse(graphWithLevels(1)).success).toBe(false);
+    expect(DecisionGraphV1Schema.safeParse(graphWithLevels(2)).success).toBe(true);
+    expect(DecisionGraphV1Schema.safeParse(graphWithLevels(10)).success).toBe(true);
+    expect(DecisionGraphV1Schema.safeParse(graphWithLevels(11)).success).toBe(false);
+  });
   test('parses a typed Choice graph', () => expect(DecisionGraphV1Schema.safeParse(base()).success).toBe(true));
   test('permits an empty editable graph', () =>
     expect(
@@ -64,7 +86,10 @@ describe('DecisionGraphV1', () => {
       prompt: 'How risky?',
       enabled: true,
       order: 0,
-      legend: [{ id: 'low', label: 'Low', value: 0 }],
+      legend: [
+        { id: 'low', label: 'Low', value: 0 },
+        { id: 'high', label: 'High', value: 1 },
+      ],
       ranges: [
         { id: 'a', minimum: 0, maximum: 0.6 },
         { id: 'b', minimum: 0.5, maximum: 1 },

@@ -35,8 +35,8 @@ const scoreNode = z.object({
         value: z.number().finite(),
       }),
     )
-    .min(1)
-    .max(32),
+    .min(2)
+    .max(10),
   ranges: z
     .array(
       z.object({
