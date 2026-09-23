@@ -163,7 +163,7 @@ T13 → T14
 **Tests:** unit, co-located `test/unit/client/lilka/DecisionGraphEditor.test.tsx`
 **Gate:** quick
 
-### T10: Save the diagram from Agent Runtime
+### T10: Save the diagram from Agent Runtime ✅
 
 **What:** Embed the diagram editor in Agent Runtime with validation and persisted revision feedback.
 **Where:** `src/client/lilka/features/workshop/editors/agents/AgentRuntimeSection.tsx`

@@ -41,6 +41,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
   const [from, setFrom] = useState('');
   const [port, setPort] = useState('');
   const [to, setTo] = useState('');
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const selected = graph.nodes.find((node) => node.id === selectedId);
   const updateNode = (node: DecisionGraphNode) =>
     onChange({ ...graph, revision: graph.revision + 1, nodes: graph.nodes.map((item) => (item.id === node.id ? node : item)) });
@@ -62,13 +63,22 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
     setSelectedId(null);
   };
   const source = graph.nodes.find((node) => node.id === from);
-  const connect = () => {
-    if (!source || !port || !to || !ports(source).includes(port) || !graph.nodes.some((node) => node.id === to)) return;
+  const connectTo = (targetId: string) => {
+    if (!source || !port || !ports(source).includes(port)) return;
+    const edgeId = newId('edge');
     onChange({
       ...graph,
       revision: graph.revision + 1,
-      edges: [...graph.edges, { id: newId('edge'), from, port, to, priority: graph.edges.length, enabled: true }],
+      edges: [...graph.edges, { id: edgeId, from, port, to: targetId, priority: graph.edges.length, enabled: true }],
     });
+    setSelectedEdgeId(edgeId);
+    setFrom('');
+    setPort('');
+    setTo('');
+  };
+  const connect = () => {
+    if (!to || !graph.nodes.some((node) => node.id === to)) return;
+    connectTo(to);
   };
   return (
     <section aria-label="Decision flow diagram" style={{ display: 'grid', gap: 12 }}>
@@ -118,84 +128,137 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
                 );
               })}
           </svg>
-          {graph.nodes.map((node) => (
-            <button
-              type="button"
-              key={node.id}
-              aria-label={`${node.kind} ${node.id}`}
-              aria-current={selectedId === node.id ? 'step' : undefined}
-              onClick={() => setSelectedId(node.id)}
-              style={{
-                minWidth: 170,
-                minHeight: 90,
-                border: graph.entryNodeId === node.id ? '2px solid var(--lk-accent)' : '1px solid var(--lk-border)',
-                borderRadius: 8,
-                background: 'var(--lk-panel)',
-                color: 'var(--lk-fg)',
-                textAlign: 'left',
-                padding: 12,
-                position: 'absolute',
-                top: 40,
-                left: graph.nodes.indexOf(node) * 240 + 20,
-                width: 170,
-                overflowWrap: 'anywhere',
-              }}
-            >
-              <strong>{node.kind}</strong>
-              <br />
-              {question(node) ? node.prompt : node.kind === 'tool' ? node.toolId : node.result}
-              <br />
-              <small>{node.id}</small>
-            </button>
+          {graph.edges.map((edge, index) => {
+            const sourceIndex = graph.nodes.findIndex((node) => node.id === edge.from);
+            const targetIndex = graph.nodes.findIndex((node) => node.id === edge.to);
+            if (sourceIndex < 0 || targetIndex < 0) return null;
+            return (
+              <button
+                key={edge.id}
+                type="button"
+                aria-label={`Route ${edge.id}`}
+                aria-pressed={selectedEdgeId === edge.id}
+                onClick={() => setSelectedEdgeId(edge.id)}
+                style={{
+                  position: 'absolute',
+                  top: 152 + index * 25,
+                  left: Math.max(0, ((sourceIndex + targetIndex) * 240 + 210) / 2 - 30),
+                  fontSize: 10,
+                  opacity: edge.enabled ? 1 : 0.5,
+                }}
+              >
+                {edge.port} →
+              </button>
+            );
+          })}
+          {graph.nodes.map((node, index) => (
+            <div key={node.id} style={{ position: 'absolute', top: 40, left: index * 240 + 20, width: 170 }}>
+              <button
+                type="button"
+                aria-label={`${node.kind} ${node.id}`}
+                aria-invalid={errors.some((error) => error.startsWith(`nodes.${index}.`)) || undefined}
+                aria-current={selectedId === node.id ? 'step' : undefined}
+                onClick={() => {
+                  if (from && port) connectTo(node.id);
+                  else setSelectedId(node.id);
+                }}
+                style={{
+                  minWidth: 170,
+                  minHeight: 90,
+                  border: errors.some((error) => error.startsWith(`nodes.${index}.`))
+                    ? '2px solid var(--lk-err)'
+                    : graph.entryNodeId === node.id
+                      ? '2px solid var(--lk-accent)'
+                      : '1px solid var(--lk-border)',
+                  borderRadius: 8,
+                  background: 'var(--lk-panel)',
+                  color: 'var(--lk-fg)',
+                  textAlign: 'left',
+                  padding: 12,
+                  width: 170,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                <strong>{node.kind}</strong>
+                <br />
+                {question(node) ? node.prompt : node.kind === 'tool' ? node.toolId : node.result}
+                <br />
+                <small>{node.id}</small>
+              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, position: 'relative', zIndex: 1 }}>
+                {ports(node).map((result) => (
+                  <button
+                    key={result}
+                    type="button"
+                    aria-label={`Connect ${node.id} ${result}`}
+                    aria-pressed={from === node.id && port === result}
+                    onClick={() => {
+                      setFrom(node.id);
+                      setPort(result);
+                    }}
+                    style={{ fontSize: 10 }}
+                  >
+                    {result}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </div>
-      <div role="group" aria-label="Connections" style={{ display: 'grid', gap: 6 }}>
-        {graph.edges.map((edge) => (
-          <div key={edge.id}>
-            <span>
-              {edge.from} / {edge.port} → {edge.to}
-            </span>
-            <label>
-              Target{' '}
-              <select aria-label={`Target ${edge.id}`} value={edge.to} onChange={(event) => updateEdge({ ...edge, to: event.currentTarget.value })}>
-                {graph.nodes.map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {node.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {' '}
-              Priority{' '}
-              <input
-                aria-label={`Priority ${edge.id}`}
-                type="number"
-                min={0}
-                max={1000}
-                value={edge.priority}
-                onInput={(event) => updateEdge({ ...edge, priority: Number(event.currentTarget.value) })}
-              />
-            </label>
-            <label>
-              {' '}
-              Enabled{' '}
-              <input
-                aria-label={`Enabled ${edge.id}`}
-                type="checkbox"
-                checked={edge.enabled}
-                onChange={(event) => updateEdge({ ...edge, enabled: event.target.checked })}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => onChange({ ...graph, revision: graph.revision + 1, edges: graph.edges.filter((item) => item.id !== edge.id) })}
+      <div role="group" aria-label="Selected connection" style={{ display: 'grid', gap: 6 }}>
+        {graph.edges
+          .map((edge, index) => ({ edge, index }))
+          .filter(({ edge }) => edge.id === selectedEdgeId)
+          .map(({ edge, index }) => (
+            <div
+              key={edge.id}
+              aria-invalid={errors.some((error) => error.startsWith(`edges.${index}.`)) || undefined}
+              style={{ border: errors.some((error) => error.startsWith(`edges.${index}.`)) ? '2px solid var(--lk-err)' : undefined }}
             >
-              Delete connection
-            </button>
-          </div>
-        ))}
+              <span>
+                {edge.from} / {edge.port} → {edge.to}
+              </span>
+              <label>
+                Target{' '}
+                <select aria-label={`Target ${edge.id}`} value={edge.to} onChange={(event) => updateEdge({ ...edge, to: event.currentTarget.value })}>
+                  {graph.nodes.map((node) => (
+                    <option key={node.id} value={node.id}>
+                      {node.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {' '}
+                Priority{' '}
+                <input
+                  aria-label={`Priority ${edge.id}`}
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={edge.priority}
+                  onInput={(event) => updateEdge({ ...edge, priority: Number(event.currentTarget.value) })}
+                />
+              </label>
+              <label>
+                {' '}
+                Enabled{' '}
+                <input
+                  aria-label={`Enabled ${edge.id}`}
+                  type="checkbox"
+                  checked={edge.enabled}
+                  onChange={(event) => updateEdge({ ...edge, enabled: event.target.checked })}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => onChange({ ...graph, revision: graph.revision + 1, edges: graph.edges.filter((item) => item.id !== edge.id) })}
+              >
+                Delete connection
+              </button>
+            </div>
+          ))}
       </div>
       <fieldset>
         <legend>Connect steps</legend>
@@ -249,222 +312,250 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
         </button>
       </fieldset>
       {selected && (
-        <fieldset aria-label="Selected step properties">
-          <legend>{selected.kind} properties</legend>
+        <NodeInspector
+          selected={selected}
+          updateNode={updateNode}
+          setEntry={() => onChange({ ...graph, revision: graph.revision + 1, entryNodeId: selected.id })}
+          removeNode={() => removeNode(selected.id)}
+        />
+      )}
+    </section>
+  );
+}
+
+function NodeInspector({
+  selected,
+  updateNode,
+  setEntry,
+  removeNode,
+}: {
+  selected: DecisionGraphNode;
+  updateNode: (node: DecisionGraphNode) => void;
+  setEntry: () => void;
+  removeNode: () => void;
+}) {
+  return (
+    <fieldset aria-label="Selected step properties">
+      <legend>{selected.kind} properties</legend>
+      <label>
+        {' '}
+        ID <input value={selected.id} readOnly />
+      </label>
+      {question(selected) && (
+        <>
           <label>
             {' '}
-            ID <input value={selected.id} readOnly />
+            Prompt{' '}
+            <textarea
+              aria-label="Question prompt"
+              value={selected.prompt}
+              onInput={(event) => updateNode({ ...selected, prompt: event.currentTarget.value })}
+            />
           </label>
-          {question(selected) && (
-            <>
-              <label>
-                {' '}
-                Prompt{' '}
-                <textarea
-                  aria-label="Question prompt"
-                  value={selected.prompt}
-                  onInput={(event) => updateNode({ ...selected, prompt: event.currentTarget.value })}
-                />
-              </label>
-              <label>
-                {' '}
-                Order{' '}
+          <label>
+            {' '}
+            Order{' '}
+            <input
+              aria-label="Question order"
+              type="number"
+              min={0}
+              max={1000}
+              value={selected.order}
+              onInput={(event) => updateNode({ ...selected, order: Number(event.currentTarget.value) })}
+            />
+          </label>
+          <label>
+            {' '}
+            Enabled{' '}
+            <input
+              aria-label="Question enabled"
+              type="checkbox"
+              checked={selected.enabled}
+              onChange={(event) => updateNode({ ...selected, enabled: event.target.checked })}
+            />
+          </label>
+        </>
+      )}
+      <NodeKindFields selected={selected} updateNode={updateNode} />
+      <button type="button" onClick={setEntry}>
+        Set entry
+      </button>
+      <button type="button" onClick={removeNode}>
+        Delete step
+      </button>
+    </fieldset>
+  );
+}
+
+function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode; updateNode: (node: DecisionGraphNode) => void }) {
+  return (
+    <>
+      {selected.kind === 'noul' && (
+        <label>
+          {' '}
+          True threshold{' '}
+          <input
+            aria-label="True threshold"
+            type="number"
+            min={0}
+            max={1}
+            step={0.01}
+            value={selected.threshold}
+            onInput={(event) => updateNode({ ...selected, threshold: Number(event.currentTarget.value) })}
+          />
+        </label>
+      )}
+      {selected.kind === 'choice' && (
+        <>
+          <label>
+            {' '}
+            Options (ID: description per line)
+            <textarea
+              aria-label="Choice options"
+              value={selected.options.map((option) => `${option.id}: ${option.description}`).join('\n')}
+              onInput={(event) =>
+                updateNode({
+                  ...selected,
+                  options: event.currentTarget.value
+                    .split('\n')
+                    .filter(Boolean)
+                    .map((line) => {
+                      const [id, ...description] = line.split(':');
+                      return { id: id.trim(), description: description.join(':').trim() };
+                    }),
+                })
+              }
+            />
+          </label>
+          <fieldset>
+            <legend>Dynamic options</legend>
+            {(['authorized_tools', 'default_responses', 'prior_results', 'schema_arguments'] as const).map((value) => (
+              <label key={value}>
                 <input
-                  aria-label="Question order"
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={selected.order}
-                  onInput={(event) => updateNode({ ...selected, order: Number(event.currentTarget.value) })}
-                />
-              </label>
-              <label>
-                {' '}
-                Enabled{' '}
-                <input
-                  aria-label="Question enabled"
                   type="checkbox"
-                  checked={selected.enabled}
-                  onChange={(event) => updateNode({ ...selected, enabled: event.target.checked })}
+                  aria-label={`Source ${value}`}
+                  checked={selected.sources.includes(value)}
+                  onChange={(event) =>
+                    updateNode({
+                      ...selected,
+                      sources: event.target.checked ? [...selected.sources, value] : selected.sources.filter((item) => item !== value),
+                    })
+                  }
                 />
+                {value}
               </label>
-            </>
-          )}
-          {selected.kind === 'noul' && (
+            ))}
+          </fieldset>
+        </>
+      )}
+      {selected.kind === 'score' && (
+        <>
+          <label>
+            {' '}
+            Legend (ID: label: value per line)
+            <textarea
+              aria-label="Score legend"
+              value={selected.legend.map((item) => `${item.id}: ${item.label}: ${item.value}`).join('\n')}
+              onInput={(event) =>
+                updateNode({
+                  ...selected,
+                  legend: event.currentTarget.value
+                    .split('\n')
+                    .filter(Boolean)
+                    .map((line) => {
+                      const [id, label, value] = line.split(':');
+                      return { id: id.trim(), label: label.trim(), value: Number(value) };
+                    }),
+                })
+              }
+            />
+          </label>
+          <label>
+            {' '}
+            Ranges (ID: minimum: maximum per line)
+            <textarea
+              aria-label="Score ranges"
+              value={selected.ranges.map((item) => `${item.id}: ${item.minimum}: ${item.maximum}`).join('\n')}
+              onInput={(event) =>
+                updateNode({
+                  ...selected,
+                  ranges: event.currentTarget.value
+                    .split('\n')
+                    .filter(Boolean)
+                    .map((line) => {
+                      const [id, minimum, maximum] = line.split(':');
+                      return { id: id.trim(), minimum: Number(minimum), maximum: Number(maximum) };
+                    }),
+                })
+              }
+            />
+          </label>
+        </>
+      )}
+      {selected.kind === 'tool' && (
+        <>
+          <label>
+            {' '}
+            Tool ID <input aria-label="Tool ID" value={selected.toolId} onInput={(event) => updateNode({ ...selected, toolId: event.currentTarget.value })} />
+          </label>
+          <label>
+            Argument source{' '}
+            <select
+              aria-label="Tool argument source"
+              value={selected.argumentSource}
+              onChange={(event) =>
+                updateNode({ ...selected, argumentSource: event.currentTarget.value as Extract<DecisionGraphNode, { kind: 'tool' }>['argumentSource'] })
+              }
+            >
+              {(['fixed', 'schema_choice', 'user_input', 'prior_result'] as const).map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </label>
+          {selected.argumentSource === 'fixed' && (
             <label>
-              {' '}
-              True threshold{' '}
-              <input
-                aria-label="True threshold"
-                type="number"
-                min={0}
-                max={1}
-                step={0.01}
-                value={selected.threshold}
-                onInput={(event) => updateNode({ ...selected, threshold: Number(event.currentTarget.value) })}
+              Arguments JSON{' '}
+              <textarea
+                aria-label="Tool arguments"
+                defaultValue={JSON.stringify(selected.arguments ?? {}, null, 2)}
+                onInput={(event) => {
+                  try {
+                    updateNode({ ...selected, arguments: JSON.parse(event.currentTarget.value) as Record<string, unknown> });
+                  } catch {
+                    /* Keep incomplete JSON in the field until valid. */
+                  }
+                }}
               />
             </label>
           )}
-          {selected.kind === 'choice' && (
-            <>
-              <label>
-                {' '}
-                Options (ID: description per line)
-                <textarea
-                  aria-label="Choice options"
-                  value={selected.options.map((option) => `${option.id}: ${option.description}`).join('\n')}
-                  onInput={(event) =>
-                    updateNode({
-                      ...selected,
-                      options: event.currentTarget.value
-                        .split('\n')
-                        .filter(Boolean)
-                        .map((line) => {
-                          const [id, ...description] = line.split(':');
-                          return { id: id.trim(), description: description.join(':').trim() };
-                        }),
-                    })
-                  }
-                />
-              </label>
-              <fieldset>
-                <legend>Dynamic options</legend>
-                {(['authorized_tools', 'default_responses', 'prior_results', 'schema_arguments'] as const).map((value) => (
-                  <label key={value}>
-                    <input
-                      type="checkbox"
-                      aria-label={`Source ${value}`}
-                      checked={selected.sources.includes(value)}
-                      onChange={(event) =>
-                        updateNode({
-                          ...selected,
-                          sources: event.target.checked ? [...selected.sources, value] : selected.sources.filter((item) => item !== value),
-                        })
-                      }
-                    />
-                    {value}
-                  </label>
-                ))}
-              </fieldset>
-            </>
-          )}
-          {selected.kind === 'score' && (
-            <>
-              <label>
-                {' '}
-                Legend (ID: label: value per line)
-                <textarea
-                  aria-label="Score legend"
-                  value={selected.legend.map((item) => `${item.id}: ${item.label}: ${item.value}`).join('\n')}
-                  onInput={(event) =>
-                    updateNode({
-                      ...selected,
-                      legend: event.currentTarget.value
-                        .split('\n')
-                        .filter(Boolean)
-                        .map((line) => {
-                          const [id, label, value] = line.split(':');
-                          return { id: id.trim(), label: label.trim(), value: Number(value) };
-                        }),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                {' '}
-                Ranges (ID: minimum: maximum per line)
-                <textarea
-                  aria-label="Score ranges"
-                  value={selected.ranges.map((item) => `${item.id}: ${item.minimum}: ${item.maximum}`).join('\n')}
-                  onInput={(event) =>
-                    updateNode({
-                      ...selected,
-                      ranges: event.currentTarget.value
-                        .split('\n')
-                        .filter(Boolean)
-                        .map((line) => {
-                          const [id, minimum, maximum] = line.split(':');
-                          return { id: id.trim(), minimum: Number(minimum), maximum: Number(maximum) };
-                        }),
-                    })
-                  }
-                />
-              </label>
-            </>
-          )}
-          {selected.kind === 'tool' && (
-            <>
-              <label>
-                {' '}
-                Tool ID{' '}
-                <input aria-label="Tool ID" value={selected.toolId} onInput={(event) => updateNode({ ...selected, toolId: event.currentTarget.value })} />
-              </label>
-              <label>
-                Argument source{' '}
-                <select
-                  aria-label="Tool argument source"
-                  value={selected.argumentSource}
-                  onChange={(event) =>
-                    updateNode({ ...selected, argumentSource: event.currentTarget.value as Extract<DecisionGraphNode, { kind: 'tool' }>['argumentSource'] })
-                  }
-                >
-                  {(['fixed', 'schema_choice', 'user_input', 'prior_result'] as const).map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {selected.argumentSource === 'fixed' && (
-                <label>
-                  Arguments JSON{' '}
-                  <textarea
-                    aria-label="Tool arguments"
-                    defaultValue={JSON.stringify(selected.arguments ?? {}, null, 2)}
-                    onInput={(event) => {
-                      try {
-                        updateNode({ ...selected, arguments: JSON.parse(event.currentTarget.value) as Record<string, unknown> });
-                      } catch {
-                        /* Keep incomplete JSON in the field until valid. */
-                      }
-                    }}
-                  />
-                </label>
-              )}
-            </>
-          )}
-          {selected.kind === 'terminal' && (
-            <>
-              <label>
-                {' '}
-                Result{' '}
-                <select
-                  aria-label="Terminal result"
-                  value={selected.result}
-                  onInput={(event) => updateNode({ ...selected, result: event.currentTarget.value as 'completed' | 'blocked' })}
-                >
-                  <option value="completed">Completed</option>
-                  <option value="blocked">Blocked</option>
-                </select>
-              </label>
-              <label>
-                Reason{' '}
-                <textarea
-                  aria-label="Terminal reason"
-                  value={selected.reason ?? ''}
-                  onInput={(event) => updateNode({ ...selected, reason: event.currentTarget.value })}
-                />
-              </label>
-            </>
-          )}
-          <button type="button" onClick={() => onChange({ ...graph, revision: graph.revision + 1, entryNodeId: selected.id })}>
-            Set entry
-          </button>
-          <button type="button" onClick={() => removeNode(selected.id)}>
-            Delete step
-          </button>
-        </fieldset>
+        </>
       )}
-    </section>
+      {selected.kind === 'terminal' && (
+        <>
+          <label>
+            {' '}
+            Result{' '}
+            <select
+              aria-label="Terminal result"
+              value={selected.result}
+              onInput={(event) => updateNode({ ...selected, result: event.currentTarget.value as 'completed' | 'blocked' })}
+            >
+              <option value="completed">Completed</option>
+              <option value="blocked">Blocked</option>
+            </select>
+          </label>
+          <label>
+            Reason{' '}
+            <textarea
+              aria-label="Terminal reason"
+              value={selected.reason ?? ''}
+              onInput={(event) => updateNode({ ...selected, reason: event.currentTarget.value })}
+            />
+          </label>
+        </>
+      )}
+    </>
   );
 }
