@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
 let savedDefinitions: Array<Record<string, unknown>> = [];
+let definitionsByOwner: Record<string, Array<Record<string, unknown>>> | null = null;
 let mutationError: Error | null = null;
 let mutationInput: Record<string, unknown> | null = null;
 let nextSavedDefinition: Record<string, unknown> | null = null;
@@ -42,7 +43,12 @@ mock.module('@/client/lilka/service', () => ({
       },
     },
     hookConfigurationRouter: {
-      listHooks: { useQuery: () => ({ data: [...savedDefinitions], refetch: async () => ({ data: savedDefinitions }) }) },
+      listHooks: {
+        useQuery: ({ owner }: { owner: HookOwner }) => {
+          const definitions = () => definitionsByOwner?.[`${owner.type}:${owner.id}`] ?? savedDefinitions;
+          return { data: [...definitions()], refetch: async () => ({ data: definitions() }) };
+        },
+      },
       createHook: {
         useMutation: () => ({
           mutateAsync: async (input: Record<string, unknown>) => {
@@ -175,6 +181,31 @@ it('keeps an unsaved Action draft when the Hook list returns a new array', async
     expect(view.container.querySelector<HTMLTextAreaElement>('[aria-label="Hook condition"]')?.value).toBe('{"op":"exists","path":"tool.name"}');
   } finally {
     savedDefinitions = [];
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+  }
+});
+it('clears the selected Hook and draft when the owner changes without unmounting', async () => {
+  const firstOwner = hookOwner('project', '00000000-0000-4000-8000-000000000020');
+  const secondOwner = hookOwner('project', '00000000-0000-4000-8000-000000000021');
+  definitionsByOwner = {
+    [`${firstOwner.type}:${firstOwner.id}`]: [
+      { id: 'first-owner-hook', revision: 2, boundary: 'tool', phase: 'after', resolution: 'compose', enabled: true, condition: null, actions: [] },
+    ],
+    [`${secondOwner.type}:${secondOwner.id}`]: [],
+  };
+  const view = await render(firstOwner, [], false);
+  try {
+    expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('first-owner-hook');
+    await act(async () => view.root.render(<ScopedHookConfiguration owner={secondOwner} />));
+    expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('');
+    expect(view.container.querySelector<HTMLSelectElement>('[aria-label="Hook boundary"]')?.value).toBe('run');
+    expect(view.container.textContent).not.toContain('first-owner-hook');
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(mutationInput).toMatchObject({ draft: { owner: secondOwner } });
+    expect(mutationInput).not.toHaveProperty('id');
+  } finally {
+    definitionsByOwner = null;
     await act(async () => view.root.unmount());
     view.browser.happyDOM.abort();
   }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TopBar, type TopBarTabDef } from '@/client/lilka/components/molecules/TopBar';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
+import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { useAgentSaveController } from '@/client/lilka/hooks/useDebouncedAgentUpdate';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -10,7 +11,7 @@ import { PromptTab } from './tabs/PromptTab';
 import { RunsTab } from './tabs/RunsTab';
 import { SkillsTab } from './tabs/SkillsTab';
 
-type TabId = 'prompt' | 'config' | 'skills' | 'runs';
+type TabId = 'prompt' | 'config' | 'skills' | 'hooks' | 'runs';
 
 export interface AgentConfigViewProps {
   agent: AgentResponse;
@@ -24,6 +25,7 @@ const TABS: TopBarTabDef[] = [
   { id: 'prompt', label: 'Prompt', icon: 'File' },
   { id: 'config', label: uiText('components.identity.75d067'), icon: 'Settings' },
   { id: 'skills', label: uiText('components.capabilities.a4a9d4'), icon: 'Tool' },
+  { id: 'hooks', label: 'Hooks', icon: 'Settings' },
   { id: 'runs', label: uiText('console.runs.e5187d'), icon: 'List' },
 ];
 
@@ -32,14 +34,7 @@ export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleti
   const saveController = useAgentSaveController(agent.id);
 
   const protectedAgent = isNativeAgentIdentity(agent);
-  const saveLabel =
-    saveController.status === 'saving'
-      ? uiText('common.saving')
-      : saveController.status === 'dirty'
-        ? uiText('console.save.changes.3bbd53')
-        : saveController.status === 'error'
-          ? uiText('console.try.saving.8df12b')
-          : uiText('components.saved.d569ac');
+  const saveLabel = agentSaveLabel(saveController.status);
 
   const configActions = protectedAgent
     ? undefined
@@ -66,8 +61,20 @@ export function AgentConfigView({ agent, onOpenSkills, onRequestDelete, isDeleti
         {tab === 'prompt' && <PromptTab agent={agent} />}
         {tab === 'config' && <ConfigTab agent={agent} actions={configActions} />}
         {tab === 'skills' && <SkillsTab agent={agent} onOpenSkills={onOpenSkills} />}
+        {tab === 'hooks' && (
+          <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 920, margin: '0 auto' }}>
+            <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={agent.scopeProjectId ? ['user', 'project'] : ['user']} />
+          </div>
+        )}
         {tab === 'runs' && <RunsTab agent={agent} />}
       </div>
     </div>
   );
+}
+
+function agentSaveLabel(status: string): string {
+  if (status === 'saving') return uiText('common.saving');
+  if (status === 'dirty') return uiText('console.save.changes.3bbd53');
+  if (status === 'error') return uiText('console.try.saving.8df12b');
+  return uiText('components.saved.d569ac');
 }

@@ -183,13 +183,25 @@ function effectiveOwners(owner: HookOwner, settingsId: string | undefined, proje
   };
 }
 
-export function ScopedHookConfiguration({
+const ScopedHookConfigurationWithOwnerKey = ({
   owner,
   inheritedScopes = [],
   onPersist,
 }: {
   owner: HookOwner;
   inheritedScopes?: HookScope[];
+  onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
+}) => <ScopedHookConfiguration key={`${owner.type}:${owner.id}`} owner={owner} inheritedScopes={inheritedScopes} onPersist={onPersist} />;
+
+export { ScopedHookConfigurationWithOwnerKey as ScopedHookConfiguration };
+
+function ScopedHookConfiguration({
+  owner,
+  inheritedScopes,
+  onPersist,
+}: {
+  owner: HookOwner;
+  inheritedScopes: HookScope[];
   onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>;
 }) {
   const { query, create, update, validate, settingsQuery } = useScopedHookQueries(owner, onPersist);
