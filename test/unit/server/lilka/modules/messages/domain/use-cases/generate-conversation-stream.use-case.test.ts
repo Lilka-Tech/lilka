@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { ConversationContextHookService } from '@/server/lilka/messages/domain/services/conversation-context-hook.service';
+import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { StreamIdlePauseTracker } from '@/server/lilka/messages/domain/services/stream-idle-pause-tracker.service';
 import { StreamIdleTimeoutError } from '@/server/lilka/messages/domain/services/stream-idle-timeout';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';

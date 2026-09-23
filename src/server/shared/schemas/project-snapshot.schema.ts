@@ -14,8 +14,8 @@ import { omitLegacyEntityEmoji } from '@/server/shared/helpers/legacy-entity-emo
 import { projectSnapshotByteLength, redactProjectSnapshotValue } from '@/server/shared/helpers/project-snapshot-security.helper';
 import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-policy';
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
-import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
+import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookHandlerSchema, LifecycleHookEventSchema } from '@/server/shared/types/lifecycle-hook';
 import { HookEventSchema } from '../hooks';
@@ -53,7 +53,9 @@ export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 
 const RefSchema = z.string().min(1).max(512);
 const PortableHookRefSchema = RefSchema.refine((value) => !z.uuid().safeParse(value).success, 'Hook snapshot refs must not contain bare local IDs');
-const PortableHookReferenceSchema = z.object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema }).strict();
+const PortableHookReferenceSchema = z
+  .object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema })
+  .strict();
 const PortableActionFailurePolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('continue') }).strict(),
   z.object({ kind: z.literal('stop') }).strict(),
@@ -81,7 +83,10 @@ export const PortableProjectHookSchema = z
     order: z.number().int(),
     condition: z.json().nullable(),
     actions: z.array(PortableProjectHookActionSchema).max(128),
-    migrationSource: z.object({ kind: z.string().max(120), ref: PortableHookRefSchema }).nullable().default(null),
+    migrationSource: z
+      .object({ kind: z.string().max(120), ref: PortableHookRefSchema })
+      .nullable()
+      .default(null),
   })
   .strict();
 export const SnapshotExecutionBackendSchema = ExecutionBackendEntrySchema.extend({ ref: RefSchema.optional() });
@@ -866,7 +871,10 @@ export const ProjectSnapshotSchema = z.preprocess((value) => {
       // v6 predates custom tools; v7+ already carries them. Behaviors gain optional inline fields
       // that older packages simply omit (agent-less config falls back to defaults on import).
       // v9 predates embedded authorship; authorId/authorName are optional and simply absent.
-      harness: migrateLegacyProjectHooks(sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] }, legacy.meta),
+      harness: migrateLegacyProjectHooks(
+        sourceVersion === 6 ? { ...legacy.harness, tools: [], toolPacks: [], guides: [] } : { ...legacy.harness, guides: [] },
+        legacy.meta,
+      ),
       tasks: { ...tasks, comments },
     };
   }
@@ -913,14 +921,21 @@ function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unkno
   const legacyMeta = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {};
   const migrated: PortableProjectHook[] = [];
   if (legacyMeta.useRtk === true) migrated.push(legacyFlagHook('legacy:project:rtk', 'tool', 'after', 'transform', 'transform:rtk'));
-  if (legacyMeta.injectMemoryContext !== false) migrated.push(legacyFlagHook('legacy:project:memory-context', 'context', 'before', 'retrieval', 'retrieval:project-memory'));
+  if (legacyMeta.injectMemoryContext !== false)
+    migrated.push(legacyFlagHook('legacy:project:memory-context', 'context', 'before', 'retrieval', 'retrieval:project-memory'));
   for (const [index, item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
     migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'context', 'before', 'script', `script:session-context:${index}`));
   }
   return { ...harness, hooks: migrated };
 }
 
-function legacyFlagHook(ref: string, boundary: 'tool' | 'context', phase: 'before' | 'after', kind: 'transform' | 'retrieval' | 'script', reference: string): PortableProjectHook {
+function legacyFlagHook(
+  ref: string,
+  boundary: 'tool' | 'context',
+  phase: 'before' | 'after',
+  kind: 'transform' | 'retrieval' | 'script',
+  reference: string,
+): PortableProjectHook {
   return {
     ref,
     event: { boundary, phase },
@@ -929,7 +944,18 @@ function legacyFlagHook(ref: string, boundary: 'tool' | 'context', phase: 'befor
     order: 0,
     condition: null,
     migrationSource: { kind: 'legacy-project-setting', ref },
-    actions: [{ ref: `${ref}:action`, kind, enabled: true, order: 0, condition: null, reference: { type: kind, ref: reference }, config: {}, failurePolicy: { kind: 'continue' } }],
+    actions: [
+      {
+        ref: `${ref}:action`,
+        kind,
+        enabled: true,
+        order: 0,
+        condition: null,
+        reference: { type: kind, ref: reference },
+        config: {},
+        failurePolicy: { kind: 'continue' },
+      },
+    ],
   };
 }
 

@@ -52,9 +52,7 @@ export class SystemBehaviorService {
         prompts,
         pickExecutorPromptFields({
           executorKind: config.executorKind,
-          ...(config.executorKind === 'acp'
-            ? { agentId: config.agentId ?? '' }
-            : { modelId: config.modelId ?? '' }),
+          ...(config.executorKind === 'acp' ? { agentId: config.agentId ?? '' } : { modelId: config.modelId ?? '' }),
         }),
       );
       // Backwards-compatible mirror for the legacy `prompt` field and the compression variant keys.
