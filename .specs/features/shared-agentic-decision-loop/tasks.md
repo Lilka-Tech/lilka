@@ -148,6 +148,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `refactor(messages): share Agent Tool invocation`
 
 ### T9: Implement System 1 action loop
+**Status:** Complete
 **What:** Repeat choice, effect, observation and choice until a selected terminal answer or bounded stop.
 **Where:** `src/server/lilka/messages/outbound/adapters/system-one-engine.adapter.ts`
 **Depends on:** T8
