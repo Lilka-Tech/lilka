@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionModelCallEntity } from '@/server/lilka/execution-traces/domain/entities/execution-model-call.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import { ModelsSeed } from '@/server/lilka/models/outbound/seed/models.seed';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { DeleteModelUseCase } from '@/server/lilka/models/domain/use-cases/delete-model.use-case';
 import { EstimateCostUseCase } from '@/server/lilka/models/domain/use-cases/estimate-cost.use-case';
@@ -53,6 +54,21 @@ afterAll(async () => {
 });
 
 describe('Models module integration', () => {
+  it('registers one selectable Jev choice model without erasing existing metadata', async () => {
+    const provider = await createProvider.execute({ name: ProviderName.TYPESAFE, baseUrl: 'https://api.typesafe.ai' });
+    const seed = app.get(ModelsSeed) as ModelsSeed;
+    const config = { name: ProviderName.TYPESAFE, baseUrl: 'https://api.typesafe.ai' };
+    const old = await createModelUc.execute({ providerId: provider.id, name: 'jev-latest', pricePerMTokensIn: 2 });
+    expect((await seed.seedModels(provider.id, config))[1]).toBeNull();
+    expect((await seed.seedModels(provider.id, config))[1]).toBeNull();
+    const models = await queryModelsByProviderUc.execute(provider.id);
+    expect(models).toHaveLength(1);
+    expect(models[0]?.id).toBe(old.id);
+    expect(models[0]?.interactionKind).toBe('choice');
+    expect(models[0]?.supportsTools).toBe(false);
+    expect(models[0]?.supportsStreaming).toBe(false);
+    expect(models[0]?.pricePerMTokensIn).toBe(2);
+  });
   it('defaults existing models to generative and round trips choice through model DTOs', async () => {
     const ordinary = await createModelUc.execute({ providerId, name: 'interaction-generative' });
     const choice = await createModelUc.execute({ providerId, name: 'interaction-choice', interactionKind: 'choice' });

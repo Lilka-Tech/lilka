@@ -28,8 +28,22 @@ export class ModelsSeed {
 
   async seedModels(providerId: string, providerConfig: ProviderSeedConfig, apiKey?: string): Promise<Result<void>> {
     if (providerConfig.name === ProviderName.TYPESAFE) {
-      this.logger.info('TypeSafe exposes Jev (System One) decisions only; skipping LLM model catalog sync.');
-      return ResultHelper.ok(undefined);
+      return ResultHelper.execute(async () => {
+        const jev = (await this.modelsRepository.findByProvider(providerId)).find((model) => model.name === 'jev-latest');
+        if (!jev) {
+          await this.modelsRepository.create({
+            providerId,
+            name: 'jev-latest',
+            interactionKind: 'choice',
+            supportsTools: false,
+            supportsStreaming: false,
+          });
+          return;
+        }
+        if (jev.interactionKind !== 'choice' || jev.supportsTools || jev.supportsStreaming) {
+          await this.modelsRepository.update(jev.id, { interactionKind: 'choice', supportsTools: false, supportsStreaming: false });
+        }
+      });
     }
 
     this.logger.info(`Fetching models from ${providerConfig.name} API...`);

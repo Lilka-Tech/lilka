@@ -5,7 +5,7 @@
 Execute with the `tlc-spec-driven` skill, including its per-task verification, atomic Conventional Commits, independent Verifier and discrimination sensor. Preserve concurrent changes; stage only owned hunks.
 
 **Design:** `.specs/features/shared-agentic-decision-loop/design.md`
-**Status:** Approved for execution; T1 complete
+**Status:** Approved for execution; T1–T2 complete
 
 ## Test Coverage Matrix
 
@@ -55,6 +55,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(models): expose model interaction kind`
 
 ### T2: Register Jev as a choice model
+**Status:** Complete
 **What:** Make the TypeSafe seed publish Jev with the choice capability and correct non-generative metadata.
 **Where:** `src/server/lilka/models/inbound/seed`
 **Depends on:** T1
