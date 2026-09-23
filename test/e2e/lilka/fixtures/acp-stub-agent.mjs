@@ -31,4 +31,19 @@ rl.on('line', (line) => {
     rl.close();
     process.exit(0);
   }
+
+  if (msg.method === 'session/prompt') {
+    process.stdout.write(
+      `${JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'session/update',
+        params: {
+          sessionId: msg.params?.sessionId,
+          update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'ACP E2E response' } },
+        },
+      })}\n`,
+    );
+    process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { stopReason: 'end_turn' } })}\n`);
+    return;
+  }
 });

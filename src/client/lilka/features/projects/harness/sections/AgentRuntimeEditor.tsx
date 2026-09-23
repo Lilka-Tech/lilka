@@ -421,6 +421,9 @@ function ArgumentCoverage({ coverage }: { coverage: RuntimeOperation['argumentCo
 
 function RuntimeOperationRow({ operation }: { operation: RuntimeOperation }) {
   const limits = limitsText(operation);
+  const choiceContract = operation.questionKind === 'choice' ? choiceContractSummary(operation.contract) : null;
+  const stepLimit = (operation.executionLimits as { maxSteps?: unknown } | undefined)?.maxSteps;
+  const advisors = operation.capabilityScope.allowed.filter((name) => name.startsWith('advisor:'));
   return (
     /* biome-ignore lint/a11y/noRedundantRoles: explicit row role is required by the accessibility contract */
     <tr role="row">
@@ -460,8 +463,32 @@ function RuntimeOperationRow({ operation }: { operation: RuntimeOperation }) {
             </div>
             <div>
               <dt>{uiText('operational.limits')}</dt>
-              <dd>{limits || '—'}</dd>
+              <dd>{[limits, typeof stepLimit === 'number' ? uiText('projects.behaviors.agentRuntime.steps', { count: stepLimit }) : ''].filter(Boolean).join(' · ') || '—'}</dd>
             </div>
+            {choiceContract ? (
+              <>
+                <div>
+                  <dt>{uiText('projects.behaviors.agentRuntime.authorizedTools')}</dt>
+                  <dd>{operation.capabilityScope.allowed.join(', ') || uiText('projects.behaviors.agentRuntime.none')}</dd>
+                </div>
+                <div>
+                  <dt>{uiText('projects.behaviors.agentRuntime.directToolResult')}</dt>
+                  <dd>{
+                    choiceContract.terminal.includes('send_tool_result')
+                      ? uiText('projects.behaviors.agentRuntime.available')
+                      : uiText('projects.behaviors.agentRuntime.unavailable')
+                  }</dd>
+                </div>
+                <div>
+                  <dt>{uiText('projects.behaviors.agentRuntime.delegationPath')}</dt>
+                  <dd>{advisors.join(', ') || uiText('projects.behaviors.agentRuntime.none')}</dd>
+                </div>
+                <div>
+                  <dt>{uiText('projects.behaviors.agentRuntime.defaultResponses')}</dt>
+                  <dd>{choiceContract.defaults.join(', ') || uiText('projects.behaviors.agentRuntime.none')}</dd>
+                </div>
+              </>
+            ) : null}
           </dl>
           {operation.diagnostics.map((diagnostic) => (
             <p className={styles.runtimeOperationDiagnostic} role="alert" key={`${operation.operation}:${diagnostic.code}`}>
@@ -473,4 +500,16 @@ function RuntimeOperationRow({ operation }: { operation: RuntimeOperation }) {
       </td>
     </tr>
   );
+}
+
+function choiceContractSummary(contract: unknown): { terminal: string[]; defaults: string[] } {
+  const neutral = (contract as { providerNeutral?: { terminal?: unknown; defaults?: unknown } } | null)?.providerNeutral;
+  return {
+    terminal: Array.isArray(neutral?.terminal) ? neutral.terminal.filter((value): value is string => typeof value === 'string') : [],
+    defaults: Array.isArray(neutral?.defaults)
+      ? neutral.defaults.flatMap((value) =>
+          value && typeof value === 'object' && 'label' in value && typeof value.label === 'string' ? [value.label] : [],
+        )
+      : [],
+  };
 }

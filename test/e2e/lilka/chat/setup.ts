@@ -42,6 +42,9 @@ import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.modul
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { GlobalModule } from '@/server/shared/modules/global.module';
+import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
+import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
+import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { lilkaSqliteTypeOrmRoot } from '../../../shared/lilka-sqlite-test-db';
 import { MockAiAdapter } from './mocks/mock-ai.adapter';
 
@@ -199,6 +202,50 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   });
   choiceAgentId = choiceAgent.id;
   await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: choiceAgent.id });
+  const acpProvider = await app.get(DataSource).getRepository('AcpProviderEntity').save({
+    name: 'E2E ACP stub',
+    command: process.execPath,
+    args: [resolve(__dirname, '../fixtures/acp-stub-agent.mjs')],
+  });
+  const acpAgent = await app.get(CreateAgentUseCase).execute({
+    name: 'ACP E2E Agent',
+    description: 'Normal chat ACP transport fixture',
+    type: AgentType.ACP,
+    scopeType: AgentScopeType.PROJECT,
+    scopeProjectId: project.id,
+    acpProviderId: acpProvider.id,
+    systemPrompt: 'Answer through the ACP stream.',
+  });
+  await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: acpAgent.id });
+  const generativeModel = await app.get(DataSource).getRepository('ModelEntity').findOneByOrFail({ name: 'e2e-mock-model' });
+  const advisor = await app.get(CreateAgentUseCase).execute({
+    name: 'Research E2E Advisor',
+    description: 'Inspector delegation fixture',
+    modelId: generativeModel.id,
+    scopeType: AgentScopeType.PROJECT,
+    scopeProjectId: project.id,
+  });
+  const tool = await app.get(DataSource).getRepository('ToolEntity').save({
+    name: 'file_read',
+    description: 'Inspector authorized Tool fixture',
+    source: 'e2e',
+    parametersSchema: { type: 'object', properties: {} },
+    kind: 'builtin',
+  });
+  const inspectorAgent = await app.get(CreateAgentUseCase).execute({
+    name: 'Inspector E2E Agent',
+    description: 'Choice runtime inspector fixture',
+    modelId: model.id,
+    executionSequence: [{ type: 'model', id: model.id }, { type: 'model', id: generativeModel.id }],
+    defaultResponses: [{ id: '739d080e-9c6e-4479-9eb6-6de9492d6a99', label: 'Need details', text: 'Please provide more details.' }],
+    scopeType: AgentScopeType.PROJECT,
+    scopeProjectId: project.id,
+    toolCallPermissions: [
+      { kind: ToolCallPermissionKind.TOOL, toolId: tool.id },
+      { kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: advisor.id },
+    ],
+  });
+  await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: inspectorAgent.id });
   await app.listen(0, '127.0.0.1');
   const originalClose = app.close.bind(app);
   app.close = async () => {

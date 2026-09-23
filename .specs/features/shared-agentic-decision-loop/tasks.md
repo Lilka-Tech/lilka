@@ -5,7 +5,7 @@
 Execute with the `tlc-spec-driven` skill, including its per-task verification, atomic Conventional Commits, independent Verifier and discrimination sensor. Preserve concurrent changes; stage only owned hunks.
 
 **Design:** `.specs/features/shared-agentic-decision-loop/design.md`
-**Status:** T1–T15 implemented locally; independent verification found focused gaps; T16–T17 are verifier fix tasks.
+**Status:** T1–T18 implemented locally; independent re-verification pending.
 
 ## Test Coverage Matrix
 
@@ -36,7 +36,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 - Phase 2 — action runtime: T5 → T6 → T7 → T8 → T9 → T10
 - Phase 3 — chat integration: T11 → T12 → T13
 - Phase 4 — user acceptance: T14 → T15
-- Phase 5 — verifier fixes: T16 → T17
+- Phase 5 — verifier fixes: T16 → T17 → T18
 
 ## Task Breakdown
 
@@ -271,6 +271,19 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Gate:** build
 **Commit:** `test(messages): prove Jev child Agent plan`
 
+### T18: Prove generative/ACP chat and the visible Agent inspector
+**Status:** Complete
+**What:** Exercise ordinary generative and ACP chat through streaming and persisted reload, and show the complete choice runtime plan in the actual Workshop Agent Runtime tab.
+**Where:** `test/e2e/lilka/chat`, `test/e2e/lilka/fixtures/acp-stub-agent.mjs`, `src/client/lilka/features/workshop/editors/agents`, `src/client/lilka/features/projects/harness/sections`
+**Depends on:** T17
+**Reuses:** Normal chat E2E server, real ACP stream adapter, Agent runtime query and operation matrix
+**Requirement:** SADL-12, SADL-14
+**Tools:** local repository tools; skill `tlc-spec-driven`
+**Done when:** Generative Tool cycle, streaming and reload, and ACP JSON-RPC streaming and reload pass through normal chat; Workshop Runtime shows the selected choice Engine, authorized Tool IDs, direct Tool result, delegation path, defaults, limits and fallback together from the live inspector query; focused browser, DOM and TypeScript checks pass.
+**Tests:** e2e + unit
+**Gate:** build
+**Commit:** `test(agents): prove runtime inspector and engine regressions`
+
 ## Feature Closure
 
 After T15 is committed, a fresh Verifier independently checks every SADL criterion against asserted outcomes, runs the discrimination sensor, and writes `validation.md`. Feature closure requires `validate_state.py` to pass on that report. This step is outside T15 so the task records evidence before the Verifier reviews it.
@@ -282,7 +295,7 @@ Phase 1: T1 → T2 → T3 → T4
 Phase 2: T5 → T6 → T7 → T8 → T9 → T10
 Phase 3: T11 → T12 → T13
 Phase 4: T14 → T15
-Phase 5: T16 → T17
+Phase 5: T16 → T17 → T18
 ```
 
 ## Task Granularity Check
@@ -293,7 +306,7 @@ Phase 5: T16 → T17
 | T7–T10 | One invocation or loop/checkpoint adapter each | ✅ |
 | T11–T13 | One chat integration or Agent presentation outcome each | ✅ |
 | T14–T15 | One acceptance suite or evidence reconciliation each | ✅ |
-| T16–T17 | One verifier gap per task | ✅ |
+| T16–T18 | One verifier gap per task | ✅ |
 
 ## Diagram-Definition Cross-Check
 
@@ -301,7 +314,7 @@ Phase 5: T16 → T17
 | --- | --- | --- | --- |
 | T1 | None | None | ✅ |
 | T2–T15 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
-| T16–T17 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
+| T16–T18 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
 
 ## Test Co-location Validation
 

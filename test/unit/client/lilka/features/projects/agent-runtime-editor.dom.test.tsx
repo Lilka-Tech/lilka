@@ -155,7 +155,7 @@ it('renders the effective runtime as operation rows without hiding long provider
               onUnsupported: 'error',
               source: 'agent',
               capabilityScope: {
-                allowed: ['jira.search'],
+                allowed: ['advisor:Research', 'jira.search'],
                 denied: [],
                 dynamicCatalog: true,
               },
@@ -175,6 +175,8 @@ it('renders the effective runtime as operation rows without hiding long provider
                 providerNeutral: {
                   kind: 'choice',
                   options: [{ id: 'jira.search' }],
+                  defaults: [{ id: 'default-1', label: 'Need details' }],
+                  terminal: ['send_tool_result', 'send_default_response', 'ask_user', 'blocked'],
                 },
                 wire: {
                   questions: {
@@ -187,6 +189,7 @@ it('renders the effective runtime as operation rows without hiding long provider
                 normalization: { selectedId: 'normalized.selectedId' },
               },
               materialization: [{ capability: { id: 'jira.search' } }],
+              executionLimits: { maxSteps: 12 },
             },
           ]}
         />,
@@ -198,7 +201,15 @@ it('renders the effective runtime as operation rows without hiding long provider
     expect(container.textContent).toContain('choice');
     expect(container.textContent).toContain('low_confidence');
     expect(container.textContent).toContain('agent');
-    expect(container.textContent).toContain('1 allowed');
+    expect(container.textContent).toContain('2 allowed');
+    expect(container.textContent).toContain('Authorized Tools');
+    expect(container.textContent).toContain('advisor:Research, jira.search');
+    expect(container.textContent).toContain('Direct Tool result');
+    expect(container.textContent).toContain('Available');
+    expect(container.textContent).toContain('Delegation path');
+    expect(container.textContent).toContain('Default responses');
+    expect(container.textContent).toContain('Need details');
+    expect(container.textContent).toContain('12 steps');
     expect(container.textContent).toContain('authenticated_identity, message_slot');
     expect(container.textContent).toContain('5000 ms');
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('tool_selection: score is not supported');

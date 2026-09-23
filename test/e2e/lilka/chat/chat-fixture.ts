@@ -38,17 +38,28 @@ export async function openAgentDraft(page: Page, agentName = 'Assistente Geral')
   await page.waitForSelector('textarea[aria-label="Message"]:not([disabled])', {
     timeout: 15_000,
   });
+  await page.getByRole('combobox', { name: /^Agent:/ }).selectOption(agent.id);
 }
 
 /** Assert the actual tool card, not the fake model's prose repeating its name. */
 export async function expectToolCall(page: Page, toolName: string): Promise<void> {
   const messages = page.getByRole('region', { name: 'Conversation messages' });
+  const displayedName = toolName.replaceAll('_', ' ');
+  const modernDisclosure = messages.getByRole('button', { name: new RegExp(`^(?:Show|Hide) details for tool ${displayedName}$`, 'i') }).first();
   const activity = messages.getByRole('button', {
     name: 'Show activity details',
     exact: true,
   });
   const title = messages.getByTitle(toolName, { exact: true }).first();
-  await expect(activity.or(title).first()).toBeVisible({ timeout: 15_000 });
+  await expect(modernDisclosure.or(activity).or(title).first()).toBeVisible({ timeout: 15_000 });
+  if (await modernDisclosure.isVisible()) {
+    if ((await modernDisclosure.getAttribute('aria-expanded')) === 'false') await modernDisclosure.click();
+    await expect(modernDisclosure).toHaveAttribute('aria-expanded', 'true');
+    const detailsId = await modernDisclosure.getAttribute('aria-controls');
+    expect(detailsId).toBeTruthy();
+    await expect(page.locator(`[id="${detailsId}"]`)).toBeVisible();
+    return;
+  }
   // Persistence can regroup inline steps after the composer leaves streaming.
   // Re-resolve the current presentation until the actual card is accessible.
   await expect(async () => {
