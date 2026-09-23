@@ -259,9 +259,9 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `test(messages): prove Jev Tool journal correlation`
 
 ### T17: Prove child Agent plan through Jev Agent Tool
-**Status:** Pending
+**Status:** Complete
 **What:** Exercise a Jev-selected Agent Tool whose child runs its own Engine, Tool and Hook configuration.
-**Where:** `test/integration/server/lilka/messages`, `src/server/lilka/messages` only if the assertion exposes a runtime defect
+**Where:** `test/integration/server/lilka/messages`, `src/server/lilka/hooks/application/runtime`, `src/server/lilka/messages/outbound/adapters`
 **Depends on:** T16
 **Reuses:** AgentToolInvocationAdapter, child executor and Hook lifecycle
 **Requirement:** SADL-07, SADL-12

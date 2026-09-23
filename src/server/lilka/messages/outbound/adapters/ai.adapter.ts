@@ -119,7 +119,7 @@ export class AiAdapter implements AiContract {
     return lifecycle.executeStream(
       {
         boundary: 'model',
-        operationId: params.modelCallId ?? params.generationRunId ?? randomUUID(),
+        operationId: params.modelCallId ?? params.childExecution?.childId ?? params.generationRunId ?? randomUUID(),
         planRevision: 0,
         runId: params.generationRunId,
         userId: params.userProfileId ?? undefined,

@@ -56,7 +56,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
 		initialState: Record<string, unknown>,
 	): Promise<Record<string, unknown>> {
 		const runId = event.runId ?? event.operationId;
-		let captured = this.captured.get(runId);
+		const scopeKey = `${runId}:${event.agentId ?? NO_OWNER}`;
+		let captured = this.captured.get(scopeKey);
 		if (!captured) {
 			if (event.projectId) await this.ensureProject?.(event.projectId);
 			captured = await this.capture({
@@ -64,7 +65,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
 				project: event.projectId ?? NO_OWNER,
 				agent: event.agentId ?? NO_OWNER,
 			});
-			this.captured.set(runId, captured);
+			this.captured.set(scopeKey, captured);
 		}
 		const plan =
 			event.boundary === "context" && event.phase === "cancel"
@@ -97,7 +98,8 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
 			state = result.state;
 		}
 		if (event.boundary === "run" && event.phase !== "before")
-			this.captured.delete(runId);
+			for (const key of this.captured.keys())
+				if (key.startsWith(`${runId}:`)) this.captured.delete(key);
 		await this.onBoundary?.(event);
 		return state;
 	}

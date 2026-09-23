@@ -114,7 +114,7 @@ The chat route always enters the generative path because `ClosedConversationSess
 | SADL-04 | Text-to-action loop | Execute | Implemented; verifier pending |
 | SADL-05 | Text-to-action loop | Execute | Implemented; verifier pending |
 | SADL-06 | Safe composition | Execute | Implemented; verifier pending |
-| SADL-07 | Safe composition | Execute | Partial evidence: child Tool/Hook plan needs clean-tree verification |
+| SADL-07 | Safe composition | Execute | Jev parent to named child Engine, Tool, scoped Hook and correlated result asserted in `system-one-child-plan.integration.test.ts`; verifier pending |
 | SADL-08 | Safe composition | Execute | Implemented; verifier pending |
 | SADL-09 | Safe composition | Execute | Implemented; verifier pending |
 | SADL-10 | Safe composition | Execute | Implemented; verifier pending |
