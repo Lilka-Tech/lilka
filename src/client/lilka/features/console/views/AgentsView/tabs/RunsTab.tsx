@@ -563,10 +563,8 @@ function ClosedRunActivity({ run, closedTrace }: { run: ConversationRun; closedT
 function GraphRunActivity({ execution }: { execution: GraphExecution }) {
   return (
     <details>
-      <summary>
-        Decision graph v{execution.version} · revision {execution.revision} · Engine {execution.engine}
-      </summary>
-      <ol aria-label="Executed decision path">
+      <summary>{uiText('decisionFlow.runSummary', { version: execution.version, revision: execution.revision, engine: execution.engine })}</summary>
+      <ol aria-label={uiText('decisionFlow.executedPath')}>
         {execution.path.map((step, index) => (
           <li key={`${index}:${step.nodeId}:${step.kind}`}>
             <strong>

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource } from 'typeorm';
+import { AgentRuntimeInspector } from '@/server/lilka/agents/application/services/agent-runtime-inspection.service';
 import { CopyAgentToProjectUseCase } from '@/server/lilka/agents/domain/use-cases/copy-agent-to-project.use-case';
 import { HookActionEntity, HookConfigurationRepository, HookDefinitionEntity, HookReactionDispatchEntity } from '@/server/lilka/hooks/domain';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 describe('copy Agent Hooks portably', () => {
   let db: DataSource;
@@ -203,4 +205,45 @@ it('preserves configured default responses when copying an Agent to another proj
   );
   expect((await useCase.execute(sourceId as never, targetProjectId as never)).defaultResponses).toEqual(responses);
   expect(created.defaultResponses).toEqual(responses);
+});
+
+it('keeps portable graph questions and flags a missing destination Tool before execution (CSOL-24)', async () => {
+  const sourceId = randomUUID();
+  const targetProjectId = randomUUID();
+  const graph = createSystemOneGraphPreset();
+  graph.nodes.push({ id: 'remember', kind: 'tool', toolId: 'memory_write', argumentSource: 'fixed', arguments: {} });
+  const model = { id: 'model-1', name: 'Jev', interactionKind: 'choice', outputModalities: ['decision:choice'] };
+  const source = {
+    id: sourceId,
+    name: 'Memory Agent',
+    description: '',
+    scopeProjectId: randomUUID(),
+    decisionGraph: graph,
+    executionSequence: [{ type: 'model', id: model.id }],
+    resolvedExecutionSequence: [{ type: 'model', id: model.id, entity: model }],
+    toolCallPermissions: [{ kind: 'tool', toolId: randomUUID(), tool: { name: 'memory_write', projectId: randomUUID() } }],
+    defaultResponses: [],
+  } as never;
+  let created: any;
+  const useCase = new CopyAgentToProjectUseCase(
+    { info() {} } as never,
+    { findAgentById: async () => source, findByProjectId: async () => [] } as never,
+    {
+      execute: async (input: any) => {
+        created = input;
+        return { ...input, id: randomUUID(), resolvedExecutionSequence: source.resolvedExecutionSequence };
+      },
+    } as never,
+  );
+  const copied = await useCase.execute(sourceId as never, targetProjectId as never);
+  expect(created.decisionGraph).toEqual(graph);
+  expect(created.decisionGraph).not.toBe(graph);
+  expect(created.toolCallPermissions).toEqual([]);
+  expect(copied.decisionGraph?.nodes.map((node: any) => node.id)).toContain('next_action');
+  const inspection = await new AgentRuntimeInspector().inspect({ projectId: targetProjectId, agent: copied });
+  expect(inspection.decisionGraph?.diagnostics).toContainEqual({
+    code: 'unavailable_tool_reference',
+    message: 'remember: Tool memory_write is unavailable in this Agent',
+  });
+  expect(inspection.operations[0]?.status).toBe('incompatible');
 });

@@ -111,6 +111,27 @@ it('rejects invalid graph locally with field path and preserves last valid revis
     expect(persisted.entryNodeId).toBe('question');
   }));
 
+it('rejects an unsupported Tool edge port at the exact field before saving (CSOL-15)', async () => {
+  const graph: DecisionGraphV1 = {
+    ...initial(),
+    nodes: [
+      { id: 'effect', kind: 'tool', toolId: 'safe_search', argumentSource: 'fixed', arguments: {} },
+      { id: 'done', kind: 'terminal', result: 'completed' },
+    ],
+    entryNodeId: 'effect',
+    edges: [{ id: 'bad', from: 'effect', port: 'banana', to: 'done', priority: 0, enabled: true }],
+  };
+  await mount(async ({ root, click }) => {
+    await click('Add terminal');
+    await click('Save decision flow');
+    expect(saveCalls).toHaveLength(0);
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('edges.0.port');
+    await act(async () => (root.querySelector('[aria-label="Route bad"]') as HTMLButtonElement).click());
+    expect(root.querySelector('[aria-invalid="true"]')).not.toBeNull();
+    expect(root.textContent).toContain('Saved revision: 4');
+  }, graph);
+});
+
 it('keeps the draft and last saved revision when server rejects a save (CSOL-18)', async () =>
   mount(async ({ root, click }) => {
     rejectSave = true;

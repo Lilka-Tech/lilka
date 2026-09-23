@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { AgentRuntimeMatrix } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
@@ -45,6 +46,7 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         <section>
           <DecisionGraphEditor
             graph={graph}
+            availableTools={runtime.data?.operations.flatMap((operation) => operation.capabilityScope.allowed) ?? undefined}
             onChange={(next) => {
               setGraph(next);
               setErrors([]);
@@ -52,15 +54,15 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
             errors={errors}
           />
           <p>
-            Saved revision: {savedRevision ?? 'none'}
-            {graph.revision !== savedRevision ? ' · Unsaved changes' : ''}
+            {uiText('decisionFlow.savedRevision', { revision: savedRevision ?? uiText('decisionFlow.none') })}
+            {graph.revision !== savedRevision ? uiText('decisionFlow.unsavedChanges') : ''}
           </p>
           <button type="button" onClick={() => void saveGraph()} disabled={save.isPending || graph.revision === savedRevision}>
-            Save decision flow
+            {uiText('decisionFlow.save')}
           </button>
         </section>
       ) : (
-        <p>Decision flow is not configured for this Agent.</p>
+        <p>{uiText('decisionFlow.unconfigured')}</p>
       )}
       {runtime.data ? (
         <AgentRuntimeMatrix

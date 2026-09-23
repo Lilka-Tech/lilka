@@ -1,11 +1,19 @@
 import { useState } from 'react';
+import { t as uiText } from '@/client/lilka/i18n';
 import type { DecisionGraphEdge, DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 
-type Props = { graph: DecisionGraphV1; onChange: (graph: DecisionGraphV1) => void; errors?: string[]; preview?: boolean };
+type Props = { graph: DecisionGraphV1; onChange: (graph: DecisionGraphV1) => void; errors?: string[]; preview?: boolean; availableTools?: string[] };
 const question = (node: DecisionGraphNode): node is Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }> =>
   node.kind === 'choice' || node.kind === 'noul' || node.kind === 'score';
 const ports = (node: DecisionGraphNode): string[] => {
-  if (node.kind === 'choice') return [...node.options.map((option) => option.id), ...node.sources, 'error', 'abstain'];
+  if (node.kind === 'choice')
+    return [
+      ...node.options.map((option) => option.id),
+      ...node.sources,
+      ...(node.sources.includes('schema_arguments') ? ['selected'] : []),
+      'error',
+      'abstain',
+    ];
   if (node.kind === 'noul') return ['match', 'nonmatch', 'error', 'abstain'];
   if (node.kind === 'score') return [...node.ranges.map((range) => range.id), 'error', 'abstain'];
   if (node.kind === 'tool') return ['success', 'error'];
@@ -36,7 +44,7 @@ const newNode = (kind: DecisionGraphNode['kind']): DecisionGraphNode => {
   return { id, kind, result: 'completed' };
 };
 
-export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false }: Props) {
+export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false, availableTools }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [from, setFrom] = useState('');
   const [port, setPort] = useState('');
@@ -81,16 +89,16 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
     connectTo(to);
   };
   return (
-    <section aria-label="Decision flow diagram" style={{ display: 'grid', gap: 12 }}>
+    <section aria-label={uiText('decisionFlow.diagram')} style={{ display: 'grid', gap: 12 }}>
       <header>
-        <h2>Decision flow</h2>
-        <p>Connect each result to the next question, an authorized Tool, or a terminal step.</p>
+        <h2>{uiText('decisionFlow.title')}</h2>
+        <p>{uiText('decisionFlow.help')}</p>
       </header>
       {!preview && (
-        <div role="toolbar" aria-label="Add decision step">
+        <div role="toolbar" aria-label={uiText('decisionFlow.addStep')}>
           {(['choice', 'noul', 'score', 'tool', 'terminal'] as const).map((kind) => (
             <button key={kind} type="button" onClick={() => addNode(kind)}>
-              Add {kind}
+              {uiText('decisionFlow.addKind', { kind })}
             </button>
           ))}
         </div>
@@ -102,10 +110,10 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
           ))}
         </div>
       )}
-      <div role="group" aria-label="Decision diagram" style={{ overflowX: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8 }}>
+      <div role="group" aria-label={uiText('decisionFlow.diagramCanvas')} style={{ overflowX: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8 }}>
         <div style={{ position: 'relative', width: Math.max(240, graph.nodes.length * 240), height: Math.max(200, 180 + graph.edges.length * 25) }}>
           <svg aria-hidden="true" width="100%" height="100%" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-            <title>Decision routes</title>
+            <title>{uiText('decisionFlow.routes')}</title>
             <defs>
               <marker id="decision-route-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
                 <path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor" />
@@ -139,7 +147,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                 <button
                   key={edge.id}
                   type="button"
-                  aria-label={`Route ${edge.id}`}
+                  aria-label={uiText('decisionFlow.routeLabel', { id: edge.id })}
                   aria-pressed={selectedEdgeId === edge.id}
                   onClick={() => setSelectedEdgeId(edge.id)}
                   style={{
@@ -158,7 +166,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
             <div key={node.id} style={{ position: 'absolute', top: 40, left: index * 240 + 20, width: 170 }}>
               <button
                 type="button"
-                aria-label={`${node.kind} ${node.id}`}
+                aria-label={uiText('decisionFlow.nodeLabel', { kind: node.kind, id: node.id })}
                 aria-invalid={errors.some((error) => error.startsWith(`nodes.${index}.`)) || undefined}
                 aria-current={selectedId === node.id ? 'step' : undefined}
                 onClick={() => {
@@ -195,7 +203,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                     <button
                       key={result}
                       type="button"
-                      aria-label={`Connect ${node.id} ${result}`}
+                      aria-label={uiText('decisionFlow.connectPort', { id: node.id, port: result })}
                       aria-pressed={from === node.id && port === result}
                       onClick={() => {
                         setFrom(node.id);
@@ -213,7 +221,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
         </div>
       </div>
       {!preview && (
-        <div role="group" aria-label="Selected connection" style={{ display: 'grid', gap: 6 }}>
+        <div role="group" aria-label={uiText('decisionFlow.selectedConnection')} style={{ display: 'grid', gap: 6 }}>
           {graph.edges
             .map((edge, index) => ({ edge, index }))
             .filter(({ edge }) => edge.id === selectedEdgeId)
@@ -227,8 +235,12 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                   {edge.from} / {edge.port} → {edge.to}
                 </span>
                 <label>
-                  Target{' '}
-                  <select aria-label={`Target ${edge.id}`} value={edge.to} onChange={(event) => updateEdge({ ...edge, to: event.currentTarget.value })}>
+                  {uiText('decisionFlow.target')}{' '}
+                  <select
+                    aria-label={uiText('decisionFlow.targetEdge', { id: edge.id })}
+                    value={edge.to}
+                    onChange={(event) => updateEdge({ ...edge, to: event.currentTarget.value })}
+                  >
                     {graph.nodes.map((node) => (
                       <option key={node.id} value={node.id}>
                         {node.id}
@@ -238,9 +250,9 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                 </label>
                 <label>
                   {' '}
-                  Priority{' '}
+                  {uiText('decisionFlow.priority')}{' '}
                   <input
-                    aria-label={`Priority ${edge.id}`}
+                    aria-label={uiText('decisionFlow.priorityEdge', { id: edge.id })}
                     type="number"
                     min={0}
                     max={1000}
@@ -250,9 +262,9 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                 </label>
                 <label>
                   {' '}
-                  Enabled{' '}
+                  {uiText('decisionFlow.enabled')}{' '}
                   <input
-                    aria-label={`Enabled ${edge.id}`}
+                    aria-label={uiText('decisionFlow.enabledEdge', { id: edge.id })}
                     type="checkbox"
                     checked={edge.enabled}
                     onChange={(event) => updateEdge({ ...edge, enabled: event.target.checked })}
@@ -262,7 +274,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                   type="button"
                   onClick={() => onChange({ ...graph, revision: graph.revision + 1, edges: graph.edges.filter((item) => item.id !== edge.id) })}
                 >
-                  Delete connection
+                  {uiText('decisionFlow.deleteConnection')}
                 </button>
               </div>
             ))}
@@ -270,18 +282,18 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
       )}
       {!preview && (
         <fieldset>
-          <legend>Connect steps</legend>
+          <legend>{uiText('decisionFlow.connectSteps')}</legend>
           <label>
-            From{' '}
+            {uiText('decisionFlow.from')}{' '}
             <select
-              aria-label="Connection source"
+              aria-label={uiText('decisionFlow.connectionSource')}
               value={from}
               onChange={(event) => {
                 setFrom(event.currentTarget.value);
                 setPort('');
               }}
             >
-              <option value="">Select source</option>
+              <option value="">{uiText('decisionFlow.selectSource')}</option>
               {graph.nodes
                 .filter((node) => ports(node).length)
                 .map((node) => (
@@ -293,9 +305,9 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
           </label>
           <label>
             {' '}
-            Result{' '}
-            <select aria-label="Connection result" value={port} onChange={(event) => setPort(event.currentTarget.value)}>
-              <option value="">Select result</option>
+            {uiText('decisionFlow.result')}{' '}
+            <select aria-label={uiText('decisionFlow.connectionResult')} value={port} onChange={(event) => setPort(event.currentTarget.value)}>
+              <option value="">{uiText('decisionFlow.selectResult')}</option>
               {source &&
                 ports(source).map((value) => (
                   <option key={value} value={value}>
@@ -306,9 +318,9 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
           </label>
           <label>
             {' '}
-            To{' '}
-            <select aria-label="Connection target" value={to} onChange={(event) => setTo(event.currentTarget.value)}>
-              <option value="">Select target</option>
+            {uiText('decisionFlow.to')}{' '}
+            <select aria-label={uiText('decisionFlow.connectionTarget')} value={to} onChange={(event) => setTo(event.currentTarget.value)}>
+              <option value="">{uiText('decisionFlow.selectTarget')}</option>
               {graph.nodes.map((node) => (
                 <option key={node.id} value={node.id}>
                   {node.id}
@@ -317,13 +329,14 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
             </select>
           </label>
           <button type="button" onClick={connect} disabled={!from || !port || !to}>
-            Connect
+            {uiText('decisionFlow.connect')}
           </button>
         </fieldset>
       )}
       {!preview && selected && (
         <NodeInspector
           selected={selected}
+          availableTools={availableTools}
           updateNode={updateNode}
           setEntry={() => onChange({ ...graph, revision: graph.revision + 1, entryNodeId: selected.id })}
           removeNode={() => removeNode(selected.id)}
@@ -335,38 +348,40 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
 
 function NodeInspector({
   selected,
+  availableTools,
   updateNode,
   setEntry,
   removeNode,
 }: {
   selected: DecisionGraphNode;
+  availableTools?: string[];
   updateNode: (node: DecisionGraphNode) => void;
   setEntry: () => void;
   removeNode: () => void;
 }) {
   return (
-    <fieldset aria-label="Selected step properties">
-      <legend>{selected.kind} properties</legend>
+    <fieldset aria-label={uiText('decisionFlow.stepProperties')}>
+      <legend>{uiText('decisionFlow.kindProperties', { kind: selected.kind })}</legend>
       <label>
         {' '}
-        ID <input value={selected.id} readOnly />
+        {uiText('decisionFlow.id')} <input value={selected.id} readOnly />
       </label>
       {question(selected) && (
         <>
           <label>
             {' '}
-            Prompt{' '}
+            {uiText('decisionFlow.prompt')}{' '}
             <textarea
-              aria-label="Question prompt"
+              aria-label={uiText('decisionFlow.questionPrompt')}
               value={selected.prompt}
               onInput={(event) => updateNode({ ...selected, prompt: event.currentTarget.value })}
             />
           </label>
           <label>
             {' '}
-            Order{' '}
+            {uiText('decisionFlow.order')}{' '}
             <input
-              aria-label="Question order"
+              aria-label={uiText('decisionFlow.questionOrder')}
               type="number"
               min={0}
               max={1000}
@@ -376,9 +391,9 @@ function NodeInspector({
           </label>
           <label>
             {' '}
-            Enabled{' '}
+            {uiText('decisionFlow.enabled')}{' '}
             <input
-              aria-label="Question enabled"
+              aria-label={uiText('decisionFlow.questionEnabled')}
               type="checkbox"
               checked={selected.enabled}
               onChange={(event) => updateNode({ ...selected, enabled: event.target.checked })}
@@ -386,26 +401,34 @@ function NodeInspector({
           </label>
         </>
       )}
-      <NodeKindFields selected={selected} updateNode={updateNode} />
+      <NodeKindFields selected={selected} updateNode={updateNode} availableTools={availableTools} />
       <button type="button" onClick={setEntry}>
-        Set entry
+        {uiText('decisionFlow.setEntry')}
       </button>
       <button type="button" onClick={removeNode}>
-        Delete step
+        {uiText('decisionFlow.deleteStep')}
       </button>
     </fieldset>
   );
 }
 
-function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode; updateNode: (node: DecisionGraphNode) => void }) {
+function NodeKindFields({
+  selected,
+  updateNode,
+  availableTools,
+}: {
+  selected: DecisionGraphNode;
+  updateNode: (node: DecisionGraphNode) => void;
+  availableTools?: string[];
+}) {
   return (
     <>
       {selected.kind === 'noul' && (
         <label>
           {' '}
-          True threshold{' '}
+          {uiText('decisionFlow.trueThreshold')}{' '}
           <input
-            aria-label="True threshold"
+            aria-label={uiText('decisionFlow.trueThreshold')}
             type="number"
             min={0}
             max={1}
@@ -419,9 +442,9 @@ function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode;
         <>
           <label>
             {' '}
-            Options (ID: description per line)
+            {uiText('decisionFlow.choiceOptionsHelp')}
             <textarea
-              aria-label="Choice options"
+              aria-label={uiText('decisionFlow.choiceOptions')}
               value={selected.options.map((option) => `${option.id}: ${option.description}`).join('\n')}
               onInput={(event) =>
                 updateNode({
@@ -438,12 +461,12 @@ function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode;
             />
           </label>
           <fieldset>
-            <legend>Dynamic options</legend>
+            <legend>{uiText('decisionFlow.dynamicOptions')}</legend>
             {(['authorized_tools', 'default_responses', 'prior_results', 'schema_arguments'] as const).map((value) => (
               <label key={value}>
                 <input
                   type="checkbox"
-                  aria-label={`Source ${value}`}
+                  aria-label={uiText('decisionFlow.sourceKind', { kind: value })}
                   checked={selected.sources.includes(value)}
                   onChange={(event) =>
                     updateNode({
@@ -462,9 +485,9 @@ function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode;
         <>
           <label>
             {' '}
-            Legend (ID: label: value per line)
+            {uiText('decisionFlow.scoreLegendHelp')}
             <textarea
-              aria-label="Score legend"
+              aria-label={uiText('decisionFlow.scoreLegend')}
               value={selected.legend.map((item) => `${item.id}: ${item.label}: ${item.value}`).join('\n')}
               onInput={(event) =>
                 updateNode({
@@ -482,9 +505,9 @@ function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode;
           </label>
           <label>
             {' '}
-            Ranges (ID: minimum: maximum per line)
+            {uiText('decisionFlow.scoreRangesHelp')}
             <textarea
-              aria-label="Score ranges"
+              aria-label={uiText('decisionFlow.scoreRanges')}
               value={selected.ranges.map((item) => `${item.id}: ${item.minimum}: ${item.maximum}`).join('\n')}
               onInput={(event) =>
                 updateNode({
@@ -502,69 +525,96 @@ function NodeKindFields({ selected, updateNode }: { selected: DecisionGraphNode;
           </label>
         </>
       )}
-      {selected.kind === 'tool' && (
-        <>
-          <label>
-            {' '}
-            Tool ID <input aria-label="Tool ID" value={selected.toolId} onInput={(event) => updateNode({ ...selected, toolId: event.currentTarget.value })} />
-          </label>
-          <label>
-            Argument source{' '}
-            <select
-              aria-label="Tool argument source"
-              value={selected.argumentSource}
-              onChange={(event) =>
-                updateNode({ ...selected, argumentSource: event.currentTarget.value as Extract<DecisionGraphNode, { kind: 'tool' }>['argumentSource'] })
-              }
-            >
-              {(['fixed', 'schema_choice', 'user_input', 'prior_result'] as const).map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-          </label>
-          {selected.argumentSource === 'fixed' && (
-            <label>
-              Arguments JSON{' '}
-              <textarea
-                aria-label="Tool arguments"
-                defaultValue={JSON.stringify(selected.arguments ?? {}, null, 2)}
-                onInput={(event) => {
-                  try {
-                    updateNode({ ...selected, arguments: JSON.parse(event.currentTarget.value) as Record<string, unknown> });
-                  } catch {
-                    /* Keep incomplete JSON in the field until valid. */
-                  }
-                }}
-              />
-            </label>
-          )}
-        </>
-      )}
+      {selected.kind === 'tool' && <ToolFields selected={selected} updateNode={updateNode} availableTools={availableTools} />}
       {selected.kind === 'terminal' && (
         <>
           <label>
             {' '}
-            Result{' '}
+            {uiText('decisionFlow.result')}{' '}
             <select
-              aria-label="Terminal result"
+              aria-label={uiText('decisionFlow.terminalResult')}
               value={selected.result}
               onInput={(event) => updateNode({ ...selected, result: event.currentTarget.value as 'completed' | 'blocked' })}
             >
-              <option value="completed">Completed</option>
-              <option value="blocked">Blocked</option>
+              <option value="completed">{uiText('decisionFlow.completed')}</option>
+              <option value="blocked">{uiText('decisionFlow.blocked')}</option>
             </select>
           </label>
           <label>
-            Reason{' '}
+            {uiText('decisionFlow.reason')}{' '}
             <textarea
-              aria-label="Terminal reason"
+              aria-label={uiText('decisionFlow.terminalReason')}
               value={selected.reason ?? ''}
               onInput={(event) => updateNode({ ...selected, reason: event.currentTarget.value })}
             />
           </label>
         </>
+      )}
+    </>
+  );
+}
+
+function ToolFields({
+  selected,
+  updateNode,
+  availableTools,
+}: {
+  selected: Extract<DecisionGraphNode, { kind: 'tool' }>;
+  updateNode: (node: DecisionGraphNode) => void;
+  availableTools?: string[];
+}) {
+  return (
+    <>
+      <label>
+        {uiText('decisionFlow.toolId')}{' '}
+        <input
+          aria-label={uiText('decisionFlow.toolId')}
+          list="decision-available-tools"
+          value={selected.toolId}
+          onInput={(event) => updateNode({ ...selected, toolId: event.currentTarget.value })}
+        />
+      </label>
+      <datalist id="decision-available-tools">
+        {availableTools?.map((tool) => (
+          <option key={tool} value={tool} />
+        ))}
+      </datalist>
+      {selected.selectedCandidate ? (
+        <p>{uiText('decisionFlow.selectedToolHelp')}</p>
+      ) : availableTools && !availableTools.includes(selected.toolId) ? (
+        <p role="alert">{uiText('decisionFlow.unavailableTool', { id: selected.toolId })}</p>
+      ) : null}
+      <label>
+        {uiText('decisionFlow.argumentSource')}{' '}
+        <select
+          aria-label={uiText('decisionFlow.toolArgumentSource')}
+          value={selected.argumentSource}
+          onChange={(event) =>
+            updateNode({ ...selected, argumentSource: event.currentTarget.value as Extract<DecisionGraphNode, { kind: 'tool' }>['argumentSource'] })
+          }
+        >
+          {(['fixed', 'schema_choice', 'user_input', 'prior_result'] as const).map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected.argumentSource === 'fixed' && (
+        <label>
+          {uiText('decisionFlow.argumentsJson')}{' '}
+          <textarea
+            aria-label={uiText('decisionFlow.toolArguments')}
+            defaultValue={JSON.stringify(selected.arguments ?? {}, null, 2)}
+            onInput={(event) => {
+              try {
+                updateNode({ ...selected, arguments: JSON.parse(event.currentTarget.value) as Record<string, unknown> });
+              } catch {
+                /* Keep incomplete JSON in the field until valid. */
+              }
+            }}
+          />
+        </label>
       )}
     </>
   );

@@ -105,7 +105,8 @@ function validateNodes(nodes: GraphNode[], entryNodeId: string | null, ctx: z.Re
 }
 
 function validPort(source: GraphNode | undefined, port: string): boolean {
-  if (!source || source.kind === 'tool') return true;
+  if (!source) return true;
+  if (source.kind === 'tool') return ['success', 'error'].includes(port);
   if (source.kind === 'terminal') return false;
   if (source.kind === 'noul') return ['match', 'nonmatch', 'error', 'abstain'].includes(port);
   if (source.kind === 'score') return ['error', 'abstain', ...source.ranges.map((range) => range.id)].includes(port);

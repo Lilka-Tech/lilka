@@ -125,7 +125,7 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-01 | Default loop | T2 | In progress |
 | CSOL-02 | Default loop | T2 | In progress |
 | CSOL-03 | Default loop | T2, T10 | Implemented; feature validation pending |
-| CSOL-04 | Default loop | Specify | Pending |
+| CSOL-04 | Default loop | T8 | Implemented; migration/API integration verified, feature validation pending |
 | CSOL-05 | Default loop | T5 | In progress |
 | CSOL-06 | Typed questions | T1, T9 | Implemented; feature validation pending |
 | CSOL-07 | Typed questions | T1, T9 | Implemented; feature validation pending |
@@ -136,7 +136,7 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-12 | Safe effects | T5 | In progress |
 | CSOL-13 | Safe effects | T4 | In progress |
 | CSOL-14 | Safe effects | T4 | In progress |
-| CSOL-15 | Safe effects | T1 | In progress |
+| CSOL-15 | Safe effects | T1, T14 follow-up | Implemented; Tool port save rejection verified, feature validation pending |
 | CSOL-16 | Safe effects | T3 | In progress |
 | CSOL-17 | Safe effects | T1 | In progress |
 | CSOL-18 | Inspection | T10 | Implemented; feature validation pending |
@@ -145,7 +145,7 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-21 | Inspection | T11 | Implemented; feature validation pending |
 | CSOL-22 | Edge cases | T12 | Implemented; feature validation pending |
 | CSOL-23 | Edge cases | T1 | In progress |
-| CSOL-24 | Edge cases | Specify | Pending |
+| CSOL-24 | Edge cases | T14 follow-up | Implemented; cross-project copy and unavailable Tool inspection verified, feature validation pending |
 
 **Coverage:** 24 total, 0 mapped to tasks, 24 pending.
 

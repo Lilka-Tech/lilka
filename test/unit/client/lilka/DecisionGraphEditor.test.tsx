@@ -12,6 +12,7 @@ async function renderEditor(
     click: (name: string) => Promise<void>;
     input: (name: string, value: string) => Promise<void>;
   }) => Promise<void>,
+  availableTools?: string[],
 ) {
   const browser = new Window();
   Object.assign(globalThis, {
@@ -31,6 +32,7 @@ async function renderEditor(
       reactRoot.render(
         <DecisionGraphEditor
           graph={graph}
+          availableTools={availableTools}
           onChange={(next) => {
             graph = next;
             void redraw();
@@ -162,6 +164,34 @@ it('edits dynamic Choice catalogs and routes their result port (CSOL-06/09)', as
     await click('Connect');
     expect(graph().edges[0]).toMatchObject({ port: 'authorized_tools', to: second.id });
   }));
+
+it('recreates a schema_arguments selected route through diagram controls (CSOL-09)', async () =>
+  renderEditor(async ({ graph, click, input, root }) => {
+    await click('Add choice');
+    const source = root.querySelector('[aria-label="Source schema_arguments"]') as HTMLInputElement;
+    await act(async () => source.click());
+    await click('Add tool');
+    const [choice, tool] = graph().nodes;
+    await input('Connection source', choice.id);
+    await input('Connection result', 'selected');
+    await input('Connection target', tool.id);
+    await click('Connect');
+    expect(graph().edges[0]).toMatchObject({ from: choice.id, port: 'selected', to: tool.id });
+    expect(root.querySelector(`[aria-label="Connect ${choice.id} selected"]`)).not.toBeNull();
+  }));
+
+it('offers authorized Tool IDs and warns when a fixed Tool is unavailable (CSOL-22/24)', async () =>
+  renderEditor(
+    async ({ graph, click, input, root }) => {
+      await click('Add tool');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Tool tool.id is unavailable in this Agent');
+      expect([...root.querySelectorAll('#decision-available-tools option')].map((option) => option.getAttribute('value'))).toEqual(['safe_search']);
+      await input('Tool ID', 'safe_search');
+      expect(graph().nodes[0]).toMatchObject({ kind: 'tool', toolId: 'safe_search' });
+      expect(root.querySelector('[role="alert"]')).toBeNull();
+    },
+    ['safe_search'],
+  ));
 
 it('redirects and disables a connection without deleting it (CSOL-09/18)', async () =>
   renderEditor(async ({ graph, click, input, root }) => {

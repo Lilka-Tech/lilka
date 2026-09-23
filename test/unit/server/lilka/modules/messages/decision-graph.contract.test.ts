@@ -78,6 +78,16 @@ describe('DecisionGraphV1', () => {
       }),
     ).toContain('edges.0.from'));
   test('reports a missing target', () => expect(issuePaths({ ...base(), edges: [{ ...base().edges[0], to: 'missing' }] })).toContain('edges.0.to'));
+  test('rejects unsupported Tool result ports at the edge field (CSOL-15)', () => {
+    const graph = {
+      ...base(),
+      nodes: [...base().nodes, { id: 'effect', kind: 'tool', toolId: 'safe_search', argumentSource: 'fixed' }],
+      edges: [{ id: 'bad', from: 'effect', port: 'banana', to: 'end', priority: 0, enabled: true }],
+    };
+    expect(issuePaths(graph)).toContain('edges.0.port');
+    expect(DecisionGraphV1Schema.safeParse({ ...graph, edges: [{ ...graph.edges[0], port: 'success' }] }).success).toBe(true);
+    expect(DecisionGraphV1Schema.safeParse({ ...graph, edges: [{ ...graph.edges[0], port: 'error' }] }).success).toBe(true);
+  });
   test('reports an unavailable entry', () => expect(issuePaths({ ...base(), entryNodeId: 'missing' })).toContain('entryNodeId'));
   test('reports overlapping Score ranges', () => {
     const score = {

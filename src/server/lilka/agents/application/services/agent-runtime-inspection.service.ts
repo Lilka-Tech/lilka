@@ -115,7 +115,6 @@ export class AgentRuntimeInspector {
     }
     const effectivePlanHash = hash(engines.map(({ kind, ref }: any) => ({ kind, ref })));
     const primary = engines[0] ?? null;
-    const graphInfo = inspectGraph(input.agent);
     const allowedTools = (input.agent.toolCallPermissions ?? [])
       .flatMap((permission: any) => [
         ...(permission.tool?.name ? [permission.tool.name] : []),
@@ -123,6 +122,7 @@ export class AgentRuntimeInspector {
         ...(permission.advisorAgent?.name ? [`advisor:${permission.advisorAgent.name}`] : []),
       ])
       .sort();
+    const graphInfo = inspectGraph(input.agent, allowedTools);
     const defaults = (input.agent.defaultResponses ?? []).map((response: any) => ({ id: response.id, label: response.label }));
     const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults, graphInfo));
     return RuntimeInspectionSchema.parse({
@@ -164,17 +164,14 @@ function hash(value: unknown): string {
 type GraphInspection = z.infer<typeof RuntimeInspectionSchema>['decisionGraph'];
 type GraphInfo = { inspection: GraphInspection; maxSteps?: number; diagnostics: Array<{ code: string; message: string }> };
 
-function inspectGraph(agent: any): GraphInfo {
+function inspectGraph(agent: any, allowedTools: string[]): GraphInfo {
   const graph = agent.decisionGraph ?? null;
   if (!graph) return { inspection: null, diagnostics: [] };
   const questions = graph.nodes.filter((node: any) => ['choice', 'noul', 'score'].includes(node.kind));
   const selectedModel = (agent.resolvedExecutionSequence ?? []).find(
     (entry: any) => entry.type === 'model' && entry.entity?.interactionKind === 'choice',
   )?.entity;
-  const supported = selectedModel ? decisionQuestionKindsFor(selectedModel) : [];
-  const diagnostics = questions
-    .filter((node: any) => node.enabled && !supported.includes(node.kind))
-    .map((node: any) => ({ code: 'unsupported_question_kind', message: `${node.id}: ${node.kind} is unsupported by the selected Engine` }));
+  const diagnostics = graphDiagnostics(graph.nodes, questions, selectedModel, allowedTools);
   return {
     maxSteps: graph.maxSteps,
     diagnostics,
@@ -186,6 +183,23 @@ function inspectGraph(agent: any): GraphInfo {
       diagnostics,
     },
   };
+}
+
+function graphDiagnostics(nodes: any[], questions: any[], selectedModel: any, allowedTools: string[]): Array<{ code: string; message: string }> {
+  const supported = selectedModel ? decisionQuestionKindsFor(selectedModel) : [];
+  const diagnostics = questions
+    .filter((node: any) => node.enabled && !supported.includes(node.kind))
+    .map((node: any) => ({ code: 'unsupported_question_kind', message: `${node.id}: ${node.kind} is unsupported by the selected Engine` }));
+  if (!selectedModel && questions.some((node: any) => node.enabled)) {
+    diagnostics.unshift({ code: 'unavailable_engine_reference', message: 'System 1 Engine is unavailable for this graph' });
+  }
+  for (const node of nodes) {
+    if (node.kind !== 'tool' || node.selectedCandidate) continue;
+    if (!allowedTools.includes(node.toolId)) {
+      diagnostics.push({ code: 'unavailable_tool_reference', message: `${node.id}: Tool ${node.toolId} is unavailable in this Agent` });
+    }
+  }
+  return diagnostics;
 }
 
 function choiceContract(allowedTools: string[], defaults: Array<{ id: string; label: string }>, graphInfo: GraphInfo) {

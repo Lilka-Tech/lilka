@@ -71,23 +71,21 @@ export function AgentRuntimeMatrix({
         </tbody>
       </table>
       {decisionGraph && (
-        <section aria-label="Effective decision graph">
-          <strong>
-            Graph v{decisionGraph.version} · revision {decisionGraph.revision}
-          </strong>
+        <section aria-label={uiText('decisionFlow.effectiveGraph')}>
+          <strong>{uiText('decisionFlow.graphSummary', { version: decisionGraph.version, revision: decisionGraph.revision })}</strong>
           <ol>
             {decisionGraph.questions.map((question) => (
               <li key={question.id}>
                 {question.order}. {question.id} · {question.kind} · {question.prompt}
-                {question.enabled ? '' : ' · disabled'}
+                {question.enabled ? '' : uiText('decisionFlow.disabledSuffix')}
               </li>
             ))}
           </ol>
           <ul>
             {decisionGraph.routes.map((route) => (
               <li key={route.id}>
-                {route.id}: {route.from} / {route.port} → {route.to} · priority {route.priority}
-                {route.enabled ? '' : ' · disabled'}
+                {route.id}: {route.from} / {route.port} → {route.to} {uiText('decisionFlow.prioritySuffix', { priority: route.priority })}
+                {route.enabled ? '' : uiText('decisionFlow.disabledSuffix')}
               </li>
             ))}
           </ul>

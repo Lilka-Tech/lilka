@@ -86,3 +86,59 @@ it('marks unsupported configured questions incompatible before execution (CSOL-1
   expect(result.operations[0]?.status).toBe('incompatible');
   expect(result.decisionGraph?.diagnostics).toEqual([{ code: 'unsupported_question_kind', message: 'risk: score is unsupported by the selected Engine' }]);
 });
+
+it('reports a missing fixed Tool in the target Agent before execution without substituting another Tool (CSOL-22/24)', async () => {
+  const graph = createSystemOneGraphPreset();
+  graph.nodes.push({ id: 'save_memory', kind: 'tool', toolId: 'memory_write', argumentSource: 'fixed', arguments: {} });
+  const result = await new AgentRuntimeInspector().inspect({
+    projectId: 'target-project',
+    agent: {
+      id: 'copied-agent',
+      scopeProjectId: 'target-project',
+      decisionGraph: graph,
+      toolCallPermissions: [{ tool: { name: 'safe_search' } }],
+      resolvedExecutionSequence: [{ type: 'model', id: 'jev-1', entity: { name: 'Jev', interactionKind: 'choice', outputModalities: ['decision:choice'] } }],
+    },
+  });
+  expect(result.decisionGraph?.questions.map(({ id }) => id)).toContain('next_action');
+  expect(result.decisionGraph?.diagnostics).toContainEqual({
+    code: 'unavailable_tool_reference',
+    message: 'save_memory: Tool memory_write is unavailable in this Agent',
+  });
+  expect(result.operations[0]?.status).toBe('incompatible');
+  expect(result.operations[0]?.capabilityScope.allowed).toEqual(['safe_search']);
+});
+
+it('does not flag a dynamic selected Tool or an authorized fixed Tool (CSOL-22)', async () => {
+  const graph = createSystemOneGraphPreset();
+  graph.nodes.push({ id: 'safe', kind: 'tool', toolId: 'safe_search', argumentSource: 'fixed' });
+  const result = await new AgentRuntimeInspector().inspect({
+    projectId: 'project-1',
+    agent: {
+      id: 'agent-1',
+      scopeProjectId: 'project-1',
+      decisionGraph: graph,
+      toolCallPermissions: [{ tool: { name: 'safe_search' } }],
+      resolvedExecutionSequence: [{ type: 'model', id: 'jev-1', entity: { name: 'Jev', interactionKind: 'choice', outputModalities: ['decision:choice'] } }],
+    },
+  });
+  expect(result.decisionGraph?.diagnostics).toEqual([]);
+  expect(result.operations[0]?.status).toBe('compatible');
+});
+
+it('reports a missing System 1 Engine before execution without selecting a generative substitute (CSOL-22)', async () => {
+  const result = await new AgentRuntimeInspector().inspect({
+    projectId: 'project-1',
+    agent: {
+      id: 'agent-1',
+      scopeProjectId: 'project-1',
+      decisionGraph: createSystemOneGraphPreset(),
+      resolvedExecutionSequence: [{ type: 'model', id: 'fallback', entity: { name: 'Fallback', interactionKind: 'generative' } }],
+    },
+  });
+  expect(result.decisionGraph?.diagnostics).toContainEqual({
+    code: 'unavailable_engine_reference',
+    message: 'System 1 Engine is unavailable for this graph',
+  });
+  expect(result.decisionGraph?.questions[0]?.id).toBe('next_action');
+});

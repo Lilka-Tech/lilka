@@ -398,7 +398,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
             {systemOneSelected && (
               <div
                 role="region"
-                aria-label="System 1 preset preview"
+                aria-label={uiText('decisionFlow.presetPreview')}
                 style={{ maxHeight: 260, overflow: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 8 }}
               >
                 <DecisionGraphEditor graph={createSystemOneGraphPreset()} onChange={() => undefined} preview />

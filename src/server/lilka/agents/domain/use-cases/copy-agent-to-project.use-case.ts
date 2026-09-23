@@ -237,6 +237,7 @@ export class CopyAgentToProjectUseCase {
         description: portableText('description') as string,
         systemPrompt: portableText('systemPrompt'),
         defaultResponses: source.defaultResponses ?? [],
+        decisionGraph: source.decisionGraph ? structuredClone(source.decisionGraph) : source.decisionGraph,
         acpCommand: portableLaunchField('acpCommand'),
         acpArgs: portableLaunchField('acpArgs'),
         // ACP environment values are credentials/configuration owned by the source.
