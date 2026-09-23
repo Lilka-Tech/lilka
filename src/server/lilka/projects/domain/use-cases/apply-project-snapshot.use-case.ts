@@ -48,7 +48,7 @@ import type { OutputFormat } from '@/server/shared/enums/system/output-format.en
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { customToolDigest } from '@/server/shared/helpers/custom-tool-digest.helper';
-import { type HarnessRefType, parseHarnessRef } from '@/server/shared/helpers/harness-ref.helper';
+import type { HarnessRefType } from '@/server/shared/helpers/harness-ref.helper';
 import { mapConversationProcessingReferences } from '@/server/shared/portable/conversation-processing.schema';
 import type { ToolArtifactV1 } from '@/server/shared/schemas/custom-tool.schema';
 import {
@@ -1132,6 +1132,20 @@ export class ApplyProjectSnapshotUseCase {
     if (!this.projectHooks || !this.projectHookActions || !this.hookDiagnostics) {
       throw new NotFoundException('Hook repositories are unavailable for Harness v13 import');
     }
+    const { hooks, diagnostics } = reconcilePortableProjectHooks([], incoming, this.availableHookRefs(snapshot, ids));
+    await this.replaceHookDiagnostics(projectId, legacyBehaviorKeys, diagnostics);
+    const retained = new Set<string>();
+    for (const hook of hooks) {
+      retained.add(await this.persistProjectHook(projectId, hook, ids));
+    }
+    const managed = (await this.projectHooks.find({ where: { ownerType: 'project', ownerId: projectId } })).filter(
+      (row) => row.migrationSource?.kind === 'snapshot-hook',
+    );
+    const stale = managed.filter((row) => !retained.has(row.id)).map((row) => row.id);
+    if (stale.length) await this.projectHooks.delete({ id: In(stale) });
+  }
+
+  private availableHookRefs(snapshot: ProjectSnapshot, ids: Map<string, string>): Set<string> {
     const available = new Set<string>([
       'user-memory',
       'project-memory',
@@ -1151,18 +1165,25 @@ export class ApplyProjectSnapshotUseCase {
       'transform:rtk',
     ]);
     for (const [ref] of ids) available.add(ref);
-    for (const ref of snapshot.harness.plugins.map((item) => item.ref)) available.add(ref);
-    const { hooks, diagnostics } = reconcilePortableProjectHooks([], incoming, available);
-    await this.hookDiagnostics.delete({ sourceKind: 'portable-legacy-behavior', ownerId: projectId });
+    for (const item of snapshot.harness.plugins) available.add(item.ref);
+    return available;
+  }
+
+  private async replaceHookDiagnostics(
+    projectId: string,
+    legacyBehaviorKeys: string[],
+    diagnostics: Array<{ hookRef: string; actionRef?: string | null; code: string }>,
+  ): Promise<void> {
+    await this.hookDiagnostics!.delete({ sourceKind: 'portable-legacy-behavior', ownerId: projectId });
     for (const key of legacyBehaviorKeys) {
-      await this.hookDiagnostics.save(
-        this.hookDiagnostics.create({ sourceKind: 'portable-legacy-behavior', sourceId: key, code: 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED', ownerId: projectId }),
+      await this.hookDiagnostics!.save(
+        this.hookDiagnostics!.create({ sourceKind: 'portable-legacy-behavior', sourceId: key, code: 'HOOK_LEGACY_BEHAVIOR_UNSUPPORTED', ownerId: projectId }),
       );
     }
-    await this.hookDiagnostics.delete({ sourceKind: 'portable-project-hook', ownerId: projectId });
+    await this.hookDiagnostics!.delete({ sourceKind: 'portable-project-hook', ownerId: projectId });
     for (const diagnostic of diagnostics) {
-      await this.hookDiagnostics.save(
-        this.hookDiagnostics.create({
+      await this.hookDiagnostics!.save(
+        this.hookDiagnostics!.create({
           sourceKind: 'portable-project-hook',
           sourceId: `${diagnostic.hookRef}:${diagnostic.actionRef ?? 'hook'}`,
           code: diagnostic.code,
@@ -1170,89 +1191,91 @@ export class ApplyProjectSnapshotUseCase {
         }),
       );
     }
-    const retained = new Set<string>();
-    for (const hook of hooks) {
-      const source = { kind: 'snapshot-hook', id: hook.ref };
-      const existing = (await this.projectHooks.find({ where: { ownerType: 'project', ownerId: projectId } })).find(
-        (row) => row.migrationSource?.kind === source.kind && row.migrationSource.id === source.id,
-      );
-      const definition = await this.projectHooks.save(
-        this.projectHooks.create({
-          ...(existing ?? {}),
-          ownerType: 'project',
-          ownerId: projectId,
-          boundary: hook.event.boundary,
-          phase: hook.event.phase,
-          resolution: hook.resolution,
-          enabled: hook.enabled,
-          order: hook.order,
-          condition: hook.condition as never,
-          revision: existing?.revision ?? 1,
-          migrationSource: source,
-        }),
-      );
-      retained.add(definition.id);
-      await this.projectHookActions.delete({ hookDefinitionId: definition.id });
-      const actionIds = new Map(hook.actions.map((action) => [action.ref, randomUUID()]));
-      for (const action of hook.actions) {
-        const referenceKey =
-          action.kind === 'agent'
-            ? 'agent'
-            : action.kind === 'tool'
-              ? 'tool'
-              : action.kind === 'mcp'
-                ? 'server'
-                : action.kind === 'script'
-                  ? 'script'
-                  : action.kind === 'retrieval'
-                    ? 'source'
-                    : action.kind === 'transform'
-                      ? 'transform'
-                      : null;
-        const reference = action.reference
-          ? {
-              type: action.reference.type,
-              id:
-                ids.get(action.reference.ref) ??
-                ((action.reference.type === 'retrieval' || action.reference.type === 'transform') &&
-                action.reference.ref.startsWith(`${action.reference.type}:`)
-                  ? action.reference.ref.slice(action.reference.type.length + 1)
-                  : action.reference.ref),
-            }
-          : null;
-        const config = {
-          id: actionIds.get(action.ref)!,
-          kind: action.kind,
-          enabled: action.enabled,
-          order: action.order,
-          condition: action.condition,
-          ...structuredClone(action.config),
-          ...(referenceKey && reference ? { [referenceKey]: reference } : {}),
-        };
-        const failurePolicy =
-          action.failurePolicy.kind === 'fallback'
-            ? { kind: 'fallback' as const, actionId: actionIds.get(action.failurePolicy.actionId)! }
-            : action.failurePolicy;
-        await this.projectHookActions.save(
-          this.projectHookActions.create({
-            id: actionIds.get(action.ref),
-            hookDefinitionId: definition.id,
-            kind: action.kind,
-            enabled: action.enabled,
-            order: action.order,
-            condition: action.condition as never,
-            config: config as never,
-            failurePolicy,
-            revision: 1,
-          }),
-        );
-      }
-    }
-    const managed = (await this.projectHooks.find({ where: { ownerType: 'project', ownerId: projectId } })).filter(
-      (row) => row.migrationSource?.kind === 'snapshot-hook',
+  }
+
+  private async persistProjectHook(
+    projectId: string,
+    hook: NonNullable<ProjectSnapshot['harness']['hooks']>[number],
+    ids: Map<string, string>,
+  ): Promise<string> {
+    const source = { kind: 'snapshot-hook', id: hook.ref };
+    const existing = (await this.projectHooks!.find({ where: { ownerType: 'project', ownerId: projectId } })).find(
+      (row) => row.migrationSource?.kind === source.kind && row.migrationSource.id === source.id,
     );
-    const stale = managed.filter((row) => !retained.has(row.id)).map((row) => row.id);
-    if (stale.length) await this.projectHooks.delete({ id: In(stale) });
+    const definition = await this.projectHooks!.save(
+      this.projectHooks!.create({
+        ...(existing ?? {}),
+        ownerType: 'project',
+        ownerId: projectId,
+        boundary: hook.event.boundary,
+        phase: hook.event.phase,
+        resolution: hook.resolution,
+        enabled: hook.enabled,
+        order: hook.order,
+        condition: hook.condition as never,
+        revision: existing?.revision ?? 1,
+        migrationSource: source,
+      }),
+    );
+    await this.projectHookActions!.delete({ hookDefinitionId: definition.id });
+    const actionIds = new Map(hook.actions.map((action) => [action.ref, randomUUID()]));
+    for (const action of hook.actions) {
+      await this.persistProjectHookAction(definition.id, action, actionIds, ids);
+    }
+    return definition.id;
+  }
+
+  private async persistProjectHookAction(
+    definitionId: string,
+    action: NonNullable<ProjectSnapshot['harness']['hooks']>[number]['actions'][number],
+    actionIds: Map<string, string>,
+    ids: Map<string, string>,
+  ): Promise<void> {
+    const referenceKey =
+      {
+        agent: 'agent',
+        tool: 'tool',
+        mcp: 'server',
+        script: 'script',
+        retrieval: 'source',
+        transform: 'transform',
+      }[action.kind] ?? null;
+    const reference = action.reference
+      ? {
+          type: action.reference.type,
+          id: ids.get(action.reference.ref) ?? this.localHookReference(action.reference),
+        }
+      : null;
+    const config = {
+      id: actionIds.get(action.ref)!,
+      kind: action.kind,
+      enabled: action.enabled,
+      order: action.order,
+      condition: action.condition,
+      ...structuredClone(action.config),
+      ...(referenceKey && reference ? { [referenceKey]: reference } : {}),
+    };
+    const failurePolicy =
+      action.failurePolicy.kind === 'fallback' ? { kind: 'fallback' as const, actionId: actionIds.get(action.failurePolicy.actionId)! } : action.failurePolicy;
+    await this.projectHookActions!.save(
+      this.projectHookActions!.create({
+        id: actionIds.get(action.ref),
+        hookDefinitionId: definitionId,
+        kind: action.kind,
+        enabled: action.enabled,
+        order: action.order,
+        condition: action.condition as never,
+        config: config as never,
+        failurePolicy,
+        revision: 1,
+      }),
+    );
+  }
+
+  private localHookReference(reference: { type: string; ref: string }): string {
+    return (reference.type === 'retrieval' || reference.type === 'transform') && reference.ref.startsWith(`${reference.type}:`)
+      ? reference.ref.slice(reference.type.length + 1)
+      : reference.ref;
   }
 
   private async prepareSkillImports(projectId: string, project: ProjectEntity, snapshot: ProjectSnapshot) {
