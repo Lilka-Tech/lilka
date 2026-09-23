@@ -250,67 +250,67 @@ Every ambiguity is resolved or recorded here.
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| HAR-01 | Configure and resolve lifecycle behavior | T1-T2 | In Progress |
-| HAR-02 | Configure and resolve lifecycle behavior | T3 | In Progress |
-| HAR-03 | Configure and resolve lifecycle behavior | T3 | In Progress |
-| HAR-04 | Configure and resolve lifecycle behavior | T3 | In Progress |
-| HAR-05 | Configure and resolve lifecycle behavior | T3 | In Progress |
-| HAR-06 | Configure and resolve lifecycle behavior | T3 | In Progress |
+| HAR-01 | Configure and resolve lifecycle behavior | T1-T2 | Complete |
+| HAR-02 | Configure and resolve lifecycle behavior | T3 | Complete |
+| HAR-03 | Configure and resolve lifecycle behavior | T3 | Complete |
+| HAR-04 | Configure and resolve lifecycle behavior | T3 | Complete |
+| HAR-05 | Configure and resolve lifecycle behavior | T3 | Complete |
+| HAR-06 | Configure and resolve lifecycle behavior | T3 | Complete |
 | HAR-07 | Execute reusable Actions | T1, T13 | Complete |
-| HAR-08 | Execute reusable Actions | T1 | In Progress |
-| HAR-09 | Execute reusable Actions | T1 | In Progress |
+| HAR-08 | Execute reusable Actions | T1 | Complete |
+| HAR-09 | Execute reusable Actions | T1 | Complete |
 | HAR-10 | Execute reusable Actions | T1, T9 | Complete |
 | HAR-11 | Execute reusable Actions | T1, T11 | Complete |
 | HAR-12 | Execute reusable Actions | T4, T35, T38 | Complete |
-| HAR-13 | Failure policy | T1 | In Progress |
-| HAR-14 | Failure policy | T1 | In Progress |
-| HAR-15 | Failure policy | T1 | In Progress |
-| HAR-16 | Failure policy | T1 | In Progress |
-| HAR-17 | Failure policy | T1 | In Progress |
+| HAR-13 | Failure policy | T1 | Complete |
+| HAR-14 | Failure policy | T1 | Complete |
+| HAR-15 | Failure policy | T1 | Complete |
+| HAR-16 | Failure policy | T1 | Complete |
+| HAR-17 | Failure policy | T1 | Complete |
 | HAR-18 | Failure policy | T4, T14 | Complete |
-| HAR-19 | Memory and context | T9-T12 | Complete |
+| HAR-19 | Memory and context | T9-T12 | In Progress |
 | HAR-20 | Memory and context | T3, T9 | Complete |
 | HAR-21 | Memory and context | T12, T15 | Complete |
 | HAR-22 | Memory and context | T11 | Complete |
 | HAR-23 | Memory and context | T9-T10 | Complete |
 | HAR-24 | Memory and context | T12, T24 | Complete |
-| HAR-25 | Agent loop and tools | T20, T33-T39 | In Progress |
-| HAR-26 | Agent loop and tools | T1, T34-T39 | In Progress |
+| HAR-25 | Agent loop and tools | T20, T33-T39 | Complete |
+| HAR-26 | Agent loop and tools | T1, T34-T39 | Complete |
 | HAR-27 | Agent loop and tools | T8, T16-T18, T20, T35-T39 | Complete |
 | HAR-28 | Agent loop and tools | T8, T20, T34-T39 | Complete |
 | HAR-29 | Agent loop and tools | T5, T7, T18, T35-T39 | Complete |
 | HAR-30 | Agent loop and tools | T7, T24 | Complete |
 | HAR-31 | Agent loop and tools | T13, T18, T20, T34-T39 | Complete |
 | HAR-32 | Agent loop and tools | T12, T16, T35-T39 | Complete |
-| HAR-33 | Migration | T12, T20, T22, T24, T33-T39 | In Progress |
+| HAR-33 | Migration | T12, T20, T22, T24, T33-T39 | Complete |
 | HAR-34 | Migration | T12, T20, T22, T24, T33-T39 | In Progress |
 | HAR-35 | Migration | T9, T21-T24 | Complete |
-| HAR-36 | Migration | T12, T20, T22, T24, T33-T39 | In Progress |
+| HAR-36 | Migration | T12, T20, T22, T24, T33-T39 | Complete |
 | HAR-37 | Migration | T22-T23, T33 | Complete |
-| HAR-38 | UI and transparency | T25-T31 | In Progress |
-| HAR-39 | UI and transparency | T25-T31 | In Progress |
-| HAR-40 | UI and transparency | T25-T31 | In Progress |
-| HAR-41 | UI and transparency | T3, T25-T31 | In Progress |
+| HAR-38 | UI and transparency | T25-T31 | Complete |
+| HAR-39 | UI and transparency | T25-T31 | Complete |
+| HAR-40 | UI and transparency | T25-T31 | Complete |
+| HAR-41 | UI and transparency | T3, T25-T31 | Complete |
 | HAR-42 | UI and transparency | T4, T16 | Complete |
-| HAR-43 | UI and transparency | T25-T31 | In Progress |
-| HAR-44 | Post-event reactions | T15-T16, T24 | Complete |
+| HAR-43 | UI and transparency | T25-T31 | Complete |
+| HAR-44 | Post-event reactions | T15-T16, T24 | In Progress |
 | HAR-45 | Post-event reactions | T2, T14 | Complete |
 | HAR-46 | Post-event reactions | T15-T16 | Complete |
-| HAR-47 | Edge cases | T1-T3 | In Progress |
+| HAR-47 | Edge cases | T1-T3 | Complete |
 | HAR-48 | Edge cases | T1, T11, T37 | Complete |
 | HAR-49 | Edge cases | T1, T13, T18, T36 | Complete |
 | HAR-50 | Edge cases | T2-T3, T16, T19 | Complete |
 | HAR-51 | Edge cases | T2, T14 | Complete |
-| HAR-52 | Edge cases | T15, T19, T21-T24 | In Progress |
+| HAR-52 | Edge cases | T15, T19, T21-T24 | Complete |
 | HAR-53 | Edge cases | T8, T13, T17, T20, T33-T39 | Complete |
-| HAR-54 | Edge cases | T2, T33 | In Progress |
-| HAR-55 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | In Progress |
-| HAR-56 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | In Progress |
-| HAR-57 | Execute reusable Actions | T50, T32 | In Progress |
-| HAR-58 | UI and transparency | T52–T53, T31–T32 | In Progress |
-| HAR-59 | UI and transparency | T51–T53, T31–T32 | In Progress |
+| HAR-54 | Edge cases | T2, T33 | Complete |
+| HAR-55 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | Complete |
+| HAR-56 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | Complete |
+| HAR-57 | Execute reusable Actions | T50, T32 | Complete |
+| HAR-58 | UI and transparency | T52–T53, T31–T32 | Complete |
+| HAR-59 | UI and transparency | T51–T53, T31–T32 | Complete |
 
-**Coverage:** 59 total, 59 mapped to tasks and to exact assertions in `coverage.md`. T32 execution gates passed; rows still marked In Progress remain open for the independent Verifier's outcome and discrimination checks.
+**Coverage:** 59 total, 59 mapped to tasks and exact assertions in `coverage.md`. The independent Verifier supports 56 outcomes; HAR-19, HAR-34, and HAR-44 remain open in `validation.md`.
 
 ## Success Criteria
 
