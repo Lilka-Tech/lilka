@@ -169,65 +169,110 @@ export function PromptTab({ agent }: PromptTabProps) {
             </div>
           </div>
         </Card>
-        <Card
-          title={UI_LOCALE.startsWith('pt') ? 'Respostas padrão' : 'Default responses'}
-          subtitle={
-            UI_LOCALE.startsWith('pt')
-              ? 'Opções que o modelo pode escolher para responder diretamente ou informar um bloqueio.'
-              : 'Options the model can choose for a direct answer or a blocker.'
-          }
-          pad={false}
-        >
-          <div className="lk-agent-prompt-body">
-            {defaultResponses.map((response) => (
-              <div key={response.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr) auto', gap: 8 }}>
-                <input
-                  aria-label={`Label ${response.id}`}
-                  value={response.label}
-                  maxLength={120}
-                  onChange={(event) => saveDefaults(defaultResponses.map((item) => (item.id === response.id ? { ...item, label: event.target.value } : item)))}
-                  onBlur={flush}
-                />
-                <textarea
-                  aria-label={`Response ${response.id}`}
-                  value={response.text}
-                  maxLength={4000}
-                  onChange={(event) => saveDefaults(defaultResponses.map((item) => (item.id === response.id ? { ...item, text: event.target.value } : item)))}
-                  onBlur={flush}
-                />
-                <button type="button" onClick={() => saveDefaults(defaultResponses.filter((item) => item.id !== response.id))}>
-                  {UI_LOCALE.startsWith('pt') ? 'Remover' : 'Remove'}
-                </button>
-              </div>
-            ))}
-            <input
-              aria-label={UI_LOCALE.startsWith('pt') ? 'Novo rótulo' : 'New label'}
-              placeholder={UI_LOCALE.startsWith('pt') ? 'Rótulo' : 'Label'}
-              value={newLabel}
-              maxLength={120}
-              onChange={(event) => setNewLabel(event.target.value)}
-            />
-            <textarea
-              aria-label={UI_LOCALE.startsWith('pt') ? 'Nova resposta' : 'New response'}
-              placeholder={UI_LOCALE.startsWith('pt') ? 'Texto da resposta' : 'Response text'}
-              value={newText}
-              maxLength={4000}
-              onChange={(event) => setNewText(event.target.value)}
-            />
-            <button
-              type="button"
-              disabled={!newLabel.trim() || !newText.trim() || defaultResponses.length >= 16}
-              onClick={() => {
-                saveDefaults([...defaultResponses, { id: crypto.randomUUID(), label: newLabel.trim(), text: newText.trim() }]);
-                setNewLabel('');
-                setNewText('');
-              }}
-            >
-              {UI_LOCALE.startsWith('pt') ? 'Adicionar resposta' : 'Add response'}
-            </button>
-          </div>
-        </Card>
+        <DefaultResponsesCard
+          responses={defaultResponses}
+          newLabel={newLabel}
+          newText={newText}
+          setNewLabel={setNewLabel}
+          setNewText={setNewText}
+          saveDefaults={saveDefaults}
+          flush={flush}
+        />
       </div>
     </div>
+  );
+}
+
+type DefaultResponse = NonNullable<AgentResponse['defaultResponses']>[number];
+const defaultResponseText = UI_LOCALE.startsWith('pt')
+  ? {
+      title: 'Respostas padrão',
+      subtitle: 'Opções que o modelo pode escolher para responder diretamente ou informar um bloqueio.',
+      remove: 'Remover',
+      newLabel: 'Novo rótulo',
+      label: 'Rótulo',
+      newResponse: 'Nova resposta',
+      response: 'Texto da resposta',
+      add: 'Adicionar resposta',
+    }
+  : {
+      title: 'Default responses',
+      subtitle: 'Options the model can choose for a direct answer or a blocker.',
+      remove: 'Remove',
+      newLabel: 'New label',
+      label: 'Label',
+      newResponse: 'New response',
+      response: 'Response text',
+      add: 'Add response',
+    };
+
+function DefaultResponsesCard({
+  responses,
+  newLabel,
+  newText,
+  setNewLabel,
+  setNewText,
+  saveDefaults,
+  flush,
+}: {
+  responses: DefaultResponse[];
+  newLabel: string;
+  newText: string;
+  setNewLabel: (value: string) => void;
+  setNewText: (value: string) => void;
+  saveDefaults: (responses: DefaultResponse[]) => void;
+  flush: () => void;
+}) {
+  return (
+    <Card title={defaultResponseText.title} subtitle={defaultResponseText.subtitle} pad={false}>
+      <div className="lk-agent-prompt-body">
+        {responses.map((response) => (
+          <div key={response.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr) auto', gap: 8 }}>
+            <input
+              aria-label={`Label ${response.id}`}
+              value={response.label}
+              maxLength={120}
+              onChange={(event) => saveDefaults(responses.map((item) => (item.id === response.id ? { ...item, label: event.target.value } : item)))}
+              onBlur={flush}
+            />
+            <textarea
+              aria-label={`Response ${response.id}`}
+              value={response.text}
+              maxLength={4000}
+              onChange={(event) => saveDefaults(responses.map((item) => (item.id === response.id ? { ...item, text: event.target.value } : item)))}
+              onBlur={flush}
+            />
+            <button type="button" onClick={() => saveDefaults(responses.filter((item) => item.id !== response.id))}>
+              {defaultResponseText.remove}
+            </button>
+          </div>
+        ))}
+        <input
+          aria-label={defaultResponseText.newLabel}
+          placeholder={defaultResponseText.label}
+          value={newLabel}
+          maxLength={120}
+          onChange={(event) => setNewLabel(event.target.value)}
+        />
+        <textarea
+          aria-label={defaultResponseText.newResponse}
+          placeholder={defaultResponseText.response}
+          value={newText}
+          maxLength={4000}
+          onChange={(event) => setNewText(event.target.value)}
+        />
+        <button
+          type="button"
+          disabled={!newLabel.trim() || !newText.trim() || responses.length >= 16}
+          onClick={() => {
+            saveDefaults([...responses, { id: crypto.randomUUID(), label: newLabel.trim(), text: newText.trim() }]);
+            setNewLabel('');
+            setNewText('');
+          }}
+        >
+          {defaultResponseText.add}
+        </button>
+      </div>
+    </Card>
   );
 }

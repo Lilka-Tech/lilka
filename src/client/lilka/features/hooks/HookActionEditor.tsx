@@ -246,6 +246,11 @@ function ActionEditorRow({
   );
 }
 
+type ActionFieldsProps = {
+  action: HookActionEditorItem;
+  onUpdate: (patch: Partial<HookActionEditorItem>) => void;
+};
+
 function ActionKindFields({
   action,
   agents,
@@ -253,112 +258,132 @@ function ActionKindFields({
   boundary,
   phase,
   onUpdate,
-}: {
-  action: HookActionEditorItem;
+}: ActionFieldsProps & {
   agents: Array<{ id: string; name: string; engine: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
   boundary: HookDraft['boundary'];
   phase: HookDraft['phase'];
-  onUpdate: (patch: Partial<HookActionEditorItem>) => void;
+}) {
+  if (action.kind === 'agent') return <AgentActionFields action={action} agents={agents} boundary={boundary} phase={phase} onUpdate={onUpdate} />;
+  if (action.kind === 'script') return <ScriptActionFields action={action} scripts={scripts} onUpdate={onUpdate} />;
+  return <GenericActionFields action={action} onUpdate={onUpdate} />;
+}
+
+function AgentActionFields({
+  action,
+  agents,
+  boundary,
+  phase,
+  onUpdate,
+}: ActionFieldsProps & {
+  agents: Array<{ id: string; name: string; engine: string }>;
+  boundary: HookDraft['boundary'];
+  phase: HookDraft['phase'];
 }) {
   return (
     <>
-      {action.kind === 'agent' ? (
-        <>
-          <label>
-            {uiText('hooks.editor.agent')}
-            <select aria-label={`${action.id} agent`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
-              <option value="">{uiText('hooks.editor.selectAgent')}</option>
-              {agents.map((agent) => (
-                <option key={agent.id} value={agent.id}>
-                  {agent.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <p>
-            {uiText('hooks.editor.engine')}: {agents.find((agent) => agent.id === action.reference)?.engine ?? '—'}
-          </p>
-          <label>
-            {uiText('hooks.editor.promptTemplate')}
-            <textarea
-              aria-label={`${action.id} prompt template`}
-              value={action.promptTemplate ?? action.input}
-              onInput={(event) => onUpdate({ promptTemplate: event.currentTarget.value })}
-            />
-          </label>
-          <p>
-            {uiText('hooks.editor.variables')}: {AGENT_PROMPT_VARIABLES.map((variable) => `{{${variable}}}`).join(', ')}
-          </p>
-          <output aria-label={`${action.id} prompt preview`}>
-            {redactProtectedEditorValue(previewAgentPrompt(action.promptTemplate ?? action.input, boundary, phase))}
-          </output>
-        </>
-      ) : action.kind === 'script' ? (
-        <>
-          <label>
-            {uiText('hooks.editor.script')}
-            <select aria-label={`${action.id} script`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
-              <option value="">{uiText('hooks.editor.selectScript')}</option>
-              {scripts.map((script) => (
-                <option key={script.id} value={script.id}>
-                  {script.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            {uiText('hooks.editor.args')}
-            <textarea
-              aria-label={`${action.id} args`}
-              value={action.scriptArgs ?? '[]'}
-              onInput={(event) => onUpdate({ scriptArgs: event.currentTarget.value })}
-            />
-          </label>
-          <label>
-            {uiText('hooks.editor.timeout')}
-            <input
-              type="number"
-              aria-label={`${action.id} timeout`}
-              value={action.timeoutMs ?? 30_000}
-              onInput={(event) => onUpdate({ timeoutMs: Number(event.currentTarget.value) })}
-            />
-          </label>
-          <label>
-            {uiText('hooks.editor.outputLimit')}
-            <input
-              type="number"
-              aria-label={`${action.id} output limit`}
-              value={action.outputLimit ?? 10_000}
-              onInput={(event) => onUpdate({ outputLimit: Number(event.currentTarget.value) })}
-            />
-          </label>
-          <output aria-label={`${action.id} script preview`}>
-            {redactProtectedEditorValue(
-              `${scripts.find((script) => script.id === action.reference)?.cwd ?? '—'} · ${scripts.find((script) => script.id === action.reference)?.permission ?? '—'} · ${action.reference} ${action.scriptArgs ?? '[]'}`,
-            )}
-          </output>
-        </>
-      ) : (
-        <>
-          <label>
-            {uiText('hooks.editor.reference')}
-            <input
-              aria-label={`${action.id} reference`}
-              value={redactProtectedEditorValue(action.reference)}
-              onInput={(event) => onUpdate({ reference: event.currentTarget.value })}
-            />
-          </label>
-          <label>
-            {uiText('hooks.editor.input')}
-            <textarea
-              aria-label={`${action.id} input`}
-              value={redactProtectedEditorValue(action.input)}
-              onInput={(event) => onUpdate({ input: event.currentTarget.value })}
-            />
-          </label>
-        </>
-      )}
+      <label>
+        {uiText('hooks.editor.agent')}
+        <select aria-label={`${action.id} agent`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
+          <option value="">{uiText('hooks.editor.selectAgent')}</option>
+          {agents.map((agent) => (
+            <option key={agent.id} value={agent.id}>
+              {agent.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>
+        {uiText('hooks.editor.engine')}: {agents.find((agent) => agent.id === action.reference)?.engine ?? '—'}
+      </p>
+      <label>
+        {uiText('hooks.editor.promptTemplate')}
+        <textarea
+          aria-label={`${action.id} prompt template`}
+          value={action.promptTemplate ?? action.input}
+          onInput={(event) => onUpdate({ promptTemplate: event.currentTarget.value })}
+        />
+      </label>
+      <p>
+        {uiText('hooks.editor.variables')}: {AGENT_PROMPT_VARIABLES.map((variable) => `{{${variable}}}`).join(', ')}
+      </p>
+      <output aria-label={`${action.id} prompt preview`}>
+        {redactProtectedEditorValue(previewAgentPrompt(action.promptTemplate ?? action.input, boundary, phase))}
+      </output>
+    </>
+  );
+}
+
+function ScriptActionFields({
+  action,
+  scripts,
+  onUpdate,
+}: ActionFieldsProps & {
+  scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+}) {
+  return (
+    <>
+      <label>
+        {uiText('hooks.editor.script')}
+        <select aria-label={`${action.id} script`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
+          <option value="">{uiText('hooks.editor.selectScript')}</option>
+          {scripts.map((script) => (
+            <option key={script.id} value={script.id}>
+              {script.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        {uiText('hooks.editor.args')}
+        <textarea aria-label={`${action.id} args`} value={action.scriptArgs ?? '[]'} onInput={(event) => onUpdate({ scriptArgs: event.currentTarget.value })} />
+      </label>
+      <label>
+        {uiText('hooks.editor.timeout')}
+        <input
+          type="number"
+          aria-label={`${action.id} timeout`}
+          value={action.timeoutMs ?? 30_000}
+          onInput={(event) => onUpdate({ timeoutMs: Number(event.currentTarget.value) })}
+        />
+      </label>
+      <label>
+        {uiText('hooks.editor.outputLimit')}
+        <input
+          type="number"
+          aria-label={`${action.id} output limit`}
+          value={action.outputLimit ?? 10_000}
+          onInput={(event) => onUpdate({ outputLimit: Number(event.currentTarget.value) })}
+        />
+      </label>
+      <output aria-label={`${action.id} script preview`}>
+        {redactProtectedEditorValue(
+          `${scripts.find((script) => script.id === action.reference)?.cwd ?? '—'} · ${scripts.find((script) => script.id === action.reference)?.permission ?? '—'} · ${action.reference} ${action.scriptArgs ?? '[]'}`,
+        )}
+      </output>
+    </>
+  );
+}
+
+function GenericActionFields({ action, onUpdate }: ActionFieldsProps) {
+  return (
+    <>
+      <label>
+        {uiText('hooks.editor.reference')}
+        <input
+          aria-label={`${action.id} reference`}
+          value={redactProtectedEditorValue(action.reference)}
+          onInput={(event) => onUpdate({ reference: event.currentTarget.value })}
+        />
+      </label>
+      <label>
+        {uiText('hooks.editor.input')}
+        <textarea
+          aria-label={`${action.id} input`}
+          value={redactProtectedEditorValue(action.input)}
+          onInput={(event) => onUpdate({ input: event.currentTarget.value })}
+        />
+      </label>
     </>
   );
 }

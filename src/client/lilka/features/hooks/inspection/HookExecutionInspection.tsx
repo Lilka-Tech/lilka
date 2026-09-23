@@ -66,19 +66,27 @@ export function HookExecutionInspection({ projectId, items }: { projectId?: stri
 function normalizeTraceItem(row: Record<string, unknown>): HookInspectionItem {
   const payload = (row.payload && typeof row.payload === 'object' ? row.payload : {}) as Record<string, unknown>;
   return {
-    id: String(row.id ?? ''),
-    sourceScope: String(payload.sourceScope ?? 'unknown'),
-    resolutionReason: String(payload.resolutionReason ?? 'captured plan'),
-    conditionOutcome: String(payload.conditionOutcome ?? 'not recorded'),
-    order: Number(payload.order ?? 0),
-    tieBreak: String(payload.tieBreak ?? 'stable id'),
-    executor: String(payload.executor ?? 'unknown'),
-    failurePolicy: String(payload.failurePolicy ?? 'stop'),
+    id: traceString(row.id, ''),
+    sourceScope: traceString(payload.sourceScope, 'unknown'),
+    resolutionReason: traceString(payload.resolutionReason, 'captured plan'),
+    conditionOutcome: traceString(payload.conditionOutcome, 'not recorded'),
+    order: traceNumber(payload.order, 0),
+    tieBreak: traceString(payload.tieBreak, 'stable id'),
+    executor: traceString(payload.executor, 'unknown'),
+    failurePolicy: traceString(payload.failurePolicy, 'stop'),
     fallback: payload.fallback ? String(payload.fallback) : null,
-    status: String(row.status ?? payload.status ?? 'unknown'),
-    timingMs: Number(payload.timingMs ?? 0),
-    attempt: Number(payload.attempt ?? 1),
-    effectSummary: String(payload.effectSummary ?? 'none'),
-    correlationId: String(payload.correlationId ?? row.traceId ?? 'unknown'),
+    status: traceString(row.status ?? payload.status, 'unknown'),
+    timingMs: traceNumber(payload.timingMs, 0),
+    attempt: traceNumber(payload.attempt, 1),
+    effectSummary: traceString(payload.effectSummary, 'none'),
+    correlationId: traceString(payload.correlationId ?? row.traceId, 'unknown'),
   };
+}
+
+function traceString(value: unknown, fallback: string): string {
+  return String(value ?? fallback);
+}
+
+function traceNumber(value: unknown, fallback: number): number {
+  return Number(value ?? fallback);
 }
