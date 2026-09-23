@@ -54,3 +54,11 @@ The mutated file was restored; the disposable checkout returned to clean porcela
 1. **Build gate, major:** Resolve the remaining repository Biome errors (including interleaved Hook changes), then rerun the exact build gate and full E2E. No completion claim is supported while `bun run check` exits 1.
 
 **Overall:** not ready for PASS. SADL-03, SADL-07, SADL-12 and SADL-14 evidence gaps are closed; the global gate is the remaining blocker. No implementation or test files were changed by this verifier.
+
+## Gate continuation on 2026-09-23
+
+The implementation was checked again in isolated Git worktrees while the shared checkout continued its separate Hook/runtime migration. On clean `359f0afa6`, `bun run build` passed. `bun run test` first found a stale `test/test-manifest.json`; after regenerating that manifest in the disposable worktree, **1186/1197 batches passed**. The 11 failing batches cover plugin Hook import, snapshot merge, locale keys, project behaviors, harness Git, conversation generation, cognitive child execution, subagent execution, ToolSet lifecycle, auxiliary behaviors, and hidden behavior resources. Commit provenance and the failing expectations point to interleaved Hook/runtime migration; the System 1 journal, choice engine, child plan, and chat batches passed. This full-suite run does not support a PASS verdict.
+
+The full `bun run test:e2e` on the same clean commit reached test 203/225 and exited at its configured **600000 ms** bound. All eight System 1/ACP/generative/inspector browser scenarios passed. Existing Tool error, Agency, and Code chat scenarios failed before the timeout; the unrun final 22 scenarios are unverified. `bun run build` passed independently. These results do not replace a complete E2E pass.
+
+On a later clean `b67505f92`, `bun run check` passed the runtime policy and TypeScript phases, then found six Biome errors across five files. Applying only Biome's format/import fixes in that disposable worktree cleared Biome, and `check` proceeded to Knip, which reported 11 unused legacy behavior files. The shared checkout already staged removal of most of those files as part of the concurrent migration. No isolated fix was copied over those staged changes. The feature verdict remains **FAIL** until the migrated tree passes the exact gates and the Verifier rechecks it.
