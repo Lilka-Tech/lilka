@@ -24,6 +24,12 @@ export class ExecHelper {
       ExecHelper.bindProcessHandlers(context, options, resolve, reject);
       ExecHelper.bindAbortHandler(context, options, killAndReject);
       ExecHelper.bindTimeoutHandler(context, options, killAndReject);
+      if (options.stdin !== undefined) {
+        context.child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
+          if (error.code !== 'EPIPE') killAndReject(ExecFileErrorCode.Abort, `stdin failed: ${error.message}`);
+        });
+        context.child.stdin?.end(options.stdin);
+      }
     });
   }
 
@@ -42,7 +48,7 @@ export class ExecHelper {
       env: options.env,
       shell: options.shell ?? false,
       detached: process.platform !== 'win32',
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [options.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     });
   }
 

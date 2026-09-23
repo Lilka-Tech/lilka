@@ -1,6 +1,7 @@
 import { ChildProcess } from 'node:child_process';
 
 export interface ExecFileOptions {
+  stdin?: string;
   timeout?: number;
   abortSignal?: AbortSignal;
   maxBuffer?: number;

@@ -268,7 +268,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-16 | Failure policy | T1 | Complete |
 | HAR-17 | Failure policy | T1 | Complete |
 | HAR-18 | Failure policy | T4, T14 | Complete |
-| HAR-19 | Memory and context | T9-T12, F6 | In Progress |
+| HAR-19 | Memory and context | T9-T12, F6 | Complete |
 | HAR-20 | Memory and context | T3, T9 | Complete |
 | HAR-21 | Memory and context | T12, T15 | Complete |
 | HAR-22 | Memory and context | T11 | Complete |

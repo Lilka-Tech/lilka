@@ -30,7 +30,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { FileContentContract } from '../../domain/contracts/file-content.contract';
 import { KnowledgeContextContract } from '../../domain/contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
-import { encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
+import { encodeCompressionHookResult, encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { HookContentStore } from '../../domain/services/hook-content-store';
 import type { StableLifecycleEvent } from '../../domain/services/stable-agent-lifecycle';
 import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
@@ -109,13 +109,24 @@ export class HookLifecycleActionExecutor {
         query,
       });
       const selected = userMemory ? bundle.userMemory : bundle.projectMemory;
-      return { value: selected ? renderMemoryScopeInstructions(selected) : '', section: 'memory' };
+      return {
+        value: selected ? renderMemoryScopeInstructions(selected) : '',
+        section: 'memory',
+      };
     }
     if (sourceId === 'knowledge' || sourceId === 'vector') {
-      const value = await this.knowledge.buildContext({ agentId: scope.agent as UUID, projectId: scope.project as UUID, query });
+      const value = await this.knowledge.buildContext({
+        agentId: scope.agent as UUID,
+        projectId: scope.project as UUID,
+        query,
+      });
       return { value, section: 'knowledge' };
     }
-    if (sourceId === 'file') return { value: await this.files.readText(query, scope.project), section: 'files' };
+    if (sourceId === 'file')
+      return {
+        value: await this.files.readText(query, scope.project),
+        section: 'files',
+      };
     throw new Error('HOOK_RETRIEVAL_SOURCE_UNAVAILABLE');
   }
 
@@ -234,7 +245,13 @@ export class HookLifecycleActionExecutor {
       id: randomUUID(),
       hookExecutionId: runId,
       actionId: config.id,
-      actionSnapshot: { kind: 'memory-extraction', config: structuredClone(config), revision, scope: { ...scope }, target },
+      actionSnapshot: {
+        kind: 'memory-extraction',
+        config: structuredClone(config),
+        revision,
+        scope: { ...scope },
+        target,
+      },
     });
     return {};
   }
@@ -250,7 +267,7 @@ export class HookLifecycleActionExecutor {
     if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
-    const prompt = resolveAgentPromptTemplate(String(config.inputTemplate), event);
+    const prompt = this.agentPrompt(config.inputTemplate, event, state);
     const cancellation = new AbortController();
     const abort = () => cancellation.abort();
     event.signal?.addEventListener('abort', abort, { once: true });
@@ -266,14 +283,38 @@ export class HookLifecycleActionExecutor {
       abortSignal: cancellation.signal,
     });
     try {
-      while (!(await stream.next()).done) {
-        /* Drain the normal Agent run. */
-      }
+      const response = await this.readAgentResponse(stream);
+      return {
+        identity: { agentId: reference.id },
+        ...this.contextOutput(event, response),
+      };
     } finally {
       clearTimeout(timeout);
       event.signal?.removeEventListener('abort', abort);
     }
-    return { identity: { agentId: reference.id } };
+  }
+
+  private agentPrompt(template: string, event: StableLifecycleEvent, state: Record<string, unknown>): string {
+    const prompt = resolveAgentPromptTemplate(String(template), event);
+    const context = state.context as { sourceText?: unknown; query?: unknown } | undefined;
+    if (event.operationKind === 'compression' && typeof context?.sourceText === 'string')
+      return `${prompt}\n\n## Conversation to compress\n${context.sourceText}`;
+    if (event.operationKind === 'assembly' && typeof context?.query === 'string') return `${prompt}\n\n## Current user request\n${context.query}`;
+    return prompt;
+  }
+
+  private async readAgentResponse(stream: AsyncGenerator<unknown>): Promise<string> {
+    let response = '';
+    while (true) {
+      const next = await stream.next();
+      if (next.done) break;
+      const value = next.value;
+      const chunk = value as { type?: string; text?: string };
+      if (chunk.type !== 'text-delta' || typeof chunk.text !== 'string') continue;
+      response += chunk.text;
+      if (response.length > 100_000) throw new Error('HOOK_CONTEXT_OUTPUT_TOO_LARGE');
+    }
+    return response;
   }
 
   private async executeScript(
@@ -299,9 +340,43 @@ export class HookLifecycleActionExecutor {
       maxBuffer: config.outputLimit,
       abortSignal: event.signal,
       env: { ...process.env, ...sandbox.env },
+      stdin: this.scriptInput(event, state),
     });
     if (result.exitCode !== 0) throw new Error('HOOK_PROCESS_NON_ZERO_EXIT');
-    return {};
+    return this.contextOutput(event, result.stdout);
+  }
+
+  private scriptInput(event: StableLifecycleEvent, state: Record<string, unknown>): string | undefined {
+    if (event.boundary !== 'context' || event.phase !== 'before') return undefined;
+    const context = state.context as { sourceText?: unknown; query?: unknown } | undefined;
+    if (event.operationKind === 'compression' && typeof context?.sourceText === 'string') return context.sourceText;
+    if (event.operationKind === 'assembly' && typeof context?.query === 'string') return context.query;
+    return undefined;
+  }
+
+  private contextOutput(event: StableLifecycleEvent, output: string): ActionExecutionResult {
+    if (event.boundary !== 'context' || event.phase !== 'before' || !output.trim()) return {};
+    if (event.operationKind === 'compression') {
+      return {
+        effects: [
+          {
+            type: 'context.replace',
+            target: 'messages',
+            contentRef: this.content.put(encodeCompressionHookResult(output.trim())),
+          },
+        ],
+      };
+    }
+    if (event.operationKind !== 'assembly') return {};
+    return {
+      effects: [
+        {
+          type: 'context.append',
+          section: 'memory',
+          contentRef: this.content.put(output.trim()),
+        },
+      ],
+    };
   }
 
   private async loadAgentsInstructions(
@@ -339,7 +414,10 @@ export class HookLifecycleActionExecutor {
       const location = await this.portableRoots.resolveForProject(project);
       fileId = `${projectId}:${location.mode}:agents.md`;
       const raw = (await this.portableFiles.readText(location.root, 'agents.md')).trim();
-      return { value: raw ? `# ${location.mode === 'dedicated' ? 'Harness repository' : '.agents'}/agents.md\n\n${raw}` : '', fileId };
+      return {
+        value: raw ? `# ${location.mode === 'dedicated' ? 'Harness repository' : '.agents'}/agents.md\n\n${raw}` : '',
+        fileId,
+      };
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       return { value: '', fileId };
@@ -349,7 +427,16 @@ export class HookLifecycleActionExecutor {
   private instructionResult(value: string, fileId: string | null, cacheDecision: string): ActionExecutionResult {
     const metadata = { fileId, cacheDecision };
     if (!value) return { metadata };
-    return { metadata, effects: [{ type: 'context.append', section: 'instructions', contentRef: this.content.put(value) }] };
+    return {
+      metadata,
+      effects: [
+        {
+          type: 'context.append',
+          section: 'instructions',
+          contentRef: this.content.put(value),
+        },
+      ],
+    };
   }
 
   private filterRtk(output: string, signal?: AbortSignal): Promise<string> {

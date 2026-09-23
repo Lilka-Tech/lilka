@@ -11,7 +11,7 @@ import { loadAiRuntime } from '@/server/shared/modules/ai/ai-runtime';
 import { assertGenerationAllowed } from '@/server/shared/modules/ai/generation-execution-policy';
 import { CODEX_COMPACTION_PROMPT } from '@/server/shared/prompts/codex-compaction.prompt';
 import type { StoredStreamPart } from '@/server/shared/types/message-generation.type';
-import { decodeCompressionHookSelection } from './compression-hook-selection';
+import { decodeCompressionHookResult, decodeCompressionHookSelection } from './compression-hook-selection';
 import { HookContentStore } from './hook-content-store';
 
 const RETAINED_STEPS_CONTEXT_RATIO = 0.2;
@@ -53,7 +53,7 @@ export class MidGenerationCompactionService {
     @Optional() private readonly hookContent?: HookContentStore,
   ) {}
 
-  async compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
+  compact(input: MidGenerationCompactionInput): Promise<MidGenerationCompactionResult> {
     const event =
       input.projectId && this.hookSink && this.hookContent
         ? {
@@ -66,35 +66,56 @@ export class MidGenerationCompactionService {
             operationKind: 'compression',
           }
         : null;
+    return event ? this.compactWithHook(input, event) : this.compactCore(input);
+  }
+
+  private async compactWithHook(
+    input: MidGenerationCompactionInput,
+    event: Parameters<ScopedLifecycleSink['execute']>[0],
+  ): Promise<MidGenerationCompactionResult> {
     let state: Record<string, unknown> = {};
-    let selectedPrompt: string | undefined;
     try {
-      if (event) {
-        await this.hookSink!.execute({ ...event, boundary: 'run', trigger: 'manual' }, {});
-        state = await this.hookSink!.execute(event, { context: { tokenCount: input.steps.reduce((total, step) => total + this.estimateStepTokens(step), 0) } });
-        const reference = (state.context as { messages?: unknown } | undefined)?.messages;
-        const selected = typeof reference === 'string' ? decodeCompressionHookSelection(this.hookContent!.take(reference)) : null;
-        if (!selected) {
-          const retainedCount = Math.max(1, this.computeRetainedStepCount(input.steps, input.contextWindow));
-          const skipped = { summary: '', retainedSteps: input.steps.slice(-retainedCount), fallbackUsed: true };
-          await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
-          return skipped;
-        }
-        selectedPrompt = selected.systemPrompt;
-      }
-      const result = await this.compactCore(input, selectedPrompt);
-      if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
+      const selection = await this.selectCompressionHook(input, event);
+      state = selection.state;
+      const result =
+        selection.defaultPromptSelected || selection.selectedSummary
+          ? await this.compactCore(input, selection.selectedPrompt, selection.selectedSummary)
+          : this.skippedCompression(input);
+      await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
       return result;
     } catch (error) {
-      if (event) await this.hookSink!.execute({ ...event, phase: 'error' }, { context: state.context });
+      await this.hookSink!.execute({ ...event, phase: 'error' }, { context: state.context });
       throw error;
     } finally {
-      if (event) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'after' }, {});
+      await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'after' }, {});
     }
   }
 
-  private async compactCore(input: MidGenerationCompactionInput, selectedPrompt?: string): Promise<MidGenerationCompactionResult> {
-    assertGenerationAllowed('generative_mid_compaction');
+  private skippedCompression(input: MidGenerationCompactionInput): MidGenerationCompactionResult {
+    const retainedCount = Math.max(1, this.computeRetainedStepCount(input.steps, input.contextWindow));
+    return { summary: '', retainedSteps: input.steps.slice(-retainedCount), fallbackUsed: true };
+  }
+
+  private async selectCompressionHook(input: MidGenerationCompactionInput, event: Parameters<ScopedLifecycleSink['execute']>[0]) {
+    await this.hookSink!.execute({ ...event, boundary: 'run', trigger: 'manual' }, {});
+    const retainedCount = this.computeRetainedStepCount(input.steps, input.contextWindow);
+    const sourceText = this.formatStepsForSummary(input.steps.slice(0, input.steps.length - retainedCount));
+    const state = await this.hookSink!.execute(event, {
+      context: { tokenCount: input.steps.reduce((total, step) => total + this.estimateStepTokens(step), 0), sourceText },
+    });
+    const reference = (state.context as { messages?: unknown } | undefined)?.messages;
+    const output = typeof reference === 'string' ? this.hookContent!.take(reference) : null;
+    const selected = output ? decodeCompressionHookSelection(output) : null;
+    return {
+      state,
+      selectedPrompt: selected?.systemPrompt,
+      selectedSummary: output ? (decodeCompressionHookResult(output) ?? undefined) : undefined,
+      defaultPromptSelected: selected !== null,
+    };
+  }
+
+  private async compactCore(input: MidGenerationCompactionInput, selectedPrompt?: string, selectedSummary?: string): Promise<MidGenerationCompactionResult> {
+    if (!selectedSummary) assertGenerationAllowed('generative_mid_compaction');
     const { steps, contextWindow, taskId } = input;
     if (!taskId) throw new Error('MID_GENERATION_CHECKPOINT_OWNER_REQUIRED');
     input.modelMetadata = {
@@ -120,8 +141,14 @@ export class MidGenerationCompactionService {
       stepsText,
     ].join('\n');
 
-    const { journalCall, requestSnapshot } = await this.startCompactionCall(input, taskId, stepsToCompact, retainedSteps, userPrompt);
-    const { summary, fallbackUsed, summaryFailure } = await this.generateCompactionSummary(input, userPrompt, stepsToCompact, retainedSteps, journalCall);
+    const { journalCall, requestSnapshot, summary, fallbackUsed, summaryFailure } = await this.resolveCompactionSummary({
+      input,
+      taskId,
+      stepsToCompact,
+      retainedSteps,
+      userPrompt,
+      selectedSummary,
+    });
 
     if (summaryFailure) {
       await this.persistFailedCheckpoint(input, stepsToCompact, retainedSteps, summaryFailure, journalCall?.id, requestSnapshot?.id);
@@ -143,6 +170,23 @@ export class MidGenerationCompactionService {
       modelCallId: fallbackUsed ? undefined : journalCall?.id,
       fallbackUsed,
     };
+  }
+
+  private async resolveCompactionSummary(params: {
+    input: MidGenerationCompactionInput;
+    taskId: string;
+    stepsToCompact: StoredStreamPart[];
+    retainedSteps: StoredStreamPart[];
+    userPrompt: string;
+    selectedSummary?: string;
+  }) {
+    if (params.selectedSummary) {
+      return { journalCall: null, requestSnapshot: null, summary: params.selectedSummary, fallbackUsed: false, summaryFailure: null };
+    }
+    const { input, taskId, stepsToCompact, retainedSteps, userPrompt } = params;
+    const { journalCall, requestSnapshot } = await this.startCompactionCall(input, taskId, stepsToCompact, retainedSteps, userPrompt);
+    const result = await this.generateCompactionSummary(input, userPrompt, stepsToCompact, retainedSteps, journalCall);
+    return { journalCall, requestSnapshot, ...result };
   }
 
   private async startCompactionCall(

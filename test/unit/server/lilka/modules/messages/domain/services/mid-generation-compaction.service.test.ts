@@ -1,9 +1,72 @@
 import { describe, expect, it } from 'bun:test';
+import { encodeCompressionHookResult } from '@/server/lilka/messages/domain/services/compression-hook-selection';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
 import { MidGenerationCompactionService } from '@/server/lilka/messages/domain/services/mid-generation-compaction.service';
 import { createPinoLoggerMock } from '../../../../../../../utils/logger.mock';
 
 describe('MidGenerationCompactionService checkpoints', () => {
+  it('persists a configured Hook compressor result without calling the default model', async () => {
+    const content = new HookContentStore();
+    const checkpoints: Array<Record<string, unknown>> = [];
+    const service = new MidGenerationCompactionService(
+      createPinoLoggerMock() as any,
+      {
+        append: async (input: Record<string, unknown>) => {
+          checkpoints.push(input);
+          return { id: 'checkpoint-hook', version: 1 };
+        },
+      } as any,
+      {
+        ensureTaskTrace: async () => ({ id: 'trace-hook' }),
+        appendTaskEvent: async () => ({ id: 'event-hook' }),
+        captureTaskContext: async () => ({ id: 'snapshot-hook' }),
+      } as any,
+      undefined,
+      {
+        execute: async (event: { boundary: string; phase: string }, state: Record<string, unknown>) => {
+          if (event.boundary !== 'context' || event.phase !== 'before') return state;
+          expect((state.context as { sourceText: string }).sourceText).toContain('read_file');
+          return {
+            context: {
+              ...(state.context as object),
+              messages: content.put(encodeCompressionHookResult('User decided to keep the file.')),
+            },
+          };
+        },
+      } as any,
+      content,
+    );
+    const result = await service.compact({
+      model: {} as any,
+      userPrompt: 'Continue',
+      steps: [
+        {
+          type: 'tool-call',
+          toolCallId: 'call-1',
+          toolName: 'read_file',
+          input: { path: '/safe/file' },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call-1',
+          toolName: 'read_file',
+          output: 'contents',
+        },
+      ] as any,
+      contextWindow: 100,
+      taskId: 'task-hook',
+      projectId: 'project-hook',
+    });
+    expect(result).toMatchObject({
+      summary: 'User decided to keep the file.',
+      fallbackUsed: false,
+      checkpointId: 'checkpoint-hook',
+    });
+    expect(checkpoints[0]).toMatchObject({
+      summary: 'User decided to keep the file.',
+      modelCallId: undefined,
+    });
+  });
   it('uses a bounded retained tail when the captured compression Hook skips the model compressor', async () => {
     const phases: string[] = [];
     const service = new MidGenerationCompactionService(
@@ -26,7 +89,14 @@ describe('MidGenerationCompactionService checkpoints', () => {
     const result = await service.compact({
       model: {} as any,
       userPrompt: 'continue',
-      steps: [{ type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'long result' }] as any,
+      steps: [
+        {
+          type: 'tool-result',
+          toolCallId: 'call-1',
+          toolName: 'read_file',
+          output: 'long result',
+        },
+      ] as any,
       contextWindow: 100,
       taskId: 'task-id',
       projectId: 'project-id',
@@ -42,7 +112,11 @@ describe('MidGenerationCompactionService checkpoints', () => {
     const checkpoints = {
       append: async (input: Record<string, unknown>) => {
         appended.push(input);
-        return { id: `checkpoint-${appended.length}`, version: appended.length, ...input };
+        return {
+          id: `checkpoint-${appended.length}`,
+          version: appended.length,
+          ...input,
+        };
       },
     };
     const traces = {
@@ -62,23 +136,45 @@ describe('MidGenerationCompactionService checkpoints', () => {
       model: {} as any,
       userPrompt: 'finish the task',
       steps: [
-        { type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/safe/file' } },
-        { type: 'tool-result', toolCallId: 'call-1', toolName: 'read_file', output: 'contents' },
+        {
+          type: 'tool-call',
+          toolCallId: 'call-1',
+          toolName: 'read_file',
+          input: { path: '/safe/file' },
+        },
+        {
+          type: 'tool-result',
+          toolCallId: 'call-1',
+          toolName: 'read_file',
+          output: 'contents',
+        },
       ] as any,
       contextWindow: 100,
       taskId: 'task-id',
       stepId: 'step-id',
-      modelMetadata: { modelName: 'local-qwen', apiKey: 'must-not-reach-storage-unredacted' },
+      modelMetadata: {
+        modelName: 'local-qwen',
+        apiKey: 'must-not-reach-storage-unredacted',
+      },
     });
 
     expect(result.summary).toContain('CHECKPOINT SUMMARY');
     expect(appended).toHaveLength(2);
-    expect(appended[0]).toMatchObject({ status: 'failed', reason: 'mid-generation-summary-failed' });
-    expect(appended[1]).toMatchObject({ reason: 'mid-generation-context-window-fallback', traceId: 'trace-id' });
+    expect(appended[0]).toMatchObject({
+      status: 'failed',
+      reason: 'mid-generation-summary-failed',
+    });
+    expect(appended[1]).toMatchObject({
+      reason: 'mid-generation-context-window-fallback',
+      traceId: 'trace-id',
+    });
     expect(traceEvents.map((event) => event.type)).toEqual(['context.compaction_failed', 'context.compacted']);
     expect(snapshots[0]).toMatchObject({
       stepId: 'step-id',
-      context: { kind: 'mid-generation-resume', activeCheckpointId: 'checkpoint-2' },
+      context: {
+        kind: 'mid-generation-resume',
+        activeCheckpointId: 'checkpoint-2',
+      },
     });
   });
 
@@ -103,7 +199,14 @@ describe('MidGenerationCompactionService checkpoints', () => {
       service.compact({
         model: {} as any,
         userPrompt: 'finish the task',
-        steps: [{ type: 'tool-call', toolCallId: 'call-1', toolName: 'read_file', input: { path: '/safe/file' } }] as any,
+        steps: [
+          {
+            type: 'tool-call',
+            toolCallId: 'call-1',
+            toolName: 'read_file',
+            input: { path: '/safe/file' },
+          },
+        ] as any,
         contextWindow: 100,
         taskId: 'task-id',
       }),
