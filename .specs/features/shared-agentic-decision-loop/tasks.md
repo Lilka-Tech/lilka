@@ -96,6 +96,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 ### Phase 2: Action runtime
 
 ### T5: Map Agent instructions to Jev choice state
+**Status:** Complete
 **What:** Compose trusted `state` from the effective Agent system prompt and applicable instruction blocks for every Jev choice, with user text and Tool observations kept separate.
 **Where:** `src/server/lilka/messages/outbound/adapters/system-one-state.adapter.ts`
 **Depends on:** T4
