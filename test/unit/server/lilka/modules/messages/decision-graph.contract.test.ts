@@ -8,10 +8,27 @@ const base = () => ({
   maxSteps: 16,
   maxProviderCalls: 8,
   nodes: [
-    { id: 'choice', kind: 'choice' as const, prompt: 'What next?', enabled: true, order: 0, options: [{ id: 'done', description: 'Finish' }], sources: [] },
+    {
+      id: 'choice',
+      kind: 'choice' as const,
+      prompt: 'What next?',
+      enabled: true,
+      order: 0,
+      options: [{ id: 'done', description: 'Finish' }],
+      sources: [],
+    },
     { id: 'end', kind: 'terminal' as const, result: 'completed' as const },
   ],
-  edges: [{ id: 'edge', from: 'choice', port: 'done', to: 'end', priority: 0, enabled: true }],
+  edges: [
+    {
+      id: 'edge',
+      from: 'choice',
+      port: 'done',
+      to: 'end',
+      priority: 0,
+      enabled: true,
+    },
+  ],
 });
 const issuePaths = (value: unknown) => {
   const result = DecisionGraphV1Schema.safeParse(value);
@@ -20,16 +37,63 @@ const issuePaths = (value: unknown) => {
 
 describe('DecisionGraphV1', () => {
   test('parses a typed Choice graph', () => expect(DecisionGraphV1Schema.safeParse(base()).success).toBe(true));
-  test('permits an empty editable graph', () => expect(DecisionGraphV1Schema.safeParse({ ...base(), entryNodeId: null, nodes: [], edges: [] }).success).toBe(true));
+  test('permits an empty editable graph', () =>
+    expect(
+      DecisionGraphV1Schema.safeParse({
+        ...base(),
+        entryNodeId: null,
+        nodes: [],
+        edges: [],
+      }).success,
+    ).toBe(true));
   test('reports duplicate node IDs', () => expect(issuePaths({ ...base(), nodes: [...base().nodes, base().nodes[0]] })).toContain('nodes.2.id'));
   test('reports duplicate edge IDs', () => expect(issuePaths({ ...base(), edges: [...base().edges, base().edges[0]] })).toContain('edges.1.id'));
-  test('reports a missing source', () => expect(issuePaths({ ...base(), edges: [{ ...base().edges[0], from: 'missing' }] })).toContain('edges.0.from'));
+  test('reports a missing source', () =>
+    expect(
+      issuePaths({
+        ...base(),
+        edges: [{ ...base().edges[0], from: 'missing' }],
+      }),
+    ).toContain('edges.0.from'));
   test('reports a missing target', () => expect(issuePaths({ ...base(), edges: [{ ...base().edges[0], to: 'missing' }] })).toContain('edges.0.to'));
   test('reports an unavailable entry', () => expect(issuePaths({ ...base(), entryNodeId: 'missing' })).toContain('entryNodeId'));
   test('reports overlapping Score ranges', () => {
-    const score = { id: 'score', kind: 'score', prompt: 'How risky?', enabled: true, order: 0, legend: [{ id: 'low', label: 'Low', value: 0 }], ranges: [{ id: 'a', minimum: 0, maximum: 0.6 }, { id: 'b', minimum: 0.5, maximum: 1 }] };
-    expect(issuePaths({ ...base(), entryNodeId: 'score', nodes: [score, base().nodes[1]], edges: [] })).toContain('nodes.0.ranges.1');
+    const score = {
+      id: 'score',
+      kind: 'score',
+      prompt: 'How risky?',
+      enabled: true,
+      order: 0,
+      legend: [{ id: 'low', label: 'Low', value: 0 }],
+      ranges: [
+        { id: 'a', minimum: 0, maximum: 0.6 },
+        { id: 'b', minimum: 0.5, maximum: 1 },
+      ],
+    };
+    expect(
+      issuePaths({
+        ...base(),
+        entryNodeId: 'score',
+        nodes: [score, base().nodes[1]],
+        edges: [],
+      }),
+    ).toContain('nodes.0.ranges.1');
   });
   test('rejects an unbounded step budget', () => expect(issuePaths({ ...base(), maxSteps: 0 })).toContain('maxSteps'));
-  test('accepts a bounded cycle', () => expect(DecisionGraphV1Schema.safeParse({ ...base(), edges: [{ id: 'repeat', from: 'choice', port: 'done', to: 'choice', priority: 0, enabled: true }] }).success).toBe(true));
+  test('accepts a bounded cycle', () =>
+    expect(
+      DecisionGraphV1Schema.safeParse({
+        ...base(),
+        edges: [
+          {
+            id: 'repeat',
+            from: 'choice',
+            port: 'done',
+            to: 'choice',
+            priority: 0,
+            enabled: true,
+          },
+        ],
+      }).success,
+    ).toBe(true));
 });

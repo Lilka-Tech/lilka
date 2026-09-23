@@ -27,8 +27,26 @@ const scoreNode = z.object({
   prompt,
   enabled: z.boolean(),
   order: priority,
-  legend: z.array(z.object({ id, label: z.string().trim().min(1), value: z.number().finite() })).min(1).max(32),
-  ranges: z.array(z.object({ id, minimum: z.number().finite(), maximum: z.number().finite() })).min(1).max(32),
+  legend: z
+    .array(
+      z.object({
+        id,
+        label: z.string().trim().min(1),
+        value: z.number().finite(),
+      }),
+    )
+    .min(1)
+    .max(32),
+  ranges: z
+    .array(
+      z.object({
+        id,
+        minimum: z.number().finite(),
+        maximum: z.number().finite(),
+      }),
+    )
+    .min(1)
+    .max(32),
 });
 const toolNode = z.object({
   id,
@@ -54,58 +72,104 @@ export const DecisionGraphEdgeSchema = z.object({
   priority,
   enabled: z.boolean(),
 });
-export const DecisionGraphV1Schema = z.object({
-  version: z.literal(1),
-  revision: z.number().int().nonnegative(),
-  entryNodeId: id.nullable(),
-  maxSteps: z.number().int().min(1).max(256),
-  maxProviderCalls: z.number().int().min(1).max(256),
-  nodes: z.array(DecisionGraphNodeSchema).max(128),
-  edges: z.array(DecisionGraphEdgeSchema).max(512),
-}).superRefine((graph, ctx) => {
-  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
-  const seenNodes = new Set<string>();
-  graph.nodes.forEach((node, index) => {
-    if (seenNodes.has(node.id)) ctx.addIssue({ code: 'custom', path: ['nodes', index, 'id'], message: 'Duplicate node ID' });
-    seenNodes.add(node.id);
-    if (node.kind === 'choice') {
-      const seenOptions = new Set<string>();
-      node.options.forEach((option, optionIndex) => {
-        if (seenOptions.has(option.id)) ctx.addIssue({ code: 'custom', path: ['nodes', index, 'options', optionIndex, 'id'], message: 'Duplicate option ID' });
-        seenOptions.add(option.id);
-      });
-    }
-    if (node.kind === 'score') {
-      node.ranges.forEach((range, rangeIndex) => {
-        if (range.minimum > range.maximum) ctx.addIssue({ code: 'custom', path: ['nodes', index, 'ranges', rangeIndex], message: 'Invalid score range' });
-        if (node.ranges.some((earlier, earlierIndex) => earlierIndex < rangeIndex && range.minimum <= earlier.maximum && earlier.minimum <= range.maximum)) {
-          ctx.addIssue({ code: 'custom', path: ['nodes', index, 'ranges', rangeIndex], message: 'Overlapping score range' });
-        }
-      });
+type GraphNode = z.infer<typeof DecisionGraphNodeSchema>;
+type GraphEdge = z.infer<typeof DecisionGraphEdgeSchema>;
+
+function validateChoice(node: Extract<GraphNode, { kind: 'choice' }>, index: number, ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  node.options.forEach((option, optionIndex) => {
+    if (seen.has(option.id)) ctx.addIssue({ code: 'custom', path: ['nodes', index, 'options', optionIndex, 'id'], message: 'Duplicate option ID' });
+    seen.add(option.id);
+  });
+}
+
+function validateScore(node: Extract<GraphNode, { kind: 'score' }>, index: number, ctx: z.RefinementCtx): void {
+  node.ranges.forEach((range, rangeIndex) => {
+    if (range.minimum > range.maximum) ctx.addIssue({ code: 'custom', path: ['nodes', index, 'ranges', rangeIndex], message: 'Invalid score range' });
+    if (node.ranges.some((earlier, earlierIndex) => earlierIndex < rangeIndex && range.minimum <= earlier.maximum && earlier.minimum <= range.maximum)) {
+      ctx.addIssue({ code: 'custom', path: ['nodes', index, 'ranges', rangeIndex], message: 'Overlapping score range' });
     }
   });
-  if (graph.entryNodeId !== null && !nodes.has(graph.entryNodeId)) ctx.addIssue({ code: 'custom', path: ['entryNodeId'], message: 'Entry node is missing' });
-  const seenEdges = new Set<string>();
-  graph.edges.forEach((edge, index) => {
-    if (seenEdges.has(edge.id)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'id'], message: 'Duplicate edge ID' });
-    seenEdges.add(edge.id);
-    if (!nodes.has(edge.from)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'from'], message: 'Source node is missing' });
-    if (!nodes.has(edge.to)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'to'], message: 'Target node is missing' });
-    const source = nodes.get(edge.from);
-    if (source?.kind === 'terminal') ctx.addIssue({ code: 'custom', path: ['edges', index, 'from'], message: 'Terminal cannot have outgoing edges' });
-    if (source?.kind === 'choice' && !['error', 'abstain', ...source.options.map((option) => option.id), ...source.sources, ...(source.sources.includes('schema_arguments') ? ['selected'] : [])].includes(edge.port)) {
-      ctx.addIssue({ code: 'custom', path: ['edges', index, 'port'], message: 'Unknown choice port' });
-    }
-    if (source?.kind === 'noul' && !['match', 'nonmatch', 'error', 'abstain'].includes(edge.port)) {
-      ctx.addIssue({ code: 'custom', path: ['edges', index, 'port'], message: 'Unknown Noul port' });
-    }
-    if (source?.kind === 'score' && !['error', 'abstain', ...source.ranges.map((range) => range.id)].includes(edge.port)) {
-      ctx.addIssue({ code: 'custom', path: ['edges', index, 'port'], message: 'Unknown Score port' });
-    }
+}
+
+function validateNodes(nodes: GraphNode[], entryNodeId: string | null, ctx: z.RefinementCtx): Map<string, GraphNode> {
+  const byId = new Map<string, GraphNode>();
+  nodes.forEach((node, index) => {
+    if (byId.has(node.id)) ctx.addIssue({ code: 'custom', path: ['nodes', index, 'id'], message: 'Duplicate node ID' });
+    byId.set(node.id, node);
+    if (node.kind === 'choice') validateChoice(node, index, ctx);
+    if (node.kind === 'score') validateScore(node, index, ctx);
   });
-  // Finite run budgets bound all cycles, including cycles without a terminal edge.
-});
+  if (entryNodeId !== null && !byId.has(entryNodeId)) ctx.addIssue({ code: 'custom', path: ['entryNodeId'], message: 'Entry node is missing' });
+  return byId;
+}
+
+function validPort(source: GraphNode | undefined, port: string): boolean {
+  if (!source || source.kind === 'tool') return true;
+  if (source.kind === 'terminal') return false;
+  if (source.kind === 'noul') return ['match', 'nonmatch', 'error', 'abstain'].includes(port);
+  if (source.kind === 'score') return ['error', 'abstain', ...source.ranges.map((range) => range.id)].includes(port);
+  return [
+    'error',
+    'abstain',
+    ...source.options.map((option) => option.id),
+    ...source.sources,
+    ...(source.sources.includes('schema_arguments') ? ['selected'] : []),
+  ].includes(port);
+}
+
+function validateEdge(edge: GraphEdge, index: number, nodes: Map<string, GraphNode>, ctx: z.RefinementCtx): void {
+  if (!nodes.has(edge.from)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'from'], message: 'Source node is missing' });
+  if (!nodes.has(edge.to)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'to'], message: 'Target node is missing' });
+  const source = nodes.get(edge.from);
+  if (!validPort(source, edge.port))
+    ctx.addIssue({
+      code: 'custom',
+      path: ['edges', index, source?.kind === 'terminal' ? 'from' : 'port'],
+      message: source?.kind === 'terminal' ? 'Terminal cannot have outgoing edges' : 'Unknown question port',
+    });
+}
+
+function validateEdges(edges: GraphEdge[], nodes: Map<string, GraphNode>, ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  edges.forEach((edge, index) => {
+    if (seen.has(edge.id)) ctx.addIssue({ code: 'custom', path: ['edges', index, 'id'], message: 'Duplicate edge ID' });
+    seen.add(edge.id);
+    validateEdge(edge, index, nodes, ctx);
+  });
+}
+
+export const DecisionGraphV1Schema = z
+  .object({
+    version: z.literal(1),
+    revision: z.number().int().nonnegative(),
+    entryNodeId: id.nullable(),
+    maxSteps: z.number().int().min(1).max(256),
+    maxProviderCalls: z.number().int().min(1).max(256),
+    nodes: z.array(DecisionGraphNodeSchema).max(128),
+    edges: z.array(DecisionGraphEdgeSchema).max(512),
+  })
+  .superRefine((graph, ctx) => {
+    const nodes = validateNodes(graph.nodes, graph.entryNodeId, ctx);
+    validateEdges(graph.edges, nodes, ctx);
+  });
 
 export type DecisionGraphV1 = z.infer<typeof DecisionGraphV1Schema>;
 export type DecisionGraphNode = z.infer<typeof DecisionGraphNodeSchema>;
 export type DecisionGraphEdge = z.infer<typeof DecisionGraphEdgeSchema>;
+
+export type DecisionAnswer =
+  | {
+      kind: 'choice';
+      selectedId: string;
+      confidence?: number;
+      probabilities?: Record<string, number>;
+    }
+  | { kind: 'noul'; probabilityTrue: number }
+  | {
+      kind: 'score';
+      expected: number;
+      confidence?: number;
+      probabilities: Record<string, number>;
+    }
+  | { kind: 'abstain' };
