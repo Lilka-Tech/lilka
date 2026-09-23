@@ -53,11 +53,13 @@ export class SystemOneGraphRunner {
     maxSteps?: number,
     observations: SystemOneObservation[] = [],
     completedEffects: Set<string> = new Set(),
+    resume?: { nodeId: string; candidate: string; args: Record<string, unknown> },
   ) {
     this.nodes = new Map(graph.nodes.map((node) => [node.id, node]));
-    this.queue = graph.entryNodeId ? [{ nodeId: graph.entryNodeId, priority: -1, edgeId: '' }] : [];
+    const startNodeId = resume?.nodeId ?? graph.entryNodeId;
+    this.queue = startNodeId ? [{ nodeId: startNodeId, priority: -1, edgeId: '' }] : [];
     this.maxSteps = Math.min(maxSteps ?? graph.maxSteps, graph.maxSteps);
-    this.context = { selectedCandidate: '', selectedArgs: {}, observations, completedEffects, providerCalls: 0 };
+    this.context = { selectedCandidate: resume?.candidate ?? '', selectedArgs: resume?.args ?? {}, observations, completedEffects, providerCalls: 0 };
   }
 
   private readonly maxSteps: number;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { jsonSchema } from '@ai-sdk/provider-utils';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import type { SystemOnePendingInput } from '@/server/lilka/messages/domain/types/system-one-resume.types';
 import { type RunInput, SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
@@ -264,23 +265,136 @@ describe('configured System One graph', () => {
 
   it('persists a validated user-input checkpoint for an open Tool argument', async () => {
     const pending: string[] = [];
+    let savedCheckpoint: SystemOnePendingInput | undefined;
+    let effects = 0;
+    const tools = async () => ({
+      lookup: {
+        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        execute: () => {
+          effects += 1;
+          return 'done';
+        },
+      },
+    });
     const { chunks, result } = await collect(
       engine.run(
         input(preset(), {
-          resolveTools: async () => ({
-            lookup: { inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }), execute: () => 'done' },
-          }),
+          resolveTools: tools as any,
           choice: async (request) => respond(request, 'tool:lookup'),
           onInputRequest: async (checkpoint) => {
             pending.push(checkpoint.toolName);
+            savedCheckpoint = checkpoint;
             return { version: 3 };
           },
         }),
       ),
     );
     expect(pending).toEqual(['lookup']);
+    expect(savedCheckpoint?.graphNodeId).toBe('invoke_tool');
     expect(chunks.find((chunk) => chunk.type === 'closed-input-request')).toMatchObject({ type: 'closed-input-request', version: 3 });
     expect(result.finishReason).toBe('waiting_input');
+    const resumed = await collect(
+      new SystemOneEngineAdapter().run(
+        input(preset(), {
+          resolveTools: tools as any,
+          choice: async (request) => {
+            const resultId = Object.keys(request.questions.next_action.criteria).find((candidate) => candidate.startsWith('result:'));
+            if (!resultId) throw new Error('Expected the resumed Tool result');
+            return respond(request, resultId);
+          },
+          resume: { ...(savedCheckpoint as SystemOnePendingInput), values: { query: 'package' } },
+        }),
+      ),
+    );
+    expect(effects).toBe(1);
+    expect(resumed.chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({ toolCallId: savedCheckpoint?.toolCallId, input: { query: 'package' } });
+    expect(resumed.result.providerMetadata?.graphRevision).toBe(0);
+  });
+
+  it('checkpoints a direct user-input Tool and resumes its saved call exactly once', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 7,
+      entryNodeId: 'lookup',
+      maxSteps: 3,
+      maxProviderCalls: 1,
+      nodes: [{ id: 'lookup', kind: 'tool', toolId: 'lookup', argumentSource: 'user_input' }],
+      edges: [],
+    };
+    let checkpoint: SystemOnePendingInput | undefined;
+    let providerCalls = 0;
+    const tools = async () => ({
+      lookup: {
+        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        execute: ({ query }: { query: string }) => `found:${query}`,
+      },
+    });
+    const waiting = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: tools as any,
+          choice: async () => {
+            providerCalls += 1;
+            return {};
+          },
+          onInputRequest: async (pending) => {
+            checkpoint = pending;
+            return { version: 2 };
+          },
+        }),
+      ),
+    );
+    expect(waiting.result.finishReason).toBe('waiting_input');
+    expect(checkpoint).toMatchObject({ graphNodeId: 'lookup', toolName: 'lookup' });
+    expect(providerCalls).toBe(0);
+    const resumed = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: tools as any,
+          choice: async () => {
+            providerCalls += 1;
+            return {};
+          },
+          resume: { ...(checkpoint as SystemOnePendingInput), values: { query: 'package' } },
+        }),
+      ),
+    );
+    expect(resumed.chunks.map((chunk) => chunk.type)).toEqual(['tool-call', 'tool-result']);
+    expect(resumed.chunks[0]).toMatchObject({ toolCallId: checkpoint?.toolCallId, input: { query: 'package' } });
+    expect(resumed.result.providerMetadata?.observations).toMatchObject([{ toolCallId: checkpoint?.toolCallId, result: 'found:package' }]);
+    expect(providerCalls).toBe(0);
+  });
+
+  it('uses a structured prior result as Tool arguments and stops when none exists', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 8,
+      entryNodeId: 'source',
+      maxSteps: 4,
+      maxProviderCalls: 1,
+      nodes: [
+        { id: 'source', kind: 'tool', toolId: 'source', argumentSource: 'fixed', arguments: {} },
+        { id: 'destination', kind: 'tool', toolId: 'destination', argumentSource: 'prior_result' },
+      ],
+      edges: [{ id: 'next', from: 'source', port: 'success', to: 'destination', priority: 0, enabled: true }],
+    };
+    const used: unknown[] = [];
+    const resolveTools = async () => ({
+      source: { inputSchema: noArgs, execute: () => ({ query: 'package' }) },
+      destination: {
+        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        execute: (args: unknown) => {
+          used.push(args);
+          return 'done';
+        },
+      },
+    });
+    await collect(engine.run(input(graph, { resolveTools: resolveTools as any })));
+    expect(used).toEqual([{ query: 'package' }]);
+    const missing = await collect(engine.run(input({ ...graph, entryNodeId: 'destination' }, { resolveTools: resolveTools as any })));
+    expect(missing.result.finishReason).toBe('unavailable_reference');
+    expect(missing.result.providerMetadata?.terminal).toMatchObject({ code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE' });
+    expect(used).toHaveLength(1);
   });
 
   it('makes zero provider calls for an empty graph', async () => {

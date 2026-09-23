@@ -6,5 +6,6 @@ export type SystemOnePendingInput = {
   schema: Record<string, unknown>;
   observations: SystemOneObservation[];
   completedEffectFingerprints: string[];
+  graphNodeId?: string;
 };
 export type SystemOneResumeState = SystemOnePendingInput & { values: Record<string, unknown> };

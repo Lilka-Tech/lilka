@@ -87,6 +87,7 @@ export class SystemOneEngineAdapter {
   }
 
   private async *runConfigured(input: RunInput, graph: DecisionGraphV1): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    const resumeNodeId = input.resume ? this.resumeGraphNode(graph, input.resume) : undefined;
     const runner = new SystemOneGraphRunner(
       graph,
       {
@@ -109,16 +110,33 @@ export class SystemOneEngineAdapter {
           return this.graphAnswer(input, boundedInput, graph, node, context.selectedCandidate, context.observations, context.completedEffects, budget, emit);
         },
         tool: (node, context, emit) =>
-          this.graphTool(input, node, context.selectedCandidate, context.selectedArgs, context.observations, context.completedEffects, emit),
+          this.graphTool(
+            input,
+            node,
+            context.selectedCandidate,
+            context.selectedArgs,
+            context.observations,
+            context.completedEffects,
+            emit,
+            node.id === resumeNodeId ? input.resume : undefined,
+          ),
         terminal: (node, context) => this.graphTerminal(input, node, context.selectedCandidate, context.observations),
       },
       input.signal,
       input.maxSteps,
       [...(input.resume?.observations ?? [])],
       new Set(input.resume?.completedEffectFingerprints ?? []),
+      resumeNodeId && input.resume ? { nodeId: resumeNodeId, candidate: `tool:${input.resume.toolName}`, args: input.resume.values } : undefined,
     );
     const result = await (yield* runner.run());
     return { ...result, providerMetadata: { ...result.providerMetadata, graphEngine: input.engineId ?? input.model } };
+  }
+
+  private resumeGraphNode(graph: DecisionGraphV1, resume: SystemOneResumeState): string {
+    const matches = graph.nodes.filter((node) => node.kind === 'tool' && (node.selectedCandidate || node.toolId === resume.toolName));
+    const selected = resume.graphNodeId ? matches.find((node) => node.id === resume.graphNodeId) : matches.length === 1 ? matches[0] : undefined;
+    if (!selected) throw new Error('SYSTEM_ONE_RESUME_TOOL_ROUTE_UNAVAILABLE');
+    return selected.id;
   }
 
   private async *graphAnswer(
@@ -133,7 +151,7 @@ export class SystemOneEngineAdapter {
     emit: (part: MessageStreamChunk) => MessageStreamChunk,
   ): AsyncGenerator<MessageStreamChunk, GraphAnswerResult, unknown> {
     if (node.kind === 'choice' && node.sources.includes('schema_arguments')) {
-      return await (yield* this.graphArguments(input, boundedInput, selectedCandidate, observations, completedEffects, emit));
+      return await (yield* this.graphArguments(input, boundedInput, graph, node.id, selectedCandidate, observations, completedEffects, emit));
     }
     return this.graphProviderAnswer(input, graph, node, observations, budget);
   }
@@ -141,6 +159,8 @@ export class SystemOneEngineAdapter {
   private async *graphArguments(
     input: RunInput,
     boundedInput: RunInput,
+    graph: DecisionGraphV1,
+    questionNodeId: string,
     selectedCandidate: string,
     observations: SystemOneObservation[],
     completedEffects: Set<string>,
@@ -160,6 +180,7 @@ export class SystemOneEngineAdapter {
       schema: schema as Record<string, unknown>,
       observations,
       completedEffectFingerprints: [...completedEffects],
+      graphNodeId: graph.edges.find((edge) => edge.enabled && edge.from === questionNodeId && edge.port === 'selected')?.to,
     };
     const saved = await input.onInputRequest?.(pending);
     yield emit({ type: 'closed-input-request', requestId: pending.requestId, version: saved?.version ?? 1, schema: pending.schema });
@@ -203,12 +224,13 @@ export class SystemOneEngineAdapter {
     observations: SystemOneObservation[],
     completedEffects: Set<string>,
     emit: (part: MessageStreamChunk) => MessageStreamChunk,
+    resume?: SystemOneResumeState,
   ): AsyncGenerator<
     MessageStreamChunk,
     { kind: 'finished'; reason: string; metadata?: Record<string, unknown> } | { kind: 'effect'; signalKind: 'tool_success' | 'tool_error' },
     unknown
   > {
-    const prepared = await this.prepareGraphTool(input, node, selectedCandidate, selectedArgs);
+    const prepared = await this.prepareGraphTool(input, node, selectedCandidate, selectedArgs, observations, completedEffects, resume);
     if (prepared.kind === 'finished') return prepared;
     const { toolSet, selection } = prepared;
     const outcome = yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
@@ -221,6 +243,9 @@ export class SystemOneEngineAdapter {
     node: Extract<DecisionGraphNode, { kind: 'tool' }>,
     selectedCandidate: string,
     selectedArgs: Record<string, unknown>,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    resume?: SystemOneResumeState,
   ): Promise<{ kind: 'finished'; reason: string; metadata: Record<string, unknown> } | { kind: 'prepared'; toolSet: DomainToolSet; selection: SelectedStep }> {
     const toolSet = await input.resolveTools();
     const toolName = node.selectedCandidate ? selectedCandidate.slice(5) : node.toolId;
@@ -228,14 +253,66 @@ export class SystemOneEngineAdapter {
       return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName } };
     }
     const schema = await this.schemaOf(toolSet[toolName].inputSchema);
-    const selection: SelectedStep = {
-      kind: 'tool',
-      toolName,
-      schema,
-      args: node.argumentSource === 'fixed' ? (node.arguments ?? {}) : selectedArgs,
-      toolCallId: randomUUID(),
-    };
+    const selection = this.graphToolSelection({ node, toolName, schema, selectedCandidate, selectedArgs, observations, completedEffects, resume });
+    if (!selection) return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE' } };
     return { kind: 'prepared', toolSet, selection };
+  }
+
+  private graphToolSelection(input: {
+    node: Extract<DecisionGraphNode, { kind: 'tool' }>;
+    toolName: string;
+    schema: unknown;
+    selectedCandidate: string;
+    selectedArgs: Record<string, unknown>;
+    observations: SystemOneObservation[];
+    completedEffects: Set<string>;
+    resume?: SystemOneResumeState;
+  }): SelectedStep | null {
+    const { node, toolName, schema, selectedCandidate, selectedArgs, observations, completedEffects, resume } = input;
+    if (resume) return { kind: 'tool', toolName, schema, args: resume.values, toolCallId: resume.toolCallId };
+    if (node.argumentSource === 'user_input') return this.graphInputCheckpoint(node.id, toolName, schema, observations, completedEffects);
+    const args = this.graphToolArguments(node, selectedCandidate, selectedArgs, observations);
+    if (!args) return null;
+    return { kind: 'tool', toolName, schema, args, toolCallId: randomUUID() };
+  }
+
+  private graphInputCheckpoint(
+    nodeId: string,
+    toolName: string,
+    schema: unknown,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+  ): SelectedStep {
+    return {
+      kind: 'input',
+      checkpoint: {
+        requestId: randomUUID(),
+        toolCallId: randomUUID(),
+        toolName,
+        schema: schema as Record<string, unknown>,
+        observations: [...observations],
+        completedEffectFingerprints: [...completedEffects],
+        graphNodeId: nodeId,
+      },
+    };
+  }
+
+  private graphToolArguments(
+    node: Extract<DecisionGraphNode, { kind: 'tool' }>,
+    selectedCandidate: string,
+    selectedArgs: Record<string, unknown>,
+    observations: SystemOneObservation[],
+  ): Record<string, unknown> | null {
+    if (node.argumentSource === 'fixed') return node.arguments ?? {};
+    if (node.argumentSource === 'prior_result') return this.priorResultArguments(observations, selectedCandidate);
+    return selectedArgs;
+  }
+
+  private priorResultArguments(observations: SystemOneObservation[], selectedCandidate: string): Record<string, unknown> | null {
+    const selectedId = selectedCandidate.startsWith('result:') ? selectedCandidate.slice(7) : null;
+    const observation = selectedId ? observations.find((item) => item.toolCallId === selectedId && item.ok) : observations.findLast((item) => item.ok);
+    const result = observation?.result;
+    return result && typeof result === 'object' && !Array.isArray(result) ? { ...result } : null;
   }
 
   private async graphTerminal(

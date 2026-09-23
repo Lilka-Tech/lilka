@@ -257,7 +257,7 @@ describe('configured System 1 execution', () => {
     });
     expect(result.text).toBe('error');
     expect(path.find((step) => step.kind === 'route')?.routeId).toBe('invalid');
-    expect(path.find((step) => step.effect === 'Invalid Noul probability')).toBeDefined();
+    expect(path.find((step) => step.effect === 'SYSTEM_ONE_PROVIDER_ERROR')).toBeDefined();
   });
 
   it('routes an out-of-contract Choice confidence to the configured error terminal', async () => {
