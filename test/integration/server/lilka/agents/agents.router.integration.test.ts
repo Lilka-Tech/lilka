@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import { CreateAgentSchema, UpdateAgentSchema } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
 import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { createTestApp, modules } from '../setup';
@@ -31,6 +32,24 @@ afterAll(async () => {
 });
 
 describe('AgentRouter integration', () => {
+  it('persists graph revisions through create, update, and read', async () => {
+    const initial = createSystemOneGraphPreset();
+    const created = await agentRouter.createAgent({ name: 'Graph revisions', decisionGraph: initial });
+    expect(created.decisionGraph).toEqual(initial);
+    const revised = { ...initial, revision: 1, edges: initial.edges.filter((edge) => edge.id !== 'repeat_after_tool') };
+    expect((await agentRouter.updateAgent({ id: created.id, decisionGraph: revised })).decisionGraph).toEqual(revised);
+    expect((await agentRouter.queryAgentById({ id: created.id })).decisionGraph).toEqual(revised);
+  });
+
+  it('rejects invalid graph saves without changing the persisted revision', async () => {
+    const initial = createSystemOneGraphPreset();
+    const created = await agentRouter.createAgent({ name: 'Graph validation', decisionGraph: initial });
+    const invalid = { ...initial, entryNodeId: 'missing' };
+    expect(CreateAgentSchema.safeParse({ name: 'Invalid graph', decisionGraph: invalid }).success).toBe(false);
+    expect(UpdateAgentSchema.safeParse({ id: created.id, decisionGraph: invalid }).success).toBe(false);
+    await expect(agentRouter.updateAgent({ id: created.id, decisionGraph: invalid as any })).rejects.toThrow();
+    expect((await agentRouter.queryAgentById({ id: created.id })).decisionGraph).toEqual(initial);
+  });
   it('persists default responses through create, update and query while rejecting invalid entries', async () => {
     const id = crypto.randomUUID();
     const original = [{ id, label: 'Não posso', text: 'Não tenho acesso a esse recurso.' }];

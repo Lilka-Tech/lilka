@@ -10,6 +10,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { type AgentDefaultResponse, AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
+import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { type ExecutionBackendEntry, ExecutionSequenceSchema, type ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ZodColumn, ZodProperty } from '@/server/shared/zod/entity-zod';
@@ -55,6 +56,9 @@ export class AgentEntity {
 
   @ZodColumn({ type: 'simple-json', default: '[]' }, AgentDefaultResponsesSchema.default([]))
   defaultResponses!: AgentDefaultResponse[];
+
+  @ZodColumn({ type: 'simple-json', nullable: true }, DecisionGraphV1Schema.nullable().optional())
+  decisionGraph?: DecisionGraphV1 | null;
 
   @ZodColumn({ nullable: true }, NullableStringSchema)
   acpCommand?: string | null;

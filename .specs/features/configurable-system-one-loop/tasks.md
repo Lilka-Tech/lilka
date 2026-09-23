@@ -130,7 +130,7 @@ T13 → T14
 
 ### T7: Persist Agent graph revisions
 
-**What:** Add graph persistence and API validation to Agent create/update/read paths.
+**What:** Add graph persistence and API validation to Agent create/update/read paths. Companion DTO and create/update use cases enforce the graph contract before writes.
 **Where:** `src/server/lilka/agents/domain/entities/agent.entity.ts`
 **Depends on:** T6
 **Reuses:** Existing Agent Zod columns and DTO/create/update paths.

@@ -8,6 +8,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
+import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
@@ -152,6 +153,7 @@ export const AgentResponseSchema = z.object({
   description: z.string().max(20_000),
   systemPrompt: z.string().nullable().optional(),
   defaultResponses: AgentDefaultResponsesSchema,
+  decisionGraph: DecisionGraphV1Schema.nullable().optional(),
   acpCommand: z.string().nullable().optional(),
   acpArgs: z.string().nullable().optional(),
   acpEnv: z.string().nullable().optional(),
@@ -267,6 +269,7 @@ export function toAgentResponse(entity: AgentEntity): AgentResponse {
     description: entity.description,
     systemPrompt: entity.systemPrompt ?? null,
     defaultResponses: entity.defaultResponses ?? [],
+    decisionGraph: entity.decisionGraph ?? null,
     acpCommand: entity.acpCommand ?? null,
     acpArgs: entity.acpArgs ?? null,
     acpEnv: entity.acpEnv ?? null,

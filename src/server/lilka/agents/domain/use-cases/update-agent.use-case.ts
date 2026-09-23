@@ -10,6 +10,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
+import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { AgentEntity } from '../entities/agent.entity';
@@ -44,6 +45,7 @@ export class UpdateAgentUseCase {
   ) {}
 
   async execute(id: UUID, data: AgentMutationData, options: NativeAgentMigrationOptions = {}): Promise<AgentEntity> {
+    if (data.decisionGraph !== undefined && data.decisionGraph !== null) DecisionGraphV1Schema.parse(data.decisionGraph);
     return this.database
       ? serializeDataSourceWrite(this.database, () => this.executeCoordinated(id, data, options))
       : this.executeCoordinated(id, data, options);
