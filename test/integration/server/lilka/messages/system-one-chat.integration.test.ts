@@ -178,6 +178,14 @@ describe('System One normal chat adapter', () => {
     let userWrites = 0;
     let preparedHistory: any[] = [];
     let durableHistory: any[] = [];
+    let signalFirstGraphReady = () => {};
+    const firstGraphReady = new Promise<void>((resolve) => {
+      signalFirstGraphReady = resolve;
+    });
+    let releaseFirstRun = () => {};
+    const firstRunPaused = new Promise<void>((resolve) => {
+      releaseFirstRun = resolve;
+    });
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (text: string) => [{ type: 'text', text }] } as any,
       {
@@ -237,9 +245,12 @@ describe('System One normal chat adapter', () => {
     (useCase as any).systemOneChat = {
       run: (input: any) => {
         capturedGraphs.push(input.decisionGraph);
-        if (capturedGraphs.length === 1) agentGraph.edges.splice(0, 1);
         calls.push(input.model.interactionKind, input.userPrompt, input.systemPrompt);
         return (async function* () {
+          if (capturedGraphs.length === 1) {
+            signalFirstGraphReady();
+            await firstRunPaused;
+          }
           yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'package_version', input: {} } as any;
           yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'package_version', output: '11.0.0' } as any;
           yield { type: 'text-delta', text: '11.0.0' } as any;
@@ -258,13 +269,20 @@ describe('System One normal chat adapter', () => {
       },
     };
     const chunks: any[] = [];
-    for await (const chunk of useCase.execute({
-      conversationId: 'conversation-1' as any,
-      agentId: 'agent-1' as any,
-      generationRunId: 'run-1' as any,
-      userPrompt: 'Qual versão?',
-    }))
-      chunks.push(chunk);
+    const firstRun = (async () => {
+      for await (const chunk of useCase.execute({
+        conversationId: 'conversation-1' as any,
+        agentId: 'agent-1' as any,
+        generationRunId: 'run-1' as any,
+        userPrompt: 'Qual versão?',
+      }))
+        chunks.push(chunk);
+    })();
+    await firstGraphReady;
+    agentGraph.revision = 9;
+    agentGraph.edges.splice(0, 1);
+    releaseFirstRun();
+    await firstRun;
     expect(calls).toEqual(['choice', 'Qual versão?', 'Answer from tools']);
     expect(capturedGraphs[0]).toEqual(createSystemOneGraphPreset());
     expect(capturedGraphs[0]).not.toBe(agentGraph);
@@ -297,6 +315,17 @@ describe('System One normal chat adapter', () => {
     expect(capturedGraphs[1]).toEqual(createSystemOneGraphPreset());
     expect(preparedHistory).toEqual([]);
     expect(durableHistory).toEqual([]);
+    for await (const _chunk of useCase.execute({
+      conversationId: 'conversation-1' as any,
+      agentId: 'agent-1' as any,
+      generationRunId: 'run-2' as any,
+      userPrompt: 'Outra pergunta',
+    })) {
+      /* drain a new run after the Agent edit */
+    }
+    expect(capturedGraphs[2]).toMatchObject({ revision: 9 });
+    expect(capturedGraphs[2]).toEqual(agentGraph);
+    expect(capturedGraphs[0]).toMatchObject({ revision: 0 });
   });
 
   it('sends the ordinary text to TypeSafe choice, invokes an authorized Tool, then returns its result', async () => {
