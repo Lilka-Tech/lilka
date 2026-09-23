@@ -300,8 +300,13 @@ function ScopePreview({ data }: { data: ReturnType<typeof useScopedHookPreview>[
         {data.resolution.mode} · {data.resolution.winnerId ?? '—'} · {data.resolution.disabled ? uiText('hooks.scope.disabledOverride') : ''}
       </p>
       <ol>
-        {data.definitions.map((definition) => (
-          <li key={safePlanDefinition(definition)}>{safePlanDefinition(definition)}</li>
+        {data.definitions.map((definition, index) => (
+          <li key={safePlanDefinition(definition)}>
+            {safePlanDefinition(definition)}
+            {data.definitions.slice(0, index).some((earlier) => samePlanPosition(earlier, definition))
+              ? ` · equal order resolved by persisted ID: ${planDefinitionId(definition)}`
+              : ''}
+          </li>
         ))}
       </ol>
     </section>
@@ -317,6 +322,17 @@ function safePlanDefinition(value: unknown): string {
     actions?: Array<{ id?: string }>;
   };
   return `${definition.ownerType ?? ''} · ${definition.id ?? ''} · ${definition.order ?? 0} · ${(definition.actions ?? []).map((action) => action.id ?? '').join(', ')}`;
+}
+
+function samePlanPosition(left: unknown, right: unknown): boolean {
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  const a = left as { ownerType?: unknown; order?: unknown };
+  const b = right as { ownerType?: unknown; order?: unknown };
+  return a.ownerType === b.ownerType && a.order === b.order;
+}
+
+function planDefinitionId(value: unknown): string {
+  return value && typeof value === 'object' && 'id' in value ? String(value.id) : '';
 }
 
 function parseCondition(value: string): unknown {

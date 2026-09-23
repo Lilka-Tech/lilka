@@ -361,3 +361,22 @@ it('shows mixed plan provenance and disabled override reason without exposing Ac
     previewData = undefined;
   }
 });
+it('explains persisted ID ordering for equal-order definitions in the effective plan', async () => {
+  previewData = {
+    resolution: { mode: 'compose', winnerId: null, disabled: false },
+    definitions: [
+      { id: 'a-hook', ownerType: 'user', order: 2, actions: [] },
+      { id: 'b-hook', ownerType: 'user', order: 2, actions: [] },
+    ],
+  };
+  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'));
+  try {
+    const rows = view.container.querySelectorAll('[aria-label="Effective Hook plan"] li');
+    expect(rows[0]?.textContent).not.toContain('equal order');
+    expect(rows[1]?.textContent).toContain('equal order resolved by persisted ID: b-hook');
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+    previewData = undefined;
+  }
+});
