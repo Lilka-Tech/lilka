@@ -93,6 +93,18 @@ describe('scoped lifecycle sink', () => {
         seen.push(action.id);
         return {};
       },
+      (runtime) => {
+        if (runtime.status === 'completed')
+          expect(runtime.provenance).toEqual({
+            sourceScope: 'project',
+            resolutionReason: 'compose',
+            order: 0,
+            tieBreak: actionId,
+            executor: 'transform',
+            failurePolicy: 'stop',
+            fallback: null,
+          });
+      },
     );
     await sink.emit(event('before'));
     await db.getRepository('HookDefinitionEntity').update({ ownerId: scope.project }, { enabled: false });
@@ -639,6 +651,15 @@ describe('scoped lifecycle sink', () => {
         condition: { expression: 'always', matched: true },
         effectTypes: [],
         identity: { agentId: scope.agent },
+        provenance: {
+          sourceScope: 'project',
+          resolutionReason: 'compose',
+          order: 0,
+          tieBreak: actionId,
+          executor: 'command',
+          failurePolicy: 'continue',
+          fallback: null,
+        },
         errorCode: null,
         cancellationReason: null,
       },
@@ -651,6 +672,7 @@ describe('scoped lifecycle sink', () => {
       generationRunId: runId,
     });
     expect(persisted[0]?.traceId).toBe(trace.id);
+    expect(persisted[0]?.event.payload).toMatchObject({ sourceScope: 'project', executor: 'command', failurePolicy: 'continue', tieBreak: actionId });
     expect(JSON.stringify(persisted[0]?.event)).not.toContain('protected-memory');
   });
 

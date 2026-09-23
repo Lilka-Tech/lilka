@@ -846,9 +846,10 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-02–06, HAR-38–43, HAR-47, HAR-50, HAR-52, HAR-55–56, HAR-58–59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `playwright`, `git-commit-identity`
 **Done when**:
-- [ ] Real browser assertions cover mixed compose/override, Agent prompt and script previews, Action persistence after reload, execution inspection, disabled override with surviving compose, field errors, and absent legacy controls.
-- [ ] At least 8 task-owned E2E scenarios pass without synthetic state injection.
-- [ ] Quick gate passes; commit is `test(hooks): validate scoped lifecycle ui`.
+- [x] Real browser assertions cover mixed compose/override, Agent prompt and script previews, Action persistence after reload, execution inspection, disabled override with surviving compose, field errors, and absent legacy controls.
+- [x] At least 8 task-owned E2E scenarios pass without synthetic state injection.
+- [x] Quick gate passes; commit is `test(hooks): validate scoped lifecycle ui`.
+**Evidence**: 12/12 real Chromium Hooks E2E, 32/32 Hook integration, 1/1 existing chat smoke, `bun run check`, and `git diff --check` passed. UI saves through the authenticated desktop tRPC boundary and reopens persisted Actions; command execution is exercised in a real chat.
 **Tests**: e2e
 **Gate**: full
 

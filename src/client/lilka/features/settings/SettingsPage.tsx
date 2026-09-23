@@ -438,7 +438,7 @@ function PersonalMemorySettings() {
           : uiText('settings.local.profile.available.offline.on.this.device.758971')}
       </InlineStatus>
       <MemoryScopeDetail scopeType={MemoryScopeType.USER} scopeId={null} ready showExplainer showInjectionPreview />
-      {settings.data?.id ? <ScopedHookConfiguration owner={{ type: 'user', id: settings.data.id }} /> : null}
+      {settings.data?.id ? <ScopedHookConfiguration owner={{ type: 'user', id: settings.data.activeAccountId ?? settings.data.id }} /> : null}
     </PersonalContent>
   );
 }

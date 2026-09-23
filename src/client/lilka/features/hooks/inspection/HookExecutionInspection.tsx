@@ -69,7 +69,7 @@ function normalizeTraceItem(row: Record<string, unknown>): HookInspectionItem {
     id: traceString(row.id, ''),
     sourceScope: traceString(payload.sourceScope, 'unknown'),
     resolutionReason: traceString(payload.resolutionReason, 'captured plan'),
-    conditionOutcome: traceString(payload.conditionOutcome, 'not recorded'),
+    conditionOutcome: traceString(payload.conditionOutcome, formatCondition(payload.condition)),
     order: traceNumber(payload.order, 0),
     tieBreak: traceString(payload.tieBreak, 'stable id'),
     executor: traceString(payload.executor, 'unknown'),
@@ -78,9 +78,15 @@ function normalizeTraceItem(row: Record<string, unknown>): HookInspectionItem {
     status: traceString(row.status ?? payload.status, 'unknown'),
     timingMs: traceNumber(payload.timingMs, 0),
     attempt: traceNumber(payload.attempt, 1),
-    effectSummary: traceString(payload.effectSummary, 'none'),
+    effectSummary: traceString(payload.effectSummary, Array.isArray(payload.effectTypes) ? payload.effectTypes.join(', ') || 'none' : 'none'),
     correlationId: traceString(payload.correlationId ?? row.traceId, 'unknown'),
   };
+}
+
+function formatCondition(value: unknown): string {
+  if (!value || typeof value !== 'object') return 'not recorded';
+  const condition = value as { matched?: unknown; expression?: unknown };
+  return `${condition.expression ?? 'condition'}: ${condition.matched === true ? 'matched' : 'skipped'}`;
 }
 
 function traceString(value: unknown, fallback: string): string {

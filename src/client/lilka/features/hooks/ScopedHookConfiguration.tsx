@@ -28,6 +28,10 @@ interface SavedDefinition {
 }
 const EMPTY_ID = '00000000-0000-0000-0000-000000000000';
 
+function definitionId(definition: SavedDefinition | null): string {
+  return definition?.id ?? '';
+}
+
 export function hookOwner(type: HookScope, id: string): HookOwner {
   return { type, id };
 }
@@ -201,7 +205,13 @@ export function ScopedHookConfiguration({
     setSelected(first);
     setDraft(fromSavedDefinition(first));
   }, [query.data]);
-  const preview = useScopedHookPreview(owner, settingsQuery?.data?.id, projectId, draft, onPersist);
+  const preview = useScopedHookPreview(
+    owner,
+    settingsQuery?.data ? (settingsQuery.data.activeAccountId ?? settingsQuery.data.id) : undefined,
+    projectId,
+    draft,
+    onPersist,
+  );
   const save = async () => {
     setError(null);
     setDiagnostics({});
@@ -232,7 +242,11 @@ export function ScopedHookConfiguration({
     }
   };
   return (
-    <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type}>
+    <section
+      aria-label={uiText('hooks.scope.configuration', { scope: owner.type })}
+      data-hook-scope={owner.type}
+      data-hook-definition-id={definitionId(selected)}
+    >
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={query.data?.length ?? 0} />
       <HookActionEditor
         key={selected ? `${selected.id}:${selected.revision}` : 'new'}

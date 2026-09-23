@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -39,6 +40,8 @@ import { ToolBootstrapService } from '@/server/lilka/tools/outbound/bootstrap/to
 import { WorkspaceToolsPermissionsSeed } from '@/server/lilka/tools/outbound/bootstrap/workspace-tools-permissions.seed';
 import { ToolsModule } from '@/server/lilka/tools/tools.module';
 import { WorkspaceToolsModule } from '@/server/lilka/tools/workspace-tools.module';
+import { GetOrCreateDefaultUserSettingsUseCase } from '@/server/lilka/user-settings/domain/use-cases/get-or-create-default-user-settings.use-case';
+import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { ModelPreferenceSeed } from '@/server/lilka/user-settings/outbound/seed/model-preference.seed';
 import { UserSettingsModule } from '@/server/lilka/user-settings/user-settings.module';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
@@ -67,7 +70,7 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   const builder = Test.createTestingModule({
     imports: [
       TypeOrmModule.forRoot(lilkaSqliteTypeOrmRoot()),
-      TRPCModule.forRoot({}),
+      TRPCModule.forRoot({ context: DesktopTrpcContext }),
       GlobalModule,
       DatabaseModule,
       LoggerModule.forRoot({ pinoHttp: { level: 'silent' } }),
@@ -185,7 +188,10 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   // Production invokes post-listen seeds through the bootstrap orchestrator.
   // This isolated server bypasses that orchestrator, so seed only the catalog
   // entries exercised by the browser contract before configuring the fixture.
-  await app.get(EnsureDefaultProjectUseCase).execute();
+  const defaultProject = await app.get(EnsureDefaultProjectUseCase).execute();
+  const accountId = randomUUID();
+  const dataSource = app.get(DataSource);
+  const settings = await app.get(GetOrCreateDefaultUserSettingsUseCase).execute();
   await app.get(AgentSeed).runPostListenBootstrap();
   await configureDefaultAgentModel(app);
   const project = (await app.get(DataSource).getRepository('ProjectEntity').find())[0];
@@ -256,6 +262,8 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   });
   await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: inspectorAgent.id });
   await app.listen(0, '127.0.0.1');
+  await dataSource.getRepository('UserSettingsEntity').update(settings.id, { activeAccountId: accountId });
+  await dataSource.getRepository('ProjectEntity').update(defaultProject.id, { ownerId: settings.id });
   const originalClose = app.close.bind(app);
   app.close = async () => {
     globalThis.fetch = originalFetch;

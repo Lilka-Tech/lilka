@@ -9,6 +9,7 @@ import { HookConfigurationRepository, HookRevisionConflictError } from '@/server
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEvent } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '../outbound/actions/registered-skill-script.catalog';
@@ -209,8 +210,7 @@ export class HookConfigurationService {
       return;
     }
     if (owner.type === 'project') {
-      const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: owner.id });
-      if (!project || project.ownerId !== actorId) throw new ForbiddenException('HOOK_OWNER_FORBIDDEN');
+      await this.assertProjectOwner(actorId, owner.id);
       return;
     }
     const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: owner.id as UUID });
@@ -219,6 +219,15 @@ export class HookConfigurationService {
       type: 'project',
       id: agent.scopeProjectId,
     });
+  }
+
+  private async assertProjectOwner(actorId: string, projectId: string) {
+    const project = await this.dataSource.getRepository(ProjectEntity).findOneBy({ id: projectId });
+    if (!project) throw new ForbiddenException('HOOK_OWNER_FORBIDDEN');
+    if (project.ownerId === actorId) return;
+    const localSettings = project.ownerId === null ? await this.dataSource.getRepository(UserSettingsEntity).findOneBy({ id: actorId }) : null;
+    if (localSettings && !localSettings.activeAccountId) return;
+    throw new ForbiddenException('HOOK_OWNER_FORBIDDEN');
   }
 
   private async assertReferences(draft: HookDefinitionDraft) {

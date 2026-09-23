@@ -37,6 +37,15 @@ export interface HookRuntimeEvent {
   metadata?: { fileId?: string | null; cacheDecision?: string };
   errorCode: string | null;
   cancellationReason: string | null;
+  provenance?: {
+    sourceScope: string;
+    resolutionReason: string;
+    order: number;
+    tieBreak: string;
+    executor: string;
+    failurePolicy: string;
+    fallback: string | null;
+  };
 }
 
 export class HookRuntimeError extends Error {

@@ -13,6 +13,6 @@ export class DesktopTrpcContext implements TRPCContext {
 
   async create(_opts: ContextOptions): Promise<DesktopContextData> {
     const settings = await this.settings.findFirstWithPreferences();
-    return { userId: settings?.activeAccountId ?? null };
+    return { userId: settings?.activeAccountId ?? settings?.id ?? null };
   }
 }

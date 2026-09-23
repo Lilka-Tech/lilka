@@ -46,7 +46,7 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
             state: initialState,
             executeAction: (action, context) =>
               this.executeAction(action, event.phase === 'cancel' ? { ...event, signal: undefined } : event, captured.scope, context.state),
-            onEvent: (runtimeEvent) => this.onEvent?.(runtimeEvent, event),
+            onEvent: (runtimeEvent) => this.onEvent?.(withProvenance(runtimeEvent, plan), event),
             signal: event.phase === 'cancel' ? undefined : event.signal,
           })
         ).state
@@ -96,4 +96,23 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     const definitions = (await Promise.all((['user', 'project', 'agent'] as const).map((owner) => this.repository.listForOwner(owner, scope[owner])))).flat();
     return { definitions: structuredClone(definitions), scope };
   }
+}
+
+function withProvenance(event: HookRuntimeEvent, plan: ReturnType<EffectiveHookPlanResolver['resolve']>): HookRuntimeEvent {
+  const definition = plan.definitions.find((candidate) => candidate.actions.some((action) => action.id === event.actionId));
+  const action = definition?.actions.find((candidate) => candidate.id === event.actionId);
+  if (!definition || !action) return event;
+  const policy = action.failurePolicy as { kind?: string; actionId?: string };
+  return {
+    ...event,
+    provenance: {
+      sourceScope: definition.ownerType,
+      resolutionReason: plan.resolution.mode,
+      order: action.order,
+      tieBreak: action.id,
+      executor: String(action.config.kind ?? 'unknown'),
+      failurePolicy: policy.kind ?? 'stop',
+      fallback: policy.kind === 'fallback' ? (policy.actionId ?? null) : null,
+    },
+  };
 }

@@ -17,6 +17,9 @@ import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.e
 import { SkillEntity } from '@/server/lilka/skills/domain/entities/skill.entity';
 import type { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import type { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
+import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { UserSettingsRepository } from '@/server/lilka/user-settings/domain/repositories/user-settings.repository';
+import { DesktopTrpcContext } from '@/server/lilka/user-settings/inbound/middlewares/desktop-trpc.context';
 import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
 
 describe('Hook configuration API', () => {
@@ -95,6 +98,34 @@ describe('Hook configuration API', () => {
         owner: { type: 'project', id: projectId },
       }),
     ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('authorizes only the local settings principal for an unowned offline Project', async () => {
+    const localId = randomUUID();
+    const localProjectId = randomUUID();
+    await db.getRepository(UserSettingsEntity).save({ id: localId, activeAccountId: null });
+    await db.getRepository(ProjectEntity).save({ id: localProjectId, name: 'Offline', ownerId: null });
+    const localDraft = draft({ type: 'project', id: localProjectId });
+    expect(await router.createHook({ userId: localId }, { draft: localDraft })).toMatchObject({ ownerId: localProjectId });
+    await expect(router.createHook({ userId: otherUserId }, { draft: localDraft })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await db.getRepository(UserSettingsEntity).update(localId, { activeAccountId: userId });
+    await expect(router.createHook({ userId: localId }, { draft: localDraft })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('keeps account-owned Project writes restricted to the matching active account', async () => {
+    const accountProjectId = randomUUID();
+    await db.getRepository(ProjectEntity).save({ id: accountProjectId, name: 'Account', ownerId: userId });
+    const accountDraft = draft({ type: 'project', id: accountProjectId });
+    expect(await router.createHook(actor, { draft: accountDraft })).toMatchObject({ ownerId: accountProjectId });
+    await expect(router.createHook(otherActor, { draft: accountDraft })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+  it('uses active account identity when present and the installation identity only when offline', async () => {
+    const settingsId = randomUUID();
+    let activeAccountId: string | null = userId;
+    const context = new DesktopTrpcContext({
+      findFirstWithPreferences: async () => ({ id: settingsId, activeAccountId }),
+    } as UserSettingsRepository);
+    expect(await context.create({} as never)).toEqual({ userId });
+    activeAccountId = null;
+    expect(await context.create({} as never)).toEqual({ userId: settingsId });
   });
   it('cannot spoof an owner through public request input', async () => {
     expect(HookMutationInputSchema.safeParse({ actor: { userId }, draft: draft() }).success).toBe(false);

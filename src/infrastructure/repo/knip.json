@@ -11,7 +11,7 @@
     "src/server/lilka/messages/outbound/adapters/acp-*.ts",
     "test/**/*.test.{ts,tsx}",
     "test/e2e/**/playwright.config.ts",
-    "test/e2e/lilka/{agency,chat,code}/server.ts",
+    "test/e2e/lilka/{agency,chat,code,hooks}/server.ts",
     "test/e2e/lilka/acp-ui/server.ts",
     "test/e2e/lilka/acp-ui/harness-entry.tsx",
     "test/e2e/lilka/acp-ui/service-stub.ts",

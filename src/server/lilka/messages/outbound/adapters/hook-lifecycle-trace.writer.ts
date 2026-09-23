@@ -62,6 +62,7 @@ export class HookLifecycleTraceWriter {
           condition: item.condition,
           effectTypes: item.effectTypes,
           identity: item.identity,
+          ...(item.provenance ?? {}),
           ...(item.metadata ? { metadata: item.metadata } : {}),
           errorCode: item.errorCode,
           cancellationReason: item.cancellationReason,
