@@ -691,9 +691,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-02–06, HAR-47, HAR-55–56
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Unit tests assert mixed User/Project/Agent ordering, winning override placement by order and ID, condition-false fallback, disabled override plus surviving compose, empty plan, and stable revision/provenance.
-- [ ] Plan preview and execution consume the same ordered definition list; no event-wide mode switch drops compose definitions.
-- [ ] Quick gate passes; commit is `fix(hooks): compose alongside scoped override`.
+- [x] Unit tests assert mixed User/Project/Agent ordering, winning override placement by order and ID, condition-false fallback, disabled override plus surviving compose, empty plan, and stable revision/provenance.
+- [x] Plan preview and execution consume the same ordered definition list; no event-wide mode switch drops compose definitions.
+- [x] Quick gate passes; commit is `fix(hooks): compose alongside scoped override`.
 **Tests**: unit
 **Gate**: quick
 

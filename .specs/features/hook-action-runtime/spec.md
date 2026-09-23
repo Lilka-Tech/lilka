@@ -304,8 +304,8 @@ Every ambiguity is resolved or recorded here.
 | HAR-52 | Edge cases | T15, T19, T21-T24 | In Progress |
 | HAR-53 | Edge cases | T8, T13, T17, T20, T33-T39 | Complete |
 | HAR-54 | Edge cases | T2, T33 | In Progress |
-| HAR-55 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | Planned |
-| HAR-56 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | Planned |
+| HAR-55 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | In Progress |
+| HAR-56 | Configure and resolve lifecycle behavior | T49, T53, T31–T32 | In Progress |
 | HAR-57 | Execute reusable Actions | T50, T32 | Planned |
 | HAR-58 | UI and transparency | T52–T53, T31–T32 | Planned |
 | HAR-59 | UI and transparency | T51–T53, T31–T32 | Planned |

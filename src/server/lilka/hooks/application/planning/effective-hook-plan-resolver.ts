@@ -47,7 +47,7 @@ export class EffectiveHookPlanResolver {
   resolve(input: ResolveInput) {
     const candidates = matchingDefinitions(input);
     const mode = candidates.some((definition) => definition.resolution === 'override') ? 'override' : candidates.length > 0 ? 'compose' : 'empty';
-    const selection = selectDefinitions(mode, candidates, input.metadata);
+    const selection = selectDefinitions(candidates, input.metadata);
     const definitions = selection.selected.map((definition) => ({
       id: definition.id,
       ownerType: definition.ownerType,
@@ -91,10 +91,13 @@ function matchingDefinitions(input: ResolveInput): HookPlanDefinition[] {
   );
 }
 
-function selectDefinitions(mode: 'override' | 'compose' | 'empty', candidates: HookPlanDefinition[], metadata: Metadata) {
-  if (mode === 'override') return selectOverride(candidates, metadata);
-  if (mode === 'compose') return selectComposed(candidates, metadata);
-  return { selected: [], evaluations: [], winnerId: null, disabled: false };
+function selectDefinitions(candidates: HookPlanDefinition[], metadata: Metadata) {
+  const override = selectOverride(candidates, metadata);
+  const compose = selectComposed(candidates, metadata);
+  const selected = [...compose.selected, ...override.selected].sort((left, right) =>
+    COMPOSE_SCOPE_ORDER.indexOf(left.ownerType) - COMPOSE_SCOPE_ORDER.indexOf(right.ownerType) || compareOrdered(left, right),
+  );
+  return { selected, evaluations: [...override.evaluations, ...compose.evaluations], winnerId: override.winnerId, disabled: override.disabled };
 }
 
 function selectOverride(candidates: HookPlanDefinition[], metadata: Metadata) {

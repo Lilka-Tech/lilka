@@ -57,6 +57,45 @@ describe('EffectiveHookPlanResolver', () => {
     ];
     expect(resolver.resolve(input(definitions)).definitions.map((item) => item.ownerType)).toEqual(['user', 'project', 'agent']);
   });
+  it('places the winning override among compose definitions by scope, order, and ID', () => {
+    const definitions = [
+      definition('agent', { id: 'agent-compose', resolution: 'compose' }),
+      definition('project', { id: 'project-override', order: 2 }),
+      definition('project', { id: 'project-compose-z', resolution: 'compose', order: 2 }),
+      definition('project', { id: 'project-compose-a', resolution: 'compose', order: 1 }),
+      definition('user', { id: 'user-compose', resolution: 'compose' }),
+    ];
+    const plan = resolver.resolve(input(definitions));
+    expect(plan.definitions.map((item) => item.id)).toEqual([
+      'user-compose', 'project-compose-a', 'project-compose-z', 'project-override', 'agent-compose',
+    ]);
+    expect(plan.resolution.winnerId).toBe('project-override');
+    expect(plan.definitions.map((item) => [item.ownerType, item.revision])).toEqual([
+      ['user', 1], ['project', 1], ['project', 1], ['project', 1], ['agent', 1],
+    ]);
+    expect(resolver.resolve(input(definitions)).revision).toBe(plan.revision);
+  });
+  it('retains compose definitions when a disabled override suppresses its own chain', () => {
+    const plan = resolver.resolve(input([
+      definition('user', { resolution: 'compose' }),
+      definition('project', { resolution: 'override' }),
+      definition('agent', { resolution: 'override', enabled: false }),
+    ]));
+    expect(plan.definitions.map((item) => item.id)).toEqual(['user-hook']);
+    expect(plan.resolution).toMatchObject({ winnerId: 'agent-hook', disabled: true });
+  });
+  it('falls through a false override condition while retaining compose definitions', () => {
+    const plan = resolver.resolve({
+      ...input([
+        definition('agent', { condition: { op: 'eq', path: 'tool.name', value: 'bash' } }),
+        definition('project', { resolution: 'compose' }),
+        definition('user'),
+      ]),
+      metadata: { tool: { name: 'read' } },
+    });
+    expect(plan.definitions.map((item) => item.id)).toEqual(['user-hook', 'project-hook']);
+    expect(plan.resolution.winnerId).toBe('user-hook');
+  });
   it('sorts definitions by explicit order and stable ID inside a scope', () => {
     const definitions = [
       definition('user', { id: 'z', resolution: 'compose', order: 1 }),
