@@ -9,6 +9,7 @@ import { ModelEntity } from '../models/domain/entities/model.entity';
 import { StepEntity } from '../steps/domain/entities/step.entity';
 import { ToolCallPermissionEntity } from '../tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { TriggerEntity } from '../triggers/domain/entities/trigger.entity';
+import { AgentRuntimeInspector } from './application/services/agent-runtime-inspection.service';
 import { AgentEntity } from './domain/entities/agent.entity';
 import { AgentRepository } from './domain/repositories/agent.repository';
 import { CopyAgentToProjectUseCase } from './domain/use-cases/copy-agent-to-project.use-case';
@@ -42,6 +43,7 @@ import { VideoEditorAgentSeed } from './outbound/seed/video-editor-agent.seed';
   ],
   providers: [
     AgentRouter,
+    { provide: AgentRuntimeInspector, useFactory: () => new AgentRuntimeInspector() },
     { provide: AgentRepository, useClass: AgentRepositoryAdapter },
     QueryAgentsUseCase,
     QueryAgentByIdUseCase,

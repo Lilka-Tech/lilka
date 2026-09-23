@@ -2,7 +2,10 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import { TRPCError } from '@trpc/server';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { Input, Mutation, Query, Router } from 'nestjs-trpc';
+import { z } from 'zod';
 import { throwResourceDeletionError } from '@/server/shared/trpc/resource-deletion-error';
+import { UuidSchema } from '@/server/shared/zod/uuid.schema';
+import { AgentRuntimeInspector, RuntimeInspectionSchema } from '../../application/services/agent-runtime-inspection.service';
 import { CopyAgentToProjectUseCase } from '../../domain/use-cases/copy-agent-to-project.use-case';
 import { CreateAgentUseCase } from '../../domain/use-cases/create-agent.use-case';
 import { DeleteAgentUseCase } from '../../domain/use-cases/delete-agent.use-case';
@@ -47,6 +50,7 @@ export class AgentRouter {
     private readonly updateAgentUseCase: UpdateAgentUseCase,
     private readonly deleteAgentUseCase: DeleteAgentUseCase,
     private readonly copyAgentToProjectUseCase: CopyAgentToProjectUseCase,
+    private readonly runtimeInspector: AgentRuntimeInspector,
   ) {}
 
   @Query({
@@ -84,6 +88,20 @@ export class AgentRouter {
     const agent = await this.queryAgentByIdUseCase.execute(data.id);
 
     return toAgentResponse(agent);
+  }
+
+  @Query({
+    input: z.object({
+      agentId: UuidSchema,
+      projectId: UuidSchema,
+      userPrompt: z.string().max(20_000).optional(),
+      selectedToolName: z.string().max(200).optional(),
+    }),
+    output: RuntimeInspectionSchema,
+  })
+  async queryAgentEffectiveRuntime(@Input() data: { agentId: string; projectId: string; userPrompt?: string; selectedToolName?: string }) {
+    const agent = await this.queryAgentByIdUseCase.execute(data.agentId as never);
+    return this.runtimeInspector.inspect({ agent, ...data });
   }
 
   @Query({

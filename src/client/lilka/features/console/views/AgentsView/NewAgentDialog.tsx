@@ -177,7 +177,12 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
-  const models = (modelsQuery.data ?? []) as Array<{ id: string; name: string; provider?: { name?: string | null } | null }>;
+  const models = (modelsQuery.data ?? []) as Array<{
+    id: string;
+    name: string;
+    interactionKind?: 'choice' | 'generative';
+    provider?: { name?: string | null } | null;
+  }>;
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
 
@@ -360,6 +365,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                   <option key={model.id} value={model.id}>
                     {model.name}
                     {model.provider?.name ? ` (${model.provider.name})` : ''}
+                    {model.interactionKind === 'choice' ? ' · System 1 (choice)' : ''}
                   </option>
                 ))}
               </select>

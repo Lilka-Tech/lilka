@@ -202,6 +202,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(messages): retain choice outcomes in chat`
 
 ### T13: Show choice capability and Agent configuration
+**Status:** Complete
 **What:** Expose Jev, authorized actions, direct results, limits, fallback and default responses in Agent editor/inspector.
 **Where:** `src/client/lilka`
 **Depends on:** T12
