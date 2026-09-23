@@ -487,4 +487,17 @@ describe('typed System One transport', () => {
     expect(result.text).toBe('Done');
     expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', kind: 'route', routeId: 'route' }));
   });
+
+  it('records a safe provider error code without persisting transport secrets', async () => {
+    const secret = 'Bearer super-secret-token';
+    globalThis.fetch = (async () => {
+      throw new Error(`https://private.example/path Authorization: ${secret} body=private`);
+    }) as typeof fetch;
+    const result = await run(graph('noul', 'error'), ['decision:noul']);
+    expect(result.text).toBe('Done');
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', effect: 'SYSTEM_ONE_PROVIDER_ERROR' }));
+    expect(JSON.stringify(result.providerMetadata)).not.toContain(secret);
+    expect(JSON.stringify(result.providerMetadata)).not.toContain('private.example');
+    expect(JSON.stringify(result.providerMetadata)).not.toContain('body=private');
+  });
 });

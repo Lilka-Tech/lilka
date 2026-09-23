@@ -190,8 +190,8 @@ export class SystemOneEngineAdapter {
     try {
       const request = this.questionCodec.encode(state, question, input.model);
       return { kind: 'answer', answer: this.questionCodec.decode(await ask(request, input.signal), question) };
-    } catch (error) {
-      return { kind: 'answer', answer: { kind: 'error' }, error: error instanceof Error ? error.message : String(error) };
+    } catch {
+      return { kind: 'answer', answer: { kind: 'error' }, error: 'SYSTEM_ONE_PROVIDER_ERROR' };
     }
   }
 
