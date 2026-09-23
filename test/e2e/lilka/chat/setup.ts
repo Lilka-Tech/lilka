@@ -1,6 +1,6 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { type INestApplication, Injectable } from '@nestjs/common';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
@@ -9,6 +9,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { TRPCModule } from 'nestjs-trpc';
 import { DataSource } from 'typeorm';
 import { AgentsModule } from '@/server/lilka/agents/agents.module';
+import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { AgentSeed } from '@/server/lilka/agents/outbound/seed/agents.seed';
@@ -19,6 +20,7 @@ import { DatabaseModule } from '@/server/lilka/database/database.module';
 import { FilesystemModule } from '@/server/lilka/filesystem/filesystem.module';
 import { MemoriesModule } from '@/server/lilka/memories/memories.module';
 import { AiContract } from '@/server/lilka/messages/domain/contracts/ai.contract';
+import { ToolSetBuilderContract } from '@/server/lilka/messages/domain/contracts/tool-set-builder.contract';
 import { ConversationCompactionEntity } from '@/server/lilka/messages/domain/entities/conversation-compaction.entity';
 import { ConversationGenerationRunEntity } from '@/server/lilka/messages/domain/entities/conversation-generation-run.entity';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
@@ -92,6 +94,55 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   const moduleRef = await builder.compile();
   const app = moduleRef.createNestApplication(new FastifyAdapter());
 
+  // Keep the choice transport deterministic while exercising the real chat run,
+  // SystemOneChatAdapter, choice codec, Tool invocation and persistence paths.
+  const choiceRequests: Array<Record<string, any>> = [];
+  const choiceQueue: string[] = [];
+  let toolEffects = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL | Request, options?: RequestInit) => {
+    if (String(url) !== 'https://e2e-typesafe.local/v1/systemone') return originalFetch(url, options);
+    const request = JSON.parse(String(options?.body));
+    choiceRequests.push(request);
+    const [question, definition] = Object.entries(request.questions)[0] as [string, { criteria: Record<string, string> }];
+    const selected = choiceQueue.shift();
+    if (!selected) return Response.json({ error: 'No choice fixture' }, { status: 500 });
+    if (selected === 'wait:abort') {
+      return new Promise<Response>((_resolve, reject) => {
+        options?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      });
+    }
+    const resultIds = Object.keys(definition.criteria).filter((id) => id.startsWith('result:'));
+    const choice = selected === 'result:first' ? resultIds[0] : selected === 'result:last' ? resultIds.at(-1) : selected;
+    return Response.json({ answers: { [question]: { type: 'choice', choice } } });
+  }) as typeof fetch;
+  const toolBuilder = app.get(ToolSetBuilderContract);
+  const originalBuildToolSet = toolBuilder.buildToolSet.bind(toolBuilder);
+  let choiceAgentId: string | undefined;
+  toolBuilder.buildToolSet = async (permissions, options) => {
+    if (options?.agentId !== choiceAgentId) return originalBuildToolSet(permissions, options);
+    return {
+      package_version: {
+        description: 'Read the installed NestJS version from package.json',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        execute: () => {
+          toolEffects += 1;
+          const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../../package.json'), 'utf8'));
+          return `@nestjs/core ${pkg.dependencies['@nestjs/core']}`;
+        },
+      },
+      package_name: {
+        description: 'Read the workspace package name from package.json',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        execute: () => {
+          toolEffects += 1;
+          const pkg = JSON.parse(readFileSync(resolve(__dirname, '../../../../package.json'), 'utf8'));
+          return pkg.name;
+        },
+      },
+    };
+  };
+
   // Expose mock control endpoints
   const httpAdapter = app.getHttpAdapter();
   httpAdapter.post('/__e2e/fixtures', async (req: any, res: any) => {
@@ -103,6 +154,9 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   });
   httpAdapter.post('/__e2e/fixtures/clear', async (_req: any, res: any) => {
     mockAi.clearFixtures();
+    choiceRequests.length = 0;
+    choiceQueue.length = 0;
+    toolEffects = 0;
     return clearConversationState(app)
       .then(() => {
         res.code(200);
@@ -113,6 +167,16 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
         res.send(error instanceof Error ? error.message : String(error));
       });
   });
+  httpAdapter.post('/__e2e/choice', async (req: any, res: any) => {
+    const body = req.body as { choices: string[] };
+    choiceRequests.length = 0;
+    choiceQueue.splice(0, choiceQueue.length, ...body.choices);
+    toolEffects = 0;
+    res.code(200).send('ok');
+  });
+  httpAdapter.get('/__e2e/choice', async (_req: any, res: any) => {
+    res.code(200).send({ requests: choiceRequests, toolEffects, remaining: choiceQueue });
+  });
 
   await app.init();
   // Production invokes post-listen seeds through the bootstrap orchestrator.
@@ -121,7 +185,26 @@ export async function createChatE2EServer(): Promise<ChatE2EContext> {
   await app.get(EnsureDefaultProjectUseCase).execute();
   await app.get(AgentSeed).runPostListenBootstrap();
   await configureDefaultAgentModel(app);
+  const project = (await app.get(DataSource).getRepository('ProjectEntity').find())[0];
+  const provider = await app.get(CreateProviderUseCase).execute({ name: 'typesafe', apiKey: 'e2e-key', baseUrl: 'https://e2e-typesafe.local' });
+  const model = await app
+    .get(CreateModelUseCase)
+    .execute({ providerId: provider.id, name: 'jev-latest', interactionKind: 'choice', supportsTools: true, supportsStreaming: false });
+  const choiceAgent = await app.get(CreateAgentUseCase).execute({
+    name: 'Jev E2E Agent',
+    description: 'Deterministic choice E2E agent',
+    modelId: model.id,
+    systemPrompt: 'Use package evidence and return the exact Tool result.',
+    defaultResponses: [{ id: 'a33fd196-2d2f-4d73-81c0-4c1fdb905743', label: 'Need details', text: 'Preciso de mais detalhes.' }],
+  });
+  choiceAgentId = choiceAgent.id;
+  await app.get(LinkAgentToProjectUseCase).execute({ projectId: project.id, agentId: choiceAgent.id });
   await app.listen(0, '127.0.0.1');
+  const originalClose = app.close.bind(app);
+  app.close = async () => {
+    globalThis.fetch = originalFetch;
+    await originalClose();
+  };
   const address = app.getHttpServer().address() as { port: number };
   const baseUrl = `http://127.0.0.1:${address.port}`;
 
@@ -150,7 +233,7 @@ async function configureDefaultAgentModel(app: INestApplication): Promise<void> 
   const agents = await app.get(QueryAgentsUseCase).execute();
   const defaultAgent = agents.find((agent) => agent.name === 'Assistente Geral') ?? agents[0];
   if (defaultAgent) {
-    await app.get(UpdateAgentUseCase).execute(defaultAgent.id, { modelId: model.id });
+    await app.get(UpdateAgentUseCase).execute(defaultAgent.id, { executionSequence: [{ type: 'model', id: model.id }] });
     const db = app.get(DataSource);
     const project = (await db.getRepository('ProjectEntity').find())[0];
     await db.getRepository('ProjectEntity').update(project.id, {

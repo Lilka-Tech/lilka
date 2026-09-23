@@ -20,6 +20,7 @@ import { UuidSchema } from "@/server/shared/zod/uuid.schema";
 import { ConversationProcessingRunSchema } from "@/server/shared/types/conversation-processing";
 import { AgencyVersionListResponseSchema, AgencyVersionResponseSchema, QueryAgencyVersionByIdSchema, QueryAgencyVersionsByAgencyIdSchema, SaveAsNewAgencyVersionSchema, SetCurrentAgencyVersionSchema } from "../../../server/lilka/agency-versions/inbound/routers/../dtos/agency-version.dto";
 import { AgentListResponseSchema, AgentResponseSchema, CopyAgentToProjectSchema, CreateAgentSchema, DeleteAgentSchema, QueryAgentByIdSchema, QueryAgentsByIdsSchema, QueryAgentsByProjectSchema, UpdateAgentSchema } from "../../../server/lilka/agents/inbound/routers/../dtos/agent.dto";
+import { RuntimeInspectionSchema } from "../../../server/lilka/agents/inbound/routers/../../application/services/agent-runtime-inspection.service";
 import { AppearanceBackgroundIdInputSchema, AppearanceBackgroundListResponseSchema, AppearanceBackgroundResponseSchema, DeleteAppearanceBackgroundResponseSchema, SaveAppearanceBackgroundInputSchema } from "../../../server/lilka/appearance-backgrounds/inbound/routers/../dtos/appearance-background.dto";
 import { AppearanceIconIdInputSchema, AppearanceIconListResponseSchema, AppearanceIconResponseSchema, DeleteAppearanceIconResponseSchema, ResolveAppearanceIconsInputSchema, ResolvedAppearanceIconListResponseSchema, SaveAppearanceIconInputSchema } from "../../../server/lilka/appearance-icons/inbound/routers/../dtos/appearance-icon.dto";
 import { AppearanceThemeIdInputSchema, AppearanceThemeListResponseSchema, AppearanceThemeResponseSchema, DeleteAppearanceThemeResponseSchema, SaveAppearanceThemeInputSchema } from "../../../server/lilka/appearance-themes/inbound/routers/../dtos/appearance-theme.dto";
@@ -221,6 +222,15 @@ const appRouter = t.router({
     queryAgentById: publicProcedure
       .input(QueryAgentByIdSchema)
       .output(AgentResponseSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    queryAgentEffectiveRuntime: publicProcedure
+      .input(z.object({
+      agentId: UuidSchema,
+      projectId: UuidSchema,
+      userPrompt: z.string().max(20_000).optional(),
+      selectedToolName: z.string().max(200).optional(),
+    }))
+      .output(RuntimeInspectionSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     queryAgentsByIds: publicProcedure
       .input(QueryAgentsByIdsSchema)

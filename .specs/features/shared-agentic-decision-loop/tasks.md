@@ -217,6 +217,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 ### Phase 4: User acceptance
 
 ### T14: Prove the user journeys
+**Status:** Complete
 **What:** Add deterministic end-to-end scenarios for ordinary text and the complete choice loop.
 **Where:** `test/e2e/lilka/chat/system-one-chat.e2e.test.ts`
 **Depends on:** T13
