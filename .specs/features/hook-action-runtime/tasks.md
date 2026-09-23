@@ -706,9 +706,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-07, HAR-10, HAR-49, HAR-57
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] The saved Agent Action config contains an Agent reference and bounded prompt template; draft validation rejects unsupported variables and execution revalidates against the event snapshot.
-- [ ] Integration tests prove the resolved prompt reaches the referenced Agent with that Agent's configured Engine plan, and cover missing Agent, unsupported variable, permission denial, cancellation, recursion, and redacted trace.
-- [ ] Full gate passes; commit is `feat(hooks): resolve agent action prompts`.
+- [x] The saved Agent Action config contains an Agent reference and bounded prompt template; draft validation rejects unsupported variables and execution revalidates against the event snapshot.
+- [x] Integration tests prove the resolved prompt reaches the referenced Agent with that Agent's configured Engine plan, and cover missing Agent, unsupported variable, permission denial, cancellation, recursion, and redacted trace.
+- [x] Full gate passes; commit is `feat(hooks): resolve agent action prompts`.
 **Tests**: integration
 **Gate**: full
 

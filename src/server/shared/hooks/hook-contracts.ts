@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateAgentPromptTemplate } from './agent-prompt-template';
 
 export const HookBoundarySchema = z.enum(['run', 'turn', 'context', 'model', 'tool']);
 export const HookPhaseSchema = z.enum(['before', 'after', 'error', 'cancel']);
@@ -76,7 +77,7 @@ export const HookActionConfigSchema = z.discriminatedUnion('kind', [
       ...CommonActionSchema,
       kind: z.literal('agent'),
       agent: HookReferenceSchema.refine((r) => r.type === 'agent', 'HOOK_REFERENCE_TYPE_MISMATCH'),
-      inputTemplate: TemplateSchema,
+      inputTemplate: TemplateSchema.refine(validateAgentPromptTemplate, 'HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED'),
       timeoutMs: z.number().int().min(1).max(3_600_000),
     })
     .strict(),
