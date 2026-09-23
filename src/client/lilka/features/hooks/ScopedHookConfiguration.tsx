@@ -170,11 +170,11 @@ const HOOK_BOUNDARIES: Array<{ id: HookDraft['boundary']; label: string; help: s
   { id: 'model', label: 'Chamada ao modelo', help: 'Em cada chamada ao modelo de execução escolhido para o Agent.' },
   { id: 'tool', label: 'Chamada a uma Tool', help: 'Em cada uso de Tool autorizado pelo Agent, inclusive nos loops de System 1.' },
 ];
-const HOOK_PHASES: Array<{ id: HookDraft['phase']; label: string }> = [
-  { id: 'before', label: 'Antes' },
-  { id: 'after', label: 'Depois' },
-  { id: 'error', label: 'Erro' },
-  { id: 'cancel', label: 'Cancelamento' },
+const HOOK_PHASES: Array<{ id: HookDraft['phase']; label: string; help: string }> = [
+  { id: 'before', label: 'Antes', help: 'A regra entra antes de começar esta etapa do ciclo de vida.' },
+  { id: 'after', label: 'Depois', help: 'A regra entra depois que esta etapa conclui com sucesso.' },
+  { id: 'error', label: 'Erro', help: 'A regra entra quando esta etapa falha.' },
+  { id: 'cancel', label: 'Cancelamento', help: 'A regra entra quando esta etapa é cancelada.' },
 ];
 
 const ScopedHookConfigurationWithOwnerKey = ({
@@ -227,6 +227,7 @@ function ScopedHookConfiguration({
                   boundary={boundary.id}
                   phase={phase.id}
                   label={phase.label}
+                  help={phase.help}
                   definitions={definitions?.filter((definition) => definition.boundary === boundary.id && definition.phase === phase.id) ?? []}
                   agents={agentOptions}
                   scripts={scriptOptions}
@@ -249,6 +250,7 @@ type HookPhaseLaneProps = {
   boundary: HookDraft['boundary'];
   phase: HookDraft['phase'];
   label: string;
+  help: string;
   definitions: SavedDefinition[];
   agents: Array<{ id: string; name: string; engine: string }>;
   scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
@@ -275,6 +277,7 @@ function HookPhaseLane(props: HookPhaseLaneProps) {
       </button>
       {open ? (
         <div className="lk-scoped-hooks__phase-content">
+          <p className="lk-scoped-hooks__phase-help">{props.help}</p>
           {props.definitions.map((definition) => (
             <HookRuleEditor key={`${definition.id}:${definition.revision}`} {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
           ))}
@@ -533,7 +536,7 @@ function ScopePreview({
           <li key={safePlanDefinition(definition)}>
             {safePlanDefinition(definition)}
             {data.definitions.slice(0, index).some((earlier) => samePlanPosition(earlier, definition))
-              ? ` · equal order resolved by persisted ID: ${planDefinitionId(definition)}`
+              ? ' · regras com a mesma ordem seguem um desempate estável'
               : ''}
           </li>
         ))}

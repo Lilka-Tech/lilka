@@ -1,4 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
+import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 
 type SkillFile = { path: string; content: string };
 type ScriptListing = { name: string; description?: string; args?: Record<string, string> };
@@ -60,6 +61,18 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     if (!tool || typeof tool.name !== 'string') throw new Error(uiText('marketplace.publication.missingTool'));
     return tool.name;
   });
+  const decisionGraph = agent.decisionGraph == null ? null : DecisionGraphV1Schema.parse(agent.decisionGraph);
+  const model = agent.model as { interactionKind?: string } | null | undefined;
+  if (decisionGraph && model && model.interactionKind !== 'choice') {
+    throw new Error('Selecione um modelo System 1 para este Agent antes de publicar seu fluxo de decisão.');
+  }
+  if (decisionGraph?.nodes.some((node) => node.kind === 'tool' && !node.selectedCandidate)) {
+    throw new Error('O fluxo System 1 contém uma Tool fixa local. Use uma Tool escolhida entre as autorizadas antes de publicar.');
+  }
+  const portableGraph = decisionGraph && {
+    ...decisionGraph,
+    nodes: decisionGraph.nodes.map((node) => (node.kind === 'tool' && node.selectedCandidate ? { ...node, toolId: 'selected' } : node)),
+  };
   return {
     name: String(agent.name ?? ''),
     description: String(agent.description ?? ''),
@@ -69,7 +82,8 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     presencePenalty: agent.presencePenalty ?? null,
     frequencyPenalty: agent.frequencyPenalty ?? null,
     toolRefs,
-    modelPolicy: { requirements: { supportsTools: toolRefs.length > 0 } },
+    ...(portableGraph ? { decisionGraph: portableGraph } : {}),
+    modelPolicy: { requirements: { supportsTools: toolRefs.length > 0, ...(decisionGraph ? { interactionKind: 'choice' } : {}) } },
   };
 }
 

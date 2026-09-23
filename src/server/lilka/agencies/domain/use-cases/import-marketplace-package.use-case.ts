@@ -42,6 +42,7 @@ type MarketplacePackageAgent = {
       supportsTools?: boolean;
       supportsStreaming?: boolean;
       minimumContextWindow?: number;
+      interactionKind?: 'choice' | 'generative';
     };
     preferences?: Array<{ family: string }>;
   };
@@ -212,7 +213,13 @@ export class ImportMarketplacePackageUseCase {
     const agentNames = new Set(agentDefs.map((agent) => agent.name));
     if (agentDefs.some((agent) => !agent.name.trim())) throw new BadRequestException('Marketplace agent name is required.');
     if (new Set(agentDefs.map((agent) => agent.name.trim())).size !== agentDefs.length) throw new BadRequestException('Duplicate marketplace agent names.');
-    for (const agent of agentDefs) await this.resolveToolPermissions(agent.toolRefs ?? [], projectId);
+    for (const agent of agentDefs) {
+      await this.resolveToolPermissions(agent.toolRefs ?? [], projectId);
+      if (agent.decisionGraph) {
+        DecisionGraphV1Schema.parse(agent.decisionGraph);
+        this.resolveModelBinding(agent.modelPolicy, localModels, true);
+      }
+    }
     if (pkg.type === 'agent') {
       const entry = pkg.entrypoint?.name ?? pkg.agent?.name ?? agentDefs[0]?.name;
       if (!entry || !agentNames.has(entry)) throw new BadRequestException('Marketplace agent entrypoint was not found.');
@@ -429,7 +436,7 @@ export class ImportMarketplacePackageUseCase {
         frequencyPenalty: agentDef.frequencyPenalty ?? 0,
         ...(agentDef.executionSequence ? { executionSequence: agentDef.executionSequence } : {}),
         ...(decisionGraph ? { decisionGraph } : {}),
-        ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
+        ...this.resolveModelBinding(agentDef.modelPolicy, localModels, Boolean(decisionGraph)),
         toolCallPermissions,
       });
       return matched.id;
@@ -450,7 +457,7 @@ export class ImportMarketplacePackageUseCase {
       scopeProjectId: projectId as never,
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
       ...(decisionGraph ? { decisionGraph } : {}),
-      ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
+      ...this.resolveModelBinding(agentDef.modelPolicy, localModels, Boolean(decisionGraph)),
       ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
     });
     return created.id;
@@ -476,19 +483,26 @@ export class ImportMarketplacePackageUseCase {
   }
 
   /** Marketplace policies describe capability and preference, never a local provider or model ID. */
-  private resolveModelBinding(policy: MarketplacePackageAgent['modelPolicy'], models: ModelEntity[]): { modelId?: string; fallbackModelIds?: string[] } {
-    if (!policy) return {};
-    const requirements = policy.requirements ?? {};
+  private resolveModelBinding(
+    policy: MarketplacePackageAgent['modelPolicy'],
+    models: ModelEntity[],
+    requiresChoice = false,
+  ): { modelId?: string; fallbackModelIds?: string[] } {
+    if (!policy && !requiresChoice) return {};
+    const requirements = policy?.requirements ?? {};
     const compatible = models.filter(
       (model) =>
+        (!requiresChoice || model.interactionKind === 'choice') &&
+        (!requirements.interactionKind || model.interactionKind === requirements.interactionKind) &&
         (!requirements.supportsTools || model.supportsTools) &&
         (!requirements.supportsStreaming || model.supportsStreaming) &&
         (!requirements.minimumContextWindow || (model.contextWindow ?? 0) >= requirements.minimumContextWindow),
     );
-    const ranked = (policy.preferences ?? [])
+    const ranked = (policy?.preferences ?? [])
       .flatMap((preference) => compatible.filter((model) => model.name.toLowerCase().includes(preference.family.toLowerCase().replace(/-/g, ' '))))
       .filter((model, index, all) => all.findIndex((candidate) => candidate.id === model.id) === index);
-    const primary = ranked[0];
+    const primary = ranked[0] ?? (requiresChoice ? compatible[0] : undefined);
+    if (requiresChoice && !primary) throw new BadRequestException('Este Agent requer um modelo System 1 (choice) disponível neste projeto.');
     return primary
       ? {
           modelId: primary.id,

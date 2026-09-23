@@ -670,7 +670,7 @@ export const en: Record<string, Message> = {
   'marketplace.publication.pluginFiles': 'Plugin folder',
   'marketplace.publication.filesCount': '{count} files selected',
   'marketplace.publication.bindingsHelp':
-    'Agents include their prompt, sampling settings and tool requirements. The installer configures local models, ACP and credentials.',
+    'The package includes the prompt, settings, compatible Tools and, for System 1, the decision flow. The destination needs a System 1 model to install that flow.',
   'marketplace.publication.unsupportedDependencies':
     'This agent has Skill or MCP bindings. Export its Harness to preserve these dependencies before publishing.',
   'marketplace.publication.missingTool': 'A required tool cannot be resolved. Restore it before publishing.',

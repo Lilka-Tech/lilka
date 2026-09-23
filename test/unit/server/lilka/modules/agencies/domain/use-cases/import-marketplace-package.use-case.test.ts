@@ -3,6 +3,7 @@ import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 const projectId = 'project-1';
+const choiceModel = { id: 'choice-local', name: 'Local decisions', interactionKind: 'choice', supportsTools: true };
 const projectRepository = {
   findById: async (id: string) => ({ id, name: 'Test Project' }),
 } as never;
@@ -140,7 +141,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => [existing] } as never,
-      { execute: async () => [] } as never,
+      { execute: async () => [choiceModel] } as never,
       { execute: async () => ({ id: 'unexpected' }) } as never,
       { execute: async () => ({ id: 'agency-1' }) } as never,
       { execute: async () => ({ id: 'step-1' }) } as never,
@@ -178,7 +179,7 @@ describe('ImportMarketplacePackageUseCase', () => {
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => createdAgents } as never,
-      { execute: async () => [] } as never,
+      { execute: async () => [choiceModel] } as never,
       {
         execute: async (input) => {
           createdInput = input;
@@ -209,6 +210,38 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(createdAgents).toHaveLength(1);
     expect(createdAgents[0]?.name).toBe('General Assistant');
     expect(createdInput?.decisionGraph).toEqual(createSystemOneGraphPreset());
+    expect(createdInput?.modelId).toBe(choiceModel.id);
+  });
+
+  it('rejects a System 1 package before writing when no choice model is available', async () => {
+    let writes = 0;
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => [] } as never,
+      { execute: async () => [] } as never,
+      {
+        execute: async () => {
+          writes++;
+          return { id: 'unexpected' };
+        },
+      } as never,
+      { execute: async () => ({ id: 'agency-1' }) } as never,
+      { execute: async () => ({ id: 'step-1' }) } as never,
+      { execute: async () => ({}) } as never,
+      terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
+    );
+    await expect(
+      useCase.execute(
+        importInput({
+          ...GENERAL_ASSISTANT_PACKAGE,
+          agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: createSystemOneGraphPreset() },
+        }),
+      ),
+    ).rejects.toThrow('System 1');
+    expect(writes).toBe(0);
   });
 
   it('resolves marketplace toolRefs into agent permissions', async () => {

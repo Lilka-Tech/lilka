@@ -6,7 +6,7 @@
 - **Decidido:** AD-026 mantém o grafo de decisão versionado dentro do Agent. O módulo de configuração da engine é uma interface para esse campo, não uma segunda entidade.
 - **Decidido:** AD-027 exibe o fluxo de decisões só para modelos System 1 (`choice`).
 - **Decidido:** a simulação de Hooks inclui o rascunho e não executa ações nem persiste dados.
-- **Hipótese:** o pacote de Agent do marketplace poderá incluir `decisionGraph`; o importador preserva esse campo quando fornecido. O formato de publicação do marketplace precisa de validação de ponta a ponta separada.
+- **Decidido:** o pacote de Agent do Marketplace inclui `decisionGraph` quando existe. O importador escolhe um modelo local `choice` compatível e rejeita a instalação antes de gravar recursos se não houver um. Grafos com Tool fixa local são recusados na publicação.
 
 ## Requisitos
 
@@ -16,7 +16,7 @@
 - **HOOK-UX-04:** Quando editar uma regra existente, a simulação deverá substituir sua versão persistida em memória para não contá-la duas vezes.
 - **SYS1-UX-01:** Quando criar um Agent com modelo `choice`, o Agent deverá receber o fluxo padrão versionado e exibi-lo depois de reabrir a seção Corre.
 - **SYS1-PORT-01:** Quando exportar/importar um snapshot de projeto, o grafo de decisão do Agent deverá acompanhar o Agent sem referências a IDs locais de modelo.
-- **SYS1-PORT-02:** Quando um pacote de marketplace trouxer um grafo de decisão válido, a instalação deverá preservá-lo no Agent.
+- **SYS1-PORT-02:** Quando publicar um Agent System 1 no Marketplace, o pacote deverá incluir o grafo; ao instalar, deverá preservá-lo e vinculá-lo a um modelo `choice` local ou falhar antes de gravar recursos.
 
 ## Limites
 

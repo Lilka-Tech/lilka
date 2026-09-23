@@ -4628,7 +4628,7 @@ export const es: Record<string, Message> = {
   'marketplace.publication.pluginFiles': 'Carpeta del plugin',
   'marketplace.publication.filesCount': 'Archivos seleccionados {count}',
   'marketplace.publication.bindingsHelp':
-    'Los agentes incluyen su prompt, ajustes de muestreo y requisitos de herramientas. El instalador configura modelos locales, ACP y credenciales.',
+    'El paquete incluye el prompt, los ajustes, las Tools compatibles y, para System 1, el flujo de decisión. El destino necesita un modelo System 1 para instalarlo.',
   'marketplace.publication.unsupportedDependencies':
     'Este agente tiene encuadernaciones de Habilidad o MCP. Exporte su Harness para preservar estas dependencias antes de publicar.',
   'marketplace.publication.missingTool': 'Una herramienta requerida no puede ser resuelta. Restaurarla antes de publicarla.',

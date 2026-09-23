@@ -82,6 +82,12 @@
 .lk-scoped-hooks__phase-content {
   padding: 0 12px 12px;
 }
+.lk-scoped-hooks__phase-help {
+  margin: 0;
+  color: var(--lk-fg-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .lk-scoped-hooks__phase-content > button {
   min-height: 36px;
   padding: 7px 10px;
