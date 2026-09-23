@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Agenda **disparos automáticos** — cron jobs e triggers de evento que criam tasks ou invocam agencies. Triggers com `behaviorKey` ou `historySettingId` são gerenciados pelo hub de Behaviors/History e ocultos da página Triggers.
+Agenda **disparos automáticos** — cron jobs e triggers de evento que criam tasks ou invocam agencies. Triggers com `historySettingId` são gerenciados por History e ocultos da página Triggers. A execução resultante entra no ciclo normal de Hooks + Actions com proveniência do trigger.
 
 ## 2. Entidades principais
 
@@ -11,7 +11,7 @@ Agenda **disparos automáticos** — cron jobs e triggers de evento que criam ta
 - `id`, `projectId`, `type`, `isActive`
 - `agencyId` — agency a executar
 - Cron: `cronExpression`, `timezone`
-- `behaviorKey`, `historySettingId` — ownership de sistema
+- `historySettingId` — ownership da automação de History
 - Variáveis de input para a task criada
 
 ## 3. Procedures tRPC
@@ -30,7 +30,7 @@ Agenda **disparos automáticos** — cron jobs e triggers de evento que criam ta
 1. **Registro** — `CreateTriggerUseCase` persiste; `TriggerRuntimeRegistrationAdapter` registra no scheduler (bootstrap `syncRuntime`).
 2. **Tick cron** — `FireCronTriggerUseCase` cria task e chama `ExecuteTaskUseCase`.
 3. **History triggers** — `HistoryTriggerService` sincroniza triggers de memória no bootstrap.
-4. **Behaviors** — `SystemBehaviorService.updateTrigger` gerencia triggers de behaviors.
+4. **Hooks** — a task disparada usa o ciclo normal do Agent, com a origem do trigger disponível como metadado seguro para condições de Hook.
 
 ## 5. Integrações com outros módulos
 
@@ -39,7 +39,7 @@ Agenda **disparos automáticos** — cron jobs e triggers de evento que criam ta
 | Scheduler | registro de cron jobs |
 | Tasks | criação e execução |
 | Agencies | target do workflow |
-| System Behaviors | triggers owned |
+| Hooks + Actions | extensão da execução disparada |
 | Memories | history triggers |
 | Bootstrap | `syncRuntime` na inicialização |
 

@@ -16,7 +16,7 @@ Servidor local NestJS em `src/server/lilka/`. Expõe procedures tRPC ao cliente 
 | Messages | [messages.md](agent-orchestration/messages.md) |
 | Commands | [commands.md](agent-orchestration/commands.md) |
 | Triggers | [triggers.md](agent-orchestration/triggers.md) |
-| System Behaviors | [system-behaviors.md](agent-orchestration/system-behaviors.md) |
+| Hooks + Actions | [hook-action-runtime.md](../hook-action-runtime.md) |
 
 ## Workspace e desenvolvimento
 

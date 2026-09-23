@@ -830,11 +830,12 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-01, HAR-25–46
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Documentation matches executable schemas and explains how to add capability without a feature-specific Hook.
-- [ ] `bun run generate`, `bun run generate:check`, `bun run test:manifest`, and docs/source consistency checks pass.
-- [ ] Quick gate passes; commit is `docs(hooks): document hook action runtime`.
+- [x] Documentation matches executable schemas and explains how to add capability without a feature-specific Hook.
+- [x] `bun run generate`, `bun run generate:check`, `bun run test:manifest`, and docs/source consistency checks pass.
+- [x] Quick gate passes; commit is `docs(hooks): document hook action runtime`.
 **Tests**: unit
 **Gate**: quick
+**Evidence**: The Hook runtime guide describes stable boundaries, independent override/compose resolution, the `mixed` preview mode, every Action kind, typed effects, migration, and capability extension. Resolver, DTO, and preview integration assertions cover mixed and disabled-override provenance (35/35 focused tests). `bun run generate`, `bun run generate:check`, `bun run test:manifest` (1274 files / 1178 batches), `bun run typecheck`, and `bun run check` passed. Changed documentation has no broken relative links or remaining System Behaviors/`behaviorKey` references. The generated manifest was staged from an isolated blob; the pre-existing dirty working copy remains untouched.
 
 ### T31: Prove the scoped UI and real lifecycle end to end
 

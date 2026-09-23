@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Registro interno de **cron jobs** — abstração sobre `node-cron` para triggers e behaviors. Não expõe tRPC público; outros módulos registram handlers via contracts.
+Registro interno de **cron jobs** — abstração sobre `node-cron` para triggers. Não expõe tRPC público; outros módulos registram handlers via contracts.
 
 ## 2. Entidades principais
 
@@ -19,7 +19,7 @@ Nenhuma exposta diretamente. Use-cases internos:
 ## 4. Fluxos de execução
 
 1. Bootstrap `syncRuntime` registra triggers ativos.
-2. Tick → `FireCronTriggerUseCase` ou handler de behavior.
+2. Tick → `FireCronTriggerUseCase`, que inicia a execução com proveniência do trigger.
 3. `NodeCronScheduleAdapter` implementa `CronScheduleContract`.
 
 ## 5. Integrações com outros módulos
@@ -27,7 +27,6 @@ Nenhuma exposta diretamente. Use-cases internos:
 | Módulo | Motivo |
 |--------|--------|
 | Triggers | cron triggers |
-| System Behaviors | behavior crons |
 | Bootstrap | sync na inicialização |
 
 ## 6. Arquivos-chave

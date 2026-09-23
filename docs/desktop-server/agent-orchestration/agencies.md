@@ -2,7 +2,7 @@
 
 ## 1. Propósito
 
-Gerencia **agencies** — workflows multi-agente modelados como grafos de steps. Contém participantes (agentes), variáveis, regras e steps com entrypoint explícito. Agencies com `behaviorKey` são owned por System Behaviors e ocultas do Workshop.
+Gerencia **agencies** — workflows multi-agente modelados como grafos de steps. Contém participantes (agentes), variáveis, regras e steps com entrypoint explícito. Hooks podem observar a execução pelo ciclo de vida comum.
 
 Semântica de execução (roteamento, quality gates, paralelo): [workflow-model.md](workflow-model.md).
 
@@ -13,7 +13,6 @@ Semântica de execução (roteamento, quality gates, paralelo): [workflow-model.
 - `id`, `name`, `description`
 - `projectId` — projeto dono (**nullable** — agencies de sistema/seed podem não ter projeto)
 - `entryStepId` — entrypoint explícito do grafo para execução de tasks
-- `behaviorKey` — marca agencies de sistema (ex.: behaviors agency-backed)
 - `outputPath`, `outputFormat` — artefatos de saída do workflow
 - `parentAgencyId` — hierarquia (sub-agencies)
 - Participantes, variáveis, regras de roteamento (JSON/schema no domínio)
@@ -24,12 +23,12 @@ Semântica de execução (roteamento, quality gates, paralelo): [workflow-model.
 
 | Procedure | Tipo | Descrição |
 |-----------|------|-----------|
-| `queryAgencies` | Query | Lista agencies (exclui behavior-owned) |
+| `queryAgencies` | Query | Lista agencies |
 | `queryAgenciesByProject` | Query | Lista por projeto |
 | `queryAgencyById` | Query | Detalhe de uma agency |
 | `queryAgenciesByIds` | Query | Batch por IDs |
 | `createAgency` | Mutation | Cria agency |
-| `updateAgency` | Mutation | Atualiza (bloqueado se `behaviorKey`) |
+| `updateAgency` | Mutation | Atualiza agency |
 | `deleteAgency` | Mutation | Remove agency |
 | `copyAgencyToProject` | Mutation | Copia para outro projeto |
 | `importMarketplacePackage` | Mutation | Importa pacote do marketplace (agency + artefatos) |
@@ -52,7 +51,7 @@ No client: `trpc.agencyRouter.*`
 | Agents | participantes por step |
 | Agency Versions | snapshot/versionamento |
 | Marketplace Catalog | instalações importadas |
-| System Behaviors | agencies owned (`behaviorKey`) |
+| Hooks | observa limites de execução sem possuir o grafo |
 | Projects | escopo e links |
 
 ## 6. Arquivos-chave

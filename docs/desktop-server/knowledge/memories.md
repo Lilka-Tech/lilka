@@ -50,8 +50,8 @@ Routers: `MemoryRouter`, `HistoryRouter`, `HistoryDeletionRouter`.
 
 ## 4. Fluxos de execução
 
-1. **Pós-conversa** — behavior `memory-extraction` dispara batch; writes curados persistem.
-2. **Injeção** — `MemoryContextAdapter` injeta em Messages (opt-in por agente).
+1. **Pós-conversa** — a curadoria de History processa batches e persiste writes curados por seus próprios triggers.
+2. **Injeção** — uma Action de retrieval selecionada no plano `context.before` pode fornecer memória de User ou Project ao contexto. A execução de Messages não injeta memória por um flag paralelo.
 3. **Auto-ingest KL** — após extração, default Knowledge Lab pode ingerir via `ConversationAutoIngestAdapter`.
 4. **Deletion** — pipeline assíncrono com reassessment model-assisted.
 
@@ -59,9 +59,9 @@ Routers: `MemoryRouter`, `HistoryRouter`, `HistoryDeletionRouter`.
 
 | Módulo | Motivo |
 |--------|--------|
-| Messages | `MemoryContextAdapter` |
+| Messages | contexto selecionado por Hooks + Actions |
 | Knowledge Labs | `IngestProjectHistoryUseCase` |
-| System Behaviors | memory-extraction, history triggers |
+| Hooks + Actions | retrieval de memória no plano de contexto |
 | Triggers | `HistoryTriggerService` |
 | Execution Traces | journal linkage |
 

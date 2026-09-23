@@ -8,7 +8,7 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { HookRuntimeCoordinator, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
-import { HookMutationInputSchema } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
+import { HookMutationInputSchema, HookPreviewResponseSchema } from '@/server/lilka/hooks/inbound/dtos/hook-configuration.dto';
 import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-configuration.service';
 import { HookConfigurationRouter } from '@/server/lilka/hooks/inbound/routers/hook-configuration.router';
 import { OperationalActionAdapters } from '@/server/lilka/hooks/outbound/actions';
@@ -252,7 +252,7 @@ describe('Hook configuration API', () => {
       event: { boundary: 'tool', phase: 'after' },
       metadata: {},
     });
-    expect(plan.resolution).toMatchObject({ mode: 'override', disabled: true });
+    expect(plan.resolution).toMatchObject({ mode: 'compose', disabled: true });
   });
   it('previews User defaults without requiring a Project context', async () => {
     const plan = await router.previewEffectiveHooks(actor, {
@@ -296,7 +296,7 @@ describe('Hook configuration API', () => {
     const project = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
     const disabled = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event, enabled: false } });
     const preview = await router.previewEffectiveHooks(actor, { owners: { user: userId, project: mixedProject, agent: mixedAgent }, event, metadata: {} });
-    expect(preview.resolution).toMatchObject({ winnerId: disabled.id, disabled: true });
+    expect(preview.resolution).toMatchObject({ mode: 'compose', winnerId: disabled.id, disabled: true });
     expect((preview.definitions as Array<{ id: string }>).map((item) => item.id)).toEqual([user.id, project.id]);
     const executed: string[] = [];
     await new HookRuntimeCoordinator().execute({
@@ -308,6 +308,19 @@ describe('Hook configuration API', () => {
       },
     });
     expect(executed).toEqual((preview.definitions as Array<{ actions: Array<{ id: string }> }>).flatMap((item) => item.actions.map((action) => action.id)));
+  });
+  it('reports mixed provenance when enabled override and compose definitions both contribute', async () => {
+    const mixedProject = randomUUID();
+    const mixedAgent = randomUUID();
+    await db.getRepository(ProjectEntity).save({ id: mixedProject, name: 'Mixed enabled', ownerId: userId });
+    await db.getRepository(AgentEntity).save({ id: mixedAgent, name: 'Mixed enabled Agent', scopeProjectId: mixedProject });
+    const event = { boundary: 'run' as const, phase: 'before' as const };
+    const composed = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
+    const override = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event } });
+    const preview = await router.previewEffectiveHooks(actor, { owners: { user: userId, project: mixedProject, agent: mixedAgent }, event, metadata: {} });
+    expect(preview.resolution).toEqual({ mode: 'mixed', winnerId: override.id, disabled: false });
+    expect(HookPreviewResponseSchema.parse(preview).resolution.mode).toBe('mixed');
+    expect((preview.definitions as Array<{ id: string }>).map((item) => item.id)).toEqual([composed.id, override.id]);
   });
   it('paginates and redacts Hook execution payloads', async () => {
     const trace = await db.getRepository(ExecutionTraceEntity).save({

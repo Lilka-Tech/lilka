@@ -77,7 +77,7 @@ export const HookPreviewResponseSchema = z.object({
   event: HookEventSchema,
   revision: z.string(),
   resolution: z.object({
-    mode: z.enum(['override', 'compose', 'empty']),
+    mode: z.enum(['override', 'compose', 'mixed', 'empty']),
     winnerId: z.string().nullable(),
     disabled: z.boolean(),
   }),

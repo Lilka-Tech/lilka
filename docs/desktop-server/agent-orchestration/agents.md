@@ -2,30 +2,30 @@
 
 ## 1. Propósito
 
-Define e persiste **agentes de IA** — entidades de comportamento com prompt, sequência de execução (modelos LLM ou backends ACP), modos de capacidade (tools/skills/MCPs em `direct` ou `discovery`), permissões e bindings opcionais a Knowledge Labs. Agentes com `behaviorKey` são gerenciados pelo hub de System Behaviors e ficam ocultos do Workshop.
+Define e persiste **agentes de IA** — entidades com prompt, seleção de Engine, modos de capacidade (tools/skills/MCPs em `direct` ou `discovery`), permissões e bindings opcionais a Knowledge Labs. Hooks de Agent configuram extensões no ciclo de vida comum.
 
 ## 2. Entidades principais
 
 **`AgentEntity`** (`agents/domain/entities/agent.entity.ts`):
 
 - Identidade: `id`, `name`, `description`, `type` (`INTERNAL`, `ACP`, `SYSTEM`, etc.)
-- Comportamento: `systemPrompt`, `executionSequence` (fila ordenada de backends LLM/ACP), `contextStrategy`, `toolExecutionMode`
+- Comportamento: `systemPrompt`; a seleção de Engine e os Hooks autorizados governam a execução. `executionSequence`, `contextStrategy` e `toolExecutionMode` permanecem como dados legados para migração.
 - Capacidades: `toolUseMode`, `skillUseMode`, `mcpUseMode` (`AgentCapabilityMode`)
-- Injeção de contexto: `injectSkillMarkdown`, `injectKnowledgeContext` (opt-in, default `false`)
+- Contexto: ações de Hook selecionam instruções, Knowledge e memória; os antigos flags de injeção permanecem apenas para migração.
 - ACP: `acpCommand`, `acpArgs`, `acpEnv`, `acpOptions`, relação `acpProvider`
 - Relações: `model`, `toolCallPermissions`, skills (M:N), `knowledgeLabBindings`
-- Sistema: `behaviorKey` (nullable — marca agentes owned por behaviors), `projectId` via links de projeto
+- Escopo: `scopeType`, `scopeProjectId` e vínculos de projeto
 
 ## 3. Procedures tRPC
 
 | Procedure | Tipo | Descrição |
 |-----------|------|-----------|
-| `queryAgents` | Query | Lista agentes globais (exclui `behaviorKey`) |
+| `queryAgents` | Query | Lista agentes globais |
 | `queryAgentsByProject` | Query | Lista agentes de um projeto |
 | `queryAgentById` | Query | Busca agente por ID |
 | `queryAgentsByIds` | Query | Busca múltiplos agentes |
 | `createAgent` | Mutation | Cria agente |
-| `updateAgent` | Mutation | Atualiza agente (bloqueado se `behaviorKey`) |
+| `updateAgent` | Mutation | Atualiza agente |
 | `deleteAgent` | Mutation | Remove agente |
 | `copyAgentToProject` | Mutation | Copia agente para outro projeto (com relatório de permissões remapeadas) |
 
@@ -34,7 +34,7 @@ Define e persiste **agentes de IA** — entidades de comportamento com prompt, s
 1. **CRUD no Workshop/Console** — cliente chama mutations; use-cases validam conflitos de nome e escopo de projeto.
 2. **Execução em chat** — `MessagesModule` resolve agente via `AgentContract`, monta tool set conforme modos de capacidade e `toolCallPermissions`.
 3. **Copy cross-project** — `CopyAgentToProjectUseCase` copia comportamento e permissões, remapeia IDs de tools/MCPs locais e reseta campos project-owned.
-4. **Behaviors** — agentes com `behaviorKey` são criados/atualizados apenas por `SystemBehaviorsModule`.
+4. **Hooks** — ações de Agent usam a configuração validada do escopo e o Engine do Agent selecionado.
 
 ## 5. Integrações com outros módulos
 
@@ -44,9 +44,9 @@ Define e persiste **agentes de IA** — entidades de comportamento com prompt, s
 | Tool Call Permissions | FK `toolCallPermissions` |
 | Skills | relação M:N |
 | Knowledge Labs | `AgentKnowledgeLabBindingEntity` |
-| Models / ACPs | `executionSequence`, `model`, `acpProvider` |
+| Engines / Models / ACPs | Engine selecionado e referências legadas de backend usadas na migração |
 | Projects | link/unlink via `ProjectsModule` |
-| System Behaviors | ownership via `behaviorKey` |
+| Hooks | configuração de Agent e plano efetivo de execução |
 
 ## 6. Arquivos-chave
 

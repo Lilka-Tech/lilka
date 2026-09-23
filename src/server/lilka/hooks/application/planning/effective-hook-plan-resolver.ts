@@ -46,7 +46,6 @@ const COMPOSE_SCOPE_ORDER: OwnerType[] = ['user', 'project', 'agent'];
 export class EffectiveHookPlanResolver {
   resolve(input: ResolveInput) {
     const candidates = matchingDefinitions(input);
-    const mode = candidates.some((definition) => definition.resolution === 'override') ? 'override' : candidates.length > 0 ? 'compose' : 'empty';
     const selection = selectDefinitions(candidates, input.metadata);
     const definitions = selection.selected.map((definition) => ({
       id: definition.id,
@@ -77,7 +76,7 @@ export class EffectiveHookPlanResolver {
     return deepFreeze({
       event: { ...input.event },
       revision,
-      resolution: { mode, winnerId: selection.winnerId, disabled: selection.disabled },
+      resolution: { mode: selection.mode, winnerId: selection.winnerId, disabled: selection.disabled },
       definitions,
       evaluations: selection.evaluations,
     });
@@ -94,10 +93,11 @@ function matchingDefinitions(input: ResolveInput): HookPlanDefinition[] {
 function selectDefinitions(candidates: HookPlanDefinition[], metadata: Metadata) {
   const override = selectOverride(candidates, metadata);
   const compose = selectComposed(candidates, metadata);
+  const mode = override.selected.length > 0 ? (compose.selected.length > 0 ? 'mixed' : 'override') : compose.selected.length > 0 ? 'compose' : 'empty';
   const selected = [...compose.selected, ...override.selected].sort(
     (left, right) => COMPOSE_SCOPE_ORDER.indexOf(left.ownerType) - COMPOSE_SCOPE_ORDER.indexOf(right.ownerType) || compareOrdered(left, right),
   );
-  return { selected, evaluations: [...override.evaluations, ...compose.evaluations], winnerId: override.winnerId, disabled: override.disabled };
+  return { selected, mode, evaluations: [...override.evaluations, ...compose.evaluations], winnerId: override.winnerId, disabled: override.disabled };
 }
 
 function selectOverride(candidates: HookPlanDefinition[], metadata: Metadata) {

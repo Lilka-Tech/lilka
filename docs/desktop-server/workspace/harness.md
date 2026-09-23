@@ -54,7 +54,7 @@ Um snapshot legado v4 que tenha sido arquivado manualmente pode permanecer em `.
 |--------|--------|
 | Projects | snapshot build/apply, `harnessSharingEnabled`, adoption status |
 | Git Status | estado de repositório (workspace e Harness dedicado) |
-| System Behaviors | UI Harness Behaviors |
+| Hooks | configuração por escopo e inspeção do plano efetivo |
 | Knowledge / ai-memory | wiki em `memories/`; índices locais em `~/.lilka` |
 | ACPs | bindings na reconcile |
 | Cloud Projects | bundles e sync remoto |

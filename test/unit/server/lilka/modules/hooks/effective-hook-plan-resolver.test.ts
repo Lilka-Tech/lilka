@@ -41,7 +41,7 @@ describe('EffectiveHookPlanResolver', () => {
   it('treats an Agent disabled override as a terminal empty plan', () => {
     const plan = resolver.resolve(input([definition('user'), definition('agent', { enabled: false })]));
     expect(plan.definitions).toEqual([]);
-    expect(plan.resolution).toMatchObject({ winnerId: 'agent-hook', disabled: true });
+    expect(plan.resolution).toMatchObject({ mode: 'empty', winnerId: 'agent-hook', disabled: true });
   });
   it('treats a Project disabled override as terminal when Agent is absent', () => {
     expect(resolver.resolve(input([definition('user'), definition('project', { enabled: false })])).resolution).toMatchObject({
@@ -67,6 +67,7 @@ describe('EffectiveHookPlanResolver', () => {
     ];
     const plan = resolver.resolve(input(definitions));
     expect(plan.definitions.map((item) => item.id)).toEqual(['user-compose', 'project-compose-a', 'project-compose-z', 'project-override', 'agent-compose']);
+    expect(plan.resolution.mode).toBe('mixed');
     expect(plan.resolution.winnerId).toBe('project-override');
     expect(plan.definitions.map((item) => [item.ownerType, item.revision])).toEqual([
       ['user', 1],
@@ -86,7 +87,7 @@ describe('EffectiveHookPlanResolver', () => {
       ]),
     );
     expect(plan.definitions.map((item) => item.id)).toEqual(['user-hook']);
-    expect(plan.resolution).toMatchObject({ winnerId: 'agent-hook', disabled: true });
+    expect(plan.resolution).toMatchObject({ mode: 'compose', winnerId: 'agent-hook', disabled: true });
   });
   it('falls through a false override condition while retaining compose definitions', () => {
     const plan = resolver.resolve({
@@ -98,6 +99,7 @@ describe('EffectiveHookPlanResolver', () => {
       metadata: { tool: { name: 'read' } },
     });
     expect(plan.definitions.map((item) => item.id)).toEqual(['user-hook', 'project-hook']);
+    expect(plan.resolution.mode).toBe('mixed');
     expect(plan.resolution.winnerId).toBe('user-hook');
   });
   it('sorts definitions by explicit order and stable ID inside a scope', () => {
