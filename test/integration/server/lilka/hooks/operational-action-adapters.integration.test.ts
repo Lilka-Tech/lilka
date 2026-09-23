@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { HookRuntimeCoordinator } from '@/server/lilka/hooks/application/runtime';
 import { OperationalActionAdapters } from '@/server/lilka/hooks/outbound/actions';
+import { HookActionConfigSchema } from '@/server/shared/hooks';
 
 const setup = (overrides: Record<string, unknown> = {}) => {
   const calls: Array<[string, unknown]> = [];
@@ -64,6 +66,89 @@ describe('operational Hook Action adapters', () => {
     const { adapters, calls } = setup();
     await adapters.script({ scriptId: 'cleanup', args: ['--safe'], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 });
     expect(calls.at(-1)?.[1]).toMatchObject({ argv: ['/scripts/run', '--safe'], cwd: '/project' });
+  });
+  it('rejects a removed registration, unauthorized script, invalid args, and limits before process start', async () => {
+    const { adapters, calls } = setup();
+    await expect(adapters.script({ scriptId: 'missing', args: [], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 })).rejects.toThrow(
+      'HOOK_SCRIPT_NOT_FOUND',
+    );
+    await expect(adapters.script({ scriptId: 'cleanup', args: [], projectCwd: '/project', timeoutMs: 0, outputLimit: 64 })).rejects.toThrow(
+      'HOOK_SCRIPT_INVALID_LIMITS',
+    );
+    expect(calls.some(([kind]) => kind === 'process')).toBe(false);
+    const denied = setup({
+      authority: {
+        assertAllowed: async () => {
+          throw new Error('HOOK_ACTION_PERMISSION_DENIED');
+        },
+      },
+    });
+    await expect(denied.adapters.script({ scriptId: 'cleanup', args: [], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 })).rejects.toThrow(
+      'HOOK_ACTION_PERMISSION_DENIED',
+    );
+    expect(denied.calls.some(([kind]) => kind === 'process')).toBe(false);
+    const constrained = setup({ scripts: { resolve: async () => ({ argv: ['/bin/echo'], allowedArgs: ['--safe'] }) } });
+    await expect(
+      constrained.adapters.script({ scriptId: 'cleanup', args: ['--unsafe'], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 }),
+    ).rejects.toThrow('HOOK_SCRIPT_INVALID_ARGUMENTS');
+    expect(constrained.calls.some(([kind]) => kind === 'process')).toBe(false);
+    const required = setup({ scripts: { resolve: async () => ({ argv: ['/bin/echo'], arguments: [{ required: true, type: 'number' }] }) } });
+    await expect(required.adapters.script({ scriptId: 'cleanup', args: ['text'], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 })).rejects.toThrow(
+      'HOOK_SCRIPT_INVALID_ARGUMENTS',
+    );
+    expect(required.calls.some(([kind]) => kind === 'process')).toBe(false);
+  });
+  it('forwards script timeout and cancellation, rejects nonzero exit, and bounds returned output', async () => {
+    const controller = new AbortController();
+    const { adapters, calls } = setup();
+    await adapters.script({ scriptId: 'cleanup', args: [], projectCwd: '/project', timeoutMs: 50, outputLimit: 64, signal: controller.signal });
+    expect(calls.at(-1)?.[1]).toMatchObject({ timeoutMs: 50, outputLimit: 64, signal: controller.signal });
+    controller.abort();
+    await expect(
+      adapters.script({ scriptId: 'cleanup', args: [], projectCwd: '/project', timeoutMs: 50, outputLimit: 64, signal: controller.signal }),
+    ).rejects.toThrow('HOOK_SCRIPT_CANCELLED');
+    const failing = setup({ process: { execute: async () => ({ exitCode: 7, stderr: 'private' }) } });
+    await expect(failing.adapters.script({ scriptId: 'cleanup', args: [], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 })).rejects.toThrow(
+      'HOOK_PROCESS_NON_ZERO_EXIT',
+    );
+    const bounded = setup({ process: { execute: async () => ({ stdout: 'private-output', exitCode: 0 }) } });
+    expect((await bounded.adapters.script({ scriptId: 'cleanup', args: [], projectCwd: '/project', timeoutMs: 50, outputLimit: 4 })).stdout).toBe('priv');
+  });
+  it('rejects inline script code in drafts and records redacted script execution evidence', async () => {
+    const draft = HookActionConfigSchema.safeParse({
+      id: '00000000-0000-4000-8000-000000000001',
+      kind: 'script',
+      enabled: true,
+      order: 0,
+      condition: null,
+      script: { type: 'script', id: 'cleanup' },
+      args: [],
+      timeoutMs: 50,
+      outputLimit: 64,
+      code: 'private-inline-code',
+    });
+    expect(draft.success).toBe(false);
+    const { adapters } = setup();
+    const events: unknown[] = [];
+    await new HookRuntimeCoordinator().execute({
+      plan: {
+        event: { boundary: 'tool', phase: 'after' },
+        revision: 'script-plan',
+        definitions: [
+          { id: 'hook', actions: [{ id: 'action', applicable: true, expression: 'always', config: { kind: 'script' }, failurePolicy: { kind: 'stop' } }] },
+        ],
+      },
+      state: {},
+      onEvent: (event) => {
+        events.push(event);
+      },
+      executeAction: async () => {
+        await adapters.script({ scriptId: 'cleanup', args: ['private-arg'], projectCwd: '/project', timeoutMs: 50, outputLimit: 64 });
+        return {};
+      },
+    });
+    expect(events).toMatchObject([{ status: 'started' }, { status: 'completed' }]);
+    expect(JSON.stringify(events)).not.toContain('private-arg');
   });
   it('rejects a missing script reference before process execution', async () => {
     const { adapters, calls } = setup();

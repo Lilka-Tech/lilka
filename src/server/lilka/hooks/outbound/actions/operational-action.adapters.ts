@@ -10,7 +10,7 @@ interface ControlledProcessPort {
 }
 
 interface ScriptPort {
-  resolve(id: string): Promise<{ argv: string[] } | null>;
+  resolve(id: string): Promise<{ argv: string[]; allowedArgs?: string[]; arguments?: Array<{ required: boolean; type: string }> } | null>;
 }
 
 interface ToolPort {
@@ -47,10 +47,30 @@ export class OperationalActionAdapters {
     outputLimit: number;
     signal?: AbortSignal;
   }): Promise<OperationalResult> {
+    if (input.signal?.aborted) throw new Error('HOOK_SCRIPT_CANCELLED');
+    if (!input.scriptId || input.args.length > 128 || input.args.some((arg) => typeof arg !== 'string' || arg.length > 2_000))
+      throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
+    if (
+      !Number.isInteger(input.timeoutMs) ||
+      input.timeoutMs < 1 ||
+      input.timeoutMs > 3_600_000 ||
+      !Number.isInteger(input.outputLimit) ||
+      input.outputLimit < 1 ||
+      input.outputLimit > 10_000_000
+    )
+      throw new Error('HOOK_SCRIPT_INVALID_LIMITS');
     await this.authority.assertAllowed('script', input.scriptId);
     const script = await this.scripts.resolve(input.scriptId);
     if (!script) throw new Error('HOOK_SCRIPT_NOT_FOUND');
-    return this.executeProcess({ ...input, argv: [...script.argv, ...input.args] });
+    if (script.arguments && !validateScriptArguments(input.args, script.arguments)) throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
+    if (script.allowedArgs && input.args.some((arg) => !script.allowedArgs?.includes(arg))) throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
+    if (input.signal?.aborted) throw new Error('HOOK_SCRIPT_CANCELLED');
+    const result = await this.executeProcess({ ...input, argv: [...script.argv, ...input.args] });
+    return {
+      ...result,
+      stdout: result.stdout?.slice(0, input.outputLimit),
+      stderr: result.stderr?.slice(0, input.outputLimit),
+    };
   }
 
   async tool(input: { toolName: string; payload: unknown; signal?: AbortSignal }): Promise<OperationalResult> {
@@ -81,3 +101,5 @@ export class OperationalActionAdapters {
     return result;
   }
 }
+
+import { validateScriptArguments } from './registered-skill-script.catalog';

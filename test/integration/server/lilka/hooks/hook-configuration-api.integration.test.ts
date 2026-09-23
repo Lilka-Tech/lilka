@@ -8,6 +8,11 @@ import { HookConfigurationService } from "@/server/lilka/hooks/inbound/hook-conf
 import { HookMutationInputSchema } from "@/server/lilka/hooks/inbound/dtos/hook-configuration.dto";
 import { HookConfigurationRouter } from "@/server/lilka/hooks/inbound/routers/hook-configuration.router";
 import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
+import { OperationalActionAdapters } from "@/server/lilka/hooks/outbound/actions";
+import { RegisteredSkillScriptCatalog } from "@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog";
+import { SkillEntity } from "@/server/lilka/skills/domain/entities/skill.entity";
+import type { SkillFileSyncService } from "@/server/lilka/skills/domain/services/skill-file-sync.service";
+import type { SkillScriptService } from "@/server/lilka/skills/domain/services/skill-script.service";
 import { LILKA_SQLITE_ENTITIES } from "../../../../shared/lilka-sqlite-test-db";
 
 describe("Hook configuration API", () => {
@@ -100,13 +105,13 @@ describe("Hook configuration API", () => {
 	it("requires an authenticated server context", async () => {
 		expect(() => router.createHook({ userId: null }, { draft: draft() })).toThrow("AUTHENTICATION_REQUIRED");
 	});
-	it("returns field-level draft diagnostics", () => {
+	it("returns field-level draft diagnostics", async () => {
 		const invalid = draft();
 		invalid.actions[0]!.failurePolicy = {
 			kind: "fallback",
 			actionId: randomUUID(),
 		} as never;
-		expect(router.validateHookDraft(actor, { draft: invalid })).toEqual({
+		expect(await router.validateHookDraft(actor, { draft: invalid })).toEqual({
 			valid: false,
 			diagnostics: [
 				expect.objectContaining({ code: "HOOK_FALLBACK_NOT_FOUND" }),
@@ -134,6 +139,80 @@ describe("Hook configuration API", () => {
 			router.createHook(actor, { draft: missing }),
 		).rejects.toMatchObject({ code: "NOT_FOUND" });
 	});
+  it('validates registered script references, arguments, and scope before save', async () => {
+    const skillId = randomUUID();
+    await db.getRepository(SkillEntity).save({ id: skillId, name: 'hook-skill', description: 'test', originProjectId: projectId });
+    let registrations = [
+      { name: 'cleanup', description: 'test', entrypoint: 'cleanup.sh', arguments: [{ name: 'mode', type: 'string', required: true, description: 'mode' }] },
+    ];
+    const scriptService = { getSkillScripts: async () => registrations } as unknown as SkillScriptService;
+    const fileSync = { syncToFilesystem: async () => undefined } as unknown as SkillFileSyncService;
+    const localRouter = new HookConfigurationRouter(new HookConfigurationService(db, scriptService, fileSync));
+    const scriptAction = {
+      config: {
+        id: randomUUID(),
+        kind: 'script' as const,
+        enabled: true,
+        order: 0,
+        condition: null,
+        script: { type: 'script' as const, id: `${skillId}:cleanup` },
+        args: ['safe'],
+        timeoutMs: 1000,
+        outputLimit: 1000,
+      },
+      failurePolicy: { kind: 'continue' as const },
+    };
+    const valid = { ...draft(), actions: [scriptAction] };
+    expect(await localRouter.validateHookDraft(actor, { draft: valid })).toEqual({ valid: true, diagnostics: [] });
+    expect((await localRouter.createHook(actor, { draft: valid })).ownerId).toBe(projectId);
+    const missing = {
+      ...valid,
+      actions: [{ ...scriptAction, config: { ...scriptAction.config, script: { type: 'script' as const, id: `${skillId}:missing` } } }],
+    };
+    expect(await localRouter.validateHookDraft(actor, { draft: missing })).toMatchObject({ valid: false, diagnostics: [{ code: 'HOOK_SCRIPT_NOT_FOUND' }] });
+    const invalidArgs = { ...valid, actions: [{ ...scriptAction, config: { ...scriptAction.config, args: [] } }] };
+    expect(await localRouter.validateHookDraft(actor, { draft: invalidArgs })).toMatchObject({
+      valid: false,
+      diagnostics: [{ code: 'HOOK_SCRIPT_INVALID_ARGUMENTS' }],
+    });
+    const userDraft = { ...valid, owner: { type: 'user' as const, id: userId } };
+    expect(await localRouter.validateHookDraft(actor, { draft: userDraft })).toMatchObject({
+      valid: false,
+      diagnostics: [{ code: 'HOOK_SCRIPT_SCOPE_FORBIDDEN' }],
+    });
+    const globalSkillId = randomUUID();
+    await db.getRepository(SkillEntity).save({ id: globalSkillId, name: 'global-hook-skill', description: 'test', originProjectId: null });
+    const globalAction = { ...scriptAction, config: { ...scriptAction.config, script: { type: 'script' as const, id: `${globalSkillId}:cleanup` } } };
+    expect(await localRouter.validateHookDraft(actor, { draft: { ...userDraft, actions: [globalAction] } })).toEqual({ valid: true, diagnostics: [] });
+    const agentDraft = { ...valid, owner: { type: 'agent' as const, id: agentId } };
+    expect(await localRouter.validateHookDraft(actor, { draft: agentDraft })).toEqual({ valid: true, diagnostics: [] });
+    const catalog = new RegisteredSkillScriptCatalog(db, scriptService, fileSync);
+    expect((await catalog.resolve(`${skillId}:cleanup`))?.argv[0]).toContain('hook-skill/cleanup.sh');
+    const invocations: Array<{ argv: string[]; timeoutMs: number; outputLimit: number }> = [];
+    const adapters = new OperationalActionAdapters(
+      {
+        execute: async (input) => {
+          invocations.push(input);
+          return { stdout: 'done', exitCode: 0 };
+        },
+      },
+      catalog,
+      { execute: async () => null },
+      { execute: async () => null },
+      { assertAllowed: async () => undefined },
+    );
+    expect(await adapters.script({ scriptId: `${skillId}:cleanup`, args: ['safe'], projectCwd: '/project', timeoutMs: 1000, outputLimit: 1000 })).toEqual({
+      stdout: 'done',
+      exitCode: 0,
+    });
+    expect(invocations[0]).toMatchObject({ argv: [expect.stringContaining('hook-skill/cleanup.sh'), 'safe'], timeoutMs: 1000, outputLimit: 1000 });
+    registrations = [];
+    expect(await catalog.resolve(`${skillId}:cleanup`)).toBeNull();
+    await expect(
+      adapters.script({ scriptId: `${skillId}:cleanup`, args: ['safe'], projectCwd: '/project', timeoutMs: 1000, outputLimit: 1000 }),
+    ).rejects.toThrow('HOOK_SCRIPT_NOT_FOUND');
+    expect(await localRouter.validateHookDraft(actor, { draft: valid })).toMatchObject({ valid: false, diagnostics: [{ code: 'HOOK_SCRIPT_NOT_FOUND' }] });
+  });
 	it("updates only with the current revision", async () => {
 		const created = await router.createHook(actor, { draft: draft() });
 		const updated = await router.updateHook(actor, {

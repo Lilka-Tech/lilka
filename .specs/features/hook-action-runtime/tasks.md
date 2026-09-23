@@ -721,9 +721,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-08, HAR-10, HAR-53, HAR-59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Draft validation rejects inline code, missing registrations, unauthorized scripts, invalid args, and out-of-range limits; runtime rechecks the live registration and authority before process start.
-- [ ] Integration tests prove authorized execution plus denial, removed script, timeout, cancellation, non-zero exit, bounded output, and redacted invocation evidence.
-- [ ] Full gate passes; commit is `feat(hooks): bind registered script actions`.
+- [x] Draft validation rejects inline code, missing registrations, unauthorized scripts, invalid args, and out-of-range limits; runtime rechecks the live registration and authority before process start.
+- [x] Integration tests prove authorized execution plus denial, removed script, timeout, cancellation, non-zero exit, bounded output, and redacted invocation evidence.
+- [x] Full gate passes; commit is `feat(hooks): bind registered script actions`.
 **Tests**: integration
 **Gate**: full
 

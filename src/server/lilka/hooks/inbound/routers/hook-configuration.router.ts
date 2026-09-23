@@ -30,7 +30,7 @@ export class HookConfigurationRouter {
   @Mutation({ input: HookMutationInputSchema, output: HookValidationResponseSchema })
   validateHookDraft(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookMutationInputSchema>) {
     requireActor(ctx);
-    return this.hooks.validate(input.draft);
+    return this.hooks.validate(requireActor(ctx), input.draft).catch(throwHookError);
   }
 
   @Mutation({ input: HookMutationInputSchema, output: HookDefinitionResponseSchema })

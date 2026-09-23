@@ -139,6 +139,7 @@ import { SkillScopeUniquenessMigration } from './outbound/seed/skill-scope-uniqu
     SkillRepository,
     SkillFileRepository,
     SkillFileSyncService,
+    SkillScriptService,
     SkillValidatorService,
     SkillMutationService,
     LilkaMarketplaceMetadataVerifier,

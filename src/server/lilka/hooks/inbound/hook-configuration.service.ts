@@ -15,6 +15,9 @@ import {
 	HookRevisionConflictError,
 } from "@/server/lilka/hooks/domain";
 import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
+import { SkillFileSyncService } from "@/server/lilka/skills/domain/services/skill-file-sync.service";
+import { SkillScriptService } from "@/server/lilka/skills/domain/services/skill-script.service";
+import { RegisteredSkillScriptCatalog, validateScriptArguments } from "../outbound/actions/registered-skill-script.catalog";
 import {
 	HookActionConfigSchema,
 	HookActionGraphSchema,
@@ -27,26 +30,29 @@ export class HookConfigurationService {
 	private readonly repository: HookConfigurationRepository;
 	private readonly resolver = new EffectiveHookPlanResolver();
 
-	constructor(@InjectDataSource() private readonly dataSource: DataSource) {
+	constructor(@InjectDataSource() private readonly dataSource: DataSource, private readonly skillScripts?: SkillScriptService, private readonly skillFileSync?: SkillFileSyncService) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
 
-	validate(draft: HookDefinitionDraft) {
+	async validate(actorId: string, draft: HookDefinitionDraft) {
 		const parsed = HookActionGraphSchema.safeParse(
 			draft.actions.map((action) => ({
 				action: action.config,
 				failurePolicy: action.failurePolicy,
 			})),
 		);
-		return {
-			valid: parsed.success,
-			diagnostics: parsed.success
-				? []
-				: parsed.error.issues.map((issue) => ({
-						path: issue.path.join("."),
-						code: issue.message,
-					})),
-		};
+		const diagnostics = parsed.success ? [] : parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), code: issue.message }));
+		if (parsed.success) {
+			for (const [index, action] of draft.actions.entries()) {
+				if (action.config.kind !== 'script') continue;
+				try {
+					await this.assertScriptReference(actorId, draft.owner, action.config.script.id, action.config.args);
+				} catch (error) {
+					diagnostics.push({ path: `${index}.action.script`, code: (error as Error).message });
+				}
+			}
+		}
+		return { valid: diagnostics.length === 0, diagnostics };
 	}
 
 	async list(actorId: string, owner: HookDefinitionDraft["owner"]) {
@@ -267,6 +273,10 @@ export class HookConfigurationService {
 									: "transform" in parsed
 										? parsed.transform
 										: null;
+			if (parsed.kind === 'script') {
+				await this.assertScriptReference('', draft.owner, parsed.script.id, parsed.args);
+				continue;
+			}
 			if (
 				!reference ||
 				reference.type === "retrieval" ||
@@ -282,6 +292,22 @@ export class HookConfigurationService {
 			)
 				throw new NotFoundException("HOOK_REFERENCE_UNAVAILABLE");
 		}
+	}
+
+	private async assertScriptReference(actorId: string, owner: HookDefinitionDraft['owner'], reference: string, args: string[]) {
+		if (!this.skillScripts || !this.skillFileSync) throw new NotFoundException('HOOK_SCRIPT_CATALOG_UNAVAILABLE');
+		const catalog = new RegisteredSkillScriptCatalog(this.dataSource, this.skillScripts, this.skillFileSync);
+		const found = await catalog.registration(reference);
+		if (!found) throw new NotFoundException('HOOK_SCRIPT_NOT_FOUND');
+		let projectId: string | null = null;
+		if (owner.type === 'project') projectId = owner.id;
+		if (owner.type === 'agent') {
+			const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: owner.id as UUID });
+			projectId = agent?.scopeProjectId ?? null;
+		}
+		if (found.skill.originProjectId && found.skill.originProjectId !== projectId) throw new ForbiddenException('HOOK_SCRIPT_SCOPE_FORBIDDEN');
+		if (!validateScriptArguments(args, found.script.arguments)) throw new Error('HOOK_SCRIPT_INVALID_ARGUMENTS');
+		if (actorId) await this.assertOwner(actorId, owner);
 	}
 }
 

@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 import { AgentEntity } from '../agents/domain/entities/agent.entity';
 import { ExecutionTraceEntity } from '../execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '../execution-traces/domain/entities/trace-event.entity';
 import { ProjectEntity } from '../projects/domain/entities/project.entity';
+import { SkillFileSyncService } from '../skills/domain/services/skill-file-sync.service';
+import { SkillScriptService } from '../skills/domain/services/skill-script.service';
+import { SkillsModule } from '../skills/skills.module';
 import { BehaviorHookBindingEntity } from '../system-behaviors/domain/entities/behavior-hook-binding.entity';
 import { SystemBehaviorSettingEntity } from '../system-behaviors/domain/entities/system-behavior-setting.entity';
 import {
@@ -20,12 +24,14 @@ import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
 import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-dispatch.entity';
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
+import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
 import { HookMigrationDiagnosticEntity } from './outbound/migration/hook-migration-diagnostic.entity';
 import { LegacyHookStateMigrationSeed } from './outbound/migration/legacy-hook-state-migration.seed';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 
 @Module({
   imports: [
+    SkillsModule,
     TypeOrmModule.forFeature([
       HookDefinitionEntity,
       HookReactionDispatchEntity,
@@ -49,6 +55,11 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
     HookReactionWorker,
     HookConfigurationService,
     HookConfigurationRouter,
+    {
+      provide: RegisteredSkillScriptCatalog,
+      useFactory: (db: DataSource, scripts: SkillScriptService, sync: SkillFileSyncService) => new RegisteredSkillScriptCatalog(db, scripts, sync),
+      inject: [DataSource, SkillScriptService, SkillFileSyncService],
+    },
     LegacyHookStateMigrationSeed,
     {
       provide: HookReactionDispatcher,
@@ -57,6 +68,6 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       inject: [TypeOrmReactionRepository, ReactionPublisher, ReactionExecutor],
     },
   ],
-  exports: [TypeOrmReactionRepository, HookReactionWorker, ReactionActionHandlerRegistry],
+  exports: [TypeOrmReactionRepository, HookReactionWorker, ReactionActionHandlerRegistry, RegisteredSkillScriptCatalog],
 })
 export class HooksModule {}
