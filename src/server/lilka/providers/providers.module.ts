@@ -55,7 +55,6 @@ import { ProviderBillingMigrationSeed } from './outbound/seed/provider-billing-m
     CreateProviderUseCase,
     UpdateProviderUseCase,
     DeleteProviderUseCase,
-    LilkaFreeSeed,
   ],
 })
 export class ProvidersModule {}
