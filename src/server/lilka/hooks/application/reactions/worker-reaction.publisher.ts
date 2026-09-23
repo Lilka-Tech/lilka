@@ -8,7 +8,8 @@ export class WorkerReactionPublisher extends ReactionPublisher {
   constructor(private readonly modules: ModuleRef) {
     super();
   }
-  async publish(id: string) {
+  publish(id: string): Promise<void> {
     setImmediate(() => void this.modules.get(HookReactionWorker, { strict: false }).handle(id));
+    return Promise.resolve();
   }
 }
