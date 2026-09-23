@@ -751,9 +751,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-38–43, HAR-55–56, HAR-58–59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Create/update awaits server success, preserves Action IDs/config/condition/order/failure policy, reloads persisted data, and displays validation or revision conflicts without false success.
-- [ ] DOM/API integration assertions show the same mixed plan and disabled override reason in preview and execution, with all Agent/script Action fields intact after reload.
-- [ ] Full gate passes; commit is `fix(ui): persist scoped hook actions`.
+- [x] Create/update awaits server success, preserves Action IDs/config/condition/order/failure policy, reloads persisted data, and displays validation or revision conflicts without false success.
+- [x] DOM/API integration assertions show the same mixed plan and disabled override reason in preview and execution, with all Agent/script Action fields intact after reload.
+- [x] Full gate passes; commit is `fix(ui): persist scoped hook actions`.
 **Tests**: unit DOM and integration
 **Gate**: full
 

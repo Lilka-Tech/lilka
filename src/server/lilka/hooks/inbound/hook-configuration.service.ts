@@ -152,10 +152,9 @@ export class HookConfigurationService {
 			metadata: Record<string, unknown>;
 		},
 	) {
-		await this.assertOwner(actorId, {
-			type: "project",
-			id: input.owners.project,
-		});
+		await this.assertOwner(actorId, input.owners.project === '00000000-0000-0000-0000-000000000000'
+			? { type: 'user', id: input.owners.user }
+			: { type: 'project', id: input.owners.project });
 		const definitions = (
 			await Promise.all(
 				(["user", "project", "agent"] as const).map((ownerType) =>

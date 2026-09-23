@@ -6,6 +6,7 @@ import { ExecutionTraceEntity } from "@/server/lilka/execution-traces/domain/ent
 import { TraceEventEntity } from "@/server/lilka/execution-traces/domain/entities/trace-event.entity";
 import { HookConfigurationService } from "@/server/lilka/hooks/inbound/hook-configuration.service";
 import { HookMutationInputSchema } from "@/server/lilka/hooks/inbound/dtos/hook-configuration.dto";
+import { HookRuntimeCoordinator, type RuntimePlan } from "@/server/lilka/hooks/application/runtime";
 import { HookConfigurationRouter } from "@/server/lilka/hooks/inbound/routers/hook-configuration.router";
 import { ProjectEntity } from "@/server/lilka/projects/domain/entities/project.entity";
 import { OperationalActionAdapters } from "@/server/lilka/hooks/outbound/actions";
@@ -249,6 +250,13 @@ describe("Hook configuration API", () => {
 		});
 		expect(plan.resolution).toMatchObject({ mode: "override", disabled: true });
 	});
+	it("previews User defaults without requiring a Project context", async () => {
+		const plan = await router.previewEffectiveHooks(actor, {
+			owners: { user: userId, project: '00000000-0000-0000-0000-000000000000', agent: '00000000-0000-0000-0000-000000000000' },
+			event: { boundary: 'tool', phase: 'after' }, metadata: {},
+		});
+		expect((plan.definitions as Array<{ ownerType: string }>).every((definition) => definition.ownerType === 'user')).toBe(true);
+	});
 	it("previews composed definitions in scope order", async () => {
 		const composeProject = randomUUID();
 		await db
@@ -276,6 +284,22 @@ describe("Hook configuration API", () => {
 		expect(scopes.slice(0, -1).every((scope: string) => scope === "user")).toBe(
 			true,
 		);
+	});
+	it("uses the same mixed ordered plan for preview and execution while retaining the disabled override reason", async () => {
+		const mixedProject = randomUUID();
+		const mixedAgent = randomUUID();
+		await db.getRepository(ProjectEntity).save({ id: mixedProject, name: 'Mixed', ownerId: userId });
+		await db.getRepository(AgentEntity).save({ id: mixedAgent, name: 'Mixed Agent', scopeProjectId: mixedProject });
+		const event = { boundary: 'model' as const, phase: 'before' as const };
+		const user = await router.createHook(actor, { draft: { ...draft({ type: 'user', id: userId }, 'compose'), event } });
+		const project = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
+		const disabled = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event, enabled: false } });
+		const preview = await router.previewEffectiveHooks(actor, { owners: { user: userId, project: mixedProject, agent: mixedAgent }, event, metadata: {} });
+		expect(preview.resolution).toMatchObject({ winnerId: disabled.id, disabled: true });
+		expect((preview.definitions as Array<{ id: string }>).map((item) => item.id)).toEqual([user.id, project.id]);
+		const executed: string[] = [];
+		await new HookRuntimeCoordinator().execute({ plan: preview as unknown as RuntimePlan, state: {}, executeAction: async (action) => { executed.push(action.id); return {}; } });
+		expect(executed).toEqual((preview.definitions as Array<{ actions: Array<{ id: string }> }>).flatMap((item) => item.actions.map((action) => action.id)));
 	});
 	it("paginates and redacts Hook execution payloads", async () => {
 		const trace = await db.getRepository(ExecutionTraceEntity).save({

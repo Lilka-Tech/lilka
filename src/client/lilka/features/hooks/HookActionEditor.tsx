@@ -16,6 +16,9 @@ export interface HookActionEditorItem {
   timeoutMs?: number;
   outputLimit?: number;
   failurePolicy: 'continue' | 'stop' | 'retry' | 'fallback';
+  condition?: string;
+  failurePolicyConfig?: Record<string, unknown>;
+  config?: Record<string, unknown>;
 }
 
 export interface HookDraft {
@@ -73,7 +76,7 @@ export function HookActionEditor({
       actions: [
         ...draft.actions,
         {
-          id: `draft-${nextIndex}`,
+          id: crypto.randomUUID(),
           kind,
           enabled: true,
           order: nextIndex,
@@ -84,6 +87,7 @@ export function HookActionEditor({
           timeoutMs: 30_000,
           outputLimit: 10_000,
           failurePolicy: 'stop',
+          condition: '',
         },
       ],
     });
@@ -157,6 +161,23 @@ export function HookActionEditor({
           return (
             <li key={action.id} data-action-kind={action.kind}>
               <strong>{action.kind}</strong>
+              <label>
+                <input
+                  aria-label={`${action.id} enabled`}
+                  type="checkbox"
+                  checked={action.enabled}
+                  onChange={(event) => replace({ enabled: event.target.checked })}
+                />
+                {uiText('hooks.editor.enabled')}
+              </label>
+              <label>
+                {uiText('hooks.editor.condition')}
+                <textarea
+                  aria-label={`${action.id} condition`}
+                  value={action.condition ?? ''}
+                  onInput={(event) => replace({ condition: event.currentTarget.value })}
+                />
+              </label>
               <label>
                 {uiText('hooks.editor.order')}
                 <input
@@ -274,6 +295,38 @@ export function HookActionEditor({
                   ))}
                 </select>
               </label>
+              {action.failurePolicy === 'retry' ? (
+                <>
+                  <label>
+                    {uiText('hooks.editor.attempts')}
+                    <input
+                      type="number"
+                      aria-label={`${action.id} attempts`}
+                      value={Number(action.failurePolicyConfig?.maxAttempts ?? 2)}
+                      onInput={(event) => replace({ failurePolicyConfig: { ...action.failurePolicyConfig, maxAttempts: Number(event.currentTarget.value) } })}
+                    />
+                  </label>
+                  <label>
+                    {uiText('hooks.editor.delay')}
+                    <input
+                      type="number"
+                      aria-label={`${action.id} delay`}
+                      value={Number(action.failurePolicyConfig?.delayMs ?? 0)}
+                      onInput={(event) => replace({ failurePolicyConfig: { ...action.failurePolicyConfig, delayMs: Number(event.currentTarget.value) } })}
+                    />
+                  </label>
+                </>
+              ) : null}
+              {action.failurePolicy === 'fallback' ? (
+                <label>
+                  {uiText('hooks.editor.fallback')}
+                  <input
+                    aria-label={`${action.id} fallback`}
+                    value={String(action.failurePolicyConfig?.actionId ?? '')}
+                    onInput={(event) => replace({ failurePolicyConfig: { ...action.failurePolicyConfig, actionId: event.currentTarget.value } })}
+                  />
+                </label>
+              ) : null}
               {Object.entries(diagnostics)
                 .filter(([path]) => path === `actions.${index}` || path.startsWith(`actions.${index}.`))
                 .map(([path, message]) => (

@@ -3,18 +3,85 @@ import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
+let savedDefinitions: Array<Record<string, unknown>> = [];
+let mutationError: Error | null = null;
+let mutationInput: Record<string, unknown> | null = null;
+let nextSavedDefinition: Record<string, unknown> | null = null;
+let previewData: Record<string, unknown> | undefined;
+let validationDiagnostics: Array<{ path: string; code: string }> = [];
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
+    agentRouter: {
+      queryAgents: {
+        useQuery: () => ({
+          data: [
+            {
+              id: '00000000-0000-4000-8000-000000000010',
+              name: 'Normal Agent',
+              executionSequence: [{ name: 'Fast' }],
+              scopeProjectId: '00000000-0000-4000-8000-000000000020',
+            },
+          ],
+        }),
+      },
+    },
+    userSettingsRouter: { queryUserSettings: { useQuery: () => ({ data: { id: '00000000-0000-4000-8000-000000000030' } }) } },
+    skillRouter: {
+      querySkills: {
+        useQuery: () => ({
+          data: [
+            {
+              id: '00000000-0000-4000-8000-000000000040',
+              name: 'Ops',
+              originProjectId: '00000000-0000-4000-8000-000000000020',
+              files: [{ path: 'manifest.json', content: '{"scripts":[{"name":"cleanup"}]}' }],
+            },
+          ],
+        }),
+      },
+    },
     hookConfigurationRouter: {
-      listHooks: { useQuery: () => ({ data: [], refetch: async () => {} }) },
-      createHook: { useMutation: () => ({ mutate: () => {} }) },
+      listHooks: { useQuery: () => ({ data: savedDefinitions, refetch: async () => ({ data: savedDefinitions }) }) },
+      createHook: {
+        useMutation: () => ({
+          mutateAsync: async (input: Record<string, unknown>) => {
+            mutationInput = input;
+            if (mutationError) throw mutationError;
+            if (nextSavedDefinition) savedDefinitions = [nextSavedDefinition];
+            return savedDefinitions[0];
+          },
+        }),
+      },
+      updateHook: {
+        useMutation: () => ({
+          mutateAsync: async (input: Record<string, unknown>) => {
+            mutationInput = input;
+            if (mutationError) throw mutationError;
+            return savedDefinitions[0];
+          },
+        }),
+      },
+      validateHookDraft: {
+        useMutation: () => ({ mutateAsync: async () => ({ valid: validationDiagnostics.length === 0, diagnostics: validationDiagnostics }) }),
+      },
+      previewEffectiveHooks: { useQuery: () => ({ data: previewData, refetch: async () => undefined }) },
+      inspectHookExecutions: { useQuery: () => ({ data: { items: [] } }) },
     },
   },
 }));
 
-import { type HookOwner, hookOwner, ScopedHookConfiguration, scopeContext } from '@/client/lilka/features/hooks';
+import {
+  emptyHookDraft,
+  type HookDraft,
+  type HookOwner,
+  hookOwner,
+  ScopedHookConfiguration,
+  scopeContext,
+  toMutationDraft,
+} from '@/client/lilka/features/hooks';
 
-async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project' | 'agent'> = []) {
+async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project' | 'agent'> = [], usePersist = true) {
   const saved: HookOwner[] = [];
   const browser = new Window();
   Object.assign(globalThis, {
@@ -27,7 +94,9 @@ async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
-  await act(async () => root.render(<ScopedHookConfiguration owner={owner} inheritedScopes={inheritedScopes} onPersist={(value) => saved.push(value)} />));
+  await act(async () =>
+    root.render(<ScopedHookConfiguration owner={owner} inheritedScopes={inheritedScopes} onPersist={usePersist ? (value) => saved.push(value) : undefined} />),
+  );
   return { container, saved, browser, root };
 }
 
@@ -67,4 +136,228 @@ it('identifies every surface by its owner scope', async () => {
   expect(view.container.querySelector('[data-hook-scope="agent"]')).not.toBeNull();
   await act(async () => view.root.unmount());
   view.browser.happyDOM.abort();
+});
+it('maps Agent and script fields, conditions, order, IDs, and failure policy into persistence', () => {
+  const agentId = '00000000-0000-4000-8000-000000000010';
+  const scriptId = '00000000-0000-4000-8000-000000000040:cleanup';
+  const actionId = '00000000-0000-4000-8000-000000000050';
+  const scriptActionId = '00000000-0000-4000-8000-000000000051';
+  const draft: HookDraft = {
+    ...emptyHookDraft(),
+    actions: [
+      {
+        id: actionId,
+        kind: 'agent',
+        enabled: false,
+        order: 4,
+        reference: agentId,
+        input: '',
+        promptTemplate: 'Handle {{event.phase}}',
+        timeoutMs: 2000,
+        condition: JSON.stringify({ op: 'exists', path: 'tool.name' }),
+        failurePolicy: 'retry',
+        failurePolicyConfig: { maxAttempts: 3, delayMs: 50 },
+      },
+      {
+        id: scriptActionId,
+        kind: 'script',
+        enabled: true,
+        order: 5,
+        reference: scriptId,
+        input: '',
+        scriptArgs: '["safe"]',
+        timeoutMs: 3000,
+        outputLimit: 64,
+        failurePolicy: 'stop',
+      },
+    ],
+  };
+  const payload = toMutationDraft({ type: 'project', id: '00000000-0000-4000-8000-000000000020' }, draft);
+  expect(payload.actions[0]).toEqual({
+    config: {
+      id: actionId,
+      kind: 'agent',
+      enabled: false,
+      order: 4,
+      condition: { op: 'exists', path: 'tool.name' },
+      agent: { type: 'agent', id: agentId },
+      inputTemplate: 'Handle {{event.phase}}',
+      timeoutMs: 2000,
+    },
+    failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 50 },
+  });
+  expect(payload.actions[1]).toEqual({
+    config: {
+      id: scriptActionId,
+      kind: 'script',
+      enabled: true,
+      order: 5,
+      condition: null,
+      script: { type: 'script', id: scriptId },
+      args: ['safe'],
+      timeoutMs: 3000,
+      outputLimit: 64,
+    },
+    failurePolicy: { kind: 'stop' },
+  });
+  expect(
+    toMutationDraft(
+      { type: 'project', id: '00000000-0000-4000-8000-000000000020' },
+      {
+        ...draft,
+        actions: [{ ...draft.actions[0], failurePolicy: 'stop', failurePolicyConfig: { kind: 'retry', maxAttempts: 3, delayMs: 50 } }],
+      },
+    ).actions[0]?.failurePolicy,
+  ).toEqual({ kind: 'stop' });
+});
+it('waits for persistence and reloads the saved Agent Action', async () => {
+  savedDefinitions = [];
+  mutationError = null;
+  mutationInput = null;
+  nextSavedDefinition = {
+    id: '00000000-0000-4000-8000-000000000060',
+    revision: 1,
+    boundary: 'run',
+    phase: 'before',
+    resolution: 'override',
+    enabled: true,
+    condition: null,
+    actions: [
+      {
+        id: '00000000-0000-4000-8000-000000000061',
+        enabled: true,
+        order: 1,
+        config: {
+          id: '00000000-0000-4000-8000-000000000061',
+          kind: 'agent',
+          enabled: true,
+          order: 1,
+          condition: null,
+          agent: { type: 'agent', id: '00000000-0000-4000-8000-000000000010' },
+          inputTemplate: 'saved prompt',
+          timeoutMs: 1000,
+        },
+        failurePolicy: { kind: 'stop' },
+      },
+    ],
+  };
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(mutationInput).toMatchObject({ draft: { owner: { type: 'project', id: '00000000-0000-4000-8000-000000000020' }, actions: [] } });
+    expect(view.container.querySelector('[aria-label="Saved Hook owner"]')?.textContent).toBe('project:00000000-0000-4000-8000-000000000020');
+    expect((view.container.querySelector('[aria-label="00000000-0000-4000-8000-000000000061 prompt template"]') as HTMLTextAreaElement)?.value).toBe(
+      'saved prompt',
+    );
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+  }
+});
+it('shows a revision error without claiming success or losing the edited draft', async () => {
+  savedDefinitions = [];
+  nextSavedDefinition = null;
+  mutationError = new Error('HOOK_REVISION_CONFLICT');
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    const condition = view.container.querySelector('[aria-label="Hook condition"]') as HTMLTextAreaElement;
+    await act(async () => {
+      condition.value = '{"op":"exists","path":"tool.name"}';
+      condition.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
+    });
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(view.container.querySelector('[aria-label="Saved Hook owner"]')).toBeNull();
+    expect(condition.value).toBe('{"op":"exists","path":"tool.name"}');
+    expect(view.container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+    mutationError = null;
+  }
+});
+it('blocks save on server validation and shows its field diagnostic', async () => {
+  savedDefinitions = [];
+  mutationInput = null;
+  validationDiagnostics = [{ path: 'condition', code: 'HOOK_CONDITION_INVALID' }];
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(mutationInput).toBeNull();
+    expect(view.container.querySelector('[data-field="condition"]')?.textContent).toBe('HOOK_CONDITION_INVALID');
+    expect(view.container.querySelector('[aria-label="Saved Hook owner"]')).toBeNull();
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+    validationDiagnostics = [];
+  }
+});
+it('reloads saved script fields and sends them unchanged on update with the current revision', async () => {
+  mutationError = null;
+  nextSavedDefinition = null;
+  const actionId = '00000000-0000-4000-8000-000000000071';
+  const scriptId = '00000000-0000-4000-8000-000000000040:cleanup';
+  savedDefinitions = [
+    {
+      id: '00000000-0000-4000-8000-000000000070',
+      revision: 4,
+      boundary: 'run',
+      phase: 'before',
+      resolution: 'compose',
+      enabled: true,
+      condition: null,
+      actions: [
+        {
+          id: actionId,
+          enabled: true,
+          order: 2,
+          config: {
+            id: actionId,
+            kind: 'script',
+            enabled: true,
+            order: 2,
+            condition: null,
+            script: { type: 'script', id: scriptId },
+            args: ['safe'],
+            timeoutMs: 2500,
+            outputLimit: 128,
+          },
+          failurePolicy: { kind: 'continue' },
+        },
+      ],
+    },
+  ];
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  try {
+    expect((view.container.querySelector(`[aria-label="${actionId} args"]`) as HTMLTextAreaElement).value).toBe('["safe"]');
+    expect((view.container.querySelector(`[aria-label="${actionId} timeout"]`) as HTMLInputElement).value).toBe('2500');
+    expect((view.container.querySelector(`[aria-label="${actionId} output limit"]`) as HTMLInputElement).value).toBe('128');
+    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    expect(mutationInput).toMatchObject({
+      id: '00000000-0000-4000-8000-000000000070',
+      expectedRevision: 4,
+      draft: { actions: [{ config: { id: actionId, script: { type: 'script', id: scriptId }, args: ['safe'], timeoutMs: 2500, outputLimit: 128 } }] },
+    });
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+    savedDefinitions = [];
+  }
+});
+it('shows mixed plan provenance and disabled override reason without exposing Action config', async () => {
+  previewData = {
+    resolution: { mode: 'override', winnerId: 'agent-hook', disabled: true },
+    definitions: [{ id: 'user-compose', ownerType: 'user', order: 1, actions: [{ id: 'safe-action', config: { token: 'private-token' } }] }],
+  };
+  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'));
+  try {
+    const preview = view.container.querySelector('[aria-label="Effective Hook plan"]');
+    expect(preview?.textContent).toContain('agent-hook');
+    expect(preview?.textContent).toContain('Disabled override suppresses only the override chain');
+    expect(preview?.textContent).toContain('user-compose');
+    expect(preview?.textContent).not.toContain('private-token');
+  } finally {
+    await act(async () => view.root.unmount());
+    view.browser.happyDOM.abort();
+    previewData = undefined;
+  }
 });
