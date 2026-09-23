@@ -21,7 +21,7 @@ export class SystemOneToolInvocationAdapter {
   private readonly lifecycle = new ToolHookLifecycleService();
   private readonly ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
 
-  async invoke(input: InvokeInput): Promise<unknown> {
+  invoke(input: InvokeInput): Promise<unknown> {
     const toolCallId = input.toolCallId ?? randomUUID();
     let execute: DomainToolSet[string]['execute'];
     return this.lifecycle.execute({
@@ -35,7 +35,7 @@ export class SystemOneToolInvocationAdapter {
           | (DomainToolSet[string] & { needsApproval?: boolean | ((args: unknown) => boolean | Promise<boolean>) })
           | undefined;
         if (!tool || (!tool.execute && !input.delegate)) throw new Error('TOOL_GRANT_REVOKED');
-        const liveSchema = await this.schemaOf(tool.inputSchema);
+        const liveSchema = this.schemaOf(tool.inputSchema);
         if (this.canonical(liveSchema) !== this.canonical(input.decisionSchema)) throw new Error('TOOL_SCHEMA_CHANGED');
         if (!this.ajv.validate(liveSchema as object, input.args)) throw new Error('TOOL_INPUT_INVALID');
         const approval = typeof tool.needsApproval === 'function' ? await tool.needsApproval(input.args) : tool.needsApproval;
@@ -46,7 +46,7 @@ export class SystemOneToolInvocationAdapter {
     });
   }
 
-  private async schemaOf(schema: unknown): Promise<unknown> {
+  private schemaOf(schema: unknown): unknown {
     if (schema && typeof schema === 'object' && 'jsonSchema' in schema) return (schema as { jsonSchema: unknown }).jsonSchema;
     return schema;
   }

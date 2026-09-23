@@ -18,11 +18,11 @@ type InspectionRequest = {
 export class ClosedConversationSessionService {
   constructor(private readonly agents: AgentContract) {}
 
-  async create(_input: StartConversationGenerationInput, _checkpoint?: ClosedExecutionCheckpoint): Promise<ClosedConversationExecutionSession | null> {
-    return null;
+  create(_input: StartConversationGenerationInput, _checkpoint?: ClosedExecutionCheckpoint): Promise<ClosedConversationExecutionSession | null> {
+    return Promise.resolve(null);
   }
 
-  async effectivePolicyHash(agentId: string): Promise<string> {
+  effectivePolicyHash(agentId: string): Promise<string> {
     return this.effectivePlanHash(agentId);
   }
 
@@ -36,7 +36,7 @@ export class ClosedConversationSessionService {
     );
   }
 
-  async inspectCapabilities(request: InspectionRequest) {
+  inspectCapabilities(request: InspectionRequest) {
     return this.inspect(request);
   }
 
