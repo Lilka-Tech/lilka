@@ -16,8 +16,10 @@ import { decodeCompressionHookSelection } from '../services/compression-hook-sel
 import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { HookContentStore } from '../services/hook-content-store';
+import type { StableLifecycleEvent } from '../services/stable-agent-lifecycle';
 
 const COMPACTION_SUMMARY_RESERVE_TOKENS = 1600;
+type CompactionScope = { agentId?: UUID; userId?: UUID; generationRunId?: string };
 
 @Injectable()
 export class PrepareConversationContextUseCase {
@@ -131,33 +133,10 @@ export class PrepareConversationContextUseCase {
     generationRunId?: string;
   }): Promise<{ history: MessageEntity[]; conversationContext?: string; checkpoint?: ContextCheckpointEntity; checkpointCreated?: boolean }> {
     const storedActiveCheckpoint = await this.checkpoints.findActive('conversation', input.conversationId);
-    const supersededIds = new Set(
-      (input.durableHistory ?? [])
-        .filter((message) => Boolean(message.supersededAt) || message.contextExclusionReason === 'superseded_by_revision')
-        .map((message) => message.id),
-    );
-    const activeCheckpoint = storedActiveCheckpoint?.sourceReferences?.some(
-      (reference) => reference.startsWith('message:') && supersededIds.has(reference.slice('message:'.length) as UUID),
-    )
-      ? null
-      : storedActiveCheckpoint;
+    const activeCheckpoint = this.usableCheckpoint(storedActiveCheckpoint, input.durableHistory);
     const backend = input.backend ?? 'model';
-    const canonicalHistory = activeCheckpoint
-      ? input.history
-      : (input.durableHistory ?? input.history).filter((message) => !message.supersededAt && message.contextExclusionReason !== 'superseded_by_revision');
-    if (backend === 'acp') {
-      const compactedMessageIds = new Set(
-        (activeCheckpoint?.sourceReferences ?? [])
-          .filter((reference) => reference.startsWith('message:'))
-          .map((reference) => reference.slice('message:'.length)),
-      );
-      return {
-        history: canonicalHistory.filter((message) => !compactedMessageIds.has(message.id)),
-        conversationContext: activeCheckpoint?.summary ? this.formatConversationContext(activeCheckpoint.summary) : undefined,
-        checkpoint: activeCheckpoint ?? undefined,
-        checkpointCreated: false,
-      };
-    }
+    const canonicalHistory = this.canonicalHistory(input.history, input.durableHistory, activeCheckpoint);
+    if (backend === 'acp') return this.acpCompactionContext(canonicalHistory, activeCheckpoint);
     const window = this.historyWindow.boundWithExclusions({
       ...this.requireModel({ ...input, history: canonicalHistory }),
       contextOverhead: [...(input.contextOverhead ?? []), activeCheckpoint?.summary ?? '', this.summaryReserve()],
@@ -196,6 +175,35 @@ export class PrepareConversationContextUseCase {
     };
   }
 
+  private usableCheckpoint(checkpoint: ContextCheckpointEntity | null, durableHistory?: MessageEntity[]): ContextCheckpointEntity | null {
+    const supersededIds = new Set(
+      (durableHistory ?? [])
+        .filter((message) => Boolean(message.supersededAt) || message.contextExclusionReason === 'superseded_by_revision')
+        .map((message) => message.id),
+    );
+    return checkpoint?.sourceReferences?.some((reference) => reference.startsWith('message:') && supersededIds.has(reference.slice('message:'.length) as UUID))
+      ? null
+      : checkpoint;
+  }
+
+  private canonicalHistory(history: MessageEntity[], durableHistory: MessageEntity[] | undefined, checkpoint: ContextCheckpointEntity | null): MessageEntity[] {
+    return checkpoint
+      ? history
+      : (durableHistory ?? history).filter((message) => !message.supersededAt && message.contextExclusionReason !== 'superseded_by_revision');
+  }
+
+  private acpCompactionContext(history: MessageEntity[], checkpoint: ContextCheckpointEntity | null) {
+    const compactedMessageIds = new Set(
+      (checkpoint?.sourceReferences ?? []).filter((reference) => reference.startsWith('message:')).map((reference) => reference.slice('message:'.length)),
+    );
+    return {
+      history: history.filter((message) => !compactedMessageIds.has(message.id)),
+      conversationContext: checkpoint?.summary ? this.formatConversationContext(checkpoint.summary) : undefined,
+      checkpoint: checkpoint ?? undefined,
+      checkpointCreated: false,
+    };
+  }
+
   private async updateCompaction(
     conversationId: UUID,
     activeCheckpoint: ContextCheckpointEntity | null,
@@ -205,49 +213,33 @@ export class PrepareConversationContextUseCase {
     projectId?: UUID | null,
     traceId?: string | null,
     focusInstruction?: string,
-    scope?: { agentId?: UUID; userId?: UUID; generationRunId?: string },
+    scope?: CompactionScope,
   ): Promise<ContextCheckpointEntity | null> {
     if (excluded.length === 0) return activeCheckpoint;
-    const event =
-      projectId && this.hookSink && this.hookContent
-        ? {
-            boundary: 'context' as const,
-            phase: 'before' as const,
-            operationId: `compression:${conversationId}`,
-            runId: scope?.generationRunId ?? `manual-compaction:${conversationId}`,
-            planRevision: 0,
-            userId: scope?.userId,
-            projectId,
-            agentId: scope?.agentId,
-            operationKind: 'compression',
-          }
-        : null;
+    const event = this.compressionEvent(conversationId, projectId, scope);
     let state: Record<string, unknown> = {};
     let compressionPrompt: { systemPrompt?: string; taskPrompt?: string } = {};
     try {
       if (event) {
         if (!scope?.generationRunId) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'before', trigger: 'manual' }, {});
         state = await this.hookSink!.execute(event, { context: { tokenCount: this.historyWindow.estimateMessagesTokens(excluded), conversationId } });
-        const reference = (state.context as { messages?: unknown } | undefined)?.messages;
-        const selected = typeof reference === 'string' ? decodeCompressionHookSelection(this.hookContent!.take(reference)) : null;
+        const selected = this.compressionSelection(state);
         if (!selected) {
           await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
           return activeCheckpoint;
         }
         compressionPrompt = selected;
       } else if (this.hookSink) return activeCheckpoint;
-      const agentModel = backend === 'model' ? await this.resolveCompactionModel(model) : null;
-      const checkpoint = await this.compactionService.compact({
+      const checkpoint = await this.compactSelected({
         conversationId,
-        existingCheckpoint: activeCheckpoint,
-        messages: excluded,
-        agentModel,
-        focusInstruction,
-        compressionSystemPrompt: compressionPrompt.systemPrompt,
-        compressionTaskPrompt: compressionPrompt.taskPrompt,
-        modelMetadata: this.compactionModelMetadata(backend, model),
+        activeCheckpoint,
+        excluded,
+        backend,
+        model,
         projectId,
         traceId,
+        focusInstruction,
+        compressionPrompt,
       });
       if (event) await this.hookSink!.execute({ ...event, phase: 'after' }, { context: state.context });
       return checkpoint;
@@ -257,6 +249,52 @@ export class PrepareConversationContextUseCase {
     } finally {
       if (event && !scope?.generationRunId) await this.hookSink!.execute({ ...event, boundary: 'run', phase: 'after' }, {});
     }
+  }
+
+  private compressionEvent(conversationId: UUID, projectId?: UUID | null, scope?: CompactionScope): StableLifecycleEvent | null {
+    if (!projectId || !this.hookSink || !this.hookContent) return null;
+    return {
+      boundary: 'context',
+      phase: 'before',
+      operationId: `compression:${conversationId}`,
+      runId: scope?.generationRunId ?? `manual-compaction:${conversationId}`,
+      planRevision: 0,
+      userId: scope?.userId,
+      projectId,
+      agentId: scope?.agentId,
+      operationKind: 'compression',
+    };
+  }
+
+  private compressionSelection(state: Record<string, unknown>): { systemPrompt?: string; taskPrompt?: string } | null {
+    const reference = (state.context as { messages?: unknown } | undefined)?.messages;
+    return typeof reference === 'string' ? decodeCompressionHookSelection(this.hookContent!.take(reference)) : null;
+  }
+
+  private async compactSelected(input: {
+    conversationId: UUID;
+    activeCheckpoint: ContextCheckpointEntity | null;
+    excluded: MessageEntity[];
+    backend: 'model' | 'acp';
+    model?: ModelEntity;
+    projectId?: UUID | null;
+    traceId?: string | null;
+    focusInstruction?: string;
+    compressionPrompt: { systemPrompt?: string; taskPrompt?: string };
+  }): Promise<ContextCheckpointEntity | null> {
+    const agentModel = input.backend === 'model' ? await this.resolveCompactionModel(input.model) : null;
+    return this.compactionService.compact({
+      conversationId: input.conversationId,
+      existingCheckpoint: input.activeCheckpoint,
+      messages: input.excluded,
+      agentModel,
+      focusInstruction: input.focusInstruction,
+      compressionSystemPrompt: input.compressionPrompt.systemPrompt,
+      compressionTaskPrompt: input.compressionPrompt.taskPrompt,
+      modelMetadata: this.compactionModelMetadata(input.backend, input.model),
+      projectId: input.projectId,
+      traceId: input.traceId,
+    });
   }
 
   private compactionModelMetadata(backend: 'model' | 'acp', model: ModelEntity | undefined): Record<string, unknown> {
