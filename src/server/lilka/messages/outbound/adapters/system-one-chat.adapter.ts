@@ -14,7 +14,6 @@ import type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
-import type { SystemOnePendingInput, SystemOneResumeState } from './system-one-engine.adapter';
 import { SystemOneEngineAdapter } from './system-one-engine.adapter';
 import type { ChoiceRequest } from './typesafe-choice.codec';
 import type { DecisionRequest } from './typesafe-question.codec';
@@ -75,10 +74,11 @@ export class SystemOneChatAdapter {
     const choice = async (request: ChoiceRequest | DecisionRequest, signal?: AbortSignal): Promise<unknown> => {
       const key = input.model.provider?.apiKey?.trim();
       const fields = input.model.provider?.authFields ?? [];
-      if (!key && !fields.length) throw new Error('TYPESAFE_API_KEY_REQUIRED');
-      await input.onProviderRequest?.();
       const baseUrl = (input.model.provider?.baseUrl || 'https://api.typesafe.ai').replace(/\/$/, '').replace(/\/v1$/, '');
       const endpoint = new URL(`${baseUrl}/v1/systemone`);
+      const localLaya = input.model.provider?.name === 'laya-local' && ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname);
+      if (!key && !fields.length && !localLaya) throw new Error('TYPESAFE_API_KEY_REQUIRED');
+      await input.onProviderRequest?.();
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (key) headers.authorization = `Bearer ${key}`;
       for (const field of fields) {

@@ -442,7 +442,7 @@ describe('typed System One transport', () => {
     ],
     edges: [{ id: 'route', from: 'question', port, to: 'terminal', priority: 0, enabled: true }],
   });
-  const run = async (decisionGraph: ReturnType<typeof graph>, outputModalities: string[]) => {
+  const run = async (decisionGraph: ReturnType<typeof graph>, outputModalities: string[], provider?: { name: string; baseUrl: string; apiKey?: string }) => {
     const stream = adapter().run({
       agent: { id: 'agent-1', defaultResponses: [] } as any,
       decisionGraph: decisionGraph as any,
@@ -450,7 +450,7 @@ describe('typed System One transport', () => {
         name: 'jev-latest',
         interactionKind: 'choice',
         outputModalities,
-        provider: { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' },
+        provider: provider ?? { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' },
       } as any,
       userSettings: {} as any,
       userPrompt: 'Evaluate',
@@ -497,6 +497,20 @@ describe('typed System One transport', () => {
     expect(requests[0].questions.question).toEqual({ type: 'noul', instructions: 'Done?', criteria: {} });
     expect(result.text).toBe('Done');
     expect(result.providerMetadata?.graphRevision).toBe(4);
+  });
+
+  it('uses a credential-free loopback Laya decision endpoint and rejects an untrusted remote endpoint', async () => {
+    const endpoints: string[] = [];
+    globalThis.fetch = (async (url) => {
+      endpoints.push(String(url));
+      return Response.json({ answers: { question: { type: 'noul', noul: 0.9 } } });
+    }) as typeof fetch;
+    const local = { name: 'laya-local', baseUrl: 'http://127.0.0.1:1235/v1' };
+    expect((await run(graph('noul', 'match'), ['decision:noul'], local)).text).toBe('Done');
+    expect(endpoints).toEqual(['http://127.0.0.1:1235/v1/systemone']);
+    const rejected = await run(graph('noul', 'match'), ['decision:noul'], { name: 'laya-local', baseUrl: 'https://example.com/v1' });
+    expect(rejected.finishReason).toBe('invalid_route');
+    expect(endpoints).toHaveLength(1);
   });
 
   it('follows a configured abstain route when the provider omits the answer', async () => {
