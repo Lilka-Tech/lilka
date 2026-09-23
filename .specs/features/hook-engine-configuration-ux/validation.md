@@ -11,8 +11,8 @@
 - [x] E2E de execução real System 1: resposta, rota, efeito terminal e revisão persistidos (1 passou em execução isolada). A primeira tentativa falhou quando o servidor de teste parou de responder; a repetição isolada passou.
 - [x] Lint dos arquivos alterados: sem erros, 20 avisos existentes.
 - [x] Gate completo do repositório: `bun run check` chegou ao lint e falhou com 6 erros preexistentes fora dos arquivos alterados. A tipagem e o lint do conjunto alterado passaram.
-- [x] Verificação independente depois do primeiro commit encontrou três gaps: ajuda de fase, texto técnico na prévia e exportação do grafo para Marketplace. As correções foram aplicadas; falta a segunda leitura da verificação.
+- [x] Verificação independente depois do primeiro commit encontrou três gaps: ajuda de fase, texto técnico na prévia e exportação do grafo para Marketplace. A segunda leitura de `a8fac8626` confirmou as três correções e repetiu 24 testes de Marketplace (PASS).
 
 ## Resultado
 
-**Em andamento.** A conclusão exige segunda leitura independente e diff final; o gate global segue bloqueado por lint preexistente.
+**PASS para o escopo da feature.** O gate global segue bloqueado por lint preexistente. Publicação remota em GitHub/Marketplace não foi executada nesta validação local.
