@@ -72,6 +72,10 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
   const [to, setTo] = useState('');
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const selected = graph.nodes.find((node) => node.id === selectedId);
+  const destinationName = (id: string) => {
+    const destination = graph.nodes.find((node) => node.id === id);
+    return destination ? stepName(destination.kind) : id;
+  };
   const updateNode = (node: DecisionGraphNode) =>
     onChange({ ...graph, revision: graph.revision + 1, nodes: graph.nodes.map((item) => (item.id === node.id ? node : item)) });
   const updateEdge = (edge: DecisionGraphEdge) =>
@@ -152,9 +156,6 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                 {stepName(node.kind)}
               </strong>
               <span>{question(node) ? node.prompt : node.kind === 'tool' ? node.toolId : node.result}</span>
-              <small>
-                {node.kind} · {node.id}
-              </small>
             </button>
             {!preview && (
               <div className="lk-decision-graph-node__ports">
@@ -187,11 +188,9 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                     disabled={preview}
                   >
                     <span>
-                      {resultName(edge.port)} → {graph.nodes.find((target) => target.id === edge.to)?.kind ?? edge.to}
+                      {resultName(edge.port)} → {destinationName(edge.to)}
                     </span>
-                    <small>
-                      {edge.to} · {edge.priority}
-                    </small>
+                    <small>Prioridade {edge.priority}</small>
                   </button>
                 ))}
             </div>
