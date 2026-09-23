@@ -198,25 +198,25 @@ T13 → T14
 
 #### Phase 4: Acceptance
 
-### T13: Prove full graph execution in integration — implemented, final gate pending
+### T13: Prove full graph execution in integration ✅
 
 **What:** Exercise custom Choice/Noul/Score flows, two true Noul branches, Tool actions, and termination through Agent APIs.
 **Where:** `test/integration/server/lilka/messages/configurable-system-one-loop.integration.test.ts`
 **Depends on:** T12
 **Reuses:** System 1 chat integration harness.
 **Requirement:** CSOL-01 through CSOL-24
-**Done when:** At least 8 spec-derived scenarios pass and the current preset parity suite remains green. Nine new scenarios and 15 preset/adapter regressions pass; broad gate remains for final validation.
+**Done when:** At least 8 spec-derived scenarios pass and the current preset parity suite remains green. Nine new scenarios and 15 preset/adapter regressions pass; final `bun run check` passes in T14.
 **Tests:** integration
 **Gate:** full
 
-### T14: Prove diagram editing and execution in browser
+### T14: Prove diagram editing and execution in browser ✅
 
 **What:** Validate creation, custom graph editing, save/reload, keyboard connections, and path inspection in the browser.
-**Where:** `test/e2e/lilka/chat/configurable-system-one-loop.e2e.test.ts`
+**Where:** `test/e2e/lilka/chat/configurable-system-one-loop.e2e.test.ts`, `src/infrastructure/repo/playwright.config.ts`
 **Depends on:** T13
 **Reuses:** Existing System 1 browser test harness.
 **Requirement:** CSOL-03, 06, 07, 08, 09, 18, 19, 21
-**Done when:** At least 5 user journeys pass at desktop and narrow viewport; final build gate passes or unrelated shared-tree failures are isolated and documented.
+**Done when:** Seven user journeys pass at desktop and narrow viewport, including preset creation, direct and keyboard connections, persistence, and a real run path. `bun run check` passes; independent feature verification remains separate.
 **Tests:** e2e
 **Gate:** build
 

@@ -34,6 +34,7 @@ export default defineConfig({
         'chat/replay.e2e.test.ts',
         'chat/attachments.e2e.test.ts',
         'chat/system-one-chat.e2e.test.ts',
+        'chat/configurable-system-one-loop.e2e.test.ts',
         'chat/harness-layout.e2e.test.ts',
       ],
       use: { baseURL: 'http://localhost:5174' },
