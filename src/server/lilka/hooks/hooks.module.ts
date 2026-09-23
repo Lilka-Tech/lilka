@@ -8,8 +8,6 @@ import { ProjectEntity } from '../projects/domain/entities/project.entity';
 import { SkillFileSyncService } from '../skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '../skills/domain/services/skill-script.service';
 import { SkillsModule } from '../skills/skills.module';
-import { BehaviorHookBindingEntity } from '../system-behaviors/domain/entities/behavior-hook-binding.entity';
-import { SystemBehaviorSettingEntity } from '../system-behaviors/domain/entities/system-behavior-setting.entity';
 import {
   HookReactionDispatcher,
   HookReactionWorker,
@@ -37,8 +35,6 @@ import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-react
       HookReactionDispatchEntity,
       HookActionEntity,
       HookMigrationDiagnosticEntity,
-      SystemBehaviorSettingEntity,
-      BehaviorHookBindingEntity,
       AgentEntity,
       ProjectEntity,
       ExecutionTraceEntity,

@@ -8,8 +8,6 @@ import { ScopedRetrievalActions } from '@/server/lilka/hooks/outbound/retrieval/
 import { HookMigrationDiagnosticEntity } from '@/server/lilka/hooks/outbound/migration/hook-migration-diagnostic.entity';
 import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { ToolHookLifecycleService } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import { applyRtkToolOutputTransform } from '@/server/lilka/tools/outbound/tools/system/bash/rtk-output-transform';
 
@@ -30,10 +28,10 @@ describe('legacy Hook state migration', () => {
         HookActionEntity,
         HookReactionDispatchEntity,
         HookMigrationDiagnosticEntity,
-        SystemBehaviorSettingEntity,
-        BehaviorHookBindingEntity,
       ],
     }).initialize();
+    await db.query('CREATE TABLE "system_behavior_setting_entity" ("id" varchar PRIMARY KEY, "behaviorKey" varchar, "projectId" varchar, "enabled" boolean)');
+    await db.query('CREATE TABLE "behavior_hook_binding_entity" ("id" varchar PRIMARY KEY, "projectId" varchar)');
     migration = new LegacyHookStateMigrationSeed(db);
   });
   afterEach(() => db.destroy());
@@ -41,49 +39,34 @@ describe('legacy Hook state migration', () => {
   async function seed() {
     await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Legacy', useRtk: true, injectMemoryContext: false });
     await db.getRepository(ProjectEntity).save({ id: memoryProjectId, name: 'Legacy memory', useRtk: false, injectMemoryContext: true });
-    await db
-      .getRepository(SystemBehaviorSettingEntity)
-      .save({ behaviorKey: 'memory-extraction', projectId, enabled: false, prompts: { prompt: 'custom' }, defaultVersion: 'v7', customized: true });
-    await db
-      .getRepository(SystemBehaviorSettingEntity)
-      .save({ behaviorKey: 'chronicle', projectId: null, enabled: true, prompts: {}, defaultVersion: 'v1', customized: false });
-    await db.getRepository(BehaviorHookBindingEntity).save({
-      projectId,
-      behaviorKey: 'memory-extraction',
-      event: 'PostToolUse',
-      kind: 'custom',
-      nativeKey: null,
-      name: 'Extract',
-      description: 'custom hook',
-      enabled: true,
-      matcher: '*.md',
-      handlers: [{ type: 'command', command: 'index' }],
-      cronExpression: null,
-      timezone: null,
-      sortOrder: 8,
-    });
-    await db.getRepository(BehaviorHookBindingEntity).save({
-      projectId: randomUUID(),
-      behaviorKey: 'chronicle',
-      event: 'Cron',
-      kind: 'native',
-      nativeKey: 'codex.cron',
-      name: 'Missing',
-      description: '',
-      enabled: true,
-      matcher: null,
-      handlers: [],
-      cronExpression: '* * * * *',
-      timezone: 'UTC',
-      sortOrder: 0,
-    });
+    await db.query('INSERT INTO "system_behavior_setting_entity" ("id", "behaviorKey", "projectId", "enabled") VALUES (?, ?, ?, ?)', [randomUUID(), 'memory-extraction', projectId, 0]);
+    await db.query('INSERT INTO "system_behavior_setting_entity" ("id", "behaviorKey", "projectId", "enabled") VALUES (?, ?, ?, ?)', [randomUUID(), 'chronicle', null, 1]);
+    await db.query('INSERT INTO "behavior_hook_binding_entity" ("id", "projectId") VALUES (?, ?)', [randomUUID(), projectId]);
+    await db.query('INSERT INTO "behavior_hook_binding_entity" ("id", "projectId") VALUES (?, ?)', [randomUUID(), randomUUID()]);
   }
 
   it('maps every owned source to a Hook and every orphan to a diagnostic', async () => {
     await seed();
+    expect(db.entityMetadatas.some((item) => item.tableName === 'system_behavior_setting_entity' || item.tableName === 'behavior_hook_binding_entity')).toBe(false);
     expect(await migration.run()).toEqual({ definitions: 8, diagnostics: 4 });
     expect(await db.getRepository(HookDefinitionEntity).count()).toBe(8);
     expect(await db.getRepository(HookMigrationDiagnosticEntity).count()).toBe(4);
+  });
+  it('guards incomplete old tables without registering their entities', async () => {
+    await db.query('ALTER TABLE "system_behavior_setting_entity" RENAME TO "old_setting"');
+    await db.query('CREATE TABLE "system_behavior_setting_entity" ("id" varchar PRIMARY KEY)');
+    await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Legacy partial' });
+    expect(await migration.run()).toEqual({ definitions: 4, diagnostics: 0 });
+  });
+  it('reads only Hook tables for a normal runtime configuration query after migration', async () => {
+    await seed();
+    await migration.run();
+    const queries: string[] = [];
+    (db as any).logger = { logQuery: (query: string) => queries.push(query), logQueryError: () => {}, logQuerySlow: () => {}, logSchemaBuild: () => {}, logMigration: () => {}, log: () => {} };
+    await new HookConfigurationRepository(db).listForOwner('project', projectId);
+    expect(queries.length).toBeGreaterThan(0);
+    expect(queries.every((query) => !/system_behavior_setting_entity|behavior_hook_binding_entity/i.test(query))).toBe(true);
+    expect(queries.some((query) => query.includes('hook_definition_entity'))).toBe(true);
   });
   it('maps RTK to the common tool-after transform', async () => {
     await seed();

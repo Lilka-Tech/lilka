@@ -3,11 +3,12 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
-import { BehaviorHookBindingEntity } from '@/server/lilka/system-behaviors/domain/entities/behavior-hook-binding.entity';
-import { SystemBehaviorSettingEntity } from '@/server/lilka/system-behaviors/domain/entities/system-behavior-setting.entity';
 import { HookActionEntity } from '../../domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from './hook-migration-diagnostic.entity';
+
+type LegacyBehaviorSetting = { id: string; behaviorKey: string; projectId: string | null; enabled: boolean };
+type LegacyBehaviorBinding = { id: string; projectId: string };
 
 export const LEGACY_HOOK_STATE_MIGRATION_ID = '202609220001-hook-action-runtime';
 
@@ -26,8 +27,8 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       const migrated = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
       let definitions = 0;
       let diagnostics = 0;
-      const settings = await this.findAllIfRegistered(manager, SystemBehaviorSettingEntity);
-      for (const project of await this.findAllIfRegistered(manager, ProjectEntity)) {
+      const settings = await this.readLegacySettings(manager);
+      for (const project of await manager.getRepository(ProjectEntity).find()) {
         definitions += await this.ensureProjectFlag(manager, migrated, project, 'useRtk', project.useRtk, 'tool', 'after', 'transform', 'rtk');
         definitions += await this.ensureProjectFlag(
           manager,
@@ -50,7 +51,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
         }
         diagnostics += await this.diagnostic(manager, 'behavior-setting', setting.id, 'HOOK_MIGRATION_CONFIGURATION_ONLY', setting.projectId);
       }
-      for (const binding of await this.findAllIfRegistered(manager, BehaviorHookBindingEntity)) {
+      for (const binding of await this.readLegacyBindings(manager)) {
         if (!this.dataSource.hasMetadata(ProjectEntity) || !(await manager.getRepository(ProjectEntity).exist({ where: { id: binding.projectId } }))) {
           diagnostics += await this.diagnostic(manager, 'behavior-hook-binding', binding.id, 'HOOK_MIGRATION_PROJECT_MISSING', binding.projectId);
           continue;
@@ -86,7 +87,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       if (!project) return;
       const existing = await manager.getRepository(HookDefinitionEntity).find();
       const migrated = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
-      const settings = await this.findAllIfRegistered(manager, SystemBehaviorSettingEntity);
+      const settings = await this.readLegacySettings(manager);
       await this.ensureProjectCompression(manager, migrated, project, settings);
       await this.ensureProjectInstructions(manager, migrated, project);
     });
@@ -96,7 +97,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     manager: EntityManager,
     migrated: Set<string>,
     project: ProjectEntity,
-    settings: SystemBehaviorSettingEntity[],
+    settings: LegacyBehaviorSetting[],
   ): Promise<number> {
     const identity = `project-compression:${project.id}`;
     const marker = await manager.query('SELECT "identity" FROM "hook_migration_marker" WHERE "identity" = ?', [identity]);
@@ -226,8 +227,22 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     return 1;
   }
 
-  private findAllIfRegistered<T extends object>(manager: EntityManager, entity: new () => T): Promise<T[]> {
-    return this.dataSource.hasMetadata(entity) ? manager.getRepository(entity).find() : Promise.resolve([]);
+  private async hasLegacyColumns(manager: EntityManager, table: string, required: string[]): Promise<boolean> {
+    const rows = (await manager.query('SELECT name FROM sqlite_master WHERE type = ? AND name = ?', ['table', table])) as Array<{ name: string }>;
+    if (!rows.length) return false;
+    // Table names are fixed migration constants, never values supplied by callers.
+    const columns = new Set(((await manager.query(`PRAGMA table_info("${table}")`)) as Array<{ name: string }>).map((row) => row.name));
+    return required.every((column) => columns.has(column));
+  }
+
+  private async readLegacySettings(manager: EntityManager): Promise<LegacyBehaviorSetting[]> {
+    if (!(await this.hasLegacyColumns(manager, 'system_behavior_setting_entity', ['id', 'behaviorKey', 'projectId', 'enabled']))) return [];
+    return (await manager.query('SELECT "id", "behaviorKey", "projectId", "enabled" FROM "system_behavior_setting_entity"')) as LegacyBehaviorSetting[];
+  }
+
+  private async readLegacyBindings(manager: EntityManager): Promise<LegacyBehaviorBinding[]> {
+    if (!(await this.hasLegacyColumns(manager, 'behavior_hook_binding_entity', ['id', 'projectId']))) return [];
+    return (await manager.query('SELECT "id", "projectId" FROM "behavior_hook_binding_entity"')) as LegacyBehaviorBinding[];
   }
 
   private async inventoryRemovedAgentColumns(manager: EntityManager) {

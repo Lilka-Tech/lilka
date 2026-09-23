@@ -58,7 +58,6 @@ import { SchedulerModule } from './scheduler/scheduler.module';
 import { SecretsModule } from './secrets/secrets.module';
 import { SkillsModule } from './skills/skills.module';
 import { StepsModule } from './steps/steps.module';
-import { SystemBehaviorsModule } from './system-behaviors/system-behaviors.module';
 import { TasksModule } from './tasks/tasks.module';
 import { TerminalModule } from './terminal/terminal.module';
 import { ToolCallPermissionsModule } from './tool-call-permissions/tool-call-permissions.module';
@@ -143,7 +142,6 @@ const DomainModules = [
   SecretsModule,
   SkillsModule,
   StepsModule,
-  SystemBehaviorsModule,
   TasksModule,
   TerminalModule,
   ToolCallPermissionsModule,

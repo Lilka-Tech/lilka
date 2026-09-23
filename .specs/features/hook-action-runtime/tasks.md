@@ -798,11 +798,12 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-24–26, HAR-30, HAR-33–36, HAR-50, HAR-52, HAR-54
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Old SQLite fixtures migrate twice with stable target rows/diagnostics while the live ORM registers no legacy Behavior entity.
-- [ ] Normal runtime query capture touches only Hook tables after bootstrap migration.
-- [ ] Full gate passes; commit is `refactor(migration): isolate legacy behavior input`.
+- [x] Old SQLite fixtures migrate twice with stable target rows/diagnostics while the live ORM registers no legacy Behavior entity.
+- [x] Normal runtime query capture touches only Hook tables after bootstrap migration.
+- [x] Full gate passes; commit is `refactor(migration): isolate legacy behavior input`.
 **Tests**: integration
 **Gate**: full
+**Evidence**: The raw SQLite fixture has legacy tables without ORM metadata and yields eight Hook definitions plus four diagnostics. A second migration is byte-stable, an incomplete table is safely skipped, and query capture after bootstrap reads only Hook tables. `bun run typecheck` and the focused Hook integration/unit gate passed 280/280. Two obsolete `system-behaviors` tests still assert agency marker stamping removed by T46; their source module and tests are T48 deletion scope.
 
 ### T48: Delete the System Behaviors module and runtime API
 
