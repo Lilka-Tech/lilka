@@ -2,21 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import type { AgentDefaultResponse } from '@/server/shared/types/agent-default-response';
 import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
 import { SystemOneSnapshotAdapter } from './system-one-snapshot.adapter';
 import { SystemOneStateAdapter } from './system-one-state.adapter';
 import { SystemOneToolInvocationAdapter } from './tool-invocation.adapter';
 import { type ChoiceCandidate, type ChoiceRequest, TypeSafeChoiceCodec } from './typesafe-choice.codec';
 
-export type SystemOneObservation = { toolCallId: string; toolName: string; ok: boolean; result?: unknown; error?: string };
-export type SystemOnePendingInput = {
-  requestId: string;
-  toolCallId: string;
-  toolName: string;
-  schema: Record<string, unknown>;
-  observations: SystemOneObservation[];
-  completedEffectFingerprints: string[];
-};
-export type SystemOneResumeState = SystemOnePendingInput & { values: Record<string, unknown> };
+export type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
+
 type Choice = (request: ChoiceRequest, signal?: AbortSignal) => Promise<unknown>;
 export type RunInput = {
   model: string;

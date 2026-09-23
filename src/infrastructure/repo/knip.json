@@ -27,8 +27,6 @@
     "src/client/web-harness/main.tsx",
     "src/client/web-harness/vite.config.ts",
     "src/infrastructure/repo/playwright*.config.ts",
-    "test/e2e/lilka/cognitive-runtime/smoke.ts",
-    "test/e2e/lilka/cognitive-runtime/real-browser-server.ts",
     "test/e2e/sharing/*.ts",
     "test/integration/server/lilka/harness/fixtures/portable-skill-publication.worker.ts"
   ],

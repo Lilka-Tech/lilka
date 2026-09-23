@@ -1,46 +1,23 @@
 import { Injectable, Optional } from '@nestjs/common';
-import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
-import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
-import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
-import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
-import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
+import type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
-import type { InstructionBlock } from '../../domain/services/instruction-context';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import type { SystemOnePendingInput, SystemOneResumeState } from './system-one-engine.adapter';
 import { SystemOneEngineAdapter } from './system-one-engine.adapter';
 import type { ChoiceRequest } from './typesafe-choice.codec';
 
-export type SystemOneChatInput = {
-  agent: AgentEntity;
-  model: ModelEntity;
-  userSettings: UserSettingsEntity;
-  userPrompt: string;
-  systemPrompt?: string;
-  instructionBlocks?: InstructionBlock[];
-  userMessages?: string[];
-  projectId?: UUID | null;
-  conversationId: UUID;
-  generationRunId: UUID;
-  workspaceRoot?: string;
-  signal?: AbortSignal;
-  onProviderRequest?: () => Promise<void> | void;
-  onInputRequest?: (pending: SystemOnePendingInput) => Promise<{ version: number }>;
-  awaitInput?: (pending: SystemOnePendingInput) => Promise<Record<string, unknown>>;
-  resume?: SystemOneResumeState;
-  onToolLifecycle?: (event: ToolLifecycleEvent) => Promise<void> | void;
-};
+export type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
 
 /** Connects a normal model attempt to the TypeSafe decision endpoint and the Agent's live Tool catalog. */
 @Injectable()

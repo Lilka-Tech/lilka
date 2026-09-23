@@ -15,7 +15,7 @@ import { TraceEventEntity } from '../execution-traces/domain/entities/trace-even
 import { GuidesModule } from '../guides/guides.module';
 import { HookActionEntity } from '../hooks/domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../hooks/domain/entities/hook-definition.entity';
-import { HookMigrationDiagnosticEntity } from '../hooks/outbound/migration/hook-migration-diagnostic.entity';
+import { HookMigrationDiagnosticEntity } from '../hooks/domain/entities/hook-migration-diagnostic.entity';
 import { ImprovementProposalEntity } from '../improvements/domain/entities/improvement-proposal.entity';
 import { KnowledgeLabsModule } from '../knowledge-labs/knowledge-labs.module';
 import { McpsModule } from '../mcps/mcps.module';

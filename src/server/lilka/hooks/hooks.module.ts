@@ -19,11 +19,11 @@ import {
 } from './application/reactions';
 import { HookActionEntity } from './domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from './domain/entities/hook-definition.entity';
+import { HookMigrationDiagnosticEntity } from './domain/entities/hook-migration-diagnostic.entity';
 import { HookReactionDispatchEntity } from './domain/entities/hook-reaction-dispatch.entity';
 import { HookConfigurationService } from './inbound/hook-configuration.service';
 import { HookConfigurationRouter } from './inbound/routers/hook-configuration.router';
 import { RegisteredSkillScriptCatalog } from './outbound/actions/registered-skill-script.catalog';
-import { HookMigrationDiagnosticEntity } from './outbound/migration/hook-migration-diagnostic.entity';
 import { LegacyHookStateMigrationSeed } from './outbound/migration/legacy-hook-state-migration.seed';
 import { TypeOrmReactionRepository } from './outbound/repositories/typeorm-reaction.repository';
 

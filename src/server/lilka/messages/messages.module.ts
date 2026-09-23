@@ -44,6 +44,7 @@ import { ProgressiveInstructionContract } from './domain/contracts/progressive-i
 import { SkillContract } from './domain/contracts/skill.contract';
 import { StepContextContract } from './domain/contracts/step-context.contract';
 import { SubagentExecutorContract } from './domain/contracts/subagent-executor.contract';
+import { SystemOneChatPort } from './domain/contracts/system-one-chat.port';
 import { ToolSetBuilderContract } from './domain/contracts/tool-set-builder.contract';
 import { UserSettingsContract } from './domain/contracts/user-settings.contract';
 import { ConversationCompactionEntity } from './domain/entities/conversation-compaction.entity';
@@ -203,6 +204,7 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     ClosedExecutionCheckpointService,
     SystemOneCheckpointService,
     SystemOneChatAdapter,
+    { provide: SystemOneChatPort, useExisting: SystemOneChatAdapter },
     {
       provide: ConversationProjectLookupContract,
       useFactory: (projects: Repository<ProjectEntity>) => ({

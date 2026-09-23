@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import type { UUID } from '@/server/shared/types/uuid';
-import type { SystemOnePendingInput, SystemOneResumeState } from '../../outbound/adapters/system-one-engine.adapter';
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
+import type { SystemOnePendingInput, SystemOneResumeState } from '../types/system-one-resume.types';
 import { ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
 
 /** Stores System One input requests in the normal generation run's atomic checkpoint. */

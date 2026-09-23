@@ -99,6 +99,7 @@
       },
       "devDependencies": {
         "@ai-sdk/provider": "3.0.8",
+        "@ai-sdk/provider-utils": "4.0.19",
         "@biomejs/biome": "^2.4.7",
         "@nestjs/testing": "^11.2.3",
         "@playwright/test": "^1.60.0",

@@ -38,8 +38,6 @@ import type {
   WorkspaceContext,
 } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
-import { SystemOneChatAdapter } from '../../outbound/adapters/system-one-chat.adapter';
-import type { SystemOneResumeState } from '../../outbound/adapters/system-one-engine.adapter';
 import type { AcpPermittedMcp } from '../contracts/acp-stream.port';
 import { AcpStreamPort } from '../contracts/acp-stream.port';
 import { AgentContract } from '../contracts/agent.contract';
@@ -48,6 +46,7 @@ import { ConversationContract } from '../contracts/conversation.contract';
 import { ConversationContextHookContract } from '../contracts/conversation-context-hook.contract';
 import { KnowledgeContextContract } from '../contracts/knowledge-context.contract';
 import { MemoryContextContract } from '../contracts/memory-context.contract';
+import { SystemOneChatPort } from '../contracts/system-one-chat.port';
 import { UserSettingsContract } from '../contracts/user-settings.contract';
 import { MessagesRepository } from '../repositories/messages.repository';
 import { AcpUserPromptCoordinator } from '../services/acp-user-prompt-coordinator.service';
@@ -75,6 +74,7 @@ import { mergePersistableStreamParts } from '../services/stream-part-coalescence
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { SystemOneCheckpointService } from '../services/system-one-checkpoint.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
+import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 
 @Injectable()
@@ -112,7 +112,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
-    @Optional() private readonly systemOneChat?: SystemOneChatAdapter,
+    @Optional() private readonly systemOneChat?: SystemOneChatPort,
     @Optional() private readonly systemOneCheckpoints?: SystemOneCheckpointService,
   ) {}
 
@@ -121,31 +121,7 @@ export class GenerateConversationStreamUseCase {
     return merged || undefined;
   }
 
-  async *execute(input: {
-    conversationId?: UUID;
-    userPrompt: string;
-    agentId: UUID;
-    title?: string;
-    kind?: ConversationKind;
-    surface?: ConversationSurface;
-    projectId?: UUID;
-    commandId?: UUID;
-    commandOrigin?: 'harness' | 'acp-native';
-    commandName?: string;
-    attachments?: LocalAttachmentRef[];
-    uploadedAttachmentParts?: ParsedUserPrompt[];
-    context?: WorkspaceContext;
-    abortSignal?: AbortSignal;
-    warmSessionId?: UUID;
-    editFromMessageId?: UUID;
-    accountUserId?: UUID;
-    generationRunId?: UUID;
-    requestStartedAt?: number;
-    lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule';
-    parentRunId?: string;
-    systemOneResume?: SystemOneResumeState;
-    hookActionPath?: string[];
-  }): AsyncGenerator<MessageStreamChunk, string, unknown> {
+  async *execute(input: StartConversationGenerationInput): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
     const agent = await this.agentService.queryAgentById(input.agentId);
     const observedStreamParts: StoredStreamPart[] = (scopedInput.systemOneResume?.observations ?? []).flatMap((observation) => [
@@ -1077,7 +1053,7 @@ export class GenerateConversationStreamUseCase {
     return effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
   }
 
-  private requireSystemOneChat(): SystemOneChatAdapter {
+  private requireSystemOneChat(): SystemOneChatPort {
     if (!this.systemOneChat) throw new Error('System One chat adapter is unavailable');
     return this.systemOneChat;
   }

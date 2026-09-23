@@ -5,7 +5,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { HookActionEntity } from '../../domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
-import { HookMigrationDiagnosticEntity } from './hook-migration-diagnostic.entity';
+import { HookMigrationDiagnosticEntity } from '../../domain/entities/hook-migration-diagnostic.entity';
 
 type LegacyBehaviorSetting = { id: string; behaviorKey: string; projectId: string | null; enabled: boolean };
 type LegacyBehaviorBinding = { id: string; projectId: string };
