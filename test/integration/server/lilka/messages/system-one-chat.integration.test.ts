@@ -4,6 +4,7 @@ import { ClosedExecutionCheckpointService } from '@/server/lilka/messages/domain
 import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
 import { SystemOneCheckpointService } from '@/server/lilka/messages/domain/services/system-one-checkpoint.service';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { SystemOneChatAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-chat.adapter';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -169,6 +170,8 @@ describe('System One normal chat adapter', () => {
 
   it('selects choice from the ordinary model sequence and persists the selected answer', async () => {
     const model = { id: 'choice-1', name: 'jev-latest', interactionKind: 'choice', provider: { name: 'typesafe' } };
+    const agentGraph = createSystemOneGraphPreset();
+    const capturedGraphs: unknown[] = [];
     const calls: string[] = [];
     let saved: any;
     const history: any[] = [];
@@ -204,6 +207,7 @@ describe('System One normal chat adapter', () => {
           name: 'Agent',
           systemPrompt: 'Answer from tools',
           model,
+          decisionGraph: agentGraph,
           resolvedExecutionSequence: [{ type: 'model', entity: model }],
         }),
       } as any,
@@ -232,6 +236,8 @@ describe('System One normal chat adapter', () => {
     );
     (useCase as any).systemOneChat = {
       run: (input: any) => {
+        capturedGraphs.push(input.decisionGraph);
+        if (capturedGraphs.length === 1) agentGraph.edges.splice(0, 1);
         calls.push(input.model.interactionKind, input.userPrompt, input.systemPrompt);
         return (async function* () {
           yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'package_version', input: {} } as any;
@@ -260,6 +266,8 @@ describe('System One normal chat adapter', () => {
     }))
       chunks.push(chunk);
     expect(calls).toEqual(['choice', 'Qual versão?', 'Answer from tools']);
+    expect(capturedGraphs[0]).toEqual(createSystemOneGraphPreset());
+    expect(capturedGraphs[0]).not.toBe(agentGraph);
     expect(saved.text).toBe('11.0.0');
     expect(saved.providerMetadata.engine).toBe('system-one');
     expect(saved.providerMetadata.observations).toEqual([{ toolCallId: 'call-1', toolName: 'package_version', ok: true, result: '11.0.0' }]);
@@ -272,6 +280,7 @@ describe('System One normal chat adapter', () => {
       agentId: 'agent-1' as any,
       generationRunId: 'run-1' as any,
       userPrompt: 'Qual versão?',
+      decisionGraphSnapshot: capturedGraphs[0] as any,
       systemOneResume: {
         requestId: 'request-1',
         toolCallId: 'call-2',
@@ -285,6 +294,7 @@ describe('System One normal chat adapter', () => {
       /* drain the reconstructed normal run */
     }
     expect(userWrites).toBe(1);
+    expect(capturedGraphs[1]).toEqual(createSystemOneGraphPreset());
     expect(preparedHistory).toEqual([]);
     expect(durableHistory).toEqual([]);
   });

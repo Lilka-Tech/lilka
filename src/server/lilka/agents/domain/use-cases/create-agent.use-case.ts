@@ -3,6 +3,8 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, DeepPartial } from 'typeorm';
 import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/domain/services/agent-knowledge-lab-binding.service';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { assertUniqueResourceName } from '@/server/lilka/shared/domain/resource-name-uniqueness';
 import { CapabilityPermissionPolicyService } from '@/server/lilka/tools/domain/services/capability-permission-policy.service';
 import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.enum';
@@ -84,8 +86,10 @@ export class CreateAgentUseCase {
       description: typeof mutationData.description === 'string' ? mutationData.description.trim() : '',
     });
     const { modelId, acpProviderId, fallbackAcpProviderIds, ...agentData } = normalizedData;
+    const graphData = await this.initialDecisionGraph(data, modelId);
     const agent = await this.agentRepository.createAgent({
       ...agentData,
+      ...graphData,
       ...(modelId ? { model: { id: modelId } } : agentData.type === AgentType.ACP ? { model: null } : {}),
       ...(acpProviderId ? { acpProvider: { id: acpProviderId } } : {}),
       ...(fallbackAcpProviderIds !== undefined ? { fallbackAcpProviderIds } : {}),
@@ -114,6 +118,13 @@ export class CreateAgentUseCase {
 
     this.logger.info(`Agent ${agent.id} created`);
     return data.knowledgeLabIds !== undefined && this.knowledgeBindings ? this.agentRepository.findAgentById(agent.id as UUID) : agent;
+  }
+
+  private async initialDecisionGraph(data: AgentMutationData, modelId: string | null | undefined): Promise<Pick<AgentMutationData, 'decisionGraph'>> {
+    if (data.decisionGraph !== undefined) return { decisionGraph: data.decisionGraph };
+    if (!modelId || !this.database) return {};
+    const model = await this.database.getRepository(ModelEntity).findOneBy({ id: modelId as UUID });
+    return model?.interactionKind === 'choice' ? { decisionGraph: createSystemOneGraphPreset() } : {};
   }
 
   /**

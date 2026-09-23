@@ -141,7 +141,7 @@ T13 → T14
 
 ### T8: Seed existing Agents and freeze graph per run
 
-**What:** Materialize the preset for existing System 1 Agents and capture the graph revision before execution.
+**What:** Materialize the preset for existing System 1 Agents and on server-side creation, then capture the graph revision before execution. Companion Agent migration seed, module registration, run input snapshot, and integration fixtures are part of this task.
 **Where:** `src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts`
 **Depends on:** T7
 **Reuses:** Existing run snapshot and execution journal.

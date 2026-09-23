@@ -27,6 +27,7 @@ import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-pe
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { mergeHookContexts } from '@/server/shared/helpers/hook-command-output.helper';
 import { LanguageModelUsageHelper } from '@/server/shared/helpers/language-model-usage.helper';
+import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { ResolvedExecutionEntry } from '@/server/shared/types/execution-sequence';
 import type {
   AssistantGenerationResult,
@@ -77,6 +78,18 @@ import { UserPromptParserService } from '../services/user-prompt-parser.service'
 import type { StartConversationGenerationInput } from '../types/closed-conversation-execution.types';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 
+function captureDecisionGraphSnapshot(
+  input: StartConversationGenerationInput,
+  savedGraph: DecisionGraphV1 | null | undefined,
+): StartConversationGenerationInput & { generationRunId: UUID } {
+  const graph = input.decisionGraphSnapshot ?? savedGraph;
+  return {
+    ...input,
+    generationRunId: input.generationRunId ?? (randomUUID() as UUID),
+    ...(graph ? { decisionGraphSnapshot: structuredClone(graph) } : {}),
+  };
+}
+
 @Injectable()
 export class GenerateConversationStreamUseCase {
   constructor(
@@ -122,8 +135,8 @@ export class GenerateConversationStreamUseCase {
   }
 
   async *execute(input: StartConversationGenerationInput): AsyncGenerator<MessageStreamChunk, string, unknown> {
-    const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
     const agent = await this.agentService.queryAgentById(input.agentId);
+    const scopedInput = captureDecisionGraphSnapshot(input, agent.decisionGraph);
     const observedStreamParts: StoredStreamPart[] = (scopedInput.systemOneResume?.observations ?? []).flatMap((observation) => [
       { type: 'tool-call' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, input: {} },
       observation.ok
@@ -341,6 +354,14 @@ export class GenerateConversationStreamUseCase {
       guideInstructionsLoaded: guideContext?.injected.some((guide) => guide.kind === 'project-instructions') ?? false,
     });
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
+    if (conversationTrace && input.decisionGraphSnapshot) {
+      await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+        type: 'system-one.graph.started',
+        source: 'model',
+        idempotencyKey: `system-one:graph:${generationRunId}`,
+        payload: { revision: input.decisionGraphSnapshot.revision, version: input.decisionGraphSnapshot.version },
+      });
+    }
     if (conversationTrace && input.lifecycleTrigger === 'child' && input.hookActionPath?.length) {
       await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
         type: 'hook.model-run.started',
@@ -609,6 +630,7 @@ export class GenerateConversationStreamUseCase {
                 entry.entity.interactionKind === 'choice'
                   ? this.requireSystemOneChat().run({
                       agent,
+                      decisionGraph: this.requireDecisionGraph(input.decisionGraphSnapshot),
                       model: entry.entity,
                       userSettings,
                       userPrompt: resolvedPrompt.prompt,
@@ -1070,6 +1092,11 @@ export class GenerateConversationStreamUseCase {
   private requireSystemOneChat(): SystemOneChatPort {
     if (!this.systemOneChat) throw new Error('System One chat adapter is unavailable');
     return this.systemOneChat;
+  }
+
+  private requireDecisionGraph(graph: DecisionGraphV1 | undefined): DecisionGraphV1 {
+    if (!graph) throw new Error('SYSTEM_ONE_GRAPH_MISSING');
+    return graph;
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {

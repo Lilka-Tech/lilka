@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { DataSource } from 'typeorm';
+import { AgentRouter } from '@/server/lilka/agents/inbound/routers/agent.router';
+import { AgentDecisionGraphMigrationSeed } from '@/server/lilka/agents/outbound/seed/agent-decision-graph-migration.seed';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { SystemOneChatAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-chat.adapter';
+import { CreateModelUseCase } from '@/server/lilka/models/domain/use-cases/create-model.use-case';
+import { CreateProviderUseCase } from '@/server/lilka/providers/domain/use-cases/create-provider.use-case';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { createTestApp, modules } from '../setup';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -8,6 +15,53 @@ afterEach(() => {
 });
 
 describe('System One Agent Tool in normal chat', () => {
+  it('materializes an editable preset when an API caller creates a System One Agent', async () => {
+    const { app } = await createTestApp([modules.agents, modules.models, modules.providers, modules.tools]);
+    try {
+      const provider = await app.get(CreateProviderUseCase).execute({ name: 'System One preset provider', baseUrl: 'https://api.test.com' });
+      const model = await app.get(CreateModelUseCase).execute({ providerId: provider.id, name: 'System One preset model', interactionKind: 'choice' });
+      const router = app.get(AgentRouter);
+      const created = await router.createAgent({ name: 'System One preset agent', modelId: model.id });
+      expect(created.decisionGraph).toEqual(createSystemOneGraphPreset());
+      const empty = { ...createSystemOneGraphPreset(), revision: 1, entryNodeId: null, nodes: [], edges: [] };
+      const updated = await router.updateAgent({ id: created.id, decisionGraph: empty });
+      expect(updated.decisionGraph).toEqual(empty);
+      expect((await router.queryAgentById({ id: created.id })).decisionGraph).toEqual(empty);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('migrates an old System One Agent once while preserving an intentionally empty graph', async () => {
+    const { app } = await createTestApp([modules.agents, modules.models, modules.providers, modules.tools]);
+    try {
+      const provider = await app.get(CreateProviderUseCase).execute({ name: 'Migration provider', baseUrl: 'https://api.test.com' });
+      const model = await app.get(CreateModelUseCase).execute({ providerId: provider.id, name: 'Migration model', interactionKind: 'choice' });
+      const router = app.get(AgentRouter);
+      const old = await router.createAgent({ name: 'Old System One', modelId: model.id });
+      const edited = await router.createAgent({ name: 'Edited System One', modelId: model.id });
+      const customized = await router.createAgent({ name: 'Custom System One', modelId: model.id });
+      const empty = { ...createSystemOneGraphPreset(), revision: 1, entryNodeId: null, nodes: [], edges: [] };
+      const custom = {
+        ...createSystemOneGraphPreset(),
+        revision: 2,
+        edges: createSystemOneGraphPreset().edges.filter((edge) => edge.id !== 'repeat_after_tool'),
+      };
+      await router.updateAgent({ id: edited.id, decisionGraph: empty });
+      await router.updateAgent({ id: customized.id, decisionGraph: custom });
+      const db = app.get(DataSource);
+      await db.query('UPDATE agent_entity SET decisionGraph = NULL WHERE id = ?', [old.id]);
+      await db.query('DELETE FROM lilka_schema_migration WHERE id = ?', ['202609230001-agent-decision-graph']);
+      await app.get(AgentDecisionGraphMigrationSeed).onModuleInit();
+      expect((await router.queryAgentById({ id: old.id })).decisionGraph).toEqual(createSystemOneGraphPreset());
+      expect((await router.queryAgentById({ id: edited.id })).decisionGraph).toEqual(empty);
+      expect((await router.queryAgentById({ id: customized.id })).decisionGraph).toEqual(custom);
+      await app.get(AgentDecisionGraphMigrationSeed).onModuleInit();
+      expect((await router.queryAgentById({ id: edited.id })).decisionGraph).toEqual(empty);
+    } finally {
+      await app.close();
+    }
+  });
   it('selects a granted advisor, runs its child executor, observes the result and returns it', async () => {
     const requests: Array<{ questions: Record<string, { criteria: Record<string, string> }> }> = [];
     const choices = ['tool:ask_advisor_backend', 'value:0', 'result:first'];

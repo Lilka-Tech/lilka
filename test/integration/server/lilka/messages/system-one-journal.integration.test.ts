@@ -6,6 +6,7 @@ import { ResponsePartBatchEntity } from '@/server/lilka/execution-traces/domain/
 import { ExecutionTracesModule } from '@/server/lilka/execution-traces/execution-traces.module';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { SystemOneChatAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-chat.adapter';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -73,6 +74,7 @@ function normalChat(effect: () => unknown, projectId: string, conversationId: st
         name: 'Agent',
         model,
         defaultResponses: [],
+        decisionGraph: createSystemOneGraphPreset(),
         systemPrompt: 'Use tools',
         resolvedExecutionSequence: [{ type: 'model', entity: model }],
       }),
