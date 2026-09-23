@@ -145,6 +145,14 @@ describe('Hook configuration API', () => {
       diagnostics: [expect.objectContaining({ code: 'HOOK_FALLBACK_NOT_FOUND' })],
     });
   });
+  it('reports a missing Project owner before checking executable references', async () => {
+    const candidate = draft({ type: 'project', id: randomUUID() });
+    expect(await router.validateHookDraft(actor, { draft: candidate })).toMatchObject({
+      valid: false,
+      diagnostics: [{ path: 'owner', code: 'HOOK_OWNER_FORBIDDEN' }],
+    });
+    await expect(router.createHook(actor, { draft: candidate })).rejects.toThrow('HOOK_OWNER_FORBIDDEN');
+  });
   it('rejects an unavailable Agent reference', async () => {
     const missing = draft();
     missing.actions = [
@@ -162,7 +170,72 @@ describe('Hook configuration API', () => {
         failurePolicy: { kind: 'continue' },
       },
     ] as never;
-    await expect(router.createHook(actor, { draft: missing })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(await router.validateHookDraft(actor, { draft: missing })).toMatchObject({
+      valid: false,
+      diagnostics: [{ path: '0.action.agent', code: 'HOOK_REFERENCE_UNAVAILABLE' }],
+    });
+    await expect(router.createHook(actor, { draft: missing })).rejects.toThrow('HOOK_REFERENCE_UNAVAILABLE');
+  });
+  it('does not save a Hook whose referenced Agent has a missing Engine with an alternate Engine', async () => {
+    const targetId = randomUUID();
+    await db.getRepository(AgentEntity).save({
+      id: targetId,
+      name: 'Incomplete Engine plan',
+      scopeProjectId: projectId,
+      executionSequence: [
+        { type: 'model', id: randomUUID() },
+        { type: 'model', id: randomUUID() },
+      ],
+    });
+    const candidate = draft();
+    candidate.actions = [
+      {
+        config: {
+          id: randomUUID(),
+          kind: 'agent',
+          enabled: true,
+          order: 0,
+          condition: null,
+          agent: { type: 'agent', id: targetId },
+          inputTemplate: 'do',
+          timeoutMs: 1000,
+        },
+        failurePolicy: { kind: 'continue' },
+      },
+    ] as never;
+    expect(await router.validateHookDraft(actor, { draft: candidate })).toMatchObject({
+      valid: false,
+      diagnostics: [{ path: '0.action.agent', code: 'HOOK_ENGINE_REFERENCE_UNAVAILABLE' }],
+    });
+    await expect(router.createHook(actor, { draft: candidate })).rejects.toThrow('HOOK_ENGINE_REFERENCE_UNAVAILABLE');
+  });
+  it('reports missing Tool and MCP targets without substituting another executable target', async () => {
+    for (const kind of ['tool', 'mcp'] as const) {
+      const candidate = draft();
+      candidate.actions = [
+        {
+          config:
+            kind === 'tool'
+              ? { id: randomUUID(), kind, enabled: true, order: 0, condition: null, tool: { type: 'tool', id: randomUUID() }, inputTemplate: '{}' }
+              : {
+                  id: randomUUID(),
+                  kind,
+                  enabled: true,
+                  order: 0,
+                  condition: null,
+                  server: { type: 'mcp', id: randomUUID() },
+                  toolName: 'search',
+                  inputTemplate: '{}',
+                },
+          failurePolicy: { kind: 'continue' },
+        },
+      ] as never;
+      expect(await router.validateHookDraft(actor, { draft: candidate })).toMatchObject({
+        valid: false,
+        diagnostics: [{ path: `0.action.${kind}`, code: 'HOOK_REFERENCE_UNAVAILABLE' }],
+      });
+      await expect(router.createHook(actor, { draft: candidate })).rejects.toThrow('HOOK_REFERENCE_UNAVAILABLE');
+    }
   });
   it('validates registered script references, arguments, and scope before save', async () => {
     const skillId = randomUUID();

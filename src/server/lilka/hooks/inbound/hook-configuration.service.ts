@@ -1,14 +1,18 @@
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { EffectiveHookPlanResolver } from '@/server/lilka/hooks/application/planning';
 import { HookConfigurationRepository, HookRevisionConflictError } from '@/server/lilka/hooks/domain';
+import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skill-file-sync.service';
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
+import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { HookActionConfigSchema, HookActionGraphSchema, type HookEvent } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -36,13 +40,18 @@ export class HookConfigurationService {
       })),
     );
     const diagnostics = parsed.success ? [] : parsed.error.issues.map((issue) => ({ path: issue.path.join('.'), code: issue.message }));
+    try {
+      await this.assertOwner(actorId, draft.owner);
+    } catch (error) {
+      diagnostics.push({ path: 'owner', code: (error as Error).message });
+      return { valid: false, diagnostics };
+    }
     if (parsed.success) {
       for (const [index, action] of draft.actions.entries()) {
-        if (action.config.kind !== 'script') continue;
         try {
-          await this.assertScriptReference(actorId, draft.owner, action.config.script.id, action.config.args);
+          await this.assertActionReference(actorId, draft.owner, action.config);
         } catch (error) {
-          diagnostics.push({ path: `${index}.action.script`, code: (error as Error).message });
+          diagnostics.push({ path: `${index}.action.${action.config.kind}`, code: (error as Error).message });
         }
       }
     }
@@ -232,14 +241,40 @@ export class HookConfigurationService {
 
   private async assertReferences(draft: HookDefinitionDraft) {
     for (const { config } of draft.actions) {
-      const parsed = HookActionConfigSchema.parse(config);
-      if (parsed.kind === 'script') {
-        await this.assertScriptReference('', draft.owner, parsed.script.id, parsed.args);
-      } else if (parsed.kind === 'agent') {
-        const exists = await this.dataSource.getRepository(AgentEntity).exist({ where: { id: parsed.agent.id as UUID } });
-        if (!exists) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
-      }
+      await this.assertActionReference('', draft.owner, HookActionConfigSchema.parse(config));
     }
+  }
+
+  private assertActionReference(actorId: string, owner: HookDefinitionDraft['owner'], config: HookDefinitionDraft['actions'][number]['config']): Promise<void> {
+    if (config.kind === 'script') return this.assertScriptReference(actorId, owner, config.script.id, config.args);
+    if (config.kind === 'agent') return this.assertAgentReference(config.agent.id);
+    if (config.kind === 'tool') return this.assertToolReference(owner, config.tool.id);
+    if (config.kind === 'mcp') return this.assertMcpReference(owner, config.server.id);
+    return Promise.resolve();
+  }
+
+  private async assertAgentReference(id: string) {
+    const agent = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: id as UUID });
+    if (!agent) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
+    for (const engine of agent.executionSequence ?? []) {
+      const exists =
+        engine.type === 'model'
+          ? await this.dataSource.getRepository(ModelEntity).exist({ where: { id: engine.id as UUID } })
+          : await this.dataSource.getRepository(AcpProviderEntity).exist({ where: { id: engine.id as UUID } });
+      if (!exists) throw new NotFoundException('HOOK_ENGINE_REFERENCE_UNAVAILABLE');
+    }
+  }
+
+  private async assertToolReference(owner: HookDefinitionDraft['owner'], id: string) {
+    const projectId = await this.ownerProjectId(owner);
+    const tool = await this.dataSource.getRepository(ToolEntity).findOneBy({ id });
+    if (!tool || (tool.projectId && tool.projectId !== projectId)) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
+  }
+
+  private async assertMcpReference(owner: HookDefinitionDraft['owner'], id: string) {
+    const projectId = await this.ownerProjectId(owner);
+    const server = await this.dataSource.getRepository(McpEntity).findOneBy({ id: id as UUID });
+    if (!server || (server.originProjectId && server.originProjectId !== projectId)) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
   }
 
   private async assertScriptReference(actorId: string, owner: HookDefinitionDraft['owner'], reference: string, args: string[]) {

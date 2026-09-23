@@ -284,7 +284,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-32 | Agent loop and tools | T12, T16, T35-T39 | Complete |
 | HAR-33 | New configuration persistence | T2, T21, T31, F9 | Complete |
 | HAR-34 | New configuration persistence | T2, T21, T31, F7 | Complete; independent verification pending |
-| HAR-35 | New configuration validation | T21, T25-T31 | In Progress |
+| HAR-35 | New configuration validation | T21, T25-T31, F10 | Complete |
 | HAR-36 | Runtime authority | T12, T20, T22, T24, T33-T39 | Complete |
 | HAR-37 | Snapshot portability | T22-T23, T33 | Complete |
 | HAR-38 | UI and transparency | T25-T31 | Complete |
@@ -310,7 +310,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-58 | UI and transparency | T52–T53, T31–T32 | Complete |
 | HAR-59 | UI and transparency | T51–T53, T31–T32 | Complete |
 
-**Coverage:** 59 requirements retain their identifiers. The 2026-09-23 prelaunch decision revised HAR-19, HAR-24, HAR-30, HAR-33–36, HAR-44, and HAR-52. The revised outcomes require fresh implementation evidence and an independent Verifier; `coverage.md` marks the remaining partial rows.
+**Coverage:** 59 requirements retain their identifiers. The 2026-09-23 prelaunch decision revised HAR-19, HAR-24, HAR-30, HAR-33–36, HAR-44, and HAR-52. Implementation evidence for the revised outcomes is in `coverage.md`; a fresh independent Verifier must reassess the full feature.
 
 ## Success Criteria
 

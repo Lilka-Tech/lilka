@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { RegisteredSkillScriptCatalog } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
 import { decodeCompressionHookResult } from '@/server/lilka/messages/domain/services/compression-hook-selection';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
@@ -10,6 +11,7 @@ import { selectConversationSessionContext } from '@/server/lilka/messages/domain
 import { AcpStreamAdapter } from '@/server/lilka/messages/outbound/adapters/acp-stream.adapter';
 import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
 import { ScopedConversationContextPlanExecutor } from '@/server/lilka/messages/outbound/adapters/scoped-conversation-context-plan.executor';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 
 describe('production scoped Action adapters', () => {
   const project = randomUUID();
@@ -120,6 +122,58 @@ describe('production scoped Action adapters', () => {
         hookActionPath: [agent, target],
       },
     ]);
+  });
+
+  it('stops a saved Agent Action when an Engine disappears before child execution', async () => {
+    const target = randomUUID();
+    const removedEngine = randomUUID();
+    const retainedEngine = randomUUID();
+    const calls: unknown[] = [];
+    const executor = Object.assign(Object.create(HookLifecycleActionExecutor.prototype), {
+      dataSource: {
+        getRepository: (entity: unknown) => {
+          if (entity === AgentEntity)
+            return {
+              findOneBy: async () => ({
+                id: target,
+                scopeProjectId: project,
+                executionSequence: [
+                  { type: 'model', id: removedEngine },
+                  { type: 'model', id: retainedEngine },
+                ],
+              }),
+            };
+          if (entity === ModelEntity) return { exist: async ({ where }: { where: { id: string } }) => where.id === retainedEngine };
+          throw new Error('Unexpected repository');
+        },
+      },
+      moduleRef: { get: () => ({ execute: (input: unknown) => calls.push(input) }) },
+    }) as HookLifecycleActionExecutor;
+    const id = randomUUID();
+    await expect(
+      executor.execute(
+        {
+          id,
+          applicable: true,
+          expression: 'always',
+          failurePolicy: { kind: 'stop' },
+          config: {
+            id,
+            kind: 'agent',
+            enabled: true,
+            order: 0,
+            condition: null,
+            agent: { type: 'agent', id: target },
+            inputTemplate: 'do',
+            timeoutMs: 1000,
+          },
+        },
+        boundary,
+        scope,
+        {},
+      ),
+    ).rejects.toThrow('HOOK_ENGINE_REFERENCE_UNAVAILABLE');
+    expect(calls).toEqual([]);
   });
 
   it('injects child Agent output into the context sent to the parent model', async () => {

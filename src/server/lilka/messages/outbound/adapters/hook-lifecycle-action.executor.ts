@@ -4,6 +4,7 @@ import { dirname } from 'node:path';
 import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { DataSource } from 'typeorm';
+import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
@@ -14,6 +15,7 @@ import type { ActionExecutionResult, RuntimeAction } from '@/server/lilka/hooks/
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '@/server/lilka/hooks/outbound/actions/registered-skill-script.catalog';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
+import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
@@ -265,6 +267,7 @@ export class HookLifecycleActionExecutor {
     const reference = config.agent as { id: string };
     const target = await this.dataSource.getRepository(AgentEntity).findOneBy({ id: reference.id as UUID });
     if (!target || (target.scopeProjectId && target.scopeProjectId !== scope.project)) throw new Error('HOOK_AGENT_NOT_FOUND');
+    await this.assertAgentEnginesAvailable(target);
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
     const prompt = this.agentPrompt(config.inputTemplate, event, state);
@@ -291,6 +294,16 @@ export class HookLifecycleActionExecutor {
     } finally {
       clearTimeout(timeout);
       event.signal?.removeEventListener('abort', abort);
+    }
+  }
+
+  private async assertAgentEnginesAvailable(agent: AgentEntity): Promise<void> {
+    for (const engine of agent.executionSequence ?? []) {
+      const exists =
+        engine.type === 'model'
+          ? await this.dataSource.getRepository(ModelEntity).exist({ where: { id: engine.id as UUID } })
+          : await this.dataSource.getRepository(AcpProviderEntity).exist({ where: { id: engine.id as UUID } });
+      if (!exists) throw new Error('HOOK_ENGINE_REFERENCE_UNAVAILABLE');
     }
   }
 
