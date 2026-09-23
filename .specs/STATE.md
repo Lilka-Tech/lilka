@@ -183,6 +183,13 @@
 - **Rejected:** a fixed loop with editable thresholds, a separate ordered-list editor, a provider-wire JSON editor, and reapplying the preset after edits.
 - **Source:** `.specs/features/configurable-system-one-loop/spec.md`, `context.md`, `design.md`, and user decisions on 2026-09-23. Clarifies AD-024 while preserving AD-023.
 
+### AD-027 — Uma Engine escolhida na tela de Runtime do Agent
+
+- **Data:** 2026-09-23.
+- **Status:** decided; esclarece a apresentação e a edição de Runtime de AD-023 e AD-024.
+- **Decisão:** a tela de Runtime permite selecionar a LLM mesmo quando o Agent ainda não possui Engine. Essa escolha grava uma única Engine de execução na sequência do Agent. Outros Agents System 1 ou generativos participam como Tools autorizadas em Capacidades, e não como uma segunda Engine nesta tela. O editor do fluxo de decisão aparece somente quando a Engine escolhida oferece `choice` (System 1); o Agent mantém seus Hooks, Tools e Harness ao trocar a Engine. As regras de sequência ordenada de AD-023 permanecem no domínio para outros consumidores, mas esta tela edita uma Engine ativa por vez.
+- **Fonte:** esclarecimento explícito do usuário em 2026-09-23 e correção de Hooks/Runtime `a484b9dce`.
+
 ## Handoff
 
 > Nota: este arquivo é gitignored e compartilhado entre agentes concorrentes. As decisões AD-001..AD-015 acima foram restauradas após uma sobrescrita concorrente que as havia truncado. Não sobrescrever o arquivo inteiro — editar apenas a subseção relevante.
