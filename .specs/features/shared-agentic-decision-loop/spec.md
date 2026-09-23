@@ -110,7 +110,7 @@ The chat route always enters the generative path because `ClosedConversationSess
 | --- | --- | --- | --- |
 | SADL-01 | Text-to-action loop | Execute | Implemented; verifier pending |
 | SADL-02 | Text-to-action loop | Execute | Implemented; verifier pending |
-| SADL-03 | Text-to-action loop | Execute | Partial evidence: journal parity needs verifier review |
+| SADL-03 | Text-to-action loop | Execute | Success and failure Tool journal correlation asserted against SQLite in `system-one-journal.integration.test.ts`; verifier pending |
 | SADL-04 | Text-to-action loop | Execute | Implemented; verifier pending |
 | SADL-05 | Text-to-action loop | Execute | Implemented; verifier pending |
 | SADL-06 | Safe composition | Execute | Implemented; verifier pending |

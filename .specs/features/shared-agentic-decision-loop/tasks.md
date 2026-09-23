@@ -5,7 +5,7 @@
 Execute with the `tlc-spec-driven` skill, including its per-task verification, atomic Conventional Commits, independent Verifier and discrimination sensor. Preserve concurrent changes; stage only owned hunks.
 
 **Design:** `.specs/features/shared-agentic-decision-loop/design.md`
-**Status:** T1–T15 implemented locally; independent verification pending.
+**Status:** T1–T15 implemented locally; independent verification found focused gaps; T16–T17 are verifier fix tasks.
 
 ## Test Coverage Matrix
 
@@ -36,6 +36,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 - Phase 2 — action runtime: T5 → T6 → T7 → T8 → T9 → T10
 - Phase 3 — chat integration: T11 → T12 → T13
 - Phase 4 — user acceptance: T14 → T15
+- Phase 5 — verifier fixes: T16 → T17
 
 ## Task Breakdown
 
@@ -242,6 +243,34 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Gate:** build
 **Commit:** `docs(spec): verify System 1 decision loop`
 
+### Phase 5: Verifier fixes
+
+### T16: Prove ordinary Jev Tool journal correlation
+**Status:** Complete
+**What:** Exercise a real choice Tool invocation through normal chat and inspect persisted Tool call, result and failure records.
+**Where:** `test/integration/server/lilka/messages`, `src/server/lilka/messages` only if the assertion exposes a runtime defect
+**Depends on:** T15
+**Reuses:** Normal conversation run, TypeSafe choice fixture and ExecutionJournalService
+**Requirement:** SADL-03, SADL-17
+**Tools:** local repository tools; skill `tlc-spec-driven`
+**Done when:** An authorized Tool success and failure each retain the ordinary lifecycle and a persisted call/result or call/error pair with matching Tool and model call IDs; the parent conversation result remains readable; focused integration and adjacent regressions pass.
+**Tests:** integration
+**Gate:** full
+**Commit:** `test(messages): prove Jev Tool journal correlation`
+
+### T17: Prove child Agent plan through Jev Agent Tool
+**Status:** Pending
+**What:** Exercise a Jev-selected Agent Tool whose child runs its own Engine, Tool and Hook configuration.
+**Where:** `test/integration/server/lilka/messages`, `src/server/lilka/messages` only if the assertion exposes a runtime defect
+**Depends on:** T16
+**Reuses:** AgentToolInvocationAdapter, child executor and Hook lifecycle
+**Requirement:** SADL-07, SADL-12
+**Tools:** local repository tools; skill `tlc-spec-driven`
+**Done when:** The child uses its own Engine and Tool, executes its own Hook, and returns a result correlated to the parent's selected Tool call; parent configuration does not replace the child plan; focused integration and adjacent regressions pass.
+**Tests:** integration
+**Gate:** build
+**Commit:** `test(messages): prove Jev child Agent plan`
+
 ## Feature Closure
 
 After T15 is committed, a fresh Verifier independently checks every SADL criterion against asserted outcomes, runs the discrimination sensor, and writes `validation.md`. Feature closure requires `validate_state.py` to pass on that report. This step is outside T15 so the task records evidence before the Verifier reviews it.
@@ -253,6 +282,7 @@ Phase 1: T1 → T2 → T3 → T4
 Phase 2: T5 → T6 → T7 → T8 → T9 → T10
 Phase 3: T11 → T12 → T13
 Phase 4: T14 → T15
+Phase 5: T16 → T17
 ```
 
 ## Task Granularity Check
@@ -263,6 +293,7 @@ Phase 4: T14 → T15
 | T7–T10 | One invocation or loop/checkpoint adapter each | ✅ |
 | T11–T13 | One chat integration or Agent presentation outcome each | ✅ |
 | T14–T15 | One acceptance suite or evidence reconciliation each | ✅ |
+| T16–T17 | One verifier gap per task | ✅ |
 
 ## Diagram-Definition Cross-Check
 
@@ -270,6 +301,7 @@ Phase 4: T14 → T15
 | --- | --- | --- | --- |
 | T1 | None | None | ✅ |
 | T2–T15 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
+| T16–T17 | Immediately preceding task in execution order | Corresponding arrow, including cross-phase edges | ✅ |
 
 ## Test Co-location Validation
 
@@ -283,3 +315,4 @@ Phase 4: T14 → T15
 | T13 | UI and API configuration | unit + integration | integration, with both test sets in Done when | ✅ |
 | T14 | Chat journey | e2e | e2e | ✅ |
 | T15 | Specification evidence only | none | none | ✅ |
+| T16–T17 | Tool journal and child Agent runtime | integration | integration | ✅ |
