@@ -15,8 +15,8 @@ mock.module('@/client/lilka/service', () => ({
       queryModels: {
         useQuery: () => ({
           data: [
-            { id: 'choice-model', name: 'Local System 1', interactionKind: 'choice' },
-            { id: 'text-model', name: 'Generative', interactionKind: 'generative' },
+            { id: 'choice-model', name: 'Local System 1', interactionKind: 'choice', outputModalities: ['decision:choice', 'decision:noul', 'decision:score'] },
+            { id: 'text-model', name: 'Generative', interactionKind: 'generative', outputModalities: ['text'] },
           ],
         }),
       },
@@ -180,6 +180,7 @@ it('configures a model and System 1 flow from an Agent with no runtime', async (
     async ({ root }) => {
       const model = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
       expect(model.value).toBe('');
+      expect([...model.options].map((option) => option.value)).toContain('choice-model');
       expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
       await act(async () => {
         model.value = 'choice-model';

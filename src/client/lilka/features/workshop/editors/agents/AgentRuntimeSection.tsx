@@ -44,7 +44,10 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const runtime = trpc.agentRouter.queryAgentEffectiveRuntime.useQuery({ agentId: agent.id, projectId }, { enabled: Boolean(agent.id && projectId) });
   const modelsQuery = trpc.modelRouter.queryModels.useQuery();
   const models = ((modelsQuery.data ?? []) as RuntimeModel[]).filter(
-    (model) => !model.outputModalities?.length || model.outputModalities.some((output) => ['text', 'choice', 'score', 'noul'].includes(output)),
+    (model) =>
+      model.interactionKind === 'choice' ||
+      !model.outputModalities?.length ||
+      model.outputModalities.some((output) => ['text', 'decision:choice', 'decision:score', 'decision:noul'].includes(output)),
   );
   const utils = trpc.useUtils();
   const [modelId, setModelId] = useState<string>(currentModelId(agent));
