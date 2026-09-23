@@ -32,6 +32,7 @@ export type RunInput = {
   maxSteps?: number;
   workspaceRoot?: string;
   onInputRequest?: (pending: SystemOnePendingInput) => Promise<{ version: number }>;
+  awaitInput?: (pending: SystemOnePendingInput) => Promise<Record<string, unknown>>;
   resume?: SystemOneResumeState;
 };
 
@@ -51,11 +52,11 @@ export class SystemOneEngineAdapter {
       parts.push(part);
       return part;
     };
-    const finish = (text: string, reason: string): AssistantGenerationResult => ({
+    const finish = (text: string, reason: string, terminal?: Record<string, unknown>): AssistantGenerationResult => ({
       text,
       streamParts: parts,
       finishReason: reason,
-      providerMetadata: { engine: 'system-one', observations, completedEffectFingerprints: [...completedEffects] },
+      providerMetadata: { engine: 'system-one', observations, completedEffectFingerprints: [...completedEffects], ...(terminal ? { terminal } : {}) },
     });
 
     for (let step = 0; step < (input.maxSteps ?? 12); step += 1) {
@@ -87,12 +88,17 @@ export class SystemOneEngineAdapter {
           observations: snapshot.observations,
         });
         const decision = this.codec.decodeNextAction(await input.choice(this.codec.encodeNextAction(state, candidates, input.model), input.signal), candidates);
-        if (decision.id === 'blocked') return finish('', 'blocked');
+        if (decision.id === 'blocked') {
+          const text = 'Não foi possível atender ao pedido com as Tools disponíveis.';
+          yield emit({ type: 'text-delta', text });
+          yield emit({ type: 'finish', finishReason: 'blocked' });
+          return finish(text, 'blocked', { source: 'blocked' });
+        }
         const action = snapshot.actions.get(decision.id);
         if (action?.type === 'default') {
           yield emit({ type: 'text-delta', text: action.text });
           yield emit({ type: 'finish', finishReason: 'stop' });
-          return finish(action.text, 'stop');
+          return finish(action.text, 'stop', { source: 'agent_default_response', responseId: action.responseId });
         }
         if (decision.id.startsWith('result:')) {
           const result = observations.find((observation) => observation.toolCallId === decision.id.slice(7) && observation.ok);
@@ -100,7 +106,7 @@ export class SystemOneEngineAdapter {
           const text = this.renderResult(result.result);
           yield emit({ type: 'text-delta', text });
           yield emit({ type: 'finish', finishReason: 'stop' });
-          return finish(text, 'stop');
+          return finish(text, 'stop', { source: 'tool_result', toolCallId: result.toolCallId });
         }
         if (action?.type !== 'tool') throw new Error('SYSTEM_ONE_ACTION_NOT_AVAILABLE');
         toolName = action.toolName;
@@ -121,7 +127,8 @@ export class SystemOneEngineAdapter {
           };
           const saved = await input.onInputRequest?.(checkpoint);
           yield emit({ type: 'closed-input-request', requestId, version: saved?.version ?? 1, schema: checkpoint.schema });
-          return finish('', 'waiting_input');
+          if (!input.awaitInput) return finish('', 'waiting_input');
+          args = await input.awaitInput(checkpoint);
         }
       }
       const fingerprint = JSON.stringify([toolName, args]);

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { AssistantStreamCollectorService } from '@/server/lilka/messages/domain/services/assistant-stream-collector.service';
+import { ClosedExecutionCheckpointService } from '@/server/lilka/messages/domain/services/closed-execution-checkpoint.service';
+import { ConversationGenerationRunService } from '@/server/lilka/messages/domain/services/conversation-generation-run.service';
 import { FallbackContinuationService } from '@/server/lilka/messages/domain/services/fallback-continuation.service';
+import { SystemOneCheckpointService } from '@/server/lilka/messages/domain/services/system-one-checkpoint.service';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
 import { SystemOneChatAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-chat.adapter';
 import { ConversationKind } from '@/server/shared/enums/conversations/conversation-kind.enum';
@@ -12,10 +15,166 @@ afterEach(() => {
 });
 
 describe('System One normal chat adapter', () => {
+  it('reconstructs a waiting normal run from its persisted checkpoint after a runtime restart', async () => {
+    const rows = new Map<string, any>();
+    const repository = {
+      upsert: async (row: any) => {
+        rows.set(row.id, row);
+        return row;
+      },
+      update: async (id: string, change: any) => {
+        const row = { ...rows.get(id), ...change };
+        rows.set(id, row);
+        return row;
+      },
+      findById: async (id: string) => rows.get(id) ?? null,
+      claimClosedCheckpoint: async (id: string, version: number, checkpoint: any) => {
+        const row = rows.get(id);
+        if (row?.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
+        rows.set(id, { ...row, status: 'running', checkpointVersion: version + 1, closedCheckpoint: checkpoint });
+        return true;
+      },
+    };
+    const makeService = (checkpoints: SystemOneCheckpointService, effects: { count: number }) =>
+      new ConversationGenerationRunService(
+        {
+          execute: async function* (input: any) {
+            if (!input.systemOneResume) {
+              const pending = {
+                requestId: 'request-restart',
+                toolCallId: 'call-1',
+                toolName: 'file_read',
+                schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+                observations: [{ toolCallId: 'old-call', toolName: 'file_list', ok: true, result: 'package.json' }],
+                completedEffectFingerprints: [JSON.stringify(['file_list', {}])],
+              };
+              const saved = await checkpoints.suspend({
+                runId: input.generationRunId,
+                ownerId: 'owner-1' as any,
+                pending,
+                startInput: { conversationId: input.conversationId, agentId: input.agentId, userPrompt: input.userPrompt },
+              });
+              yield { type: 'closed-input-request', requestId: pending.requestId, version: saved.version, schema: pending.schema } as any;
+              await checkpoints.waitForResume(input.generationRunId, input.abortSignal);
+            } else {
+              expect(input.systemOneResume.observations).toEqual([{ toolCallId: 'old-call', toolName: 'file_list', ok: true, result: 'package.json' }]);
+              expect(input.systemOneResume.completedEffectFingerprints).toEqual([JSON.stringify(['file_list', {}])]);
+              expect(input.systemOneResume.values).toEqual({ path: 'package.json' });
+              effects.count += 1;
+              yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'file_read', output: 'NestJS 11' } as any;
+            }
+            return 'done';
+          },
+        } as any,
+        repository as any,
+        { acquireGeneration: () => {}, releaseGeneration: () => {} } as any,
+        { cancelPending: () => {} } as any,
+        { info: () => {}, debug: () => {}, error: () => {} } as any,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        checkpoints,
+      );
+    const effects = { count: 0 };
+    const first = makeService(new SystemOneCheckpointService(new ClosedExecutionCheckpointService(repository as any)), effects);
+    const run = await first.start({ conversationId: 'conversation-1' as any, agentId: 'agent-1' as any, userPrompt: 'Read package' });
+    for (let i = 0; i < 30 && rows.get(run.runId)?.status !== 'waiting_input'; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(rows.get(run.runId).closedCheckpoint.startInput.userPrompt).toBe('Read package');
+    first.onModuleDestroy();
+    const restarted = makeService(new SystemOneCheckpointService(new ClosedExecutionCheckpointService(repository as any)), effects);
+    try {
+      await restarted.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { path: 'package.json' } });
+      for (let i = 0; i < 30 && rows.get(run.runId)?.status !== 'completed'; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(rows.get(run.runId).status).toBe('completed');
+      expect(effects.count).toBe(1);
+      const events: any[] = [];
+      for await (const event of restarted.subscribe(run.runId)) events.push(event);
+      expect(events.find((event) => event.type === 'tool-result')?.output).toBe('NestJS 11');
+    } finally {
+      restarted.onModuleDestroy();
+    }
+  });
+
+  it('keeps a normal run waiting, validates resume and executes the pending effect once', async () => {
+    const rows = new Map<string, any>();
+    const repository = {
+      upsert: async (row: any) => {
+        rows.set(row.id, row);
+        return row;
+      },
+      update: async (id: string, change: any) => {
+        const row = { ...rows.get(id), ...change };
+        rows.set(id, row);
+        return row;
+      },
+      findById: async (id: string) => rows.get(id) ?? null,
+      claimClosedCheckpoint: async (id: string, version: number, checkpoint: any) => {
+        const row = rows.get(id);
+        if (row?.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
+        rows.set(id, { ...row, status: 'running', checkpointVersion: version + 1, closedCheckpoint: checkpoint });
+        return true;
+      },
+    };
+    const checkpoints = new SystemOneCheckpointService(new ClosedExecutionCheckpointService(repository as any));
+    let effects = 0;
+    const service = new ConversationGenerationRunService(
+      {
+        execute: async function* (input: any) {
+          const pending = {
+            requestId: 'request-1',
+            toolCallId: 'call-1',
+            toolName: 'file_read',
+            schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+            observations: [],
+            completedEffectFingerprints: [],
+          };
+          const saved = await checkpoints.suspend({ runId: input.generationRunId, ownerId: 'owner-1' as any, pending });
+          yield { type: 'closed-input-request', requestId: pending.requestId, version: saved.version, schema: pending.schema } as any;
+          const values = await checkpoints.waitForResume(input.generationRunId, input.abortSignal);
+          effects += 1;
+          yield { type: 'tool-result', toolCallId: pending.toolCallId, toolName: pending.toolName, output: values.path } as any;
+          return 'done';
+        },
+      } as any,
+      repository as any,
+      { acquireGeneration: () => {}, releaseGeneration: () => {} } as any,
+      { cancelPending: () => {} } as any,
+      { info: () => {}, debug: () => {}, error: () => {} } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      checkpoints,
+    );
+    try {
+      const run = await service.start({ conversationId: 'conversation-1' as any, agentId: 'agent-1' as any, userPrompt: 'Read package' });
+      for (let i = 0; i < 30 && !(await service.queryRunById(run.runId))?.waitingInput; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(rows.get(run.runId).status).toBe('waiting_input');
+      expect((await service.queryRunById(run.runId))?.waitingInput).toMatchObject({ requestId: 'request-1', version: 1 });
+      expect(effects).toBe(0);
+      await expect(service.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { path: 42 } })).rejects.toThrow();
+      expect(rows.get(run.runId).status).toBe('waiting_input');
+      await service.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { path: 'package.json' } });
+      for (let i = 0; i < 30 && rows.get(run.runId)?.status !== 'completed'; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(rows.get(run.runId).status).toBe('completed');
+      expect(effects).toBe(1);
+      const events: any[] = [];
+      for await (const event of service.subscribe(run.runId)) events.push(event);
+      expect(events.find((event) => event.type === 'tool-result')?.output).toBe('package.json');
+    } finally {
+      service.onModuleDestroy();
+    }
+  });
+
   it('selects choice from the ordinary model sequence and persists the selected answer', async () => {
     const model = { id: 'choice-1', name: 'jev-latest', interactionKind: 'choice', provider: { name: 'typesafe' } };
     const calls: string[] = [];
     let saved: any;
+    const history: any[] = [];
+    let userWrites = 0;
+    let preparedHistory: any[] = [];
+    let durableHistory: any[] = [];
     const useCase = new GenerateConversationStreamUseCase(
       { parse: (text: string) => [{ type: 'text', text }] } as any,
       {
@@ -26,9 +185,14 @@ describe('System One normal chat adapter', () => {
       {} as any,
       { getOrCreateDefault: async () => ({ defaultMaxTokens: 1000 }) } as any,
       {
-        findHistoryByConversationId: async () => [],
-        findContextHistoryByConversationId: async () => [],
-        createUserConversationMessage: async () => ({ id: 'user-1' }),
+        findHistoryByConversationId: async () => [...history],
+        findContextHistoryByConversationId: async () => [...history],
+        createUserConversationMessage: async (_id: string, _parts: unknown, _author: string, runId: string) => {
+          userWrites += 1;
+          const message = { id: 'user-1', role: 'user', generationRunId: runId };
+          history.push(message);
+          return message;
+        },
         createAssistantConversationMessage: async (_id: string, generation: any) => {
           saved = generation;
           return { id: 'assistant-1' };
@@ -50,7 +214,13 @@ describe('System One normal chat adapter', () => {
       { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
       { resolve: async () => [] } as any,
       new AssistantStreamCollectorService(),
-      { execute: async () => ({ history: [], excluded: [] }) } as any,
+      {
+        execute: async (input: any) => {
+          preparedHistory = input.history;
+          durableHistory = input.durableHistory;
+          return { history: [], excluded: [] };
+        },
+      } as any,
       { buildContext: async () => ({}) } as any,
       { get: () => null } as any,
       { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
@@ -64,26 +234,69 @@ describe('System One normal chat adapter', () => {
       run: (input: any) => {
         calls.push(input.model.interactionKind, input.userPrompt, input.systemPrompt);
         return (async function* () {
+          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'package_version', input: {} } as any;
+          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'package_version', output: '11.0.0' } as any;
           yield { type: 'text-delta', text: '11.0.0' } as any;
           yield { type: 'finish', finishReason: 'stop' } as any;
-          return { text: '11.0.0', streamParts: [], finishReason: 'stop', providerMetadata: { engine: 'system-one' } };
+          return {
+            text: '11.0.0',
+            streamParts: [],
+            finishReason: 'stop',
+            providerMetadata: {
+              engine: 'system-one',
+              observations: [{ toolCallId: 'call-1', toolName: 'package_version', ok: true, result: '11.0.0' }],
+              terminal: { source: 'tool_result', toolCallId: 'call-1' },
+            },
+          };
         })();
       },
     };
     const chunks: any[] = [];
-    for await (const chunk of useCase.execute({ conversationId: 'conversation-1' as any, agentId: 'agent-1' as any, userPrompt: 'Qual versão?' }))
+    for await (const chunk of useCase.execute({
+      conversationId: 'conversation-1' as any,
+      agentId: 'agent-1' as any,
+      generationRunId: 'run-1' as any,
+      userPrompt: 'Qual versão?',
+    }))
       chunks.push(chunk);
     expect(calls).toEqual(['choice', 'Qual versão?', 'Answer from tools']);
     expect(saved.text).toBe('11.0.0');
     expect(saved.providerMetadata.engine).toBe('system-one');
+    expect(saved.providerMetadata.observations).toEqual([{ toolCallId: 'call-1', toolName: 'package_version', ok: true, result: '11.0.0' }]);
+    expect(saved.providerMetadata.terminal).toEqual({ source: 'tool_result', toolCallId: 'call-1' });
+    expect(saved.streamParts.map((part: any) => part.type)).toEqual(['tool-call', 'tool-result', 'text-delta']);
+    expect(saved.finishReason).toBe('stop');
     expect(chunks).toContainEqual({ type: 'text-delta', text: '11.0.0' });
+    for await (const _chunk of useCase.execute({
+      conversationId: 'conversation-1' as any,
+      agentId: 'agent-1' as any,
+      generationRunId: 'run-1' as any,
+      userPrompt: 'Qual versão?',
+      systemOneResume: {
+        requestId: 'request-1',
+        toolCallId: 'call-2',
+        toolName: 'package_version',
+        schema: {},
+        observations: [],
+        completedEffectFingerprints: [],
+        values: {},
+      },
+    })) {
+      /* drain the reconstructed normal run */
+    }
+    expect(userWrites).toBe(1);
+    expect(preparedHistory).toEqual([]);
+    expect(durableHistory).toEqual([]);
   });
 
   it('sends the ordinary text to TypeSafe choice, invokes an authorized Tool, then returns its result', async () => {
     const requests: Array<{ state: any; questions: any }> = [];
+    const endpoints: string[] = [];
     let toolEffects = 0;
     let catalogReads = 0;
-    globalThis.fetch = (async (_url: string | URL | Request, options?: RequestInit) => {
+    const lifecycle: string[] = [];
+    globalThis.fetch = (async (url: string | URL | Request, options?: RequestInit) => {
+      endpoints.push(String(url));
       const request = JSON.parse(String(options?.body));
       requests.push(request);
       const id =
@@ -116,12 +329,20 @@ describe('System One normal chat adapter', () => {
     );
     const stream = adapter.run({
       agent: { id: 'agent-1', defaultResponses: [], systemPrompt: 'Use evidence' } as any,
-      model: { name: 'jev-latest', provider: { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai' } } as any,
+      model: { name: 'jev-latest', provider: { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' } } as any,
       userSettings: {} as any,
       userPrompt: 'Qual versão do NestJS?',
       systemPrompt: 'Use evidence',
+      instructionBlocks: [
+        { source: 'project-instructions', content: 'Respect workspace boundaries' },
+        { source: 'conversation', content: 'Prior user message: dependencies' },
+      ],
+      userMessages: ['Earlier: project setup', 'Qual versão do NestJS?'],
       conversationId: 'conversation-1' as any,
       generationRunId: 'run-1' as any,
+      onToolLifecycle: (event) => {
+        lifecycle.push(`${event.phase}:${event.toolName}:${event.status}`);
+      },
     });
     const chunks: any[] = [];
     let next = await stream.next();
@@ -130,10 +351,20 @@ describe('System One normal chat adapter', () => {
       next = await stream.next();
     }
     expect(next.value.text).toBe('@nestjs/core 11.0.0');
+    expect(next.value.providerMetadata.terminal).toMatchObject({
+      source: 'tool_result',
+      toolCallId: chunks.find((chunk) => chunk.type === 'tool-result')?.toolCallId,
+    });
     expect(chunks.map((chunk) => chunk.type)).toEqual(['tool-call', 'tool-result', 'text-delta', 'finish']);
     expect(toolEffects).toBe(1);
     expect(catalogReads).toBeGreaterThanOrEqual(2);
-    expect(requests[0].state).toMatchObject({ instructions: { agent: 'Use evidence' }, userMessages: ['Qual versão do NestJS?'] });
+    expect(endpoints).toEqual(['https://api.typesafe.ai/v1/systemone', 'https://api.typesafe.ai/v1/systemone']);
+    expect(lifecycle).toEqual(['before:package_version:pending', 'after:package_version:completed']);
+    expect(requests[0].state).toMatchObject({
+      instructions: { agent: 'Use evidence', blocks: [{ source: 'project-instructions', content: 'Respect workspace boundaries' }] },
+      context: [{ source: 'conversation', content: 'Prior user message: dependencies' }],
+      userMessages: ['Earlier: project setup', 'Qual versão do NestJS?'],
+    });
     expect(requests[1].state.instructions.agent).toBe('Use evidence');
     expect(requests[1].state.observations[0].result).toBe('@nestjs/core 11.0.0');
   });

@@ -96,6 +96,7 @@ describe('System One bounded action loop', () => {
       }),
     );
     expect(result.text).toBe('Hello.');
+    expect(result.providerMetadata?.terminal).toEqual({ source: 'agent_default_response', responseId: 'd3bd8e14-0ba2-469c-8f63-e0e4b2bd6b19' });
     expect(chunks).toEqual([
       { type: 'text-delta', text: 'Hello.' },
       { type: 'finish', finishReason: 'stop' },
@@ -127,6 +128,8 @@ describe('System One bounded action loop', () => {
     expect(chunks.find((chunk) => chunk.type === 'tool-error')).toMatchObject({ toolName: 'fail', error: 'disk failed' });
     expect(states[1]).toMatchObject({ observations: [{ toolName: 'fail', ok: false, error: 'disk failed' }] });
     expect(result.finishReason).toBe('blocked');
+    expect(result.text).toBe('Não foi possível atender ao pedido com as Tools disponíveis.');
+    expect(result.providerMetadata?.terminal).toEqual({ source: 'blocked' });
   });
 
   it('stops a repeated completed effect and respects the step budget', async () => {

@@ -3,10 +3,12 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
+import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
+import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
@@ -14,7 +16,9 @@ import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor
 import { SubagentExecutorContract } from '../../domain/contracts/subagent-executor.contract';
 import { ToolSetBuilderContract } from '../../domain/contracts/tool-set-builder.contract';
 import { AgentCapabilityResolverService } from '../../domain/services/agent-capability-resolver.service';
+import type { InstructionBlock } from '../../domain/services/instruction-context';
 import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
+import type { SystemOnePendingInput, SystemOneResumeState } from './system-one-engine.adapter';
 import { SystemOneEngineAdapter } from './system-one-engine.adapter';
 import type { ChoiceRequest } from './typesafe-choice.codec';
 
@@ -24,12 +28,18 @@ export type SystemOneChatInput = {
   userSettings: UserSettingsEntity;
   userPrompt: string;
   systemPrompt?: string;
+  instructionBlocks?: InstructionBlock[];
+  userMessages?: string[];
   projectId?: UUID | null;
   conversationId: UUID;
   generationRunId: UUID;
   workspaceRoot?: string;
   signal?: AbortSignal;
   onProviderRequest?: () => Promise<void> | void;
+  onInputRequest?: (pending: SystemOnePendingInput) => Promise<{ version: number }>;
+  awaitInput?: (pending: SystemOnePendingInput) => Promise<Record<string, unknown>>;
+  resume?: SystemOneResumeState;
+  onToolLifecycle?: (event: ToolLifecycleEvent) => Promise<void> | void;
 };
 
 /** Connects a normal model attempt to the TypeSafe decision endpoint and the Agent's live Tool catalog. */
@@ -79,12 +89,21 @@ export class SystemOneChatAdapter {
     };
     const choice = async (request: ChoiceRequest, signal?: AbortSignal): Promise<unknown> => {
       const key = input.model.provider?.apiKey?.trim();
-      if (!key) throw new Error('TYPESAFE_API_KEY_REQUIRED');
+      const fields = input.model.provider?.authFields ?? [];
+      if (!key && !fields.length) throw new Error('TYPESAFE_API_KEY_REQUIRED');
       await input.onProviderRequest?.();
-      const baseUrl = (input.model.provider?.baseUrl || 'https://api.typesafe.ai').replace(/\/$/, '');
-      const response = await fetch(`${baseUrl}/v1/systemone`, {
+      const baseUrl = (input.model.provider?.baseUrl || 'https://api.typesafe.ai').replace(/\/$/, '').replace(/\/v1$/, '');
+      const endpoint = new URL(`${baseUrl}/v1/systemone`);
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (key) headers.authorization = `Bearer ${key}`;
+      for (const field of fields) {
+        const value = `${field.prefix ?? ''}${field.value}`;
+        if (field.target === AuthFieldTarget.HEADER) headers[field.name] = value;
+        if (field.target === AuthFieldTarget.QUERY) endpoint.searchParams.set(field.name, value);
+      }
+      const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(request),
         signal,
       });
@@ -94,12 +113,17 @@ export class SystemOneChatAdapter {
     return new SystemOneEngineAdapter().run({
       model: input.model.name,
       systemPrompt: input.systemPrompt,
-      userMessages: [input.userPrompt],
+      instructionBlocks: input.instructionBlocks,
+      userMessages: input.userMessages ?? [input.userPrompt],
       defaultResponses: input.agent.defaultResponses ?? [],
       resolveTools,
       choice,
       signal: input.signal,
       workspaceRoot: input.workspaceRoot,
+      onInputRequest: input.onInputRequest,
+      awaitInput: input.awaitInput,
+      resume: input.resume,
+      onToolLifecycle: input.onToolLifecycle,
       invokeAgentTool: async (toolName, args) => {
         const { toolPermissions } = await resolvePermissions();
         const advisors = toolPermissions

@@ -189,6 +189,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(messages): dispatch choice models in normal chat`
 
 ### T12: Persist and render terminal outcomes
+**Status:** Complete
 **What:** Map direct Tool results, defaults and blocked outcomes into normal stream, journal and saved messages.
 **Where:** `src/server/lilka/messages`
 **Depends on:** T11

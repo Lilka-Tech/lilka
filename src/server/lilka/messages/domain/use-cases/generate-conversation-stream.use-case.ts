@@ -70,6 +70,9 @@ import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coord
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
 import { SystemOneChatAdapter } from '../../outbound/adapters/system-one-chat.adapter';
+import { SystemOneCheckpointService } from '../services/system-one-checkpoint.service';
+import type { SystemOneResumeState } from '../../outbound/adapters/system-one-engine.adapter';
+import { guideInstructionBlocks, knowledgeInstructionBlock, memoryInstructionBlocks, projectInstructionsInstructionBlock, type InstructionBlock } from '../services/instruction-context';
 
 @Injectable()
 export class GenerateConversationStreamUseCase {
@@ -107,6 +110,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
     @Optional() private readonly systemOneChat?: SystemOneChatAdapter,
+    @Optional() private readonly systemOneCheckpoints?: SystemOneCheckpointService,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -136,10 +140,16 @@ export class GenerateConversationStreamUseCase {
     requestStartedAt?: number;
     lifecycleTrigger?: 'conversation' | 'child' | 'manual' | 'schedule';
     parentRunId?: string;
+    systemOneResume?: SystemOneResumeState;
   }): AsyncGenerator<MessageStreamChunk, string, unknown> {
     const scopedInput = { ...input, generationRunId: input.generationRunId ?? (randomUUID() as UUID) };
     const agent = await this.agentService.queryAgentById(input.agentId);
-    const observedStreamParts: StoredStreamPart[] = [];
+    const observedStreamParts: StoredStreamPart[] = (scopedInput.systemOneResume?.observations ?? []).flatMap((observation) => [
+      { type: 'tool-call' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, input: {} },
+      observation.ok
+        ? { type: 'tool-result' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, output: observation.result }
+        : { type: 'tool-error' as const, toolCallId: observation.toolCallId, toolName: observation.toolName, error: observation.error ?? 'Tool failed' },
+    ]) as StoredStreamPart[];
     const stream = this.executeForAgent(scopedInput, agent, observedStreamParts);
     if (!this.stableLifecycle) return yield* stream;
     const turn = this.stableLifecycle.executeStream({ boundary: 'turn', operationId: scopedInput.generationRunId, planRevision: 0, parentRunId: input.parentRunId, trigger: input.lifecycleTrigger ?? 'conversation', signal: input.abortSignal }, stream);
@@ -272,8 +282,8 @@ export class GenerateConversationStreamUseCase {
       this.messagesRepository.findHistoryByConversationId(conversationId),
       this.messagesRepository.findContextHistoryByConversationId(conversationId),
     ]);
-    const history = activeContextHistory;
-    let executionContextHistory = activeContextHistory;
+    const history = input.systemOneResume ? activeContextHistory.filter((message) => message.generationRunId !== generationRunId) : activeContextHistory;
+    let executionContextHistory = history;
     let conversationContext: string | undefined;
     let turnHookContext: string | null = null;
     let sessionContext: string | null = null;
@@ -352,13 +362,16 @@ export class GenerateConversationStreamUseCase {
         );
       }
     }
-    const userMessage = await this.messagesRepository.createUserConversationMessage(
-      conversationId,
-      parsedPrompt,
-      authorIdentity.authorId as UUID,
-      generationRunId,
-      authorIdentity.authorName,
-    );
+    const userMessage = input.systemOneResume
+      ? loadedConversationHistory.find((message) => message.generationRunId === generationRunId && message.role === 'user')
+      : await this.messagesRepository.createUserConversationMessage(
+          conversationId,
+          parsedPrompt,
+          authorIdentity.authorId as UUID,
+          generationRunId,
+          authorIdentity.authorName,
+        );
+    if (!userMessage) throw new Error('System One resume user message was not found');
     if (resolvedPrompt.appliedCommandProvenance) {
       await this.messagesRepository.updateMessage(userMessage.id, {
         providerMetadata: {
@@ -501,7 +514,7 @@ export class GenerateConversationStreamUseCase {
                 conversationId,
                 strategy: agent.contextStrategy,
                 history: handoffHistory,
-                durableHistory: loadedConversationHistory,
+                durableHistory: input.systemOneResume ? loadedConversationHistory.filter((message) => message.generationRunId !== generationRunId) : loadedConversationHistory,
                 currentPrompt: parsedPrompt,
                 backend: 'acp',
                 contextOverhead: [renderMemoryContextBundle(memoryContext)],
@@ -565,7 +578,7 @@ export class GenerateConversationStreamUseCase {
                 conversationId,
                 strategy: agent.contextStrategy,
                 history: handoffHistory,
-                durableHistory: loadedConversationHistory,
+                durableHistory: input.systemOneResume ? loadedConversationHistory.filter((message) => message.generationRunId !== generationRunId) : loadedConversationHistory,
                 currentPrompt: parsedPrompt,
                 backend: 'model',
                 model: this.withContextWindowCap(entry.entity, userSettings.contextWindowCapTokens),
@@ -586,6 +599,14 @@ export class GenerateConversationStreamUseCase {
               }
               // For the unified sequence, disable internal model fallback (fallbackModels=[])
               // since the unified sequence is the single source of fallback order.
+              const systemOneBlocks: InstructionBlock[] = entry.entity.interactionKind === 'choice' ? [
+                ...memoryInstructionBlocks(memoryContext),
+                ...guideInstructionBlocks(guideContext),
+                ...[knowledgeInstructionBlock(linkedKnowledgeContext)].filter((block): block is InstructionBlock => Boolean(block)),
+                ...[projectInstructionsInstructionBlock(sessionContext ?? '')].filter((block): block is InstructionBlock => Boolean(block)),
+                ...(conversationContextWithHandoff ? [{ source: 'conversation' as const, content: conversationContextWithHandoff }] : []),
+                ...(backendContext.history.length ? [{ source: 'conversation' as const, content: JSON.stringify(backendContext.history) }] : []),
+              ] : [];
               resultStream = entry.entity.interactionKind === 'choice'
                 ? this.requireSystemOneChat().run({
                     agent,
@@ -593,12 +614,40 @@ export class GenerateConversationStreamUseCase {
                     userSettings,
                     userPrompt: resolvedPrompt.prompt,
                     systemPrompt,
+                    instructionBlocks: systemOneBlocks,
                     projectId: (conversation.projectId ?? input.projectId) as UUID | null | undefined,
                     conversationId,
                     generationRunId,
                     workspaceRoot: effectiveContext?.currentPath,
                     signal: attemptSignal,
                     onProviderRequest: () => this.markJournalCallSent(journalState),
+                    onInputRequest: async (pending) => {
+                      if (!this.systemOneCheckpoints) throw new Error('System One checkpoint service is unavailable');
+                      const { abortSignal: _abortSignal, systemOneResume: _resume, ...startInput } = input;
+                      const saved = await this.systemOneCheckpoints.suspend({ runId: generationRunId, ownerId: authorIdentity.authorId as UUID, pending, startInput: { ...startInput, conversationId, generationRunId } });
+                      this.streamIdlePauseTracker.enter(generationRunId);
+                      return saved;
+                    },
+                    awaitInput: async () => {
+                      try {
+                        if (!this.systemOneCheckpoints) throw new Error('System One checkpoint service is unavailable');
+                        return await this.systemOneCheckpoints.waitForResume(generationRunId, attemptSignal);
+                      } finally {
+                        this.streamIdlePauseTracker.exit(generationRunId);
+                      }
+                    },
+                    onToolLifecycle: async (event) => {
+                      if (!conversationTrace) return;
+                      await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+                        type: `tool.${event.phase}`,
+                        source: 'tool',
+                        toolCallId: event.toolCallId,
+                        modelCallId: journalState.call?.id ?? null,
+                        idempotencyKey: `system-one:${generationRunId}:${event.toolCallId}:${event.phase}`,
+                        payload: { toolName: event.toolName, status: event.status, errorCode: event.errorCode },
+                      });
+                    },
+                    resume: input.systemOneResume,
                   })
                 : this.aiContract.generateStream({
                 userProfileId: privateMemoryPrincipal,
