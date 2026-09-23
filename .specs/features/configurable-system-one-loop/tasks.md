@@ -5,7 +5,7 @@
 Implement with `tlc-spec-driven`: one tested task and one atomic Conventional Commit at a time. An independent Verifier checks the complete feature and a behavior mutation after the last task. Only this feature's owned files may be staged; the shared checkout contains unrelated work.
 
 **Design:** `.specs/features/configurable-system-one-loop/design.md`
-**Status:** Approved for local execution, 2026-09-23.
+**Status:** Implemented and independently verified, 2026-09-23. See `validation.md`.
 
 ## Test Coverage Matrix
 
@@ -117,7 +117,7 @@ T13 → T14
 **Tests:** unit, extend `test/unit/server/lilka/modules/messages/outbound/adapters/system-one-engine.adapter.test.ts`
 **Gate:** quick
 
-### T6: Connect Engine capabilities and typed provider transport
+### T6: Connect Engine capabilities and typed provider transport ✅
 
 **What:** Expose supported question kinds on models and dispatch normalized requests through the TypeSafe adapter. Companion model capability helper and seed metadata declare Jev's three question kinds.
 **Where:** `src/server/lilka/messages/outbound/adapters/system-one-chat.adapter.ts`
@@ -128,7 +128,7 @@ T13 → T14
 **Tests:** integration, extend `test/integration/server/lilka/messages/system-one-chat.integration.test.ts`
 **Gate:** full
 
-### T7: Persist Agent graph revisions
+### T7: Persist Agent graph revisions ✅
 
 **What:** Add graph persistence and API validation to Agent create/update/read paths. Companion DTO and create/update use cases enforce the graph contract before writes.
 **Where:** `src/server/lilka/agents/domain/entities/agent.entity.ts`
@@ -139,7 +139,7 @@ T13 → T14
 **Tests:** integration, extend `test/integration/server/lilka/agents/agents.router.integration.test.ts`
 **Gate:** full
 
-### T8: Seed existing Agents and freeze graph per run
+### T8: Seed existing Agents and freeze graph per run ✅
 
 **What:** Materialize the preset for existing System 1 Agents and on server-side creation, then capture the graph revision before execution. Companion Agent migration seed, module registration, run input snapshot, and integration fixtures are part of this task.
 **Where:** `src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts`

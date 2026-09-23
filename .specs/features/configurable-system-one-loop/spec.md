@@ -8,11 +8,11 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 
 ## Goals
 
-- [ ] Creating an Agent with a System 1 model installs a visible, editable preset equivalent to today's behavior.
-- [ ] The Agent builder can add, edit, reorder, disable, and delete Choice, Noul, and Score questions and connect outcomes to questions, Tools, or terminal steps.
-- [ ] Saved configuration is the runtime authority for question order and transitions; a deleted preset rule does not run invisibly.
-- [ ] The interface presents one diagram editor for questions, outcome connections, order, and inspection.
-- [ ] Provider-specific request and response formats remain inside adapters.
+- [x] Creating an Agent with a System 1 model installs a visible, editable preset equivalent to today's behavior.
+- [x] The Agent builder can add, edit, reorder, disable, and delete Choice, Noul, and Score questions and connect outcomes to questions, Tools, or terminal steps.
+- [x] Saved configuration is the runtime authority for question order and transitions; a deleted preset rule does not run invisibly.
+- [x] The interface presents one diagram editor for questions, outcome connections, order, and inspection.
+- [x] Provider-specific request and response formats remain inside adapters.
 
 ## Out of Scope
 
@@ -122,36 +122,36 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 
 | Requirement ID | Story | Phase | Status |
 | --- | --- | --- | --- |
-| CSOL-01 | Default loop | T2 | In progress |
-| CSOL-02 | Default loop | T2 | In progress |
-| CSOL-03 | Default loop | T2, T10 | Implemented; feature validation pending |
-| CSOL-04 | Default loop | T8 | Implemented; migration/API integration verified, feature validation pending |
-| CSOL-05 | Default loop | T5 | In progress |
-| CSOL-06 | Typed questions | T1, T9 | Implemented; feature validation pending |
-| CSOL-07 | Typed questions | T1, T9 | Implemented; feature validation pending |
-| CSOL-08 | Typed questions | T1, T9 | Implemented; feature validation pending |
-| CSOL-09 | Typed questions | T1, T9 | Implemented; feature validation pending |
-| CSOL-10 | Typed questions | T4 | In progress |
-| CSOL-11 | Typed questions | T3, T12 | Implemented; feature validation pending |
-| CSOL-12 | Safe effects | T5 | In progress |
-| CSOL-13 | Safe effects | T4 | In progress |
-| CSOL-14 | Safe effects | T4 | In progress |
-| CSOL-15 | Safe effects | T1, T14 follow-up | Implemented; Tool port save rejection verified, feature validation pending |
-| CSOL-16 | Safe effects | T3 | In progress |
-| CSOL-17 | Safe effects | T1 | In progress |
-| CSOL-18 | Inspection | T10 | Implemented; feature validation pending |
-| CSOL-19 | Inspection | T12 | Implemented; feature validation pending |
-| CSOL-20 | Inspection | T12, T13 | Implemented; feature validation pending |
-| CSOL-21 | Inspection | T11 | Implemented; feature validation pending |
-| CSOL-22 | Edge cases | T12 | Implemented; feature validation pending |
-| CSOL-23 | Edge cases | T1 | In progress |
-| CSOL-24 | Edge cases | T14 follow-up | Implemented; cross-project copy and unavailable Tool inspection verified, feature validation pending |
+| CSOL-01 | Default loop | T2, T8, T13 | Verified |
+| CSOL-02 | Default loop | T2, T5, T13 | Verified |
+| CSOL-03 | Default loop | T2, T10, T13 | Verified |
+| CSOL-04 | Default loop | T8, T13 | Verified |
+| CSOL-05 | Default loop | T5, T12 | Verified |
+| CSOL-06 | Typed questions | T1, T9 | Verified |
+| CSOL-07 | Typed questions | T1, T9, T13 | Verified |
+| CSOL-08 | Typed questions | T1, T9, T13 | Verified |
+| CSOL-09 | Typed questions | T1, T9, T14 | Verified |
+| CSOL-10 | Typed questions | T4, T5, T13 | Verified |
+| CSOL-11 | Typed questions | T3, T6, T12 | Verified |
+| CSOL-12 | Safe effects | T5, T13 | Verified |
+| CSOL-13 | Safe effects | T4, T5, T13 | Verified |
+| CSOL-14 | Safe effects | T4, T5, T13 | Verified |
+| CSOL-15 | Safe effects | T1, T7, T14 follow-up | Verified |
+| CSOL-16 | Safe effects | T3, T5, T13 follow-up | Verified |
+| CSOL-17 | Safe effects | T1, T5, T13 | Verified |
+| CSOL-18 | Inspection | T10, T14 | Verified |
+| CSOL-19 | Inspection | T12, T14 | Verified |
+| CSOL-20 | Inspection | T8, T13 follow-up | Verified |
+| CSOL-21 | Inspection | T11, T14 | Verified |
+| CSOL-22 | Edge cases | T12, T14 follow-up | Verified |
+| CSOL-23 | Edge cases | T1, T3, T13 | Verified |
+| CSOL-24 | Edge cases | T7, T14 follow-up | Verified |
 
-**Coverage:** 24 total, 0 mapped to tasks, 24 pending.
+**Coverage:** 24 total, 24 mapped to tasks and independently verified, 0 pending. Detailed `file:line` assertions and validation limits are in `validation.md`.
 
 ## Success Criteria
 
-- [ ] The unedited preset passes the existing System 1 behavior suite.
-- [ ] A saved custom graph with Choice, Noul, Score, Tool and terminal routes runs and reloads through the UI.
-- [ ] Removing the preset `next_action` route changes runtime behavior with no hidden fallback.
-- [ ] A user can inspect the question-to-effect path for a completed run.
+- [x] The unedited preset passes the existing System 1 behavior suite.
+- [x] A saved custom graph with Choice, Noul, Score, Tool and terminal routes runs and reloads through the UI.
+- [x] Removing the preset `next_action` route changes runtime behavior with no hidden fallback.
+- [x] A user can inspect the question-to-effect path for a completed run.
