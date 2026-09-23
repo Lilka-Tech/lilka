@@ -36,7 +36,8 @@ export class SystemOneChatAdapter {
     const delegate = new AgentToolInvocationAdapter(this.advisors, this.subagents);
     const supported = decisionQuestionKindsFor(input.model);
     const unavailable = input.decisionGraph?.nodes.find(
-      (node) => ['choice', 'noul', 'score'].includes(node.kind) && !supported.includes(node.kind as 'choice' | 'noul' | 'score'),
+      (node) =>
+        'enabled' in node && node.enabled && ['choice', 'noul', 'score'].includes(node.kind) && !supported.includes(node.kind as 'choice' | 'noul' | 'score'),
     );
     if (unavailable) throw new Error(`SYSTEM_ONE_QUESTION_UNSUPPORTED:${unavailable.id}:${unavailable.kind}`);
     const resolvePermissions = () => this.capabilities.resolve(input.agent.id, input.projectId ?? undefined);

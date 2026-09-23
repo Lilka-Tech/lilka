@@ -443,6 +443,21 @@ describe('typed System One transport', () => {
     expect(calls).toBe(0);
   });
 
+  it('ignores a disabled unsupported question when checking model capabilities', async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return Response.json({});
+    }) as typeof fetch;
+    const configured = graph('noul', 'match');
+    const result = await run(
+      { ...configured, entryNodeId: 'terminal', nodes: configured.nodes.map((node) => (node.kind === 'noul' ? { ...node, enabled: false } : node)) },
+      ['decision:choice'],
+    );
+    expect(result.text).toBe('Done');
+    expect(calls).toBe(0);
+  });
+
   it('sends Noul and follows its configured match route', async () => {
     const requests: any[] = [];
     globalThis.fetch = (async (_url, options) => {
