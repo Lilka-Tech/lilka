@@ -31,7 +31,6 @@ import type { AiModelConfig } from '@/server/shared/types/ai-provider.type';
 import {
   type AssistantGenerationResult,
   type AttachedSkillMetadata,
-  isAdvisorStyleToolName,
   isStreamInterceptedToolName,
   type MessageStreamChunk,
   type ParsedUserPrompt,
@@ -39,7 +38,6 @@ import {
   type SubagentDiscoveryContext,
   type SubagentGenerationResult,
 } from '@/server/shared/types/message-generation.type';
-import type { UUID } from '@/server/shared/types/uuid';
 import { AdvisorExecutorContract } from '../../domain/contracts/advisor-executor.contract';
 import { AiContract } from '../../domain/contracts/ai.contract';
 import { ProgressiveInstructionContract } from '../../domain/contracts/progressive-instruction.contract';
@@ -70,6 +68,7 @@ import { drainSubagentStream } from '../../domain/services/subagent-discovery.he
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
 import { AiStreamLogRedactorService } from '../services/ai-stream-log-redactor.service';
+import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import { GitHubCopilotStreamAdapter } from './github-copilot-stream.adapter';
 
 type GenerateStreamParams = Parameters<AiContract['generateStream']>[0];
@@ -625,66 +624,19 @@ export class AiAdapter implements AiContract {
     sessionContext?: string,
     guideContext?: import('@/server/lilka/guides/domain/guide.types').ResolvedGuideContext,
   ): AsyncGenerator<MessageStreamChunk, SubagentGenerationResult, unknown> {
-    const args = input as {
-      prompt?: string;
-      systemPrompt?: string;
-      objective?: string;
-      suggestedTasks?: string[];
-      leaderSystemPrompt?: string;
-      question?: string;
-      context?: string;
-    };
-
-    if (isAdvisorStyleToolName(toolName)) {
-      const binding = advisorBindings?.[toolName];
-      if (!binding) {
-        // The model called an advisor tool that is not bound (e.g. permission removed mid-stream).
-        return { text: `Error: advisor tool "${toolName}" is not available for this agent.` };
-      }
-      return yield* this.advisorExecutor.consultAdvisorStream({
-        callerAgent: agent,
-        advisorRef: { id: binding.advisorAgentId as UUID },
-        question: args.question ?? '',
-        context: args.context,
-        depth: (executionContext?.currentDepth ?? 0) + 1,
-        userSettings,
-        guideContext,
-        abortSignal,
-        executionContext,
-      });
-    }
-
-    const stream =
-      toolName === 'spawn_subagent'
-        ? this.subagentExecutor.executeSubagentStream({
-            parentAgent: agent,
-            model,
-            prompt: args.prompt ?? '',
-            systemPrompt: args.systemPrompt ?? '',
-            depth: (executionContext?.currentDepth ?? 0) + 1,
-            userSettings,
-            memoryContext,
-            sessionContext,
-            guideContext,
-            abortSignal,
-            executionContext,
-          })
-        : this.subagentExecutor.executeTeamStream({
-            parentAgent: agent,
-            model,
-            objective: args.objective ?? '',
-            suggestedTasks: args.suggestedTasks ?? [],
-            leaderSystemPrompt: args.leaderSystemPrompt ?? '',
-            depth: (executionContext?.currentDepth ?? 0) + 1,
-            userSettings,
-            memoryContext,
-            sessionContext,
-            guideContext,
-            abortSignal,
-            executionContext,
-          });
-
-    return yield* stream;
+    return yield* new AgentToolInvocationAdapter(this.advisorExecutor, this.subagentExecutor).invoke({
+      toolName,
+      input,
+      agent,
+      model,
+      userSettings,
+      abortSignal,
+      executionContext,
+      advisorBindings,
+      memoryContext,
+      sessionContext,
+      guideContext,
+    });
   }
 
   private async buildStreamResult(

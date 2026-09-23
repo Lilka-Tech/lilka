@@ -135,6 +135,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `refactor(messages): share guarded Tool invocation`
 
 ### T8: Share Agent-as-Tool invocation
+**Status:** Complete
 **What:** Route advisor and subagent Tool calls through a common bridge used by generative and choice adapters.
 **Where:** `src/server/lilka/messages/outbound/adapters/agent-tool-invocation.adapter.ts`
 **Depends on:** T7
