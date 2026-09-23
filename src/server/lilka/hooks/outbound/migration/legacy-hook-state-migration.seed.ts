@@ -7,7 +7,7 @@ import { HookActionEntity } from '../../domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
 import { HookMigrationDiagnosticEntity } from '../../domain/entities/hook-migration-diagnostic.entity';
 
-type LegacyBehaviorSetting = { id: string; behaviorKey: string; projectId: string | null; enabled: boolean };
+type LegacyBehaviorSetting = { id: string; behaviorKey: string; projectId: string | null; enabled: boolean; prompts?: string };
 type LegacyBehaviorBinding = { id: string; projectId: string };
 
 export const LEGACY_HOOK_STATE_MIGRATION_ID = '202609220001-hook-action-runtime';
@@ -59,6 +59,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
         diagnostics += await this.diagnostic(manager, 'behavior-hook-binding', binding.id, 'HOOK_MIGRATION_HANDLER_REVIEW_REQUIRED', binding.projectId);
       }
       diagnostics += await this.inventoryRemovedAgentColumns(manager);
+      diagnostics += await this.inventoryMissingReferences(manager);
       return { definitions, diagnostics };
     });
   }
@@ -118,17 +119,37 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       sourceKind: 'project-compression-default',
       sourceId: project.id,
       ownerId: project.id,
-      enabled: setting?.enabled ?? true,
+      enabled: setting ? Boolean(setting.enabled) : true,
       order: 100,
       boundary: 'context',
       phase: 'before',
       actionKind: 'transform',
       referenceId: 'compression',
-      config: {},
+      config: this.compressionConfig(setting),
       condition: { op: 'eq', path: 'operation.kind', value: 'compression' },
     });
     await manager.query('INSERT OR IGNORE INTO "hook_migration_marker" ("identity") VALUES (?)', [identity]);
     return created;
+  }
+
+  private compressionConfig(setting?: LegacyBehaviorSetting): Record<string, unknown> {
+    if (!setting?.prompts) return {};
+    const prompts = this.parseJson(setting.prompts);
+    if (!prompts || typeof prompts !== 'object' || Array.isArray(prompts)) return {};
+    const fields = prompts as Record<string, unknown>;
+    const systemPrompt = ['systemPrompt', 'prompt', 'conversation', 'preflight', 'toolCalls'].map((key) => fields[key]).find((value) => value != null);
+    return {
+      ...(typeof systemPrompt === 'string' ? { systemPrompt } : {}),
+      ...(typeof fields.taskPrompt === 'string' ? { taskPrompt: fields.taskPrompt } : {}),
+    };
+  }
+
+  private parseJson(value: string): unknown {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return undefined;
+    }
   }
 
   private async ensureProjectInstructions(manager: EntityManager, migrated: Set<string>, project: ProjectEntity): Promise<number> {
@@ -263,7 +284,10 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
 
   private async readLegacySettings(manager: EntityManager): Promise<LegacyBehaviorSetting[]> {
     if (!(await this.hasLegacyColumns(manager, 'system_behavior_setting_entity', ['id', 'behaviorKey', 'projectId', 'enabled']))) return [];
-    return (await manager.query('SELECT "id", "behaviorKey", "projectId", "enabled" FROM "system_behavior_setting_entity"')) as LegacyBehaviorSetting[];
+    const hasPrompts = await this.hasLegacyColumns(manager, 'system_behavior_setting_entity', ['prompts']);
+    return (await manager.query(
+      `SELECT "id", "behaviorKey", "projectId", "enabled"${hasPrompts ? ', "prompts"' : ''} FROM "system_behavior_setting_entity"`,
+    )) as LegacyBehaviorSetting[];
   }
 
   private async readLegacyBindings(manager: EntityManager): Promise<LegacyBehaviorBinding[]> {
@@ -285,6 +309,120 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       for (const row of rows) count += await this.diagnostic(manager, 'agent-field', `${row.id}:${column}`, 'HOOK_MIGRATION_REMOVED_AGENT_FIELD', row.id);
     }
     return count;
+  }
+
+  private async inventoryMissingReferences(manager: EntityManager): Promise<number> {
+    return (
+      (await this.inventoryMissingForeignKeys(manager)) +
+      (await this.inventoryMissingPromptReferences(manager)) +
+      (await this.inventoryMissingBindingReferences(manager))
+    );
+  }
+
+  private async inventoryMissingForeignKeys(manager: EntityManager): Promise<number> {
+    let count = 0;
+    const references = [
+      { table: 'agent_entity', column: 'modelId', target: 'model_entity', kind: 'ENGINE' },
+      { table: 'custom_tool_mcp_binding', column: 'mcpId', target: 'mcp_entity', kind: 'MCP' },
+    ] as const;
+    for (const ref of references) {
+      if (!(await this.hasLegacyColumns(manager, ref.table, ['id', ref.column]))) continue;
+      if (!(await this.hasLegacyColumns(manager, ref.target, ['id']))) continue;
+      const rows = (await manager.query(
+        `SELECT source."id" AS id FROM "${ref.table}" source LEFT JOIN "${ref.target}" target ON target."id" = source."${ref.column}" WHERE source."${ref.column}" IS NOT NULL AND target."id" IS NULL`,
+      )) as Array<{ id: string }>;
+      for (const row of rows) {
+        count += await this.diagnostic(manager, ref.table, `${row.id}:${ref.column}`, `HOOK_MIGRATION_${ref.kind}_MISSING`, null);
+      }
+    }
+    return count;
+  }
+
+  private async inventoryMissingPromptReferences(manager: EntityManager): Promise<number> {
+    if (!(await this.hasLegacyColumns(manager, 'system_behavior_setting_entity', ['id', 'prompts']))) return 0;
+    const rows = (await manager.query('SELECT "id", "prompts" FROM "system_behavior_setting_entity"')) as Array<{ id: string; prompts: string }>;
+    let count = 0;
+    for (const row of rows) count += await this.inventoryPromptRow(manager, row);
+    return count;
+  }
+
+  private async inventoryPromptRow(manager: EntityManager, row: { id: string; prompts: string }): Promise<number> {
+    const prompts = this.parseJson(row.prompts);
+    if (!prompts || typeof prompts !== 'object' || Array.isArray(prompts)) return 0;
+    let count = 0;
+    for (const [field, target, kind] of [
+      ['agentId', 'agent_entity', 'AGENT'],
+      ['modelId', 'model_entity', 'ENGINE'],
+    ] as const) {
+      const id = (prompts as Record<string, unknown>)[field];
+      if (typeof id !== 'string' || !id || !(await this.hasLegacyColumns(manager, target, ['id']))) continue;
+      const found = await manager.query(`SELECT "id" FROM "${target}" WHERE "id" = ? LIMIT 1`, [id]);
+      if (!found.length) count += await this.diagnostic(manager, 'behavior-setting', `${row.id}:${field}`, `HOOK_MIGRATION_${kind}_MISSING`, null);
+    }
+    return count;
+  }
+
+  private async inventoryMissingBindingReferences(manager: EntityManager): Promise<number> {
+    let count = 0;
+    if (await this.hasLegacyColumns(manager, 'behavior_hook_binding_entity', ['id', 'projectId', 'behaviorKey', 'handlers', 'matcher'])) {
+      const rows = (await manager.query('SELECT "id", "projectId", "behaviorKey", "handlers", "matcher" FROM "behavior_hook_binding_entity"')) as Array<{
+        id: string;
+        projectId: string;
+        behaviorKey: string;
+        handlers: string;
+        matcher: string | null;
+      }>;
+      for (const row of rows) {
+        count += await this.inventoryBindingMatcher(manager, row);
+        const handlers = this.parseJson(row.handlers);
+        if (!Array.isArray(handlers)) continue;
+        for (const [index, handler] of handlers.entries()) {
+          count += await this.inventoryBindingHandler(manager, row, handler, index);
+        }
+      }
+    }
+    return count;
+  }
+
+  private async inventoryBindingMatcher(manager: EntityManager, row: { id: string; projectId: string; matcher: string | null }): Promise<number> {
+    const agentId = row.matcher?.startsWith('agent:') ? row.matcher.slice(6).trim() : null;
+    if (!agentId || !(await this.hasLegacyColumns(manager, 'agent_entity', ['id']))) return 0;
+    const found = await manager.query('SELECT "id" FROM "agent_entity" WHERE "id" = ? LIMIT 1', [agentId]);
+    return found.length ? 0 : this.diagnostic(manager, 'behavior-hook-binding', `${row.id}:matcher`, 'HOOK_MIGRATION_AGENT_MISSING', row.projectId);
+  }
+
+  private async inventoryBindingHandler(
+    manager: EntityManager,
+    row: { id: string; projectId: string; behaviorKey: string },
+    handler: Record<string, unknown>,
+    index: number,
+  ): Promise<number> {
+    if (handler.type === 'behavior') return this.inventoryAgencyHandler(manager, row, index);
+    if (handler.type === 'mcp_tool') return this.inventoryMcpHandler(manager, row, handler, index);
+    return 0;
+  }
+
+  private async inventoryAgencyHandler(manager: EntityManager, row: { id: string; projectId: string; behaviorKey: string }, index: number): Promise<number> {
+    if (!(await this.hasLegacyColumns(manager, 'agency_entity', ['id', 'behaviorKey', 'projectId']))) return 0;
+    const found = await manager.query('SELECT "id" FROM "agency_entity" WHERE "behaviorKey" = ? AND "projectId" = ? LIMIT 1', [row.behaviorKey, row.projectId]);
+    return found.length
+      ? 0
+      : this.diagnostic(manager, 'behavior-hook-binding', `${row.id}:handlers:${index}:agency`, 'HOOK_MIGRATION_AGENCY_MISSING', row.projectId);
+  }
+
+  private async inventoryMcpHandler(
+    manager: EntityManager,
+    row: { id: string; projectId: string },
+    handler: Record<string, unknown>,
+    index: number,
+  ): Promise<number> {
+    if (!(await this.hasLegacyColumns(manager, 'mcp_entity', ['id', 'name']))) return 0;
+    const server = typeof handler.server === 'string' ? handler.server.trim() : '';
+    const mcp = server ? ((await manager.query('SELECT "id" FROM "mcp_entity" WHERE "name" = ? LIMIT 1', [server])) as Array<{ id: string }>) : [];
+    if (!mcp.length)
+      return this.diagnostic(manager, 'behavior-hook-binding', `${row.id}:handlers:${index}:server`, 'HOOK_MIGRATION_MCP_MISSING', row.projectId);
+    const tool = typeof handler.tool === 'string' ? handler.tool.trim() : '';
+    return tool ? 0 : this.diagnostic(manager, 'behavior-hook-binding', `${row.id}:handlers:${index}:tool`, 'HOOK_MIGRATION_TOOL_MISSING', row.projectId);
   }
 
   private async diagnostic(manager: EntityManager, sourceKind: string, sourceId: string, code: string, ownerId: string | null) {
