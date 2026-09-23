@@ -49,7 +49,7 @@ Use a bounded SVG/HTML canvas built with existing React primitives for the first
 
 | Existing component | Use |
 | --- | --- |
-| `SystemOneEngineAdapter` | Preserve Tool invocation, observations, input checkpoint, effect deduplication, and step budget while replacing hard-coded selection with graph runner. |
+| `SystemOneEngineAdapter` / `SystemOneGraphRunner` | The adapter retains authorized Tool/provider operations behind a narrow port. The separate runner owns graph traversal, revision trace, ordered routes, and finite budgets. |
 | `SystemOneSnapshotAdapter` | Build authorized dynamic Choice catalogs. |
 | `SystemOneStateAdapter` | Compose trusted Agent instructions, user input, and Tool observations for every question. |
 | `SystemOneChatAdapter` | Keep provider transport; expand codec to typed questions through a provider-neutral port. |

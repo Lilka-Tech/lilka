@@ -1,12 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import type { AgentDefaultResponse } from '@/server/shared/types/agent-default-response';
+import type { DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
+import { SystemOneGraphRunner } from './system-one-graph-runner';
 import { SystemOneSnapshotAdapter } from './system-one-snapshot.adapter';
 import { SystemOneStateAdapter } from './system-one-state.adapter';
 import { SystemOneToolInvocationAdapter } from './tool-invocation.adapter';
 import { type ChoiceCandidate, type ChoiceRequest, TypeSafeChoiceCodec } from './typesafe-choice.codec';
+import { type DecisionQuestion, type DecisionRequest, TypeSafeQuestionCodec } from './typesafe-question.codec';
 
 export type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
 
@@ -17,6 +20,15 @@ type SelectedStep =
   | { kind: 'tool'; toolName: string; schema: unknown; args: Record<string, unknown>; toolCallId: string };
 type StepOutcome = { kind: 'terminal'; terminal: TerminalStep } | { kind: 'finished'; reason: string } | { kind: 'continue' };
 type Choice = (request: ChoiceRequest, signal?: AbortSignal) => Promise<unknown>;
+type GraphAnswerResult =
+  | {
+      kind: 'answer';
+      answer: import('@/server/shared/types/decision-graph').DecisionAnswer | { kind: 'error' };
+      args?: Record<string, unknown>;
+      error?: string;
+    }
+  | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
+
 export type RunInput = {
   model: string;
   systemPrompt?: string | null;
@@ -25,6 +37,8 @@ export type RunInput = {
   defaultResponses: AgentDefaultResponse[];
   resolveTools: () => Promise<DomainToolSet>;
   choice: Choice;
+  ask?: (request: DecisionRequest, signal?: AbortSignal) => Promise<unknown>;
+  graph?: DecisionGraphV1;
   invokeAgentTool?: (toolName: string, args: Record<string, unknown>, toolCallId: string) => Promise<unknown>;
   onToolLifecycle?: (event: ToolLifecycleEvent) => void | Promise<void>;
   signal?: AbortSignal;
@@ -38,11 +52,13 @@ export type RunInput = {
 /** Runs bounded choice/effect/observation turns without a generative model call. */
 export class SystemOneEngineAdapter {
   private readonly codec = new TypeSafeChoiceCodec();
+  private readonly questionCodec = new TypeSafeQuestionCodec();
   private readonly states = new SystemOneStateAdapter();
   private readonly snapshots = new SystemOneSnapshotAdapter();
   private readonly tools = new SystemOneToolInvocationAdapter();
 
   async *run(input: RunInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    if (input.graph) return yield* this.runConfigured(input, input.graph);
     const observations: SystemOneObservation[] = [...(input.resume?.observations ?? [])];
     const parts: MessageStreamChunk[] = [];
     const completedEffects = new Set(input.resume?.completedEffectFingerprints ?? []);
@@ -69,6 +85,200 @@ export class SystemOneEngineAdapter {
     return finish('', 'step_limit');
   }
 
+  private async *runConfigured(input: RunInput, graph: DecisionGraphV1): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    const runner = new SystemOneGraphRunner(
+      graph,
+      {
+        question: (node, context, emit) => {
+          const boundedInput: RunInput = {
+            ...input,
+            choice: async (request, signal) => {
+              if (++context.providerCalls > graph.maxProviderCalls) throw new Error('DECISION_GRAPH_PROVIDER_BUDGET');
+              return input.choice(request, signal);
+            },
+          };
+          const budget = {
+            get calls() {
+              return context.providerCalls;
+            },
+            set calls(value: number) {
+              context.providerCalls = value;
+            },
+          };
+          return this.graphAnswer(input, boundedInput, graph, node, context.selectedCandidate, context.observations, context.completedEffects, budget, emit);
+        },
+        tool: (node, context, emit) =>
+          this.graphTool(input, node, context.selectedCandidate, context.selectedArgs, context.observations, context.completedEffects, emit),
+        terminal: (node, context) => this.graphTerminal(input, node, context.selectedCandidate, context.observations),
+      },
+      input.signal,
+      input.maxSteps,
+      [...(input.resume?.observations ?? [])],
+      new Set(input.resume?.completedEffectFingerprints ?? []),
+    );
+    return await (yield* runner.run());
+  }
+
+  private async *graphAnswer(
+    input: RunInput,
+    boundedInput: RunInput,
+    graph: DecisionGraphV1,
+    node: Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }>,
+    selectedCandidate: string,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    budget: { calls: number },
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<MessageStreamChunk, GraphAnswerResult, unknown> {
+    if (node.kind === 'choice' && node.sources.includes('schema_arguments')) {
+      return await (yield* this.graphArguments(input, boundedInput, selectedCandidate, observations, completedEffects, emit));
+    }
+    return this.graphProviderAnswer(input, graph, node, observations, budget);
+  }
+
+  private async *graphArguments(
+    input: RunInput,
+    boundedInput: RunInput,
+    selectedCandidate: string,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<MessageStreamChunk, GraphAnswerResult, unknown> {
+    const toolName = selectedCandidate.slice(5);
+    const tool = (await input.resolveTools())[toolName];
+    if (!selectedCandidate.startsWith('tool:') || !tool)
+      return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName } };
+    const schema = await this.schemaOf(tool.inputSchema);
+    const args = await this.chooseArguments(boundedInput, toolName, schema, observations);
+    if (args !== null) return { kind: 'answer', answer: { kind: 'choice', selectedId: 'value:0' }, args };
+    const pending: SystemOnePendingInput = {
+      requestId: randomUUID(),
+      toolCallId: randomUUID(),
+      toolName,
+      schema: schema as Record<string, unknown>,
+      observations,
+      completedEffectFingerprints: [...completedEffects],
+    };
+    const saved = await input.onInputRequest?.(pending);
+    yield emit({ type: 'closed-input-request', requestId: pending.requestId, version: saved?.version ?? 1, schema: pending.schema });
+    if (!input.awaitInput) return { kind: 'finished', reason: 'waiting_input' };
+    return { kind: 'answer', answer: { kind: 'choice', selectedId: 'value:0' }, args: await input.awaitInput(pending) };
+  }
+
+  private async graphProviderAnswer(
+    input: RunInput,
+    graph: DecisionGraphV1,
+    node: Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }>,
+    observations: SystemOneObservation[],
+    budget: { calls: number },
+  ): Promise<GraphAnswerResult> {
+    const snapshot = this.snapshots.build({ tools: await input.resolveTools(), defaultResponses: input.defaultResponses, observations });
+    const question = this.graphQuestion(node, snapshot.candidates, observations);
+    const state = this.states.compose({
+      systemPrompt: input.systemPrompt,
+      instructionBlocks: input.instructionBlocks,
+      userMessages: input.userMessages,
+      observations: snapshot.observations,
+    });
+    if (++budget.calls > graph.maxProviderCalls) return { kind: 'finished', reason: 'provider_call_limit' };
+    const ask =
+      input.ask ??
+      (question.kind === 'choice' ? (request: DecisionRequest, signal?: AbortSignal) => input.choice(request as ChoiceRequest, signal) : undefined);
+    if (!ask) return { kind: 'finished', reason: 'unsupported_question', metadata: { kind: question.kind } };
+    try {
+      const request = this.questionCodec.encode(state, question, input.model);
+      return { kind: 'answer', answer: this.questionCodec.decode(await ask(request, input.signal), question) };
+    } catch (error) {
+      return { kind: 'answer', answer: { kind: 'error' }, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  private async *graphTool(
+    input: RunInput,
+    node: Extract<DecisionGraphNode, { kind: 'tool' }>,
+    selectedCandidate: string,
+    selectedArgs: Record<string, unknown>,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<
+    MessageStreamChunk,
+    { kind: 'finished'; reason: string; metadata?: Record<string, unknown> } | { kind: 'effect'; signalKind: 'tool_success' | 'tool_error' },
+    unknown
+  > {
+    const prepared = await this.prepareGraphTool(input, node, selectedCandidate, selectedArgs);
+    if (prepared.kind === 'finished') return prepared;
+    const { toolSet, selection } = prepared;
+    const outcome = yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
+    if (outcome.kind === 'finished') return { kind: 'finished', reason: outcome.reason };
+    return { kind: 'effect', signalKind: observations.at(-1)?.ok ? 'tool_success' : 'tool_error' };
+  }
+
+  private async prepareGraphTool(
+    input: RunInput,
+    node: Extract<DecisionGraphNode, { kind: 'tool' }>,
+    selectedCandidate: string,
+    selectedArgs: Record<string, unknown>,
+  ): Promise<{ kind: 'finished'; reason: string; metadata: Record<string, unknown> } | { kind: 'prepared'; toolSet: DomainToolSet; selection: SelectedStep }> {
+    const toolSet = await input.resolveTools();
+    const toolName = node.selectedCandidate ? selectedCandidate.slice(5) : node.toolId;
+    if (!toolSet[toolName] || (node.selectedCandidate && !selectedCandidate.startsWith('tool:'))) {
+      return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName } };
+    }
+    const schema = await this.schemaOf(toolSet[toolName].inputSchema);
+    const selection: SelectedStep = {
+      kind: 'tool',
+      toolName,
+      schema,
+      args: node.argumentSource === 'fixed' ? (node.arguments ?? {}) : selectedArgs,
+      toolCallId: randomUUID(),
+    };
+    return { kind: 'prepared', toolSet, selection };
+  }
+
+  private async graphTerminal(
+    input: RunInput,
+    node: Extract<DecisionGraphNode, { kind: 'terminal' }>,
+    selectedCandidate: string,
+    observations: SystemOneObservation[],
+  ): Promise<TerminalStep> {
+    let selected: TerminalStep | null = null;
+    if (node.selectedCandidate) {
+      const snapshot = this.snapshots.build({ tools: await input.resolveTools(), defaultResponses: input.defaultResponses, observations });
+      selected = this.terminalDecision(selectedCandidate, snapshot.actions.get(selectedCandidate), observations);
+    }
+    if (selected) return selected;
+    const text = node.reason ?? '';
+    const reason = node.result === 'blocked' ? 'blocked' : 'stop';
+    return {
+      text,
+      reason,
+      metadata: { source: 'graph_terminal', nodeId: node.id },
+      parts: [
+        { type: 'text-delta', text },
+        { type: 'finish', finishReason: reason },
+      ],
+    };
+  }
+
+  private graphQuestion(
+    node: Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }>,
+    candidates: ChoiceCandidate[],
+    observations: SystemOneObservation[],
+  ): DecisionQuestion {
+    if (node.kind === 'noul') return { kind: 'noul', id: node.id, prompt: node.prompt };
+    if (node.kind === 'score') return { kind: 'score', id: node.id, prompt: node.prompt, legend: node.legend };
+    const resultCandidates = observations
+      .filter((item) => item.ok)
+      .slice(-16)
+      .map((item) => ({ id: `result:${item.toolCallId}`, description: `Return the result of ${item.toolName} to the user` }));
+    const options = [...node.options];
+    if (node.sources.includes('authorized_tools')) options.push(...candidates.filter((candidate) => candidate.id.startsWith('tool:')));
+    if (node.sources.includes('default_responses')) options.push(...candidates.filter((candidate) => candidate.id.startsWith('default:')));
+    if (node.sources.includes('prior_results')) options.push(...resultCandidates);
+    return { kind: 'choice', id: node.id, prompt: node.prompt, options };
+  }
+
   private async *executeStep(
     input: RunInput,
     toolSet: DomainToolSet,
@@ -78,23 +288,35 @@ export class SystemOneEngineAdapter {
     emit: (part: MessageStreamChunk) => MessageStreamChunk,
   ): AsyncGenerator<MessageStreamChunk, StepOutcome, unknown> {
     const selection = await this.selectStep(input, toolSet, observations, completedEffects, pending);
+    return yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
+  }
+
+  private async *executeSelected(
+    input: RunInput,
+    toolSet: DomainToolSet,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    selection: SelectedStep,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<MessageStreamChunk, StepOutcome, unknown> {
     if (selection.kind === 'terminal') {
       for (const part of selection.terminal.parts) yield emit(part);
       return { kind: 'terminal', terminal: selection.terminal };
     }
-    const { toolName, schema, toolCallId } = selection.kind === 'input' ? selection.checkpoint : selection;
-    let args: Record<string, unknown>;
-    if (selection.kind === 'input') {
-      const saved = await input.onInputRequest?.(selection.checkpoint);
-      yield emit({
-        type: 'closed-input-request',
-        requestId: selection.checkpoint.requestId,
-        version: saved?.version ?? 1,
-        schema: selection.checkpoint.schema,
-      });
-      if (!input.awaitInput) return { kind: 'finished', reason: 'waiting_input' };
-      args = await input.awaitInput(selection.checkpoint);
-    } else args = selection.args;
+    return await (yield* this.executeSelectedTool(input, toolSet, observations, completedEffects, selection, emit));
+  }
+
+  private async *executeSelectedTool(
+    input: RunInput,
+    toolSet: DomainToolSet,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    selection: Exclude<SelectedStep, { kind: 'terminal' }>,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<MessageStreamChunk, StepOutcome, unknown> {
+    const prepared = await (yield* this.resolveSelectedArgs(input, selection, emit));
+    if (prepared.kind === 'finished') return prepared;
+    const { toolName, schema, toolCallId, args } = prepared;
     const fingerprint = JSON.stringify([toolName, args]);
     if (completedEffects.has(fingerprint)) return { kind: 'finished', reason: 'repeated_effect' };
     yield emit({ type: 'tool-call', toolCallId, toolName, input: args });
@@ -102,6 +324,29 @@ export class SystemOneEngineAdapter {
     yield emit(outcome);
     if (outcome.type === 'tool-error' && input.signal?.aborted) return { kind: 'finished', reason: 'cancelled' };
     return { kind: 'continue' };
+  }
+
+  private async *resolveSelectedArgs(
+    input: RunInput,
+    selection: Exclude<SelectedStep, { kind: 'terminal' }>,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<
+    MessageStreamChunk,
+    { kind: 'args'; toolName: string; schema: unknown; toolCallId: string; args: Record<string, unknown> } | { kind: 'finished'; reason: string },
+    unknown
+  > {
+    if (selection.kind === 'tool')
+      return { kind: 'args', toolName: selection.toolName, schema: selection.schema, toolCallId: selection.toolCallId, args: selection.args };
+    const saved = await input.onInputRequest?.(selection.checkpoint);
+    yield emit({ type: 'closed-input-request', requestId: selection.checkpoint.requestId, version: saved?.version ?? 1, schema: selection.checkpoint.schema });
+    if (!input.awaitInput) return { kind: 'finished', reason: 'waiting_input' };
+    return {
+      kind: 'args',
+      toolName: selection.checkpoint.toolName,
+      schema: selection.checkpoint.schema,
+      toolCallId: selection.checkpoint.toolCallId,
+      args: await input.awaitInput(selection.checkpoint),
+    };
   }
 
   private async selectStep(

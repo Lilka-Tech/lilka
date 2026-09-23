@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { jsonSchema } from '@ai-sdk/provider-utils';
-import { SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { type RunInput, SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
+import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
 
 const engine = new SystemOneEngineAdapter();
@@ -209,5 +211,250 @@ describe('System One bounded action loop', () => {
     );
     expect(count).toBe(255);
     expect(result.result.finishReason).toBe('blocked');
+  });
+});
+
+describe('configured System One graph', () => {
+  const preset = () => createSystemOneGraphPreset();
+  const input = (graph: DecisionGraphV1, overrides: Partial<RunInput> = {}): RunInput => ({
+    model: 'jev-latest',
+    userMessages: ['Do it'],
+    defaultResponses: [],
+    graph,
+    resolveTools: async () => ({}),
+    choice: async (request) => respond(request, 'blocked'),
+    ...overrides,
+  });
+
+  it('executes the unedited preset blocked route', async () => {
+    const { result } = await collect(engine.run(input(preset())));
+    expect(result.finishReason).toBe('blocked');
+    expect(result.text).toBe('Não foi possível atender ao pedido com as Tools disponíveis.');
+    expect(result.providerMetadata?.graphRevision).toBe(0);
+  });
+
+  it('does not request next_action again after deleting the success repeat edge', async () => {
+    const graph = preset();
+    graph.edges = graph.edges.filter((edge) => edge.id !== 'repeat_after_tool');
+    let requests = 0;
+    let effects = 0;
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: async () => ({
+            ping: {
+              inputSchema: noArgs,
+              execute: () => {
+                effects += 1;
+                return 'pong';
+              },
+            },
+          }),
+          choice: async (request) => {
+            requests += 1;
+            return respond(request, 'tool:ping');
+          },
+        }),
+      ),
+    );
+    expect(requests).toBe(1);
+    expect(effects).toBe(1);
+    expect(result.finishReason).toBe('graph_complete');
+  });
+
+  it('persists a validated user-input checkpoint for an open Tool argument', async () => {
+    const pending: string[] = [];
+    const { chunks, result } = await collect(
+      engine.run(
+        input(preset(), {
+          resolveTools: async () => ({
+            lookup: { inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }), execute: () => 'done' },
+          }),
+          choice: async (request) => respond(request, 'tool:lookup'),
+          onInputRequest: async (checkpoint) => {
+            pending.push(checkpoint.toolName);
+            return { version: 3 };
+          },
+        }),
+      ),
+    );
+    expect(pending).toEqual(['lookup']);
+    expect(chunks.find((chunk) => chunk.type === 'closed-input-request')).toMatchObject({ type: 'closed-input-request', version: 3 });
+    expect(result.finishReason).toBe('waiting_input');
+  });
+
+  it('makes zero provider calls for an empty graph', async () => {
+    const graph = { ...preset(), entryNodeId: null, nodes: [], edges: [] };
+    let requests = 0;
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          choice: async () => {
+            requests += 1;
+            return {};
+          },
+        }),
+      ),
+    );
+    expect(requests).toBe(0);
+    expect(result.finishReason).toBe('unconfigured');
+  });
+
+  it('runs two true Noul routes against the current state', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 2,
+      entryNodeId: 'a',
+      maxSteps: 8,
+      maxProviderCalls: 4,
+      nodes: [
+        { id: 'a', kind: 'noul', prompt: 'A?', enabled: true, order: 0, threshold: 0.8 },
+        { id: 'b', kind: 'noul', prompt: 'B?', enabled: true, order: 1, threshold: 0.8 },
+        { id: 'first', kind: 'tool', toolId: 'first', argumentSource: 'fixed' },
+        { id: 'second', kind: 'tool', toolId: 'second', argumentSource: 'fixed' },
+      ],
+      edges: [
+        { id: 'next', from: 'a', port: 'match', to: 'b', priority: 0, enabled: true },
+        { id: 'first-effect', from: 'a', port: 'match', to: 'first', priority: 2, enabled: true },
+        { id: 'second-effect', from: 'b', port: 'match', to: 'second', priority: 1, enabled: true },
+      ],
+    };
+    const effects: string[] = [];
+    const states: unknown[] = [];
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: async () => ({
+            first: {
+              inputSchema: noArgs,
+              execute: () => {
+                effects.push('first');
+                return 'first';
+              },
+            },
+            second: {
+              inputSchema: noArgs,
+              execute: () => {
+                effects.push('second');
+                return 'second';
+              },
+            },
+          }),
+          ask: async (request) => {
+            states.push(request.state);
+            return { answers: { [Object.keys(request.questions)[0]!]: { type: 'noul', noul: 0.9 } } };
+          },
+        }),
+      ),
+    );
+    expect(effects).toEqual(['second', 'first']);
+    expect(states[0]).toEqual(states[1]);
+    expect(result.providerMetadata?.graphRevision).toBe(2);
+  });
+
+  it('stops later effects at a terminal route', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 0,
+      entryNodeId: 'q',
+      maxSteps: 4,
+      maxProviderCalls: 2,
+      nodes: [
+        { id: 'q', kind: 'noul', prompt: 'Stop?', enabled: true, order: 0, threshold: 0.8 },
+        { id: 'done', kind: 'terminal', result: 'completed', reason: 'done' },
+        { id: 'effect', kind: 'tool', toolId: 'ping', argumentSource: 'fixed' },
+      ],
+      edges: [
+        { id: 'stop', from: 'q', port: 'match', to: 'done', priority: 0, enabled: true },
+        { id: 'late', from: 'q', port: 'match', to: 'effect', priority: 1, enabled: true },
+      ],
+    };
+    let effects = 0;
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: async () => ({
+            ping: {
+              inputSchema: noArgs,
+              execute: () => {
+                effects += 1;
+                return 'pong';
+              },
+            },
+          }),
+          ask: async () => ({ answers: { q: { type: 'noul', noul: 0.9 } } }),
+        }),
+      ),
+    );
+    expect(result.text).toBe('done');
+    expect(effects).toBe(0);
+  });
+
+  it('routes a Score to a terminal outcome', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 0,
+      entryNodeId: 'risk',
+      maxSteps: 3,
+      maxProviderCalls: 1,
+      nodes: [
+        {
+          id: 'risk',
+          kind: 'score',
+          prompt: 'Risk?',
+          enabled: true,
+          order: 0,
+          legend: [
+            { id: 'low', label: 'Low', value: 0 },
+            { id: 'high', label: 'High', value: 1 },
+          ],
+          ranges: [{ id: 'high', minimum: 0.7, maximum: 1 }],
+        },
+        { id: 'blocked', kind: 'terminal', result: 'blocked', reason: 'High risk' },
+      ],
+      edges: [{ id: 'risk-high', from: 'risk', port: 'high', to: 'blocked', priority: 0, enabled: true }],
+    };
+    const { result } = await collect(
+      engine.run(input(graph, { ask: async () => ({ answers: { risk: { type: 'score', score: 0.9, probabilities: { 0: 0.1, 1: 0.9 } } } }) })),
+    );
+    expect(result.finishReason).toBe('blocked');
+    expect(result.text).toBe('High risk');
+  });
+
+  it('revalidates a selected Tool before the effect', async () => {
+    const graph = preset();
+    let checks = 0;
+    let effects = 0;
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: async () => {
+            checks += 1;
+            return checks <= 2
+              ? {
+                  ping: {
+                    inputSchema: noArgs,
+                    execute: () => {
+                      effects += 1;
+                      return 'pong';
+                    },
+                  },
+                }
+              : {};
+          },
+          choice: async (request) => respond(request, 'tool:ping'),
+        }),
+      ),
+    );
+    expect(effects).toBe(0);
+    expect(result.finishReason).toBe('unavailable_reference');
+  });
+
+  it('respects cancellation and the provider-call budget', async () => {
+    const cancelled = await collect(engine.run(input(preset(), { signal: AbortSignal.abort() })));
+    expect(cancelled.result.finishReason).toBe('cancelled');
+    const graph = { ...preset(), maxProviderCalls: 0 };
+    const limited = await collect(engine.run(input(graph)));
+    expect(limited.result.finishReason).toBe('provider_call_limit');
   });
 });

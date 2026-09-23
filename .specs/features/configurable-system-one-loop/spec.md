@@ -126,14 +126,14 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-02 | Default loop | T2 | In progress |
 | CSOL-03 | Default loop | T2 | In progress |
 | CSOL-04 | Default loop | Specify | Pending |
-| CSOL-05 | Default loop | Specify | Pending |
+| CSOL-05 | Default loop | T5 | In progress |
 | CSOL-06 | Typed questions | T1 | In progress |
 | CSOL-07 | Typed questions | T1 | In progress |
 | CSOL-08 | Typed questions | T1 | In progress |
 | CSOL-09 | Typed questions | T1 | In progress |
 | CSOL-10 | Typed questions | T4 | In progress |
 | CSOL-11 | Typed questions | T3 | In progress |
-| CSOL-12 | Safe effects | Specify | Pending |
+| CSOL-12 | Safe effects | T5 | In progress |
 | CSOL-13 | Safe effects | T4 | In progress |
 | CSOL-14 | Safe effects | T4 | In progress |
 | CSOL-15 | Safe effects | T1 | In progress |

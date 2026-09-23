@@ -106,10 +106,10 @@ T13 → T14
 
 #### Phase 2: Runtime
 
-### T5: Run configured questions over one state snapshot
+### T5: Run configured questions over one state snapshot ✅
 
-**What:** Replace hard-coded `next_action` selection with graph question evaluation and route traversal.
-**Where:** `src/server/lilka/messages/outbound/adapters/system-one-engine.adapter.ts`
+**What:** Replace hard-coded `next_action` selection with graph question evaluation and route traversal. Keep graph state and node handlers in a separate runner behind the adapter’s narrow provider/Tool port; this split is required by the repository quality gate.
+**Where:** `src/server/lilka/messages/outbound/adapters/system-one-engine.adapter.ts`, `src/server/lilka/messages/outbound/adapters/system-one-graph-runner.ts`
 **Depends on:** T4
 **Reuses:** Existing Tool executor, observation state, checkpoints, and duplicate-effect guard.
 **Requirement:** CSOL-02, 03, 05, 10, 12, 13, 14, 16, 17
