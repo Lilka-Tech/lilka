@@ -604,22 +604,56 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     const patchedArgs = (before?.toolInput ?? args) as Record<string, unknown>;
     const perform = () => execute(patchedArgs);
     try {
-      const result =
-        options?.generationRunId && this.streamIdlePauseTracker
-          ? await this.streamIdlePauseTracker.runPaused(options.generationRunId as UUID, 'tool-execute', perform)
-          : await perform();
-      const structuredOutput = result !== null && typeof result === 'object' && !Array.isArray(result);
-      const output = structuredOutput ? (result as Record<string, unknown>) : { value: result };
-      const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: output });
-      const patchedOutput = (after?.toolOutput ?? output) as Record<string, unknown>;
-      return (structuredOutput ? patchedOutput : patchedOutput.value) as T;
+      const result = await this.performToolExecution(options?.generationRunId, perform);
+      return await this.applyToolOutput(event, result);
     } catch (error) {
-      await this.hookSink?.execute(
-        { ...event, phase: signal?.aborted ? 'cancel' : 'error' },
-        { toolOutput: { error: error instanceof Error ? error.message : String(error) } },
-      );
+      await this.reportToolError(event, signal, error);
       throw error;
     }
+  }
+
+  private performToolExecution<T>(runId: string | undefined, perform: () => Promise<T>): Promise<T> {
+    return runId && this.streamIdlePauseTracker ? this.streamIdlePauseTracker.runPaused(runId as UUID, 'tool-execute', perform) : perform();
+  }
+
+  private async applyToolOutput<T>(
+    event: {
+      boundary: 'tool';
+      operationId: string;
+      runId: string;
+      planRevision: number;
+      projectId?: string;
+      agentId?: string;
+      toolName: string;
+      signal?: AbortSignal;
+    },
+    result: T,
+  ): Promise<T> {
+    const structuredOutput = result !== null && typeof result === 'object' && !Array.isArray(result);
+    const output = structuredOutput ? (result as Record<string, unknown>) : { value: result };
+    const after = await this.hookSink?.execute({ ...event, phase: 'after' }, { toolOutput: output });
+    const patchedOutput = (after?.toolOutput ?? output) as Record<string, unknown>;
+    return (structuredOutput ? patchedOutput : patchedOutput.value) as T;
+  }
+
+  private async reportToolError(
+    event: {
+      boundary: 'tool';
+      operationId: string;
+      runId: string;
+      planRevision: number;
+      projectId?: string;
+      agentId?: string;
+      toolName: string;
+      signal?: AbortSignal;
+    },
+    signal: AbortSignal | undefined,
+    error: unknown,
+  ): Promise<void> {
+    await this.hookSink?.execute(
+      { ...event, phase: signal?.aborted ? 'cancel' : 'error' },
+      { toolOutput: { error: error instanceof Error ? error.message : String(error) } },
+    );
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {

@@ -1514,45 +1514,50 @@ export class AcpStreamAdapter {
     }
 
     try {
-      const sink = method === 'session/request_permission' ? undefined : this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
-      const event = {
-        boundary: 'tool' as const,
-        phase: 'before' as const,
-        operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
-        runId: context.generationRunId,
-        planRevision: 0,
-        projectId: context.projectId,
-        agentId: context.agentId,
-        toolName: method.startsWith('terminal/') ? 'run_shell' : method,
-      };
-      const before = await sink?.execute(event, { toolInput: message.params ?? {} });
-      const params = (before?.toolInput as Record<string, unknown> | undefined) ?? message.params;
-      const result = await this.dispatchClientRequest(method, params, context);
-      this.observeClientToolInput(context, method, params);
-      const output = method === 'terminal/output' && result && typeof result === 'object' ? (result as { output?: unknown }).output : result;
-      const after = await sink?.execute({ ...event, phase: 'after' }, { toolOutput: { output } });
-      const patched = (after?.toolOutput as { output?: unknown } | undefined)?.output ?? output;
-      writeResult(id, method === 'terminal/output' && result && typeof result === 'object' ? { ...result, output: patched } : patched);
+      writeResult(id, await this.executeSupportedClientRequest(id, method, message.params, context));
     } catch (error) {
-      if (method !== 'session/request_permission') {
-        await this.moduleRef?.get(ScopedLifecycleSink, { strict: false }).execute(
-          {
-            boundary: 'tool',
-            phase: 'error',
-            operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
-            runId: context.generationRunId,
-            planRevision: 0,
-            projectId: context.projectId,
-            agentId: context.agentId,
-            toolName: method.startsWith('terminal/') ? 'run_shell' : method,
-          },
-          {},
-        );
-      }
+      await this.reportClientRequestError(id, method, context);
       const errorMessage = error instanceof Error ? error.message : String(error);
       this.logger.warn(`ACP client request "${method}" failed: ${errorMessage}`);
       writeError(id, -32000, errorMessage);
     }
+  }
+
+  private clientRequestEvent(id: number, method: string, context: AcpIncomingRequestContext) {
+    return {
+      boundary: 'tool' as const,
+      phase: 'before' as const,
+      operationId: `${context.generationRunId ?? context.sessionId ?? 'acp'}:${id}`,
+      runId: context.generationRunId,
+      planRevision: 0,
+      projectId: context.projectId,
+      agentId: context.agentId,
+      toolName: method.startsWith('terminal/') ? 'run_shell' : method,
+    };
+  }
+
+  private async executeSupportedClientRequest(
+    id: number,
+    method: string,
+    originalParams: Record<string, unknown> | undefined,
+    context: AcpIncomingRequestContext,
+  ): Promise<unknown> {
+    const sink = method === 'session/request_permission' ? undefined : this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
+    const event = this.clientRequestEvent(id, method, context);
+    const before = await sink?.execute(event, { toolInput: originalParams ?? {} });
+    const params = (before?.toolInput as Record<string, unknown> | undefined) ?? originalParams;
+    const result = await this.dispatchClientRequest(method, params, context);
+    this.observeClientToolInput(context, method, params);
+    const output = method === 'terminal/output' && result && typeof result === 'object' ? (result as { output?: unknown }).output : result;
+    const after = await sink?.execute({ ...event, phase: 'after' }, { toolOutput: { output } });
+    const patched = (after?.toolOutput as { output?: unknown } | undefined)?.output ?? output;
+    return method === 'terminal/output' && result && typeof result === 'object' ? { ...result, output: patched } : patched;
+  }
+
+  private async reportClientRequestError(id: number, method: string, context: AcpIncomingRequestContext): Promise<void> {
+    if (method === 'session/request_permission') return;
+    const sink = this.moduleRef?.get(ScopedLifecycleSink, { strict: false });
+    await sink?.execute({ ...this.clientRequestEvent(id, method, context), phase: 'error' }, {});
   }
 
   private isClientRequestSupported(method: string, capabilities: AcpClientCapabilities): boolean {
