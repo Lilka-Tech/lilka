@@ -37,49 +37,59 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
 
   async execute(event: StableLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
     const runId = event.runId ?? event.operationId;
-    const scopeKey = `${runId}:${event.agentId ?? NO_OWNER}`;
-    let captured = this.captured.get(scopeKey);
-    if (!captured) {
-      if (event.projectId) await this.ensureProject?.(event.projectId);
-      captured = await this.capture({
-        user: await this.userId(event.userId),
-        project: event.projectId ?? NO_OWNER,
-        agent: event.agentId ?? NO_OWNER,
-      });
-      this.captured.set(scopeKey, captured);
-    }
-    const plan =
-      event.boundary === 'context' && event.phase === 'cancel'
-        ? null
-        : this.resolver.resolve({
-            event: { boundary: event.boundary, phase: event.phase },
-            owners: captured.scope,
-            metadata: {
-              trigger: { kind: event.trigger ?? 'conversation' },
-              operation: { kind: event.operationKind ?? event.boundary },
-              tool: { name: event.toolName },
-              context: {
-                tokenCount: (initialState.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
-              },
-            },
-            definitions: captured.definitions,
-          });
-    let state = initialState;
-    if (plan?.definitions.length) {
-      const result = await this.runtime.execute({
-        plan,
-        state,
-        executeAction: (action, context) =>
-          this.executeAction(action, event.phase === 'cancel' ? { ...event, signal: undefined } : event, captured.scope, context.state),
-        onEvent: (runtimeEvent) => this.onEvent?.(runtimeEvent, event),
-        signal: event.phase === 'cancel' ? undefined : event.signal,
-      });
-      state = result.state;
-    }
-    if (event.boundary === 'run' && event.phase !== 'before')
-      for (const key of this.captured.keys()) if (key.startsWith(`${runId}:`)) this.captured.delete(key);
+    const captured = await this.captureForEvent(event, runId);
+    const plan = this.resolvePlan(event, initialState, captured);
+    const state = plan?.definitions.length
+      ? (
+          await this.runtime.execute({
+            plan,
+            state: initialState,
+            executeAction: (action, context) =>
+              this.executeAction(action, event.phase === 'cancel' ? { ...event, signal: undefined } : event, captured.scope, context.state),
+            onEvent: (runtimeEvent) => this.onEvent?.(runtimeEvent, event),
+            signal: event.phase === 'cancel' ? undefined : event.signal,
+          })
+        ).state
+      : initialState;
+    this.releaseCompletedRun(event, runId);
     await this.onBoundary?.(event);
     return state;
+  }
+
+  private async captureForEvent(event: StableLifecycleEvent, runId: string): Promise<Captured> {
+    const scopeKey = `${runId}:${event.agentId ?? NO_OWNER}`;
+    const existing = this.captured.get(scopeKey);
+    if (existing) return existing;
+    if (event.projectId) await this.ensureProject?.(event.projectId);
+    const captured = await this.capture({
+      user: await this.userId(event.userId),
+      project: event.projectId ?? NO_OWNER,
+      agent: event.agentId ?? NO_OWNER,
+    });
+    this.captured.set(scopeKey, captured);
+    return captured;
+  }
+
+  private resolvePlan(event: StableLifecycleEvent, state: Record<string, unknown>, captured: Captured) {
+    if (event.boundary === 'context' && event.phase === 'cancel') return null;
+    return this.resolver.resolve({
+      event: { boundary: event.boundary, phase: event.phase },
+      owners: captured.scope,
+      metadata: {
+        trigger: { kind: event.trigger ?? 'conversation' },
+        operation: { kind: event.operationKind ?? event.boundary },
+        tool: { name: event.toolName },
+        context: {
+          tokenCount: (state.context as { tokenCount?: number } | undefined)?.tokenCount ?? 0,
+        },
+      },
+      definitions: captured.definitions,
+    });
+  }
+
+  private releaseCompletedRun(event: StableLifecycleEvent, runId: string): void {
+    if (event.boundary !== 'run' || event.phase === 'before') return;
+    for (const key of this.captured.keys()) if (key.startsWith(`${runId}:`)) this.captured.delete(key);
   }
 
   private async capture(scope: Scope): Promise<Captured> {

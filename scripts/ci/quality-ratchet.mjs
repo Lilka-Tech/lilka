@@ -6,7 +6,11 @@ export function diagnosticKey(finding, root = process.cwd()) {
   );
 }
 export function qualitySnapshot(react, nest, fallow) {
-  const scores = { react: react.summary?.score, nest: nest.score?.value, fallow: fallow.health_score?.score };
+  const scores = {
+    react: react.summary?.score,
+    nest: nest.score?.value,
+    fallow: fallow.health_score?.score,
+  };
   if (Object.values(scores).some((score) => !Number.isFinite(score))) throw new Error('Analyzer returned invalid scores');
   if (
     react.ok !== true ||
@@ -19,13 +23,32 @@ export function qualitySnapshot(react, nest, fallow) {
   const diagnostics = [...react.diagnostics, ...nest.diagnostics, ...fallow.findings].map((f) => diagnosticKey(f)).sort();
   return { scores, diagnostics };
 }
-const SEVERITY_RANK = { info: 0, warning: 1, moderate: 2, high: 3, critical: 4 };
-const DIMENSION_RANK = { cognitive: 1, crap: 1, cognitive_crap: 1, both: 2, all: 3 };
+const SEVERITY_RANK = {
+  info: 0,
+  warning: 1,
+  moderate: 2,
+  high: 3,
+  critical: 4,
+};
+const DIMENSIONS = {
+  cyclomatic: ['cyclomatic'],
+  cognitive: ['cognitive'],
+  both: ['cyclomatic', 'cognitive'],
+  crap: ['crap'],
+  cyclomatic_crap: ['cyclomatic', 'crap'],
+  cognitive_crap: ['cognitive', 'crap'],
+  all: ['cyclomatic', 'cognitive', 'crap'],
+};
 
 function parseComplexKey(key) {
   const parts = key.split('|');
   if (parts.length !== 4) return null;
-  return { file: parts[0], name: parts[1], severity: parts[2], dimension: parts[3] };
+  return {
+    file: parts[0],
+    name: parts[1],
+    severity: parts[2],
+    dimension: parts[3],
+  };
 }
 
 function complexityImproved(baseline, current) {
@@ -33,9 +56,9 @@ function complexityImproved(baseline, current) {
   const baselineSeverity = SEVERITY_RANK[baseline.severity] ?? Number.MAX_SAFE_INTEGER;
   const currentSeverity = SEVERITY_RANK[current.severity] ?? Number.MAX_SAFE_INTEGER;
   if (currentSeverity > baselineSeverity) return false;
-  const baselineDimension = DIMENSION_RANK[baseline.dimension] ?? Number.MAX_SAFE_INTEGER;
-  const currentDimension = DIMENSION_RANK[current.dimension] ?? Number.MAX_SAFE_INTEGER;
-  return currentDimension <= baselineDimension;
+  const baselineDimensions = DIMENSIONS[baseline.dimension];
+  const currentDimensions = DIMENSIONS[current.dimension];
+  return Boolean(baselineDimensions && currentDimensions?.every((dimension) => baselineDimensions.includes(dimension)));
 }
 
 export function assertQualityBaseline(current, baseline) {
