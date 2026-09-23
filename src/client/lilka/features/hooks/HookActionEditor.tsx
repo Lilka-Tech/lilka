@@ -58,7 +58,12 @@ export function HookActionEditor({
   diagnostics?: Record<string, string>;
   onChange?: (draft: HookDraft) => void;
   agents?: Array<{ id: string; name: string; engine: string }>;
-  scripts?: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  scripts?: Array<{
+    id: string;
+    name: string;
+    permission: string;
+    cwd: string;
+  }>;
 }) {
   const [draft, setDraft] = useState(initial);
   const [kind, setKind] = useState<HookActionKind>('agent');
@@ -151,194 +156,270 @@ export function HookActionEditor({
         </button>
       </div>
       <ol aria-label={uiText('hooks.editor.orderedActions')}>
-        {ordered.map((action) => {
-          const index = draft.actions.findIndex((candidate) => candidate.id === action.id);
-          const replace = (patch: Partial<HookActionEditorItem>) =>
-            update({
-              ...draft,
-              actions: draft.actions.map((candidate, candidateIndex) => (candidateIndex === index ? { ...candidate, ...patch } : candidate)),
-            });
-          return (
-            <li key={action.id} data-action-kind={action.kind}>
-              <strong>{action.kind}</strong>
-              <label>
-                <input
-                  aria-label={`${action.id} enabled`}
-                  type="checkbox"
-                  checked={action.enabled}
-                  onChange={(event) => replace({ enabled: event.target.checked })}
-                />
-                {uiText('hooks.editor.enabled')}
-              </label>
-              <label>
-                {uiText('hooks.editor.condition')}
-                <textarea
-                  aria-label={`${action.id} condition`}
-                  value={action.condition ?? ''}
-                  onInput={(event) => replace({ condition: event.currentTarget.value })}
-                />
-              </label>
-              <label>
-                {uiText('hooks.editor.order')}
-                <input
-                  aria-label={`${action.id} order`}
-                  type="number"
-                  value={action.order}
-                  onChange={(event) => replace({ order: Number(event.target.value) })}
-                />
-              </label>
-              {action.kind === 'agent' ? (
-                <>
-                  <label>
-                    {uiText('hooks.editor.agent')}
-                    <select aria-label={`${action.id} agent`} value={action.reference} onChange={(event) => replace({ reference: event.target.value })}>
-                      <option value="">{uiText('hooks.editor.selectAgent')}</option>
-                      {agents.map((agent) => (
-                        <option key={agent.id} value={agent.id}>
-                          {agent.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <p>
-                    {uiText('hooks.editor.engine')}: {agents.find((agent) => agent.id === action.reference)?.engine ?? '—'}
-                  </p>
-                  <label>
-                    {uiText('hooks.editor.promptTemplate')}
-                    <textarea
-                      aria-label={`${action.id} prompt template`}
-                      value={action.promptTemplate ?? action.input}
-                      onInput={(event) => replace({ promptTemplate: event.currentTarget.value })}
-                    />
-                  </label>
-                  <p>
-                    {uiText('hooks.editor.variables')}: {AGENT_PROMPT_VARIABLES.map((variable) => `{{${variable}}}`).join(', ')}
-                  </p>
-                  <output aria-label={`${action.id} prompt preview`}>
-                    {redactProtectedEditorValue(previewAgentPrompt(action.promptTemplate ?? action.input, draft.boundary, draft.phase))}
-                  </output>
-                </>
-              ) : action.kind === 'script' ? (
-                <>
-                  <label>
-                    {uiText('hooks.editor.script')}
-                    <select aria-label={`${action.id} script`} value={action.reference} onChange={(event) => replace({ reference: event.target.value })}>
-                      <option value="">{uiText('hooks.editor.selectScript')}</option>
-                      {scripts.map((script) => (
-                        <option key={script.id} value={script.id}>
-                          {script.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {uiText('hooks.editor.args')}
-                    <textarea
-                      aria-label={`${action.id} args`}
-                      value={action.scriptArgs ?? '[]'}
-                      onInput={(event) => replace({ scriptArgs: event.currentTarget.value })}
-                    />
-                  </label>
-                  <label>
-                    {uiText('hooks.editor.timeout')}
-                    <input
-                      type="number"
-                      aria-label={`${action.id} timeout`}
-                      value={action.timeoutMs ?? 30_000}
-                      onInput={(event) => replace({ timeoutMs: Number(event.currentTarget.value) })}
-                    />
-                  </label>
-                  <label>
-                    {uiText('hooks.editor.outputLimit')}
-                    <input
-                      type="number"
-                      aria-label={`${action.id} output limit`}
-                      value={action.outputLimit ?? 10_000}
-                      onInput={(event) => replace({ outputLimit: Number(event.currentTarget.value) })}
-                    />
-                  </label>
-                  <output aria-label={`${action.id} script preview`}>
-                    {redactProtectedEditorValue(
-                      `${scripts.find((script) => script.id === action.reference)?.cwd ?? '—'} · ${scripts.find((script) => script.id === action.reference)?.permission ?? '—'} · ${action.reference} ${action.scriptArgs ?? '[]'}`,
-                    )}
-                  </output>
-                </>
-              ) : (
-                <>
-                  <label>
-                    {uiText('hooks.editor.reference')}
-                    <input
-                      aria-label={`${action.id} reference`}
-                      value={redactProtectedEditorValue(action.reference)}
-                      onInput={(event) => replace({ reference: event.currentTarget.value })}
-                    />
-                  </label>
-                  <label>
-                    {uiText('hooks.editor.input')}
-                    <textarea
-                      aria-label={`${action.id} input`}
-                      value={redactProtectedEditorValue(action.input)}
-                      onInput={(event) => replace({ input: event.currentTarget.value })}
-                    />
-                  </label>
-                </>
-              )}
-              <label>
-                {uiText('hooks.editor.failure')}
-                <select
-                  aria-label={`${action.id} failure policy`}
-                  value={action.failurePolicy}
-                  onChange={(event) => replace({ failurePolicy: event.target.value as HookActionEditorItem['failurePolicy'] })}
-                >
-                  {['continue', 'stop', 'retry', 'fallback'].map((value) => (
-                    <option key={value}>{value}</option>
-                  ))}
-                </select>
-              </label>
-              {action.failurePolicy === 'retry' ? (
-                <>
-                  <label>
-                    {uiText('hooks.editor.attempts')}
-                    <input
-                      type="number"
-                      aria-label={`${action.id} attempts`}
-                      value={Number(action.failurePolicyConfig?.maxAttempts ?? 2)}
-                      onInput={(event) => replace({ failurePolicyConfig: { ...action.failurePolicyConfig, maxAttempts: Number(event.currentTarget.value) } })}
-                    />
-                  </label>
-                  <label>
-                    {uiText('hooks.editor.delay')}
-                    <input
-                      type="number"
-                      aria-label={`${action.id} delay`}
-                      value={Number(action.failurePolicyConfig?.delayMs ?? 0)}
-                      onInput={(event) => replace({ failurePolicyConfig: { ...action.failurePolicyConfig, delayMs: Number(event.currentTarget.value) } })}
-                    />
-                  </label>
-                </>
-              ) : null}
-              {action.failurePolicy === 'fallback' ? (
-                <label>
-                  {uiText('hooks.editor.fallback')}
-                  <input
-                    aria-label={`${action.id} fallback`}
-                    value={String(action.failurePolicyConfig?.actionId ?? '')}
-                    onInput={(event) => replace({ failurePolicyConfig: { ...action.failurePolicyConfig, actionId: event.currentTarget.value } })}
-                  />
-                </label>
-              ) : null}
-              {Object.entries(diagnostics)
-                .filter(([path]) => path === `actions.${index}` || path.startsWith(`actions.${index}.`))
-                .map(([path, message]) => (
-                  <p key={path} role="alert" data-field={path}>
-                    {message}
-                  </p>
-                ))}
-            </li>
-          );
-        })}
+        {ordered.map((action) => (
+          <ActionEditorRow
+            key={action.id}
+            action={action}
+            index={draft.actions.findIndex((candidate) => candidate.id === action.id)}
+            diagnostics={diagnostics}
+            agents={agents}
+            scripts={scripts}
+            boundary={draft.boundary}
+            phase={draft.phase}
+            onUpdate={(patch) =>
+              update({
+                ...draft,
+                actions: draft.actions.map((candidate) => (candidate.id === action.id ? { ...candidate, ...patch } : candidate)),
+              })
+            }
+          />
+        ))}
       </ol>
     </section>
+  );
+}
+
+function ActionEditorRow({
+  action,
+  index,
+  diagnostics,
+  agents,
+  scripts,
+  boundary,
+  phase,
+  onUpdate,
+}: {
+  action: HookActionEditorItem;
+  index: number;
+  diagnostics: Record<string, string>;
+  agents: Array<{ id: string; name: string; engine: string }>;
+  scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  boundary: HookDraft['boundary'];
+  phase: HookDraft['phase'];
+  onUpdate: (patch: Partial<HookActionEditorItem>) => void;
+}) {
+  return (
+    <li key={action.id} data-action-kind={action.kind}>
+      <strong>{action.kind}</strong>
+      <label>
+        <input aria-label={`${action.id} enabled`} type="checkbox" checked={action.enabled} onChange={(event) => onUpdate({ enabled: event.target.checked })} />
+        {uiText('hooks.editor.enabled')}
+      </label>
+      <label>
+        {uiText('hooks.editor.condition')}
+        <textarea
+          aria-label={`${action.id} condition`}
+          value={action.condition ?? ''}
+          onInput={(event) => onUpdate({ condition: event.currentTarget.value })}
+        />
+      </label>
+      <label>
+        {uiText('hooks.editor.order')}
+        <input aria-label={`${action.id} order`} type="number" value={action.order} onChange={(event) => onUpdate({ order: Number(event.target.value) })} />
+      </label>
+      <ActionKindFields action={action} agents={agents} scripts={scripts} boundary={boundary} phase={phase} onUpdate={onUpdate} />
+      <label>
+        {uiText('hooks.editor.failure')}
+        <select
+          aria-label={`${action.id} failure policy`}
+          value={action.failurePolicy}
+          onChange={(event) =>
+            onUpdate({
+              failurePolicy: event.target.value as HookActionEditorItem['failurePolicy'],
+            })
+          }
+        >
+          {['continue', 'stop', 'retry', 'fallback'].map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </label>
+      <FailurePolicyFields action={action} onUpdate={onUpdate} />
+      {Object.entries(diagnostics)
+        .filter(([path]) => path === `actions.${index}` || path.startsWith(`actions.${index}.`))
+        .map(([path, message]) => (
+          <p key={path} role="alert" data-field={path}>
+            {message}
+          </p>
+        ))}
+    </li>
+  );
+}
+
+function ActionKindFields({
+  action,
+  agents,
+  scripts,
+  boundary,
+  phase,
+  onUpdate,
+}: {
+  action: HookActionEditorItem;
+  agents: Array<{ id: string; name: string; engine: string }>;
+  scripts: Array<{ id: string; name: string; permission: string; cwd: string }>;
+  boundary: HookDraft['boundary'];
+  phase: HookDraft['phase'];
+  onUpdate: (patch: Partial<HookActionEditorItem>) => void;
+}) {
+  return (
+    <>
+      {action.kind === 'agent' ? (
+        <>
+          <label>
+            {uiText('hooks.editor.agent')}
+            <select aria-label={`${action.id} agent`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
+              <option value="">{uiText('hooks.editor.selectAgent')}</option>
+              {agents.map((agent) => (
+                <option key={agent.id} value={agent.id}>
+                  {agent.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p>
+            {uiText('hooks.editor.engine')}: {agents.find((agent) => agent.id === action.reference)?.engine ?? '—'}
+          </p>
+          <label>
+            {uiText('hooks.editor.promptTemplate')}
+            <textarea
+              aria-label={`${action.id} prompt template`}
+              value={action.promptTemplate ?? action.input}
+              onInput={(event) => onUpdate({ promptTemplate: event.currentTarget.value })}
+            />
+          </label>
+          <p>
+            {uiText('hooks.editor.variables')}: {AGENT_PROMPT_VARIABLES.map((variable) => `{{${variable}}}`).join(', ')}
+          </p>
+          <output aria-label={`${action.id} prompt preview`}>
+            {redactProtectedEditorValue(previewAgentPrompt(action.promptTemplate ?? action.input, boundary, phase))}
+          </output>
+        </>
+      ) : action.kind === 'script' ? (
+        <>
+          <label>
+            {uiText('hooks.editor.script')}
+            <select aria-label={`${action.id} script`} value={action.reference} onChange={(event) => onUpdate({ reference: event.target.value })}>
+              <option value="">{uiText('hooks.editor.selectScript')}</option>
+              {scripts.map((script) => (
+                <option key={script.id} value={script.id}>
+                  {script.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {uiText('hooks.editor.args')}
+            <textarea
+              aria-label={`${action.id} args`}
+              value={action.scriptArgs ?? '[]'}
+              onInput={(event) => onUpdate({ scriptArgs: event.currentTarget.value })}
+            />
+          </label>
+          <label>
+            {uiText('hooks.editor.timeout')}
+            <input
+              type="number"
+              aria-label={`${action.id} timeout`}
+              value={action.timeoutMs ?? 30_000}
+              onInput={(event) => onUpdate({ timeoutMs: Number(event.currentTarget.value) })}
+            />
+          </label>
+          <label>
+            {uiText('hooks.editor.outputLimit')}
+            <input
+              type="number"
+              aria-label={`${action.id} output limit`}
+              value={action.outputLimit ?? 10_000}
+              onInput={(event) => onUpdate({ outputLimit: Number(event.currentTarget.value) })}
+            />
+          </label>
+          <output aria-label={`${action.id} script preview`}>
+            {redactProtectedEditorValue(
+              `${scripts.find((script) => script.id === action.reference)?.cwd ?? '—'} · ${scripts.find((script) => script.id === action.reference)?.permission ?? '—'} · ${action.reference} ${action.scriptArgs ?? '[]'}`,
+            )}
+          </output>
+        </>
+      ) : (
+        <>
+          <label>
+            {uiText('hooks.editor.reference')}
+            <input
+              aria-label={`${action.id} reference`}
+              value={redactProtectedEditorValue(action.reference)}
+              onInput={(event) => onUpdate({ reference: event.currentTarget.value })}
+            />
+          </label>
+          <label>
+            {uiText('hooks.editor.input')}
+            <textarea
+              aria-label={`${action.id} input`}
+              value={redactProtectedEditorValue(action.input)}
+              onInput={(event) => onUpdate({ input: event.currentTarget.value })}
+            />
+          </label>
+        </>
+      )}
+    </>
+  );
+}
+
+function FailurePolicyFields({ action, onUpdate }: { action: HookActionEditorItem; onUpdate: (patch: Partial<HookActionEditorItem>) => void }) {
+  return (
+    <>
+      {action.failurePolicy === 'retry' ? (
+        <>
+          <label>
+            {uiText('hooks.editor.attempts')}
+            <input
+              type="number"
+              aria-label={`${action.id} attempts`}
+              value={Number(action.failurePolicyConfig?.maxAttempts ?? 2)}
+              onInput={(event) =>
+                onUpdate({
+                  failurePolicyConfig: {
+                    ...action.failurePolicyConfig,
+                    maxAttempts: Number(event.currentTarget.value),
+                  },
+                })
+              }
+            />
+          </label>
+          <label>
+            {uiText('hooks.editor.delay')}
+            <input
+              type="number"
+              aria-label={`${action.id} delay`}
+              value={Number(action.failurePolicyConfig?.delayMs ?? 0)}
+              onInput={(event) =>
+                onUpdate({
+                  failurePolicyConfig: {
+                    ...action.failurePolicyConfig,
+                    delayMs: Number(event.currentTarget.value),
+                  },
+                })
+              }
+            />
+          </label>
+        </>
+      ) : null}
+      {action.failurePolicy === 'fallback' ? (
+        <label>
+          {uiText('hooks.editor.fallback')}
+          <input
+            aria-label={`${action.id} fallback`}
+            value={String(action.failurePolicyConfig?.actionId ?? '')}
+            onInput={(event) =>
+              onUpdate({
+                failurePolicyConfig: {
+                  ...action.failurePolicyConfig,
+                  actionId: event.currentTarget.value,
+                },
+              })
+            }
+          />
+        </label>
+      ) : null}
+    </>
   );
 }
 
