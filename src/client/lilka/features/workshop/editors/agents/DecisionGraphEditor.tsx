@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { DecisionGraphEdge, DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 
-type Props = { graph: DecisionGraphV1; onChange: (graph: DecisionGraphV1) => void; errors?: string[] };
+type Props = { graph: DecisionGraphV1; onChange: (graph: DecisionGraphV1) => void; errors?: string[]; preview?: boolean };
 const question = (node: DecisionGraphNode): node is Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }> =>
   node.kind === 'choice' || node.kind === 'noul' || node.kind === 'score';
 const ports = (node: DecisionGraphNode): string[] => {
@@ -36,7 +36,7 @@ const newNode = (kind: DecisionGraphNode['kind']): DecisionGraphNode => {
   return { id, kind, result: 'completed' };
 };
 
-export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
+export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false }: Props) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [from, setFrom] = useState('');
   const [port, setPort] = useState('');
@@ -86,13 +86,15 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
         <h2>Decision flow</h2>
         <p>Connect each result to the next question, an authorized Tool, or a terminal step.</p>
       </header>
-      <div role="toolbar" aria-label="Add decision step">
-        {(['choice', 'noul', 'score', 'tool', 'terminal'] as const).map((kind) => (
-          <button key={kind} type="button" onClick={() => addNode(kind)}>
-            Add {kind}
-          </button>
-        ))}
-      </div>
+      {!preview && (
+        <div role="toolbar" aria-label="Add decision step">
+          {(['choice', 'noul', 'score', 'tool', 'terminal'] as const).map((kind) => (
+            <button key={kind} type="button" onClick={() => addNode(kind)}>
+              Add {kind}
+            </button>
+          ))}
+        </div>
+      )}
       {errors.length > 0 && (
         <div role="alert">
           {errors.map((error) => (
@@ -128,29 +130,30 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
                 );
               })}
           </svg>
-          {graph.edges.map((edge, index) => {
-            const sourceIndex = graph.nodes.findIndex((node) => node.id === edge.from);
-            const targetIndex = graph.nodes.findIndex((node) => node.id === edge.to);
-            if (sourceIndex < 0 || targetIndex < 0) return null;
-            return (
-              <button
-                key={edge.id}
-                type="button"
-                aria-label={`Route ${edge.id}`}
-                aria-pressed={selectedEdgeId === edge.id}
-                onClick={() => setSelectedEdgeId(edge.id)}
-                style={{
-                  position: 'absolute',
-                  top: 152 + index * 25,
-                  left: Math.max(0, ((sourceIndex + targetIndex) * 240 + 210) / 2 - 30),
-                  fontSize: 10,
-                  opacity: edge.enabled ? 1 : 0.5,
-                }}
-              >
-                {edge.port} →
-              </button>
-            );
-          })}
+          {!preview &&
+            graph.edges.map((edge, index) => {
+              const sourceIndex = graph.nodes.findIndex((node) => node.id === edge.from);
+              const targetIndex = graph.nodes.findIndex((node) => node.id === edge.to);
+              if (sourceIndex < 0 || targetIndex < 0) return null;
+              return (
+                <button
+                  key={edge.id}
+                  type="button"
+                  aria-label={`Route ${edge.id}`}
+                  aria-pressed={selectedEdgeId === edge.id}
+                  onClick={() => setSelectedEdgeId(edge.id)}
+                  style={{
+                    position: 'absolute',
+                    top: 152 + index * 25,
+                    left: Math.max(0, ((sourceIndex + targetIndex) * 240 + 210) / 2 - 30),
+                    fontSize: 10,
+                    opacity: edge.enabled ? 1 : 0.5,
+                  }}
+                >
+                  {edge.port} →
+                </button>
+              );
+            })}
           {graph.nodes.map((node, index) => (
             <div key={node.id} style={{ position: 'absolute', top: 40, left: index * 240 + 20, width: 170 }}>
               <button
@@ -159,6 +162,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
                 aria-invalid={errors.some((error) => error.startsWith(`nodes.${index}.`)) || undefined}
                 aria-current={selectedId === node.id ? 'step' : undefined}
                 onClick={() => {
+                  if (preview) return;
                   if (from && port) connectTo(node.id);
                   else setSelectedId(node.id);
                 }}
@@ -185,133 +189,139 @@ export function DecisionGraphEditor({ graph, onChange, errors = [] }: Props) {
                 <br />
                 <small>{node.id}</small>
               </button>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, position: 'relative', zIndex: 1 }}>
-                {ports(node).map((result) => (
-                  <button
-                    key={result}
-                    type="button"
-                    aria-label={`Connect ${node.id} ${result}`}
-                    aria-pressed={from === node.id && port === result}
-                    onClick={() => {
-                      setFrom(node.id);
-                      setPort(result);
-                    }}
-                    style={{ fontSize: 10 }}
-                  >
-                    {result}
-                  </button>
-                ))}
-              </div>
+              {!preview && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 2, position: 'relative', zIndex: 1 }}>
+                  {ports(node).map((result) => (
+                    <button
+                      key={result}
+                      type="button"
+                      aria-label={`Connect ${node.id} ${result}`}
+                      aria-pressed={from === node.id && port === result}
+                      onClick={() => {
+                        setFrom(node.id);
+                        setPort(result);
+                      }}
+                      style={{ fontSize: 10 }}
+                    >
+                      {result}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           ))}
         </div>
       </div>
-      <div role="group" aria-label="Selected connection" style={{ display: 'grid', gap: 6 }}>
-        {graph.edges
-          .map((edge, index) => ({ edge, index }))
-          .filter(({ edge }) => edge.id === selectedEdgeId)
-          .map(({ edge, index }) => (
-            <div
-              key={edge.id}
-              aria-invalid={errors.some((error) => error.startsWith(`edges.${index}.`)) || undefined}
-              style={{ border: errors.some((error) => error.startsWith(`edges.${index}.`)) ? '2px solid var(--lk-err)' : undefined }}
-            >
-              <span>
-                {edge.from} / {edge.port} → {edge.to}
-              </span>
-              <label>
-                Target{' '}
-                <select aria-label={`Target ${edge.id}`} value={edge.to} onChange={(event) => updateEdge({ ...edge, to: event.currentTarget.value })}>
-                  {graph.nodes.map((node) => (
-                    <option key={node.id} value={node.id}>
-                      {node.id}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {' '}
-                Priority{' '}
-                <input
-                  aria-label={`Priority ${edge.id}`}
-                  type="number"
-                  min={0}
-                  max={1000}
-                  value={edge.priority}
-                  onInput={(event) => updateEdge({ ...edge, priority: Number(event.currentTarget.value) })}
-                />
-              </label>
-              <label>
-                {' '}
-                Enabled{' '}
-                <input
-                  aria-label={`Enabled ${edge.id}`}
-                  type="checkbox"
-                  checked={edge.enabled}
-                  onChange={(event) => updateEdge({ ...edge, enabled: event.target.checked })}
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => onChange({ ...graph, revision: graph.revision + 1, edges: graph.edges.filter((item) => item.id !== edge.id) })}
+      {!preview && (
+        <div role="group" aria-label="Selected connection" style={{ display: 'grid', gap: 6 }}>
+          {graph.edges
+            .map((edge, index) => ({ edge, index }))
+            .filter(({ edge }) => edge.id === selectedEdgeId)
+            .map(({ edge, index }) => (
+              <div
+                key={edge.id}
+                aria-invalid={errors.some((error) => error.startsWith(`edges.${index}.`)) || undefined}
+                style={{ border: errors.some((error) => error.startsWith(`edges.${index}.`)) ? '2px solid var(--lk-err)' : undefined }}
               >
-                Delete connection
-              </button>
-            </div>
-          ))}
-      </div>
-      <fieldset>
-        <legend>Connect steps</legend>
-        <label>
-          From{' '}
-          <select
-            aria-label="Connection source"
-            value={from}
-            onChange={(event) => {
-              setFrom(event.currentTarget.value);
-              setPort('');
-            }}
-          >
-            <option value="">Select source</option>
-            {graph.nodes
-              .filter((node) => ports(node).length)
-              .map((node) => (
+                <span>
+                  {edge.from} / {edge.port} → {edge.to}
+                </span>
+                <label>
+                  Target{' '}
+                  <select aria-label={`Target ${edge.id}`} value={edge.to} onChange={(event) => updateEdge({ ...edge, to: event.currentTarget.value })}>
+                    {graph.nodes.map((node) => (
+                      <option key={node.id} value={node.id}>
+                        {node.id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {' '}
+                  Priority{' '}
+                  <input
+                    aria-label={`Priority ${edge.id}`}
+                    type="number"
+                    min={0}
+                    max={1000}
+                    value={edge.priority}
+                    onInput={(event) => updateEdge({ ...edge, priority: Number(event.currentTarget.value) })}
+                  />
+                </label>
+                <label>
+                  {' '}
+                  Enabled{' '}
+                  <input
+                    aria-label={`Enabled ${edge.id}`}
+                    type="checkbox"
+                    checked={edge.enabled}
+                    onChange={(event) => updateEdge({ ...edge, enabled: event.target.checked })}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...graph, revision: graph.revision + 1, edges: graph.edges.filter((item) => item.id !== edge.id) })}
+                >
+                  Delete connection
+                </button>
+              </div>
+            ))}
+        </div>
+      )}
+      {!preview && (
+        <fieldset>
+          <legend>Connect steps</legend>
+          <label>
+            From{' '}
+            <select
+              aria-label="Connection source"
+              value={from}
+              onChange={(event) => {
+                setFrom(event.currentTarget.value);
+                setPort('');
+              }}
+            >
+              <option value="">Select source</option>
+              {graph.nodes
+                .filter((node) => ports(node).length)
+                .map((node) => (
+                  <option key={node.id} value={node.id}>
+                    {node.id}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {' '}
+            Result{' '}
+            <select aria-label="Connection result" value={port} onChange={(event) => setPort(event.currentTarget.value)}>
+              <option value="">Select result</option>
+              {source &&
+                ports(source).map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            {' '}
+            To{' '}
+            <select aria-label="Connection target" value={to} onChange={(event) => setTo(event.currentTarget.value)}>
+              <option value="">Select target</option>
+              {graph.nodes.map((node) => (
                 <option key={node.id} value={node.id}>
                   {node.id}
                 </option>
               ))}
-          </select>
-        </label>
-        <label>
-          {' '}
-          Result{' '}
-          <select aria-label="Connection result" value={port} onChange={(event) => setPort(event.currentTarget.value)}>
-            <option value="">Select result</option>
-            {source &&
-              ports(source).map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-          </select>
-        </label>
-        <label>
-          {' '}
-          To{' '}
-          <select aria-label="Connection target" value={to} onChange={(event) => setTo(event.currentTarget.value)}>
-            <option value="">Select target</option>
-            {graph.nodes.map((node) => (
-              <option key={node.id} value={node.id}>
-                {node.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="button" onClick={connect} disabled={!from || !port || !to}>
-          Connect
-        </button>
-      </fieldset>
-      {selected && (
+            </select>
+          </label>
+          <button type="button" onClick={connect} disabled={!from || !port || !to}>
+            Connect
+          </button>
+        </fieldset>
+      )}
+      {!preview && selected && (
         <NodeInspector
           selected={selected}
           updateNode={updateNode}

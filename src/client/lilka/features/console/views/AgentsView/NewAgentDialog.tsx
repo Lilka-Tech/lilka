@@ -2,8 +2,10 @@ import { type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboard
 import { Button } from '@/client/lilka/components/atoms/Button';
 import { Icon } from '@/client/lilka/components/atoms/Icon';
 import { INPUT_CLASS, inputStyle, TEXTAREA_CLASS } from '@/client/lilka/components/molecules/inputStyle';
+import { DecisionGraphEditor } from '@/client/lilka/features/workshop/editors/agents/DecisionGraphEditor';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 const dialogBackdropStyle: CSSProperties = {
   position: 'fixed',
@@ -159,7 +161,7 @@ const trapDialogFocus = (event: ReactKeyboardEvent<HTMLElement>, container: HTML
 
 export interface NewAgentDialogProps {
   onClose: () => void;
-  onCreated: (agentId: string) => void;
+  onCreated: (agentId: string, section?: string) => void;
   scopeProjectId?: string | null;
 }
 
@@ -185,12 +187,13 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   }>;
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
+  const systemOneSelected = backendKind === 'model' && models.some((model) => model.id === selectedModelId && model.interactionKind === 'choice');
 
   const createAgent = trpc.agentRouter.createAgent.useMutation({
     onSuccess: (agent) => {
       void utils.agentRouter.queryAgents.invalidate();
       if (scopeProjectId) void utils.agentRouter.queryAgentsByProject.invalidate({ projectId: scopeProjectId });
-      onCreated(agent.id);
+      onCreated(agent.id, systemOneSelected ? 'runtime' : undefined);
       onClose();
     },
     onError: (err) => {
@@ -392,6 +395,15 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                 {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
               </span>
             ) : null}
+            {systemOneSelected && (
+              <div
+                role="region"
+                aria-label="System 1 preset preview"
+                style={{ maxHeight: 260, overflow: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 8 }}
+              >
+                <DecisionGraphEditor graph={createSystemOneGraphPreset()} onChange={() => undefined} preview />
+              </div>
+            )}
           </div>
 
           {errorMessage && (

@@ -142,7 +142,7 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-18 | Inspection | T10 | Implemented; feature validation pending |
 | CSOL-19 | Inspection | Specify | Pending |
 | CSOL-20 | Inspection | Specify | Pending |
-| CSOL-21 | Inspection | Specify | Pending |
+| CSOL-21 | Inspection | T11 | Implemented; feature validation pending |
 | CSOL-22 | Edge cases | Specify | Pending |
 | CSOL-23 | Edge cases | T1 | In progress |
 | CSOL-24 | Edge cases | Specify | Pending |

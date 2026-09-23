@@ -174,10 +174,10 @@ T13 → T14
 **Tests:** unit, co-located `test/unit/client/lilka/AgentRuntimeDecisionGraph.test.tsx`
 **Gate:** quick
 
-### T11: Seed and preview preset during Agent creation
+### T11: Seed and preview preset during Agent creation ✅
 
-**What:** Show the System 1 preset in creation and open the new Agent's diagram after create.
-**Where:** `src/client/lilka/features/console/views/AgentsView/NewAgentDialog.tsx`
+**What:** Show the System 1 preset in creation and open the new Agent's diagram after create. The Workshop navigation callback carries the requested Runtime section; server creation remains the preset authority.
+**Where:** `src/client/lilka/features/console/views/AgentsView/NewAgentDialog.tsx`, `src/client/lilka/features/workshop/{WorkshopExplorer,WorkshopEmptyEditor}.tsx`, `src/client/lilka/features/projects/harness/HarnessLayout.tsx`
 **Depends on:** T10
 **Reuses:** Existing model choice and creation mutation.
 **Requirement:** CSOL-01, 21

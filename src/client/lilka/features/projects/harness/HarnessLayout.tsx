@@ -168,14 +168,14 @@ function HarnessWorkshopShell({ toast }: HarnessWorkshopShellProps) {
     return <Navigate to={`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(resourceId ?? '')}/${fallback}`} replace />;
   }
 
-  const handleResourceSelect = (id: string) => {
+  const handleResourceSelect = (id: string, requestedSection?: string) => {
     if (!id) {
       navigate(`/projects/${projectId}/harness/workshop/${activeType}`, {
         replace: true,
       });
       return;
     }
-    const targetSection = section ?? (activeType === 'agencies' ? 'flow' : 'overview');
+    const targetSection = requestedSection ?? section ?? (activeType === 'agencies' ? 'flow' : 'overview');
     navigate(`/projects/${projectId}/harness/workshop/${activeType}/${encodeURIComponent(id)}/${targetSection}`);
   };
 
@@ -241,9 +241,9 @@ interface EditorAreaProps {
 function WorkshopEditorArea({ resourceType, resourceId, section, projectId, onSectionChange, toast }: EditorAreaProps) {
   const navigate = useNavigate();
 
-  const handleResourceCreated = (id: string) => {
+  const handleResourceCreated = (id: string, requestedSection?: string) => {
     if (!id) return;
-    const targetSection = section ?? (resourceType === 'agencies' ? 'flow' : 'overview');
+    const targetSection = requestedSection ?? section ?? (resourceType === 'agencies' ? 'flow' : 'overview');
     navigate(`/projects/${projectId}/harness/workshop/${resourceType}/${encodeURIComponent(id)}/${targetSection}`);
   };
 

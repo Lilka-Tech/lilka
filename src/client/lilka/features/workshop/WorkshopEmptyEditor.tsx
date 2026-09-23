@@ -22,7 +22,7 @@ const rootStyle: CSSProperties = {
 interface WorkshopEmptyEditorProps {
   resourceType: WorkshopResourceType;
   projectId: string;
-  onResourceCreated: (id: string) => void;
+  onResourceCreated: (id: string, section?: string) => void;
   toast: {
     showSuccess: (msg: string) => void;
     showInfo: (msg: string) => void;
@@ -197,8 +197,8 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
       {showNewAgentDialog ? (
         <NewAgentDialog
           scopeProjectId={projectId}
-          onCreated={(agentId) => {
-            onResourceCreated(agentId);
+          onCreated={(agentId, section) => {
+            onResourceCreated(agentId, section);
             setShowNewAgentDialog(false);
           }}
           onClose={() => setShowNewAgentDialog(false)}

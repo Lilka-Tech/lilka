@@ -233,7 +233,7 @@ interface WorkshopExplorerProps {
   resourceType: WorkshopResourceType;
   projectId: string;
   activeResourceId: string | null;
-  onSelectResource: (id: string) => void;
+  onSelectResource: (id: string, section?: string) => void;
   onResourceTypeChange?: (type: WorkshopResourceType) => void;
   toast: {
     showSuccess: (msg: string) => void;
@@ -599,8 +599,8 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       {showNewAgentDialog && (
         <NewAgentDialog
           scopeProjectId={projectId}
-          onCreated={(agentId) => {
-            onSelectResource(agentId);
+          onCreated={(agentId, section) => {
+            onSelectResource(agentId, section);
             setShowNewAgentDialog(false);
           }}
           onClose={() => setShowNewAgentDialog(false)}
