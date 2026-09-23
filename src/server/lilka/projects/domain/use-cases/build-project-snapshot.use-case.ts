@@ -265,6 +265,7 @@ export class BuildProjectSnapshotUseCase {
                     },
               )
             : undefined,
+          decisionGraph: agent.decisionGraph ?? null,
           // Definitions stay local; built-ins are rebound by their stable product name.
           toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],

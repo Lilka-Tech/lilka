@@ -497,6 +497,7 @@ export class ApplyProjectSnapshotUseCase {
                 registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId,
               },
         ),
+        ...(item.decisionGraph !== undefined ? { decisionGraph: item.decisionGraph } : {}),
         model: item.modelRef
           ? ({
               id: this.requiredMapping(ids, item.modelRef, 'agent model'),

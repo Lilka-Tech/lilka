@@ -177,6 +177,37 @@
   font-size: 11px;
   line-height: 1.45;
 }
+.lk-scoped-hooks__simulation {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+}
+.lk-scoped-hooks__simulation p {
+  margin: 0;
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+.lk-scoped-hooks__simulation label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.lk-scoped-hooks__simulation textarea {
+  width: 100%;
+  min-height: 54px;
+  color: var(--lk-fg);
+  background: var(--lk-panel);
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  padding: 8px;
+  font: inherit;
+}
+.lk-scoped-hooks__simulation button {
+  justify-self: start;
+}
 .lk-hook-editor__add {
   display: flex;
   flex-wrap: wrap;

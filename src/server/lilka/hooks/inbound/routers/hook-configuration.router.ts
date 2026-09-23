@@ -55,6 +55,12 @@ export class HookConfigurationRouter {
     return this.hooks.preview(requireActor(ctx), input).catch(throwHookError);
   }
 
+  @Mutation({ input: HookPreviewInputSchema, output: HookPreviewResponseSchema })
+  simulateHookDraft(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookPreviewInputSchema>) {
+    if (!input.draft) throw new TRPCError({ code: 'BAD_REQUEST', message: 'HOOK_DRAFT_REQUIRED' });
+    return this.hooks.preview(requireActor(ctx), input).catch(throwHookError);
+  }
+
   @Query({ input: HookExecutionInputSchema, output: HookExecutionPageSchema })
   inspectHookExecutions(@Ctx() ctx: DesktopAuthenticatedContext, @Input() input: z.infer<typeof HookExecutionInputSchema>) {
     return this.hooks.executions(requireActor(ctx), input.projectId, input.cursor, input.limit).catch(throwHookError);

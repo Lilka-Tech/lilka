@@ -22,6 +22,7 @@ import { AgentScopeType } from '@/server/shared/enums/agents/agent-scope-type.en
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { OutputFormat } from '@/server/shared/enums/system/output-format.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { ExecutionBackendEntry } from '@/server/shared/types/execution-sequence';
 import { CreateAgencyUseCase } from './create-agency.use-case';
 import { normalizeMarketplaceAgencyPackage } from './normalize-marketplace-agency-package';
@@ -35,6 +36,7 @@ type MarketplacePackageAgent = {
   presencePenalty?: number | null;
   frequencyPenalty?: number | null;
   executionSequence?: ExecutionBackendEntry[];
+  decisionGraph?: DecisionGraphV1;
   modelPolicy?: {
     requirements?: {
       supportsTools?: boolean;
@@ -411,6 +413,7 @@ export class ImportMarketplacePackageUseCase {
   ): Promise<string> {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
+    const decisionGraph = agentDef.decisionGraph === undefined ? undefined : DecisionGraphV1Schema.parse(agentDef.decisionGraph);
 
     const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
     const matched = projectAgents.find((agent) => agent.id === installedId);
@@ -425,6 +428,7 @@ export class ImportMarketplacePackageUseCase {
         presencePenalty: agentDef.presencePenalty ?? null,
         frequencyPenalty: agentDef.frequencyPenalty ?? 0,
         ...(agentDef.executionSequence ? { executionSequence: agentDef.executionSequence } : {}),
+        ...(decisionGraph ? { decisionGraph } : {}),
         ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
         toolCallPermissions,
       });
@@ -445,6 +449,7 @@ export class ImportMarketplacePackageUseCase {
       scopeType: AgentScopeType.PROJECT,
       scopeProjectId: projectId as never,
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
+      ...(decisionGraph ? { decisionGraph } : {}),
       ...this.resolveModelBinding(agentDef.modelPolicy, localModels),
       ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
     });

@@ -3,6 +3,15 @@ import { t as uiText } from '@/client/lilka/i18n';
 import { AGENT_PROMPT_VARIABLES, resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
 
 export type HookActionKind = 'agent' | 'command' | 'script' | 'tool' | 'mcp' | 'retrieval' | 'transform';
+const ACTION_KIND_HELP: Record<HookActionKind, string> = {
+  agent: 'Chamar outro Agent com um prompt',
+  command: 'Executar um comando controlado',
+  script: 'Executar um script de Skill registrado',
+  tool: 'Chamar uma Tool autorizada',
+  mcp: 'Chamar uma Tool MCP',
+  retrieval: 'Buscar dados para o contexto',
+  transform: 'Transformar o conteúdo do evento',
+};
 
 export interface HookActionEditorItem {
   id: string;
@@ -142,6 +151,11 @@ export function HookActionEditor({
         </select>
       </label>
       <p className="lk-hook-editor__help">{draft.resolution === 'override' ? uiText('hooks.editor.overrideHelp') : uiText('hooks.editor.composeHelp')}</p>
+      <p className="lk-hook-editor__help">
+        {draft.resolution === 'override'
+          ? 'Substitui apenas a regra de substituição herdada para este mesmo evento. O Agent prevalece sobre o Projeto, que prevalece sobre o Usuário. Regras de composição continuam no plano.'
+          : 'Acrescenta estas ações ao evento, sem remover regras herdadas. As composições executam em ordem Usuário → Projeto → Agent.'}
+      </p>
       <label>
         <input aria-label={uiText('hooks.editor.enabled')} type="checkbox" checked={draft.enabled} onChange={(event) => set('enabled', event.target.checked)} />
         {uiText('hooks.editor.enabled')}
@@ -150,6 +164,10 @@ export function HookActionEditor({
         {uiText('hooks.editor.condition')}
         <textarea aria-label={uiText('hooks.editor.condition')} value={draft.condition} onInput={(event) => set('condition', event.currentTarget.value)} />
       </label>
+      <p className="lk-hook-editor__help">
+        Deixe vazio para aplicar sempre. Uma condição JSON é avaliada sobre os dados do evento antes de escolher a regra. Exemplo:{' '}
+        <code>{'{"op":"eq","path":"tool.name","value":"read_file"}'}</code>.
+      </p>
       {diagnostics.condition ? (
         <p role="alert" data-field="condition">
           {diagnostics.condition}
@@ -157,14 +175,17 @@ export function HookActionEditor({
       ) : null}
       <div className="lk-hook-editor__add">
         <select aria-label={uiText('hooks.editor.newActionKind')} value={kind} onChange={(event) => setKind(event.target.value as HookActionKind)}>
-          {['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform'].map((value) => (
-            <option key={value}>{value}</option>
+          {(['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform'] as const).map((value) => (
+            <option key={value} value={value}>
+              {ACTION_KIND_HELP[value]}
+            </option>
           ))}
         </select>
         <button type="button" onClick={addAction}>
           {uiText('hooks.editor.addAction')}
         </button>
       </div>
+      <p className="lk-hook-editor__help">Selecione o tipo de ação e clique em “Adicionar Ação”. Sem ações, esta regra não executa trabalho.</p>
       <ol aria-label={uiText('hooks.editor.orderedActions')}>
         {ordered.map((action) => (
           <ActionEditorRow
@@ -210,7 +231,7 @@ function ActionEditorRow({
 }) {
   return (
     <li key={action.id} data-action-kind={action.kind}>
-      <strong>{action.kind}</strong>
+      <strong>{ACTION_KIND_HELP[action.kind]}</strong>
       <label>
         <input aria-label={`${action.id} enabled`} type="checkbox" checked={action.enabled} onChange={(event) => onUpdate({ enabled: event.target.checked })} />
         {uiText('hooks.editor.enabled')}

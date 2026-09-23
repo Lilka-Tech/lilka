@@ -87,6 +87,18 @@ test('Personal Hook settings expose User-owned Hook configuration', async ({ pag
   await expect(region.getByRole('button', { name: 'Save user Hook' })).toBeVisible();
 });
 
+test('Project Hook simulates an unsaved rule without persisting it', async ({ page }) => {
+  const ids = await identity();
+  const region = await openScope(page, 'project', ids);
+  await region.getByLabel('Hook resolution').selectOption('compose');
+  await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
+  await expect(region.getByLabel('Effective Hook plan')).toContainText('Projeto');
+  const definitions = await query<Array<{ boundary: string; phase: string }>>('hookConfigurationRouter.listHooks', {
+    owner: { type: 'project', id: ids.projectId },
+  });
+  expect(definitions.filter((definition) => definition.boundary === 'run' && definition.phase === 'before')).toHaveLength(0);
+});
+
 test('Agent Hooks tab exposes inherited User and Project scopes', async ({ page }) => {
   const region = await openScope(page, 'agent', await identity());
   await expect(region.locator('[data-inherited-hook-scopes]')).toContainText('user → project');
@@ -120,12 +132,14 @@ test('Agent override persists and mixed preview keeps User and Project compositi
   await saveEmptyHook(page, 'user', ids, 'compose');
   await saveEmptyHook(page, 'project', ids, 'compose');
   const region = await saveEmptyHook(page, 'agent', ids, 'override');
-  await expect(region.getByLabel('Effective Hook plan')).toContainText('mixed');
+  await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
+  await expect(region.getByLabel('Effective Hook plan')).toContainText('Usuário');
   await expect(region.getByLabel('Effective Hook plan').locator('li')).toHaveCount(3);
   await page.reload();
   await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
   await expect(region.getByLabel('Hook resolution')).toHaveValue('override');
-  await expect(region.getByLabel('Effective Hook plan')).toContainText('mixed');
+  await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
+  await expect(region.getByLabel('Effective Hook plan')).toContainText('Agent');
 });
 
 test('Disabled Agent override retains composed inherited Hooks after reload', async ({ page }) => {
@@ -133,12 +147,13 @@ test('Disabled Agent override retains composed inherited Hooks after reload', as
   await saveEmptyHook(page, 'user', ids, 'compose');
   await saveEmptyHook(page, 'project', ids, 'compose');
   const region = await saveEmptyHook(page, 'agent', ids, 'override', false);
-  await expect(region.getByLabel('Effective Hook plan')).toContainText('compose');
-  await expect(region.getByLabel('Effective Hook plan')).toContainText('Disabled override');
+  await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
+  await expect(region.getByLabel('Effective Hook plan')).toContainText('desativada');
   await expect(region.getByLabel('Effective Hook plan').locator('li')).toHaveCount(2);
   await page.reload();
   await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
   await expect(region.getByLabel('Hook enabled')).not.toBeChecked();
+  await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
   await expect(region.getByLabel('Effective Hook plan').locator('li')).toHaveCount(2);
 });
 

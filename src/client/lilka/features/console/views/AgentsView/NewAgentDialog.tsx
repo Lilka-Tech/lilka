@@ -236,6 +236,7 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
       name: trimmedName,
       description: trimmedDescription,
       executionSequence,
+      ...(systemOneSelected ? { decisionGraph: createSystemOneGraphPreset() } : {}),
       ...(scopeProjectId ? { scopeProjectId } : {}),
       ...(trimmedSystemPrompt ? { systemPrompt: trimmedSystemPrompt } : {}),
       ...(backendKind === 'model' ? { temperature: 0.7, topP: 0.95, frequencyPenalty: 0 } : {}),
@@ -396,12 +397,19 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
               </span>
             ) : null}
             {systemOneSelected && (
-              <div
-                role="region"
-                aria-label={uiText('decisionFlow.presetPreview')}
-                style={{ maxHeight: 260, overflow: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 8 }}
-              >
-                <DecisionGraphEditor graph={createSystemOneGraphPreset()} onChange={() => undefined} preview />
+              <div>
+                <strong>Engine de decisão System 1</strong>
+                <p>
+                  Este Agent será criado com o fluxo padrão abaixo: escolhe uma ação autorizada, prepara argumentos, executa a Tool e volta a decidir até
+                  concluir ou atingir o limite de passos. Você poderá editar o fluxo na seção Corre.
+                </p>
+                <div
+                  role="region"
+                  aria-label={uiText('decisionFlow.presetPreview')}
+                  style={{ maxHeight: 260, overflow: 'auto', border: '1px solid var(--lk-border)', borderRadius: 8, padding: 8 }}
+                >
+                  <DecisionGraphEditor graph={createSystemOneGraphPreset()} onChange={() => undefined} preview />
+                </div>
               </div>
             )}
           </div>

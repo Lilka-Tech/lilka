@@ -37,6 +37,8 @@ export const HookPreviewInputSchema = z
     owners: z.object({ user: z.uuid(), project: z.uuid(), agent: z.uuid() }),
     event: HookEventSchema,
     metadata: z.record(z.string(), z.unknown()).default({}),
+    draft: HookDefinitionDraftSchema.optional(),
+    replaceDefinitionId: z.uuid().optional(),
   })
   .strict();
 export const HookExecutionInputSchema = z

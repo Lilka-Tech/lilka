@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { AgentSnapshotSchema, EMPTY_PROJECT_SNAPSHOT } from '@/server/shared/schemas/project-snapshot.schema';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
@@ -71,6 +72,7 @@ describe('portable advisor composition', () => {
       AgentSnapshotSchema.parse({
         ref: 'agent:primary',
         name: 'Primary',
+        decisionGraph: createSystemOneGraphPreset(),
         advisorBindings: [{ agentRef: 'agent:helper', policy }],
       }),
       AgentSnapshotSchema.parse({ ref: 'agent:helper', name: 'Helper' }),
@@ -78,6 +80,7 @@ describe('portable advisor composition', () => {
     await useCase.execute(projectId, snapshot);
     await useCase.execute(projectId, snapshot);
     expect(records.size).toBe(2);
+    expect(records.get(mappings.get('agent:primary')!)?.decisionGraph).toEqual(createSystemOneGraphPreset());
     expect(records.get(mappings.get('agent:primary')!)?.toolCallPermissions).toEqual([
       {
         kind: 'advisor',

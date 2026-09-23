@@ -127,6 +127,7 @@ export class PortableConfigurationProjectionService {
           contextStrategy: agent.contextStrategy,
           agentType: agent.type,
           executionSequence,
+          decisionGraph: agent.decisionGraph ?? null,
           generation: {
             temperature: agent.temperature,
             topP: agent.topP,

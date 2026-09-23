@@ -6,6 +6,7 @@ import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity'
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
 import { EffectiveHookPlanResolver } from '@/server/lilka/hooks/application/planning';
+import type { HookPlanDefinition } from '@/server/lilka/hooks/application/planning/effective-hook-plan-resolver';
 import { HookConfigurationRepository, HookRevisionConflictError } from '@/server/lilka/hooks/domain';
 import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
@@ -142,15 +143,53 @@ export class HookConfigurationService {
       owners: Record<'user' | 'project' | 'agent', string>;
       event: HookEvent;
       metadata: Record<string, unknown>;
+      draft?: HookDefinitionDraft;
+      replaceDefinitionId?: string;
     },
   ) {
     await this.assertOwner(
       actorId,
       input.owners.project === '00000000-0000-0000-0000-000000000000' ? { type: 'user', id: input.owners.user } : { type: 'project', id: input.owners.project },
     );
-    const definitions = (
+    if (input.draft) {
+      if (input.draft.owner.id !== input.owners[input.draft.owner.type]) throw new ForbiddenException('HOOK_PREVIEW_OWNER_MISMATCH');
+      await this.assertOwner(actorId, input.draft.owner);
+      if (input.draft.event.boundary !== input.event.boundary || input.draft.event.phase !== input.event.phase) {
+        throw new ForbiddenException('HOOK_PREVIEW_EVENT_MISMATCH');
+      }
+    }
+    const definitions: HookPlanDefinition[] = (
       await Promise.all((['user', 'project', 'agent'] as const).map((ownerType) => this.repository.listForOwner(ownerType, input.owners[ownerType])))
-    ).flat();
+    ).flat() as HookPlanDefinition[];
+    if (input.draft) {
+      const replaced = input.replaceDefinitionId ? definitions.find((item) => item.id === input.replaceDefinitionId) : null;
+      if (input.replaceDefinitionId && (!replaced || replaced.ownerType !== input.draft.owner.type || replaced.ownerId !== input.draft.owner.id)) {
+        throw new ForbiddenException('HOOK_PREVIEW_REPLACEMENT_FORBIDDEN');
+      }
+      const draft = input.draft;
+      definitions.push({
+        id: input.replaceDefinitionId ?? 'draft',
+        ownerType: draft.owner.type,
+        ownerId: draft.owner.id,
+        boundary: draft.event.boundary,
+        phase: draft.event.phase,
+        resolution: draft.resolution,
+        enabled: draft.enabled,
+        order: draft.order,
+        condition: draft.condition,
+        revision: replaced?.revision ?? 0,
+        actions: draft.actions.map(({ config, failurePolicy }) => ({
+          id: config.id,
+          enabled: config.enabled,
+          order: config.order,
+          revision: 0,
+          condition: config.condition ?? null,
+          config,
+          failurePolicy,
+        })),
+      });
+      if (replaced) definitions.splice(definitions.indexOf(replaced), 1);
+    }
     return this.resolver.resolve({
       event: input.event,
       owners: input.owners,

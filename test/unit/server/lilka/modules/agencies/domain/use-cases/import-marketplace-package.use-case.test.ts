@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 const projectId = 'project-1';
 const projectRepository = {
@@ -162,23 +163,25 @@ describe('ImportMarketplacePackageUseCase', () => {
       ...importInput({
         ...GENERAL_ASSISTANT_PACKAGE,
         semver: '2.0.0',
-        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt' },
+        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, description: 'Updated', systemPrompt: 'New prompt', decisionGraph: createSystemOneGraphPreset() },
       }),
       source,
     });
 
     expect(result.agentId).toBe('agent-existing');
-    expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt' });
+    expect(updated).toMatchObject({ description: 'Updated', systemPrompt: 'New prompt', decisionGraph: createSystemOneGraphPreset() });
   });
 
   it('imports a marketplace agent package', async () => {
     const createdAgents: Array<{ id: string; name: string }> = [];
+    let createdInput: Record<string, unknown> | undefined;
     const useCase = new ImportMarketplacePackageUseCase(
       { info: () => {} } as never,
       { execute: async () => createdAgents } as never,
       { execute: async () => [] } as never,
       {
         execute: async (input) => {
+          createdInput = input;
           const agent = { id: `agent-${createdAgents.length + 1}`, name: input.name as string };
           createdAgents.push(agent);
           return agent;
@@ -193,13 +196,19 @@ describe('ImportMarketplacePackageUseCase', () => {
       projectRepository,
     );
 
-    const result = await useCase.execute(importInput(GENERAL_ASSISTANT_PACKAGE));
+    const result = await useCase.execute(
+      importInput({
+        ...GENERAL_ASSISTANT_PACKAGE,
+        agent: { ...GENERAL_ASSISTANT_PACKAGE.agent, decisionGraph: createSystemOneGraphPreset() },
+      }),
+    );
 
     expect(result.success).toBe(true);
     expect(result.type).toBe('agent');
     expect(result.agentId).toBe('agent-1');
     expect(createdAgents).toHaveLength(1);
     expect(createdAgents[0]?.name).toBe('General Assistant');
+    expect(createdInput?.decisionGraph).toEqual(createSystemOneGraphPreset());
   });
 
   it('resolves marketplace toolRefs into agent permissions', async () => {

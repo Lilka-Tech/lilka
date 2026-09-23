@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
@@ -101,6 +102,14 @@ function createUseCase() {
 }
 
 describe('BuildProjectSnapshotUseCase capability closure', () => {
+  it('exports the Agent-owned System 1 flow with the project snapshot', async () => {
+    const useCase = createUseCase();
+    const agent = (await useCase.agentRepository.findAgentsByIds())[0];
+    agent.toolCallPermissions = [];
+    agent.decisionGraph = createSystemOneGraphPreset();
+    const snapshot = await useCase.execute(projectId);
+    expect(snapshot.harness.agents[0].decisionGraph).toEqual(agent.decisionGraph);
+  });
   it('fails automatic sharing before silently dropping a local custom-tool permission', async () => {
     for (const permission of [
       { kind: 'tool', toolId: 'local-tool', tool: { kind: 'custom' } },

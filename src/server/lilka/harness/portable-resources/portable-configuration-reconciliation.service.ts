@@ -446,6 +446,7 @@ export class PortableConfigurationReconciliationService {
         frequencyPenalty: config.generation.frequencyPenalty,
         reasoningEffort: config.generation.reasoningEffort,
         executionSequence: config.executionSequence as never[],
+        decisionGraph: config.decisionGraph ?? null,
         toolPermissionRefs: config.toolRefs,
         advisorBindings: config.advisorBindings,
         mcpRefs: config.mcpRefs,

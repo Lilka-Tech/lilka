@@ -16,6 +16,7 @@ import { SkillFilePathPolicy } from '@/server/shared/helpers/skill-file-path-pol
 import { PortableConversationProcessingPolicySchema } from '@/server/shared/portable/conversation-processing.schema';
 import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
+import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
 import { HookEventSchema } from '../hooks';
 import {
@@ -375,6 +376,7 @@ export const AgentSnapshotSchema = z.preprocess(
       frequencyPenalty: z.number().nullable().optional(),
       reasoningEffort: z.number().nullable().optional(),
       executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
+      decisionGraph: DecisionGraphV1Schema.nullable().optional(),
       toolPermissionRefs: BoundedRefsSchema.default([]),
       advisorBindings: z
         .array(

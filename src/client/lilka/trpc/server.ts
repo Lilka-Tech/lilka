@@ -747,6 +747,10 @@ const appRouter = t.router({
       .input(HookPreviewInputSchema)
       .output(HookPreviewResponseSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    simulateHookDraft: publicProcedure
+      .input(HookPreviewInputSchema)
+      .output(HookPreviewResponseSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     inspectHookExecutions: publicProcedure
       .input(HookExecutionInputSchema)
       .output(HookExecutionPageSchema)

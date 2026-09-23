@@ -71,6 +71,7 @@ test.describe('configurable System 1 diagram', () => {
     const { projectId, agentId } = await fixture();
     await page.goto(`/projects/${projectId}/harness/workshop/agents/${agentId}/runtime`);
     await expect(page.getByRole('group', { name: 'Decision diagram' })).toBeVisible();
+    await page.getByText('Conectar etapas por formulário').click();
     await page.getByRole('combobox', { name: 'Connection source' }).selectOption('next_action');
     await page.getByRole('combobox', { name: 'Connection result' }).selectOption('blocked');
     await page.getByRole('combobox', { name: 'Connection target' }).selectOption('return_default');
@@ -109,6 +110,9 @@ test.describe('configurable System 1 diagram', () => {
     await dialog.getByRole('button', { name: /Create Agent/i }).click();
     await expect(page.getByRole('region', { name: 'Decision flow diagram' })).toBeVisible();
     await expect(page).toHaveURL(/\/runtime$/);
+    await page.reload();
+    await expect(page.getByRole('region', { name: 'Decision flow diagram' })).toBeVisible();
+    await expect(page.getByRole('spinbutton', { name: 'Máximo de etapas por execução' })).toHaveValue('12');
   });
 
   test('shows the persisted answer, route, terminal effect and revision of an actual run', async ({ page }) => {

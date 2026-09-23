@@ -153,26 +153,6 @@ function useScopedHookMutations() {
   return { create, update, validate };
 }
 
-function useScopedHookPreview(
-  owner: HookOwner,
-  settingsId: string | undefined,
-  projectId: string | null,
-  draft: HookDraft,
-  onPersist?: (owner: HookOwner, draft: HookDraft) => void | Promise<void>,
-) {
-  const owners = effectiveOwners(owner, settingsId, projectId);
-  const usePreview = trpc.hookConfigurationRouter?.previewEffectiveHooks?.useQuery ?? (() => ({ data: undefined, refetch: async () => undefined }));
-  const preview = usePreview(
-    {
-      owners: owners ?? { user: EMPTY_ID, project: EMPTY_ID, agent: EMPTY_ID },
-      event: { boundary: draft.boundary, phase: draft.phase },
-      metadata: {},
-    },
-    { enabled: Boolean(owners && !onPersist) },
-  );
-  return preview;
-}
-
 function effectiveOwners(owner: HookOwner, settingsId: string | undefined, projectId: string | null) {
   const userId = owner.type === 'user' ? owner.id : settingsId;
   if (!userId || (owner.type === 'agent' && !projectId)) return null;
@@ -184,11 +164,11 @@ function effectiveOwners(owner: HookOwner, settingsId: string | undefined, proje
 }
 
 const HOOK_BOUNDARIES: Array<{ id: HookDraft['boundary']; label: string; help: string }> = [
-  { id: 'run', label: 'Execução', help: 'Início e encerramento da execução do Agent.' },
-  { id: 'turn', label: 'Turno', help: 'Antes e depois de cada interação.' },
-  { id: 'context', label: 'Contexto', help: 'Preparação e manutenção do contexto.' },
-  { id: 'model', label: 'Modelo', help: 'Chamadas ao modelo de execução.' },
-  { id: 'tool', label: 'Tool', help: 'Chamadas às Tools autorizadas.' },
+  { id: 'run', label: 'Execução do Agent', help: 'Uma vez por execução: antes de começar, depois de terminar, em erro ou cancelamento.' },
+  { id: 'turn', label: 'Turno da conversa', help: 'A cada interação do Agent com a conversa; pode acontecer várias vezes na mesma execução.' },
+  { id: 'context', label: 'Preparação do contexto', help: 'Quando o contexto é preparado ou atualizado antes de chegar ao modelo.' },
+  { id: 'model', label: 'Chamada ao modelo', help: 'Em cada chamada ao modelo de execução escolhido para o Agent.' },
+  { id: 'tool', label: 'Chamada a uma Tool', help: 'Em cada uso de Tool autorizado pelo Agent, inclusive nos loops de System 1.' },
 ];
 const HOOK_PHASES: Array<{ id: HookDraft['phase']; label: string }> = [
   { id: 'before', label: 'Antes' },
@@ -334,15 +314,32 @@ function HookRuleEditor({
   const [error, setError] = useState<string | null>(null);
   const [diagnostics, setDiagnostics] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [sampleMetadata, setSampleMetadata] = useState('{}');
+  const [previewResult, setPreviewResult] = useState<Awaited<ReturnType<typeof simulate.mutateAsync>> | null>(null);
   const { create, update, validate } = useScopedHookMutations();
+  const simulate = trpc.hookConfigurationRouter.simulateHookDraft.useMutation();
   const settingsQuery = trpc.userSettingsRouter?.queryUserSettings?.useQuery?.();
-  const preview = useScopedHookPreview(
-    owner,
-    settingsQuery?.data ? (settingsQuery.data.activeAccountId ?? settingsQuery.data.id) : undefined,
-    projectId,
-    draft,
-    onPersist,
-  );
+  const testDraft = async () => {
+    setError(null);
+    setPreviewResult(null);
+    try {
+      const metadata = JSON.parse(sampleMetadata) as unknown;
+      if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) throw new Error('Informe um objeto JSON para o evento de teste.');
+      const owners = effectiveOwners(owner, settingsQuery?.data ? (settingsQuery.data.activeAccountId ?? settingsQuery.data.id) : undefined, projectId);
+      if (!owners || onPersist) throw new Error('Não foi possível identificar os escopos deste teste.');
+      setPreviewResult(
+        await simulate.mutateAsync({
+          owners,
+          event: { boundary, phase },
+          metadata: metadata as Record<string, unknown>,
+          draft: toMutationDraft(owner, { ...draft, boundary, phase }),
+          replaceDefinitionId: saved?.id,
+        }),
+      );
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    }
+  };
   const save = async () => {
     setError(null);
     setDiagnostics({});
@@ -363,7 +360,7 @@ function HookRuleEditor({
       onSaved();
       if (result) {
         setDraft(fromSavedDefinition(result));
-        await preview.refetch();
+        setPreviewResult(null);
         if (!saved) onCreated?.();
       }
     } catch (caught) {
@@ -379,14 +376,24 @@ function HookRuleEditor({
       phase={phase}
       saved={saved}
       draft={draft}
-      setDraft={setDraft}
+      setDraft={(next) => {
+        setDraft(next);
+        setPreviewResult(null);
+      }}
       diagnostics={diagnostics}
       agents={agents}
       scripts={scripts}
       saving={saving}
       save={save}
       error={error}
-      preview={preview.data}
+      preview={previewResult}
+      sampleMetadata={sampleMetadata}
+      setSampleMetadata={(next) => {
+        setSampleMetadata(next);
+        setPreviewResult(null);
+      }}
+      testDraft={testDraft}
+      testing={simulate.isPending}
     />
   );
 }
@@ -405,6 +412,10 @@ function HookRuleFields({
   save,
   error,
   preview,
+  sampleMetadata,
+  setSampleMetadata,
+  testDraft,
+  testing,
 }: {
   owner: HookOwner;
   boundary: HookDraft['boundary'];
@@ -418,7 +429,11 @@ function HookRuleFields({
   saving: boolean;
   save: () => Promise<void>;
   error: string | null;
-  preview: ReturnType<typeof useScopedHookPreview>['data'];
+  preview: Awaited<ReturnType<ReturnType<typeof trpc.hookConfigurationRouter.simulateHookDraft.useMutation>['mutateAsync']>> | null;
+  sampleMetadata: string;
+  setSampleMetadata: (value: string) => void;
+  testDraft: () => Promise<void>;
+  testing: boolean;
 }) {
   return (
     <div className="lk-scoped-hooks__rule" data-hook-definition-id={definitionId(saved)}>
@@ -428,7 +443,7 @@ function HookRuleFields({
         </p>
       ) : (
         <p>
-          Nova regra para {boundary} · {phase}
+          Nova regra para {HOOK_BOUNDARIES.find((item) => item.id === boundary)?.label} · {HOOK_PHASES.find((item) => item.id === phase)?.label}
         </p>
       )}
       <HookActionEditor
@@ -443,6 +458,19 @@ function HookRuleFields({
       <button className="lk-scoped-hooks__save" type="button" disabled={saving} onClick={() => void save()}>
         {uiText('hooks.scope.save', { scope: owner.type })}
       </button>
+      <div className="lk-scoped-hooks__simulation">
+        <strong>Testar esta regra antes de salvar</strong>
+        <p>
+          Simula a seleção das regras para {boundary} · {phase}. Nenhuma ação será executada.
+        </p>
+        <label>
+          Dados do evento (JSON, opcional)
+          <textarea value={sampleMetadata} onChange={(event) => setSampleMetadata(event.target.value)} aria-label="Dados do evento de teste" />
+        </label>
+        <button type="button" onClick={() => void testDraft()} disabled={testing}>
+          {testing ? 'Simulando…' : 'Simular plano efetivo'}
+        </button>
+      </div>
       <ScopeFeedback error={error} savedOwner={null} />
       <ScopePreview data={preview} />
     </div>
@@ -475,12 +503,30 @@ function ScopeFeedback({ error, savedOwner }: { error: string | null; savedOwner
   );
 }
 
-function ScopePreview({ data }: { data: ReturnType<typeof useScopedHookPreview>['data'] }) {
+function ScopePreview({
+  data,
+}: {
+  data: Awaited<ReturnType<ReturnType<typeof trpc.hookConfigurationRouter.simulateHookDraft.useMutation>['mutateAsync']>> | null;
+}) {
   if (!data) return null;
+  const selectedActions = data.definitions.reduce<number>((count, definition) => {
+    if (!definition || typeof definition !== 'object' || !('actions' in definition) || !Array.isArray(definition.actions)) return count;
+    return count + definition.actions.filter((action: unknown) => action && typeof action === 'object' && 'applicable' in action && action.applicable).length;
+  }, 0);
+  const winner = data.definitions.find((definition) => planDefinitionId(definition) === data.resolution.winnerId);
   return (
     <section aria-label={uiText('hooks.scope.preview')}>
       <p>
-        {data.resolution.mode} · {data.resolution.winnerId ?? '—'} · {data.resolution.disabled ? uiText('hooks.scope.disabledOverride') : ''}
+        {data.resolution.disabled
+          ? 'A substituição mais específica está desativada: nenhuma substituição herdada entra no lugar. Composições ainda podem atuar.'
+          : data.resolution.winnerId
+            ? `Substituição escolhida: ${safePlanDefinition(winner)}. Ela ocupa o lugar das substituições herdadas do mesmo evento.`
+            : 'Nenhuma regra de substituição foi escolhida para este evento.'}
+      </p>
+      <p>
+        {selectedActions
+          ? `${selectedActions} ação(ões) aplicável(is) na ordem abaixo:`
+          : 'Nenhuma ação será executada com estes dados. Adicione uma ação habilitada para produzir um efeito.'}
       </p>
       <ol>
         {data.definitions.map((definition, index) => (
@@ -502,9 +548,11 @@ function safePlanDefinition(value: unknown): string {
     id?: string;
     ownerType?: string;
     order?: number;
-    actions?: Array<{ id?: string }>;
+    actions?: Array<{ id?: string; applicable?: boolean; config?: { kind?: string } }>;
   };
-  return `${definition.ownerType ?? ''} · ${definition.id ?? ''} · ${definition.order ?? 0} · ${(definition.actions ?? []).map((action) => action.id ?? '').join(', ')}`;
+  const owner = { user: 'Usuário', project: 'Projeto', agent: 'Agent' }[definition.ownerType as HookScope] ?? definition.ownerType;
+  const actions = (definition.actions ?? []).map((action) => `${action.config?.kind ?? 'ação'}${action.applicable === false ? ' (não aplicável)' : ''}`);
+  return `${owner} · ${actions.length ? actions.join(', ') : 'sem ações'} · ordem ${definition.order ?? 0}${definition.id === 'draft' ? ' · rascunho' : ''}`;
 }
 
 function samePlanPosition(left: unknown, right: unknown): boolean {

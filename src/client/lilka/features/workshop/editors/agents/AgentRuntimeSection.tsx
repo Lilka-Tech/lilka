@@ -108,6 +108,10 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   };
   return (
     <div className="lk-agent-runtime">
+      <header>
+        <h2>Configuração da engine do Agent</h2>
+        <p>O modelo executa este Agent. Para System 1, o fluxo e os limites abaixo pertencem ao Agent e acompanham sua configuração compartilhada.</p>
+      </header>
       <RuntimeModelSelector models={models} modelId={modelId} busy={save.isPending} onSelect={saveModel} />
       <RuntimeModelNotice selectedModel={selectedModel} systemOne={systemOne} decisionModels={decisionModels} />
       <RuntimeGraphPanel
@@ -250,6 +254,7 @@ function RuntimeGraphPanel({
     <section className="lk-agent-runtime__flow">
       <span className="lk-agent-runtime__eyebrow">2 · Fluxo de decisão</span>
       <h2>Como a engine decide e repete o loop</h2>
+      {savedRevision === 0 ? <p>Fluxo padrão aplicado ao criar este Agent. Ajuste as etapas e salve para criar uma nova revisão.</p> : null}
       <ol className="lk-agent-runtime__loop">
         <li>
           <strong>Decidir</strong>
