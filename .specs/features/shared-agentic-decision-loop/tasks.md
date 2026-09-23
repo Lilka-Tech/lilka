@@ -109,6 +109,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 **Commit:** `feat(messages): map Agent instructions to choice state`
 
 ### T6: Build authorized decision snapshot
+**Status:** Complete
 **What:** Derive current action candidates, defaults and bounded observations from the Agent Tool catalog.
 **Where:** `src/server/lilka/messages/outbound/adapters/system-one-snapshot.adapter.ts`
 **Depends on:** T5
