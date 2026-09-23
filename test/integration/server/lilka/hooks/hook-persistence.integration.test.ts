@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntitySchema } from 'typeorm';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
+import { EffectiveHookPlanResolver } from '@/server/lilka/hooks/application/planning';
+import { HookRuntimeCoordinator, type RuntimePlan } from '@/server/lilka/hooks/application/runtime';
 import { cascadeDeleteProjectOwnedResources, deleteProjectLocalMetadata } from '@/server/lilka/projects/domain/services/project-deletion-policy';
 
 const AgentScopeSchema = new EntitySchema<{ id: string; scopeProjectId: string | null }>({
@@ -65,6 +67,44 @@ describe('Hook persistence', () => {
     const saved = await repository.createDefinition(definition(), [action(), { ...action(), order: 1, config: { ...action().config, order: 1 } }]);
     expect((await repository.listForOwner('project', ownerId))[0]).toMatchObject({ id: saved.id, ownerType: 'project', ownerId, revision: 1 });
     expect((await repository.listForOwner('project', ownerId))[0]?.actions.map((item) => item.order)).toEqual([0, 1]);
+  });
+  it('reloads customized and disabled Hooks and executes only the effective Actions', async () => {
+    const configured = action();
+    configured.config.config = { note: 'configured by user' };
+    const disabledAction = action();
+    disabledAction.enabled = false;
+    disabledAction.config.enabled = false;
+    const enabled = await repository.createDefinition({ ...definition(), resolution: 'compose', order: 7 }, [configured, disabledAction]);
+    const disabledOverride = await repository.createDefinition({ ...definition(), resolution: 'override', enabled: false, order: 9 }, [action()]);
+
+    // A new repository instance reads the persisted state, as application reload does.
+    const reloaded = await new HookConfigurationRepository(db).listForOwner('project', ownerId);
+    expect(reloaded.find((hook) => hook.id === enabled.id)).toMatchObject({ order: 7, resolution: 'compose' });
+    expect(reloaded.find((hook) => hook.id === disabledOverride.id)).toMatchObject({ enabled: false, resolution: 'override' });
+    expect(reloaded.find((hook) => hook.id === enabled.id)?.actions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: configured.id, enabled: true, config: expect.objectContaining({ config: { note: 'configured by user' } }) }),
+        expect.objectContaining({ id: disabledAction.id, enabled: false }),
+      ]),
+    );
+
+    const plan = new EffectiveHookPlanResolver().resolve({
+      event: { boundary: 'tool', phase: 'after' },
+      owners: { user: randomUUID(), project: ownerId, agent: randomUUID() },
+      metadata: {},
+      definitions: reloaded,
+    });
+    expect(plan.resolution).toMatchObject({ winnerId: disabledOverride.id, disabled: true });
+    const executed: string[] = [];
+    await new HookRuntimeCoordinator().execute({
+      plan: plan as RuntimePlan,
+      state: {},
+      executeAction: async (selected) => {
+        executed.push(selected.id);
+        return {};
+      },
+    });
+    expect(executed).toEqual([configured.id]);
   });
   it('does not leak definitions across owners', async () => {
     await repository.createDefinition(definition(), [action()]);
