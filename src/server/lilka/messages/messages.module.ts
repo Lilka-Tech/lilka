@@ -55,6 +55,7 @@ import { AcpWarmSessionService } from './domain/services/acp-warm-session.servic
 import { AgentCapabilityResolverService } from './domain/services/agent-capability-resolver.service';
 import { AssistantStreamCollectorService } from './domain/services/assistant-stream-collector.service';
 import { ClosedExecutionCheckpointService } from './domain/services/closed-execution-checkpoint.service';
+import { SystemOneCheckpointService } from './domain/services/system-one-checkpoint.service';
 import { ConversationCompactionService } from './domain/services/conversation-compaction.service';
 import { ConversationContextHookService } from './domain/services/conversation-context-hook.service';
 import { ConversationGenerationBootstrapService } from './domain/services/conversation-generation-bootstrap.service';
@@ -97,6 +98,7 @@ import { SkillAdapter } from './outbound/adapters/skill.adapter';
 import { StepContextAdapter } from './outbound/adapters/step-context.adapter';
 import { SubagentExecutorAdapter } from './outbound/adapters/subagent-executor.adapter';
 import { ToolSetBuilderAdapter } from './outbound/adapters/tool-set-builder.adapter';
+import { SystemOneChatAdapter } from './outbound/adapters/system-one-chat.adapter';
 import { UserSettingsAdapter } from './outbound/adapters/user-settings.adapter';
 import { AiStreamMapper } from './outbound/mappers/ai-stream.mapper';
 import { MessageAuthorshipMigrationSeed } from './outbound/seed/message-authorship-migration.seed';
@@ -164,6 +166,8 @@ import { AiStreamLogRedactorService } from './outbound/services/ai-stream-log-re
     FallbackContinuationService,
     ConversationGenerationRunService,
     ClosedExecutionCheckpointService,
+    SystemOneCheckpointService,
+    SystemOneChatAdapter,
     {
       provide: ConversationProjectLookupContract,
       useFactory: (projects: Repository<ProjectEntity>) => ({

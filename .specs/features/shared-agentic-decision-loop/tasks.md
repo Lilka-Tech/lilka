@@ -176,6 +176,7 @@ Phases and tasks run sequentially. The arrows below show immediate within-phase 
 ### Phase 3: Chat integration
 
 ### T11: Dispatch the choice adapter in the normal run
+**Status:** Complete
 **What:** Select the System 1 adapter for a choice ModelEntity within the existing model attempt.
 **Where:** `src/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case.ts`
 **Depends on:** T10

@@ -69,6 +69,7 @@ import { mergePersistableStreamParts } from '../services/stream-part-coalescence
 import { SubagentDialogueCoordinator } from '../services/subagent-dialogue-coordinator.service';
 import { UserPromptParserService } from '../services/user-prompt-parser.service';
 import { PrepareConversationContextUseCase } from './prepare-conversation-context.use-case';
+import { SystemOneChatAdapter } from '../../outbound/adapters/system-one-chat.adapter';
 
 @Injectable()
 export class GenerateConversationStreamUseCase {
@@ -105,6 +106,7 @@ export class GenerateConversationStreamUseCase {
     @Optional() private readonly subagentDialogueCoordinator?: SubagentDialogueCoordinator,
     @Optional() private readonly removedContextSelectionSlot?: never,
     @Optional() private readonly removedTelemetrySlot?: never,
+    @Optional() private readonly systemOneChat?: SystemOneChatAdapter,
   ) {}
 
   private withTurnHookConversationContext(base?: string, turnHook?: string | null): string | undefined {
@@ -584,7 +586,21 @@ export class GenerateConversationStreamUseCase {
               }
               // For the unified sequence, disable internal model fallback (fallbackModels=[])
               // since the unified sequence is the single source of fallback order.
-              resultStream = this.aiContract.generateStream({
+              resultStream = entry.entity.interactionKind === 'choice'
+                ? this.requireSystemOneChat().run({
+                    agent,
+                    model: entry.entity,
+                    userSettings,
+                    userPrompt: resolvedPrompt.prompt,
+                    systemPrompt,
+                    projectId: (conversation.projectId ?? input.projectId) as UUID | null | undefined,
+                    conversationId,
+                    generationRunId,
+                    workspaceRoot: effectiveContext?.currentPath,
+                    signal: attemptSignal,
+                    onProviderRequest: () => this.markJournalCallSent(journalState),
+                  })
+                : this.aiContract.generateStream({
                 userProfileId: privateMemoryPrincipal,
                 agent: { ...agent, systemPrompt, fallbackModels: [] },
                 userSettings,
@@ -614,7 +630,7 @@ export class GenerateConversationStreamUseCase {
                     linkedKnowledgeContext,
                     resolvedPrompt,
                   ),
-              });
+                  });
             }
 
             yield { type: 'generation-progress', phase: 'waiting-provider' };
@@ -1023,6 +1039,11 @@ export class GenerateConversationStreamUseCase {
   private withContextWindowCap(model: ModelEntity, cap: number | null | undefined): ModelEntity {
     const effectiveContextWindow = resolveEffectiveContextWindow(model.contextWindow, cap);
     return effectiveContextWindow === model.contextWindow ? model : ({ ...model, contextWindow: effectiveContextWindow } as ModelEntity);
+  }
+
+  private requireSystemOneChat(): SystemOneChatAdapter {
+    if (!this.systemOneChat) throw new Error('System One chat adapter is unavailable');
+    return this.systemOneChat;
   }
 
   private isRetryableError(error: unknown, backendType: 'acp' | 'model'): boolean {
