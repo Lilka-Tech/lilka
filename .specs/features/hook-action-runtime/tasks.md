@@ -736,9 +736,9 @@ Phases and tasks execute strictly in order. Each phase ends with a Build gate.
 **Requirement**: HAR-38–41, HAR-43, HAR-58–59
 **Tools**: MCP NONE; Skills `tlc-spec-driven`, `git-commit-identity`
 **Done when**:
-- [ ] Agent cards select an existing Agent, edit prompt template, show supported event variables and a redacted resolved preview; Engine choice is displayed from Agent configuration.
-- [ ] Script cards select a registered script, edit structured args/timeout/output limit, and preview cwd/permission/invocation without executing or accepting inline code.
-- [ ] DOM tests cover editable values, validation errors, protected-value redaction, and retained invalid drafts; Quick gate passes; commit is `feat(ui): edit typed hook actions`.
+- [x] Agent cards select an existing Agent, edit prompt template, show supported event variables and a redacted resolved preview; Engine choice is displayed from Agent configuration.
+- [x] Script cards select a registered script, edit structured args/timeout/output limit, and preview cwd/permission/invocation without executing or accepting inline code.
+- [x] DOM tests cover editable values, validation errors, protected-value redaction, and retained invalid drafts; Quick gate passes; commit is `feat(ui): edit typed hook actions`.
 **Tests**: unit
 **Gate**: quick
 

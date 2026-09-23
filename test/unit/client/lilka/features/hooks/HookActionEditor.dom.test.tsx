@@ -164,3 +164,101 @@ it('redacts protected values', () => {
   expect(redactProtectedEditorValue('token=abc')).toBe('[REDACTED]');
   expect(redactProtectedEditorValue('public-id')).toBe('public-id');
 });
+it('edits an Agent selection and prompt with an event-variable preview and configured Engine', async () => {
+  let value!: HookDraft;
+  const initial = {
+    ...emptyHookDraft(),
+    actions: [
+      { id: 'agent-action', kind: 'agent' as const, enabled: true, order: 1, reference: '', input: '', promptTemplate: '', failurePolicy: 'stop' as const },
+    ],
+  };
+  await render(
+    async (container, change) => {
+      await change('agent-action agent', 'agent-1');
+      await change('agent-action prompt template', 'Handle {{event.boundary}} {{event.phase}}');
+      expect(value.actions[0]).toMatchObject({ reference: 'agent-1', promptTemplate: 'Handle {{event.boundary}} {{event.phase}}' });
+      expect(container.textContent).toContain('Engine: Fast');
+      expect(container.textContent).toContain('{{event.boundary}}');
+      expect(container.querySelector('[aria-label="agent-action prompt preview"]')?.textContent).toBe('Handle run before');
+    },
+    {
+      initial,
+      agents: [{ id: 'agent-1', name: 'Normal Agent', engine: 'Fast' }],
+      onChange: (draft) => {
+        value = draft;
+      },
+    },
+  );
+});
+it('edits a registered script and keeps invalid argument drafts with redacted preview', async () => {
+  let value!: HookDraft;
+  const initial = {
+    ...emptyHookDraft(),
+    actions: [
+      {
+        id: 'script-action',
+        kind: 'script' as const,
+        enabled: true,
+        order: 1,
+        reference: '',
+        input: '',
+        scriptArgs: '[]',
+        timeoutMs: 1000,
+        outputLimit: 100,
+        failurePolicy: 'stop' as const,
+      },
+    ],
+  };
+  await render(
+    async (container, change) => {
+      await change('script-action script', 'skill-1:cleanup');
+      await change('script-action args', '{invalid token=private');
+      await change('script-action timeout', '2000');
+      await change('script-action output limit', '64');
+      expect(value.actions[0]).toMatchObject({ reference: 'skill-1:cleanup', scriptArgs: '{invalid token=private', timeoutMs: 2000, outputLimit: 64 });
+      expect(container.querySelector('[aria-label="script-action args"]')?.textContent).toContain('{invalid token=private');
+      expect(container.querySelector('[aria-label="script-action script preview"]')?.textContent).toBe('[REDACTED]');
+      expect(container.querySelector('[aria-label="script-action code"]')).toBeNull();
+    },
+    {
+      initial,
+      scripts: [{ id: 'skill-1:cleanup', name: 'Cleanup', cwd: '/project', permission: 'allowed' }],
+      onChange: (draft) => {
+        value = draft;
+      },
+    },
+  );
+});
+it('shows a field diagnostic while retaining an invalid Agent prompt draft', async () => {
+  let value!: HookDraft;
+  const initial = {
+    ...emptyHookDraft(),
+    actions: [
+      {
+        id: 'agent-action',
+        kind: 'agent' as const,
+        enabled: true,
+        order: 1,
+        reference: 'agent-1',
+        input: '',
+        promptTemplate: '',
+        failurePolicy: 'stop' as const,
+      },
+    ],
+  };
+  await render(
+    async (container, change) => {
+      await change('agent-action prompt template', '{{unsupported}}');
+      expect(value.actions[0].promptTemplate).toBe('{{unsupported}}');
+      expect(container.querySelector('[aria-label="agent-action prompt preview"]')?.textContent).toBe('Unsupported prompt variable');
+      expect(container.querySelector('[data-field="actions.0.config.inputTemplate"]')?.textContent).toBe('Invalid prompt');
+    },
+    {
+      initial,
+      diagnostics: { 'actions.0.config.inputTemplate': 'Invalid prompt' },
+      onChange: (draft) => {
+        value = draft;
+      },
+    },
+  );
+});
