@@ -463,7 +463,11 @@ function RuntimeOperationRow({ operation }: { operation: RuntimeOperation }) {
             </div>
             <div>
               <dt>{uiText('operational.limits')}</dt>
-              <dd>{[limits, typeof stepLimit === 'number' ? uiText('projects.behaviors.agentRuntime.steps', { count: stepLimit }) : ''].filter(Boolean).join(' · ') || '—'}</dd>
+              <dd>
+                {[limits, typeof stepLimit === 'number' ? uiText('projects.behaviors.agentRuntime.steps', { count: stepLimit }) : '']
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
+              </dd>
             </div>
             {choiceContract ? (
               <>
@@ -473,11 +477,11 @@ function RuntimeOperationRow({ operation }: { operation: RuntimeOperation }) {
                 </div>
                 <div>
                   <dt>{uiText('projects.behaviors.agentRuntime.directToolResult')}</dt>
-                  <dd>{
-                    choiceContract.terminal.includes('send_tool_result')
+                  <dd>
+                    {choiceContract.terminal.includes('send_tool_result')
                       ? uiText('projects.behaviors.agentRuntime.available')
-                      : uiText('projects.behaviors.agentRuntime.unavailable')
-                  }</dd>
+                      : uiText('projects.behaviors.agentRuntime.unavailable')}
+                  </dd>
                 </div>
                 <div>
                   <dt>{uiText('projects.behaviors.agentRuntime.delegationPath')}</dt>
@@ -507,9 +511,7 @@ function choiceContractSummary(contract: unknown): { terminal: string[]; default
   return {
     terminal: Array.isArray(neutral?.terminal) ? neutral.terminal.filter((value): value is string => typeof value === 'string') : [],
     defaults: Array.isArray(neutral?.defaults)
-      ? neutral.defaults.flatMap((value) =>
-          value && typeof value === 'object' && 'label' in value && typeof value.label === 'string' ? [value.label] : [],
-        )
+      ? neutral.defaults.flatMap((value) => (value && typeof value === 'object' && 'label' in value && typeof value.label === 'string' ? [value.label] : []))
       : [],
   };
 }

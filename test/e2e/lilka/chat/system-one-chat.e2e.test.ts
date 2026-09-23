@@ -142,10 +142,12 @@ test('Agent Runtime tab shows the complete choice plan from the live inspector',
   const agentsResponse = await fetch(`${baseUrl()}/trpc/agentRouter.queryAgentsByProject?input=${encodeURIComponent(JSON.stringify({ projectId }))}`);
   const agents = (await agentsResponse.json()) as { result: { data: Array<{ id: string; name: string }> } };
   const agent = agents.result.data.find((item) => item.name === 'Inspector E2E Agent');
-  expect(agent).toBeDefined();
-  const inspected = await fetch(`${baseUrl()}/trpc/agentRouter.queryAgentEffectiveRuntime?input=${encodeURIComponent(JSON.stringify({ agentId: agent!.id, projectId }))}`);
+  if (!agent) throw new Error('Inspector E2E Agent was not seeded');
+  const inspected = await fetch(
+    `${baseUrl()}/trpc/agentRouter.queryAgentEffectiveRuntime?input=${encodeURIComponent(JSON.stringify({ agentId: agent.id, projectId }))}`,
+  );
   expect(inspected.ok).toBe(true);
-  await page.goto(`/projects/${projectId}/harness/workshop/agents/${agent!.id}/runtime`);
+  await page.goto(`/projects/${projectId}/harness/workshop/agents/${agent.id}/runtime`);
   const summary = page.getByRole('region', { name: /Effective runtime summary|Resumo do runtime efetivo/ });
   await expect(summary).toBeVisible({ timeout: 20_000 });
   await expect(summary.getByText('jev-latest')).toBeVisible();
