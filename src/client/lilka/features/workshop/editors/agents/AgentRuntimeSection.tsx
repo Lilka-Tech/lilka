@@ -64,9 +64,9 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     setSavedRevision(agent.decisionGraph?.revision ?? null);
   }, [agent.id]);
   const saveModel = async (nextModelId: string) => {
+    if (!nextModelId) return;
     const previousModelId = modelId;
     setModelId(nextModelId);
-    if (!nextModelId) return;
     try {
       const nextGraph = await persistSelectedModel({
         agentId: agent.id,
@@ -150,7 +150,9 @@ function RuntimeModelSelector({
       <p>Escolha o modelo que executa este Agent. As Tools autorizadas são configuradas em Capacidades.</p>
       <label htmlFor="agent-runtime-model">LLM</label>
       <select id="agent-runtime-model" aria-label="Modelo de execução" value={modelId} disabled={busy} onChange={(event) => void onSelect(event.target.value)}>
-        <option value="">Selecione um modelo</option>
+        <option value="" disabled={Boolean(modelId)}>
+          Selecione um modelo
+        </option>
         {models.map((model) => (
           <option key={model.id} value={model.id}>
             {model.name}

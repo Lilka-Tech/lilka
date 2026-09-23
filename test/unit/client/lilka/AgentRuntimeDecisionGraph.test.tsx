@@ -209,6 +209,19 @@ it('saves one selected model and hides decision controls for a generative LLM', 
     expect(root.textContent).not.toContain('Criar fluxo de decisão');
   }));
 
+it('does not clear a saved runtime through the empty selector option', async () =>
+  mount(async ({ root }) => {
+    const model = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
+    expect(model.querySelector<HTMLOptionElement>('option[value=""]')?.disabled).toBe(true);
+    await act(async () => {
+      model.value = '';
+      model.dispatchEvent(new (model.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+    });
+    expect(model.value).toBe('choice-model');
+    expect(root.querySelector('[aria-label="Decision flow diagram"]')).not.toBeNull();
+    expect(saveCalls).toHaveLength(0);
+  }));
+
 it('connects a canvas output, saves it, and restores its route (CSOL-09/18)', async () =>
   mount(async ({ root, click, render }) => {
     await click('Add terminal');
