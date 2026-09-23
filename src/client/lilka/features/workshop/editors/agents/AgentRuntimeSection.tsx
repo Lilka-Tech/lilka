@@ -62,7 +62,13 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
       ) : (
         <p>Decision flow is not configured for this Agent.</p>
       )}
-      {runtime.data ? <AgentRuntimeMatrix operations={runtime.data.operations} effectivePolicyHash={runtime.data.effectivePolicyHash} /> : null}
+      {runtime.data ? (
+        <AgentRuntimeMatrix
+          operations={runtime.data.operations}
+          effectivePolicyHash={runtime.data.effectivePolicyHash}
+          decisionGraph={runtime.data.decisionGraph}
+        />
+      ) : null}
       <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={projectId ? ['user', 'project'] : ['user']} />
     </div>
   );

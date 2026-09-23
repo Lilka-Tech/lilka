@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import type { RuntimeInspectionPort } from '@/server/shared/modules/runtime/runtime-inspection.port';
 
 const EngineInspectionSchema = z.object({
@@ -65,6 +66,15 @@ export const RuntimeInspectionSchema = z.object({
       message: z.string(),
     }),
   ),
+  decisionGraph: z
+    .object({
+      version: z.number().int(),
+      revision: z.number().int(),
+      questions: z.array(z.object({ id: z.string(), kind: z.enum(['choice', 'noul', 'score']), prompt: z.string(), enabled: z.boolean(), order: z.number() })),
+      routes: z.array(z.object({ id: z.string(), from: z.string(), port: z.string(), to: z.string(), priority: z.number(), enabled: z.boolean() })),
+      diagnostics: z.array(z.object({ code: z.string(), message: z.string() })),
+    })
+    .nullable(),
 });
 
 type InspectionInput = {
@@ -105,6 +115,7 @@ export class AgentRuntimeInspector {
     }
     const effectivePlanHash = hash(engines.map(({ kind, ref }: any) => ({ kind, ref })));
     const primary = engines[0] ?? null;
+    const graphInfo = inspectGraph(input.agent);
     const allowedTools = (input.agent.toolCallPermissions ?? [])
       .flatMap((permission: any) => [
         ...(permission.tool?.name ? [permission.tool.name] : []),
@@ -113,43 +124,7 @@ export class AgentRuntimeInspector {
       ])
       .sort();
     const defaults = (input.agent.defaultResponses ?? []).map((response: any) => ({ id: response.id, label: response.label }));
-    const operations = engines.map((engine: any, index: number) => ({
-      operation: `engine:${index + 1}`,
-      controller: 'generative' as const,
-      engine,
-      questionKind: engine.interactionKind === 'choice' ? ('choice' as const) : null,
-      fallbackOn: index < engines.length - 1 ? ['provider_error', 'unsupported_capability'] : [],
-      onUnsupported: index < engines.length - 1 ? ('skip' as const) : ('error' as const),
-      source: 'agent' as const,
-      capabilityScope: {
-        allowed: engine.interactionKind === 'choice' ? allowedTools : engine.capabilities,
-        denied: [],
-        dynamicCatalog: true as const,
-      },
-      argumentCoverage:
-        engine.interactionKind === 'choice'
-          ? { status: 'dynamic' as const, sources: ['tool_observation', 'validated_user_input'] }
-          : { status: 'not_applicable' as const, sources: [] },
-      contractStatus: engine.interactionKind === 'choice' ? ('available' as const) : ('not_applicable' as const),
-      contractReason: engine.interactionKind === 'choice' ? undefined : 'engine_execution_uses_provider_contract',
-      contract:
-        engine.interactionKind === 'choice'
-          ? {
-              providerNeutral: {
-                question: 'next_action',
-                actions: allowedTools,
-                defaults,
-                terminal: ['send_tool_result', 'send_default_response', 'ask_user', 'blocked'],
-              },
-              wire: { endpoint: '/v1/systemone', questionKind: 'choice', state: 'trusted Agent instructions plus separate user and Tool observations' },
-              normalization: { accepted: 'offered choice ID only' },
-            }
-          : undefined,
-      executionLimits: engine.interactionKind === 'choice' ? { maxSteps: 12, inputCheckpoint: true } : undefined,
-      limits: { timeoutMs: null, maxRetries: null, minConfidence: null },
-      status: 'compatible' as const,
-      diagnostics: [],
-    }));
+    const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults, graphInfo));
     return RuntimeInspectionSchema.parse({
       controller: 'generative',
       effectivePolicyHash: effectivePlanHash,
@@ -171,6 +146,7 @@ export class AgentRuntimeInspector {
       toolRoutingEngine: primary ? { kind: primary.kind, ref: primary.ref } : { kind: 'none', ref: null },
       operations,
       compatibilityDiagnostics: diagnostics,
+      decisionGraph: graphInfo.inspection,
     });
   }
 }
@@ -183,4 +159,90 @@ function capabilities(type: string, entity: any): string[] {
 
 function hash(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
+
+type GraphInspection = z.infer<typeof RuntimeInspectionSchema>['decisionGraph'];
+type GraphInfo = { inspection: GraphInspection; maxSteps?: number; diagnostics: Array<{ code: string; message: string }> };
+
+function inspectGraph(agent: any): GraphInfo {
+  const graph = agent.decisionGraph ?? null;
+  if (!graph) return { inspection: null, diagnostics: [] };
+  const questions = graph.nodes.filter((node: any) => ['choice', 'noul', 'score'].includes(node.kind));
+  const selectedModel = (agent.resolvedExecutionSequence ?? []).find(
+    (entry: any) => entry.type === 'model' && entry.entity?.interactionKind === 'choice',
+  )?.entity;
+  const supported = selectedModel ? decisionQuestionKindsFor(selectedModel) : [];
+  const diagnostics = questions
+    .filter((node: any) => node.enabled && !supported.includes(node.kind))
+    .map((node: any) => ({ code: 'unsupported_question_kind', message: `${node.id}: ${node.kind} is unsupported by the selected Engine` }));
+  return {
+    maxSteps: graph.maxSteps,
+    diagnostics,
+    inspection: {
+      version: graph.version,
+      revision: graph.revision,
+      questions: questions.map((node: any) => ({ id: node.id, kind: node.kind, prompt: node.prompt, enabled: node.enabled, order: node.order })),
+      routes: graph.edges.map((edge: any) => ({ id: edge.id, from: edge.from, port: edge.port, to: edge.to, priority: edge.priority, enabled: edge.enabled })),
+      diagnostics,
+    },
+  };
+}
+
+function choiceContract(allowedTools: string[], defaults: Array<{ id: string; label: string }>, graphInfo: GraphInfo) {
+  if (graphInfo.inspection) return { providerNeutral: { questions: graphInfo.inspection.questions.map(({ id, kind, prompt }) => ({ id, kind, prompt })) } };
+  return {
+    providerNeutral: {
+      question: 'next_action',
+      actions: allowedTools,
+      defaults,
+      terminal: ['send_tool_result', 'send_default_response', 'ask_user', 'blocked'],
+    },
+    wire: { endpoint: '/v1/systemone', questionKind: 'choice', state: 'trusted Agent instructions plus separate user and Tool observations' },
+    normalization: { accepted: 'offered choice ID only' },
+  };
+}
+
+function inspectEngineOperation(
+  engine: z.infer<typeof EngineInspectionSchema>,
+  index: number,
+  total: number,
+  allowedTools: string[],
+  defaults: Array<{ id: string; label: string }>,
+  graphInfo: GraphInfo,
+) {
+  return {
+    operation: `engine:${index + 1}`,
+    controller: 'generative' as const,
+    engine,
+    fallbackOn: index < total - 1 ? ['provider_error', 'unsupported_capability'] : [],
+    onUnsupported: index < total - 1 ? ('skip' as const) : ('error' as const),
+    source: 'agent' as const,
+    limits: { timeoutMs: null, maxRetries: null, minConfidence: null },
+    ...(engine.interactionKind === 'choice' ? choiceOperationFields(allowedTools, defaults, graphInfo) : genericOperationFields(engine.capabilities)),
+  };
+}
+
+function choiceOperationFields(allowedTools: string[], defaults: Array<{ id: string; label: string }>, graphInfo: GraphInfo) {
+  return {
+    questionKind: 'choice' as const,
+    capabilityScope: { allowed: allowedTools, denied: [], dynamicCatalog: true as const },
+    argumentCoverage: { status: 'dynamic' as const, sources: ['tool_observation', 'validated_user_input'] },
+    contractStatus: 'available' as const,
+    contract: choiceContract(allowedTools, defaults, graphInfo),
+    executionLimits: { maxSteps: graphInfo.maxSteps ?? 12, inputCheckpoint: true },
+    status: graphInfo.diagnostics.length ? ('incompatible' as const) : ('compatible' as const),
+    diagnostics: graphInfo.diagnostics,
+  };
+}
+
+function genericOperationFields(capabilities: string[]) {
+  return {
+    questionKind: null,
+    capabilityScope: { allowed: capabilities, denied: [], dynamicCatalog: true as const },
+    argumentCoverage: { status: 'not_applicable' as const, sources: [] },
+    contractStatus: 'not_applicable' as const,
+    contractReason: 'engine_execution_uses_provider_contract',
+    status: 'compatible' as const,
+    diagnostics: [],
+  };
 }

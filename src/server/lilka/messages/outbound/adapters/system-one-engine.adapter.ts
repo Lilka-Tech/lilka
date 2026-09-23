@@ -31,6 +31,7 @@ type GraphAnswerResult =
 
 export type RunInput = {
   model: string;
+  engineId?: string;
   systemPrompt?: string | null;
   instructionBlocks?: Parameters<SystemOneStateAdapter['compose']>[0]['instructionBlocks'];
   userMessages: string[];
@@ -116,7 +117,8 @@ export class SystemOneEngineAdapter {
       [...(input.resume?.observations ?? [])],
       new Set(input.resume?.completedEffectFingerprints ?? []),
     );
-    return await (yield* runner.run());
+    const result = await (yield* runner.run());
+    return { ...result, providerMetadata: { ...result.providerMetadata, graphEngine: input.engineId ?? input.model } };
   }
 
   private async *graphAnswer(

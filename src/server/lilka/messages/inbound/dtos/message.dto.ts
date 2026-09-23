@@ -6,6 +6,7 @@ import type { UUID } from '@/server/shared/types/uuid';
 import { createEntitySchemas } from '@/server/shared/zod/entity-zod';
 import { UuidSchema } from '@/server/shared/zod/uuid.schema';
 import { MessageEntity } from '../../domain/entities/message.entity';
+import { GraphExecutionSchema } from '../../domain/services/decision-graph-execution-inspection';
 
 export const MessageSchemas = createEntitySchemas(MessageEntity, {
   omitFromCreate: ['id', 'createdAt', 'conversation', 'task', 'step'],
@@ -181,6 +182,7 @@ export const ConversationGenerationRunSchema = z.object({
       }),
     )
     .default([]),
+  graphExecution: GraphExecutionSchema.optional(),
 });
 export const ConversationGenerationRunHistorySchema = ConversationGenerationRunSchema.extend({
   conversationTitle: z.string().nullable(),

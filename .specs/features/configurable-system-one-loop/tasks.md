@@ -185,15 +185,15 @@ T13 → T14
 **Tests:** unit, co-located `test/unit/client/lilka/NewAgentDecisionPreset.test.tsx`
 **Gate:** quick
 
-### T12: Inspect graph compatibility and executed path
+### T12: Inspect graph compatibility and executed path ✅
 
 **What:** Render effective question capabilities and the actual question-to-effect path in runtime and run inspection.
-**Where:** `src/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix.tsx`
+**Where:** `src/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix.tsx`, `src/client/lilka/features/console/views/AgentsView/tabs/RunsTab.tsx`, server Agent runtime inspection, graph runner metadata, Message repository, generation run service and DTO
 **Depends on:** T11
 **Reuses:** Existing runtime inspection and RunsTab trace shapes.
 **Requirement:** CSOL-11, 19, 22
 **Done when:** Inspection shows graph revision, question kind, answer, route, Engine, effect, and safe errors; at least 4 UI outcomes pass.
-**Tests:** unit, co-located `test/unit/client/lilka/DecisionGraphInspection.test.tsx`
+**Tests:** unit and persisted Message integration, `test/unit/client/lilka/DecisionGraphInspection*.test.tsx`, `test/integration/server/lilka/messages/decision-graph-run-inspection.integration.test.ts`
 **Gate:** build
 
 #### Phase 4: Acceptance

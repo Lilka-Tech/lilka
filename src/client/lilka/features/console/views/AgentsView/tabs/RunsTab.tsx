@@ -9,6 +9,7 @@ import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import type { GraphExecution } from '@/server/lilka/messages/domain/services/decision-graph-execution-inspection';
 import type { TaskResponse } from '@/server/lilka/tasks/inbound/dtos/task.dto';
 
 export interface RunsTabProps {
@@ -58,6 +59,7 @@ type ConversationRun = {
     durationMs: number;
     outcome: string;
   }>;
+  graphExecution?: GraphExecution;
 };
 
 type RunRow =
@@ -510,6 +512,7 @@ export function ConversationRunDetails({
     <div style={{ minWidth: 0, display: 'grid', gap: 6 }}>
       {href ? <Link to={href}>{title}</Link> : <span>{title}</span>}
       {run.executorKind === 'closed' ? <ClosedRunActivity run={run} closedTrace={closedTrace} /> : null}
+      {run.graphExecution ? <GraphRunActivity execution={run.graphExecution} /> : null}
       {run.status === 'waiting_input' && waitingInput ? (
         <ResumeRunForm
           run={run}
@@ -553,6 +556,28 @@ function ClosedRunActivity({ run, closedTrace }: { run: ConversationRun; closedT
         </dd>
       </dl>
       <ActivityList closedTrace={closedTrace} activity={run.activity ?? []} />
+    </details>
+  );
+}
+
+function GraphRunActivity({ execution }: { execution: GraphExecution }) {
+  return (
+    <details>
+      <summary>
+        Decision graph v{execution.version} · revision {execution.revision} · Engine {execution.engine}
+      </summary>
+      <ol aria-label="Executed decision path">
+        {execution.path.map((step, index) => (
+          <li key={`${index}:${step.nodeId}:${step.kind}`}>
+            <strong>
+              {index + 1}. {step.nodeId} · {step.kind}
+            </strong>
+            {step.answer ? ` · answer ${JSON.stringify(step.answer)}` : ''}
+            {step.routeId ? ` · route ${step.routeId}` : ''}
+            {step.effect ? ` · effect ${step.effect}` : ''}
+          </li>
+        ))}
+      </ol>
     </details>
   );
 }

@@ -31,6 +31,10 @@ export class MessagesRepositoryAdapter implements MessagesRepository {
     return result;
   }
 
+  async findAssistantByGenerationRunId(runId: string): Promise<MessageEntity | null> {
+    return await this.messageRepo.findOne({ where: { generationRunId: runId, role: MessageRole.ASSISTANT }, order: { createdAt: 'DESC' } });
+  }
+
   async findHistoryByTaskId(taskId: UUID): Promise<MessageEntity[]> {
     this.logger.info(`Quering history by task id: ${taskId}`);
 

@@ -96,6 +96,7 @@ export class SystemOneChatAdapter {
     };
     return new SystemOneEngineAdapter().run({
       model: input.model.name,
+      engineId: input.model.id,
       systemPrompt: input.systemPrompt,
       instructionBlocks: input.instructionBlocks,
       userMessages: input.userMessages ?? [input.userPrompt],

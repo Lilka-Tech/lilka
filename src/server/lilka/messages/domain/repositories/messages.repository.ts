@@ -5,6 +5,7 @@ import { MessageEntity } from '../entities/message.entity';
 
 export abstract class MessagesRepository {
   abstract findById(id: UUID): Promise<MessageEntity>;
+  abstract findAssistantByGenerationRunId(runId: string): Promise<MessageEntity | null>;
   abstract findHistoryByTaskId(taskId: UUID): Promise<MessageEntity[]>;
   abstract findHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]>;
   abstract findContextHistoryByConversationId(conversationId: UUID): Promise<MessageEntity[]>;

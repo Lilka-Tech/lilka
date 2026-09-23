@@ -132,7 +132,7 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-08 | Typed questions | T1, T9 | Implemented; feature validation pending |
 | CSOL-09 | Typed questions | T1, T9 | Implemented; feature validation pending |
 | CSOL-10 | Typed questions | T4 | In progress |
-| CSOL-11 | Typed questions | T3 | In progress |
+| CSOL-11 | Typed questions | T3, T12 | Implemented; feature validation pending |
 | CSOL-12 | Safe effects | T5 | In progress |
 | CSOL-13 | Safe effects | T4 | In progress |
 | CSOL-14 | Safe effects | T4 | In progress |
@@ -140,10 +140,10 @@ A System 1 Agent currently receives a hard-coded `next_action` Choice, optional 
 | CSOL-16 | Safe effects | T3 | In progress |
 | CSOL-17 | Safe effects | T1 | In progress |
 | CSOL-18 | Inspection | T10 | Implemented; feature validation pending |
-| CSOL-19 | Inspection | Specify | Pending |
-| CSOL-20 | Inspection | Specify | Pending |
+| CSOL-19 | Inspection | T12 | Implemented; feature validation pending |
+| CSOL-20 | Inspection | T12, T13 | Implemented; feature validation pending |
 | CSOL-21 | Inspection | T11 | Implemented; feature validation pending |
-| CSOL-22 | Edge cases | Specify | Pending |
+| CSOL-22 | Edge cases | T12 | Implemented; feature validation pending |
 | CSOL-23 | Edge cases | T1 | In progress |
 | CSOL-24 | Edge cases | Specify | Pending |
 

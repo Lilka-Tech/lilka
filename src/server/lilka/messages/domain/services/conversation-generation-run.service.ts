@@ -8,6 +8,7 @@ import type { GenerationInterruptionCode, MessageStreamChunk } from '@/server/sh
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ConversationGenerationRunEntity } from '../entities/conversation-generation-run.entity';
 import { ConversationGenerationRunRepository } from '../repositories/conversation-generation-run.repository';
+import { MessagesRepository } from '../repositories/messages.repository';
 import type {
   ClosedConversationExecutionSession,
   ClosedExecutionCheckpoint,
@@ -19,6 +20,7 @@ import { dispatchAgentExecution } from './agent-execution-dispatch';
 import { ClosedConversationSessionService } from './closed-conversation-session.service';
 import { ClosedExecutionCheckpointService } from './closed-execution-checkpoint.service';
 import { CONVERSATION_INTERRUPTED_BY_RESTART_MESSAGE, isConversationGenerationActiveStatus } from './conversation-orphan.helper';
+import { type GraphExecution, graphExecutionFromMetadata } from './decision-graph-execution-inspection';
 import { isInternalPersistenceError } from './internal-persistence-error';
 import { StreamIdleTimeoutError } from './stream-idle-timeout';
 import { SubagentDialogueCoordinator } from './subagent-dialogue-coordinator.service';
@@ -60,6 +62,7 @@ export type ConversationGenerationRunSnapshot = {
   };
   activity?: Array<{ kind: 'observation' | 'effect'; ref: string }>;
   closedTrace?: ClosedExecutionResult['trace'];
+  graphExecution?: GraphExecution;
 };
 
 type ConversationGenerationRun = Omit<ConversationGenerationRunSnapshot, 'conversationId'> & {
@@ -204,6 +207,8 @@ export class ConversationGenerationRunService {
     private readonly closedSessionFactory?: ClosedConversationSessionService,
     @Optional()
     private readonly systemOneCheckpoints?: SystemOneCheckpointService,
+    @Optional()
+    private readonly messagesRepository?: MessagesRepository,
   ) {
     this.emitter.setMaxListeners(100);
     this.cleanupTimer = setInterval(() => this.pruneCompletedRuns(), 60_000);
@@ -490,13 +495,13 @@ export class ConversationGenerationRunService {
     const live = this.runs.get(runId);
     if (live?.conversationId) {
       if (!this.isActive(live)) await live.settlement;
-      return this.toResponse(live);
+      return this.withGraphExecution(this.toResponse(live));
     }
 
     const persisted = await this.runRepo.findById(runId);
     if (!persisted?.conversationId) return null;
 
-    return this.persistedToSnapshot(persisted);
+    return this.withGraphExecution(this.persistedToSnapshot(persisted));
   }
 
   async queryLatestByConversationId(conversationId: UUID): Promise<ConversationGenerationRunSnapshot | null> {
@@ -504,7 +509,7 @@ export class ConversationGenerationRunService {
     if (active) return active;
     const persisted = await this.runRepo.findLatestByConversationId(conversationId);
     if (!persisted?.conversationId) return null;
-    return {
+    return this.withGraphExecution({
       runId: persisted.id,
       conversationId: persisted.conversationId,
       agentId: persisted.agentId,
@@ -517,7 +522,7 @@ export class ConversationGenerationRunService {
       interruptedBackend: persisted.interruptedBackend ?? undefined,
       interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
       ...this.persistedClosedMetadata(persisted),
-    };
+    });
   }
 
   respondAcpUserPrompt(input: {
@@ -550,13 +555,15 @@ export class ConversationGenerationRunService {
       projectId: input.projectId,
       limit: input.limit,
     });
-    return runs
-      .filter((run) => Boolean(run.conversationId))
-      .map((run) => ({
-        ...this.persistedToSnapshot(run),
-        conversationTitle: run.conversation?.title ?? null,
-        projectId: run.conversation?.projectId ?? null,
-      }));
+    return Promise.all(
+      runs
+        .filter((run) => Boolean(run.conversationId))
+        .map(async (run) => ({
+          ...(await this.withGraphExecution(this.persistedToSnapshot(run))),
+          conversationTitle: run.conversation?.title ?? null,
+          projectId: run.conversation?.projectId ?? null,
+        })),
+    );
   }
 
   async *subscribe(runId: UUID, signal?: AbortSignal, options?: { fromEventIndex?: number }): AsyncIterable<MessageStreamChunk> {
@@ -941,6 +948,13 @@ export class ConversationGenerationRunService {
       interruptionTimeoutMs: persisted.interruptionTimeoutMs ?? undefined,
       ...this.persistedClosedMetadata(persisted),
     };
+  }
+
+  private async withGraphExecution(snapshot: ConversationGenerationRunSnapshot): Promise<ConversationGenerationRunSnapshot> {
+    if (!this.messagesRepository || snapshot.executorKind === 'closed') return snapshot;
+    const message = await this.messagesRepository.findAssistantByGenerationRunId(snapshot.runId);
+    const graphExecution = graphExecutionFromMetadata(message?.providerMetadata);
+    return graphExecution ? { ...snapshot, graphExecution } : snapshot;
   }
 
   private requireRun(runId: UUID): ConversationGenerationRun {

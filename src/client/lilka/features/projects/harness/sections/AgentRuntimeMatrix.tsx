@@ -40,7 +40,23 @@ type RuntimeOperation = {
   diagnostics: Array<{ code: string; message: string }>;
 };
 
-export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operations: RuntimeOperation[]; effectivePolicyHash: string }) {
+type DecisionGraphInspection = {
+  version: number;
+  revision: number;
+  questions: Array<{ id: string; kind: 'choice' | 'noul' | 'score'; prompt: string; enabled: boolean; order: number }>;
+  routes: Array<{ id: string; from: string; port: string; to: string; priority: number; enabled: boolean }>;
+  diagnostics: Array<{ code: string; message: string }>;
+};
+
+export function AgentRuntimeMatrix({
+  operations,
+  effectivePolicyHash,
+  decisionGraph,
+}: {
+  operations: RuntimeOperation[];
+  effectivePolicyHash: string;
+  decisionGraph?: DecisionGraphInspection | null;
+}) {
   return (
     <section className={styles.runtimeMatrix} aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
       <header className={styles.runtimeMatrixHeader}>
@@ -54,6 +70,34 @@ export function AgentRuntimeMatrix({ operations, effectivePolicyHash }: { operat
           ))}
         </tbody>
       </table>
+      {decisionGraph && (
+        <section aria-label="Effective decision graph">
+          <strong>
+            Graph v{decisionGraph.version} · revision {decisionGraph.revision}
+          </strong>
+          <ol>
+            {decisionGraph.questions.map((question) => (
+              <li key={question.id}>
+                {question.order}. {question.id} · {question.kind} · {question.prompt}
+                {question.enabled ? '' : ' · disabled'}
+              </li>
+            ))}
+          </ol>
+          <ul>
+            {decisionGraph.routes.map((route) => (
+              <li key={route.id}>
+                {route.id}: {route.from} / {route.port} → {route.to} · priority {route.priority}
+                {route.enabled ? '' : ' · disabled'}
+              </li>
+            ))}
+          </ul>
+          {decisionGraph.diagnostics.map((diagnostic) => (
+            <p key={diagnostic.code + diagnostic.message} role="alert">
+              {diagnostic.message}
+            </p>
+          ))}
+        </section>
+      )}
     </section>
   );
 }

@@ -158,6 +158,7 @@ export class SystemOneGraphRunner {
       providerMetadata: {
         engine: 'system-one',
         graphRevision: this.graph.revision,
+        graphVersion: this.graph.version,
         graphPath: this.path,
         observations: this.context.observations,
         completedEffectFingerprints: [...this.context.completedEffects],
