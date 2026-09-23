@@ -6,11 +6,15 @@ import type { PreparedKnowledgeContext } from '../../domain/contracts/knowledge-
 /** The optional second-stage selector cannot remove system instructions, capabilities or history. */
 @Injectable()
 export class CognitiveContextSelectionService extends CognitiveContextSelectionContract {
-  async select(input: ContextSelectionInput): Promise<{
+  select(input: ContextSelectionInput): Promise<{
     memoryContext: MemoryContextBundle;
     knowledge: PreparedKnowledgeContext;
   }> {
-    input.abortSignal?.throwIfAborted();
-    return { memoryContext: input.memoryContext, knowledge: input.knowledge };
+    try {
+      input.abortSignal?.throwIfAborted();
+      return Promise.resolve({ memoryContext: input.memoryContext, knowledge: input.knowledge });
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 }
