@@ -369,3 +369,97 @@ describe('System One normal chat adapter', () => {
     expect(requests[1].state.observations[0].result).toBe('@nestjs/core 11.0.0');
   });
 });
+
+describe('typed System One transport', () => {
+  const adapter = () =>
+    new SystemOneChatAdapter(
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      { buildToolSet: async () => ({}) } as any,
+      {} as any,
+      {} as any,
+    );
+  const graph = (kind: 'noul' | 'score', port: string) => ({
+    version: 1 as const,
+    revision: 4,
+    entryNodeId: 'question',
+    maxSteps: 3,
+    maxProviderCalls: 2,
+    nodes: [
+      kind === 'noul'
+        ? { id: 'question', kind: 'noul' as const, prompt: 'Done?', enabled: true, order: 0, threshold: 0.8 }
+        : {
+            id: 'question',
+            kind: 'score' as const,
+            prompt: 'Risk?',
+            enabled: true,
+            order: 0,
+            legend: [
+              { id: 'low', label: 'Low', value: 0 },
+              { id: 'high', label: 'High', value: 1 },
+            ],
+            ranges: [{ id: 'high', minimum: 0.7, maximum: 1 }],
+          },
+      { id: 'terminal', kind: 'terminal' as const, result: 'completed' as const, reason: 'Done' },
+    ],
+    edges: [{ id: 'route', from: 'question', port, to: 'terminal', priority: 0, enabled: true }],
+  });
+  const run = async (decisionGraph: ReturnType<typeof graph>, outputModalities: string[]) => {
+    const stream = adapter().run({
+      agent: { id: 'agent-1', defaultResponses: [] } as any,
+      decisionGraph: decisionGraph as any,
+      model: {
+        name: 'jev-latest',
+        interactionKind: 'choice',
+        outputModalities,
+        provider: { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' },
+      } as any,
+      userSettings: {} as any,
+      userPrompt: 'Evaluate',
+      conversationId: 'conversation-1' as any,
+      generationRunId: 'run-1' as any,
+    });
+    let next = await stream.next();
+    while (!next.done) next = await stream.next();
+    return next.value;
+  };
+
+  it('rejects an unsupported Noul before any provider call', async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return Response.json({});
+    }) as typeof fetch;
+    await expect(run(graph('noul', 'match'), ['decision:choice'])).rejects.toThrow('SYSTEM_ONE_QUESTION_UNSUPPORTED:question:noul');
+    expect(calls).toBe(0);
+  });
+
+  it('sends Noul and follows its configured match route', async () => {
+    const requests: any[] = [];
+    globalThis.fetch = (async (_url, options) => {
+      requests.push(JSON.parse(String(options?.body)));
+      return Response.json({ answers: { question: { type: 'noul', noul: 0.9 } } });
+    }) as typeof fetch;
+    const result = await run(graph('noul', 'match'), ['decision:choice', 'decision:noul']);
+    expect(requests[0].questions.question).toEqual({ type: 'noul', instructions: 'Done?', criteria: {} });
+    expect(result.text).toBe('Done');
+    expect(result.providerMetadata?.graphRevision).toBe(4);
+  });
+
+  it('sends Score and follows its configured range', async () => {
+    const requests: any[] = [];
+    globalThis.fetch = (async (_url, options) => {
+      requests.push(JSON.parse(String(options?.body)));
+      return Response.json({ answers: { question: { type: 'score', score: 0.9, probabilities: { 0: 0.1, 1: 0.9 } } } });
+    }) as typeof fetch;
+    const result = await run(graph('score', 'high'), ['decision:score']);
+    expect(requests[0].questions.question).toEqual({ type: 'score', instructions: 'Risk?', criteria: ['Low', 'High'] });
+    expect(result.text).toBe('Done');
+  });
+
+  it('uses the configured error route after transport failure', async () => {
+    globalThis.fetch = (async () => new Response('unavailable', { status: 503 })) as typeof fetch;
+    const result = await run(graph('noul', 'error'), ['decision:noul']);
+    expect(result.text).toBe('Done');
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', kind: 'route', routeId: 'route' }));
+  });
+});

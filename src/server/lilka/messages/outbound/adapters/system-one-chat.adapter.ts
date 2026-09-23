@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
+import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
@@ -16,6 +17,7 @@ import { AgentToolInvocationAdapter } from './agent-tool-invocation.adapter';
 import type { SystemOnePendingInput, SystemOneResumeState } from './system-one-engine.adapter';
 import { SystemOneEngineAdapter } from './system-one-engine.adapter';
 import type { ChoiceRequest } from './typesafe-choice.codec';
+import type { DecisionRequest } from './typesafe-question.codec';
 
 export type { SystemOneChatInput } from '../../domain/contracts/system-one-chat.port';
 
@@ -32,6 +34,11 @@ export class SystemOneChatAdapter {
 
   run(input: SystemOneChatInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const delegate = new AgentToolInvocationAdapter(this.advisors, this.subagents);
+    const supported = decisionQuestionKindsFor(input.model);
+    const unavailable = input.decisionGraph?.nodes.find(
+      (node) => ['choice', 'noul', 'score'].includes(node.kind) && !supported.includes(node.kind as 'choice' | 'noul' | 'score'),
+    );
+    if (unavailable) throw new Error(`SYSTEM_ONE_QUESTION_UNSUPPORTED:${unavailable.id}:${unavailable.kind}`);
     const resolvePermissions = () => this.capabilities.resolve(input.agent.id, input.projectId ?? undefined);
     const resolveTools = async () => {
       const { toolPermissions, skills } = await resolvePermissions();
@@ -64,7 +71,7 @@ export class SystemOneChatAdapter {
         toolAfterPlan,
       });
     };
-    const choice = async (request: ChoiceRequest, signal?: AbortSignal): Promise<unknown> => {
+    const choice = async (request: ChoiceRequest | DecisionRequest, signal?: AbortSignal): Promise<unknown> => {
       const key = input.model.provider?.apiKey?.trim();
       const fields = input.model.provider?.authFields ?? [];
       if (!key && !fields.length) throw new Error('TYPESAFE_API_KEY_REQUIRED');
@@ -95,6 +102,8 @@ export class SystemOneChatAdapter {
       defaultResponses: input.agent.defaultResponses ?? [],
       resolveTools,
       choice,
+      ask: choice,
+      graph: input.decisionGraph,
       signal: input.signal,
       workspaceRoot: input.workspaceRoot,
       onInputRequest: input.onInputRequest,

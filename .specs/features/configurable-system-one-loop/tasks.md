@@ -119,7 +119,7 @@ T13 → T14
 
 ### T6: Connect Engine capabilities and typed provider transport
 
-**What:** Expose supported question kinds on models and dispatch normalized requests through the TypeSafe adapter.
+**What:** Expose supported question kinds on models and dispatch normalized requests through the TypeSafe adapter. Companion model capability helper and seed metadata declare Jev's three question kinds.
 **Where:** `src/server/lilka/messages/outbound/adapters/system-one-chat.adapter.ts`
 **Depends on:** T5
 **Reuses:** Existing authentication and `/v1/systemone` transport.

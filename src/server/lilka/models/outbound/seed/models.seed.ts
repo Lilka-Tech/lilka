@@ -35,13 +35,24 @@ export class ModelsSeed {
             providerId,
             name: 'jev-latest',
             interactionKind: 'choice',
+            outputModalities: ['decision:choice', 'decision:noul', 'decision:score'],
             supportsTools: false,
             supportsStreaming: false,
           });
           return;
         }
-        if (jev.interactionKind !== 'choice' || jev.supportsTools || jev.supportsStreaming) {
-          await this.modelsRepository.update(jev.id, { interactionKind: 'choice', supportsTools: false, supportsStreaming: false });
+        if (
+          jev.interactionKind !== 'choice' ||
+          jev.supportsTools ||
+          jev.supportsStreaming ||
+          !['decision:choice', 'decision:noul', 'decision:score'].every((kind) => jev.outputModalities?.includes(kind))
+        ) {
+          await this.modelsRepository.update(jev.id, {
+            interactionKind: 'choice',
+            outputModalities: ['decision:choice', 'decision:noul', 'decision:score'],
+            supportsTools: false,
+            supportsStreaming: false,
+          });
         }
       });
     }

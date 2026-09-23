@@ -2,6 +2,7 @@ import type { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.en
 import type { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import type { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
+import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { InstructionBlock } from '../services/instruction-context';
@@ -9,6 +10,7 @@ import type { SystemOnePendingInput, SystemOneResumeState } from '../types/syste
 
 export type SystemOneChatInput = {
   agent: AgentEntity;
+  decisionGraph?: DecisionGraphV1;
   model: ModelEntity;
   userSettings: UserSettingsEntity;
   userPrompt: string;
