@@ -958,3 +958,4 @@ The listed batches are planning groups, not a new execution decision. A fresh in
 ## Independent Verifier Fixes
 
 - [x] F1 (HAR-34/35): Preserve enabled and disabled customized compression prompts in migrated Actions and record non-secret diagnostics for missing local Project, Agent, Engine, Tool, MCP, and Agency references. The 19-case migration suite, full Bun suite, E2E suite, build, and check passed. Arbitrary legacy handlers remain an open product/runtime equivalence decision in `validation.md`.
+- [x] F2 (HAR-44): Dispatch real event triggers through the persisted run Hook lifecycle with condition, Action, task, and trace provenance. The event and Cron integration tests, full Bun suite, E2E suite, build, and check passed. Metric and audit trigger definitions remain open in `validation.md`.

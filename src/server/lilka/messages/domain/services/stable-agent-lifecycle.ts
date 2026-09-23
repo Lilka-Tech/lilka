@@ -13,7 +13,7 @@ export interface StableLifecycleEvent {
   toolName?: string;
   operationKind?: string;
   parentRunId?: string;
-  trigger?: 'conversation' | 'child' | 'manual' | 'schedule';
+  trigger?: 'conversation' | 'child' | 'manual' | 'schedule' | 'event';
   triggerId?: string;
   fallback?: boolean;
   signal?: AbortSignal;

@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
+import { StableAgentLifecycle } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { TriggerType } from '@/server/shared/enums/workflows/trigger-type.enum';
 import { isGenerationBlocked } from '@/server/shared/modules/ai/generation-execution-policy';
 import { TaskExecutionContract } from '../contracts/task-execution.contract';
@@ -15,6 +16,7 @@ export class FireEventTriggerUseCase {
     private readonly triggerRepository: TriggerRepository,
     private readonly taskExecution: TaskExecutionContract,
     private readonly triggerScopePolicy: TriggerScopePolicyService,
+    @Optional() private readonly lifecycle?: StableAgentLifecycle,
   ) {}
 
   async execute(event: { type: TriggerType; projectId: string; context?: string; source?: TriggerSourceRefs; firedAt?: Date }): Promise<void> {
@@ -41,21 +43,38 @@ export class FireEventTriggerUseCase {
         triggerExecution: createTriggerExecutionEnvelope({ triggerId: trigger.id, type: eventType, projectId, firedAt: event.firedAt, source: event.source }),
       };
 
-      if (trigger.agentId) {
-        const [task, err] = await this.taskExecution.createAgentTask(trigger.agentId, input, taskContext);
-        if (err) {
-          this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agent task for event trigger');
-          continue;
+      const dispatch = async () => {
+        if (trigger.agentId) {
+          const [task, err] = await this.taskExecution.createAgentTask(trigger.agentId, input, taskContext);
+          if (err) {
+            this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agent task for event trigger');
+            return;
+          }
+          if (task) this.taskExecution.executeSafely(task.id);
+        } else if (trigger.agencyId) {
+          const [task, err] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, taskContext);
+          if (err) {
+            this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agency task for event trigger');
+            return;
+          }
+          if (task) this.taskExecution.executeSafely(task.id);
         }
-        if (task) this.taskExecution.executeSafely(task.id);
-      } else if (trigger.agencyId) {
-        const [task, err] = await this.taskExecution.createAgencyTask(trigger.agencyId, input, taskContext);
-        if (err) {
-          this.logger.error({ triggerId: trigger.id, error: err.message }, 'Failed to create agency task for event trigger');
-          continue;
-        }
-        if (task) this.taskExecution.executeSafely(task.id);
-      }
+      };
+      if (!this.lifecycle) throw new Error('Event Hook lifecycle is unavailable');
+      await this.lifecycle.execute(
+        {
+          boundary: 'run',
+          operationId: taskContext.triggerExecution.id,
+          runId: taskContext.triggerExecution.id,
+          planRevision: 0,
+          projectId,
+          agentId: trigger.agentId ?? undefined,
+          operationKind: 'event-automation',
+          trigger: 'event',
+          triggerId: trigger.id,
+        },
+        dispatch,
+      );
     }
   }
 }
