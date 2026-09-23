@@ -499,6 +499,21 @@ describe('typed System One transport', () => {
     expect(result.providerMetadata?.graphRevision).toBe(4);
   });
 
+  it('follows a configured abstain route when the provider omits the answer', async () => {
+    globalThis.fetch = (async () => Response.json({ answers: {} })) as typeof fetch;
+    const result = await run(graph('noul', 'abstain'), ['decision:noul']);
+    expect(result.text).toBe('Done');
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', answer: { kind: 'abstain' } }));
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ routeId: 'route' }));
+  });
+
+  it('terminates visibly when the provider abstains without an outgoing route', async () => {
+    globalThis.fetch = (async () => Response.json({ answers: {} })) as typeof fetch;
+    const result = await run(graph('noul', 'match'), ['decision:noul']);
+    expect(result.finishReason).toBe('invalid_route');
+    expect(result.providerMetadata?.terminal).toMatchObject({ code: 'DECISION_GRAPH_ROUTE_MISSING:question' });
+  });
+
   it('sends Score and follows its configured range', async () => {
     const requests: any[] = [];
     globalThis.fetch = (async (_url, options) => {
@@ -515,6 +530,16 @@ describe('typed System One transport', () => {
     const result = await run(graph('noul', 'error'), ['decision:noul']);
     expect(result.text).toBe('Done');
     expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', kind: 'route', routeId: 'route' }));
+  });
+
+  it('follows the configured error route after a provider timeout', async () => {
+    globalThis.fetch = (async () => {
+      throw new DOMException('request timed out', 'TimeoutError');
+    }) as typeof fetch;
+    const result = await run(graph('noul', 'error'), ['decision:noul']);
+    expect(result.text).toBe('Done');
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', effect: 'SYSTEM_ONE_PROVIDER_ERROR' }));
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ routeId: 'route' }));
   });
 
   it('records a safe provider error code without persisting transport secrets', async () => {
