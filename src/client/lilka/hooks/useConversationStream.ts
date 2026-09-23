@@ -568,14 +568,25 @@ export function useConversationStream({
         await queueRef.current(trimmed, attachments, command);
         return;
       }
+
+      // Render the user's bubble optimistically before any network round-trip so
+      // the message leaves the composer and appears in the transcript instantly.
+      // The duplicate-run guard below still runs; if this send has to be queued
+      // instead, we clear the optimistic bubble before handing off to `queue`.
+      const optimisticUserMessage = buildPendingUserMessage(trimmed, attachments);
+      setError(null);
+      setCanResend(false);
+      setPendingUserMessage(optimisticUserMessage);
+      setStreaming(createEmptyStreamingState());
+
       const active = await trpcClient.messageRouter.queryActiveConversationGeneration.query({ conversationId }).catch(() => null);
       if (active?.status === 'pending' || active?.status === 'running') {
+        setPendingUserMessage((current) => (current === optimisticUserMessage ? null : current));
+        resetStreaming();
         await queueRef.current(trimmed, attachments, command);
         return;
       }
 
-      setError(null);
-      setCanResend(false);
       lastSentRef.current = { userPrompt: trimmed, attachments, command };
       // A fresh user-initiated send restarts the auto-resume budget. An
       // auto-resume replays `send` while `autoResumeInFlightRef` is set, so we
@@ -585,7 +596,6 @@ export function useConversationStream({
         autoResumeAttemptsRef.current = 0;
         autoResumedRunIdsRef.current = new Set();
       }
-      setPendingUserMessage(buildPendingUserMessage(trimmed, attachments));
       const streamState = createStreamUiState();
       const agencySteps: ConversationAgencyStep[] = [];
       const fallbackEvents: ProviderFallbackEvent[] = [];

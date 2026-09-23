@@ -473,6 +473,7 @@ it('blocks save on server validation and shows its field diagnostic', async () =
   validationDiagnostics = [{ path: 'condition', code: 'HOOK_CONDITION_INVALID' }];
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
   try {
+    await selectNewActionAgent(view);
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toBeNull();
     expect(view.container.querySelector('[data-field="condition"]')?.textContent).toBe('HOOK_CONDITION_INVALID');
@@ -561,6 +562,7 @@ it('shows mixed plan provenance and disabled override reason without exposing Ac
   };
   const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'), [], false);
   try {
+    await selectNewActionAgent(view);
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Simular plano efetivo')!.click());
     const preview = view.container.querySelector('[aria-label="Effective Hook plan"]');
     expect(preview?.textContent).toContain('substituição mais específica está desativada');
@@ -582,6 +584,7 @@ it('explains persisted ID ordering for equal-order definitions in the effective 
   };
   const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'), [], false);
   try {
+    await selectNewActionAgent(view);
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Simular plano efetivo')!.click());
     const rows = view.container.querySelectorAll('[aria-label="Effective Hook plan"] li');
     expect(rows[0]?.textContent).not.toContain('desempate estável');
