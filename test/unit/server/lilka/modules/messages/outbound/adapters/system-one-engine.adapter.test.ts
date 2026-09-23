@@ -300,7 +300,7 @@ describe('configured System One graph', () => {
     expect(result.finishReason).toBe('unconfigured');
   });
 
-  it('runs two true Noul routes against the current state', async () => {
+  it('evaluates two true Noul routes against one state, then executes effects by edge priority', async () => {
     const graph: DecisionGraphV1 = {
       version: 1,
       revision: 2,
@@ -350,6 +350,71 @@ describe('configured System One graph', () => {
     expect(effects).toEqual(['second', 'first']);
     expect(states[0]).toEqual(states[1]);
     expect(result.providerMetadata?.graphRevision).toBe(2);
+
+    effects.length = 0;
+    states.length = 0;
+    const firstPriorityGraph: DecisionGraphV1 = {
+      ...graph,
+      edges: graph.edges.map((edge) => (edge.id === 'first-effect' ? { ...edge, priority: 0 } : edge)),
+    };
+    await collect(
+      engine.run(
+        input(firstPriorityGraph, {
+          resolveTools: async () => ({
+            first: { inputSchema: noArgs, execute: () => effects.push('first') },
+            second: { inputSchema: noArgs, execute: () => effects.push('second') },
+          }),
+          ask: async (request) => {
+            states.push(request.state);
+            return { answers: { [Object.keys(request.questions)[0]!]: { type: 'noul', noul: 0.9 } } };
+          },
+        }),
+      ),
+    );
+    expect(effects).toEqual(['first', 'second']);
+    expect(states[0]).toEqual(states[1]);
+  });
+
+  it('evaluates sibling questions by configured order before applying effect priority', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 3,
+      entryNodeId: 'root',
+      maxSteps: 8,
+      maxProviderCalls: 4,
+      nodes: [
+        { id: 'root', kind: 'noul', prompt: 'Root?', enabled: true, order: 0, threshold: 0.8 },
+        { id: 'later', kind: 'noul', prompt: 'Later?', enabled: true, order: 2, threshold: 0.8 },
+        { id: 'earlier', kind: 'noul', prompt: 'Earlier?', enabled: true, order: 1, threshold: 0.8 },
+        { id: 'first', kind: 'tool', toolId: 'first', argumentSource: 'fixed' },
+        { id: 'second', kind: 'tool', toolId: 'second', argumentSource: 'fixed' },
+      ],
+      edges: [
+        { id: 'later-question', from: 'root', port: 'match', to: 'later', priority: 0, enabled: true },
+        { id: 'earlier-question', from: 'root', port: 'match', to: 'earlier', priority: 1, enabled: true },
+        { id: 'first-effect', from: 'later', port: 'match', to: 'first', priority: 0, enabled: true },
+        { id: 'second-effect', from: 'earlier', port: 'match', to: 'second', priority: 1, enabled: true },
+      ],
+    };
+    const questions: string[] = [];
+    const effects: string[] = [];
+    await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: async () => ({
+            first: { inputSchema: noArgs, execute: () => effects.push('first') },
+            second: { inputSchema: noArgs, execute: () => effects.push('second') },
+          }),
+          ask: async (request) => {
+            const id = Object.keys(request.questions)[0]!;
+            questions.push(id);
+            return { answers: { [id]: { type: 'noul', noul: 0.9 } } };
+          },
+        }),
+      ),
+    );
+    expect(questions).toEqual(['root', 'earlier', 'later']);
+    expect(effects).toEqual(['first', 'second']);
   });
 
   it('stops later effects at a terminal route', async () => {

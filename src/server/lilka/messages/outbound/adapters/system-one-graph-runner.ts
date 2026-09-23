@@ -14,6 +14,7 @@ type TerminalOutcome = { text: string; reason: string; metadata: Record<string, 
 type RunEnd = { kind: 'end'; reason: string; metadata?: Record<string, unknown> };
 type RunNode = { kind: 'node'; node: DecisionGraphNode };
 type StepResult = RunEnd | RunNode;
+type QueuedRoute = { nodeId: string; priority: number; edgeId: string };
 
 export type GraphRunnerContext = {
   selectedCandidate: string;
@@ -42,7 +43,7 @@ export class SystemOneGraphRunner {
   private readonly context: GraphRunnerContext;
   private readonly parts: MessageStreamChunk[] = [];
   private readonly path: Array<{ nodeId: string; kind: string; answer?: unknown; routeId?: string; effect?: string }> = [];
-  private queue: string[];
+  private queue: QueuedRoute[];
   private steps = 0;
 
   constructor(
@@ -54,7 +55,7 @@ export class SystemOneGraphRunner {
     completedEffects: Set<string> = new Set(),
   ) {
     this.nodes = new Map(graph.nodes.map((node) => [node.id, node]));
-    this.queue = graph.entryNodeId ? [graph.entryNodeId] : [];
+    this.queue = graph.entryNodeId ? [{ nodeId: graph.entryNodeId, priority: -1, edgeId: '' }] : [];
     this.maxSteps = Math.min(maxSteps ?? graph.maxSteps, graph.maxSteps);
     this.context = { selectedCandidate: '', selectedArgs: {}, observations, completedEffects, providerCalls: 0 };
   }
@@ -75,7 +76,7 @@ export class SystemOneGraphRunner {
   private next(): StepResult {
     if (this.signal?.aborted) return { kind: 'end', reason: 'cancelled' };
     if (++this.steps > this.maxSteps) return { kind: 'end', reason: 'step_limit' };
-    const nodeId = this.queue.shift();
+    const nodeId = this.queue.shift()?.nodeId;
     if (!nodeId) return { kind: 'end', reason: 'graph_complete' };
     const node = this.nodes.get(nodeId);
     if (!node) return { kind: 'end', reason: 'invalid_graph', metadata: { code: `DECISION_GRAPH_NODE_UNAVAILABLE:${nodeId}` } };
@@ -130,8 +131,8 @@ export class SystemOneGraphRunner {
     try {
       const routes = routeDecisionGraph(this.graph, [{ nodeId, answer }]);
       for (const route of routes) this.path.push({ nodeId, kind: 'route', routeId: route.edge.id });
-      this.queue = [...routes.map((route) => route.target.id), ...this.queue];
-      this.queue.sort((left, right) => this.questionFirst(left) - this.questionFirst(right));
+      this.queue = [...routes.map((route) => ({ nodeId: route.target.id, priority: route.edge.priority, edgeId: route.edge.id })), ...this.queue];
+      this.queue.sort((left, right) => this.compareQueuedRoutes(left, right));
       return { kind: 'continue' };
     } catch (error) {
       if (tool && error instanceof Error && error.message.startsWith('DECISION_GRAPH_ROUTE_MISSING'))
@@ -143,6 +144,15 @@ export class SystemOneGraphRunner {
   private questionFirst(nodeId: string): number {
     const node = this.nodes.get(nodeId);
     return node && ['choice', 'noul', 'score'].includes(node.kind) ? 0 : 1;
+  }
+
+  private compareQueuedRoutes(left: QueuedRoute, right: QueuedRoute): number {
+    const questionRank = this.questionFirst(left.nodeId) - this.questionFirst(right.nodeId);
+    if (questionRank) return questionRank;
+    const leftNode = this.nodes.get(left.nodeId);
+    const rightNode = this.nodes.get(right.nodeId);
+    if (leftNode && rightNode && 'order' in leftNode && 'order' in rightNode && leftNode.order !== rightNode.order) return leftNode.order - rightNode.order;
+    return left.priority - right.priority || left.edgeId.localeCompare(right.edgeId);
   }
 
   private emit(part: MessageStreamChunk): MessageStreamChunk {
