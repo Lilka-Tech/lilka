@@ -1106,6 +1106,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'console.no.recorded.usage.1d1560': 'No recorded usage',
   'console.completed.calls.will.appear.here.grouped.by.provider.and.8dd81a': 'Completed calls will appear here grouped by provider and model.',
   'console.ai.usage.summary.33f38c': 'AI usage summary',
+  'console.hook.calls': 'Hook calls',
   'console.input.tokens.c4cc97': 'Input tokens',
   'console.output.tokens.ba01b3': 'Output tokens',
   'console.no.price.6a7668': 'No price',

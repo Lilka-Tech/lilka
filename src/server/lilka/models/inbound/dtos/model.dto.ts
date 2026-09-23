@@ -75,6 +75,7 @@ export const BulkUpdateCapabilitiesSchema = z.object({
 
 const AiUsageTotalsSchema = z.object({
   calls: z.number().int().nonnegative(),
+  hookCalls: z.number().int().nonnegative(),
   inputTokens: z.number().nonnegative(),
   outputTokens: z.number().nonnegative(),
   totalTokens: z.number().nonnegative(),

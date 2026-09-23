@@ -1622,6 +1622,7 @@ export const pt: Record<string, Message> = {
   'console.no.recorded.usage.1d1560': 'Nenhuma utilização registada',
   'console.completed.calls.will.appear.here.grouped.by.provider.and.8dd81a': 'As chamadas concluídas aparecerão aqui agrupadas por fornecedor e modelo.',
   'console.ai.usage.summary.33f38c': 'Resumo da utilização da AI',
+  'console.hook.calls': 'Chamadas de Hooks',
   'console.input.tokens.c4cc97': 'Tokens de entrada',
   'console.output.tokens.ba01b3': 'Tokens de saída',
   'console.no.price.6a7668': 'Sem preço',

@@ -59,6 +59,7 @@ export function UsageTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <section style={summaryStyle} aria-label={uiText('console.ai.usage.summary.33f38c')}>
         <Metric label={uiText('components.calls.c85faf')} value={formatNumber(usage.data.calls)} />
+        <Metric label={uiText('console.hook.calls')} value={formatNumber(usage.data.hookCalls)} />
         <Metric label={uiText('console.input.tokens.c4cc97')} value={formatCompactNumber(usage.data.inputTokens)} />
         <Metric label={uiText('console.output.tokens.ba01b3')} value={formatCompactNumber(usage.data.outputTokens)} />
         <Metric label={uiText('components.total.tokens.466f2e')} value={formatCompactNumber(usage.data.totalTokens)} />

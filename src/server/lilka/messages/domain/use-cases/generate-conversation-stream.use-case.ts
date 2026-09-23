@@ -341,6 +341,15 @@ export class GenerateConversationStreamUseCase {
       guideInstructionsLoaded: guideContext?.injected.some((guide) => guide.kind === 'project-instructions') ?? false,
     });
     const conversationTrace = projectId ? await this.executionTraces?.ensureConversationTrace({ projectId, conversationId, generationRunId }) : null;
+    if (conversationTrace && input.lifecycleTrigger === 'child' && input.hookActionPath?.length) {
+      await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+        type: 'hook.model-run.started',
+        source: 'hook',
+        idempotencyKey: `hook:model-run:${generationRunId}`,
+        occurredAt: new Date(),
+        payload: { parentRunId: input.parentRunId ?? null, actionPath: input.hookActionPath },
+      });
+    }
     // Editing a past user message resends an edited prompt: supersede that
     // message and everything after it (marks them context-excluded/superseded)
     // so the conversation is effectively truncated to just before the edit,

@@ -293,7 +293,7 @@ Every ambiguity is resolved or recorded here.
 | HAR-41 | UI and transparency | T3, T25-T31 | Complete |
 | HAR-42 | UI and transparency | T4, T16 | Complete |
 | HAR-43 | UI and transparency | T25-T31 | Complete |
-| HAR-44 | Post-event reactions | T15-T16, T24, F8 | In Progress |
+| HAR-44 | Post-event reactions | T15-T16, T24, F8 | Complete |
 | HAR-45 | Post-event reactions | T2, T14 | Complete |
 | HAR-46 | Post-event reactions | T15-T16 | Complete |
 | HAR-47 | Edge cases | T1-T3 | Complete |

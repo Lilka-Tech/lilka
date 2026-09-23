@@ -9,10 +9,12 @@ type UsageRow = {
   providerKind: string | null;
   billingMode: string | null;
   usage: string | Record<string, unknown> | null;
+  hookCall: number | boolean;
 };
 
 export type AiUsageTotals = {
   calls: number;
+  hookCalls: number;
   inputTokens: number;
   outputTokens: number;
   totalTokens: number;
@@ -41,6 +43,7 @@ export type AiUsageReport = AiUsageTotals & {
 
 const emptyTotals = (): AiUsageTotals => ({
   calls: 0,
+  hookCalls: 0,
   inputTokens: 0,
   outputTokens: 0,
   totalTokens: 0,
@@ -65,7 +68,12 @@ export class QueryAiUsageUseCase {
         model.name AS modelName,
         model_call.providerKind AS providerKind,
         provider.billingMode AS billingMode,
-        COALESCE(model_call.usage, terminal_event.payload) AS usage
+        COALESCE(model_call.usage, terminal_event.payload) AS usage,
+        CASE WHEN EXISTS (
+          SELECT 1 FROM trace_event_entity hook_event
+          WHERE hook_event.executionId = model_call.executionId
+            AND hook_event.type = 'hook.model-run.started'
+        ) THEN 1 ELSE 0 END AS hookCall
       FROM execution_model_call_entity model_call
       LEFT JOIN model_entity model ON model.id = model_call.modelId
       LEFT JOIN provider_entity provider ON provider.id = model.providerId
@@ -101,9 +109,9 @@ export class QueryAiUsageUseCase {
         provider.models.push(model);
       }
 
-      addUsage(report, usage, row.billingMode);
-      addUsage(provider, usage, row.billingMode);
-      addUsage(model, usage, row.billingMode);
+      addUsage(report, usage, row.billingMode, Boolean(row.hookCall));
+      addUsage(provider, usage, row.billingMode, Boolean(row.hookCall));
+      addUsage(model, usage, row.billingMode, Boolean(row.hookCall));
     }
 
     report.providers.sort((left, right) => right.totalTokens - left.totalTokens || left.providerName.localeCompare(right.providerName));
@@ -130,23 +138,17 @@ function unwrapUsage(value: Record<string, unknown>): Record<string, unknown> {
   return nested && typeof nested === 'object' && !Array.isArray(nested) ? (nested as Record<string, unknown>) : value;
 }
 
-function addUsage(target: AiUsageTotals, usage: Record<string, unknown>, billingMode: string | null): void {
+function addUsage(target: AiUsageTotals, usage: Record<string, unknown>, billingMode: string | null, hookCall: boolean): void {
   const inputTokens = numberValue(usage.inputTokens ?? usage.promptTokens);
   const outputTokens = numberValue(usage.outputTokens ?? usage.completionTokens);
   target.calls += 1;
+  if (hookCall) target.hookCalls += 1;
   target.inputTokens += inputTokens;
   target.outputTokens += outputTokens;
   target.totalTokens += numberValue(usage.totalTokens) || inputTokens + outputTokens;
   target.cachedInputTokens += numberValue(usage.cachedInputTokens);
   target.reasoningTokens += numberValue(usage.reasoningTokens);
-  const costStatus =
-    usage.costStatus === 'local' || usage.costStatus === 'calculated' || usage.costStatus === 'unavailable'
-      ? usage.costStatus
-      : billingMode === 'local'
-        ? 'local'
-        : typeof usage.costUsd === 'number'
-          ? 'calculated'
-          : 'unavailable';
+  const costStatus = resolveCostStatus(usage, billingMode);
   if (costStatus === 'local') {
     target.localCalls += 1;
   } else if (costStatus === 'calculated') {
@@ -156,6 +158,12 @@ function addUsage(target: AiUsageTotals, usage: Record<string, unknown>, billing
     target.unpricedCalls += 1;
     target.costUsd = null;
   }
+}
+
+function resolveCostStatus(usage: Record<string, unknown>, billingMode: string | null): 'local' | 'calculated' | 'unavailable' {
+  if (usage.costStatus === 'local' || usage.costStatus === 'calculated' || usage.costStatus === 'unavailable') return usage.costStatus;
+  if (billingMode === 'local') return 'local';
+  return typeof usage.costUsd === 'number' ? 'calculated' : 'unavailable';
 }
 
 function numberValue(value: unknown): number {
