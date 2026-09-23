@@ -152,7 +152,7 @@ T13 → T14
 
 #### Phase 3: Agent and interface
 
-### T9: Add diagram graph state and connection controls
+### T9: Add diagram graph state and connection controls ✅
 
 **What:** Build a single diagram editor with typed ports, edges, priorities, and keyboard connection controls.
 **Where:** `src/client/lilka/features/workshop/editors/agents/DecisionGraphEditor.tsx`
