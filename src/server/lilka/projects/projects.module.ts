@@ -7,6 +7,7 @@ import { AgencyCoreModule } from '../agencies/agencies-core.module';
 import { ProjectAgencyLinkContract } from '../agencies/domain/contracts/project-agency-link.contract';
 import { AgencyVersionsModule } from '../agency-versions/agency-versions.module';
 import { AgentsModule } from '../agents/agents.module';
+import { DecisionEngineEntity } from '../agents/domain/entities/decision-engine.entity';
 import { ProjectLinkContract } from '../agents/domain/contracts/project-link.contract';
 import { CommandsModule } from '../commands/commands.module';
 import { ConversationsModule } from '../conversations/conversations.module';
@@ -97,6 +98,7 @@ import { SyncProjectAgencyLinksSeed } from './outbound/seed/sync-project-agency-
     AcpBindingsModule,
     TypeOrmModule.forFeature([
       AcpProviderEntity,
+      DecisionEngineEntity,
       ProjectEntity,
       ProjectSyncMappingEntity,
       ProjectWorkspaceBundleEntity,

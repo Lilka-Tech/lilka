@@ -377,6 +377,7 @@ export const AgentSnapshotSchema = z.preprocess(
       reasoningEffort: z.number().nullable().optional(),
       executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
       decisionGraph: DecisionGraphV1Schema.nullable().optional(),
+      decisionEngine: z.object({ name: z.string().min(1).max(160), description: z.string().max(2_000), revision: z.number().int().min(1) }).strict().optional(),
       toolPermissionRefs: BoundedRefsSchema.default([]),
       advisorBindings: z
         .array(

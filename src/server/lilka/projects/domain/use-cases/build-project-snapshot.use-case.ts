@@ -6,6 +6,7 @@ import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provi
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
+import { DecisionEngineEntity } from '@/server/lilka/agents/domain/entities/decision-engine.entity';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -88,7 +89,13 @@ export class BuildProjectSnapshotUseCase {
     @Optional() private readonly guides?: GuideService,
     @Optional() @InjectRepository(AcpProviderEntity) private readonly cognitiveAcpProviders?: Repository<AcpProviderEntity>,
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
+    @Optional() @InjectRepository(DecisionEngineEntity) private readonly decisionEngines?: Repository<DecisionEngineEntity>,
   ) {}
+
+  private async portableEngineMetadata(id: string) {
+    const engine = await this.decisionEngines!.findOneBy({ id });
+    return engine ? { decisionEngine: { name: redactProjectSnapshotText(engine.name), description: redactProjectSnapshotText(engine.description), revision: engine.revision } } : {};
+  }
 
   async execute(projectId: string, options: { includePortableKnowledge?: boolean; automaticSharing?: boolean } = {}): Promise<ProjectSnapshot> {
     const project = await this.projectRepository.findById(projectId);
@@ -266,6 +273,7 @@ export class BuildProjectSnapshotUseCase {
               )
             : undefined,
           decisionGraph: agent.decisionGraph ?? null,
+          ...(agent.decisionEngineId && this.decisionEngines ? await this.portableEngineMetadata(agent.decisionEngineId) : {}),
           // Definitions stay local; built-ins are rebound by their stable product name.
           toolPermissionRefs: (agent.toolCallPermissions ?? []).flatMap((permission) =>
             permission.toolId && toolRefs.has(permission.toolId) ? [toolRefs.get(permission.toolId) as string] : [],

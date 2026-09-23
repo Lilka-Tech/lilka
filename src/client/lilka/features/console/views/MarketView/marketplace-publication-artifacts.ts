@@ -53,7 +53,7 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
 }
 
 /** Portable publication: credentials, local IDs and runtime state never leave this boundary. */
-export function buildAgentPublication(agent: Record<string, unknown>, tools: Array<Record<string, unknown>>) {
+export function buildAgentPublication(agent: Record<string, unknown>, tools: Array<Record<string, unknown>>, engine?: { name: string; description: string; revision: number }) {
   const permissions = (agent.toolCallPermissions ?? []) as Array<Record<string, unknown>>;
   if (permissions.some((permission) => permission.kind !== 'tool')) throw new Error(uiText('marketplace.publication.unsupportedDependencies'));
   const toolRefs = permissions.map((permission) => {
@@ -83,6 +83,7 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     frequencyPenalty: agent.frequencyPenalty ?? null,
     toolRefs,
     ...(portableGraph ? { decisionGraph: portableGraph } : {}),
+    ...(portableGraph && engine ? { decisionEngine: { name: engine.name, description: engine.description, revision: engine.revision } } : {}),
     modelPolicy: { requirements: { supportsTools: toolRefs.length > 0, ...(decisionGraph ? { interactionKind: 'choice' } : {}) } },
   };
 }

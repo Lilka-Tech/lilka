@@ -190,6 +190,13 @@
 - **Decisão:** a tela de Runtime permite selecionar a LLM mesmo quando o Agent ainda não possui Engine. Essa escolha grava uma única Engine de execução na sequência do Agent. Outros Agents System 1 ou generativos participam como Tools autorizadas em Capacidades, e não como uma segunda Engine nesta tela. O editor do fluxo de decisão aparece somente quando a Engine escolhida oferece `choice` (System 1); o Agent mantém seus Hooks, Tools e Harness ao trocar a Engine. As regras de sequência ordenada de AD-023 permanecem no domínio para outros consumidores, mas esta tela edita uma Engine ativa por vez.
 - **Fonte:** esclarecimento explícito do usuário em 2026-09-23 e correção de Hooks/Runtime `a484b9dce`.
 
+### AD-028 — Engines System 1 reutilizáveis no Workshop
+- **Data:** 2026-09-23.
+- **Status:** decided; supersede AD-026 quanto à propriedade e edição do grafo e AD-027 quanto à localização do editor.
+- **Decisão:** o Workshop possui a configuração versionada de Engine System 1. O Agent escolhe um único backend de execução (modelo ou ACP); quando o modelo oferece decisões tipadas `choice`, escolhe uma Engine do Workshop. O grafo da Engine é copiado para o Agent como snapshot executável e atualizado quando a Engine muda. Uma Engine padrão é aplicada a novos Agents `choice`. A edição de perguntas, transições e limites pertence à Engine no Workshop, não ao Agent. O grafo no pacote portátil preserva o comportamento mesmo quando a identidade da Engine não está disponível no destino.
+- **Motivo:** permitir experimentar e compartilhar a mesma configuração entre Agents sem esconder seleção de modelo ou ACP e sem manter editores duplicados.
+- **Fonte:** correção explícita do usuário em 2026-09-23 sobre Workshop, ACP, Jev e layout.
+
 ## Handoff
 
 > Nota: este arquivo é gitignored e compartilhado entre agentes concorrentes. As decisões AD-001..AD-015 acima foram restauradas após uma sobrescrita concorrente que as havia truncado. Não sobrescrever o arquivo inteiro — editar apenas a subseção relevante.

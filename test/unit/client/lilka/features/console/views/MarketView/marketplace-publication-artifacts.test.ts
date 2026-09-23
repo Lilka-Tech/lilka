@@ -59,6 +59,12 @@ it('exports portable agent settings without local backend credentials, IDs, or r
   expect(result.toolRefs).toEqual(['math']);
   expect(result.decisionGraph).toEqual(createSystemOneGraphPreset());
   expect(result.modelPolicy.requirements.interactionKind).toBe('choice');
+  const withEngine = buildAgentPublication(
+    { name: 'Writer', decisionGraph: createSystemOneGraphPreset() },
+    [],
+    { name: 'Engine compartilhada', description: 'Escolhe e repete', revision: 3 },
+  );
+  expect(withEngine.decisionEngine).toEqual({ name: 'Engine compartilhada', description: 'Escolhe e repete', revision: 3 });
   expect(JSON.stringify(result)).not.toMatch(/SECRET|local-agent|local-backend|local-tool/);
   const graphWithLocalHint = createSystemOneGraphPreset();
   graphWithLocalHint.nodes = graphWithLocalHint.nodes.map((node) => (node.kind === 'tool' ? { ...node, toolId: 'local-tool' } : node));

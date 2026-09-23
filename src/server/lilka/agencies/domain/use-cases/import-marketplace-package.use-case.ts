@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
-import { IsNull, type Repository } from 'typeorm';
+import { IsNull, type DataSource, type Repository } from 'typeorm';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { CreateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/create-agent.use-case';
+import { ensurePortableDecisionEngine } from '@/server/lilka/agents/domain/services/ensure-portable-decision-engine';
+import { DecisionEngineEntity } from '@/server/lilka/agents/domain/entities/decision-engine.entity';
 import { QueryAgentsUseCase } from '@/server/lilka/agents/domain/use-cases/query-agents.use-case';
 import { UpdateAgentUseCase } from '@/server/lilka/agents/domain/use-cases/update-agent.use-case';
 import { MarketplaceInstallationEntity } from '@/server/lilka/marketplace-catalog/domain/marketplace-installation.entity';
@@ -37,6 +39,7 @@ type MarketplacePackageAgent = {
   frequencyPenalty?: number | null;
   executionSequence?: ExecutionBackendEntry[];
   decisionGraph?: DecisionGraphV1;
+  decisionEngine?: { name: string; description: string; revision: number };
   modelPolicy?: {
     requirements?: {
       supportsTools?: boolean;
@@ -116,6 +119,7 @@ export class ImportMarketplacePackageUseCase {
     @Optional() private readonly updateAgentUseCase?: UpdateAgentUseCase,
     @Optional() private readonly stepRepository?: StepRepository,
     @Optional() @InjectRepository(MarketplaceInstallationEntity) private readonly installations?: Repository<MarketplaceInstallationEntity>,
+    @Optional() @InjectDataSource() private readonly decisionEngineDataSource?: DataSource,
   ) {}
 
   private readonly pendingImports = new Map<string, Promise<unknown>>();
@@ -421,6 +425,9 @@ export class ImportMarketplacePackageUseCase {
     const name = agentDef.name.trim();
     if (!name) throw new BadRequestException('Pacote inválido: agente sem nome.');
     const decisionGraph = agentDef.decisionGraph === undefined ? undefined : DecisionGraphV1Schema.parse(agentDef.decisionGraph);
+    const portableEngineId = agentDef.decisionEngine && decisionGraph && this.decisionEngineDataSource
+      ? await ensurePortableDecisionEngine(this.decisionEngineDataSource.getRepository(DecisionEngineEntity), projectId, agentDef.decisionEngine, decisionGraph)
+      : null;
 
     const projectAgents = (await this.queryAgentsUseCase.execute()).filter((agent) => agent.scopeProjectId === projectId);
     const matched = projectAgents.find((agent) => agent.id === installedId);
@@ -436,6 +443,7 @@ export class ImportMarketplacePackageUseCase {
         frequencyPenalty: agentDef.frequencyPenalty ?? 0,
         ...(agentDef.executionSequence ? { executionSequence: agentDef.executionSequence } : {}),
         ...(decisionGraph ? { decisionGraph } : {}),
+        ...(decisionGraph ? { decisionEngineId: portableEngineId as never } : {}),
         ...this.resolveModelBinding(agentDef.modelPolicy, localModels, Boolean(decisionGraph)),
         toolCallPermissions,
       });
@@ -457,6 +465,7 @@ export class ImportMarketplacePackageUseCase {
       scopeProjectId: projectId as never,
       ...(agentDef.executionSequence?.length ? { executionSequence: agentDef.executionSequence } : {}),
       ...(decisionGraph ? { decisionGraph } : {}),
+      ...(portableEngineId ? { decisionEngineId: portableEngineId as never } : {}),
       ...this.resolveModelBinding(agentDef.modelPolicy, localModels, Boolean(decisionGraph)),
       ...(toolCallPermissions.length ? { toolCallPermissions } : {}),
     });
