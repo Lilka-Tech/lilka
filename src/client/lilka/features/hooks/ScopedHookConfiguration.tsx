@@ -95,7 +95,6 @@ async function persistHookDraft({
   createDraft,
   updateDraft,
   reload,
-  refreshPreview,
   setDiagnostics,
 }: {
   owner: HookOwner;
@@ -106,7 +105,6 @@ async function persistHookDraft({
   createDraft: (draft: MutationDraft) => Promise<unknown>;
   updateDraft: (selected: SavedDefinition, draft: MutationDraft) => Promise<unknown>;
   reload: () => Promise<SavedDefinition[] | undefined>;
-  refreshPreview: () => Promise<unknown>;
   setDiagnostics: (diagnostics: Record<string, string>) => void;
 }): Promise<SavedDefinition | null> {
   if (onPersist) {
@@ -124,7 +122,6 @@ async function persistHookDraft({
   const definitions = await reload();
   const saved = definitions?.find((definition) => definition.id === selected?.id) ?? definitions?.[0];
   if (!saved) throw new Error(uiText('hooks.scope.reloadFailed'));
-  await refreshPreview();
   return saved;
 }
 
@@ -220,12 +217,12 @@ export function ScopedHookConfiguration({
         updateDraft: (savedDefinition, mutationDraft) =>
           update.mutateAsync({ id: savedDefinition.id, expectedRevision: savedDefinition.revision, draft: mutationDraft } as never),
         reload: async () => (await query.refetch()).data as SavedDefinition[] | undefined,
-        refreshPreview: () => preview.refetch(),
         setDiagnostics,
       });
       if (saved) {
         setSelected(saved);
         setDraft(fromSavedDefinition(saved));
+        await preview.refetch();
       }
       setSavedOwner(owner);
     } catch (caught) {
