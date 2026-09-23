@@ -17,6 +17,7 @@ mock.module('@/client/lilka/service', () => ({
           data: [
             { id: 'choice-model', name: 'Local System 1', interactionKind: 'choice', outputModalities: ['decision:choice', 'decision:noul', 'decision:score'] },
             { id: 'text-model', name: 'Generative', interactionKind: 'generative', outputModalities: ['text'] },
+            { id: 'jev-opencode', name: 'jev-1.13-free', interactionKind: 'generative', provider: { name: 'opencode' } },
           ],
         }),
       },
@@ -111,13 +112,25 @@ async function mount(
 
 it('saves an edited graph and displays the persisted revision (CSOL-03/18)', async () =>
   mount(async ({ root, click, render }) => {
-    await click('Add terminal');
+    await click('Adicionar Encerrar');
     expect(root.textContent).toContain('Unsaved changes');
     await click('Save decision flow');
     expect(saveCalls[0]).toMatchObject({ id: 'agent-1', decisionGraph: { revision: 5, nodes: [{ id: 'question' }, { kind: 'terminal' }] } });
     expect(root.textContent).toContain('Saved revision: 5');
     await render();
     expect(root.querySelectorAll('[aria-label^="terminal "]')).toHaveLength(1);
+  }));
+
+it('edits the loop limits in the same saved decision graph', async () =>
+  mount(async ({ root, click }) => {
+    const limit = root.querySelector<HTMLInputElement>('[aria-label="Máximo de etapas por execução"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(limit.ownerDocument.defaultView?.HTMLInputElement.prototype, 'value')?.set?.call(limit, '12');
+      limit.dispatchEvent(new (limit.ownerDocument.defaultView as Window).Event('input', { bubbles: true }));
+      limit.dispatchEvent(new (limit.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+    });
+    await click('Save decision flow');
+    expect(saveCalls.at(-1)).toMatchObject({ decisionGraph: { maxSteps: 12, maxProviderCalls: 8 } });
   }));
 
 it('rejects invalid graph locally with field path and preserves last valid revision (CSOL-15/18)', async () =>
@@ -147,7 +160,7 @@ it('rejects an unsupported Tool edge port at the exact field before saving (CSOL
     edges: [{ id: 'bad', from: 'effect', port: 'banana', to: 'done', priority: 0, enabled: true }],
   };
   await mount(async ({ root, click }) => {
-    await click('Add terminal');
+    await click('Adicionar Encerrar');
     await click('Save decision flow');
     expect(saveCalls).toHaveLength(0);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('edges.0.port');
@@ -160,7 +173,7 @@ it('rejects an unsupported Tool edge port at the exact field before saving (CSOL
 it('keeps the draft and last saved revision when server rejects a save (CSOL-18)', async () =>
   mount(async ({ root, click }) => {
     rejectSave = true;
-    await click('Add terminal');
+    await click('Adicionar Encerrar');
     await click('Save decision flow');
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Revision conflict');
     expect(root.textContent).toContain('Saved revision: 4');
@@ -199,6 +212,12 @@ it('configures a model and System 1 flow from an Agent with no runtime', async (
 
 it('saves one selected model and hides decision controls for a generative LLM', async () =>
   mount(async ({ root }) => {
+    const search = root.querySelector<HTMLInputElement>('#agent-runtime-model-search')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(search.ownerDocument.defaultView?.HTMLInputElement.prototype, 'value')?.set?.call(search, 'Generative');
+      search.dispatchEvent(new (search.ownerDocument.defaultView as Window).Event('input', { bubbles: true }));
+      search.dispatchEvent(new (search.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+    });
     const model = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
     await act(async () => {
       model.value = 'text-model';
@@ -207,6 +226,24 @@ it('saves one selected model and hides decision controls for a generative LLM', 
     expect(saveCalls.at(-1)).toMatchObject({ modelId: 'text-model', executionSequence: [{ type: 'model', id: 'text-model' }] });
     expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
     expect(root.textContent).not.toContain('Criar fluxo de decisão');
+  }));
+
+it('explains why the OpenCode Jev model has no System 1 editor', async () =>
+  mount(async ({ root }) => {
+    const search = root.querySelector<HTMLInputElement>('#agent-runtime-model-search')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(search.ownerDocument.defaultView?.HTMLInputElement.prototype, 'value')?.set?.call(search, 'jev');
+      search.dispatchEvent(new (search.ownerDocument.defaultView as Window).Event('input', { bubbles: true }));
+      search.dispatchEvent(new (search.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+    });
+    const selector = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
+    await act(async () => {
+      selector.value = 'jev-opencode';
+      selector.dispatchEvent(new (selector.ownerDocument.defaultView as Window).Event('change', { bubbles: true }));
+    });
+    expect(root.querySelector('[aria-label="Tipo da engine selecionada"]')?.textContent).toContain('jev-1.13-free (opencode)');
+    expect(root.textContent).toContain('não executa o fluxo de decisões System 1');
+    expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
   }));
 
 it('does not clear a saved runtime through the empty selector option', async () =>
@@ -224,7 +261,7 @@ it('does not clear a saved runtime through the empty selector option', async () 
 
 it('connects a canvas output, saves it, and restores its route (CSOL-09/18)', async () =>
   mount(async ({ root, click, render }) => {
-    await click('Add terminal');
+    await click('Adicionar Encerrar');
     const source = root.querySelector('[aria-label="Connect question match"]') as HTMLButtonElement;
     const target = root.querySelector('[aria-label^="terminal "]') as HTMLButtonElement;
     await act(async () => source.click());

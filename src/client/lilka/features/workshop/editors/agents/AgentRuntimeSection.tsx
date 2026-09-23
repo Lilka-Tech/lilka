@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { AgentRuntimeMatrix } from '@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix';
+import './decision-graph.css';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
@@ -57,6 +58,7 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const save = trpc.agentRouter.updateAgent.useMutation();
   const selectedModel = models.find((model) => model.id === modelId);
   const systemOne = selectedModel?.interactionKind === 'choice' || (!selectedModel && agent.model?.id === modelId && agent.model?.interactionKind === 'choice');
+  const decisionModels = models.filter((model) => model.interactionKind === 'choice');
   // biome-ignore lint/correctness/useExhaustiveDependencies: Agent identity owns the editable runtime draft; query refetch must not erase unsaved graph changes.
   useEffect(() => {
     setModelId(currentModelId(agent));
@@ -105,8 +107,9 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     }
   };
   return (
-    <div style={{ padding: '20px clamp(16px, 4vw, 28px)', maxWidth: 920, margin: '0 auto', width: '100%', boxSizing: 'border-box', display: 'grid', gap: 16 }}>
+    <div className="lk-agent-runtime">
       <RuntimeModelSelector models={models} modelId={modelId} busy={save.isPending} onSelect={saveModel} />
+      <RuntimeModelNotice selectedModel={selectedModel} systemOne={systemOne} decisionModels={decisionModels} />
       <RuntimeGraphPanel
         visible={systemOne}
         graph={graph}
@@ -122,14 +125,42 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         onSave={saveGraph}
       />
       {errors.length && !systemOne ? <p role="alert">{errors.join('; ')}</p> : null}
-      {systemOne && runtime.data ? (
-        <AgentRuntimeMatrix
-          operations={runtime.data.operations}
-          effectivePolicyHash={runtime.data.effectivePolicyHash}
-          decisionGraph={runtime.data.decisionGraph}
-        />
-      ) : null}
+      <RuntimeTechnicalInspection visible={systemOne} data={runtime.data ?? null} />
     </div>
+  );
+}
+
+function RuntimeModelNotice({
+  selectedModel,
+  systemOne,
+  decisionModels,
+}: {
+  selectedModel?: RuntimeModel;
+  systemOne: boolean;
+  decisionModels: RuntimeModel[];
+}) {
+  if (!selectedModel || systemOne) return null;
+  return (
+    <section className="lk-agent-runtime__notice" aria-label="Tipo da engine selecionada">
+      <strong>Esta engine gera texto; não executa o fluxo de decisões System 1.</strong>
+      <p>
+        {selectedModel.name} ({selectedModel.provider?.name ?? 'provedor não informado'}) está cadastrada como modelo generativo. Para editar perguntas,
+        chamadas de Tool e repetição do loop, escolha uma engine de decisão no seletor acima
+        {decisionModels.length ? `, como ${decisionModels.map((model) => model.name).join(' ou ')}` : ''}.
+      </p>
+    </section>
+  );
+}
+
+type RuntimeInspectionData = ComponentProps<typeof AgentRuntimeMatrix>;
+function RuntimeTechnicalInspection({ visible, data }: { visible: boolean; data: RuntimeInspectionData | null }) {
+  if (!visible || !data) return null;
+  return (
+    <details className="lk-agent-runtime__technical">
+      <summary>Inspeção técnica da execução</summary>
+      <p>Plano efetivo e diagnóstico calculados pelo runtime. A edição do loop acontece no fluxo acima; Tools autorizadas são configuradas em Capacidades.</p>
+      <AgentRuntimeMatrix {...data} />
+    </details>
   );
 }
 
@@ -144,20 +175,37 @@ function RuntimeModelSelector({
   busy: boolean;
   onSelect: (id: string) => Promise<void>;
 }) {
+  const [search, setSearch] = useState('');
+  const visibleModels = models.filter(
+    (model) =>
+      models.length <= 20 ||
+      model.id === modelId ||
+      model.interactionKind === 'choice' ||
+      (search.trim() && `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(search.trim().toLowerCase())),
+  );
   return (
     <section className="lk-runtime-model" aria-label="Engine do Agent">
-      <h2>Modelo de execução</h2>
-      <p>Escolha o modelo que executa este Agent. As Tools autorizadas são configuradas em Capacidades.</p>
-      <label htmlFor="agent-runtime-model">LLM</label>
+      <span className="lk-agent-runtime__eyebrow">1 · Engine</span>
+      <h2>Quem executa este Agent?</h2>
+      <p>Escolha uma engine. Modelos de decisão controlam o loop abaixo; modelos generativos produzem texto. Outros Agents entram como Tools em Capacidades.</p>
+      <label htmlFor="agent-runtime-model-search">Buscar modelo generativo</label>
+      <input
+        id="agent-runtime-model-search"
+        type="search"
+        value={search}
+        placeholder="Nome do modelo ou provedor"
+        onChange={(event) => setSearch(event.currentTarget.value)}
+      />
+      <label htmlFor="agent-runtime-model">Modelo e provedor</label>
       <select id="agent-runtime-model" aria-label="Modelo de execução" value={modelId} disabled={busy} onChange={(event) => void onSelect(event.target.value)}>
         <option value="" disabled={Boolean(modelId)}>
           Selecione um modelo
         </option>
-        {models.map((model) => (
+        {visibleModels.map((model) => (
           <option key={model.id} value={model.id}>
             {model.name}
             {model.provider?.name ? ` (${model.provider.name})` : ''}
-            {model.interactionKind === 'choice' ? ' · System 1' : ''}
+            {model.interactionKind === 'choice' ? ' · decisão System 1' : ' · generativo'}
           </option>
         ))}
       </select>
@@ -189,14 +237,60 @@ function RuntimeGraphPanel({
   if (!visible) return null;
   if (!graph)
     return (
-      <button type="button" onClick={onCreate}>
-        Criar fluxo de decisão
-      </button>
+      <section className="lk-agent-runtime__flow">
+        <span className="lk-agent-runtime__eyebrow">2 · Fluxo de decisão</span>
+        <h2>Defina como a engine decide</h2>
+        <p>Comece com um fluxo pronto: decidir a próxima ação, preparar argumentos, executar uma Tool e avaliar o resultado. Depois ajuste cada etapa.</p>
+        <button type="button" onClick={onCreate}>
+          Criar fluxo de decisão
+        </button>
+      </section>
     );
   return (
-    <section>
+    <section className="lk-agent-runtime__flow">
+      <span className="lk-agent-runtime__eyebrow">2 · Fluxo de decisão</span>
+      <h2>Como a engine decide e repete o loop</h2>
+      <ol className="lk-agent-runtime__loop">
+        <li>
+          <strong>Decidir</strong>
+          <span>A pergunta inicial escolhe uma Tool, uma resposta pronta ou uma saída.</span>
+        </li>
+        <li>
+          <strong>Executar</strong>
+          <span>Se escolher uma Tool, o fluxo prepara os argumentos e a chama.</span>
+        </li>
+        <li>
+          <strong>Continuar ou encerrar</strong>
+          <span>O resultado volta à pergunta inicial, ou uma etapa terminal encerra a execução.</span>
+        </li>
+      </ol>
+      <fieldset className="lk-agent-runtime__limits" aria-label="Limites do loop">
+        <legend>Limites do loop</legend>
+        <label>
+          Máximo de etapas por execução
+          <input
+            aria-label="Máximo de etapas por execução"
+            type="number"
+            min={1}
+            max={256}
+            value={graph.maxSteps}
+            onInput={(event) => onChange({ ...graph, revision: graph.revision + 1, maxSteps: Number(event.currentTarget.value) })}
+          />
+        </label>
+        <label>
+          Máximo de chamadas à engine
+          <input
+            aria-label="Máximo de chamadas à engine"
+            type="number"
+            min={1}
+            max={256}
+            value={graph.maxProviderCalls}
+            onInput={(event) => onChange({ ...graph, revision: graph.revision + 1, maxProviderCalls: Number(event.currentTarget.value) })}
+          />
+        </label>
+      </fieldset>
       <DecisionGraphEditor graph={graph} availableTools={allowedTools} onChange={onChange} errors={errors} />
-      <p>
+      <p className="lk-agent-runtime__revision">
         {uiText('decisionFlow.savedRevision', { revision: savedRevision ?? uiText('decisionFlow.none') })}
         {graph.revision !== savedRevision ? uiText('decisionFlow.unsavedChanges') : ''}
       </p>

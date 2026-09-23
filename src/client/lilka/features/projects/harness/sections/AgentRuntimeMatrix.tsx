@@ -60,7 +60,7 @@ export function AgentRuntimeMatrix({
   return (
     <section className={styles.runtimeMatrix} aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>
       <header className={styles.runtimeMatrixHeader}>
-        <strong>{uiText('agents.cognitive.operations')}</strong>
+        <strong>Operações efetivas (somente leitura)</strong>
         <code title={effectivePolicyHash}>{effectivePolicyHash.slice(0, 12)}</code>
       </header>
       <table className={styles.runtimeMatrixTable} {...{ role: 'table' }} aria-label={uiText('projects.behaviors.agentRuntime.summaryLabel')}>

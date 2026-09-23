@@ -71,16 +71,16 @@ async function renderEditor(
 
 it('adds typed questions and sets the first step as entry (CSOL-06/07/08)', async () =>
   renderEditor(async ({ graph, click }) => {
-    await click('Add choice');
-    await click('Add noul');
-    await click('Add score');
+    await click('Adicionar Pergunta de escolha');
+    await click('Adicionar Pergunta sim/não');
+    await click('Adicionar Pergunta de pontuação');
     expect(graph().nodes.map((node) => node.kind)).toEqual(['choice', 'noul', 'score']);
     expect(graph().entryNodeId).toBe(graph().nodes[0]?.id);
   }));
 
 it('edits a Noul threshold and disables its question (CSOL-07/18)', async () =>
   renderEditor(async ({ graph, click, input, root }) => {
-    await click('Add noul');
+    await click('Adicionar Pergunta sim/não');
     await input('True threshold', '0.95');
     expect(graph().nodes[0]).toMatchObject({ kind: 'noul', threshold: 0.95 });
     const checkbox = root.querySelector('[aria-label="Question enabled"]') as HTMLInputElement;
@@ -90,8 +90,8 @@ it('edits a Noul threshold and disables its question (CSOL-07/18)', async () =>
 
 it('connects a result by accessible controls and changes priority (CSOL-09)', async () =>
   renderEditor(async ({ graph, click, input }) => {
-    await click('Add noul');
-    await click('Add terminal');
+    await click('Adicionar Pergunta sim/não');
+    await click('Adicionar Encerrar');
     const [first, second] = graph().nodes;
     await input('Connection source', first.id);
     await input('Connection result', 'match');
@@ -104,8 +104,8 @@ it('connects a result by accessible controls and changes priority (CSOL-09)', as
 
 it('deletes a step and its connections (CSOL-03/09)', async () =>
   renderEditor(async ({ graph, click, input }) => {
-    await click('Add noul');
-    await click('Add terminal');
+    await click('Adicionar Pergunta sim/não');
+    await click('Adicionar Encerrar');
     const [first, second] = graph().nodes;
     await input('Connection source', first.id);
     await input('Connection result', 'match');
@@ -118,7 +118,7 @@ it('deletes a step and its connections (CSOL-03/09)', async () =>
 
 it('edits Choice options and Score ranges as graph data (CSOL-06/08)', async () =>
   renderEditor(async ({ graph, click, input }) => {
-    await click('Add choice');
+    await click('Adicionar Pergunta de escolha');
     await input('Choice options', 'accept: Accept\nreject: Reject');
     expect(graph().nodes[0]).toMatchObject({
       options: [
@@ -126,7 +126,7 @@ it('edits Choice options and Score ranges as graph data (CSOL-06/08)', async () 
         { id: 'reject', description: 'Reject' },
       ],
     });
-    await click('Add score');
+    await click('Adicionar Pergunta de pontuação');
     await input('Score ranges', 'low: 0: 0.4\nhigh: 0.5: 1');
     expect(graph().nodes[1]).toMatchObject({
       ranges: [
@@ -138,8 +138,8 @@ it('edits Choice options and Score ranges as graph data (CSOL-06/08)', async () 
 
 it('removes a connection without altering the remaining steps (CSOL-03/09)', async () =>
   renderEditor(async ({ graph, click, input }) => {
-    await click('Add noul');
-    await click('Add terminal');
+    await click('Adicionar Pergunta sim/não');
+    await click('Adicionar Encerrar');
     const [first, second] = graph().nodes;
     await input('Connection source', first.id);
     await input('Connection result', 'match');
@@ -152,11 +152,11 @@ it('removes a connection without altering the remaining steps (CSOL-03/09)', asy
 
 it('edits dynamic Choice catalogs and routes their result port (CSOL-06/09)', async () =>
   renderEditor(async ({ graph, click, input, root }) => {
-    await click('Add choice');
+    await click('Adicionar Pergunta de escolha');
     const source = root.querySelector('[aria-label="Source authorized_tools"]') as HTMLInputElement;
     await act(async () => source.click());
     expect(graph().nodes[0]).toMatchObject({ sources: ['authorized_tools'] });
-    await click('Add terminal');
+    await click('Adicionar Encerrar');
     const [first, second] = graph().nodes;
     await input('Connection source', first.id);
     await input('Connection result', 'authorized_tools');
@@ -167,10 +167,10 @@ it('edits dynamic Choice catalogs and routes their result port (CSOL-06/09)', as
 
 it('recreates a schema_arguments selected route through diagram controls (CSOL-09)', async () =>
   renderEditor(async ({ graph, click, input, root }) => {
-    await click('Add choice');
+    await click('Adicionar Pergunta de escolha');
     const source = root.querySelector('[aria-label="Source schema_arguments"]') as HTMLInputElement;
     await act(async () => source.click());
-    await click('Add tool');
+    await click('Adicionar Executar Tool');
     const [choice, tool] = graph().nodes;
     await input('Connection source', choice.id);
     await input('Connection result', 'selected');
@@ -183,7 +183,7 @@ it('recreates a schema_arguments selected route through diagram controls (CSOL-0
 it('offers authorized Tool IDs and warns when a fixed Tool is unavailable (CSOL-22/24)', async () =>
   renderEditor(
     async ({ graph, click, input, root }) => {
-      await click('Add tool');
+      await click('Adicionar Executar Tool');
       expect(root.querySelector('[role="alert"]')?.textContent).toContain('Tool tool.id is unavailable in this Agent');
       expect([...root.querySelectorAll('#decision-available-tools option')].map((option) => option.getAttribute('value'))).toEqual(['safe_search']);
       await input('Tool ID', 'safe_search');
@@ -195,9 +195,9 @@ it('offers authorized Tool IDs and warns when a fixed Tool is unavailable (CSOL-
 
 it('redirects and disables a connection without deleting it (CSOL-09/18)', async () =>
   renderEditor(async ({ graph, click, input, root }) => {
-    await click('Add noul');
-    await click('Add terminal');
-    await click('Add terminal');
+    await click('Adicionar Pergunta sim/não');
+    await click('Adicionar Encerrar');
+    await click('Adicionar Encerrar');
     const [first, second, third] = graph().nodes;
     await input('Connection source', first.id);
     await input('Connection result', 'match');

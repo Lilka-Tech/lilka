@@ -91,6 +91,10 @@ test('Agent without a runtime selects one System 1 model and opens its decision 
     await expect(page.getByLabel('Decision flow diagram')).toHaveCount(0);
     await selector.selectOption(model.id);
     await expect(page.getByLabel('Decision flow diagram')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'Como a engine decide e repete o loop' })).toBeVisible();
+    await expect(page.getByRole('spinbutton', { name: 'Máximo de etapas por execução' })).toHaveValue('12');
+    await expect(page.getByText('Inspeção técnica da execução')).toBeVisible();
+    await expect(page.getByText('Operações efetivas (somente leitura)')).toBeHidden();
     const diagram = page.getByLabel('Decision diagram');
     await expect(diagram).toHaveCSS('display', 'grid');
     await expect(diagram.locator('.lk-decision-graph-node').first()).toBeVisible();

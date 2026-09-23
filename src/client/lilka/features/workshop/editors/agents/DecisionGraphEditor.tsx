@@ -21,6 +21,26 @@ const ports = (node: DecisionGraphNode): string[] => {
   return [];
 };
 const newId = (prefix: string) => `${prefix}.${crypto.randomUUID()}`;
+const stepName = (kind: DecisionGraphNode['kind']) =>
+  ({
+    choice: 'Pergunta de escolha',
+    noul: 'Pergunta sim/não',
+    score: 'Pergunta de pontuação',
+    tool: 'Executar Tool',
+    terminal: 'Encerrar',
+  })[kind];
+const RESULT_NAMES: Record<string, string> = {
+  authorized_tools: 'Tool autorizada',
+  default_responses: 'Resposta pronta',
+  prior_results: 'Resultado anterior',
+  schema_arguments: 'Argumentos da Tool',
+  selected: 'Selecionado',
+  blocked: 'Bloqueado',
+  success: 'Sucesso',
+  error: 'Erro',
+  abstain: 'Sem decisão',
+};
+const resultName = (result: string) => RESULT_NAMES[result] ?? result;
 const newNode = (kind: DecisionGraphNode['kind']): DecisionGraphNode => {
   const id = newId(kind);
   if (kind === 'choice') return { id, kind, prompt: 'Which option?', enabled: true, order: 0, options: [{ id: 'option', description: 'Option' }], sources: [] };
@@ -92,14 +112,14 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
   return (
     <section className="lk-decision-graph" aria-label={uiText('decisionFlow.diagram')}>
       <header>
-        <h2>{uiText('decisionFlow.title')}</h2>
-        <p>{uiText('decisionFlow.help')}</p>
+        <h3>Etapas do fluxo</h3>
+        <p>Selecione uma etapa para editar seus detalhes abaixo do mapa. Para criar um caminho, escolha um resultado e depois clique na etapa de destino.</p>
       </header>
       {!preview && (
         <div role="toolbar" aria-label={uiText('decisionFlow.addStep')}>
           {(['choice', 'noul', 'score', 'tool', 'terminal'] as const).map((kind) => (
             <button key={kind} type="button" onClick={() => addNode(kind)}>
-              {uiText('decisionFlow.addKind', { kind })}
+              Adicionar {stepName(kind)}
             </button>
           ))}
         </div>
@@ -127,9 +147,14 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
               }}
               className="lk-decision-graph-node__main"
             >
-              <strong>{node.kind}</strong>
+              <strong>
+                {graph.entryNodeId === node.id ? 'Início · ' : ''}
+                {stepName(node.kind)}
+              </strong>
               <span>{question(node) ? node.prompt : node.kind === 'tool' ? node.toolId : node.result}</span>
-              <small>{node.id}</small>
+              <small>
+                {node.kind} · {node.id}
+              </small>
             </button>
             {!preview && (
               <div className="lk-decision-graph-node__ports">
@@ -144,7 +169,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                       setPort(result);
                     }}
                   >
-                    {result}
+                    {resultName(result)} →
                   </button>
                 ))}
               </div>
@@ -162,7 +187,7 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
                     disabled={preview}
                   >
                     <span>
-                      {edge.port} → {graph.nodes.find((target) => target.id === edge.to)?.kind ?? edge.to}
+                      {resultName(edge.port)} → {graph.nodes.find((target) => target.id === edge.to)?.kind ?? edge.to}
                     </span>
                     <small>
                       {edge.to} · {edge.priority}
@@ -234,57 +259,61 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
         </div>
       )}
       {!preview && (
-        <fieldset>
-          <legend>{uiText('decisionFlow.connectSteps')}</legend>
-          <label>
-            {uiText('decisionFlow.from')}{' '}
-            <select
-              aria-label={uiText('decisionFlow.connectionSource')}
-              value={from}
-              onChange={(event) => {
-                setFrom(event.currentTarget.value);
-                setPort('');
-              }}
-            >
-              <option value="">{uiText('decisionFlow.selectSource')}</option>
-              {graph.nodes
-                .filter((node) => ports(node).length)
-                .map((node) => (
+        <details className="lk-decision-graph__manual">
+          <summary>Conectar etapas por formulário</summary>
+          <p>Use esta opção quando preferir escolher origem, resultado e destino nos campos.</p>
+          <fieldset>
+            <legend>{uiText('decisionFlow.connectSteps')}</legend>
+            <label>
+              {uiText('decisionFlow.from')}{' '}
+              <select
+                aria-label={uiText('decisionFlow.connectionSource')}
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.currentTarget.value);
+                  setPort('');
+                }}
+              >
+                <option value="">{uiText('decisionFlow.selectSource')}</option>
+                {graph.nodes
+                  .filter((node) => ports(node).length)
+                  .map((node) => (
+                    <option key={node.id} value={node.id}>
+                      {node.id}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              {' '}
+              {uiText('decisionFlow.result')}{' '}
+              <select aria-label={uiText('decisionFlow.connectionResult')} value={port} onChange={(event) => setPort(event.currentTarget.value)}>
+                <option value="">{uiText('decisionFlow.selectResult')}</option>
+                {source &&
+                  ports(source).map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              {' '}
+              {uiText('decisionFlow.to')}{' '}
+              <select aria-label={uiText('decisionFlow.connectionTarget')} value={to} onChange={(event) => setTo(event.currentTarget.value)}>
+                <option value="">{uiText('decisionFlow.selectTarget')}</option>
+                {graph.nodes.map((node) => (
                   <option key={node.id} value={node.id}>
                     {node.id}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            {' '}
-            {uiText('decisionFlow.result')}{' '}
-            <select aria-label={uiText('decisionFlow.connectionResult')} value={port} onChange={(event) => setPort(event.currentTarget.value)}>
-              <option value="">{uiText('decisionFlow.selectResult')}</option>
-              {source &&
-                ports(source).map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            {' '}
-            {uiText('decisionFlow.to')}{' '}
-            <select aria-label={uiText('decisionFlow.connectionTarget')} value={to} onChange={(event) => setTo(event.currentTarget.value)}>
-              <option value="">{uiText('decisionFlow.selectTarget')}</option>
-              {graph.nodes.map((node) => (
-                <option key={node.id} value={node.id}>
-                  {node.id}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={connect} disabled={!from || !port || !to}>
-            {uiText('decisionFlow.connect')}
-          </button>
-        </fieldset>
+              </select>
+            </label>
+            <button type="button" onClick={connect} disabled={!from || !port || !to}>
+              {uiText('decisionFlow.connect')}
+            </button>
+          </fieldset>
+        </details>
       )}
       {!preview && selected && (
         <NodeInspector

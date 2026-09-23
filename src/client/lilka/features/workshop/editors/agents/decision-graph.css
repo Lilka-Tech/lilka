@@ -4,6 +4,7 @@
   min-width: 0;
 }
 .lk-decision-graph > header h2,
+.lk-decision-graph > header h3,
 .lk-decision-graph > header p {
   margin: 0 0 6px;
 }
@@ -118,6 +119,18 @@
 .lk-decision-graph-node__routes small {
   color: var(--lk-fg-3);
 }
+.lk-decision-graph__manual {
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  padding: 12px;
+}
+.lk-decision-graph__manual summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.lk-decision-graph__manual p {
+  color: var(--lk-fg-3);
+}
 
 .lk-runtime-model {
   display: grid;
@@ -131,11 +144,106 @@
   color: var(--lk-fg-3);
   font-size: 12px;
 }
-.lk-runtime-model select {
+.lk-runtime-model select,
+.lk-runtime-model input[type="search"] {
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--lk-border);
   border-radius: 8px;
   background: var(--lk-bg-2);
   color: var(--lk-fg);
+}
+
+.lk-agent-runtime {
+  box-sizing: border-box;
+  display: grid;
+  gap: 22px;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px clamp(16px, 4vw, 32px);
+}
+.lk-agent-runtime__eyebrow {
+  color: var(--lk-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.lk-agent-runtime__flow,
+.lk-agent-runtime__notice,
+.lk-agent-runtime__technical {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--lk-border);
+  border-radius: 12px;
+  background: var(--lk-panel);
+}
+.lk-agent-runtime__flow h2,
+.lk-agent-runtime__flow p,
+.lk-agent-runtime__notice p,
+.lk-agent-runtime__technical p {
+  margin: 0;
+}
+.lk-agent-runtime__flow > button {
+  justify-self: start;
+}
+.lk-agent-runtime__notice {
+  border-color: var(--lk-accent);
+}
+.lk-agent-runtime__notice p,
+.lk-agent-runtime__technical p,
+.lk-agent-runtime__loop span,
+.lk-agent-runtime__revision {
+  color: var(--lk-fg-3);
+}
+.lk-agent-runtime__loop {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-agent-runtime__loop li {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+}
+.lk-agent-runtime__limits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+}
+.lk-agent-runtime__limits label {
+  display: grid;
+  gap: 5px;
+  min-width: 170px;
+}
+.lk-agent-runtime__limits input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+.lk-agent-runtime__technical summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.lk-agent-runtime__technical:not([open]) {
+  display: block;
+}
+@media (max-width: 680px) {
+  .lk-agent-runtime__loop {
+    grid-template-columns: 1fr;
+  }
 }
