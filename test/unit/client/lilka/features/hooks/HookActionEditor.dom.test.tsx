@@ -70,9 +70,12 @@ it('edits resolution', async () => {
 it('edits enabled state', async () => {
   let value!: HookDraft;
   await render(
-    async (_c, change) => {
-      await change('Hook enabled', false);
+    async (container) => {
+      const toggle = container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Hook enabled"]')!;
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      await act(async () => toggle.click());
       expect(value.enabled).toBe(false);
+      expect(container.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Hook enabled"]')?.getAttribute('aria-checked')).toBe('false');
     },
     {
       onChange: (draft) => {
@@ -165,7 +168,7 @@ for (const kind of ['command', 'tool', 'mcp', 'retrieval', 'transform'] as const
   });
 }
 it('starts with exactly one action', () => expect(emptyHookDraft().actions).toHaveLength(1));
-it('edits Action reference and failure policy', async () => {
+it('edits Action reference', async () => {
   let value!: HookDraft;
   const initial = {
     ...emptyHookDraft(),
@@ -184,10 +187,10 @@ it('edits Action reference and failure policy', async () => {
   await render(
     async (_c, change) => {
       await change('draft-1 reference', 'tool.read');
-      await change('draft-1 failure policy', 'retry');
       expect(value.actions[0]).toMatchObject({
         reference: 'tool.read',
-        failurePolicy: 'retry',
+        // Failure handling is fixed to stop; no per-action failure policy control.
+        failurePolicy: 'stop',
       });
     },
     {
@@ -203,7 +206,7 @@ it('redacts protected values', () => {
   expect(redactProtectedEditorValue('token=abc')).toBe('[REDACTED]');
   expect(redactProtectedEditorValue('public-id')).toBe('public-id');
 });
-it('edits an Agent selection and prompt with an event-variable preview and configured Engine', async () => {
+it('edits an Agent selection and prompt with an event-variable preview', async () => {
   let value!: HookDraft;
   const initial = {
     ...emptyHookDraft(),
@@ -228,7 +231,8 @@ it('edits an Agent selection and prompt with an event-variable preview and confi
         reference: 'agent-1',
         promptTemplate: 'Handle {{event.name}}',
       });
-      expect(container.textContent).toContain('Engine: Fast');
+      // The engine is no longer shown here — the delegated Agent runs with its own configured engine.
+      expect(container.textContent).not.toContain('Engine: Fast');
       expect(container.textContent).toContain('{{event.name}}');
       expect(container.querySelector('[aria-label="agent-action prompt preview"]')?.textContent).toBe('Handle user_message_before');
     },

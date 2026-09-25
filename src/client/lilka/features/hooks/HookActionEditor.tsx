@@ -42,12 +42,6 @@ function actionCreationChoice(action: HookActionEditorItem): HookCreationChoice 
 }
 const choiceLabel = (choice: HookCreationChoice): string => uiText(CREATION_CHOICE_KEY[choice]);
 const actionKindLabel = (kind: HookActionKind): string => uiText(ACTION_KIND_KEY[kind]);
-const FAILURE_HELP_KEY: Record<HookActionEditorItem['failurePolicy'], string> = {
-  stop: 'hooks.failure.stop',
-  continue: 'hooks.failure.continue',
-  retry: 'hooks.failure.retry',
-  fallback: 'hooks.failure.fallback',
-};
 
 export interface HookActionEditorItem {
   id: string;
@@ -64,7 +58,11 @@ export interface HookActionEditorItem {
   awaitResult?: boolean;
   /** For agent/agency: which memory scope the delegated action sees. */
   memoryScope?: 'none' | 'user' | 'project' | 'both';
-  failurePolicy: 'continue' | 'stop' | 'retry' | 'fallback';
+  /**
+   * Failure handling is fixed to `stop`: a failing Hook action always halts the run.
+   * Retry/fallback/continue policies were removed from the surface to keep behavior predictable.
+   */
+  failurePolicy: 'stop';
   condition?: string;
   failurePolicyConfig?: Record<string, unknown>;
   config?: Record<string, unknown>;
@@ -112,6 +110,27 @@ export const emptyHookDraft = (): HookDraft => ({
 
 export function redactProtectedEditorValue(value: string): string {
   return /(secret|token|password|bearer)/i.test(value) ? '[REDACTED]' : value;
+}
+
+/** A polished on/off switch replacing the bare checkbox for the Hook enabled state. */
+function HookEnabledToggle({ checked, onChange }: { checked: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <div className="lk-hook-editor__enable" data-enabled={checked}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={uiText('hooks.editor.enabled')}
+        className="lk-hook-toggle"
+        onClick={() => onChange(!checked)}
+      >
+        <span className="lk-hook-toggle__track" aria-hidden="true">
+          <span className="lk-hook-toggle__thumb" />
+        </span>
+        <span className="lk-hook-toggle__label">{uiText('hooks.editor.enabled')}</span>
+      </button>
+    </div>
+  );
 }
 
 export function HookActionEditor({
@@ -173,26 +192,25 @@ export function HookActionEditor({
           </select>
         </label>
       )}
-      <label>
-        {uiText('hooks.editor.resolution')}
-        <select
-          aria-label={uiText('hooks.editor.resolution')}
-          value={draft.resolution}
-          onChange={(event) => set('resolution', event.target.value as HookDraft['resolution'])}
-        >
-          <option value="override">{uiText('hooks.editor.override')}</option>
-          <option value="compose">{uiText('hooks.editor.compose')}</option>
-        </select>
-      </label>
+      <div className="lk-hook-editor__row">
+        <HookEnabledToggle checked={draft.enabled} onChange={(next) => set('enabled', next)} />
+        <label className="lk-hook-editor__resolution">
+          {uiText('hooks.editor.resolution')}
+          <select
+            aria-label={uiText('hooks.editor.resolution')}
+            value={draft.resolution}
+            onChange={(event) => set('resolution', event.target.value as HookDraft['resolution'])}
+          >
+            <option value="override">{uiText('hooks.editor.override')}</option>
+            <option value="compose">{uiText('hooks.editor.compose')}</option>
+          </select>
+        </label>
+      </div>
       <p className="lk-hook-editor__help">
         {draft.resolution === 'override'
-          ? 'Neste mesmo evento e fase, esta regra toma o lugar da regra de substituição herdada. Agent vence Projeto; Projeto vence Usuário. Ações configuradas como “Adicionar” continuam funcionando.'
-          : 'Executa esta ação além das regras existentes neste mesmo evento e fase. A ordem entre escopos é Usuário → Projeto → Agent.'}
+          ? 'Neste mesmo evento, esta regra toma o lugar da regra de substituição herdada. Agent vence Projeto; Projeto vence Usuário. Ações configuradas como “Adicionar” continuam funcionando.'
+          : 'Executa esta ação além das regras existentes neste mesmo evento. A ordem entre escopos é Usuário → Projeto → Agent.'}
       </p>
-      <label>
-        <input aria-label={uiText('hooks.editor.enabled')} type="checkbox" checked={draft.enabled} onChange={(event) => set('enabled', event.target.checked)} />
-        {uiText('hooks.editor.enabled')}
-      </label>
       <label>
         {uiText('hooks.editor.actionKind')}
         <select
@@ -220,6 +238,9 @@ export function HookActionEditor({
         event={draft.event}
         onUpdate={setAction}
       />
+      <p className="lk-hook-editor__help" data-hook-failure-note>
+        {uiText('hooks.failure.stop')}
+      </p>
     </section>
   );
 }
@@ -249,25 +270,8 @@ function ActionEditorRow({
 }) {
   return (
     <div className="lk-hook-editor__action" data-action-kind={action.kind}>
-      <strong>{isCompressionAction(action) ? uiText('hooks.editor.kind.compression') : actionKindLabel(action.kind)}</strong>
       <ActionEffectSummary kind={action.kind} event={event} />
       <ActionKindFields action={action} agents={agents} agencies={agencies} scripts={scripts} tools={tools} mcps={mcps} event={event} onUpdate={onUpdate} />
-      <label>
-        {uiText('hooks.editor.failure')}
-        <select
-          aria-label={`${action.id} failure policy`}
-          value={action.failurePolicy}
-          onChange={(event) => onUpdate({ failurePolicy: event.target.value as HookActionEditorItem['failurePolicy'] })}
-        >
-          {(['continue', 'stop', 'retry', 'fallback'] as const).map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="lk-hook-editor__help">{uiText(FAILURE_HELP_KEY[action.failurePolicy])}</p>
-      <FailurePolicyFields action={action} onUpdate={onUpdate} />
       {Object.entries(diagnostics)
         .filter(([path]) => path === `actions.${index}` || path.startsWith(`actions.${index}.`))
         .map(([path, message]) => (
@@ -457,13 +461,7 @@ function AgentActionFields({
           )}
         </select>
       </label>
-      <p>
-        {uiText('hooks.editor.engine')}: {agents.find((agent) => agent.id === action.reference)?.engine ?? '—'}
-        {(() => {
-          const selected = agents.find((agent) => agent.id === action.reference);
-          return selected ? ` · ${uiText(selected.system === 'system2' ? 'hooks.editor.system2' : 'hooks.editor.system1')}` : '';
-        })()}
-      </p>
+      {/* The delegated Agent runs with its own configured engine — no engine field here. */}
       <label>
         {uiText('hooks.editor.promptTemplate')}
         <textarea
@@ -541,7 +539,7 @@ function AgencyActionFields({
           onInput={(event) => onUpdate({ promptTemplate: event.currentTarget.value })}
         />
       </label>
-      <label>
+      <label className="lk-hook-editor__inline-toggle">
         <input
           type="checkbox"
           aria-label={`${action.id} await result`}
@@ -726,42 +724,4 @@ function GenericActionFields({ action, onUpdate }: ActionFieldsProps) {
       </label>
     </>
   );
-}
-
-function FailurePolicyFields({ action, onUpdate }: ActionFieldsProps) {
-  if (action.failurePolicy === 'retry')
-    return (
-      <>
-        <label>
-          {uiText('hooks.editor.attempts')}
-          <input
-            type="number"
-            aria-label={`${action.id} attempts`}
-            value={Number(action.failurePolicyConfig?.maxAttempts ?? 2)}
-            onInput={(event) => onUpdate({ failurePolicyConfig: { ...action.failurePolicyConfig, maxAttempts: Number(event.currentTarget.value) } })}
-          />
-        </label>
-        <label>
-          {uiText('hooks.editor.delay')}
-          <input
-            type="number"
-            aria-label={`${action.id} delay`}
-            value={Number(action.failurePolicyConfig?.delayMs ?? 0)}
-            onInput={(event) => onUpdate({ failurePolicyConfig: { ...action.failurePolicyConfig, delayMs: Number(event.currentTarget.value) } })}
-          />
-        </label>
-      </>
-    );
-  if (action.failurePolicy === 'fallback')
-    return (
-      <label>
-        {uiText('hooks.editor.fallback')}
-        <input
-          aria-label={`${action.id} fallback`}
-          value={String(action.failurePolicyConfig?.actionId ?? '')}
-          onInput={(event) => onUpdate({ failurePolicyConfig: { ...action.failurePolicyConfig, actionId: event.currentTarget.value } })}
-        />
-      </label>
-    );
-  return null;
 }

@@ -5220,7 +5220,7 @@ export const pt: Record<string, Message> = {
   'hooks.effect.mcp.side': 'Invoca a Tool MCP pelo efeito colateral. O resultado não altera a execução.',
   'hooks.effect.inertWarning': 'Atenção: com o evento atual, esta ação não altera a execução. Escolha outro evento/fase ou outra ação para produzir um efeito.',
   // Ajuda do campo "Falha", por opção.
-  'hooks.failure.stop': 'stop — a falha aborta as demais ações deste Hook.',
+  'hooks.failure.stop': 'Se esta ação falhar, o Hook para — a execução é abortada e nenhuma outra ação roda.',
   'hooks.failure.stopDefault': 'Se esta ação falhar, o Hook para e o agente continua normalmente.',
   'hooks.failure.continue': 'continue — em caso de falha, pula esta ação e executa a próxima.',
   'hooks.failure.retry': 'retry — reexecuta a ação até N tentativas antes de falhar.',
@@ -5244,6 +5244,7 @@ export const pt: Record<string, Message> = {
   'hooks.scope.ownedCount': '{count} configuração(ões) própria(s)',
   'hooks.scope.save': 'Salvar Hook de {scope}',
   'hooks.scope.savedOwner': 'Proprietário do Hook salvo',
+  'hooks.scope.addAnotherAction': 'Adicionar outra ação neste evento',
   'hooks.scope.validationFailed': 'Falha na validação do Hook',
   'hooks.scope.reloadFailed': 'Não foi possível recarregar o Hook salvo',
   'hooks.scope.preview': 'Plano efetivo do Hook',

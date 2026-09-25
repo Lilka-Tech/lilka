@@ -139,16 +139,23 @@ async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project
   await act(async () =>
     root.render(<ScopedHookConfiguration owner={owner} inheritedScopes={inheritedScopes} onPersist={usePersist ? (value) => saved.push(value) : undefined} />),
   );
-  // Select the event, then open its lane so the editor renders.
-  await act(async () => container.querySelector<HTMLButtonElement>(`[data-hook-event="${event}"]`)?.click());
-  await act(async () => container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phases .lk-scoped-hooks__phase-toggle')?.click());
+  // Event navigation is a single dropdown; selecting an event renders its lane (always open).
+  await act(async () => selectEvent(container, browser, event));
   await act(async () => {
-    const configureButton = [...container.querySelectorAll<HTMLButtonElement>('.lk-scoped-hooks__phase-content button')].find((button) =>
+    const addButton = [...container.querySelectorAll<HTMLButtonElement>('.lk-scoped-hooks__phase-content button')].find((button) =>
       button.textContent?.includes('Adicionar outra ação neste evento'),
     );
-    configureButton?.click();
+    addButton?.click();
   });
   return { container, saved, browser, root };
+}
+
+/** Selects an event in the grouped dropdown and dispatches the change. */
+async function selectEvent(container: HTMLElement, browser: Window, event: string) {
+  const select = container.querySelector<HTMLSelectElement>('[data-hook-event-select]');
+  if (!select) return;
+  select.value = event;
+  select.dispatchEvent(new browser.Event('change', { bubbles: true }));
 }
 
 // The single action is auto-seeded as an "agent" kind with an empty reference.
@@ -225,25 +232,24 @@ it('lists saved definitions under their named event lane', async () => {
   ];
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
   try {
-    // Navigation is by event: one button per named event (15 total).
-    const eventButtons = view.container.querySelectorAll('[data-hook-event]');
-    expect(eventButtons.length).toBeGreaterThanOrEqual(15);
+    // Navigation is a single dropdown with one option per named event (15 total).
+    const eventOptions = view.container.querySelectorAll('[data-hook-event-select] option[data-hook-event]');
+    expect(eventOptions.length).toBeGreaterThanOrEqual(15);
     // Select tool_calling_error: its panel has a single lane holding the disabled definition.
-    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="tool_calling_error"]')!.click());
+    await act(async () => selectEvent(view.container, view.browser, 'tool_calling_error'));
     const panel = view.container.querySelector('[data-hook-event-panel="tool_calling_error"]')!;
     expect(panel).not.toBeNull();
     const errorLane = panel.querySelector('[data-hook-event="tool_calling_error"]')!;
-    expect(errorLane.textContent).toContain('1 desativada(s)');
-    await act(async () => errorLane.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phase-toggle')!.click());
+    expect(errorLane).not.toBeNull();
+    // Lane renders open — the disabled definition editor is present without a toggle.
     expect(errorLane.querySelector('[data-hook-definition-id="second"]')).not.toBeNull();
     // The editor no longer exposes a Hook event select in the locked scoped view.
     expect(errorLane.querySelector('[aria-label="Hook event"]')).toBeNull();
     await act(async () => [...errorLane.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toMatchObject({ id: 'second', expectedRevision: 3 });
     // The user_message_before event holds the first definition.
-    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="user_message_before"]')!.click());
+    await act(async () => selectEvent(view.container, view.browser, 'user_message_before'));
     const userPanel = view.container.querySelector('[data-hook-event-panel="user_message_before"]')!;
-    await act(async () => userPanel.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phase-toggle')!.click());
     expect(userPanel.querySelector('[data-hook-definition-id="first"]')).not.toBeNull();
   } finally {
     savedDefinitions = [];
@@ -312,8 +318,7 @@ it('clears the selected Hook and draft when the owner changes without unmounting
   try {
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('first-owner-hook');
     await act(async () => view.root.render(<ScopedHookConfiguration owner={secondOwner} />));
-    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="context_compression_before"]')!.click());
-    await act(async () => view.container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phases .lk-scoped-hooks__phase-toggle')!.click());
+    await act(async () => selectEvent(view.container, view.browser, 'context_compression_before'));
     // The empty event auto-opens a fresh editor with no persisted definition id.
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('');
     expect(view.container.querySelector('[data-hook-event-panel="context_compression_before"]')).not.toBeNull();
@@ -353,7 +358,7 @@ it('maps Agent and script fields, conditions, order, IDs, and failure policy int
         promptTemplate: 'Handle {{event.name}}',
         timeoutMs: 2000,
         condition: JSON.stringify({ op: 'exists', path: 'tool.name' }),
-        failurePolicy: 'retry',
+        failurePolicy: 'stop',
         failurePolicyConfig: { maxAttempts: 3, delayMs: 50 },
       },
       {
@@ -382,7 +387,8 @@ it('maps Agent and script fields, conditions, order, IDs, and failure policy int
       inputTemplate: 'Handle {{event.name}}',
       timeoutMs: 2000,
     },
-    failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 50 },
+    // Failure handling is fixed to stop regardless of the drafted policy.
+    failurePolicy: { kind: 'stop' },
   });
   expect(payload.actions[1]).toEqual({
     config: {
@@ -456,9 +462,7 @@ it('waits for persistence and reloads the saved Agent Action', async () => {
     });
     expect(view.container.querySelector('[aria-label="Saved Hook owner"]')?.textContent).toBe('project:00000000-0000-4000-8000-000000000020');
     await act(async () => view.root.render(<ScopedHookConfiguration owner={hookOwner('project', '00000000-0000-4000-8000-000000000020')} />));
-    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="agent_message_after"]')!.click());
-    const laneToggle = view.container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phases .lk-scoped-hooks__phase-toggle')!;
-    if (laneToggle.getAttribute('aria-expanded') !== 'true') await act(async () => laneToggle.click());
+    await act(async () => selectEvent(view.container, view.browser, 'agent_message_after'));
     expect((view.container.querySelector('[aria-label="00000000-0000-4000-8000-000000000061 prompt template"]') as HTMLTextAreaElement)?.value).toBe(
       'saved prompt',
     );

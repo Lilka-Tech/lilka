@@ -1250,7 +1250,7 @@ export const en: Record<string, Message> = {
   'hooks.effect.inertWarning':
     'Heads up: with the current event, this action does not change the run. Pick a different event/phase or a different action to produce an effect.',
   // Failure policy help, per option.
-  'hooks.failure.stop': 'stop — the failure aborts the remaining actions of this Hook.',
+  'hooks.failure.stop': 'If this action fails, the Hook stops — the run is aborted and no further actions run.',
   'hooks.failure.stopDefault': 'If this action fails, the Hook stops and the agent continues normally.',
   'hooks.failure.continue': 'continue — skip this action on failure and run the next one.',
   'hooks.failure.retry': 'retry — re-run the action up to N attempts before failing.',
@@ -1274,6 +1274,7 @@ export const en: Record<string, Message> = {
   'hooks.scope.ownedCount': '{count} owned configuration(s)',
   'hooks.scope.save': 'Save {scope} Hook',
   'hooks.scope.savedOwner': 'Saved Hook owner',
+  'hooks.scope.addAnotherAction': 'Add another action to this event',
   'hooks.scope.validationFailed': 'Hook validation failed',
   'hooks.scope.reloadFailed': 'Saved Hook could not be reloaded',
   'hooks.scope.preview': 'Effective Hook plan',

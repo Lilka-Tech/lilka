@@ -5246,7 +5246,7 @@ export const es: Record<string, Message> = {
   'hooks.effect.inertWarning':
     'Atención: con el evento actual, esta acción no cambia la ejecución. Elige otro evento/fase u otra acción para producir un efecto.',
   // Ayuda del campo "Fallo", por opción.
-  'hooks.failure.stop': 'stop — el fallo aborta las demás acciones de este Hook.',
+  'hooks.failure.stop': 'Si esta acción falla, el Hook se detiene — la ejecución se aborta y no se ejecuta ninguna otra acción.',
   'hooks.failure.stopDefault': 'Si esta acción falla, el Hook se detiene y el agente continúa normalmente.',
   'hooks.failure.continue': 'continue — ante un fallo, omite esta acción y ejecuta la siguiente.',
   'hooks.failure.retry': 'retry — reejecuta la acción hasta N intentos antes de fallar.',
@@ -5270,6 +5270,7 @@ export const es: Record<string, Message> = {
   'hooks.scope.ownedCount': '{count} configuración(es) propia(s)',
   'hooks.scope.save': 'Guardar Hook de {scope}',
   'hooks.scope.savedOwner': 'Propietario del Hook guardado',
+  'hooks.scope.addAnotherAction': 'Agregar otra acción a este evento',
   'hooks.scope.validationFailed': 'Falló la validación del Hook',
   'hooks.scope.reloadFailed': 'No se pudo volver a cargar el Hook guardado',
   'hooks.scope.preview': 'Plan efectivo del Hook',

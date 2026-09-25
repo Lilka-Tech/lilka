@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import { ActionFailurePolicySchema, HookActionConfigSchema, type HookEventName } from '@/server/shared/hooks';
-import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft, isCompressionAction } from './HookActionEditor';
+import { emptyHookDraft, HookActionEditor, type HookActionEditorItem, type HookDraft } from './HookActionEditor';
 import { eventsByFamily, findEvent, HOOK_EVENTS } from './hook-moments';
 import './scoped-hooks.css';
 
@@ -228,48 +228,46 @@ function ScopedHookConfiguration({
   return (
     <section aria-label={uiText('hooks.scope.configuration', { scope: owner.type })} data-hook-scope={owner.type} className="lk-scoped-hooks">
       <ScopeHeader owner={owner} inheritedScopes={inheritedScopes} ownedCount={definitions?.length ?? 0} />
-      <nav className="lk-scoped-hooks__event-list" aria-label={uiText('hooks.event.nav')}>
-        {eventsByFamily().map(({ family, events }) => (
-          <div key={family} className="lk-scoped-hooks__event-family" data-hook-event-family={family}>
-            <h5>{uiText(`hooks.family.${family}`)}</h5>
-            {events.map((candidate) => (
-              <button
-                type="button"
-                key={candidate.event}
-                data-hook-event={candidate.event}
-                aria-current={selectedEvent === candidate.event ? 'page' : undefined}
-                onClick={() => setSelectedEvent(candidate.event)}
-              >
-                <strong>{uiText(candidate.labelKey)}</strong>
-                <span>{uiText('hooks.event.count', { count: countForEvent(candidate.event) })}</span>
-              </button>
-            ))}
-          </div>
-        ))}
-      </nav>
+      <label className="lk-scoped-hooks__event-picker">
+        <span>{uiText('hooks.event.nav')}</span>
+        <select
+          aria-label={uiText('hooks.event.nav')}
+          data-hook-event-select
+          value={selectedEvent}
+          onChange={(event) => setSelectedEvent(event.target.value as HookEventName)}
+        >
+          {eventsByFamily().map(({ family, events }) => (
+            <optgroup key={family} label={uiText(`hooks.family.${family}`)}>
+              {events.map((candidate) => (
+                <option key={candidate.event} value={candidate.event} data-hook-event={candidate.event}>
+                  {uiText(candidate.labelKey)} · {uiText('hooks.event.count', { count: countForEvent(candidate.event) })}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
       <section className="lk-scoped-hooks__selected-event" data-hook-event-panel={descriptor.event}>
         <header>
           <h4>{uiText(descriptor.labelKey)}</h4>
           <p>{uiText(descriptor.helpKey)}</p>
         </header>
-        <div className="lk-scoped-hooks__phases">
-          <HookEventLane
-            key={descriptor.event}
-            owner={owner}
-            event={descriptor.event}
-            label={uiText(descriptor.labelKey)}
-            help={uiText(descriptor.helpKey)}
-            definitions={definitions?.filter((definition) => definitionEvent(definition) === descriptor.event) ?? []}
-            agents={agentOptions}
-            agencies={agencyOptions}
-            scripts={scriptOptions}
-            tools={toolOptions}
-            mcps={mcpOptions}
-            projectId={projectId}
-            onPersist={onPersist}
-            reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
-          />
-        </div>
+        <HookEventLane
+          key={descriptor.event}
+          owner={owner}
+          event={descriptor.event}
+          label={uiText(descriptor.labelKey)}
+          help={uiText(descriptor.helpKey)}
+          definitions={definitions?.filter((definition) => definitionEvent(definition) === descriptor.event) ?? []}
+          agents={agentOptions}
+          agencies={agencyOptions}
+          scripts={scriptOptions}
+          tools={toolOptions}
+          mcps={mcpOptions}
+          projectId={projectId}
+          onPersist={onPersist}
+          reload={async () => (await query.refetch()).data as SavedDefinition[] | undefined}
+        />
       </section>
     </section>
   );
@@ -292,48 +290,30 @@ type HookEventLaneProps = {
 };
 
 function HookEventLane(props: HookEventLaneProps) {
-  const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [savedOwner, setSavedOwner] = useState<HookOwner | null>(null);
-  const actionCount = props.definitions.reduce((total, definition) => total + definition.actions.length, 0);
-  const disabledCount = props.definitions.filter((definition) => !definition.enabled).length;
-  // Opening an event with no rules configured jumps straight into the editor —
-  // no intermediate "Configure" button. Existing rules render their editors inline.
-  const showNewEditor = adding || (open && props.definitions.length === 0);
+  // Everything renders open: no collapse toggle, no intermediate "Configure" step.
+  // An event with no rules shows the editor straight away; existing rules render inline.
+  const showNewEditor = adding || props.definitions.length === 0;
   return (
-    <section className="lk-scoped-hooks__phase" data-hook-event={props.event}>
-      <button type="button" className="lk-scoped-hooks__phase-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <strong>{props.label}</strong>
-        <span>
-          {props.definitions.length
-            ? `${props.definitions.length} regra(s) · ${actionCount} ação(ões)${disabledCount ? ` · ${disabledCount} desativada(s)` : ''}`
-            : props.owner.type === 'user'
-              ? 'Sem regras configuradas'
-              : 'Sem regras próprias; pode haver regras herdadas'}
-        </span>
-      </button>
-      {open ? (
-        <div className="lk-scoped-hooks__phase-content">
-          <p className="lk-scoped-hooks__phase-help">{props.help}</p>
-          {props.definitions.map((definition) => (
-            <HookRuleEditor key={`${definition.id}:${definition.revision}`} {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
-          ))}
-          {showNewEditor ? (
-            <HookRuleEditor key="new" {...props} saved={null} onCreated={() => setAdding(false)} onSaved={() => setSavedOwner(props.owner)} />
-          ) : null}
-          {!showNewEditor && props.definitions.length ? (
-            <button type="button" className="lk-scoped-hooks__add-rule" onClick={() => setAdding(true)}>
-              Adicionar outra ação neste evento
-            </button>
-          ) : null}
-          {savedOwner ? (
-            <output aria-label={uiText('hooks.scope.savedOwner')}>
-              {savedOwner.type}:{savedOwner.id}
-            </output>
-          ) : null}
-        </div>
+    <div className="lk-scoped-hooks__phase-content" data-hook-event={props.event}>
+      {props.definitions.map((definition) => (
+        <HookRuleEditor key={`${definition.id}:${definition.revision}`} {...props} saved={definition} onSaved={() => setSavedOwner(props.owner)} />
+      ))}
+      {showNewEditor ? (
+        <HookRuleEditor key="new" {...props} saved={null} onCreated={() => setAdding(false)} onSaved={() => setSavedOwner(props.owner)} />
       ) : null}
-    </section>
+      {!showNewEditor && props.definitions.length ? (
+        <button type="button" className="lk-scoped-hooks__add-rule" onClick={() => setAdding(true)}>
+          {uiText('hooks.scope.addAnotherAction')}
+        </button>
+      ) : null}
+      {savedOwner ? (
+        <output aria-label={uiText('hooks.scope.savedOwner')}>
+          {savedOwner.type}:{savedOwner.id}
+        </output>
+      ) : null}
+    </div>
   );
 }
 
@@ -609,19 +589,9 @@ function commandActionConfig(action: HookActionEditorItem, previous: Record<stri
     outputLimit: previous.outputLimit ?? 10_000,
   };
 }
-function failurePolicy(action: HookActionEditorItem) {
-  if (action.failurePolicy === 'retry')
-    return {
-      kind: 'retry',
-      maxAttempts: action.failurePolicyConfig?.maxAttempts ?? 2,
-      delayMs: action.failurePolicyConfig?.delayMs ?? 0,
-    };
-  if (action.failurePolicy === 'fallback')
-    return {
-      kind: 'fallback',
-      actionId: action.failurePolicyConfig?.actionId ?? '',
-    };
-  return { kind: action.failurePolicy };
+function failurePolicy(_action: HookActionEditorItem) {
+  // Failure handling is fixed to `stop`: a failing Hook action always halts the run.
+  return { kind: 'stop' };
 }
 export function toMutationDraft(owner: HookOwner, draft: HookDraft) {
   return {
@@ -669,7 +639,7 @@ function fromSavedAction(action: SavedDefinition['actions'][number]): HookAction
         ? (config.memoryScope as HookActionEditorItem['memoryScope'])
         : undefined,
     condition: config.condition ? JSON.stringify(config.condition) : '',
-    failurePolicy: String(action.failurePolicy.kind) as HookActionEditorItem['failurePolicy'],
+    failurePolicy: 'stop',
     failurePolicyConfig: action.failurePolicy,
     config,
   };
