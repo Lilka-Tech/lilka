@@ -27,19 +27,6 @@ const explorerShellStyle: CSSProperties = {
   background: 'var(--lk-bg-2)',
 };
 
-const panelBarStyle: CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'flex-start',
-  gap: 6,
-  minHeight: 30,
-  padding: '3px 8px',
-  borderTop: '1px solid var(--lk-border)',
-  background: 'var(--lk-bg-2)',
-  flexShrink: 0,
-  minWidth: 0,
-};
-
 function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: boolean }) {
   const { projectRoot, projectRootStatus, workspaceBoundaryRoot, projectId } = useProject();
   const { openFile, openTerminal, setActiveTab, openScratchDocument } = useEditor();
@@ -171,6 +158,18 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
 
   return (
     <>
+      {/* biome-ignore lint/a11y/useSemanticElements: this is a navigation toolbar container, not a form fieldset. */}
+      <div className="lk-worktree-bar-band" role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
+        <ReviewPanelViewToggle
+          view={auxiliaryView}
+          onViewChange={setAuxiliaryView}
+          showChangesOption={showChangesOption}
+          showSideChatsOption={Boolean(activeConversationId)}
+          onSideChatsClick={() => setAuxiliaryView('sidechats')}
+          onNavigateToFilesRoot={navigateToFilesRoot}
+          expandToFill
+        />
+      </div>
       <div
         style={{
           flex: 1,
@@ -238,18 +237,6 @@ function WorkspaceFilesPanelContent({ showChangesOption }: { showChangesOption: 
           <SubagentDialoguePanel subagents={subagents} visible={auxiliaryView === 'subagents'} />
         </div>
       </div>
-      {/* biome-ignore lint/a11y/useSemanticElements: this is a navigation toolbar container, not a form fieldset. */}
-      <div style={panelBarStyle} role="group" aria-label={uiText('projects.side.panel.view.f35076')}>
-        <ReviewPanelViewToggle
-          view={auxiliaryView}
-          onViewChange={setAuxiliaryView}
-          showChangesOption={showChangesOption}
-          showSideChatsOption={Boolean(activeConversationId)}
-          onSideChatsClick={() => setAuxiliaryView('sidechats')}
-          onNavigateToFilesRoot={navigateToFilesRoot}
-          expandToFill
-        />
-      </div>
     </>
   );
 }
@@ -301,7 +288,6 @@ export function WorkspaceFilesPanel({
           }}
           aria-label={uiText('projects.workspace.files.705374')}
         >
-          <div className="lk-work-side-panel__band" aria-hidden="true" />
           <WorkspaceFilesPanelContent showChangesOption={showChangesOption} />
         </aside>
       </EditorProvider>

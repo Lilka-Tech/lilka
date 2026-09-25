@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ActionFailurePolicy, HookActionConfig, HookCondition, HookEvent } from '@/server/shared/hooks';
+import type { ActionFailurePolicy, HookActionConfig, HookCondition, HookEventName } from '@/server/shared/hooks';
 
 type OwnerType = 'user' | 'project' | 'agent';
 type Metadata = Record<string, unknown>;
@@ -18,8 +18,7 @@ export interface HookPlanDefinition {
   id: string;
   ownerType: OwnerType;
   ownerId: string;
-  boundary: HookEvent['boundary'];
-  phase: HookEvent['phase'];
+  event: HookEventName;
   resolution: 'override' | 'compose';
   enabled: boolean;
   order: number;
@@ -29,7 +28,7 @@ export interface HookPlanDefinition {
 }
 
 interface ResolveInput {
-  event: HookEvent;
+  event: HookEventName;
   owners: Record<OwnerType, string>;
   metadata: Metadata;
   definitions: HookPlanDefinition[];
@@ -74,7 +73,7 @@ export class EffectiveHookPlanResolver {
       .update(stableJson({ event: input.event, definitions }))
       .digest('hex');
     return deepFreeze({
-      event: { ...input.event },
+      event: input.event,
       revision,
       resolution: { mode: selection.mode, winnerId: selection.winnerId, disabled: selection.disabled },
       definitions,
@@ -84,10 +83,7 @@ export class EffectiveHookPlanResolver {
 }
 
 function matchingDefinitions(input: ResolveInput): HookPlanDefinition[] {
-  return input.definitions.filter(
-    (definition) =>
-      definition.boundary === input.event.boundary && definition.phase === input.event.phase && definition.ownerId === input.owners[definition.ownerType],
-  );
+  return input.definitions.filter((definition) => definition.event === input.event && definition.ownerId === input.owners[definition.ownerType]);
 }
 
 function selectDefinitions(candidates: HookPlanDefinition[], metadata: Metadata) {

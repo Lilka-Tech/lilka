@@ -6,7 +6,9 @@ import { isBuiltInChatAgent, resolveChatAgentSelection } from '@/client/lilka/co
 import { GlobalWorkspaceNotice } from '@/client/lilka/components/molecules/GlobalWorkspaceNotice';
 import { messageContentToText } from '@/client/lilka/components/molecules/MessageContent';
 import { SidebarSlide } from '@/client/lilka/components/molecules/SidebarSlide';
+import { StreamingIndicator } from '@/client/lilka/components/molecules/StreamingIndicator/StreamingIndicator';
 import { ToastRenderer, useToast } from '@/client/lilka/components/molecules/Toast/Toast';
+import { UserMsg } from '@/client/lilka/components/molecules/UserMsg/UserMsg';
 import { Reveal } from '@/client/lilka/components/motion';
 import { WorkspaceShell } from '@/client/lilka/components/shells/WorkspaceShell';
 import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeContext';
@@ -38,6 +40,7 @@ import { MessageRole } from '@/server/shared/enums/conversations/message-role.en
 import { sanitizeGitBranchName, suggestBranchNameFromTitle } from '@/server/shared/helpers/git-branch.helper';
 import { collectPresentationSecrets, redactPresentationText, redactPresentationValue } from '@/shared/helpers/presentation-redaction.helper';
 import { useWorkspaceSurfaceActive } from '../projects/contexts/WorkspaceSurfaceActivityContext';
+import { CHAT_CONTENT_MAX_WIDTH } from './chatLayout';
 import { AgencyConversationExecutionPanel } from './components/AgencyConversationExecutionPanel/AgencyConversationExecutionPanel';
 import type { ChatAction } from './components/ChatActionsMenu';
 import { ChatComposer, type ChatComposerAttachment, type CommandInvocation } from './components/ChatComposer';
@@ -248,6 +251,10 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
     setDraft,
     clearDraft,
   } = useChatShellState();
+  // Optimistic transcript shown the instant the user sends the FIRST message of a
+  // new conversation, so their message and a "preparing" indicator appear with zero
+  // delay — before the create round-trip and the ActiveChatPane mount complete.
+  const [optimisticSend, setOptimisticSend] = useState<{ text: string; attachments: ChatComposerAttachment[]; agentId: string | null } | null>(null);
   const setActiveConversationId = useConversationRouteSelection(setShellActiveConversationId);
   const handleManageAgent = useCallback(
     (agentId: string) => {
@@ -894,13 +901,34 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
 
   // Determine which main pane to render
   const renderMainPane = () => {
+    // While a brand-new conversation is being created/navigated, show the user's
+    // message and a preparing indicator immediately (zero-delay feedback). This
+    // stays until the real ActiveChatPane has mounted and taken over.
+    if (optimisticSend && (isDraftOpen || !active)) {
+      return (
+        <div className="flex-1 flex flex-col min-h-0">
+          <OptimisticSendingPane text={optimisticSend.text} attachmentCount={optimisticSend.attachments.length} />
+        </div>
+      );
+    }
     if (isDraftOpen) {
       return (
         <div className="flex-1 flex flex-col min-h-0">
           <EmptyState
             onSend={async (text, attachments, target, command) => {
-              await handleStartDraftSend(text, attachments, target, command);
-              clearDraft('new');
+              // Show the user's message + a preparing indicator immediately, before
+              // the create round-trip. Cleared once the real conversation pane mounts.
+              if (text.trim() || attachments.length > 0) {
+                setOptimisticSend({ text: text.trim(), attachments, agentId: target?.kind === 'agent' ? target.id : (selectedAgentId ?? null) });
+              }
+              try {
+                await handleStartDraftSend(text, attachments, target, command);
+                clearDraft('new');
+              } catch (error) {
+                // Creation failed: drop the optimistic transcript so the user can retry.
+                setOptimisticSend(null);
+                throw error;
+              }
             }}
             agents={agents}
             selectedAgentId={selectedAgentId}
@@ -931,7 +959,11 @@ export function ChatPage({ projectScope = null, hideContextNav = false, category
           agents={agents}
           updateConversation={update}
           pendingInitialSend={pendingInitialSend}
-          onInitialSendConsumed={handleInitialSendConsumed}
+          onInitialSendConsumed={(conversationId) => {
+            handleInitialSendConsumed(conversationId);
+            // The real pane now owns the optimistic bubble; drop the transient one.
+            setOptimisticSend(null);
+          }}
           draftValue={getDraft(active.id).text}
           onDraftValueChange={(text) => setDraft(active.id, text, getDraft(active.id).attachments)}
           draftAttachments={getDraft(active.id).attachments}
@@ -1235,6 +1267,54 @@ export function invalidWorktreeBranchRepos(repositories: ChatWorkspaceRepository
   });
 }
 
+/**
+ * Zero-delay transcript shown the instant a new conversation's first message is
+ * sent, before the create round-trip and the real pane mount complete. Renders the
+ * user's message immediately plus a "preparing" indicator so there is never a gap
+ * where the message appears to vanish.
+ */
+function OptimisticSendingPane({ text, attachmentCount }: { text: string; attachmentCount: number }) {
+  // Mirror the real MessagesList layout EXACTLY (same wrapper class, scroller
+  // padding/centering, list gap/maxWidth, and the same UserMsg bubble) so that
+  // when this transient view is replaced by the live conversation pane there is
+  // no visual jump, flicker, or background-color change — the user message stays
+  // pixel-identical across the swap.
+  const body = text || (attachmentCount > 0 ? uiText('chat.attachment.s.8f6131', { value0: attachmentCount }) : '');
+  return (
+    <div className="lk-conversation-reading" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
+      <section
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          overflowX: 'hidden',
+          minHeight: 0,
+          minWidth: 0,
+          padding: '32px clamp(16px, 4vw, 48px)',
+          display: 'flex',
+          justifyContent: 'center',
+        }}
+        aria-label={uiText('chat.conversation.messages.0c3607')}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: CHAT_CONTENT_MAX_WIDTH,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--lk-chat-message-gap, 22px)',
+            minWidth: 0,
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <UserMsg text={body} />
+          </div>
+          <StreamingIndicator phase="connecting" />
+        </div>
+      </section>
+    </div>
+  );
+}
+
 interface ActiveChatPaneProps {
   conversation: ClientConversationListItem;
   surfaceActive?: boolean;
@@ -1454,11 +1534,22 @@ function ActiveChatPane({
     [activeAgentId, agents, conversation.id, conversation.kind, onSelectedAgentChange, onToastError, updateConversation],
   );
 
+  const initialSendFiredRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!pendingInitialSend || pendingInitialSend.conversationId !== conversation.id || streaming || isLoading) return;
+    // The conversation already exists (its id is in pendingInitialSend), so we
+    // do NOT wait for its query to finish loading. `send()` renders the bubble
+    // synchronously and starts generation. A ref guard ensures the initial send
+    // fires EXACTLY ONCE per conversation: the `streaming`/`pendingInitialSend`
+    // state updates are async, so a re-render (or React double-invoke) could
+    // otherwise call `send()` twice, and the second call is rejected by the
+    // server with "already has an active generation" — surfacing as a spurious
+    // interruption banner over a generation that actually succeeds.
+    if (!pendingInitialSend || pendingInitialSend.conversationId !== conversation.id || streaming) return;
+    if (initialSendFiredRef.current === conversation.id) return;
+    initialSendFiredRef.current = conversation.id;
     onInitialSendConsumed(conversation.id);
     void send(pendingInitialSend.text, pendingInitialSend.attachments, pendingInitialSend.command);
-  }, [conversation.id, isLoading, onInitialSendConsumed, pendingInitialSend, send, streaming]);
+  }, [conversation.id, onInitialSendConsumed, pendingInitialSend, send, streaming]);
 
   const handleMenuAction = useCallback(
     (action: ChatAction) => {
@@ -1786,6 +1877,14 @@ function ActiveChatPaneWithChanges({
           onAttachmentsChange={onDraftAttachmentsChange}
           onSend={async (text, attachments, command) => {
             if (workspaceBlocked || agentStatus !== 'ready' || updateConversation.isPending) return;
+            // Text-only fast path: skip the upload round-trip entirely so `send`
+            // — and its synchronous optimistic user bubble — runs on the same
+            // tick the composer cleared, with no microtask hop in between.
+            if (attachments.length === 0) {
+              await send(text, undefined, command);
+              onClearDraft();
+              return;
+            }
             const uploaded = await uploadAttachments(attachments, onToastError);
             if (attachments.length > 0 && uploaded.length === 0 && text.trim().length === 0) {
               return;

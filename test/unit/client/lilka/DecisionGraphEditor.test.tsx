@@ -5,12 +5,17 @@ import { createRoot } from 'react-dom/client';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 
 const blank = (): DecisionGraphV1 => ({ version: 1, revision: 0, entryNodeId: null, maxSteps: 16, maxProviderCalls: 16, nodes: [], edges: [] });
+/** Attribute lookup that tolerates aria-labels containing quotes (e.g. answer "Yes"). */
+function findByAria(root: ParentNode, label: string): Element | null {
+  return [...root.querySelectorAll('[aria-label]')].find((element) => element.getAttribute('aria-label') === label) ?? null;
+}
 async function renderEditor(
   run: (ui: {
     root: HTMLDivElement;
     graph: () => DecisionGraphV1;
     click: (name: string) => Promise<void>;
     input: (name: string, value: string) => Promise<void>;
+    selectNode: (kind: string, id: string) => Promise<void>;
   }) => Promise<void>,
   availableTools?: string[],
 ) {
@@ -46,7 +51,7 @@ async function renderEditor(
     await act(async () => button?.click());
   };
   const input = async (name: string, value: string) => {
-    const element = root.querySelector(`[aria-label="${name}"]`) as HTMLInputElement | HTMLSelectElement;
+    const element = findByAria(root, name) as HTMLInputElement | HTMLSelectElement;
     expect(element).toBeDefined();
     await act(async () => {
       if (element.tagName === 'SELECT') {
@@ -59,9 +64,14 @@ async function renderEditor(
       }
     });
   };
+  const selectNode = async (kind: string, id: string) => {
+    const node = [...root.querySelectorAll('button.lk-decision-flow__node')].find((element) => element.getAttribute('aria-label') === `${kind} ${id}`);
+    expect(node).toBeDefined();
+    await act(async () => (node as HTMLButtonElement).click());
+  };
   try {
     await redraw();
-    await run({ root, graph: () => graph, click, input });
+    await run({ root, graph: () => graph, click, input, selectNode });
   } finally {
     await act(async () => reactRoot.unmount());
     root.remove();
@@ -71,16 +81,16 @@ async function renderEditor(
 
 it('adds typed questions and sets the first step as entry (CSOL-06/07/08)', async () =>
   renderEditor(async ({ graph, click }) => {
-    await click('Adicionar Pergunta de escolha');
-    await click('Adicionar Pergunta sim/não');
-    await click('Adicionar Pergunta de pontuação');
+    await click('Add Choice');
+    await click('Add Yes / No');
+    await click('Add Score');
     expect(graph().nodes.map((node) => node.kind)).toEqual(['choice', 'noul', 'score']);
     expect(graph().entryNodeId).toBe(graph().nodes[0]?.id);
   }));
 
 it('edits a Noul threshold and disables its question (CSOL-07/18)', async () =>
   renderEditor(async ({ graph, click, input, root }) => {
-    await click('Adicionar Pergunta sim/não');
+    await click('Add Yes / No');
     await input('True threshold', '0.95');
     expect(graph().nodes[0]).toMatchObject({ kind: 'noul', threshold: 0.95 });
     const checkbox = root.querySelector('[aria-label="Question enabled"]') as HTMLInputElement;
@@ -88,37 +98,33 @@ it('edits a Noul threshold and disables its question (CSOL-07/18)', async () =>
     expect(graph().nodes[0]).toMatchObject({ enabled: false });
   }));
 
-it('connects a result by accessible controls and changes priority (CSOL-09)', async () =>
-  renderEditor(async ({ graph, click, input }) => {
-    await click('Adicionar Pergunta sim/não');
-    await click('Adicionar Encerrar');
+it('routes an answer to a destination inline and reflects it as an edge (CSOL-09)', async () =>
+  renderEditor(async ({ graph, click, input, selectNode }) => {
+    await click('Add Yes / No');
+    await click('Add End');
     const [first, second] = graph().nodes;
-    await input('Connection source', first.id);
-    await input('Connection result', 'match');
-    await input('Connection target', second.id);
-    await click('Connect');
-    expect(graph().edges[0]).toMatchObject({ from: first.id, port: 'match', to: second.id, priority: 0 });
-    await input(`Priority ${graph().edges[0].id}`, '7');
-    expect(graph().edges[0].priority).toBe(7);
+    await selectNode('noul', first.id);
+    // The "Yes" answer of the Bool question routes directly to the terminal step.
+    await input(`Destination for answer "Yes" of ${first.id}`, second.id);
+    expect(graph().edges[0]).toMatchObject({ from: first.id, port: 'match', to: second.id, priority: 0, enabled: true });
   }));
 
 it('deletes a step and its connections (CSOL-03/09)', async () =>
-  renderEditor(async ({ graph, click, input }) => {
-    await click('Adicionar Pergunta sim/não');
-    await click('Adicionar Encerrar');
+  renderEditor(async ({ graph, click, input, selectNode }) => {
+    await click('Add Yes / No');
+    await click('Add End');
     const [first, second] = graph().nodes;
-    await input('Connection source', first.id);
-    await input('Connection result', 'match');
-    await input('Connection target', second.id);
-    await click('Connect');
+    await selectNode('noul', first.id);
+    await input(`Destination for answer "Yes" of ${first.id}`, second.id);
+    // "Delete step" on the selected (first) card removes that node and the edge it owned.
     await click('Delete step');
-    expect(graph().nodes.map((node) => node.id)).toEqual([first.id]);
+    expect(graph().nodes.map((node) => node.id)).toEqual([second.id]);
     expect(graph().edges).toEqual([]);
   }));
 
 it('edits Choice options and Score ranges as graph data (CSOL-06/08)', async () =>
-  renderEditor(async ({ graph, click, input }) => {
-    await click('Adicionar Pergunta de escolha');
+  renderEditor(async ({ graph, click, input, selectNode }) => {
+    await click('Add Choice');
     await input('Choice options', 'accept: Accept\nreject: Reject');
     expect(graph().nodes[0]).toMatchObject({
       options: [
@@ -126,7 +132,7 @@ it('edits Choice options and Score ranges as graph data (CSOL-06/08)', async () 
         { id: 'reject', description: 'Reject' },
       ],
     });
-    await click('Adicionar Pergunta de pontuação');
+    await click('Add Score');
     await input('Score ranges', 'low: 0: 0.4\nhigh: 0.5: 1');
     expect(graph().nodes[1]).toMatchObject({
       ranges: [
@@ -136,56 +142,51 @@ it('edits Choice options and Score ranges as graph data (CSOL-06/08)', async () 
     });
   }));
 
-it('removes a connection without altering the remaining steps (CSOL-03/09)', async () =>
-  renderEditor(async ({ graph, click, input }) => {
-    await click('Adicionar Pergunta sim/não');
-    await click('Adicionar Encerrar');
+it('removes a route by clearing the destination without altering the steps (CSOL-03/09)', async () =>
+  renderEditor(async ({ graph, click, input, selectNode }) => {
+    await click('Add Yes / No');
+    await click('Add End');
     const [first, second] = graph().nodes;
-    await input('Connection source', first.id);
-    await input('Connection result', 'match');
-    await input('Connection target', second.id);
-    await click('Connect');
-    await click('Delete connection');
+    await selectNode('noul', first.id);
+    await input(`Destination for answer "Yes" of ${first.id}`, second.id);
+    expect(graph().edges).toHaveLength(1);
+    await input(`Destination for answer "Yes" of ${first.id}`, '');
     expect(graph().edges).toEqual([]);
     expect(graph().nodes).toHaveLength(2);
   }));
 
-it('edits dynamic Choice catalogs and routes their result port (CSOL-06/09)', async () =>
-  renderEditor(async ({ graph, click, input, root }) => {
-    await click('Adicionar Pergunta de escolha');
+it('edits dynamic Choice catalogs and routes their answer to a destination (CSOL-06/09)', async () =>
+  renderEditor(async ({ graph, click, input, root, selectNode }) => {
+    await click('Add Choice');
     const source = root.querySelector('[aria-label="Source authorized_tools"]') as HTMLInputElement;
     await act(async () => source.click());
     expect(graph().nodes[0]).toMatchObject({ sources: ['authorized_tools'] });
-    await click('Adicionar Encerrar');
+    await click('Add End');
     const [first, second] = graph().nodes;
-    await input('Connection source', first.id);
-    await input('Connection result', 'authorized_tools');
-    await input('Connection target', second.id);
-    await click('Connect');
-    expect(graph().edges[0]).toMatchObject({ port: 'authorized_tools', to: second.id });
+    await selectNode('choice', first.id);
+    // The dynamic "authorized tools" answer becomes a routable answer row.
+    await input(`Destination for answer "Authorized tool" of ${first.id}`, second.id);
+    expect(graph().edges[0]).toMatchObject({ from: first.id, port: 'authorized_tools', to: second.id });
   }));
 
-it('recreates a schema_arguments selected route through diagram controls (CSOL-09)', async () =>
-  renderEditor(async ({ graph, click, input, root }) => {
-    await click('Adicionar Pergunta de escolha');
+it('routes the schema_arguments "selected" answer to a Tool step (CSOL-09)', async () =>
+  renderEditor(async ({ graph, click, input, root, selectNode }) => {
+    await click('Add Choice');
     const source = root.querySelector('[aria-label="Source schema_arguments"]') as HTMLInputElement;
     await act(async () => source.click());
-    await click('Adicionar Executar Tool');
+    await click('Add Run Tool');
     const [choice, tool] = graph().nodes;
-    await input('Connection source', choice.id);
-    await input('Connection result', 'selected');
-    await input('Connection target', tool.id);
-    await click('Connect');
+    await selectNode('choice', choice.id);
+    await input(`Destination for answer "Selected" of ${choice.id}`, tool.id);
     expect(graph().edges[0]).toMatchObject({ from: choice.id, port: 'selected', to: tool.id });
-    expect(root.querySelector(`[aria-label="Connect ${choice.id} selected"]`)).not.toBeNull();
   }));
 
 it('offers authorized Tool IDs and warns when a fixed Tool is unavailable (CSOL-22/24)', async () =>
   renderEditor(
     async ({ graph, click, input, root }) => {
-      await click('Adicionar Executar Tool');
+      await click('Add Run Tool');
       expect(root.querySelector('[role="alert"]')?.textContent).toContain('Tool tool.id is unavailable in this Agent');
-      expect([...root.querySelectorAll('#decision-available-tools option')].map((option) => option.getAttribute('value'))).toEqual(['safe_search']);
+      expect([...root.querySelectorAll('datalist option')].map((option) => option.getAttribute('value'))).toEqual(['safe_search']);
       await input('Tool ID', 'safe_search');
       expect(graph().nodes[0]).toMatchObject({ kind: 'tool', toolId: 'safe_search' });
       expect(root.querySelector('[role="alert"]')).toBeNull();
@@ -193,20 +194,88 @@ it('offers authorized Tool IDs and warns when a fixed Tool is unavailable (CSOL-
     ['safe_search'],
   ));
 
-it('redirects and disables a connection without deleting it (CSOL-09/18)', async () =>
-  renderEditor(async ({ graph, click, input, root }) => {
-    await click('Adicionar Pergunta sim/não');
-    await click('Adicionar Encerrar');
-    await click('Adicionar Encerrar');
+it('redirects and disables a route without deleting it (CSOL-09/18)', async () =>
+  renderEditor(async ({ graph, click, input, root, selectNode }) => {
+    await click('Add Yes / No');
+    await click('Add End');
+    await click('Add End');
     const [first, second, third] = graph().nodes;
-    await input('Connection source', first.id);
-    await input('Connection result', 'match');
-    await input('Connection target', second.id);
-    await click('Connect');
-    const edgeId = graph().edges[0].id;
-    await input(`Target ${edgeId}`, third.id);
+    await selectNode('noul', first.id);
+    await input(`Destination for answer "Yes" of ${first.id}`, second.id);
+    // Redirect the same answer to the third step.
+    await input(`Destination for answer "Yes" of ${first.id}`, third.id);
     expect(graph().edges[0].to).toBe(third.id);
-    const checkbox = root.querySelector(`[aria-label="Enabled ${edgeId}"]`) as HTMLInputElement;
+    // Disable the route without removing it.
+    const checkbox = findByAria(root, `Enable route for answer "Yes" of ${first.id}`) as HTMLInputElement;
     await act(async () => checkbox.click());
     expect(graph().edges[0]).toMatchObject({ enabled: false, to: third.id });
   }));
+
+it('renders read-only answers and configuration details for choice/score/noul in preview mode', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { DecisionGraphEditor } = await import('@/client/lilka/features/workshop/editors/agents/DecisionGraphEditor');
+  const graph: DecisionGraphV1 = {
+    version: 1,
+    revision: 0,
+    entryNodeId: 'pick',
+    maxSteps: 16,
+    maxProviderCalls: 16,
+    nodes: [
+      { id: 'pick', kind: 'choice', prompt: 'Which path?', enabled: true, order: 0, options: [{ id: 'accept', description: 'Accept it' }], sources: [] },
+      { id: 'confident', kind: 'noul', prompt: 'Sure?', enabled: true, order: 1, threshold: 0.7 },
+      {
+        id: 'grade',
+        kind: 'score',
+        prompt: 'How strong?',
+        enabled: true,
+        order: 2,
+        legend: [
+          { id: 'low', label: 'Low', value: 0 },
+          { id: 'high', label: 'High', value: 1 },
+        ],
+        ranges: [
+          { id: 'lo', minimum: 0, maximum: 0.5 },
+          { id: 'hi', minimum: 0.500001, maximum: 1 },
+        ],
+      },
+      { id: 'done', kind: 'terminal', result: 'completed' },
+    ],
+    edges: [{ id: 'e1', from: 'pick', port: 'accept', to: 'done', priority: 0, enabled: true }],
+  };
+  const root = document.createElement('div');
+  document.body.append(root);
+  const reactRoot = createRoot(root);
+  try {
+    await act(async () => reactRoot.render(<DecisionGraphEditor graph={graph} onChange={() => undefined} preview />));
+    // No editing affordances in preview.
+    expect(root.querySelector('[aria-label="Add decision step"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Connect steps"]')).toBeNull();
+    expect([...root.querySelectorAll('button')].some((button) => button.textContent?.trim() === 'Delete step')).toBe(false);
+    // Each question kind exposes its answers mapped to a destination.
+    const choiceVars = root.querySelector('[aria-label="Output variations for pick"]');
+    expect(choiceVars?.textContent).toContain('accept');
+    expect(choiceVars?.textContent).toContain('End'); // routed to terminal "End · done"
+    expect(root.querySelector('[aria-label="Output variations for confident"]')?.textContent).toContain('Yes');
+    const scoreVars = root.querySelector('[aria-label="Output variations for grade"]');
+    expect(scoreVars?.textContent).toContain('lo');
+    expect(scoreVars?.textContent).toContain('hi');
+    expect(scoreVars?.textContent).toContain('no next step');
+    // Read-only configuration details expose prompts, threshold, legend and ranges.
+    const details = root.querySelector('[aria-label="Configuration details"]');
+    expect(details?.textContent).toContain('Which path?');
+    expect(root.querySelector('[aria-label="Output variations for confident"]')?.textContent).toContain('0.7'); // threshold surfaced in answer detail
+    const scoreDetails = [...root.querySelectorAll('[aria-label="Configuration details"]')].map((element) => element.textContent).join(' ');
+    expect(scoreDetails).toContain('High = 1');
+  } finally {
+    await act(async () => reactRoot.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});

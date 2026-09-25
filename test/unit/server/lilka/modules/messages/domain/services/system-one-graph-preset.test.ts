@@ -9,13 +9,23 @@ describe('System One editable preset', () => {
     expect(graph.entryNodeId).toBe('next_action');
     expect(graph.maxSteps).toBe(12);
   });
-  test('exposes dynamic Tool, default response, and prior-result routes', () => {
+  test('routes every next_action answer, including error and abstain, so no answer dangles', () => {
     const graph = createSystemOneGraphPreset();
     expect(graph.edges.filter((edge) => edge.from === 'next_action').map((edge) => [edge.port, edge.to])).toEqual([
       ['authorized_tools', 'arguments'],
       ['default_responses', 'return_default'],
       ['prior_results', 'return_result'],
       ['blocked', 'blocked'],
+      ['error', 'blocked'],
+      ['abstain', 'blocked'],
+    ]);
+  });
+  test('routes the arguments question fully (selected, error, abstain)', () => {
+    const graph = createSystemOneGraphPreset();
+    expect(graph.edges.filter((edge) => edge.from === 'arguments').map((edge) => [edge.port, edge.to])).toEqual([
+      ['selected', 'invoke_tool'],
+      ['error', 'blocked'],
+      ['abstain', 'blocked'],
     ]);
   });
   test('exposes schema argument selection and Tool invocation', () => {

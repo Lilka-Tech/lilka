@@ -1,5 +1,6 @@
 import type { DataSource } from 'typeorm';
-import type { StableLifecycleEvent, StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import { type EmittableLifecycleEvent, resolveEventName, type StableLifecycleSink } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
+import type { HookEventName } from '@/server/shared/hooks';
 import { HookConfigurationRepository } from '../../domain/hook-configuration.repository';
 import { EffectiveHookPlanResolver, type HookPlanDefinition } from '../planning/effective-hook-plan-resolver';
 import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEvent, type RuntimeAction } from './hook-runtime-coordinator';
@@ -7,6 +8,14 @@ import { type ActionExecutionResult, HookRuntimeCoordinator, type HookRuntimeEve
 type Scope = { user: string; project: string; agent: string };
 type Captured = { definitions: HookPlanDefinition[]; scope: Scope };
 const NO_OWNER = '00000000-0000-0000-0000-000000000000';
+
+/**
+ * A lifecycle event as seen by the sink. The emit-path ({@link StableAgentLifecycle})
+ * always provides a resolved `eventName`, but direct callers (context assembly,
+ * compression, tool execution) build the event without one; the sink resolves it
+ * from boundary/phase/operationKind.
+ */
+export type SinkLifecycleEvent = EmittableLifecycleEvent;
 
 /** Resolves every stable boundary when the run starts, then reuses that snapshot. */
 export class ScopedLifecycleSink implements StableLifecycleSink {
@@ -20,43 +29,60 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     private readonly userId: (preferred?: string) => Promise<string>,
     private readonly executeAction: (
       action: RuntimeAction,
-      event: StableLifecycleEvent,
+      event: SinkLifecycleEvent,
       scope: Scope,
       state: Record<string, unknown>,
     ) => Promise<ActionExecutionResult>,
-    private readonly onEvent?: (event: HookRuntimeEvent, boundary: StableLifecycleEvent) => void | Promise<void>,
-    private readonly onBoundary?: (event: StableLifecycleEvent) => void | Promise<void>,
+    private readonly onEvent?: (event: HookRuntimeEvent, boundary: SinkLifecycleEvent) => void | Promise<void>,
+    private readonly onBoundary?: (event: SinkLifecycleEvent) => void | Promise<void>,
     private readonly ensureProject?: (projectId: string) => Promise<void>,
   ) {
     this.repository = new HookConfigurationRepository(dataSource);
   }
 
-  async emit(event: StableLifecycleEvent): Promise<void> {
+  async emit(event: EmittableLifecycleEvent): Promise<void> {
     await this.execute(event, {});
   }
 
-  async execute(event: StableLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async execute(event: SinkLifecycleEvent, initialState: Record<string, unknown>): Promise<Record<string, unknown>> {
     const runId = event.runId ?? event.operationId;
+    // Direct callers (context assembly/compression, tool execution) build event
+    // objects without a precomputed eventName; the emit-path (StableAgentLifecycle)
+    // injects one. Resolve it here so both paths key off the same flat event.
+    const eventName = event.eventName ?? resolveEventName(event.boundary, event.phase, event);
+    // No mapped event (e.g. context cancel, or an unrecognized operationKind):
+    // nothing to resolve or execute.
+    if (!eventName) {
+      this.releaseCompletedRun(eventName, runId);
+      await this.onBoundary?.(event);
+      return initialState;
+    }
     const captured = await this.captureForEvent(event, runId);
-    const plan = this.resolvePlan(event, initialState, captured);
+    const resolvedEvent: SinkLifecycleEvent = { ...event, eventName };
+    const plan = this.resolvePlan(eventName, resolvedEvent, initialState, captured);
     const state = plan?.definitions.length
       ? (
           await this.runtime.execute({
             plan,
             state: initialState,
             executeAction: (action, context) =>
-              this.executeAction(action, event.phase === 'cancel' ? { ...event, signal: undefined } : event, captured.scope, context.state),
-            onEvent: (runtimeEvent) => this.onEvent?.(withProvenance(runtimeEvent, plan), event),
+              this.executeAction(
+                action,
+                resolvedEvent.phase === 'cancel' ? { ...resolvedEvent, signal: undefined } : resolvedEvent,
+                captured.scope,
+                context.state,
+              ),
+            onEvent: (runtimeEvent) => this.onEvent?.(withProvenance(runtimeEvent, plan), resolvedEvent),
             signal: event.phase === 'cancel' ? undefined : event.signal,
           })
         ).state
       : initialState;
-    this.releaseCompletedRun(event, runId);
-    await this.onBoundary?.(event);
+    this.releaseCompletedRun(eventName, runId);
+    await this.onBoundary?.(resolvedEvent);
     return state;
   }
 
-  private async captureForEvent(event: StableLifecycleEvent, runId: string): Promise<Captured> {
+  private async captureForEvent(event: SinkLifecycleEvent, runId: string): Promise<Captured> {
     const scopeKey = `${runId}:${event.agentId ?? NO_OWNER}`;
     const existing = this.captured.get(scopeKey);
     if (existing) return existing;
@@ -70,10 +96,9 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     return captured;
   }
 
-  private resolvePlan(event: StableLifecycleEvent, state: Record<string, unknown>, captured: Captured) {
-    if (event.boundary === 'context' && event.phase === 'cancel') return null;
+  private resolvePlan(eventName: HookEventName, event: SinkLifecycleEvent, state: Record<string, unknown>, captured: Captured) {
     return this.resolver.resolve({
-      event: { boundary: event.boundary, phase: event.phase },
+      event: eventName,
       owners: captured.scope,
       metadata: {
         trigger: { kind: event.trigger ?? 'conversation' },
@@ -87,8 +112,12 @@ export class ScopedLifecycleSink implements StableLifecycleSink {
     });
   }
 
-  private releaseCompletedRun(event: StableLifecycleEvent, runId: string): void {
-    if (event.boundary !== 'run' || event.phase === 'before') return;
+  private releaseCompletedRun(eventName: HookEventName | null, runId: string): void {
+    // A run completes on its terminal event (session/subagent stop or cancel).
+    // run_cancel may arrive without a mapped eventName only when the boundary is
+    // not `run`; guard on the resolved name.
+    const terminal = eventName === 'session_end' || eventName === 'subagent_stop' || eventName === 'run_cancel';
+    if (!terminal) return;
     for (const key of this.captured.keys()) if (key.startsWith(`${runId}:`)) this.captured.delete(key);
   }
 

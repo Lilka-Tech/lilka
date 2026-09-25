@@ -1,30 +1,28 @@
 import { z } from 'zod';
 import { validateAgentPromptTemplate } from './agent-prompt-template';
 
-export const HookBoundarySchema = z.enum(['run', 'turn', 'context', 'model', 'tool']);
-export const HookPhaseSchema = z.enum(['before', 'after', 'error', 'cancel']);
-
-const SUPPORTED_PHASES = {
-  run: new Set(['before', 'after', 'error', 'cancel']),
-  turn: new Set(['before', 'after', 'error', 'cancel']),
-  context: new Set(['before', 'after', 'error']),
-  model: new Set(['before', 'after', 'error', 'cancel']),
-  tool: new Set(['before', 'after', 'error', 'cancel']),
-} as const;
-
-export const HookEventSchema = z
-  .object({ boundary: HookBoundarySchema, phase: HookPhaseSchema })
-  .strict()
-  .superRefine((event, context) => {
-    if (!SUPPORTED_PHASES[event.boundary].has(event.phase)) {
-      context.addIssue({ code: 'custom', message: 'HOOK_EVENT_UNSUPPORTED_PHASE', path: ['phase'] });
-    }
-  });
+export const HookEventNameSchema = z.enum([
+  'session_start',
+  'session_end',
+  'run_cancel',
+  'subagent_start',
+  'subagent_stop',
+  'user_message_before',
+  'user_message_after',
+  'agent_message_before',
+  'agent_message_after',
+  'turn_interrupt',
+  'context_compression_before',
+  'context_compression_after',
+  'tool_calling_before',
+  'tool_calling_after',
+  'tool_calling_error',
+]);
 
 export const HookOwnerSchema = z.object({ type: z.enum(['user', 'project', 'agent']), id: z.uuid() }).strict();
 
 export const HookReferenceSchema = z
-  .object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), id: z.string().trim().min(1).max(512) })
+  .object({ type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform']), id: z.string().trim().min(1).max(512) })
   .strict();
 
 const MetadataPathSchema = z.enum([
@@ -78,6 +76,18 @@ export const HookActionConfigSchema = z.discriminatedUnion('kind', [
       kind: z.literal('agent'),
       agent: HookReferenceSchema.refine((r) => r.type === 'agent', 'HOOK_REFERENCE_TYPE_MISMATCH'),
       inputTemplate: TemplateSchema.refine(validateAgentPromptTemplate, 'HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED'),
+      memoryScope: z.enum(['none', 'user', 'project', 'both']).optional(),
+      timeoutMs: z.number().int().min(1).max(3_600_000),
+    })
+    .strict(),
+  z
+    .object({
+      ...CommonActionSchema,
+      kind: z.literal('agency'),
+      agency: HookReferenceSchema.refine((r) => r.type === 'agency', 'HOOK_REFERENCE_TYPE_MISMATCH'),
+      inputTemplate: TemplateSchema.refine(validateAgentPromptTemplate, 'HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED'),
+      awaitResult: z.boolean(),
+      memoryScope: z.enum(['none', 'user', 'project', 'both']).optional(),
       timeoutMs: z.number().int().min(1).max(3_600_000),
     })
     .strict(),
@@ -158,21 +168,36 @@ export const HookEffectSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('reaction.dispatch'), dispatchId: z.uuid() }).strict(),
 ]);
 
-const EFFECTS_BY_EVENT: Record<string, Set<string>> = {
-  'context.before': new Set(['context.append', 'context.replace']),
-  'context.after': new Set(['context.append', 'context.replace']),
-  'tool.before': new Set(['tool.input.patch']),
-  'tool.after': new Set(['tool.output.patch']),
-  'run.before': new Set(['run.metadata.patch']),
-  'run.after': new Set(['run.metadata.patch', 'reaction.dispatch']),
-  'turn.after': new Set(['reaction.dispatch']),
-};
+const EFFECTS_BY_EVENT = {
+  // biome-ignore-start lint/style/useNamingConvention: HookEventName catalog uses snake_case event names
+  session_start: new Set(['run.metadata.patch']),
+  session_end: new Set(['run.metadata.patch', 'reaction.dispatch']),
+  run_cancel: new Set<string>([]),
+  subagent_start: new Set<string>([]),
+  subagent_stop: new Set<string>([]),
+  user_message_before: new Set(['context.append', 'context.replace']),
+  user_message_after: new Set(['context.append', 'context.replace']),
+  agent_message_before: new Set<string>([]),
+  agent_message_after: new Set(['reaction.dispatch']),
+  turn_interrupt: new Set<string>([]),
+  context_compression_before: new Set(['context.append', 'context.replace']),
+  context_compression_after: new Set(['context.append', 'context.replace']),
+  tool_calling_before: new Set(['tool.input.patch']),
+  tool_calling_after: new Set(['tool.output.patch']),
+  // A Hook on tool failure may recover by producing a substitute output (e.g. retry via a cheaper agent).
+  tool_calling_error: new Set(['tool.output.patch']),
+  // biome-ignore-end lint/style/useNamingConvention: HookEventName catalog uses snake_case event names
+} as const satisfies Record<z.infer<typeof HookEventNameSchema>, ReadonlySet<string>>;
+
+export function isEffectAllowedForEvent(event: z.infer<typeof HookEventNameSchema>, effectType: string): boolean {
+  return EFFECTS_BY_EVENT[event].has(effectType);
+}
 
 export const HookEffectForEventSchema = z
-  .object({ event: HookEventSchema, effect: HookEffectSchema })
+  .object({ event: HookEventNameSchema, effect: HookEffectSchema })
   .strict()
   .superRefine(({ event, effect }, context) => {
-    if (!EFFECTS_BY_EVENT[`${event.boundary}.${event.phase}`]?.has(effect.type)) {
+    if (!isEffectAllowedForEvent(event, effect.type)) {
       context.addIssue({ code: 'custom', message: 'HOOK_EFFECT_NOT_ALLOWED', path: ['effect'] });
     }
   });
@@ -200,7 +225,7 @@ export const HookActionGraphSchema = z
     }
   });
 
-export type HookEvent = z.infer<typeof HookEventSchema>;
+export type HookEventName = z.infer<typeof HookEventNameSchema>;
 export type HookCondition = z.infer<typeof HookConditionSchema>;
 export type HookActionConfig = z.infer<typeof HookActionConfigSchema>;
 export type ActionFailurePolicy = z.infer<typeof ActionFailurePolicySchema>;

@@ -38,9 +38,14 @@ function fixture() {
 }
 
 describe('System One resumable input checkpoint', () => {
-  it('suspends an open argument before a Tool effect and emits the persisted checkpoint version', async () => {
+  it('resolves an open free-text argument autonomously without suspending for a human', async () => {
+    // The default (non-graph) arg-selection path is fully autonomous: a required free-text arg with
+    // no enumerable candidates is derived from the latest user message. It must run the Tool and
+    // never emit `closed-input-request` / suspend (only `argumentSource: 'user_input'` may prompt).
     const { run, service } = fixture();
     let effects = 0;
+    let captured: unknown;
+    const checkpoints: string[] = [];
     const stream = new SystemOneEngineAdapter().run({
       model: 'jev-latest',
       userMessages: ['Read a file'],
@@ -48,21 +53,34 @@ describe('System One resumable input checkpoint', () => {
       resolveTools: async () => ({
         file_read: {
           inputSchema: jsonSchema(schema),
-          execute: () => {
+          execute: (args: { path: string }) => {
             effects += 1;
+            captured = args;
             return 'content';
           },
         },
       }),
-      choice: async () => ({ answers: { next_action: { type: 'choice', choice: 'tool:file_read' } } }),
-      onInputRequest: (request) => service.suspend({ runId: id, ownerId: owner, pending: request }),
+      choice: async (request) => {
+        const resultId = Object.keys((request as any).questions.next_action?.criteria ?? {}).find((candidate: string) => candidate.startsWith('result:'));
+        return { answers: { next_action: { type: 'choice', choice: resultId ?? 'tool:file_read' } } } as any;
+      },
+      onInputRequest: (request) => {
+        checkpoints.push(request.toolName);
+        return service.suspend({ runId: id, ownerId: owner, pending: request });
+      },
     });
-    const event = await stream.next();
-    const done = await stream.next();
-    expect(event.value).toMatchObject({ type: 'closed-input-request', version: 1, schema });
-    expect(done.value).toMatchObject({ finishReason: 'waiting_input' });
-    expect(run.status).toBe('waiting_input');
-    expect(effects).toBe(0);
+    const chunks: any[] = [];
+    let next = await stream.next();
+    while (!next.done) {
+      chunks.push(next.value);
+      next = await stream.next();
+    }
+    expect(checkpoints).toEqual([]);
+    expect(chunks.some((chunk) => chunk.type === 'closed-input-request')).toBe(false);
+    expect(run.status).toBe('running');
+    expect(effects).toBe(1);
+    expect(captured).toEqual({ path: 'Read a file' });
+    expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({ toolName: 'file_read', input: { path: 'Read a file' } });
   });
 
   it('suspends the normal run with observations and completed effect fingerprints', async () => {

@@ -1,8 +1,10 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { GUIDE_WORKSPACE_TOOL_NAMES } from '@/server/lilka/guides/outbound/guide.tools';
 import { resolveProjectToolAfterPlan } from '@/server/lilka/hooks/application/runtime/tool-after-plan';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain';
 import { decisionQuestionKindsFor } from '@/server/lilka/models/domain/services/decision-question-kinds';
 import { advisorToolNamesFor } from '@/server/lilka/tools/domain/services/advisor-tool-name';
+import { CONVERSATION_WORKSPACE_TOOL_NAMES } from '@/server/lilka/tools/outbound/tools/lilka/conversation.tools';
 import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capability-mode.enum';
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { AuthFieldTarget } from '@/server/shared/enums/auth/auth-field-target.enum';
@@ -42,7 +44,18 @@ export class SystemOneChatAdapter {
     const resolvePermissions = () => this.capabilities.resolve(input.agent.id, input.projectId ?? undefined);
     const resolveTools = async () => {
       const { toolPermissions, skills } = await resolvePermissions();
-      const advisorAgents = toolPermissions
+      // Without an active project, drop tools that hard-require one (guide discovery and
+      // conversation-scoped workspace tools) so the model never selects them and hits a runtime
+      // "requires an active project" error. Mirrors the advisor/subagent executor guards.
+      const projectId = input.projectId ?? undefined;
+      const projectScopedTools = new Set<string>([...GUIDE_WORKSPACE_TOOL_NAMES, ...CONVERSATION_WORKSPACE_TOOL_NAMES]);
+      const scopedPermissions = projectId
+        ? toolPermissions
+        : toolPermissions.filter((permission) => {
+            const name = permission.tool?.name;
+            return !(name && projectScopedTools.has(name));
+          });
+      const advisorAgents = scopedPermissions
         .filter((permission) => permission.kind === ToolCallPermissionKind.ADVISOR && permission.advisorAgentId)
         .map((permission) => ({ id: permission.advisorAgentId as string, name: permission.advisorAgent?.name ?? 'advisor', policy: permission.advisorPolicy }));
       const names = advisorToolNamesFor(advisorAgents);
@@ -52,8 +65,8 @@ export class SystemOneChatAdapter {
           return name ? [[name, { advisorAgentId: advisor.id, advisorName: advisor.name, advisorPolicy: advisor.policy }]] : [];
         }),
       );
-      const toolAfterPlan = this.hookConfigurations ? await resolveProjectToolAfterPlan(this.hookConfigurations, input.projectId ?? undefined) : undefined;
-      return this.toolSetBuilder.buildToolSet(toolPermissions, {
+      const toolAfterPlan = this.hookConfigurations ? await resolveProjectToolAfterPlan(this.hookConfigurations, projectId) : undefined;
+      return this.toolSetBuilder.buildToolSet(scopedPermissions, {
         engineCapabilities: { engineKind: 'traditional', supportsTools: true, supportsStructuredToolResults: true },
         toolUseMode: input.agent.toolUseMode ?? AgentCapabilityMode.DIRECT,
         skillUseMode: input.agent.skillUseMode,
@@ -65,7 +78,7 @@ export class SystemOneChatAdapter {
         advisorBindings,
         conversationId: input.conversationId,
         agentId: input.agent.id,
-        projectId: input.projectId ?? undefined,
+        projectId,
         generationRunId: input.generationRunId,
         abortSignal: input.signal,
         toolAfterPlan,
@@ -76,24 +89,48 @@ export class SystemOneChatAdapter {
       const fields = input.model.provider?.authFields ?? [];
       const baseUrl = (input.model.provider?.baseUrl || 'https://api.typesafe.ai').replace(/\/$/, '').replace(/\/v1$/, '');
       const endpoint = new URL(`${baseUrl}/v1/systemone`);
-      const localLaya = input.model.provider?.name === 'laya-local' && ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname);
-      if (!key && !fields.length && !localLaya) throw new Error('TYPESAFE_API_KEY_REQUIRED');
-      await input.onProviderRequest?.();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (key) headers.authorization = `Bearer ${key}`;
-      for (const field of fields) {
-        const value = `${field.prefix ?? ''}${field.value}`;
-        if (field.target === AuthFieldTarget.HEADER) headers[field.name] = value;
-        if (field.target === AuthFieldTarget.QUERY) endpoint.searchParams.set(field.name, value);
+      const providerName = input.model.provider?.name ?? 'system-one';
+      // The endpoint the model is actually reached on, without any auth query params.
+      const reachablePath = `${baseUrl}/v1/systemone`;
+      try {
+        const localLaya = providerName === 'laya-local' && ['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname);
+        if (!key && !fields.length && !localLaya) throw new Error('TYPESAFE_API_KEY_REQUIRED');
+        await input.onProviderRequest?.();
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (key) headers.authorization = `Bearer ${key}`;
+        for (const field of fields) {
+          const value = `${field.prefix ?? ''}${field.value}`;
+          if (field.target === AuthFieldTarget.HEADER) headers[field.name] = value;
+          if (field.target === AuthFieldTarget.QUERY) endpoint.searchParams.set(field.name, value);
+        }
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(request),
+          signal,
+        });
+        if (!response.ok) throw new Error(`TYPESAFE_HTTP_${response.status}`);
+        return await response.json();
+      } catch (error) {
+        // A cancelled run is a normal abort, not an unreachable provider: propagate as-is.
+        if (signal?.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error;
+        const message = error instanceof Error ? error.message : String(error);
+        // Classify into a SAFE, secret-free reason. A raw fetch rejection can embed
+        // request URLs/headers, so it is never interpolated verbatim: HTTP status and
+        // the missing-key code are already safe tokens; any other rejection collapses
+        // to a generic "connection failed" reason (which interruptionCode() maps to
+        // provider_connection_lost). The endpoint below carries no auth query params.
+        const reason = message.startsWith('TYPESAFE_HTTP_')
+          ? message
+          : message === 'TYPESAFE_API_KEY_REQUIRED'
+            ? 'TYPESAFE_API_KEY_REQUIRED'
+            : 'connection failed';
+        // Enrich transport/config failures so the surfaced error names the provider and
+        // endpoint host/port the System 1 model was expected to answer on. A missing key,
+        // a non-OK HTTP status, or a fetch rejection all mean the request never produced a
+        // valid decision response and must abort the run with a clear, actionable message.
+        throw new Error(`SYSTEM_ONE_PROVIDER_UNREACHABLE: ${providerName} at ${reachablePath} (${reason})`, { cause: error });
       }
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(request),
-        signal,
-      });
-      if (!response.ok) throw new Error(`TYPESAFE_HTTP_${response.status}`);
-      return response.json();
     };
     return new SystemOneEngineAdapter().run({
       model: input.model.name,
@@ -105,6 +142,7 @@ export class SystemOneChatAdapter {
       resolveTools,
       choice,
       ask: choice,
+      onProviderExchange: input.onProviderExchange,
       graph: input.decisionGraph,
       signal: input.signal,
       workspaceRoot: input.workspaceRoot,

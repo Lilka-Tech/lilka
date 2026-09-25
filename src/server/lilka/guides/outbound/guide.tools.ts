@@ -6,6 +6,9 @@ import { ToolRegistryAdapter } from '@/server/lilka/tools/outbound/adapters/tool
 import { GuideService } from '../application/guide.service';
 import { GuideReadEntity } from '../domain/entities/guide-read.entity';
 
+/** Guide tools hard-require an active project; consult these to drop them from a project-less tool set. */
+export const GUIDE_WORKSPACE_TOOL_NAMES = ['list_guides', 'search_guides', 'read_guide'] as const;
+
 @Injectable()
 export class GuideTools implements OnModuleInit {
   constructor(

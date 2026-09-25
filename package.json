@@ -8,7 +8,7 @@
   "license": "Elastic-2.0",
   "main": "src/client/lilka/dist-electron/main.js",
   "scripts": {
-    "start:dev": "mkdir -p temp && (bun test/scripts/dev-preflight.mjs && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"PORT=3001 LILKA_COMPACT_LOGS=true bun --env-file=src/infrastructure/env/.env run --watch src/server/api/main.ts\" \"bun run test/scripts/wait-for-dev-server.ts && concurrently --kill-others-on-fail 'bunx vite --config src/client/lilka/vite.config.ts' 'bun run dev:electron'\") 2>&1 | tee temp/start-dev.log",
+    "start:dev": "mkdir -p temp && (bun test/scripts/dev-preflight.mjs && concurrently --kill-others-on-fail \"LILKA_COMPACT_LOGS=true LILKA_DEV_COMPACT_MEMORY=true bun test/scripts/supervise-lilka-server.mjs -- bun --env-file=src/infrastructure/env/.env run --watch src/server/lilka/main.ts\" \"PORT=3001 LILKA_COMPACT_LOGS=true bun --env-file=src/infrastructure/env/.env run --watch src/server/api/main.ts\" \"bun test/scripts/start-laya-if-available.mjs\" \"bun run test/scripts/wait-for-dev-server.ts && concurrently --kill-others-on-fail 'bunx vite --config src/client/lilka/vite.config.ts' 'bun run dev:electron'\") 2>&1 | tee temp/start-dev.log",
     "dev:optimize": "bunx vite optimize --logLevel error --config src/client/lilka/vite.config.ts",
     "dev:electron": "bun test/scripts/start-electron-dev.mjs",
     "dev:diagnose": "bun test/scripts/diagnose-dev-memory.mjs",

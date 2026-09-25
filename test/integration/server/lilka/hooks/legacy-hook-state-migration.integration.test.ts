@@ -44,8 +44,8 @@ describe('native Hook defaults', () => {
     expect(queries.every((query) => !/system_behavior_setting_entity|behavior_hook_binding_entity|"useRtk"|"injectMemoryContext"/i.test(query))).toBe(true);
     const rows = await new HookConfigurationRepository(db).listForOwner('project', projectId);
     expect(rows).toHaveLength(4);
-    expect(rows.find((row) => row.migrationSource?.kind === 'project-rtk-default')).toMatchObject({ enabled: false, boundary: 'tool', phase: 'after' });
-    expect(rows.find((row) => row.migrationSource?.kind === 'project-memory-default')).toMatchObject({ enabled: true, boundary: 'context', phase: 'before' });
+    expect(rows.find((row) => row.migrationSource?.kind === 'project-rtk-default')).toMatchObject({ enabled: false, event: 'tool_calling_after' });
+    expect(rows.find((row) => row.migrationSource?.kind === 'project-memory-default')).toMatchObject({ enabled: true, event: 'user_message_before' });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-compression-default')).toMatchObject({ enabled: true });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-instructions-default')).toMatchObject({ enabled: true });
     expect(await db.getRepository(HookMigrationDiagnosticEntity).count()).toBe(0);

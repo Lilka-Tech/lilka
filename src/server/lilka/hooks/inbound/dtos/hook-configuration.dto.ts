@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, HookEventSchema, HookOwnerSchema } from '@/server/shared/hooks';
+import { ActionFailurePolicySchema, HookActionConfigSchema, HookConditionSchema, HookEventNameSchema, HookOwnerSchema } from '@/server/shared/hooks';
 
 export const HookActionDraftSchema = z
   .object({
@@ -10,7 +10,7 @@ export const HookActionDraftSchema = z
 export const HookDefinitionDraftSchema = z
   .object({
     owner: HookOwnerSchema,
-    event: HookEventSchema,
+    event: HookEventNameSchema,
     resolution: z.enum(['override', 'compose']),
     enabled: z.boolean(),
     order: z.number().int(),
@@ -35,7 +35,7 @@ export const HookOwnerInputSchema = z.object({ owner: HookOwnerSchema }).strict(
 export const HookPreviewInputSchema = z
   .object({
     owners: z.object({ user: z.uuid(), project: z.uuid(), agent: z.uuid() }),
-    event: HookEventSchema,
+    event: HookEventNameSchema,
     metadata: z.record(z.string(), z.unknown()).default({}),
     draft: HookDefinitionDraftSchema.optional(),
     replaceDefinitionId: z.uuid().optional(),
@@ -61,8 +61,7 @@ export const HookDefinitionResponseSchema = z.object({
   id: z.uuid(),
   ownerType: z.enum(['user', 'project', 'agent']),
   ownerId: z.uuid(),
-  boundary: z.string(),
-  phase: z.string(),
+  event: HookEventNameSchema,
   resolution: z.enum(['override', 'compose']),
   enabled: z.boolean(),
   order: z.number(),
@@ -76,7 +75,7 @@ export const HookValidationResponseSchema = z.object({
   diagnostics: z.array(z.object({ path: z.string(), code: z.string() })),
 });
 export const HookPreviewResponseSchema = z.object({
-  event: HookEventSchema,
+  event: HookEventNameSchema,
   revision: z.string(),
   resolution: z.object({
     mode: z.enum(['override', 'compose', 'mixed', 'empty']),

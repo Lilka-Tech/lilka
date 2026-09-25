@@ -11,8 +11,7 @@ const definition = (ownerType: 'user' | 'project' | 'agent', overrides: Partial<
   id: `${ownerType}-hook`,
   ownerType,
   ownerId: ids[ownerType],
-  boundary: 'tool',
-  phase: 'after',
+  event: 'tool_calling_after',
   resolution: 'override',
   enabled: true,
   order: 0,
@@ -22,7 +21,7 @@ const definition = (ownerType: 'user' | 'project' | 'agent', overrides: Partial<
   ...overrides,
 });
 const input = (definitions: HookPlanDefinition[]) => ({
-  event: { boundary: 'tool' as const, phase: 'after' as const },
+  event: 'tool_calling_after' as const,
   owners: ids,
   metadata: {},
   definitions,

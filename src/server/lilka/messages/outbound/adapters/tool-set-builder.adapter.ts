@@ -131,11 +131,14 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       hasAuthorizedCapabilities: permittedNames.length > 0 || permittedMcpNames.length > 0 || skillNames.length > 0,
     });
     const directSkillNames = skillUseMode === AgentCapabilityMode.DIRECT ? skillNames.filter((name) => name !== 'search_skills') : [];
-    const directNames = [
-      ...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []),
-      ...directSkillNames,
-      ...(options?.projectId ? GUIDE_ACCESS_TOOL_NAMES : []),
-    ];
+    // Guide discovery tools are project-scoped, but they are still ordinary tools:
+    // only offer them when the agent has actually been granted them AND a project is
+    // active. Auto-injecting them for every project (regardless of the agent's
+    // permissions) padded the tool catalog with capabilities the agent never received
+    // — harmful for System 1 choice models and inconsistent with the permission model.
+    const grantedGuideTools =
+      options?.projectId && toolUseMode === AgentCapabilityMode.DIRECT ? GUIDE_ACCESS_TOOL_NAMES.filter((name) => permittedNames.includes(name)) : [];
+    const directNames = [...(toolUseMode === AgentCapabilityMode.DIRECT ? permittedNames : []), ...directSkillNames, ...grantedGuideTools];
     const progressiveNames = [
       ...(toolUseMode === AgentCapabilityMode.DISCOVERY ? permittedNames : []),
       ...(skillUseMode === AgentCapabilityMode.DISCOVERY ? skillNames : []),
@@ -607,7 +610,8 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
       const result = await this.performToolExecution(options?.generationRunId, perform);
       return await this.applyToolOutput(event, result);
     } catch (error) {
-      await this.reportToolError(event, signal, error);
+      const recovered = await this.recoverToolError(event, signal, error);
+      if (recovered.recovered) return recovered.value as T;
       throw error;
     }
   }
@@ -636,7 +640,7 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     return (structuredOutput ? patchedOutput : patchedOutput.value) as T;
   }
 
-  private async reportToolError(
+  private async recoverToolError(
     event: {
       boundary: 'tool';
       operationId: string;
@@ -649,11 +653,20 @@ export class ToolSetBuilderAdapter implements ToolSetBuilderContract {
     },
     signal: AbortSignal | undefined,
     error: unknown,
-  ): Promise<void> {
-    await this.hookSink?.execute(
-      { ...event, phase: signal?.aborted ? 'cancel' : 'error' },
-      { toolOutput: { error: error instanceof Error ? error.message : String(error) } },
-    );
+  ): Promise<{ recovered: boolean; value?: unknown }> {
+    // Cancellations always propagate; only genuine failures are eligible for recovery.
+    const cancelled = signal?.aborted === true;
+    const message = error instanceof Error ? error.message : String(error);
+    // Seed both `error` and a null `output` so a recovery patch (replace /output) applies cleanly.
+    const initialOutput: Record<string, unknown> = { error: message, output: null };
+    const result = await this.hookSink?.execute({ ...event, phase: cancelled ? 'cancel' : 'error' }, { toolError: message, toolOutput: initialOutput });
+    if (cancelled || !result) return { recovered: false };
+    const patched = result.toolOutput as Record<string, unknown> | undefined;
+    // Recover only when the Hook produced a non-null substitute output.
+    if (patched && patched.output !== null && patched.output !== undefined) {
+      return { recovered: true, value: patched.output };
+    }
+    return { recovered: false };
   }
 
   private applyProjectOutputFilters(name: string, args: Record<string, unknown>, options?: ToolSetBuildOptions): Record<string, unknown> {

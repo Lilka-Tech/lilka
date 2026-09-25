@@ -213,6 +213,11 @@ export class GenerateConversationStreamUseCase {
       continuationPartsCount?: number;
     }> = [];
     const journalState: { call: ExecutionModelCallEntity | null; buffer: JournalPartBuffer | null } = { call: null, buffer: null };
+    // Each System 1 provider call (model decision) must produce a distinct, ordered
+    // Activity row. The graph loops (multiple next_action decisions / tool rounds), so
+    // an incrementing index guarantees a unique idempotencyKey per decision instead of
+    // overwriting a single context snapshot.
+    const systemOneDecisionCounter = { completed: 0 };
     let assistantPersisted = false;
     /** Tracks the model entity that was actually used for cost calculation (ISSUE 1). */
     let usedModelEntity: ModelEntity | null | undefined;
@@ -642,6 +647,8 @@ export class GenerateConversationStreamUseCase {
                       workspaceRoot: effectiveContext?.currentPath,
                       signal: attemptSignal,
                       onProviderRequest: () => this.markJournalCallSent(journalState),
+                      onProviderExchange: (exchange) =>
+                        this.recordSystemOneDecision(conversationTrace?.id, generationRunId, journalState.call?.id ?? null, systemOneDecisionCounter, exchange),
                       onInputRequest: async (pending) => {
                         if (!this.systemOneCheckpoints) throw new Error('System One checkpoint service is unavailable');
                         const { abortSignal: _abortSignal, systemOneResume: _resume, ...startInput } = input;
@@ -664,14 +671,19 @@ export class GenerateConversationStreamUseCase {
                       },
                       onToolLifecycle: async (event) => {
                         if (!conversationTrace) return;
-                        await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
-                          type: `tool.${event.phase}`,
-                          source: 'tool',
-                          toolCallId: event.toolCallId,
-                          modelCallId: journalState.call?.id ?? null,
-                          idempotencyKey: `system-one:${generationRunId}:${event.toolCallId}:${event.phase}`,
-                          payload: { toolName: event.toolName, status: event.status, errorCode: event.errorCode },
-                        });
+                        // Bookkeeping — must never abort the run on a trace-write failure.
+                        try {
+                          await this.executionTraces?.appendExecutionEvent(conversationTrace.id, {
+                            type: `tool.${event.phase}`,
+                            source: 'tool',
+                            toolCallId: event.toolCallId,
+                            modelCallId: journalState.call?.id ?? null,
+                            idempotencyKey: `system-one:${generationRunId}:${event.toolCallId}:${event.phase}`,
+                            payload: { toolName: event.toolName, status: event.status, errorCode: event.errorCode },
+                          });
+                        } catch (error) {
+                          this.logger.warn(`System One tool-lifecycle trace write failed (non-fatal): ${this.errorMessage(error)}`);
+                        }
                       },
                       resume: input.systemOneResume,
                     })
@@ -1031,14 +1043,22 @@ export class GenerateConversationStreamUseCase {
     const attemptParts = completed?.streamParts?.length ? completed.streamParts : partialStreamParts;
     const streamParts = mergePersistableStreamParts([...(continuation?.partialStreamParts ?? []), ...attemptParts]);
     const text = `${continuation?.partialText ?? ''}${completed?.text || partialText}`;
+    // A completed attempt is a real outcome, not a failure — even when it produced
+    // no visible text. System 1 terminals (e.g. a `blocked` end, or a `completed`
+    // that selected an empty default response) legitimately finish with empty text
+    // and no persistable parts. Returning `undefined` here made the caller treat
+    // that as "all execution backends failed", masking a successful (if empty) run.
+    if (completed) {
+      return {
+        text,
+        streamParts,
+        usage: completed.usage,
+        finishReason: completed.finishReason,
+        providerMetadata: completed.providerMetadata,
+      };
+    }
     if (!text.trim() && streamParts.length === 0) return undefined;
-    return {
-      text,
-      streamParts,
-      usage: completed?.usage,
-      finishReason: completed?.finishReason,
-      providerMetadata: completed?.providerMetadata,
-    };
+    return { text, streamParts };
   }
 
   private interruptionCode(error: unknown): 'stream_idle_timeout' | 'provider_connection_lost' | 'fallback_exhausted' | 'internal_error' {
@@ -1151,6 +1171,50 @@ export class GenerateConversationStreamUseCase {
       idleTimerRegistry.resetAll();
     } catch {
       // Idle timer registry not available — skip silently
+    }
+  }
+
+  /**
+   * Records EACH System 1 provider exchange (one per model decision) as a distinct,
+   * ordered `model.decision` trace event so the Activity timeline renders every step of
+   * the loop instead of a single overwritten context snapshot. Only completed exchanges
+   * (those carrying a `response` or an `error`) become rows; the pre-request notification
+   * (`{ request }` only) is ignored so a single decision yields exactly one row. A
+   * per-decision idempotencyKey (incrementing index) keeps multiple decisions in one run
+   * from being deduplicated. Secrets are redacted by `appendExecutionEvent` itself.
+   */
+  private async recordSystemOneDecision(
+    traceId: string | undefined,
+    generationRunId: UUID,
+    modelCallId: string | null,
+    counter: { completed: number },
+    exchange: { request: unknown; response?: unknown; error?: string },
+  ): Promise<void> {
+    if (!traceId || !this.executionTraces) return;
+    // The adapter fires `{ request }` before the call and `{ request, response|error }`
+    // after. Emit a row only for the resolved decision so N decisions produce N rows.
+    if (exchange.response === undefined && exchange.error === undefined) return;
+    const index = counter.completed++;
+    // Recording a decision is BOOKKEEPING. It must never abort the generation:
+    // this callback is awaited inside the System 1 provider exchange, so a
+    // trace-write failure (e.g. a transient SQLite transaction collision like
+    // "cannot commit - no transaction is active") would otherwise turn a
+    // successful model decision into a failed run. Swallow and log instead.
+    try {
+      await this.executionTraces.appendExecutionEvent(traceId, {
+        type: 'model.decision',
+        source: 'model',
+        modelCallId,
+        idempotencyKey: `system-one:decision:${generationRunId}:${index}`,
+        payload: {
+          index,
+          request: exchange.request,
+          ...(exchange.response !== undefined ? { response: exchange.response } : {}),
+          ...(exchange.error !== undefined ? { error: exchange.error } : {}),
+        },
+      });
+    } catch (error) {
+      this.logger.warn(`System One decision trace write failed (non-fatal) runId=${generationRunId} index=${index}: ${this.errorMessage(error)}`);
     }
   }
 

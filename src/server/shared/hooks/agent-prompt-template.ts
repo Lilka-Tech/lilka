@@ -1,4 +1,4 @@
-export const AGENT_PROMPT_VARIABLES = ['event.boundary', 'event.phase'] as const;
+export const AGENT_PROMPT_VARIABLES = ['event.name'] as const;
 
 const variablePattern = /\{\{\s*([^{}]+?)\s*\}\}/g;
 
@@ -10,7 +10,7 @@ export function validateAgentPromptTemplate(template: string): boolean {
   return !withoutVariables.includes('{{') && !withoutVariables.includes('}}');
 }
 
-export function resolveAgentPromptTemplate(template: string, event: { boundary: string; phase: string }): string {
+export function resolveAgentPromptTemplate(template: string, event: { name: string }): string {
   if (!validateAgentPromptTemplate(template)) throw new Error('HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED');
-  return template.replace(variablePattern, (_, variable: string) => (variable.trim() === 'event.boundary' ? event.boundary : event.phase));
+  return template.replace(variablePattern, (_, variable: string) => (variable.trim() === 'event.name' ? event.name : ''));
 }

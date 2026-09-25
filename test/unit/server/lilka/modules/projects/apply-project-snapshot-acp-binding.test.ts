@@ -180,8 +180,8 @@ function hookImportFixture(f: ReturnType<typeof fixture>, targetRef: string) {
   };
   f.snapshot.harness.hooks = [
     {
-      ref: 'hook:project/run/before',
-      event: { boundary: 'run', phase: 'before' },
+      ref: 'hook:project/session-start',
+      event: 'session_start',
       resolution: 'compose',
       enabled: true,
       order: 0,

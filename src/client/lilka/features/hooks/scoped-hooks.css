@@ -239,15 +239,41 @@
   font-size: 11px;
   line-height: 1.45;
 }
-.lk-scoped-hooks__simulation {
-  padding: 12px;
+.lk-hook-editor__effect {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
   border: 1px solid var(--lk-border);
+  border-left: 3px solid var(--lk-accent);
   border-radius: 8px;
   background: var(--lk-bg-2);
 }
-.lk-scoped-hooks__simulation[open] {
+.lk-hook-editor__effect > strong {
+  font-size: 12px;
+}
+.lk-hook-editor__effect .lk-hook-editor__help {
+  margin: 0;
+}
+.lk-hook-editor__effect[data-effect-outcome="discarded"],
+.lk-hook-editor__effect[data-effect-outcome="inert"] {
+  border-left-color: var(--lk-warning, #f59e0b);
+}
+.lk-hook-editor__effect-warning {
+  margin: 4px 0 0;
+  color: var(--lk-warning, #f59e0b);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.lk-scoped-hooks__simulation {
   display: grid;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--lk-accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--lk-accent) 8%, var(--lk-bg-2));
+}
+.lk-scoped-hooks__simulation > strong {
+  font-size: 13px;
 }
 .lk-scoped-hooks__simulation summary {
   cursor: pointer;

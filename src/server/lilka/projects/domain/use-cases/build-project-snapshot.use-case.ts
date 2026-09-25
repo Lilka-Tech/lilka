@@ -5,8 +5,8 @@ import type { Repository } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
 import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/agency.repository';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
-import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { DecisionEngineEntity } from '@/server/lilka/agents/domain/entities/decision-engine.entity';
+import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
@@ -94,7 +94,15 @@ export class BuildProjectSnapshotUseCase {
 
   private async portableEngineMetadata(id: string) {
     const engine = await this.decisionEngines!.findOneBy({ id });
-    return engine ? { decisionEngine: { name: redactProjectSnapshotText(engine.name), description: redactProjectSnapshotText(engine.description), revision: engine.revision } } : {};
+    return engine
+      ? {
+          decisionEngine: {
+            name: redactProjectSnapshotText(engine.name),
+            description: redactProjectSnapshotText(engine.description),
+            revision: engine.revision,
+          },
+        }
+      : {};
   }
 
   async execute(projectId: string, options: { includePortableKnowledge?: boolean; automaticSharing?: boolean } = {}): Promise<ProjectSnapshot> {
@@ -735,11 +743,11 @@ export class BuildProjectSnapshotUseCase {
       rows.map(async (row, hookIndex) => {
         const hookRef = row.migrationSource
           ? `hook:migrated/${row.migrationSource.kind}/${row.migrationSource.id}`
-          : `hook:project/${row.boundary}/${row.phase}/${row.resolution}/${row.order}/${hookIndex}`;
+          : `hook:project/${row.event}/${row.resolution}/${row.order}/${hookIndex}`;
         const actionRefs = new Map(row.actions.map((action, index) => [action.id, `${hookRef}/action/${action.order}/${index}`]));
         return {
           ref: hookRef,
-          event: { boundary: row.boundary, phase: row.phase },
+          event: row.event,
           resolution: row.resolution,
           enabled: row.enabled,
           order: row.order,
@@ -751,27 +759,30 @@ export class BuildProjectSnapshotUseCase {
               const referenceKey =
                 action.kind === 'agent'
                   ? 'agent'
-                  : action.kind === 'tool'
-                    ? 'tool'
-                    : action.kind === 'mcp'
-                      ? 'server'
-                      : action.kind === 'script'
-                        ? 'script'
-                        : action.kind === 'retrieval'
-                          ? 'source'
-                          : action.kind === 'transform'
-                            ? 'transform'
-                            : null;
+                  : action.kind === 'agency'
+                    ? 'agency'
+                    : action.kind === 'tool'
+                      ? 'tool'
+                      : action.kind === 'mcp'
+                        ? 'server'
+                        : action.kind === 'script'
+                          ? 'script'
+                          : action.kind === 'retrieval'
+                            ? 'source'
+                            : action.kind === 'transform'
+                              ? 'transform'
+                              : null;
               const localReference = referenceKey
-                ? (config[referenceKey] as { type: 'agent' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform'; id: string } | undefined)
+                ? (config[referenceKey] as { type: 'agent' | 'agency' | 'tool' | 'mcp' | 'script' | 'retrieval' | 'transform'; id: string } | undefined)
                 : undefined;
               let reference = localReference ? { type: localReference.type, ref: localReference.id } : null;
               if (localReference && (localReference.type === 'retrieval' || localReference.type === 'transform')) {
                 const prefix = `${localReference.type}:`;
                 reference = { type: localReference.type, ref: localReference.id.startsWith(prefix) ? localReference.id : `${prefix}${localReference.id}` };
               }
-              if (localReference && ['agent', 'tool', 'mcp'].includes(localReference.type)) {
-                const refType = localReference.type === 'agent' ? 'agent' : localReference.type === 'tool' ? 'tool' : 'mcp';
+              if (localReference && ['agent', 'agency', 'tool', 'mcp'].includes(localReference.type)) {
+                const refType =
+                  localReference.type === 'agent' ? 'agent' : localReference.type === 'agency' ? 'agency' : localReference.type === 'tool' ? 'tool' : 'mcp';
                 reference = { type: localReference.type, ref: await this.harnessRefs.getOrCreateHarnessRef(projectId, refType, localReference.id) };
               }
               delete config.id;

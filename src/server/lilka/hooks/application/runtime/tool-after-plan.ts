@@ -12,7 +12,7 @@ export async function resolveProjectToolAfterPlan(repository: HookConfigurationR
   try {
     const definitions = await repository.listForOwner('project', projectId);
     const transforms = definitions
-      .filter((definition) => definition.enabled && definition.boundary === 'tool' && definition.phase === 'after')
+      .filter((definition) => definition.enabled && definition.event === 'tool_calling_after')
       .flatMap((definition) => definition.actions)
       .filter((action) => action.enabled && action.kind === 'transform')
       .map((action) => (action.config as { transform?: { id?: string } }).transform?.id)

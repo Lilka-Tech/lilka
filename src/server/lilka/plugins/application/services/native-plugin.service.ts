@@ -32,7 +32,7 @@ import { AgentType } from '@/server/shared/enums/agents/agent-type.enum';
 import { McpTransport } from '@/server/shared/enums/tools/mcp-transport.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import { runSerializedTransaction, serializeDataSourceWrite } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
-import { HookEventSchema } from '@/server/shared/hooks';
+import { HookEventNameSchema } from '@/server/shared/hooks';
 import { PluginRequirementSnapshotSchema } from '@/server/shared/schemas/project-snapshot.schema';
 import type { UUID } from '@/server/shared/types/uuid';
 
@@ -700,14 +700,13 @@ export class NativePluginService {
     }
     if (component.kind === 'hook') {
       if (!plugin.projectId) throw new BadRequestException('Hook projections require a project-scoped plugin');
-      const parsed = HookEventSchema.safeParse(component.config.hookEvent);
-      if (!parsed.success) throw new BadRequestException(`Hook "${component.name}" has no supported stable boundary`);
+      const parsed = HookEventNameSchema.safeParse(component.config.hookEvent);
+      if (!parsed.success) throw new BadRequestException(`Hook "${component.name}" has no supported Lilka Hook event`);
       const agentId = await this.resolveHookAgentId(version.id, plugin, component);
       const definition = await this.dataSource.getRepository(HookDefinitionEntity).save({
         ownerType: 'project',
         ownerId: plugin.projectId,
-        boundary: parsed.data.boundary,
-        phase: parsed.data.phase,
+        event: parsed.data,
         resolution: 'compose',
         enabled: false,
         order: 0,

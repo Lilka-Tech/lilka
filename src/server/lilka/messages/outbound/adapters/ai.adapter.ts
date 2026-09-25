@@ -62,7 +62,6 @@ import {
 } from '../../domain/services/instruction-context';
 import { formatAssistantHistoryContent, formatAssistantHistoryReasoning } from '../../domain/services/message-history-context.service';
 import { MidGenerationCompactionService } from '../../domain/services/mid-generation-compaction.service';
-import { StableAgentLifecycle } from '../../domain/services/stable-agent-lifecycle';
 import { drainSubagentStream } from '../../domain/services/subagent-discovery.helper';
 import { hasSuccessfulCorrelatedToolResult } from '../../domain/services/task-control-tool-result';
 import { type AiContextBudgetExceededError, AiStreamMapper, type AiStreamState, type ContextCompactionActivityEvent } from '../mappers/ai-stream.mapper';
@@ -110,27 +109,10 @@ export class AiAdapter implements AiContract {
   ) {}
 
   generateStream(params: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    const stream = this.generateStreamInternal(params);
-    let lifecycle: StableAgentLifecycle | undefined;
-    try {
-      lifecycle = this.moduleRef?.get(StableAgentLifecycle, { strict: false });
-    } catch {}
-    if (!lifecycle) return stream;
-    return lifecycle.executeStream(
-      {
-        boundary: 'model',
-        operationId: params.modelCallId ?? params.childExecution?.childId ?? params.generationRunId ?? randomUUID(),
-        planRevision: 0,
-        runId: params.generationRunId,
-        userId: params.userProfileId ?? undefined,
-        projectId: params.projectId,
-        agentId: params.agent.id,
-        parentRunId: params.childExecution ? params.generationRunId : undefined,
-        trigger: params.childExecution ? 'child' : 'conversation',
-        signal: params.abortSignal,
-      },
-      stream,
-    ) as AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown>;
+    // The `model` boundary was dropped from the hook lifecycle catalog: model
+    // execution no longer emits a distinct lifecycle event. Session/turn events
+    // are wrapped by the conversation use-case instead.
+    return this.generateStreamInternal(params);
   }
 
   private async *generateStreamInternal(inputParams: GenerateStreamParams): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {

@@ -6,64 +6,65 @@ const setup = () => {
   return { events, lifecycle: new StableAgentLifecycle({ emit: (event) => events.push(event) }) };
 };
 describe('stable Agent lifecycle', () => {
-  it('emits run success exactly once', async () => {
+  it('emits a root run as session_start then session_end', async () => {
     const s = setup();
     await s.lifecycle.execute({ boundary: 'run', operationId: 'r1', planRevision: 3, trigger: 'conversation' }, async () => 1);
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'after']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['session_start', 'session_end']);
   });
-  it('emits turn success exactly once', async () => {
+  it('emits turn success as agent_message before then after', async () => {
     const s = setup();
     await s.lifecycle.execute({ boundary: 'turn', operationId: 't1', planRevision: 3 }, async () => 1);
-    expect(s.events.map((e) => `${e.boundary}.${e.phase}`)).toEqual(['turn.before', 'turn.after']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['agent_message_before', 'agent_message_after']);
   });
-  it('emits model success exactly once', async () => {
+  it('drops the model boundary entirely (no events)', async () => {
     const s = setup();
-    await s.lifecycle.execute({ boundary: 'model', operationId: 'm1', planRevision: 3 }, async () => 1);
-    expect(s.events).toHaveLength(2);
+    // The model boundary was removed from the domain; a `run` that produces no
+    // recognized terminal still emits its mapped session events, but there is no
+    // longer any model-scoped emission. Emulate a work unit with no mapped event
+    // by using an unmapped context boundary (no operationKind).
+    await s.lifecycle.execute({ boundary: 'context', operationId: 'm1', planRevision: 3 }, async () => 1);
+    expect(s.events).toHaveLength(0);
   });
-  it('emits error instead of after', async () => {
+  it('skips run error silently (error is not a mapped run event)', async () => {
     const s = setup();
     await expect(
       s.lifecycle.execute({ boundary: 'run', operationId: 'r1', planRevision: 3 }, async () => {
         throw new Error('failed');
       }),
     ).rejects.toThrow('failed');
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'error']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['session_start']);
   });
-  it('emits cancellation before work when already aborted', async () => {
+  it('emits run_cancel before work when already aborted', async () => {
     const s = setup();
     const c = new AbortController();
     c.abort();
-    await expect(s.lifecycle.execute({ boundary: 'turn', operationId: 't1', planRevision: 3, signal: c.signal }, async () => 1)).rejects.toThrow(
+    await expect(s.lifecycle.execute({ boundary: 'run', operationId: 'r1', planRevision: 3, signal: c.signal }, async () => 1)).rejects.toThrow(
       'HOOK_LIFECYCLE_CANCELLED',
     );
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'cancel']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['session_start', 'run_cancel']);
   });
-  it('emits cancellation after interrupted model work', async () => {
+  it('emits turn_interrupt after interrupted turn work', async () => {
     const s = setup();
     const c = new AbortController();
     await expect(
-      s.lifecycle.execute({ boundary: 'model', operationId: 'm1', planRevision: 3, signal: c.signal }, async () => {
+      s.lifecycle.execute({ boundary: 'turn', operationId: 't1', planRevision: 3, signal: c.signal }, async () => {
         c.abort();
         return 1;
       }),
     ).rejects.toThrow('HOOK_LIFECYCLE_CANCELLED');
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'cancel']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['agent_message_before', 'turn_interrupt']);
   });
-  it('marks an explicit Engine fallback on the same model boundary', async () => {
-    const s = setup();
-    await s.lifecycle.execute({ boundary: 'model', operationId: 'm2', planRevision: 3, fallback: true }, async () => 1);
-    expect(s.events.every((e) => e.fallback === true)).toBe(true);
-  });
-  it('correlates a child run with its parent', async () => {
+  it('distinguishes a subagent run from a session run', async () => {
     const s = setup();
     await s.lifecycle.execute({ boundary: 'run', operationId: 'child', parentRunId: 'parent', planRevision: 4, trigger: 'child' }, async () => 1);
+    expect(s.events.map((e) => e.eventName)).toEqual(['subagent_start', 'subagent_stop']);
     expect(s.events.map((e) => e.parentRunId)).toEqual(['parent', 'parent']);
   });
   it('marks manual automation provenance', async () => {
     const s = setup();
     await s.lifecycle.execute({ boundary: 'run', operationId: 'manual', planRevision: 4, trigger: 'manual' }, async () => 1);
     expect(s.events[0]?.trigger).toBe('manual');
+    expect(s.events[0]?.eventName).toBe('session_start');
   });
   it('marks scheduled automation provenance', async () => {
     const s = setup();
@@ -84,11 +85,11 @@ describe('stable Agent lifecycle', () => {
   });
   it('keeps independent operation identities separate', async () => {
     const s = setup();
-    await s.lifecycle.execute({ boundary: 'model', operationId: 'm1', planRevision: 1 }, async () => 1);
-    await s.lifecycle.execute({ boundary: 'model', operationId: 'm2', planRevision: 1 }, async () => 1);
+    await s.lifecycle.execute({ boundary: 'run', operationId: 'r1', planRevision: 1 }, async () => 1);
+    await s.lifecycle.execute({ boundary: 'run', operationId: 'r2', planRevision: 1 }, async () => 1);
     expect(s.events).toHaveLength(4);
   });
-  it('wraps a conversation stream through before and after', async () => {
+  it('wraps a conversation stream through session_start and session_end', async () => {
     const s = setup();
     const source = (async function* () {
       yield 'chunk';
@@ -97,19 +98,9 @@ describe('stable Agent lifecycle', () => {
     const wrapped = s.lifecycle.executeStream({ boundary: 'run', operationId: 'conversation', planRevision: 2, trigger: 'conversation' }, source);
     expect(await wrapped.next()).toEqual({ done: false, value: 'chunk' });
     expect(await wrapped.next()).toEqual({ done: true, value: 'done' });
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'after']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['session_start', 'session_end']);
   });
-  it('wraps an Engine stream with the captured revision', async () => {
-    const s = setup();
-    const source = // biome-ignore lint/correctness/useYield: Fixture completes a stream without emitting chunks.
-      (async function* () {
-        return 'model';
-      })();
-    const wrapped = s.lifecycle.executeStream({ boundary: 'model', operationId: 'model-call', planRevision: 6 }, source);
-    await wrapped.next();
-    expect(s.events.map((e) => `${e.boundary}.${e.phase}:${e.planRevision}`)).toEqual(['model.before:6', 'model.after:6']);
-  });
-  it('wraps a child stream with parent correlation', async () => {
+  it('wraps a child stream with parent correlation and subagent events', async () => {
     const s = setup();
     const wrapped = s.lifecycle.executeStream(
       { boundary: 'run', operationId: 'child', parentRunId: 'parent', planRevision: 4, trigger: 'child' },
@@ -119,10 +110,7 @@ describe('stable Agent lifecycle', () => {
       })(),
     );
     await wrapped.next();
-    expect(s.events).toEqual([
-      { boundary: 'run', phase: 'before', operationId: 'child', parentRunId: 'parent', planRevision: 4, trigger: 'child' },
-      { boundary: 'run', phase: 'after', operationId: 'child', parentRunId: 'parent', planRevision: 4, trigger: 'child' },
-    ]);
+    expect(s.events.map((e) => `${e.eventName}:${e.parentRunId}`)).toEqual(['subagent_start:parent', 'subagent_stop:parent']);
   });
   it('wraps a manual automation stream', async () => {
     const s = setup();
@@ -148,7 +136,7 @@ describe('stable Agent lifecycle', () => {
     await wrapped.next();
     expect(s.events.map((e) => e.trigger)).toEqual(['schedule', 'schedule']);
   });
-  it('terminalizes a failing stream with error exactly once', async () => {
+  it('skips a failing run stream error emission (error is not mapped)', async () => {
     const s = setup();
     const wrapped = s.lifecycle.executeStream(
       { boundary: 'run', operationId: 'failure', planRevision: 1 },
@@ -159,13 +147,13 @@ describe('stable Agent lifecycle', () => {
     );
     await wrapped.next();
     await expect(wrapped.next()).rejects.toThrow('failed');
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'error']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['session_start']);
   });
-  it('terminalizes an interrupted stream with cancel exactly once', async () => {
+  it('terminalizes an interrupted turn stream with turn_interrupt exactly once', async () => {
     const s = setup();
     const c = new AbortController();
     const wrapped = s.lifecycle.executeStream(
-      { boundary: 'model', operationId: 'cancel', planRevision: 1, signal: c.signal },
+      { boundary: 'turn', operationId: 'cancel', planRevision: 1, signal: c.signal },
       (async function* () {
         yield 'partial';
         return 'done';
@@ -174,6 +162,6 @@ describe('stable Agent lifecycle', () => {
     await wrapped.next();
     c.abort();
     await expect(wrapped.next()).rejects.toThrow('HOOK_LIFECYCLE_CANCELLED');
-    expect(s.events.map((e) => e.phase)).toEqual(['before', 'cancel']);
+    expect(s.events.map((e) => e.eventName)).toEqual(['agent_message_before', 'turn_interrupt']);
   });
 });

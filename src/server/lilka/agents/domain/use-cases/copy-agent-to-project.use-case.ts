@@ -364,8 +364,7 @@ export class CopyAgentToProjectUseCase {
           {
             ownerType: 'agent',
             ownerId: copy.id,
-            boundary: definition.boundary,
-            phase: definition.phase,
+            event: definition.event,
             resolution: definition.resolution,
             enabled: definition.enabled,
             order: definition.order,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { HookEvent } from '@/server/shared/hooks';
+import type { HookEventName } from '@/server/shared/hooks';
 import type { NativePluginComponentDescriptor } from '../plugin.types';
 
 type JsonObject = Record<string, unknown>;
@@ -9,30 +9,36 @@ export type MappedNativeHook = {
   event: string;
   name: string;
   description: string;
-  hookEvent: HookEvent | null;
+  hookEvent: HookEventName | null;
   matcher: string | null;
   commands: string[];
   resumePrompt: string;
   compatibility: 'supported' | 'unsupported';
 };
 
-const EVENT_TO_HOOK: Record<string, HookEvent> = {
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  PostToolUse: { boundary: 'tool', phase: 'after' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  PreToolUse: { boundary: 'tool', phase: 'before' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  UserPromptSubmit: { boundary: 'turn', phase: 'before' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  SessionEnd: { boundary: 'run', phase: 'after' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  Stop: { boundary: 'run', phase: 'after' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  SubagentStop: { boundary: 'run', phase: 'after' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  TaskComplete: { boundary: 'run', phase: 'after' },
-  // biome-ignore lint/style/useNamingConvention: native Claude hook event names
-  Error: { boundary: 'run', phase: 'error' },
+const EVENT_TO_HOOK: Record<string, HookEventName> = {
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  PreToolUse: 'tool_calling_before',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  PostToolUse: 'tool_calling_after',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  UserPromptSubmit: 'user_message_before',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  SessionStart: 'session_start',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  SessionEnd: 'session_end',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  Stop: 'agent_message_after',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  SubagentStart: 'subagent_start',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  SubagentStop: 'subagent_stop',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  PreCompact: 'context_compression_before',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  PostCompact: 'context_compression_after',
+  // biome-ignore lint/style/useNamingConvention: native Claude/Codex hook event names
+  Error: 'tool_calling_error',
 };
 
 @Injectable()
@@ -108,8 +114,8 @@ export class NativePluginHookMapperService {
       event,
       name,
       description: hookEvent
-        ? `Mapped from native hook "${event}" to Lilka ${hookEvent.boundary}.${hookEvent.phase}`
-        : `Native hook "${event}" has no stable Lilka Hook boundary yet`,
+        ? `Mapped from native hook "${event}" to Lilka event ${hookEvent}`
+        : `Native hook "${event}" has no supported Lilka Hook event yet`,
       hookEvent,
       matcher,
       commands,

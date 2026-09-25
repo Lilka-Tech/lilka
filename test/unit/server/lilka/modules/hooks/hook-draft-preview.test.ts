@@ -4,12 +4,12 @@ import { HookConfigurationService } from '@/server/lilka/hooks/inbound/hook-conf
 
 const user = '00000000-0000-4000-8000-000000000001';
 const empty = '00000000-0000-0000-0000-000000000000';
-const event = { boundary: 'run' as const, phase: 'before' as const };
+const event = 'session_start' as const;
 const persisted: HookPlanDefinition = {
   id: '00000000-0000-4000-8000-000000000002',
   ownerType: 'user',
   ownerId: user,
-  ...event,
+  event,
   resolution: 'override',
   enabled: true,
   order: 0,

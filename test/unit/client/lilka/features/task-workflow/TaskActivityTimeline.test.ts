@@ -4,9 +4,11 @@ import {
   activityGroupSortTime,
   buildActivityGroups,
   buildInterleavedActivityTimeline,
+  buildTimeline,
   eventLabel,
   expandMessageStreamToTimelineItems,
   expandResponsePartBatches,
+  HIDDEN_TIMELINE_EVENT_TYPES,
   isAgentStep,
   mergeNarrativeParts,
   mergeTraceDetails,
@@ -93,6 +95,117 @@ describe('TaskActivityTimeline', () => {
     expect(eventLabel('context.compaction.started')).toBe('Context compression started');
     expect(eventLabel('context.compaction.completed')).toBe('Context compression completed');
     expect(eventLabel('context.compaction.failed')).toBe('Context compression failed');
+  });
+
+  test('labels model decisions with a dedicated timeline label', () => {
+    expect(eventLabel('model.decision')).toBe('Model decision');
+    expect(HIDDEN_TIMELINE_EVENT_TYPES.has('message.persisted')).toBe(true);
+    expect(HIDDEN_TIMELINE_EVENT_TYPES.has('message.accepted')).toBe(true);
+    expect(HIDDEN_TIMELINE_EVENT_TYPES.has('model.decision')).toBe(false);
+  });
+
+  test('renders every System 1 model decision in order as its own timeline row', () => {
+    const events = [0, 1, 2].map((index) => ({
+      id: `decision-${index}`,
+      sequence: index + 1,
+      type: 'model.decision',
+      modelCallId: 'call-1',
+      occurredAt: new Date(1000 + index).toISOString(),
+      payload: { index, request: { q: `question ${index}` }, response: { choice: `choice-${index}` } },
+    }));
+
+    const items = buildTimeline(events as never, [], []);
+    const decisions = items.filter((item) => item.title === 'Model decision');
+    expect(decisions).toHaveLength(3);
+    expect(decisions.map((item) => item.kind)).toEqual(['model', 'model', 'model']);
+    expect(decisions.map((item) => item.preview)).toEqual(['Chose: choice-0', 'Chose: choice-1', 'Chose: choice-2']);
+    // Ordered by occurrence.
+    expect(decisions.map((item) => item.id)).toEqual(['decision-0', 'decision-1', 'decision-2']);
+  });
+
+  test('surfaces a failed model decision as an attention row with the error preview', () => {
+    const items = buildTimeline(
+      [
+        {
+          id: 'decision-err',
+          sequence: 1,
+          type: 'model.decision',
+          modelCallId: 'call-1',
+          occurredAt: new Date(1000).toISOString(),
+          payload: { index: 0, request: { q: 'question' }, error: 'transport failed' },
+        },
+      ] as never,
+      [],
+      [],
+    );
+    const decision = items.find((item) => item.title === 'Model decision')!;
+    expect(decision.kind).toBe('error');
+    expect(decision.attention).toBe(true);
+    expect(decision.preview).toBe('Decision failed: transport failed');
+  });
+
+  test('drops message.persisted and message.accepted bookkeeping while keeping useful rows', () => {
+    const events = [
+      { id: 'accepted', sequence: 1, type: 'message.accepted', occurredAt: new Date(1000).toISOString(), payload: { role: 'user' } },
+      { id: 'persisted', sequence: 2, type: 'message.persisted', occurredAt: new Date(1001).toISOString(), payload: { role: 'user' } },
+      {
+        id: 'decision',
+        sequence: 3,
+        type: 'model.decision',
+        modelCallId: 'call-1',
+        occurredAt: new Date(1002).toISOString(),
+        payload: { index: 0, request: {}, response: { choice: 'respond' } },
+      },
+      { id: 'interrupted', sequence: 4, type: 'generation.interrupted', occurredAt: new Date(1003).toISOString(), payload: { message: 'boom' } },
+    ];
+    const items = buildTimeline(events as never, [], []);
+    const titles = items.map((item) => item.title);
+    expect(items.some((item) => item.id === 'accepted')).toBe(false);
+    expect(items.some((item) => item.id === 'persisted')).toBe(false);
+    expect(titles).toContain('Model decision');
+    // The interrupted (error) event is never hidden.
+    expect(items.some((item) => item.id === 'interrupted')).toBe(true);
+  });
+
+  test('does not emit a duplicate raw entity dump for an assistant message that was already expanded', () => {
+    const assistant = {
+      id: 'assistant-1',
+      role: 'assistant',
+      createdAt: new Date(2000).toISOString(),
+      streamParts: [
+        { type: 'text-delta', text: 'Final answer.' },
+        { type: 'tool-call', toolCallId: 'tool-1', toolName: 'run_shell', input: { command: 'ls' } },
+        { type: 'tool-result', toolCallId: 'tool-1', toolName: 'run_shell', output: 'ok' },
+      ],
+    };
+    const user = { id: 'user-1', role: 'user', createdAt: new Date(1000).toISOString(), content: 'do the thing' };
+    const items = buildTimeline([], [], [user, assistant] as never);
+
+    // The assistant is expanded into response + tool rows, so no raw `message-assistant-1` dump.
+    expect(items.some((item) => item.id === 'message-assistant-1')).toBe(false);
+    expect(items.some((item) => item.isResponse && item.title === 'Response')).toBe(true);
+    expect(items.some((item) => item.kind === 'tool')).toBe(true);
+    // The user prompt is not agent activity — it is already visible in the conversation —
+    // so it is omitted from the Activity timeline.
+    expect(items.some((item) => item.id === 'message-user-1')).toBe(false);
+  });
+
+  test('hides no-value hook lifecycle pairs and model dispatch markers, keeps meaningful hooks', () => {
+    const events = [
+      { id: 'h1', sequence: 1, type: 'hook.action.started', occurredAt: new Date(1000).toISOString(), payload: { actionPath: ['a'] } },
+      { id: 'h2', sequence: 2, type: 'hook.action.completed', occurredAt: new Date(1001).toISOString(), payload: { actionPath: ['a'] } },
+      { id: 'req', sequence: 3, type: 'model.request.sent', occurredAt: new Date(1002).toISOString(), payload: {} },
+      { id: 'graph', sequence: 4, type: 'system-one.graph.started', occurredAt: new Date(1003).toISOString(), payload: {} },
+      { id: 'h3', sequence: 5, type: 'hook.action.completed', occurredAt: new Date(1004).toISOString(), payload: { summary: 'Injected project memory' } },
+    ];
+    const items = buildTimeline(events as never, [], []);
+    // No-payload hook pair, dispatch marker, and the internal graph marker are all hidden.
+    expect(items.some((item) => item.id === 'h1')).toBe(false);
+    expect(items.some((item) => item.id === 'h2')).toBe(false);
+    expect(items.some((item) => item.id === 'req')).toBe(false);
+    expect(items.some((item) => item.id === 'graph')).toBe(false);
+    // A hook that carries a real summary is kept.
+    expect(items.some((item) => item.id === 'h3')).toBe(true);
   });
 
   test('merges narrative blocks split by persisted tool calls into one response', () => {

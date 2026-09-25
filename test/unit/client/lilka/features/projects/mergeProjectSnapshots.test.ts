@@ -6,7 +6,7 @@ describe('mergeProjectSnapshots', () => {
   it('preserves portable Hooks and applies an explicit local conflict resolution', () => {
     const hook = {
       ref: 'hook:session',
-      event: { boundary: 'run' as const, phase: 'before' as const },
+      event: 'session_start' as const,
       resolution: 'compose' as const,
       enabled: true,
       order: 0,
@@ -115,7 +115,7 @@ it('preserves ACP registry requirements and resolves portable Hook conflicts by 
   const local = structuredClone(EMPTY_PROJECT_SNAPSHOT);
   const remote = structuredClone(EMPTY_PROJECT_SNAPSHOT);
   local.harness.hooks = [
-    { ref: 'hook:status', event: { boundary: 'turn', phase: 'after' }, resolution: 'compose', enabled: true, order: 0, condition: null, actions: [] },
+    { ref: 'hook:status', event: 'agent_message_after', resolution: 'compose', enabled: true, order: 0, condition: null, actions: [] },
   ];
   remote.harness.hooks = [{ ...local.harness.hooks[0]!, enabled: false }];
   remote.harness.acpProviders = [{ ref: 'acp:cursor', name: 'Cursor', registryId: 'cursor' }];

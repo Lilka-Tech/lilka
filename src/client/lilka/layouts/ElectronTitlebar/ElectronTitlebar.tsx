@@ -148,6 +148,18 @@ export function ElectronTitlebar({
 
       <nav className="lk-electron-titlebar__actions" aria-label={uiText('components.projects.2ae76d')}>
         {branchSelector}
+        {isHarness && projectId ? (
+          <Tooltip label={uiText('layouts.open.project.chat.7c3d9e')}>
+            <NavLink
+              to={`/projects/${projectId}/work`}
+              className="lk-electron-titlebar__item"
+              aria-label={uiText('layouts.open.project.chat.7c3d9e')}
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              <Icon name="Chat" size="sm" style={{ width: 15, height: 15 }} />
+            </NavLink>
+          </Tooltip>
+        ) : null}
         <RecordingsDropdown />
         <Tooltip label={uiText('components.projects.2ae76d')}>
           <NavLink

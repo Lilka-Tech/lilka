@@ -20,15 +20,15 @@ describe('Agent Action adapter', () => {
     const { adapter, calls } = setup();
     const result = await adapter.execute({
       agentId: 'a1',
-      inputTemplate: 'Handle {{event.boundary}} {{event.phase}}',
-      event: { boundary: 'tool', phase: 'after' },
+      inputTemplate: 'Handle {{event.name}}',
+      event: { name: 'tool_calling_after' },
       parentRunId: 'parent',
       path: [],
     });
-    expect((calls[1] as { prompt: string }).prompt).toBe('Handle tool after');
+    expect((calls[1] as { prompt: string }).prompt).toBe('Handle tool_calling_after');
     expect((calls[1] as { agent: typeof agent }).agent.engineIds).toEqual(['e1']);
     expect(result).toMatchObject({ agentId: 'a1', parentRunId: 'parent', runId: 'child-1' });
-    expect(JSON.stringify(result)).not.toContain('Handle tool after');
+    expect(JSON.stringify(result)).not.toContain('Handle tool_calling_after');
   });
   it('rejects unsupported variables at draft validation and before execution', async () => {
     const invalid = HookActionConfigSchema.safeParse({
@@ -44,7 +44,7 @@ describe('Agent Action adapter', () => {
     expect(invalid.success).toBe(false);
     const { adapter, calls } = setup();
     await expect(
-      adapter.execute({ agentId: 'a1', inputTemplate: '{{secret.token}}', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'p', path: [] }),
+      adapter.execute({ agentId: 'a1', inputTemplate: '{{secret.token}}', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] }),
     ).rejects.toThrow('HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED');
     expect(calls.some((call) => typeof call === 'object' && call !== null && 'prompt' in call)).toBe(false);
   });
@@ -53,7 +53,7 @@ describe('Agent Action adapter', () => {
     const events = [] as unknown[];
     await new HookRuntimeCoordinator().execute({
       plan: {
-        event: { boundary: 'tool', phase: 'after' },
+        event: 'tool_calling_after',
         revision: 'revision-1',
         definitions: [
           { id: 'hook-1', actions: [{ id: 'action-1', applicable: true, expression: 'always', config: { kind: 'agent' }, failurePolicy: { kind: 'stop' } }] },
@@ -66,8 +66,8 @@ describe('Agent Action adapter', () => {
       executeAction: async () => {
         const result = await adapter.execute({
           agentId: 'a1',
-          inputTemplate: 'private prompt {{event.phase}}',
-          event: { boundary: 'tool', phase: 'after' },
+          inputTemplate: 'private prompt {{event.name}}',
+          event: { name: 'tool_calling_after' },
           parentRunId: 'parent',
           path: [],
         });
@@ -75,28 +75,28 @@ describe('Agent Action adapter', () => {
       },
     });
     expect(events).toMatchObject([{ status: 'started' }, { status: 'completed', identity: { agentId: 'a1', engineId: 'child-1' } }]);
-    expect(JSON.stringify(events)).not.toContain('private prompt after');
+    expect(JSON.stringify(events)).not.toContain('private prompt tool_calling_after');
   });
   it('runs the referenced normal Agent', async () => {
     expect(
-      await setup().adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'parent', path: [] }),
+      await setup().adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'parent', path: [] }),
     ).toMatchObject({ agentId: 'a1', output: 'ok' });
   });
   it('passes the Agent Engine sequence unchanged', async () => {
     const { adapter, calls } = setup();
-    await adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'p', path: [] });
+    await adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] });
     expect((calls[1] as { agent: typeof agent }).agent.engineIds).toEqual(['e1']);
   });
   it('passes Agent Tools unchanged', async () => {
     const { adapter, calls } = setup();
-    await adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'p', path: [] });
+    await adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] });
     expect((calls[1] as { agent: typeof agent }).agent.toolIds).toEqual(['t1']);
   });
   it('passes Agent hooks and Harness unchanged', async () => {
     const result = await setup().adapter.execute({
       agentId: 'a1',
       inputTemplate: 'do',
-      event: { boundary: 'tool', phase: 'after' },
+      event: { name: 'tool_calling_after' },
       parentRunId: 'p',
       path: [],
     });
@@ -104,13 +104,13 @@ describe('Agent Action adapter', () => {
   });
   it('retains parent correlation', async () => {
     expect(
-      (await setup().adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'parent', path: [] }))
+      (await setup().adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'parent', path: [] }))
         .parentRunId,
     ).toBe('parent');
   });
   it('fails for a missing Agent', async () => {
     await expect(
-      setup(null).adapter.execute({ agentId: 'missing', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'p', path: [] }),
+      setup(null).adapter.execute({ agentId: 'missing', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] }),
     ).rejects.toThrow('HOOK_AGENT_NOT_FOUND');
   });
   it('honors cancellation before lookup', async () => {
@@ -120,7 +120,7 @@ describe('Agent Action adapter', () => {
       setup().adapter.execute({
         agentId: 'a1',
         inputTemplate: 'do',
-        event: { boundary: 'tool', phase: 'after' },
+        event: { name: 'tool_calling_after' },
         parentRunId: 'p',
         path: [],
         signal: controller.signal,
@@ -142,12 +142,12 @@ describe('Agent Action adapter', () => {
       },
     );
     await expect(
-      adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'p', path: [] }),
+      adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: [] }),
     ).rejects.toThrow('ENGINE_CAPABILITY_UNSUPPORTED');
   });
   it('records the recursion cycle path', async () => {
     await expect(
-      setup().adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { boundary: 'tool', phase: 'after' }, parentRunId: 'p', path: ['root', 'a1'] }),
+      setup().adapter.execute({ agentId: 'a1', inputTemplate: 'do', event: { name: 'tool_calling_after' }, parentRunId: 'p', path: ['root', 'a1'] }),
     ).rejects.toThrow('HOOK_AGENT_RECURSION:root>a1>a1');
   });
   it('enforces the finite delegation depth', async () => {
@@ -155,7 +155,7 @@ describe('Agent Action adapter', () => {
       new AgentActionAdapter({ find: async () => agent }, { run: async () => ({ runId: 'x', output: null }) }, { assert: () => undefined }, 2).execute({
         agentId: 'a1',
         inputTemplate: 'do',
-        event: { boundary: 'tool', phase: 'after' },
+        event: { name: 'tool_calling_after' },
         parentRunId: 'p',
         path: ['root', 'other'],
       }),

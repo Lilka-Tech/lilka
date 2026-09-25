@@ -3,6 +3,8 @@ import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, type EntityManager } from 'typeorm';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import type { HookEventName } from '@/server/shared/hooks';
 import { HookActionEntity } from '../../domain/entities/hook-action.entity';
 import { HookDefinitionEntity } from '../../domain/entities/hook-definition.entity';
 
@@ -21,8 +23,8 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       const seeded = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
       let definitions = 0;
       for (const project of await manager.getRepository(ProjectEntity).createQueryBuilder('project').select('project.id', 'id').getRawMany<{ id: string }>()) {
-        definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'rtk', false, 'tool', 'after', 'transform', 'rtk', 0);
-        definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'memory', true, 'context', 'before', 'retrieval', 'project-memory', 0);
+        definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'rtk', false, 'tool_calling_after', 'transform', 'rtk', 0);
+        definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'memory', true, 'user_message_before', 'retrieval', 'project-memory', 0);
         definitions += await this.ensureProjectCompression(manager, seeded, project.id);
         definitions += await this.ensureProjectInstructions(manager, seeded, project.id);
       }
@@ -38,7 +40,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       if (marker.length) return;
       const existing = await manager
         .getRepository(HookDefinitionEntity)
-        .findOneBy({ ownerType: 'user', ownerId, boundary: 'context', phase: 'before', migrationSource: { kind: 'user-memory-default', id: ownerId } });
+        .findOneBy({ ownerType: 'user', ownerId, event: 'user_message_before', migrationSource: { kind: 'user-memory-default', id: ownerId } });
       if (!existing) {
         await this.ensureDefinition(manager, new Set(), {
           sourceKind: 'user-memory-default',
@@ -47,8 +49,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
           ownerId,
           enabled: true,
           order: 0,
-          boundary: 'context',
-          phase: 'before',
+          event: 'user_message_before',
           actionKind: 'retrieval',
           referenceId: 'user-memory',
           config: {},
@@ -64,15 +65,15 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       if (!(await manager.getRepository(ProjectEntity).exist({ where: { id: projectId } }))) return;
       const existing = await manager.getRepository(HookDefinitionEntity).find();
       const seeded = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
-      await this.ensureProjectDefault(manager, seeded, projectId, 'rtk', false, 'tool', 'after', 'transform', 'rtk', 0);
-      await this.ensureProjectDefault(manager, seeded, projectId, 'memory', true, 'context', 'before', 'retrieval', 'project-memory', 0);
+      await this.ensureProjectDefault(manager, seeded, projectId, 'rtk', false, 'tool_calling_after', 'transform', 'rtk', 0);
+      await this.ensureProjectDefault(manager, seeded, projectId, 'memory', true, 'user_message_before', 'retrieval', 'project-memory', 0);
       await this.ensureProjectCompression(manager, seeded, projectId);
       await this.ensureProjectInstructions(manager, seeded, projectId);
     });
   }
 
   private async ensureProjectCompression(manager: EntityManager, seeded: Set<string>, projectId: string): Promise<number> {
-    return this.ensureProjectDefault(manager, seeded, projectId, 'compression', true, 'context', 'before', 'transform', 'compression', 100, {
+    return this.ensureProjectDefault(manager, seeded, projectId, 'compression', true, 'context_compression_before', 'transform', 'compression', 100, {
       op: 'eq',
       path: 'operation.kind',
       value: 'compression',
@@ -80,7 +81,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
   }
 
   private async ensureProjectInstructions(manager: EntityManager, seeded: Set<string>, projectId: string): Promise<number> {
-    return this.ensureProjectDefault(manager, seeded, projectId, 'instructions', true, 'context', 'before', 'retrieval', 'agents-md', 10, {
+    return this.ensureProjectDefault(manager, seeded, projectId, 'instructions', true, 'user_message_before', 'retrieval', 'agents-md', 10, {
       op: 'eq',
       path: 'operation.kind',
       value: 'assembly',
@@ -93,8 +94,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     projectId: string,
     name: string,
     enabled: boolean,
-    boundary: 'tool' | 'context',
-    phase: 'before' | 'after',
+    event: HookEventName,
     actionKind: 'transform' | 'retrieval',
     referenceId: string,
     order: number,
@@ -109,8 +109,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       ownerId: projectId,
       enabled,
       order,
-      boundary,
-      phase,
+      event,
       actionKind,
       referenceId,
       config: {},
@@ -120,13 +119,89 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     return created;
   }
 
+  /**
+   * Upgrades an existing `hook_definition_entity` table that still carries the
+   * legacy `boundary`/`phase` columns to the flat `event` schema the entity now
+   * expects. Databases created before that refactor keep a `NOT NULL`
+   * `boundary`/`phase` pair and no `event` column, which makes every
+   * `HookDefinitionEntity` query fail with `no such column: ...event` at boot.
+   *
+   * The upgrade is idempotent (a no-op once `event` exists), transactional, and
+   * rebuilds the table so the obsolete `NOT NULL` columns are dropped cleanly on
+   * every SQLite version. `event` is derived from the deterministic
+   * `migrationSource.kind` written by this seed, falling back to the
+   * `boundary`/`phase` pair for any row without a recognized source.
+   */
+  private async upgradeLegacyDefinitionSchema(): Promise<void> {
+    const tables = (await this.dataSource.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hook_definition_entity'")) as Array<{
+      name: string;
+    }>;
+    if (tables.length === 0) return;
+    const columns = (await this.dataSource.query('PRAGMA table_info("hook_definition_entity")')) as Array<{ name: string }>;
+    const columnNames = new Set(columns.map(({ name }) => name));
+    // Already on the target schema: nothing to do.
+    if (columnNames.has('event')) return;
+    // Not the legacy layout we know how to translate; leave it for the regular
+    // CREATE TABLE IF NOT EXISTS path rather than risk a lossy rewrite.
+    if (!columnNames.has('boundary') || !columnNames.has('phase')) return;
+
+    await runSerializedTransaction(this.dataSource, async (manager) => {
+      // Re-check inside the transaction to stay safe under concurrent boots.
+      const inner = (await manager.query('PRAGMA table_info("hook_definition_entity")')) as Array<{ name: string }>;
+      if (inner.some(({ name }) => name === 'event')) return;
+
+      await manager.query('DROP INDEX IF EXISTS "IDX_hook_definition_scope_event"');
+      await manager.query('ALTER TABLE "hook_definition_entity" RENAME TO "hook_definition_entity_legacy"');
+      await manager.query(
+        `CREATE TABLE "hook_definition_entity" ("id" varchar PRIMARY KEY NOT NULL, "ownerType" varchar NOT NULL, "ownerId" varchar NOT NULL, "event" varchar NOT NULL, "resolution" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "revision" integer NOT NULL DEFAULT (1), "migrationSource" text, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')))`,
+      );
+      await manager.query(
+        `INSERT INTO "hook_definition_entity" ("id", "ownerType", "ownerId", "event", "resolution", "enabled", "order", "condition", "revision", "migrationSource", "createdAt", "updatedAt")
+         SELECT "id", "ownerType", "ownerId",
+           CASE
+             WHEN json_extract("migrationSource", '$.kind') = 'project-rtk-default' THEN 'tool_calling_after'
+             WHEN json_extract("migrationSource", '$.kind') = 'project-memory-default' THEN 'user_message_before'
+             WHEN json_extract("migrationSource", '$.kind') = 'project-instructions-default' THEN 'user_message_before'
+             WHEN json_extract("migrationSource", '$.kind') = 'user-memory-default' THEN 'user_message_before'
+             WHEN json_extract("migrationSource", '$.kind') = 'project-compression-default' THEN 'context_compression_before'
+             WHEN "boundary" = 'run' AND "phase" = 'before' THEN 'session_start'
+             WHEN "boundary" = 'run' AND "phase" = 'after' THEN 'session_end'
+             WHEN "boundary" = 'run' AND "phase" = 'cancel' THEN 'run_cancel'
+             WHEN "boundary" = 'turn' AND "phase" = 'before' THEN 'agent_message_before'
+             WHEN "boundary" = 'turn' AND "phase" = 'after' THEN 'agent_message_after'
+             WHEN "boundary" = 'turn' AND "phase" = 'cancel' THEN 'turn_interrupt'
+             WHEN "boundary" = 'context' AND "phase" = 'before' THEN 'user_message_before'
+             WHEN "boundary" = 'context' AND "phase" = 'after' THEN 'user_message_after'
+             WHEN "boundary" = 'tool' AND "phase" = 'before' THEN 'tool_calling_before'
+             WHEN "boundary" = 'tool' AND "phase" = 'after' THEN 'tool_calling_after'
+             WHEN "boundary" = 'tool' AND ("phase" = 'error' OR "phase" = 'cancel') THEN 'tool_calling_error'
+             ELSE NULL
+           END,
+           "resolution", "enabled", "order", "condition", "revision", "migrationSource", "createdAt", "updatedAt"
+         FROM "hook_definition_entity_legacy"
+         WHERE (
+           CASE
+             WHEN json_extract("migrationSource", '$.kind') IN ('project-rtk-default', 'project-memory-default', 'project-instructions-default', 'user-memory-default', 'project-compression-default') THEN 1
+             WHEN "boundary" IN ('run', 'turn', 'context', 'tool') AND "phase" IN ('before', 'after', 'cancel', 'error') THEN 1
+             ELSE 0
+           END
+         ) = 1`,
+      );
+      await manager.query('DROP TABLE "hook_definition_entity_legacy"');
+      await manager.query(
+        `CREATE INDEX IF NOT EXISTS "IDX_hook_definition_scope_event" ON "hook_definition_entity" ("ownerType", "ownerId", "event", "resolution", "order")`,
+      );
+    });
+  }
+
   private async ensureTargetSchema() {
     await this.dataSource.query('CREATE TABLE IF NOT EXISTS "hook_migration_marker" ("identity" varchar PRIMARY KEY NOT NULL)');
+    await this.upgradeLegacyDefinitionSchema();
     await this.dataSource.query(
-      `CREATE TABLE IF NOT EXISTS "hook_definition_entity" ("id" varchar PRIMARY KEY NOT NULL, "ownerType" varchar NOT NULL, "ownerId" varchar NOT NULL, "boundary" varchar NOT NULL, "phase" varchar NOT NULL, "resolution" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "revision" integer NOT NULL DEFAULT (1), "migrationSource" text, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')))`,
+      `CREATE TABLE IF NOT EXISTS "hook_definition_entity" ("id" varchar PRIMARY KEY NOT NULL, "ownerType" varchar NOT NULL, "ownerId" varchar NOT NULL, "event" varchar NOT NULL, "resolution" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "revision" integer NOT NULL DEFAULT (1), "migrationSource" text, "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')))`,
     );
     await this.dataSource.query(
-      `CREATE INDEX IF NOT EXISTS "IDX_hook_definition_scope_event" ON "hook_definition_entity" ("ownerType", "ownerId", "boundary", "phase", "resolution", "order")`,
+      `CREATE INDEX IF NOT EXISTS "IDX_hook_definition_scope_event" ON "hook_definition_entity" ("ownerType", "ownerId", "event", "resolution", "order")`,
     );
     await this.dataSource.query(
       `CREATE TABLE IF NOT EXISTS "hook_action_entity" ("id" varchar PRIMARY KEY NOT NULL, "hookDefinitionId" varchar NOT NULL, "kind" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "config" text NOT NULL, "failurePolicy" text NOT NULL, "revision" integer NOT NULL DEFAULT (1), "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), FOREIGN KEY ("hookDefinitionId") REFERENCES "hook_definition_entity" ("id") ON DELETE CASCADE)`,
@@ -150,8 +225,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       ownerId: string;
       enabled: boolean;
       order: number;
-      boundary: 'run' | 'turn' | 'context' | 'model' | 'tool';
-      phase: 'before' | 'after' | 'error' | 'cancel';
+      event: HookEventName;
       actionKind: 'transform' | 'retrieval';
       referenceId: string;
       config: Record<string, unknown>;
@@ -163,8 +237,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
     const definition = await manager.getRepository(HookDefinitionEntity).save({
       ownerType: input.ownerType ?? 'project',
       ownerId: input.ownerId,
-      boundary: input.boundary,
-      phase: input.phase,
+      event: input.event,
       resolution: 'compose',
       enabled: input.enabled,
       order: input.order,

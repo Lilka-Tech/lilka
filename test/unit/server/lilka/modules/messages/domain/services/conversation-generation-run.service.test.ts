@@ -1051,3 +1051,48 @@ it('cancels a live closed run while it is waiting without deadlocking or allowin
     service.onModuleDestroy();
   }
 });
+
+it('self-heals when terminal persistence fails so a new send is not permanently blocked', async () => {
+  // Simulate the poisoned-savepoint failure: the terminal status write throws.
+  // The run must still deactivate/settle so the conversation frees up and the
+  // active-run query resolves (no infinite poll loop, no ConflictException wall).
+  const repo = createRunRepoMock();
+  let failTerminalUpdate = true;
+  const baseUpdate = repo.update;
+  repo.update = async (id: string, data: Record<string, unknown>) => {
+    if (failTerminalUpdate && data.status === 'completed') {
+      throw new Error('SQLITE_ERROR: no such savepoint: typeorm_1');
+    }
+    return baseUpdate(id, data);
+  };
+
+  const service = createService(async function* () {
+    yield { type: 'text-delta', text: 'hi' };
+    return 'done';
+  }, repo);
+
+  try {
+    const first = await service.start({
+      conversationId: CONVERSATION_ID,
+      agentId: AGENT_ID,
+      userPrompt: 'first',
+    } as any);
+    // Even though persisting the terminal state threw, the conversation must
+    // free up (settlement resolved, active mapping cleared).
+    expect(await waitForActive(CONVERSATION_ID, service, false)).toBeNull();
+
+    // A subsequent send must NOT throw ConflictException — the stale mapping
+    // self-heals and the second generation starts cleanly.
+    failTerminalUpdate = false;
+    const second = await service.start({
+      conversationId: CONVERSATION_ID,
+      agentId: AGENT_ID,
+      userPrompt: 'second',
+    } as any);
+    expect(second.runId).not.toBe(first.runId);
+    await waitForActive(CONVERSATION_ID, service, false);
+    expect(repo.rows.get(second.runId)?.status).toBe('completed');
+  } finally {
+    service.onModuleDestroy();
+  }
+});

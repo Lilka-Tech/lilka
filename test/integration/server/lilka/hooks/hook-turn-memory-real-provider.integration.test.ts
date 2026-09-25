@@ -212,7 +212,7 @@ import { LILKA_SQLITE_ENTITIES } from '../../../../shared/lilka-sqlite-test-db';
             config: { scope: run.scopeType },
           };
           const definition = await new HookConfigurationRepository(db).createDefinition(
-            { ownerType: 'user', ownerId: principalId, boundary: 'turn', phase: 'after', resolution: 'compose', enabled: true, order: 0, revision: 1 },
+            { ownerType: 'user', ownerId: principalId, event: 'agent_message_after', resolution: 'compose', enabled: true, order: 0, revision: 1 },
             [{ id: actionId, kind: 'transform', enabled: true, order: 0, condition: null, config, failurePolicy: { kind: 'stop' }, revision: 1 }],
           );
           const agentId = randomUUID();

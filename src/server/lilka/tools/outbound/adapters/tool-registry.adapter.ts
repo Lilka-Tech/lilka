@@ -6,6 +6,7 @@ import { BackgroundProcessTools } from '../tools/system/ai/background-process.to
 import { SubagentTools } from '../tools/system/ai/subagent.tools';
 import { TranscriptionToolsProvider } from '../tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from '../tools/system/bash/shell.tools';
+import { ShellCommandsToolsProvider } from '../tools/system/bash/shell-commands.tools';
 import { AstGrepToolsProvider } from '../tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '../tools/system/code/code.tools';
 import { CodeModeToolsProvider } from '../tools/system/code-mode/code-mode.tools';
@@ -39,6 +40,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
     private readonly dirToolsProvider: DirToolsProvider,
     private readonly gitToolsProvider: GitToolsProvider,
     private readonly shellToolsProvider: ShellToolsProvider,
+    private readonly shellCommandsToolsProvider: ShellCommandsToolsProvider,
     private readonly computerUseToolsProvider: ComputerUseToolsProvider,
     private readonly codeToolsProvider: CodeToolsProvider,
     private readonly astGrepToolsProvider: AstGrepToolsProvider,
@@ -54,6 +56,7 @@ export class ToolRegistryAdapter implements ToolRegistryContract {
       ...this.transcriptionToolsProvider.build(),
       ...this.videoEditingToolsProvider.build(),
       ...this.shellToolsProvider.build(),
+      ...this.shellCommandsToolsProvider.build(),
       ...JsonTools,
       ...MathTools,
       ...this.fileOpsToolsProvider.build(),

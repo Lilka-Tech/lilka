@@ -1,4 +1,5 @@
 import { routeDecisionGraph } from '@/server/lilka/messages/domain/services/decision-graph-router';
+import { presentSystemOneResult } from '@/server/lilka/messages/domain/services/system-one-result-presentation';
 import type { SystemOneObservation } from '@/server/lilka/messages/domain/types/system-one-resume.types';
 import type { DecisionAnswer, DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
@@ -15,6 +16,10 @@ type RunEnd = { kind: 'end'; reason: string; metadata?: Record<string, unknown> 
 type RunNode = { kind: 'node'; node: DecisionGraphNode };
 type StepResult = RunEnd | RunNode;
 type QueuedRoute = { nodeId: string; priority: number; edgeId: string };
+// A terminal node has already emitted its own text/finish parts (`terminal: true`);
+// any other end emitted nothing and must be closed with a synthetic finish signal.
+type ExecuteEnd = { kind: 'end'; text: string; reason: string; metadata?: Record<string, unknown>; terminal?: boolean };
+type ExecuteResult = ExecuteEnd | { kind: 'continue' };
 
 export type GraphRunnerContext = {
   selectedCandidate: string;
@@ -65,14 +70,48 @@ export class SystemOneGraphRunner {
   private readonly maxSteps: number;
 
   async *run(): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
-    if (!this.graph.entryNodeId) return this.finish('', 'unconfigured', { code: 'DECISION_GRAPH_UNCONFIGURED' });
+    if (!this.graph.entryNodeId) return yield* this.finishNonTerminal('unconfigured', { code: 'DECISION_GRAPH_UNCONFIGURED' });
     while (this.queue.length) {
       const step = this.next();
-      if (step.kind === 'end') return this.finish('', step.reason, step.metadata);
+      if (step.kind === 'end') return yield* this.finishNonTerminal(step.reason, step.metadata);
       const outcome = await (yield* this.execute(step.node));
-      if (outcome.kind === 'end') return this.finish(outcome.text, outcome.reason, outcome.metadata);
+      if (outcome.kind === 'end') {
+        // A terminal node already emitted its own text/finish parts. A non-terminal
+        // end is delegated to finishNonTerminal, which renders the last Tool result
+        // and closes the stream when the loop stalled with work left unpresented
+        // (repeated_effect/step_limit) — otherwise the client shows no result and
+        // the turn appears to hang after the last Tool call.
+        if (outcome.terminal) return this.finish(outcome.text, outcome.reason, outcome.metadata);
+        return yield* this.finishNonTerminal(outcome.reason, outcome.metadata);
+      }
     }
-    return this.finish('', 'graph_complete');
+    return yield* this.finishNonTerminal('graph_complete');
+  }
+
+  /**
+   * Closes a run that exhausted its loop budget without a terminal node presenting
+   * the work it already did. When the model selected a Tool but never routed the
+   * result back to the user (so the run stops on `repeated_effect`/`step_limit`),
+   * the run would otherwise return empty text and no `finish` chunk — the client
+   * shows no response and the turn appears to hang. Rendering the last successful
+   * Tool result and emitting a `finish` chunk turns that dead end into a real reply.
+   *
+   * Every other non-terminal end keeps its original contract: `graph_complete`
+   * (an intentional effect-only graph), `waiting_input` (suspended), `cancelled`,
+   * and structural errors emit no synthetic parts.
+   */
+  private async *finishNonTerminal(reason: string, metadata?: Record<string, unknown>): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
+    if (reason !== 'repeated_effect' && reason !== 'step_limit') return this.finish('', reason, metadata);
+    const text = this.lastSuccessfulResultText();
+    if (!text) return this.finish('', reason, metadata);
+    yield this.emit({ type: 'text-delta', text });
+    yield this.emit({ type: 'finish', finishReason: 'stop' });
+    return this.finish(text, reason, metadata);
+  }
+
+  private lastSuccessfulResultText(): string {
+    const result = this.context.observations.findLast((observation) => observation.ok)?.result;
+    return presentSystemOneResult(result);
   }
 
   private next(): StepResult {
@@ -86,35 +125,27 @@ export class SystemOneGraphRunner {
     return { kind: 'node', node };
   }
 
-  private async *execute(
-    node: DecisionGraphNode,
-  ): AsyncGenerator<MessageStreamChunk, { kind: 'end'; text: string; reason: string; metadata?: Record<string, unknown> } | { kind: 'continue' }, unknown> {
+  private async *execute(node: DecisionGraphNode): AsyncGenerator<MessageStreamChunk, ExecuteResult, unknown> {
     if (node.kind === 'terminal') return await (yield* this.executeTerminal(node));
     if (node.kind === 'tool') return await (yield* this.executeTool(node));
     return await (yield* this.executeQuestion(node));
   }
 
-  private async *executeTerminal(
-    node: TerminalNode,
-  ): AsyncGenerator<MessageStreamChunk, { kind: 'end'; text: string; reason: string; metadata: Record<string, unknown> }, unknown> {
+  private async *executeTerminal(node: TerminalNode): AsyncGenerator<MessageStreamChunk, ExecuteEnd, unknown> {
     const terminal = await this.port.terminal(node, this.context);
     for (const part of terminal.parts) yield this.emit(part);
     this.path.push({ nodeId: node.id, kind: node.kind, effect: terminal.reason });
-    return { kind: 'end', text: terminal.text, reason: terminal.reason, metadata: terminal.metadata };
+    return { kind: 'end', text: terminal.text, reason: terminal.reason, metadata: terminal.metadata, terminal: true };
   }
 
-  private async *executeTool(
-    node: ToolNode,
-  ): AsyncGenerator<MessageStreamChunk, { kind: 'end'; text: string; reason: string; metadata?: Record<string, unknown> } | { kind: 'continue' }, unknown> {
+  private async *executeTool(node: ToolNode): AsyncGenerator<MessageStreamChunk, ExecuteResult, unknown> {
     const outcome = await (yield* this.port.tool(node, this.context, (part) => this.emit(part)));
     if (outcome.kind === 'finished') return { kind: 'end', text: '', reason: outcome.reason, metadata: outcome.metadata };
     this.path.push({ nodeId: node.id, kind: node.kind, effect: outcome.signalKind });
     return this.route(node.id, { kind: outcome.signalKind }, true);
   }
 
-  private async *executeQuestion(
-    node: QuestionNode,
-  ): AsyncGenerator<MessageStreamChunk, { kind: 'end'; text: string; reason: string; metadata?: Record<string, unknown> } | { kind: 'continue' }, unknown> {
+  private async *executeQuestion(node: QuestionNode): AsyncGenerator<MessageStreamChunk, ExecuteResult, unknown> {
     const outcome = await (yield* this.port.question(node, this.context, (part) => this.emit(part)));
     if (outcome.kind === 'finished') return { kind: 'end', text: '', reason: outcome.reason, metadata: outcome.metadata };
     if (outcome.args) this.context.selectedArgs = outcome.args;
@@ -125,11 +156,7 @@ export class SystemOneGraphRunner {
     return this.route(node.id, outcome.answer, false);
   }
 
-  private route(
-    nodeId: string,
-    answer: DecisionAnswer | { kind: 'error' } | { kind: 'tool_success' } | { kind: 'tool_error' },
-    tool: boolean,
-  ): { kind: 'end'; text: string; reason: string; metadata?: Record<string, unknown> } | { kind: 'continue' } {
+  private route(nodeId: string, answer: DecisionAnswer | { kind: 'error' } | { kind: 'tool_success' } | { kind: 'tool_error' }, tool: boolean): ExecuteResult {
     try {
       const routes = routeDecisionGraph(this.graph, [{ nodeId, answer }]);
       for (const route of routes) this.path.push({ nodeId, kind: 'route', routeId: route.edge.id });

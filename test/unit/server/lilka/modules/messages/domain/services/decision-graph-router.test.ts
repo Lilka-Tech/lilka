@@ -158,6 +158,11 @@ describe('decision graph routes', () => {
     expect(routeDecisionGraph(preset(), [{ nodeId: 'invoke_tool', answer: { kind: 'tool_error' } }]).map((route) => route.edge.id)).toEqual([
       'repeat_after_error',
     ]));
-  test('fails visibly for missing error route', () =>
-    expect(() => routeDecisionGraph(preset(), [{ nodeId: 'next_action', answer: { kind: 'error' } }])).toThrow('DECISION_GRAPH_ROUTE_MISSING:next_action'));
+  test('routes the next_action error answer to the blocked terminal', () =>
+    expect(routeDecisionGraph(preset(), [{ nodeId: 'next_action', answer: { kind: 'error' } }]).map((route) => route.edge.id)).toEqual(['next_action_error']));
+  test('fails visibly when an answer has no route', () => {
+    const graph = preset();
+    const withoutErrorRoute = { ...graph, edges: graph.edges.filter((edge) => edge.id !== 'next_action_error') };
+    expect(() => routeDecisionGraph(withoutErrorRoute, [{ nodeId: 'next_action', answer: { kind: 'error' } }])).toThrow('DECISION_GRAPH_ROUTE_MISSING:next_action');
+  });
 });

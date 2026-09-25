@@ -3,6 +3,7 @@ import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/servic
 import type { AgentDefaultResponse } from '@/server/shared/types/agent-default-response';
 import type { DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import { presentSystemOneResult } from '../../domain/services/system-one-result-presentation';
 import type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
 import { SystemOneGraphRunner } from './system-one-graph-runner';
 import { SystemOneSnapshotAdapter } from './system-one-snapshot.adapter';
@@ -39,6 +40,8 @@ export type RunInput = {
   resolveTools: () => Promise<DomainToolSet>;
   choice: Choice;
   ask?: (request: DecisionRequest, signal?: AbortSignal) => Promise<unknown>;
+  /** Surfaces the encoded provider request (and decoded response / error) for trace capture. */
+  onProviderExchange?: (exchange: { request: unknown; response?: unknown; error?: string }) => void | Promise<void>;
   graph?: DecisionGraphV1;
   invokeAgentTool?: (toolName: string, args: Record<string, unknown>, toolCallId: string) => Promise<unknown>;
   onToolLifecycle?: (event: ToolLifecycleEvent) => void | Promise<void>;
@@ -60,7 +63,7 @@ export class SystemOneEngineAdapter {
 
   async *run(input: RunInput): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     if (input.graph) return yield* this.runConfigured(input, input.graph);
-    const observations: SystemOneObservation[] = [...(input.resume?.observations ?? [])];
+    const observations: SystemOneObservation[] = this.initialObservations(input);
     const parts: MessageStreamChunk[] = [];
     const completedEffects = new Set(input.resume?.completedEffectFingerprints ?? []);
     let pending = input.resume;
@@ -86,12 +89,22 @@ export class SystemOneEngineAdapter {
     return finish('', 'step_limit');
   }
 
+  /**
+   * Seeds the observation list a fresh run starts from. A fresh run starts with no
+   * observations; on resume the caller carries the accumulated observations from prior
+   * steps. The model must call a real Tool (e.g. `shell_print_work_directory`) to obtain workspace facts —
+   * nothing is injected on its behalf.
+   */
+  private initialObservations(input: RunInput): SystemOneObservation[] {
+    return input.resume ? [...input.resume.observations] : [];
+  }
+
   private async *runConfigured(input: RunInput, graph: DecisionGraphV1): AsyncGenerator<MessageStreamChunk, AssistantGenerationResult, unknown> {
     const resumeNodeId = input.resume ? this.resumeGraphNode(graph, input.resume) : undefined;
     const runner = new SystemOneGraphRunner(
       graph,
       {
-        question: (node, context, emit) => {
+        question: (node, context) => {
           const boundedInput: RunInput = {
             ...input,
             choice: async (request, signal) => {
@@ -107,7 +120,7 @@ export class SystemOneEngineAdapter {
               context.providerCalls = value;
             },
           };
-          return this.graphAnswer(input, boundedInput, graph, node, context.selectedCandidate, context.observations, context.completedEffects, budget, emit);
+          return this.graphAnswer(input, boundedInput, graph, node, context.selectedCandidate, context.observations, budget);
         },
         tool: (node, context, emit) =>
           this.graphTool(
@@ -124,7 +137,7 @@ export class SystemOneEngineAdapter {
       },
       input.signal,
       input.maxSteps,
-      [...(input.resume?.observations ?? [])],
+      this.initialObservations(input),
       new Set(input.resume?.completedEffectFingerprints ?? []),
       resumeNodeId && input.resume ? { nodeId: resumeNodeId, candidate: `tool:${input.resume.toolName}`, args: input.resume.values } : undefined,
     );
@@ -139,6 +152,9 @@ export class SystemOneEngineAdapter {
     return selected.id;
   }
 
+  // The question handler conforms to GraphRunnerPort.question's AsyncGenerator contract but no
+  // longer emits stream parts — autonomous argument resolution never yields a `closed-input-request`.
+  // biome-ignore lint/correctness/useYield: must satisfy the AsyncGenerator port contract
   private async *graphAnswer(
     input: RunInput,
     boundedInput: RunInput,
@@ -146,26 +162,20 @@ export class SystemOneEngineAdapter {
     node: Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }>,
     selectedCandidate: string,
     observations: SystemOneObservation[],
-    completedEffects: Set<string>,
     budget: { calls: number },
-    emit: (part: MessageStreamChunk) => MessageStreamChunk,
   ): AsyncGenerator<MessageStreamChunk, GraphAnswerResult, unknown> {
     if (node.kind === 'choice' && node.sources.includes('schema_arguments')) {
-      return await (yield* this.graphArguments(input, boundedInput, graph, node.id, selectedCandidate, observations, completedEffects, emit));
+      return await this.graphArguments(input, boundedInput, selectedCandidate, observations);
     }
-    return this.graphProviderAnswer(input, graph, node, observations, budget);
+    return await this.graphProviderAnswer(input, graph, node, observations, budget);
   }
 
-  private async *graphArguments(
+  private async graphArguments(
     input: RunInput,
     boundedInput: RunInput,
-    graph: DecisionGraphV1,
-    questionNodeId: string,
     selectedCandidate: string,
     observations: SystemOneObservation[],
-    completedEffects: Set<string>,
-    emit: (part: MessageStreamChunk) => MessageStreamChunk,
-  ): AsyncGenerator<MessageStreamChunk, GraphAnswerResult, unknown> {
+  ): Promise<GraphAnswerResult> {
     const toolName = selectedCandidate.slice(5);
     const tool = (await input.resolveTools())[toolName];
     if (!selectedCandidate.startsWith('tool:') || !tool)
@@ -173,19 +183,11 @@ export class SystemOneEngineAdapter {
     const schema = await this.schemaOf(tool.inputSchema);
     const args = await this.chooseArguments(boundedInput, toolName, schema, observations);
     if (args !== null) return { kind: 'answer', answer: { kind: 'choice', selectedId: 'value:0' }, args };
-    const pending: SystemOnePendingInput = {
-      requestId: randomUUID(),
-      toolCallId: randomUUID(),
-      toolName,
-      schema: schema as Record<string, unknown>,
-      observations,
-      completedEffectFingerprints: [...completedEffects],
-      graphNodeId: graph.edges.find((edge) => edge.enabled && edge.from === questionNodeId && edge.port === 'selected')?.to,
-    };
-    const saved = await input.onInputRequest?.(pending);
-    yield emit({ type: 'closed-input-request', requestId: pending.requestId, version: saved?.version ?? 1, schema: pending.schema });
-    if (!input.awaitInput) return { kind: 'finished', reason: 'waiting_input' };
-    return { kind: 'answer', answer: { kind: 'choice', selectedId: 'value:0' }, args: await input.awaitInput(pending) };
+    // The free-form (`schema_arguments`) argument path is never a human checkpoint: only a node
+    // whose `argumentSource === 'user_input'` may prompt the user (handled in graphToolSelection).
+    // A required arg that cannot be resolved autonomously here is an autonomous failure, so route
+    // the graph error path via `unavailable_reference` instead of emitting `closed-input-request`.
+    return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE', toolName } };
   }
 
   private async graphProviderAnswer(
@@ -208,10 +210,30 @@ export class SystemOneEngineAdapter {
       input.ask ??
       (question.kind === 'choice' ? (request: DecisionRequest, signal?: AbortSignal) => input.choice(request as ChoiceRequest, signal) : undefined);
     if (!ask) return { kind: 'finished', reason: 'unsupported_question', metadata: { kind: question.kind } };
+    const request = this.questionCodec.encode(state, question, input.model);
+    await input.onProviderExchange?.({ request });
+    let response: unknown;
     try {
-      const request = this.questionCodec.encode(state, question, input.model);
-      return { kind: 'answer', answer: this.questionCodec.decode(await ask(request, input.signal), question) };
-    } catch {
+      response = await ask(request, input.signal);
+    } catch (error) {
+      // A transport/config failure means the request never produced a valid decision
+      // response (fetch rejection / ECONNREFUSED, non-OK HTTP, or a missing API key).
+      // Surfacing it as an `answer: { kind: 'error' }` would route the graph's `error`
+      // port to a terminal and hide the real failure behind an empty completion, so it
+      // must abort the run: propagate it to the use-case, which renders a real error.
+      const message = error instanceof Error ? error.message : String(error);
+      await input.onProviderExchange?.({ request, error: message });
+      throw error;
+    }
+    try {
+      const answer = this.questionCodec.decode(response, question);
+      await input.onProviderExchange?.({ request, response });
+      return { kind: 'answer', answer };
+    } catch (error) {
+      // A decode/answer-shape problem on a real (received) response is a genuine model
+      // decision-error: keep routing it through the graph's `error` port.
+      const message = error instanceof Error ? error.message : String(error);
+      await input.onProviderExchange?.({ request, response, error: message });
       return { kind: 'answer', answer: { kind: 'error' }, error: 'SYSTEM_ONE_PROVIDER_ERROR' };
     }
   }
@@ -347,12 +369,23 @@ export class SystemOneEngineAdapter {
   ): DecisionQuestion {
     if (node.kind === 'noul') return { kind: 'noul', id: node.id, prompt: node.prompt };
     if (node.kind === 'score') return { kind: 'score', id: node.id, prompt: node.prompt, legend: node.legend };
-    const resultCandidates = observations
-      .filter((item) => item.ok)
-      .slice(-16)
-      .map((item) => ({ id: `result:${item.toolCallId}`, description: `Return the result of ${item.toolName} to the user` }));
+    const resultCandidates = this.resultCandidates(observations);
     const options = [...node.options];
-    if (node.sources.includes('authorized_tools')) options.push(...candidates.filter((candidate) => candidate.id.startsWith('tool:')));
+    // When this node can also present prior results (`prior_results`), a tool
+    // that already produced a successful observation must NOT be re-offered as
+    // an executable `tool:` candidate: its `result:` candidate already means
+    // "deliver this result to the user". Re-offering it lets the model keep
+    // re-selecting the same tool (e.g. git_status → git_status), which the
+    // repeated-effect guard then aborts as a dead end — showing a wasted,
+    // duplicated decision in the Activity instead of the answer. Suppressing
+    // satisfied tools forces progress: pick a different tool, or present the
+    // result. Nodes without `prior_results` keep every tool available.
+    const canPresentResults = node.sources.includes('prior_results') && resultCandidates.length > 0;
+    const satisfiedToolCandidateIds = canPresentResults
+      ? new Set(observations.filter((observation) => observation.ok).map((observation) => `tool:${observation.toolName}`))
+      : new Set<string>();
+    if (node.sources.includes('authorized_tools'))
+      options.push(...candidates.filter((candidate) => candidate.id.startsWith('tool:') && !satisfiedToolCandidateIds.has(candidate.id)));
     if (node.sources.includes('default_responses')) options.push(...candidates.filter((candidate) => candidate.id.startsWith('default:')));
     if (node.sources.includes('prior_results')) options.push(...resultCandidates);
     return { kind: 'choice', id: node.id, prompt: node.prompt, options };
@@ -366,7 +399,7 @@ export class SystemOneEngineAdapter {
     pending: SystemOneResumeState | undefined,
     emit: (part: MessageStreamChunk) => MessageStreamChunk,
   ): AsyncGenerator<MessageStreamChunk, StepOutcome, unknown> {
-    const selection = await this.selectStep(input, toolSet, observations, completedEffects, pending);
+    const selection = await this.selectStep(input, toolSet, observations, pending);
     return yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
   }
 
@@ -432,7 +465,6 @@ export class SystemOneEngineAdapter {
     input: RunInput,
     toolSet: DomainToolSet,
     observations: SystemOneObservation[],
-    completedEffects: Set<string>,
     pending?: SystemOneResumeState,
   ): Promise<SelectedStep> {
     if (pending) return { kind: 'tool', toolName: pending.toolName, schema: pending.schema, toolCallId: pending.toolCallId, args: pending.values };
@@ -448,16 +480,18 @@ export class SystemOneEngineAdapter {
     const args = await this.chooseArguments(input, toolName, schema, observations);
     const toolCallId = randomUUID();
     if (args !== null) return { kind: 'tool', toolName, schema, args, toolCallId };
+    // The default (non-graph) arg-selection path is fully autonomous and never prompts a human.
+    // A required arg with no enumerable/grounded candidates and no derivable free text is an
+    // autonomous failure surfaced as `unavailable_reference`, not a `user_input` checkpoint.
+    return { kind: 'terminal', terminal: this.unavailableArgumentTerminal(toolName) };
+  }
+
+  private unavailableArgumentTerminal(toolName: string): TerminalStep {
     return {
-      kind: 'input',
-      checkpoint: {
-        requestId: randomUUID(),
-        toolCallId,
-        toolName,
-        schema: schema as Record<string, unknown>,
-        observations,
-        completedEffectFingerprints: [...completedEffects],
-      },
+      text: '',
+      reason: 'unavailable_reference',
+      metadata: { source: 'unavailable_reference', code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE', toolName },
+      parts: [{ type: 'finish', finishReason: 'unavailable_reference' }],
     };
   }
 
@@ -537,10 +571,7 @@ export class SystemOneEngineAdapter {
 
   private async chooseDecision(input: RunInput, toolSet: DomainToolSet, observations: SystemOneObservation[]) {
     const snapshot = this.snapshots.build({ tools: toolSet, defaultResponses: input.defaultResponses, observations });
-    const resultCandidates: ChoiceCandidate[] = observations
-      .filter((observation) => observation.ok)
-      .slice(-16)
-      .map((observation) => ({ id: `result:${observation.toolCallId}`, description: `Return the result of ${observation.toolName} to the user` }));
+    const resultCandidates: ChoiceCandidate[] = this.resultCandidates(observations);
     const candidates = [
       ...snapshot.candidates.filter((candidate) => candidate.id !== 'blocked').slice(0, 254 - resultCandidates.length),
       ...resultCandidates,
@@ -571,7 +602,16 @@ export class SystemOneEngineAdapter {
       const values =
         field.enum ??
         ('const' in field ? [field.const] : 'default' in field ? [field.default] : this.groundedValues(toolName, property, observations, input.workspaceRoot));
-      if (!values?.length) return null;
+      if (!values?.length) {
+        // No enumerable/grounded candidates. Constrained args (non-string) genuinely cannot be
+        // resolved autonomously → fail (caller routes the error path), never prompt a human.
+        // Free-text args (e.g. `question`/`prompt`/`query`/`input`/`task`) are resolved from the
+        // available context so the run stays fully autonomous with no human in the loop.
+        const derived = this.deriveFreeTextArgument(field, property, input, observations);
+        if (derived === null) return null;
+        args[property] = derived;
+        continue;
+      }
       const candidates = values.slice(0, 255).map((value, index) => ({ id: `value:${index}`, description: String(value) }));
       const state = this.states.compose({
         systemPrompt: input.systemPrompt,
@@ -596,12 +636,50 @@ export class SystemOneEngineAdapter {
     return [...new Set(listed)].slice(0, 255);
   }
 
+  /**
+   * Resolves a required argument that has no enumerable or grounded candidates without ever
+   * prompting a human. A free-text/string arg (e.g. `question`, `prompt`, `query`, `input`,
+   * `task`, `message`, `text`) is derived from the most relevant available context — the latest
+   * user message, or the accumulated observation context — so autonomous flows (advisor/subagent
+   * consultation) proceed by passing the user's question straight through. A constrained
+   * (non-string) arg cannot be safely invented, so it returns `null`: the caller treats that as an
+   * autonomous failure (graph error path / `unavailable_reference`) rather than a human checkpoint.
+   */
+  private deriveFreeTextArgument(field: { type?: string }, property: string, input: RunInput, observations: SystemOneObservation[]): string | null {
+    const freeTextNames = ['question', 'prompt', 'query', 'input', 'task', 'message', 'text', 'instruction', 'instructions'];
+    const isStringType = field.type === undefined || field.type === 'string';
+    if (!isStringType && !freeTextNames.includes(property)) return null;
+    const latestUserMessage = input.userMessages.at(-1)?.trim();
+    if (latestUserMessage) return latestUserMessage;
+    const observationContext = observations
+      .filter((item) => item.ok)
+      .map((item) => (typeof item.result === 'string' ? item.result : this.renderResult(item.result)))
+      .filter((text) => text.trim().length > 0)
+      .join('\n\n')
+      .trim();
+    return observationContext.length > 0 ? observationContext : null;
+  }
+
   private schemaOf(schema: unknown): unknown {
     if (schema && typeof schema === 'object' && 'jsonSchema' in schema) return (schema as { jsonSchema: unknown }).jsonSchema;
     return schema;
   }
 
+  /**
+   * Projects successful observations into routable `prior_results` choice candidates. Real Tool
+   * results are offered so the model can route a prior Tool result back to the user.
+   */
+  private resultCandidates(observations: SystemOneObservation[]): ChoiceCandidate[] {
+    return observations
+      .filter((observation) => observation.ok)
+      .slice(-16)
+      .map((observation) => ({
+        id: `result:${observation.toolCallId}`,
+        description: `Return the result of ${observation.toolName} to the user`,
+      }));
+  }
+
   private renderResult(result: unknown): string {
-    return typeof result === 'string' ? result : (JSON.stringify(result) ?? '');
+    return presentSystemOneResult(result);
   }
 }

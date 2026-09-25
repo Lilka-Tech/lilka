@@ -144,7 +144,7 @@ export class ImprovementTools {
 
   private async compressionAction(projectId: string): Promise<HookActionEntity & { config: Extract<HookActionEntity['config'], { kind: 'transform' }> }> {
     const definitions = await this.dataSource.getRepository(HookDefinitionEntity).find({
-      where: { ownerType: 'project', ownerId: projectId, boundary: 'context', phase: 'before' },
+      where: { ownerType: 'project', ownerId: projectId, event: 'context_compression_before' },
       relations: { actions: true },
       order: { order: 'ASC', id: 'ASC' },
     });

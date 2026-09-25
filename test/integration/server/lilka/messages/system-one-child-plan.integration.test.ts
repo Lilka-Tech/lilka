@@ -68,7 +68,7 @@ describe('System One Agent Tool child plan', () => {
       [childId, childHookId],
     ]) {
       await repository.createDefinition(
-        { ownerType: 'agent', ownerId: agentId, boundary: 'model', phase: 'before', resolution: 'compose', enabled: true, order: 0, revision: 1 },
+        { ownerType: 'agent', ownerId: agentId, event: 'tool_calling_before', resolution: 'compose', enabled: true, order: 0, revision: 1 },
         [
           {
             id: actionId,
@@ -102,13 +102,14 @@ describe('System One Agent Tool child plan', () => {
         childEngine = input.model.id;
         return lifecycle.executeStream(
           {
-            boundary: 'model',
+            boundary: 'tool',
             operationId: input.childExecution.childId,
             runId: input.generationRunId,
             planRevision: 0,
             projectId,
             agentId: input.agent.id,
             parentRunId: runId,
+            toolName: 'child_model',
             trigger: 'child',
           },
           (async function* () {
@@ -212,15 +213,19 @@ describe('System One Agent Tool child plan', () => {
     expect(childEngine).toBe(childModel.id);
     expect(childToolNames).toContain('child_lookup');
     expect(childEffects).toBe(1);
+    // The child tool-boundary hook fires for the child agent; the parent hook never fires for the child.
     expect(hooks).toContainEqual({ actionId: childHookId, agentId: childId });
     expect(hooks).not.toContainEqual({ actionId: parentHookId, agentId: childId });
+    // Boundary `model` was dropped: AiAdapter.generateStream no longer wraps model execution with the
+    // lifecycle sink, so a bare model run emits no hook lifecycle events.
     const childAi = Object.assign(Object.create(AiAdapter.prototype), {
       moduleRef: { get: () => lifecycle },
-      // biome-ignore lint/correctness/useYield: only the model lifecycle wrapper is under test here.
+      // biome-ignore lint/correctness/useYield: only the (now absent) model lifecycle wrapper is under test here.
       generateStreamInternal: async function* () {
         return { text: 'done', streamParts: [], finishReason: 'stop' };
       },
     }) as AiAdapter;
+    const hooksBefore = hooks.filter((event) => event.actionId === childHookId).length;
     for (const childCallId of ['second-child', 'third-child']) {
       const childStream = childAi.generateStream({
         agent: child,
@@ -231,6 +236,8 @@ describe('System One Agent Tool child plan', () => {
       } as never);
       await childStream.next();
     }
-    expect(hooks.filter((event) => event.actionId === childHookId)).toHaveLength(3);
+    // No additional child-hook firings: the model boundary no longer emits lifecycle events.
+    expect(hooks.filter((event) => event.actionId === childHookId)).toHaveLength(hooksBefore);
+    expect(hooksBefore).toBe(1);
   });
 });

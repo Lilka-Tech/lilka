@@ -9,7 +9,7 @@ it('decodes a v12 package into the Hook-only v13 snapshot contract', () => {
   legacy.harness.hooks = [
     {
       ref: 'hook:portable',
-      event: { boundary: 'context', phase: 'before' },
+      event: 'context_compression_before',
       resolution: 'compose',
       enabled: true,
       order: 0,

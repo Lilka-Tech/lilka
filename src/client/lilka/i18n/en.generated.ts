@@ -44,6 +44,7 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'components.acp.type.f4ac3b': 'ACP type:',
   'components.the.acp.provider.did.not.send.arguments.for.this.811088':
     'The ACP provider did not send arguments for this call. When Lilka executes a tool locally (files, terminal, or observed MCP), its arguments appear here.',
+  'components.this.tool.was.called.without.arguments.9f2b71': 'This tool was called without arguments.',
   'components.reasoning.b25905': 'Reasoning',
   'components.no.reasoning.details.632ad2': 'No reasoning details.',
   'components.awaiting.confirmation.d1ce0a': 'awaiting confirmation',
@@ -2552,6 +2553,15 @@ export const productEnglish: Record<string, import('./en').Message> = {
   'layouts.hide.harness.sections.9a7c7e': 'Hide Harness sections',
   'layouts.show.files.and.terminals.d6c239': 'Show files and terminals',
   'layouts.hide.side.panel.3eb496': 'Hide side panel',
+  'layouts.open.project.chat.7c3d9e': 'Open project chat',
+  'secrets.harness.section.label.2b7e51': 'Secrets',
+  'secrets.harness.section.description.4e2a18': 'Secrets available to this project. Managing them requires the paid plan.',
+  'secrets.harness.resource.description.7c1a90':
+    'Secrets scoped to this project. You can see which secrets exist; creating, revealing, and sharing them is part of the paid plan.',
+  'secrets.harness.link.project.first.5d2b41': 'Link this project to your account to see its secrets.',
+  'secrets.harness.loading.b8e330': 'Loading secrets…',
+  'secrets.harness.empty.a4f712': 'No secrets for this project yet.',
+  'secrets.harness.management.is.paid.3f9c07': 'Creating, revealing, and sharing secrets requires an active paid plan.',
   'layouts.opening.project.workspace.204e49': 'Opening project workspace',
   'layouts.opening.personal.settings.d5826c': 'Opening personal settings',
   'layouts.opening.shared.conversation.2d419f': 'Opening shared conversation',

@@ -23,6 +23,13 @@ export type SystemOneChatInput = {
   workspaceRoot?: string;
   signal?: AbortSignal;
   onProviderRequest?: () => Promise<void> | void;
+  /**
+   * Surfaces the exact object exchanged with the System 1 decision provider so the
+   * caller can persist it for Activity, exactly like the generative/ACP backends do
+   * via `onContextReady`. Invoked with the encoded request before the provider call
+   * and, on success, again with the decoded response; on failure, with the error.
+   */
+  onProviderExchange?: (exchange: { request: unknown; response?: unknown; error?: string }) => void | Promise<void>;
   onInputRequest?: (pending: SystemOnePendingInput) => Promise<{ version: number }>;
   awaitInput?: (pending: SystemOnePendingInput) => Promise<Record<string, unknown>>;
   resume?: SystemOneResumeState;

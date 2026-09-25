@@ -36,11 +36,11 @@ async function openScope(page: Page, scope: Scope, ids: Identity) {
   await page.goto(path);
   const region = page.locator(`[data-hook-scope="${scope}"]`);
   await expect(region).toBeVisible({ timeout: 20_000 });
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
-  const savedRule = region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__saved-rule').first();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__phase-toggle').click();
+  const savedRule = region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__saved-rule').first();
   if (await savedRule.count()) await savedRule.locator(':scope > summary').click();
   else await region.getByRole('button', { name: 'Configurar ação neste momento' }).click();
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__simulation > summary').first().click();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__simulation > summary').first().click();
   return region;
 }
 
@@ -49,12 +49,12 @@ async function saveEmptyHook(page: Page, scope: Scope, ids: Identity, resolution
   const settings = scope === 'user' ? await query<{ id: string; activeAccountId: string | null }>('userSettingsRouter.queryUserSettings') : null;
   const ownerId = scope === 'user' ? (settings?.activeAccountId ?? settings?.id) : scope === 'project' ? ids.projectId : ids.agentId;
   if (!ownerId) throw new Error(`No ${scope} Hook owner`);
-  const existing = await query<Array<{ id: string; boundary: string; phase: string }>>('hookConfigurationRouter.listHooks', {
+  const existing = await query<Array<{ id: string; event: string }>>('hookConfigurationRouter.listHooks', {
     owner: { type: scope, id: ownerId },
   });
-  const ownedEvent = existing.find((definition) => definition.boundary === 'run' && definition.phase === 'before');
+  const ownedEvent = existing.find((definition) => definition.event === 'session_start');
   if (ownedEvent)
-    await expect(region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] [data-hook-definition-id]').first()).toHaveAttribute(
+    await expect(region.locator('[data-hook-event="session_start"] [data-hook-definition-id]').first()).toHaveAttribute(
       'data-hook-definition-id',
       ownedEvent.id,
     );
@@ -65,22 +65,22 @@ async function saveEmptyHook(page: Page, scope: Scope, ids: Identity, resolution
   await expect
     .poll(async () => {
       const definitionId = await region.locator('[data-hook-definition-id]').first().getAttribute('data-hook-definition-id');
-      const definitions = await query<Array<{ id: string; boundary: string; phase: string; resolution: string; enabled: boolean }>>(
+      const definitions = await query<Array<{ id: string; event: string; resolution: string; enabled: boolean }>>(
         'hookConfigurationRouter.listHooks',
         {
           owner: { type: scope, id: ownerId },
         },
       );
       const saved = definitions.find((definition) => definition.id === definitionId);
-      return saved && [saved.boundary, saved.phase, saved.resolution, saved.enabled];
+      return saved && [saved.event, saved.resolution, saved.enabled];
     })
-    .toEqual(['run', 'before', resolution, enabled]);
+    .toEqual(['session_start', resolution, enabled]);
   return region;
 }
 
 test('Project Hook editor is reachable without legacy Behavior controls', async ({ page }) => {
   const region = await openScope(page, 'project', await identity());
-  await expect(region.locator('[data-hook-boundary="run"] [data-hook-phase="before"]')).toBeVisible();
+  await expect(region.locator('[data-hook-event="session_start"]')).toBeVisible();
   await expect(page.getByText('System Behaviors', { exact: true })).toHaveCount(0);
   await expect(page.locator('[data-project-hooks]')).toBeVisible();
 });
@@ -97,10 +97,10 @@ test('Project Hook simulates an unsaved rule without persisting it', async ({ pa
   await region.getByLabel('Hook resolution').selectOption('compose');
   await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
   await expect(region.getByLabel('Effective Hook plan')).toContainText('Projeto');
-  const definitions = await query<Array<{ boundary: string; phase: string }>>('hookConfigurationRouter.listHooks', {
+  const definitions = await query<Array<{ event: string }>>('hookConfigurationRouter.listHooks', {
     owner: { type: 'project', id: ids.projectId },
   });
-  expect(definitions.filter((definition) => definition.boundary === 'run' && definition.phase === 'before')).toHaveLength(0);
+  expect(definitions.filter((definition) => definition.event === 'session_start')).toHaveLength(0);
 });
 
 test('Agent Hooks tab exposes inherited User and Project scopes', async ({ page }) => {
@@ -109,15 +109,15 @@ test('Agent Hooks tab exposes inherited User and Project scopes', async ({ page 
   await expect(region.getByRole('button', { name: 'Save agent Hook' })).toBeVisible();
 });
 
-test('Project Hook survives a full browser reload with its selected boundary', async ({ page }) => {
+test('Project Hook survives a full browser reload with its selected event', async ({ page }) => {
   const ids = await identity();
   const region = await openScope(page, 'project', ids);
   await region.getByLabel('Hook resolution').selectOption('compose');
   await region.getByRole('button', { name: 'Save project Hook' }).click();
   await expect(region.getByLabel('Saved Hook owner')).toContainText(`project:${ids.projectId}`);
   await page.reload();
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
-  await expect(region.locator('[data-hook-boundary="run"] [data-hook-phase="before"]')).toBeVisible();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__phase-toggle').click();
+  await expect(region.locator('[data-hook-event="session_start"]')).toBeVisible();
   await expect(region.getByLabel('Hook resolution')).toHaveValue('compose');
 });
 
@@ -127,7 +127,7 @@ test('User Hook persists under the authoritative local principal after reload', 
   const settings = await query<{ id: string; activeAccountId: string | null }>('userSettingsRouter.queryUserSettings');
   await expect(region.getByLabel('Saved Hook owner')).toContainText(`user:${settings.activeAccountId ?? settings.id}`);
   await page.reload();
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__phase-toggle').click();
   await expect(region.getByLabel('Hook resolution')).toHaveValue('compose');
 });
 
@@ -140,7 +140,7 @@ test('Agent override persists and mixed preview keeps User and Project compositi
   await expect(region.getByLabel('Effective Hook plan')).toContainText('Usuário');
   await expect(region.getByLabel('Effective Hook plan').locator('li')).toHaveCount(3);
   await page.reload();
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__phase-toggle').click();
   await expect(region.getByLabel('Hook resolution')).toHaveValue('override');
   await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
   await expect(region.getByLabel('Effective Hook plan')).toContainText('Agent');
@@ -155,7 +155,7 @@ test('Disabled Agent override retains composed inherited Hooks after reload', as
   await expect(region.getByLabel('Effective Hook plan')).toContainText('desativada');
   await expect(region.getByLabel('Effective Hook plan').locator('li')).toHaveCount(2);
   await page.reload();
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__phase-toggle').click();
   await expect(region.getByLabel('Hook enabled')).not.toBeChecked();
   await region.getByRole('button', { name: 'Simular plano efetivo' }).click();
   await expect(region.getByLabel('Effective Hook plan').locator('li')).toHaveCount(2);
@@ -172,7 +172,7 @@ test('Configured command Action executes in a real chat run and appears in inspe
   await region.getByRole('button', { name: 'Save project Hook' }).click();
   await expect(region.getByLabel('Saved Hook owner')).toBeVisible();
   await page.reload();
-  await region.locator('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle').click();
+  await region.locator('[data-hook-event="session_start"] .lk-scoped-hooks__phase-toggle').click();
   await region.locator('.lk-scoped-hooks__saved-rule > summary').first().click();
   await expect(region.locator('[data-action-kind="command"]')).toBeVisible();
   await page.goto(`/projects/${ids.projectId}/chat?agent=${ids.agentId}`);
@@ -201,7 +201,7 @@ test('Agent Action shows the resolved prompt preview and Engine', async ({ page 
   const row = region.locator('[data-action-kind="agent"]');
   await expect(row).toBeVisible();
   await row.locator('select[aria-label$=" agent"]').selectOption({ index: 1 });
-  await row.locator('textarea[aria-label$=" prompt template"]').fill('Review {{event.boundary}}');
+  await row.locator('textarea[aria-label$=" prompt template"]').fill('Review {{event.name}}');
   await expect(row.locator('output[aria-label$=" prompt preview"]')).toContainText('run');
   await expect(row).toContainText('Engine');
 });
@@ -232,6 +232,6 @@ test('Legacy Behavior controls stay absent from every owner surface', async ({ p
   for (const scope of ['user', 'project', 'agent'] as const) {
     const region = await openScope(page, scope, ids);
     await expect(region.getByRole('button', { name: /System Behavior|Behavior pipeline|Behavior hook/i })).toHaveCount(0);
-    await expect(region.locator('[data-hook-boundary="run"] [data-hook-phase="before"]')).toBeVisible();
+    await expect(region.locator('[data-hook-event="session_start"]')).toBeVisible();
   }
 });

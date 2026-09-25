@@ -26,8 +26,7 @@ it('runs the persisted captured memory Action after the live Action is edited an
     const definition = await db.getRepository(HookDefinitionEntity).save({
       ownerType: 'user',
       ownerId: userId,
-      boundary: 'turn',
-      phase: 'after',
+      event: 'agent_message_after',
       resolution: 'compose',
       enabled: true,
       order: 0,

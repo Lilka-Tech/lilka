@@ -128,7 +128,9 @@ describe('System One Agent Tool in normal chat', () => {
     expect(events.map((event) => event.type)).toEqual(['tool-call', 'tool-result', 'text-delta', 'finish']);
     expect(next.value.providerMetadata.observations).toMatchObject([{ toolName: 'ask_advisor_backend', ok: true, result: { text: 'NestJS 11' } }]);
     expect(next.value.providerMetadata.terminal.source).toBe('tool_result');
-    expect(next.value.text).toBe('{"text":"NestJS 11"}');
+    // FIX 2: a delivered Tool result is rendered as a readable presentation. A structured
+    // result is a JSON code block so its formatting/newlines survive Markdown rendering in the chat.
+    expect(next.value.text).toBe(['```json', JSON.stringify({ text: 'NestJS 11' }, null, 2), '```'].join('\n'));
     expect(requests.map((request) => Object.keys(request.questions)[0])).toEqual(['next_action', 'argument:question', 'next_action']);
   });
 });

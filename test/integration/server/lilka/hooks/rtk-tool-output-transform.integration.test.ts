@@ -40,8 +40,7 @@ describe('RTK tool.after transform', () => {
       listForOwner: async () => [
         {
           enabled: true,
-          boundary: 'tool',
-          phase: 'after',
+          event: 'tool_calling_after',
           actions: [
             {
               enabled: true,
@@ -62,8 +61,7 @@ describe('RTK tool.after transform', () => {
       listForOwner: async () => [
         {
           enabled: false,
-          boundary: 'tool',
-          phase: 'after',
+          event: 'tool_calling_after',
           actions: [
             {
               enabled: true,
@@ -74,8 +72,7 @@ describe('RTK tool.after transform', () => {
         },
         {
           enabled: true,
-          boundary: 'tool',
-          phase: 'after',
+          event: 'tool_calling_after',
           actions: [
             {
               enabled: false,

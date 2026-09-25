@@ -68,7 +68,10 @@ export function AgentPicker({ value, onChange, agents, disabled = false, compact
     const edgePadding = 8;
     const gap = 6;
     const width = Math.min(300, viewportWidth - edgePadding * 2);
-    const maxPanelHeight = Math.max(180, Math.min(320, viewportHeight - edgePadding * 2 - triggerHeight - gap));
+    // Show the whole agent list without forcing a scroll/expand for typical
+    // counts: cap at most of the viewport height (falling back to a scroll only
+    // for very long lists) instead of a fixed 320px that clipped a few agents.
+    const maxPanelHeight = Math.max(180, Math.min(viewportHeight - edgePadding * 2 - triggerHeight - gap, Math.round(viewportHeight * 0.7)));
     const left = Math.min(Math.max(edgePadding, rect.right - width), Math.max(edgePadding, viewportWidth - width - edgePadding));
     const spaceBelow = viewportHeight - rect.bottom - edgePadding;
     const spaceAbove = rect.top - edgePadding;

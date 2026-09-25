@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { StableAgentLifecycle, type StableLifecycleEvent } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { GenerateConversationStreamUseCase } from '@/server/lilka/messages/domain/use-cases/generate-conversation-stream.use-case';
-import { AiAdapter } from '@/server/lilka/messages/outbound/adapters/ai.adapter';
 
 const lifecycle = () => {
   const events: StableLifecycleEvent[] = [];
@@ -12,7 +11,7 @@ const drain = async (stream: AsyncGenerator<unknown, unknown, unknown>) => {
 };
 
 describe('stable lifecycle call-site wiring', () => {
-  it('wraps the real conversation entry point with run then turn phases', async () => {
+  it('wraps the real conversation entry point with session then turn events', async () => {
     const l = lifecycle();
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
@@ -22,7 +21,7 @@ describe('stable lifecycle call-site wiring', () => {
       return 'ok';
     };
     await drain(useCase.execute({ agentId: 'a1', userPrompt: 'hi', generationRunId: 'run1' }));
-    expect(l.events.map((e) => `${e.boundary}.${e.phase}`)).toEqual(['run.before', 'turn.before', 'turn.after', 'run.after']);
+    expect(l.events.map((e) => e.eventName)).toEqual(['session_start', 'agent_message_before', 'agent_message_after', 'session_end']);
   });
   it('marks manual conversation execution at the real entry point', async () => {
     const l = lifecycle();
@@ -48,7 +47,7 @@ describe('stable lifecycle call-site wiring', () => {
     await drain(useCase.execute({ agentId: 'a1', userPrompt: 'hi', generationRunId: 'schedule1', lifecycleTrigger: 'schedule' }));
     expect(l.events.map((e) => e.trigger)).toEqual(['schedule', 'schedule', 'schedule', 'schedule']);
   });
-  it('correlates child runs at the real conversation entry point', async () => {
+  it('correlates child runs at the real conversation entry point (subagent events)', async () => {
     const l = lifecycle();
     const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
     useCase.agentService = { queryAgentById: async () => ({ id: 'a1', cognitivePolicy: null }) };
@@ -59,38 +58,7 @@ describe('stable lifecycle call-site wiring', () => {
       };
     await drain(useCase.execute({ agentId: 'a1', userPrompt: 'hi', generationRunId: 'child1', lifecycleTrigger: 'child', parentRunId: 'parent1' }));
     expect(l.events.every((e) => e.parentRunId === 'parent1')).toBe(true);
-  });
-  it('wraps the real AI adapter entry point with model phases', async () => {
-    const l = lifecycle();
-    const adapter = Object.create(AiAdapter.prototype) as any;
-    adapter.moduleRef = { get: () => l.service };
-    adapter.generateStreamInternal = async function* () {
-      yield { type: 'text-delta', text: 'ok' };
-      return { text: 'ok', streamParts: [] };
-    };
-    await drain(adapter.generateStream({ agent: { id: 'a1', cognitivePolicy: null }, model: { id: 'm1' }, generationRunId: 'run1', modelCallId: 'call1' }));
-    expect(l.events.map((e) => `${e.boundary}.${e.phase}:${e.operationId}`)).toEqual(['model.before:call1', 'model.after:call1']);
-  });
-  it('marks child Engine invocation and parent correlation', async () => {
-    const l = lifecycle();
-    const adapter = Object.create(AiAdapter.prototype) as any;
-    adapter.moduleRef = { get: () => l.service };
-    adapter.generateStreamInternal = // biome-ignore lint/correctness/useYield: Fixture completes a stream without emitting chunks.
-      async function* () {
-        return { text: 'ok', streamParts: [] };
-      };
-    await drain(
-      adapter.generateStream({
-        agent: { id: 'a1', cognitivePolicy: null },
-        model: { id: 'm1' },
-        generationRunId: 'parent1',
-        modelCallId: 'child-model',
-        childExecution: { depth: 1 },
-      }),
-    );
-    expect(l.events).toMatchObject([
-      { trigger: 'child', parentRunId: 'parent1' },
-      { trigger: 'child', parentRunId: 'parent1' },
-    ]);
+    // The run boundary now distinguishes subagent runs; the turn boundary is shared.
+    expect(l.events.map((e) => e.eventName)).toEqual(['subagent_start', 'agent_message_before', 'agent_message_after', 'subagent_stop']);
   });
 });

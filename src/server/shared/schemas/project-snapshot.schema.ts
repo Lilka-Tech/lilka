@@ -18,7 +18,7 @@ import { AdvisorPolicySchema } from '@/server/shared/types/advisor-policy';
 import { AgentDefaultResponsesSchema } from '@/server/shared/types/agent-default-response';
 import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { ExecutionBackendEntrySchema } from '@/server/shared/types/execution-sequence';
-import { HookEventSchema } from '../hooks';
+import { HookEventNameSchema } from '../hooks';
 import {
   ToolArtifactV1Schema,
   ToolCompatibilitySchema,
@@ -41,7 +41,7 @@ export const PROJECT_SNAPSHOT_SCHEMA_VERSION = PROJECT_SNAPSHOT_VERSION;
 const RefSchema = z.string().min(1).max(512);
 const PortableHookRefSchema = RefSchema.refine((value) => !z.uuid().safeParse(value).success, 'Hook snapshot refs must not contain bare local IDs');
 const PortableHookReferenceSchema = z
-  .object({ type: z.enum(['agent', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema })
+  .object({ type: z.enum(['agent', 'agency', 'tool', 'mcp', 'script', 'retrieval', 'transform']), ref: PortableHookRefSchema })
   .strict();
 const PortableActionFailurePolicySchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('continue') }).strict(),
@@ -52,7 +52,7 @@ const PortableActionFailurePolicySchema = z.discriminatedUnion('kind', [
 export const PortableProjectHookActionSchema = z
   .object({
     ref: PortableHookRefSchema,
-    kind: z.enum(['agent', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform']),
+    kind: z.enum(['agent', 'agency', 'command', 'script', 'tool', 'mcp', 'retrieval', 'transform']),
     enabled: z.boolean(),
     order: z.number().int(),
     condition: z.json().nullable(),
@@ -64,7 +64,7 @@ export const PortableProjectHookActionSchema = z
 export const PortableProjectHookSchema = z
   .object({
     ref: PortableHookRefSchema,
-    event: HookEventSchema,
+    event: HookEventNameSchema,
     resolution: z.enum(['override', 'compose']),
     enabled: z.boolean(),
     order: z.number().int(),
@@ -377,7 +377,10 @@ export const AgentSnapshotSchema = z.preprocess(
       reasoningEffort: z.number().nullable().optional(),
       executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
       decisionGraph: DecisionGraphV1Schema.nullable().optional(),
-      decisionEngine: z.object({ name: z.string().min(1).max(160), description: z.string().max(2_000), revision: z.number().int().min(1) }).strict().optional(),
+      decisionEngine: z
+        .object({ name: z.string().min(1).max(160), description: z.string().max(2_000), revision: z.number().int().min(1) })
+        .strict()
+        .optional(),
       toolPermissionRefs: BoundedRefsSchema.default([]),
       advisorBindings: z
         .array(
@@ -853,25 +856,24 @@ function migrateLegacyProjectHooks(harness: Record<string, unknown>, meta: unkno
   if (hooks.length) return { ...harness, hooks };
   const legacyMeta = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {};
   const migrated: PortableProjectHook[] = [];
-  if (legacyMeta.useRtk === true) migrated.push(legacyFlagHook('legacy:project:rtk', 'tool', 'after', 'transform', 'transform:rtk'));
+  if (legacyMeta.useRtk === true) migrated.push(legacyFlagHook('legacy:project:rtk', 'tool_calling_after', 'transform', 'transform:rtk'));
   if (legacyMeta.injectMemoryContext !== false)
-    migrated.push(legacyFlagHook('legacy:project:memory-context', 'context', 'before', 'retrieval', 'retrieval:project-memory'));
-  for (const [index, item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
-    migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'context', 'before', 'script', `script:session-context:${index}`));
+    migrated.push(legacyFlagHook('legacy:project:memory-context', 'user_message_before', 'retrieval', 'retrieval:project-memory'));
+  for (const [index, _item] of (Array.isArray(harness.sessionContextHooks) ? harness.sessionContextHooks : []).entries()) {
+    migrated.push(legacyFlagHook(`legacy:project:session-context:${index}`, 'user_message_before', 'script', `script:session-context:${index}`));
   }
   return { ...harness, hooks: migrated };
 }
 
 function legacyFlagHook(
   ref: string,
-  boundary: 'tool' | 'context',
-  phase: 'before' | 'after',
+  event: z.infer<typeof HookEventNameSchema>,
   kind: 'transform' | 'retrieval' | 'script',
   reference: string,
 ): PortableProjectHook {
   return {
     ref,
-    event: { boundary, phase },
+    event,
     resolution: 'compose',
     enabled: true,
     order: 0,

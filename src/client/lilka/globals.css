@@ -1136,14 +1136,6 @@ body[data-electron="true"] .lk-titlebar-dock-toggle--right {
   -webkit-app-region: no-drag;
 }
 
-/* Files-only side panel has no worktree bar, so a plain spacer clears the band. */
-.lk-work-side-panel__band {
-  flex-shrink: 0;
-  height: var(--lk-titlebar-h, 40px);
-  border-bottom: 1px solid var(--lk-border);
-  -webkit-app-region: drag;
-}
-
 .lk-work-sidebar-topbar__toggle {
   flex-shrink: 0;
   width: 28px;

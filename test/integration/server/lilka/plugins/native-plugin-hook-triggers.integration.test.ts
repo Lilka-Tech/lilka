@@ -61,19 +61,20 @@ describe('Native plugin Hook projections', () => {
     const imported = await plugins.import(fixturePath, 'project', projectId, 'claude');
     expect(imported.status).toBe('review-required');
     const hookComponents = imported.components.filter((component) => component.kind === 'hook');
-    expect(hookComponents.some((component) => (component.config.hookEvent as { boundary?: string })?.boundary === 'tool')).toBe(true);
-    expect(hookComponents.some((component) => (component.config.hookEvent as { boundary?: string })?.boundary === 'run')).toBe(true);
-    expect(hookComponents.some((component) => component.config.nativeEvent === 'SessionStart' && component.compatibility === 'unsupported')).toBe(true);
+    expect(hookComponents.some((component) => component.config.hookEvent === 'tool_calling_after')).toBe(true);
+    expect(hookComponents.some((component) => component.config.hookEvent === 'session_end')).toBe(true);
+    // SessionStart is now a supported native mapping (session_start), not unsupported metadata.
+    expect(hookComponents.some((component) => component.config.nativeEvent === 'SessionStart' && component.config.hookEvent === 'session_start')).toBe(true);
 
     const trusted = await plugins.setTrust(imported.id, true);
     expect(trusted.trusted).toBe(true);
     const projectedHooks = trusted.components.filter((component) => component.kind === 'hook' && component.projectionType === 'hook');
-    expect(projectedHooks.length).toBe(2);
+    expect(projectedHooks.length).toBe(3);
     const dataSource = app.get(DataSource) as DataSource;
     for (const component of projectedHooks) {
       const definition = await dataSource.getRepository(HookDefinitionEntity).findOneByOrFail({ id: component.projectionId! });
       const action = await dataSource.getRepository(HookActionEntity).findOneByOrFail({ hookDefinitionId: definition.id });
-      expect({ boundary: definition.boundary, phase: definition.phase }).toEqual(component.config.hookEvent);
+      expect(definition.event).toEqual(component.config.hookEvent);
       expect(definition.enabled).toBe(false);
       expect(action.config).toMatchObject({ kind: 'agent', inputTemplate: component.config.resumePrompt });
     }
@@ -161,8 +162,8 @@ describe('Native plugin Hook projections', () => {
       const retried = await plugins.setTrust(imported.id, true);
       expect(retried.status).toBe('active');
       const projected = retried.components.filter((component) => component.projectionType === 'hook');
-      expect(projected).toHaveLength(2);
-      expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: projectId })).toBeGreaterThanOrEqual(2);
+      expect(projected).toHaveLength(3);
+      expect(await dataSource.getRepository(HookDefinitionEntity).countBy({ ownerType: 'project', ownerId: projectId })).toBeGreaterThanOrEqual(3);
       const skillPath = path.join(skillsRoot, 'projects', projectId, retried.components.find((component) => component.kind === 'skill')!.namespace);
       expect(existsSync(skillPath)).toBe(true);
       const originalContent = readFileSync(path.join(skillPath, 'SKILL.md'), 'utf8');

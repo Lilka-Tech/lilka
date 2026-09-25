@@ -5,6 +5,7 @@ import { Injectable } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
 import { updateConversationState } from '@/server/lilka/conversations/domain/services/update-conversation-state';
@@ -17,6 +18,9 @@ import { McpEntity } from '@/server/lilka/mcps/domain/entities/mcp.entity';
 import { renderMemoryScopeInstructions } from '@/server/lilka/memories/domain/services/memory-context.types';
 import { ModelEntity } from '@/server/lilka/models/domain/entities/model.entity';
 import { ProjectEntity } from '@/server/lilka/projects/domain/entities/project.entity';
+import { TaskEntity } from '@/server/lilka/tasks/domain/entities/task.entity';
+import { CreateTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/create-task.use-case';
+import { ExecuteTaskUseCase } from '@/server/lilka/tasks/domain/use-cases/execute-task.use-case';
 import { ToolCallPermissionEntity } from '@/server/lilka/tool-call-permissions/domain/entities/tool-call-permission.entity';
 import { CustomToolRuntimeService } from '@/server/lilka/tools/application/services/custom-tool-runtime.service';
 import { ToolRegistryContract } from '@/server/lilka/tools/domain/contracts/tool-registry.contract';
@@ -24,6 +28,7 @@ import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { ToolDiscoveryService } from '@/server/lilka/tools/domain/services/tool-discovery.service';
 import { WorktreeService } from '@/server/lilka/worktrees/domain/services/worktree.service';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
+import { TaskType } from '@/server/shared/enums/workflows/task-type.enum';
 import { ExecHelper } from '@/server/shared/helpers/exec.helper';
 import { type HookActionConfig, HookActionConfigSchema } from '@/server/shared/hooks';
 import { resolveAgentPromptTemplate } from '@/server/shared/hooks/agent-prompt-template';
@@ -34,7 +39,7 @@ import { KnowledgeContextContract } from '../../domain/contracts/knowledge-conte
 import { MemoryContextContract } from '../../domain/contracts/memory-context.contract';
 import { encodeCompressionHookResult, encodeCompressionHookSelection } from '../../domain/services/compression-hook-selection';
 import { HookContentStore } from '../../domain/services/hook-content-store';
-import type { StableLifecycleEvent } from '../../domain/services/stable-agent-lifecycle';
+import { type EmittableLifecycleEvent, resolveEventName } from '../../domain/services/stable-agent-lifecycle';
 import { GenerateConversationStreamUseCase } from '../../domain/use-cases/generate-conversation-stream.use-case';
 
 @Injectable()
@@ -59,7 +64,7 @@ export class HookLifecycleActionExecutor {
 
   execute(
     action: RuntimeAction,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -70,13 +75,14 @@ export class HookLifecycleActionExecutor {
     if (config.kind === 'mcp') return this.executeMcp(config, event, scope, state);
     if (config.kind === 'transform') return this.executeTransform(action, config, event, scope, state);
     if (config.kind === 'agent') return this.executeAgent(config, event, scope, state);
+    if (config.kind === 'agency') return this.executeAgency(config, event, scope, state);
     if (config.kind === 'script') return this.executeScript(config, event, scope, state);
     throw new Error('HOOK_ACTION_UNAVAILABLE');
   }
 
   private async executeRetrieval(
     config: Extract<HookActionConfig, { kind: 'retrieval' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -134,7 +140,7 @@ export class HookLifecycleActionExecutor {
 
   private async executeCommand(
     config: Extract<HookActionConfig, { kind: 'command' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -153,7 +159,7 @@ export class HookLifecycleActionExecutor {
 
   private async executeTool(
     config: Extract<HookActionConfig, { kind: 'tool' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -178,7 +184,7 @@ export class HookLifecycleActionExecutor {
 
   private async executeMcp(
     config: Extract<HookActionConfig, { kind: 'mcp' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -198,7 +204,7 @@ export class HookLifecycleActionExecutor {
   private async executeTransform(
     action: RuntimeAction,
     config: Extract<HookActionConfig, { kind: 'transform' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -235,7 +241,7 @@ export class HookLifecycleActionExecutor {
   private async dispatchMemoryExtraction(
     action: RuntimeAction,
     config: Extract<HookActionConfig, { kind: 'transform' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
   ): Promise<ActionExecutionResult> {
     if (event.boundary !== 'turn' || event.phase !== 'after' || event.trigger !== 'conversation') return {};
@@ -260,7 +266,7 @@ export class HookLifecycleActionExecutor {
 
   private async executeAgent(
     config: Extract<HookActionConfig, { kind: 'agent' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -270,7 +276,8 @@ export class HookLifecycleActionExecutor {
     await this.assertAgentEnginesAvailable(target);
     const path = event.actionPath ?? [scope.agent];
     if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
-    const prompt = this.agentPrompt(config.inputTemplate, event, state);
+    const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
+    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
     const cancellation = new AbortController();
     const abort = () => cancellation.abort();
     event.signal?.addEventListener('abort', abort, { once: true });
@@ -289,7 +296,7 @@ export class HookLifecycleActionExecutor {
       const response = await this.readAgentResponse(stream);
       return {
         identity: { agentId: reference.id },
-        ...this.contextOutput(event, response),
+        ...this.delegatedOutput(event, response),
       };
     } finally {
       clearTimeout(timeout);
@@ -307,12 +314,84 @@ export class HookLifecycleActionExecutor {
     }
   }
 
-  private agentPrompt(template: string, event: StableLifecycleEvent, state: Record<string, unknown>): string {
-    const prompt = resolveAgentPromptTemplate(String(template), event);
+  private async executeAgency(
+    config: Extract<HookActionConfig, { kind: 'agency' }>,
+    event: EmittableLifecycleEvent,
+    scope: { user: string; project: string; agent: string },
+    state: Record<string, unknown>,
+  ): Promise<ActionExecutionResult> {
+    const reference = config.agency as { id: string };
+    const agency = await this.dataSource.getRepository(AgencyEntity).findOneBy({ id: reference.id as UUID });
+    if (!agency || (agency.projectId && agency.projectId !== scope.project)) throw new Error('HOOK_AGENCY_NOT_FOUND');
+    const path = event.actionPath ?? [scope.agent];
+    if (path.includes(reference.id) || path.length >= 8) throw new Error('HOOK_AGENT_RECURSION');
+    const basePrompt = this.agentPrompt(config.inputTemplate, event, state);
+    const prompt = await this.withDelegatedMemory(basePrompt, config.memoryScope, scope);
+    const createTask = this.moduleRef.get(CreateTaskUseCase, { strict: false });
+    const created = await createTask.execute({
+      type: TaskType.AGENCY,
+      agencyId: reference.id,
+      input: prompt,
+      projectId: scope.project === '00000000-0000-0000-0000-000000000000' ? undefined : scope.project,
+      executionVenue: 'local',
+      // When we await the outcome we start execution ourselves so we can read the terminal result.
+      autoStart: !config.awaitResult,
+    });
+    const taskId = created.task?.id;
+    if (!config.awaitResult) return taskId ? { identity: { taskId } } : {};
+    if (!taskId) throw new Error('HOOK_AGENCY_TASK_NOT_CREATED');
+    const cancellation = new AbortController();
+    const abort = () => cancellation.abort();
+    event.signal?.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, config.timeoutMs);
+    try {
+      await this.moduleRef.get(ExecuteTaskUseCase, { strict: false }).execute(taskId);
+      const finished = await this.dataSource.getRepository(TaskEntity).findOneBy({ id: taskId as UUID });
+      const summary = finished?.terminalOutcome?.summary?.trim() || finished?.output?.trim() || '';
+      return { identity: { taskId }, ...this.delegatedOutput(event, summary) };
+    } finally {
+      clearTimeout(timeout);
+      event.signal?.removeEventListener('abort', abort);
+    }
+  }
+
+  /**
+   * Prepends the selected memory scope(s) to a delegated action's prompt. `memoryScope` lets a
+   * Hook give the delegated agent/agency a specific memory context: none, user, project, or both.
+   */
+  private async withDelegatedMemory(
+    prompt: string,
+    memoryScope: 'none' | 'user' | 'project' | 'both' | undefined,
+    scope: { user: string; project: string },
+  ): Promise<string> {
+    if (!memoryScope || memoryScope === 'none') return prompt;
+    const wantsUser = memoryScope === 'user' || memoryScope === 'both';
+    const wantsProject = memoryScope === 'project' || memoryScope === 'both';
+    const bundle = await this.memories.buildContext({
+      userProfileId: wantsUser ? scope.user : null,
+      projectId: wantsProject ? (scope.project as UUID) : null,
+      query: prompt,
+    });
+    const sections: string[] = [];
+    if (wantsUser && bundle.userMemory) sections.push(renderMemoryScopeInstructions(bundle.userMemory));
+    if (wantsProject && bundle.projectMemory) sections.push(renderMemoryScopeInstructions(bundle.projectMemory));
+    const memory = sections.filter((section) => section.trim()).join('\n\n');
+    return memory ? `## Delegated memory context\n${memory}\n\n${prompt}` : prompt;
+  }
+
+  private agentPrompt(template: string, event: EmittableLifecycleEvent, state: Record<string, unknown>): string {
+    const prompt = resolveAgentPromptTemplate(String(template), { name: event.eventName ?? resolveEventName(event.boundary, event.phase, event) ?? '' });
     const context = state.context as { sourceText?: unknown; query?: unknown } | undefined;
     if (event.operationKind === 'compression' && typeof context?.sourceText === 'string')
       return `${prompt}\n\n## Conversation to compress\n${context.sourceText}`;
     if (event.operationKind === 'assembly' && typeof context?.query === 'string') return `${prompt}\n\n## Current user request\n${context.query}`;
+    if (event.boundary === 'tool' && (event.phase === 'after' || event.phase === 'error')) {
+      const toolOutput = state.toolOutput as unknown;
+      const toolError = state.toolError as unknown;
+      const detail = typeof toolError === 'string' && toolError ? toolError : JSON.stringify(toolOutput ?? {});
+      const heading = event.phase === 'error' ? 'Failed tool call to recover' : 'Tool result to process';
+      return `${prompt}\n\n## ${heading} (${event.toolName ?? 'tool'})\n${detail}`;
+    }
     return prompt;
   }
 
@@ -332,7 +411,7 @@ export class HookLifecycleActionExecutor {
 
   private async executeScript(
     config: Extract<HookActionConfig, { kind: 'script' }>,
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     scope: { user: string; project: string; agent: string },
     state: Record<string, unknown>,
   ): Promise<ActionExecutionResult> {
@@ -359,7 +438,7 @@ export class HookLifecycleActionExecutor {
     return this.contextOutput(event, result.stdout);
   }
 
-  private scriptInput(event: StableLifecycleEvent, state: Record<string, unknown>): string | undefined {
+  private scriptInput(event: EmittableLifecycleEvent, state: Record<string, unknown>): string | undefined {
     if (event.boundary !== 'context' || event.phase !== 'before') return undefined;
     const context = state.context as { sourceText?: unknown; query?: unknown } | undefined;
     if (event.operationKind === 'compression' && typeof context?.sourceText === 'string') return context.sourceText;
@@ -367,7 +446,18 @@ export class HookLifecycleActionExecutor {
     return undefined;
   }
 
-  private contextOutput(event: StableLifecycleEvent, output: string): ActionExecutionResult {
+  /** Routes a delegated action's textual response to the effect that fits the current event. */
+  private delegatedOutput(event: EmittableLifecycleEvent, output: string): ActionExecutionResult {
+    if (event.boundary === 'tool' && (event.phase === 'after' || event.phase === 'error') && output.trim()) {
+      // The delegated agent/agency analyzed or recovered the tool result: replace the tool output.
+      return {
+        effects: [{ type: 'tool.output.patch', patch: [{ op: 'replace', path: '/output', value: output.trim() }] }],
+      };
+    }
+    return this.contextOutput(event, output);
+  }
+
+  private contextOutput(event: EmittableLifecycleEvent, output: string): ActionExecutionResult {
     if (event.boundary !== 'context' || event.phase !== 'before' || !output.trim()) return {};
     if (event.operationKind === 'compression') {
       return {
@@ -393,7 +483,7 @@ export class HookLifecycleActionExecutor {
   }
 
   private async loadAgentsInstructions(
-    event: StableLifecycleEvent,
+    event: EmittableLifecycleEvent,
     projectId: string,
     context?: { cwd?: string; conversationId?: string },
   ): Promise<ActionExecutionResult> {

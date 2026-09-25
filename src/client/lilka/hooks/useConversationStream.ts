@@ -308,20 +308,22 @@ export function useConversationStream({
     autoResumedRunIdsRef.current = new Set();
   }, [conversationId, resetStreaming]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
+  // The chat is stream-driven: the generation subscription reports liveness
+  // (`hasActiveSubscription`) and terminal state (`settle`) directly, so there
+  // is NO polling loop here. We only check the server's active-run status ONCE
+  // when the conversation is (re)opened, to reattach to a generation that was
+  // already in flight before this view mounted (e.g. after a reload or tab
+  // switch). Steady-state liveness comes entirely from the subscription.
   useEffect(() => {
     let disposed = false;
-    const poll = async () => {
+    void (async () => {
       if (disposed) return;
       await refreshServerActiveRun();
-    };
-    void poll();
-    const timer = window.setInterval(() => void poll(), isGenerating ? 1_000 : 2_500);
+    })();
     return () => {
       disposed = true;
-      window.clearInterval(timer);
     };
-  }, [conversationId, isGenerating, refreshServerActiveRun]);
+  }, [refreshServerActiveRun]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: These keys intentionally reset or refresh state when the owning context changes.
   useEffect(() => {
@@ -400,8 +402,16 @@ export function useConversationStream({
         }
         markSubscriptionActive(false);
         void refreshServerActiveRun();
+        // Refetch persisted messages before clearing the streaming content, so
+        // the durable assistant reply is on screen before the live bubble is
+        // removed — no blank-transcript-while-generating gap.
         if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) {
-          resetStreaming();
+          void utils.conversationRouter.queryConversationById
+            .fetch({ id: conversationId })
+            .catch(() => undefined)
+            .finally(() => {
+              if (!disposed && mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
+            });
         }
         acpUserPromptRef.current = null;
         setTimeout(() => {
@@ -607,15 +617,33 @@ export function useConversationStream({
         const settle = () => {
           if (settled) return;
           settled = true;
-          const isVisibleConversation = mountedRef.current && visibleConversationIdRef.current === conversationId;
           if (subscriptionRef.current?.conversationId === conversationId) {
             subscriptionRef.current = null;
           }
           markSubscriptionActive(false);
           void refreshServerActiveRun();
-          if (isVisibleConversation) {
-            setPendingUserMessage(null);
-            resetStreaming();
+          // Keep the streaming bubble visible until the persisted transcript has
+          // loaded, THEN swap to it. Clearing streaming first left a flash where
+          // the assistant text vanished and reappeared (with a different
+          // background) once the persisted row arrived. Refetch first, clear on
+          // completion; a fallback timer guarantees we never leave stale
+          // streaming stuck if the refetch is slow/fails. The optimistic user
+          // message is kept throughout (mergePendingUserMessage dedups it).
+          if (mountedRef.current && visibleConversationIdRef.current === conversationId) {
+            let cleared = false;
+            const clearOnce = () => {
+              if (cleared) return;
+              cleared = true;
+              if (mountedRef.current && visibleConversationIdRef.current === conversationId) resetStreaming();
+            };
+            void utils.conversationRouter.queryConversationById
+              .fetch({ id: conversationId })
+              .catch(() => undefined)
+              .finally(clearOnce);
+            // Safety net: never keep stale streaming longer than a short window.
+            setTimeout(clearOnce, 800);
+          } else {
+            void utils.conversationRouter.queryConversationById.fetch({ id: conversationId }).catch(() => undefined);
           }
           setTimeout(() => {
             void Promise.all([
@@ -710,6 +738,16 @@ export function useConversationStream({
             resolve();
           })
           .catch((err: unknown) => {
+            const message = err instanceof Error ? err.message : String(err);
+            // A duplicate send for a conversation that already has a healthy
+            // active run is benign — do NOT show an interruption banner. Attach
+            // to the in-flight run instead so its stream/result surfaces normally.
+            if (/already has an active generation/i.test(message)) {
+              settle();
+              void refreshServerActiveRun().then(() => attachActiveRunRef.current?.());
+              resolve();
+              return;
+            }
             setError(new Error(formatStreamRecoveryMessage(extractStreamErrorMessage(err))));
             settle();
             resolve();

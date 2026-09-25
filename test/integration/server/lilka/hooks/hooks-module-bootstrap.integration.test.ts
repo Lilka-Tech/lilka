@@ -38,8 +38,7 @@ describe('HooksModule reaction bootstrap', () => {
       definitions.create({
         ownerType: 'project',
         ownerId: 'p1',
-        boundary: 'run',
-        phase: 'after',
+        event: 'session_end',
         resolution: 'compose',
         enabled: true,
         order: 0,

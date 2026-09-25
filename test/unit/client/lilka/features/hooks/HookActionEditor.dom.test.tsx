@@ -53,22 +53,6 @@ async function render(
   }
 }
 
-it('edits boundary and phase', async () => {
-  let value!: HookDraft;
-  await render(
-    async (_c, change) => {
-      await change('Hook boundary', 'tool');
-      await change('Hook phase', 'after');
-      expect(value.boundary).toBe('tool');
-      expect(value.phase).toBe('after');
-    },
-    {
-      onChange: (draft) => {
-        value = draft;
-      },
-    },
-  );
-});
 it('edits resolution', async () => {
   let value!: HookDraft;
   await render(
@@ -97,23 +81,9 @@ it('edits enabled state', async () => {
     },
   );
 });
-it('retains an invalid condition draft', async () => {
-  let value!: HookDraft;
-  await render(
-    async (_c, change) => {
-      await change('Hook condition', '{invalid');
-      expect(value.condition).toBe('{invalid');
-    },
-    {
-      onChange: (draft) => {
-        value = draft;
-      },
-    },
-  );
-});
-it('renders field diagnostics', async () =>
-  render(async (container) => expect(container.querySelector('[role="alert"]')?.textContent).toBe('Invalid condition'), {
-    diagnostics: { condition: 'Invalid condition' },
+it('renders an action field diagnostic', async () =>
+  render(async (container) => expect(container.querySelector('[data-field="actions.0.config.inputTemplate"]')?.textContent).toBe('Invalid prompt'), {
+    diagnostics: { 'actions.0.config.inputTemplate': 'Invalid prompt' },
   }));
 it('defaults to a single agent action', async () => {
   let value: HookDraft | undefined;
@@ -130,19 +100,65 @@ it('defaults to a single agent action', async () => {
     },
   );
 });
-for (const kind of ['command', 'script', 'tool', 'mcp', 'retrieval', 'transform'] as const) {
-  it(`selects the ${kind} Action kind`, async () => {
+// Creatable choices for a message event: agency and script (agent is the default).
+for (const choice of ['agency', 'script'] as const) {
+  it(`selects the ${choice} Action kind`, async () => {
     let value!: HookDraft;
     await render(
       async (container, change) => {
-        await change('Action kind', kind);
+        await change('Action kind', choice);
         expect(value.actions).toHaveLength(1);
-        expect(value.actions[0].kind).toBe(kind);
-        expect(container.querySelector(`[data-action-kind="${kind}"]`)).not.toBeNull();
+        expect(value.actions[0].kind).toBe(choice);
+        expect(container.querySelector(`[data-action-kind="${choice}"]`)).not.toBeNull();
       },
       {
         onChange: (draft) => {
           value = draft;
+        },
+      },
+    );
+  });
+}
+it('selects the compression Action kind in the context_compression_before event', async () => {
+  let value!: HookDraft;
+  await render(
+    async (container, change) => {
+      await change('Action kind', 'compression');
+      expect(value.actions).toHaveLength(1);
+      // Compression maps to a transform action referencing the native "compression" behavior.
+      expect(value.actions[0].kind).toBe('transform');
+      expect(value.actions[0].reference).toBe('compression');
+      expect(container.querySelector('[data-action-kind="transform"]')).not.toBeNull();
+    },
+    {
+      initial: { ...emptyHookDraft(), event: 'context_compression_before' },
+      onChange: (draft) => {
+        value = draft;
+      },
+    },
+  );
+});
+// Legacy kinds are no longer creatable choices, but a saved rule that already uses them stays editable.
+for (const kind of ['command', 'tool', 'mcp', 'retrieval', 'transform'] as const) {
+  it(`keeps editing an existing ${kind} Action`, async () => {
+    await render(
+      async (container) => {
+        expect(container.querySelector(`[data-action-kind="${kind}"]`)).not.toBeNull();
+      },
+      {
+        initial: {
+          ...emptyHookDraft(),
+          actions: [
+            {
+              id: `${kind}-action`,
+              kind,
+              enabled: true,
+              order: 1,
+              reference: '',
+              input: '',
+              failurePolicy: 'stop' as const,
+            },
+          ],
         },
       },
     );
@@ -207,14 +223,14 @@ it('edits an Agent selection and prompt with an event-variable preview and confi
   await render(
     async (container, change) => {
       await change('agent-action agent', 'agent-1');
-      await change('agent-action prompt template', 'Handle {{event.boundary}} {{event.phase}}');
+      await change('agent-action prompt template', 'Handle {{event.name}}');
       expect(value.actions[0]).toMatchObject({
         reference: 'agent-1',
-        promptTemplate: 'Handle {{event.boundary}} {{event.phase}}',
+        promptTemplate: 'Handle {{event.name}}',
       });
       expect(container.textContent).toContain('Engine: Fast');
-      expect(container.textContent).toContain('{{event.boundary}}');
-      expect(container.querySelector('[aria-label="agent-action prompt preview"]')?.textContent).toBe('Handle run before');
+      expect(container.textContent).toContain('{{event.name}}');
+      expect(container.querySelector('[aria-label="agent-action prompt preview"]')?.textContent).toBe('Handle user_message_before');
     },
     {
       initial,

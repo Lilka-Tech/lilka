@@ -25,6 +25,53 @@ describe('WorkspaceToolDispatcher', () => {
     expect(failure.nextStep).toContain('Do not retry or change arguments');
     expect(JSON.stringify(failure)).not.toContain('PRIVATE_PROVIDER_DETAIL');
   });
+  it('injects the execution scope into the tool args so project-scoped tools receive __activeProjectId', async () => {
+    let received: Record<string, unknown> | undefined;
+    const dispatcher = new WorkspaceToolDispatcher(
+      createPinoLoggerMock() as any,
+      {
+        values: () => [
+          {
+            name: 'list_guides',
+            group: 'workspace',
+            // Mirrors the real guide tool: it reads the active project from its first argument.
+            execute: async (args: Record<string, unknown>) => {
+              received = args;
+              if (!args.__activeProjectId) throw new Error('Guide discovery requires an active project');
+              return [{ id: 'g1' }];
+            },
+          },
+        ],
+      } as any,
+    );
+    const result = await dispatcher.execute('list_guides', {}, undefined, { projectId: 'project-1', agentId: 'agent-1' });
+    expect(result).toEqual([{ id: 'g1' }]);
+    expect(received?.__activeProjectId).toBe('project-1');
+    expect(received?.__activeAgentId).toBe('agent-1');
+  });
+
+  it('leaves args untouched when no execution scope is provided', async () => {
+    let received: Record<string, unknown> | undefined;
+    const dispatcher = new WorkspaceToolDispatcher(
+      createPinoLoggerMock() as any,
+      {
+        values: () => [
+          {
+            name: 'list_agencies',
+            group: 'workspace',
+            execute: async (args: Record<string, unknown>) => {
+              received = args;
+              return [];
+            },
+          },
+        ],
+      } as any,
+    );
+    await dispatcher.execute('list_agencies', { q: 'x' });
+    expect(received).toEqual({ q: 'x' });
+    expect('__activeProjectId' in (received ?? {})).toBe(false);
+  });
+
   const mockRegistry = {
     get: (name: string) => {
       if (name === 'list_agencies') {

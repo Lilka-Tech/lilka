@@ -132,7 +132,7 @@ describe('operational Hook Action adapters', () => {
     const events: unknown[] = [];
     await new HookRuntimeCoordinator().execute({
       plan: {
-        event: { boundary: 'tool', phase: 'after' },
+        event: 'tool_calling_after',
         revision: 'script-plan',
         definitions: [
           { id: 'hook', actions: [{ id: 'action', applicable: true, expression: 'always', config: { kind: 'script' }, failurePolicy: { kind: 'stop' } }] },

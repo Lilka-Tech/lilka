@@ -40,8 +40,7 @@ describe('Agent owned Hook lifecycle', () => {
       const definition = await db.getRepository(HookDefinitionEntity).save({
         ownerType: 'agent',
         ownerId: agentId,
-        boundary: 'run',
-        phase: 'before',
+        event: 'session_start',
         resolution: 'compose',
         enabled: true,
         order: 0,

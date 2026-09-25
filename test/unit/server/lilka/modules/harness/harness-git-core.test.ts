@@ -244,7 +244,7 @@ describe('Git-native harness core', () => {
         hooks: [
           {
             ref: 'hook:status',
-            event: { boundary: 'run', phase: 'before' },
+            event: 'session_start',
             resolution: 'compose',
             enabled: true,
             order: 0,

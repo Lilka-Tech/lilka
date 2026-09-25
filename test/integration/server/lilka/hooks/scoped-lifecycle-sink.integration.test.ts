@@ -9,11 +9,10 @@ import type { ExecutionTraceService } from '@/server/lilka/execution-traces/appl
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { PortableFilesystem } from '@/server/lilka/harness/portable/portable-filesystem.service';
 import { PortableRootResolver } from '@/server/lilka/harness/portable/portable-root-resolver.service';
-import { ScopedLifecycleSink } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
+import { ScopedLifecycleSink, type SinkLifecycleEvent } from '@/server/lilka/hooks/application/runtime/scoped-lifecycle-sink';
 import { HookConfigurationRepository } from '@/server/lilka/hooks/domain/hook-configuration.repository';
 import { LegacyHookStateMigrationSeed } from '@/server/lilka/hooks/outbound/migration/legacy-hook-state-migration.seed';
 import { HookContentStore } from '@/server/lilka/messages/domain/services/hook-content-store';
-import type { StableLifecycleEvent } from '@/server/lilka/messages/domain/services/stable-agent-lifecycle';
 import { HookLifecycleActionExecutor } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-action.executor';
 import { HookLifecycleTraceWriter } from '@/server/lilka/messages/outbound/adapters/hook-lifecycle-trace.writer';
 import { ScopedConversationContextPlanExecutor } from '@/server/lilka/messages/outbound/adapters/scoped-conversation-context-plan.executor';
@@ -31,7 +30,7 @@ describe('scoped lifecycle sink', () => {
   };
   const actionId = randomUUID();
   const seen: string[] = [];
-  const event = (phase: StableLifecycleEvent['phase']): StableLifecycleEvent => ({
+  const event = (phase: SinkLifecycleEvent['phase']): SinkLifecycleEvent => ({
     boundary: 'run',
     phase,
     operationId: 'run-1',
@@ -58,8 +57,7 @@ describe('scoped lifecycle sink', () => {
       {
         ownerType: 'project',
         ownerId: scope.project,
-        boundary: 'run',
-        phase: 'after',
+        event: 'session_end',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -112,20 +110,15 @@ describe('scoped lifecycle sink', () => {
     expect(seen).toEqual([actionId]);
   });
 
-  it('dispatches captured run, turn, model and cancellation boundaries', async () => {
+  it('dispatches captured session, turn and cancellation events (model dropped)', async () => {
     const projectId = randomUUID();
     const userId = randomUUID();
     const agentId = randomUUID();
     const seen: string[] = [];
-    for (const [boundary, phase] of [
-      ['run', 'before'],
-      ['turn', 'before'],
-      ['model', 'before'],
-      ['run', 'cancel'],
-    ] as const) {
+    for (const eventName of ['session_start', 'agent_message_before', 'run_cancel'] as const) {
       const id = randomUUID();
       await new HookConfigurationRepository(db).createDefinition(
-        { ownerType: 'project', ownerId: projectId, boundary, phase, resolution: 'compose', enabled: true, order: 0, revision: 1 },
+        { ownerType: 'project', ownerId: projectId, event: eventName, resolution: 'compose', enabled: true, order: 0, revision: 1 },
         [
           {
             id,
@@ -144,34 +137,33 @@ describe('scoped lifecycle sink', () => {
       db,
       async () => userId,
       async (_action, boundary) => {
-        seen.push(`${boundary.boundary}.${boundary.phase}`);
+        seen.push(boundary.eventName ?? `${boundary.boundary}.${boundary.phase}`);
         return {};
       },
     );
     const base = { ...event('before'), runId: randomUUID(), operationId: 'captured-boundaries', projectId, userId, agentId };
     await sink.emit(base);
     await sink.emit({ ...base, boundary: 'turn' });
-    await sink.emit({ ...base, boundary: 'model' });
+    // The `model` boundary was dropped: emitting it produces no event.
     const cancellation = new AbortController();
     cancellation.abort();
     await sink.emit({ ...base, phase: 'cancel', signal: cancellation.signal });
-    expect(seen).toEqual(['run.before', 'turn.before', 'model.before', 'run.cancel']);
+    expect(seen).toEqual(['session_start', 'agent_message_before', 'run_cancel']);
   });
 
   it('applies tool input and output patches to the payload passed across the boundary', async () => {
     const repository = new HookConfigurationRepository(db);
     const beforeId = randomUUID();
     const afterId = randomUUID();
-    for (const [phase, id] of [
-      ['before', beforeId],
-      ['after', afterId],
+    for (const [eventName, id] of [
+      ['tool_calling_before', beforeId],
+      ['tool_calling_after', afterId],
     ] as const) {
       await repository.createDefinition(
         {
           ownerType: 'agent',
           ownerId: scope.agent,
-          boundary: 'tool',
-          phase,
+          event: eventName,
           resolution: 'compose',
           enabled: true,
           order: 0,
@@ -245,8 +237,7 @@ describe('scoped lifecycle sink', () => {
       {
         ownerType: 'user',
         ownerId: scope.user,
-        boundary: 'context',
-        phase: 'before',
+        event: 'user_message_before',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -312,8 +303,7 @@ describe('scoped lifecycle sink', () => {
       {
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'context',
-        phase: 'before',
+        event: 'user_message_before',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -372,8 +362,7 @@ describe('scoped lifecycle sink', () => {
       {
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'context',
-        phase: 'before',
+        event: 'context_compression_before',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -408,7 +397,7 @@ describe('scoped lifecycle sink', () => {
       async () => userId,
       (action, boundary, owners, state) => executor.execute(action, boundary, owners, state),
     );
-    const event = {
+    const compressionEvent = {
       boundary: 'context' as const,
       phase: 'before' as const,
       operationId: 'compression',
@@ -418,10 +407,10 @@ describe('scoped lifecycle sink', () => {
       runId: randomUUID(),
       userId,
     };
-    const enabled = await sink.execute(event, { context: { tokenCount: 100 } });
+    const enabled = await sink.execute(compressionEvent, { context: { tokenCount: 100 } });
     expect(content.take((enabled.context as { messages: string }).messages)).toBe('compression-selected');
     await db.getRepository('HookDefinitionEntity').update({ id: definition.id }, { enabled: false });
-    const disabled = await sink.execute({ ...event, runId: randomUUID() }, { context: { tokenCount: 100 } });
+    const disabled = await sink.execute({ ...compressionEvent, runId: randomUUID() }, { context: { tokenCount: 100 } });
     expect((disabled.context as { messages?: string }).messages).toBeUndefined();
   });
 
@@ -433,8 +422,7 @@ describe('scoped lifecycle sink', () => {
       {
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'context',
-        phase: 'before',
+        event: 'context_compression_before',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -469,7 +457,7 @@ describe('scoped lifecycle sink', () => {
       async () => userId,
       (action, boundary, owners, state) => executor.execute(action, boundary, owners, state),
     );
-    const event = {
+    const compressionEvent = {
       boundary: 'context' as const,
       phase: 'before' as const,
       operationId: 'compression-threshold',
@@ -479,9 +467,9 @@ describe('scoped lifecycle sink', () => {
       operationKind: 'compression',
       runId: randomUUID(),
     };
-    const below = await sink.execute(event, { context: { tokenCount: 99 } });
+    const below = await sink.execute(compressionEvent, { context: { tokenCount: 99 } });
     expect((below.context as { messages?: string }).messages).toBeUndefined();
-    const above = await sink.execute({ ...event, runId: randomUUID() }, { context: { tokenCount: 100 } });
+    const above = await sink.execute({ ...compressionEvent, runId: randomUUID() }, { context: { tokenCount: 100 } });
     expect(content.take((above.context as { messages: string }).messages)).toBe('compression-selected');
   });
 
@@ -574,8 +562,7 @@ describe('scoped lifecycle sink', () => {
       {
         ownerType: 'project',
         ownerId: owner,
-        boundary: 'context',
-        phase: 'before',
+        event: 'user_message_before',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -624,6 +611,8 @@ describe('scoped lifecycle sink', () => {
         prompt: 'request',
       }),
     ).rejects.toThrow();
+    // context.error maps to no event (silent skip), but onBoundary still fires
+    // for every dispatched boundary — including the terminal error boundary.
     expect(boundaries).toEqual(['context.error']);
   });
 
@@ -645,7 +634,7 @@ describe('scoped lifecycle sink', () => {
         actionExecutionId: 'action-execution-1',
         actionId: actionId,
         planRevision: 'revision-1',
-        event: { boundary: 'run', phase: 'before' },
+        event: 'session_start',
         status: 'completed',
         attempt: 1,
         condition: { expression: 'always', matched: true },

@@ -5,8 +5,8 @@ import { useWorkspaceChrome } from '@/client/lilka/contexts/WorkspaceChromeConte
 import { HarnessKnowledgeContent } from '@/client/lilka/features/projects/harness/sections/HarnessKnowledgeContent';
 import { AgencyEditorShell } from '@/client/lilka/features/workshop/editors/agencies/AgencyEditorShell';
 import { AgentEditorShell } from '@/client/lilka/features/workshop/editors/agents/AgentEditorShell';
-import { DecisionEngineEditor } from '@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor';
 import { CommandEditorShell } from '@/client/lilka/features/workshop/editors/commands/CommandEditorShell';
+import { DecisionEngineEditor } from '@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor';
 import { ToolEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolEditorShell';
 import { ToolPackEditorShell } from '@/client/lilka/features/workshop/editors/tools/ToolPackEditorShell';
 import { WorkshopEmptyEditor } from '@/client/lilka/features/workshop/WorkshopEmptyEditor';
@@ -29,6 +29,7 @@ import { HarnessGeneralContent } from './sections/HarnessGeneralContent';
 import { HarnessGuidesContent } from './sections/HarnessGuidesContent';
 import { HarnessImprovementsContent } from './sections/HarnessImprovementsContent';
 import { HarnessMemoriesContent } from './sections/HarnessMemoriesContent';
+import { HarnessSecretsContent } from './sections/HarnessSecretsContent';
 import { HarnessSkillsContent } from './sections/HarnessSkillsContent';
 import { HarnessSubscriptionContent } from './sections/HarnessSubscriptionContent';
 import { HarnessTasksContent } from './sections/HarnessTasksContent';
@@ -358,6 +359,7 @@ const SECTION_DESCRIPTIONS: Record<string, string> = {
   guides: 'Project instructions, specifications, runbooks, and reference material available to agents.',
   chronicles: uiText('projects.harness.chronicles.listing.a1b2de'),
   knowledge: uiText('projects.knowledge.labs.owned.by.this.project.312315'),
+  secrets: uiText('secrets.harness.section.description.4e2a18'),
   recordings: uiText('projects.videos.captured.and.saved.in.this.project.start.recordings.1a262f'),
   triggers: uiText('projects.automations.and.triggers.configured.for.the.project.ed8e61'),
   improvements: uiText('projects.improvement.manager.proposals.automatic.approval.and.scheduling.through.self.346bdf'),
@@ -464,6 +466,8 @@ function renderSectionContent(sectionId: string, toast: ContentAreaProps['toast'
       return <HarnessChroniclesContent />;
     case 'knowledge':
       return <HarnessKnowledgeContent />;
+    case 'secrets':
+      return <HarnessSecretsContent />;
     case 'recordings':
       return <ProjectRecordingsSection embedded />;
     case 'triggers':

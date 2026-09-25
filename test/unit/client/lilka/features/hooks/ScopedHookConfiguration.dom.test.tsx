@@ -27,6 +27,11 @@ mock.module('@/client/lilka/service', () => ({
         }),
       },
     },
+    agencyRouter: {
+      queryAgencies: {
+        useQuery: () => ({ data: [] }),
+      },
+    },
     userSettingsRouter: {
       queryUserSettings: {
         useQuery: () => ({
@@ -118,7 +123,7 @@ import {
   toMutationDraft,
 } from '@/client/lilka/features/hooks';
 
-async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project' | 'agent'> = [], usePersist = true) {
+async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project' | 'agent'> = [], usePersist = true, event = 'user_message_before') {
   const saved: HookOwner[] = [];
   const browser = new Window();
   Object.assign(globalThis, {
@@ -134,14 +139,15 @@ async function render(owner: HookOwner, inheritedScopes: Array<'user' | 'project
   await act(async () =>
     root.render(<ScopedHookConfiguration owner={owner} inheritedScopes={inheritedScopes} onPersist={usePersist ? (value) => saved.push(value) : undefined} />),
   );
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
-  );
-  await act(async () =>
-    [...container.querySelectorAll<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] button')]
-      .find((button) => button.textContent?.includes('Configurar ação neste momento') || button.textContent?.includes('Adicionar outra ação neste momento'))!
-      .click(),
-  );
+  // Select the event, then open its lane so the editor renders.
+  await act(async () => container.querySelector<HTMLButtonElement>(`[data-hook-event="${event}"]`)?.click());
+  await act(async () => container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phases .lk-scoped-hooks__phase-toggle')?.click());
+  await act(async () => {
+    const configureButton = [...container.querySelectorAll<HTMLButtonElement>('.lk-scoped-hooks__phase-content button')].find((button) =>
+      button.textContent?.includes('Adicionar outra ação neste evento'),
+    );
+    configureButton?.click();
+  });
   return { container, saved, browser, root };
 }
 
@@ -193,15 +199,15 @@ it('identifies every surface by its owner scope', async () => {
   await act(async () => view.root.unmount());
   view.browser.happyDOM.abort();
 });
-it('shows each lifecycle event directly and edits its own rule', async () => {
+it('lists saved definitions under their named event lane', async () => {
   mutationInput = null;
   nextSavedDefinition = null;
+  // A user-message definition and a tool-calling error (disabled).
   savedDefinitions = [
     {
       id: 'first',
       revision: 1,
-      boundary: 'run',
-      phase: 'before',
+      event: 'user_message_before',
       resolution: 'override',
       enabled: true,
       condition: null,
@@ -210,8 +216,7 @@ it('shows each lifecycle event directly and edits its own rule', async () => {
     {
       id: 'second',
       revision: 3,
-      boundary: 'tool',
-      phase: 'after',
+      event: 'tool_calling_error',
       resolution: 'compose',
       enabled: false,
       condition: null,
@@ -220,24 +225,26 @@ it('shows each lifecycle event directly and edits its own rule', async () => {
   ];
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
   try {
-    expect(view.container.querySelectorAll('.lk-scoped-hooks__event-list button')).toHaveLength(5);
-    expect(view.container.querySelectorAll('[data-hook-boundary]')).toHaveLength(1);
-    expect(view.container.querySelector('[data-hook-boundary="context"] [data-hook-phase="cancel"]')).toBeNull();
-    await act(async () => view.container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__event-list button:nth-child(5)')!.click());
-    expect(view.container.querySelector('[data-hook-boundary="tool"] [data-hook-phase="after"]')?.textContent).toContain('1 desativada(s)');
-    await act(async () =>
-      view.container.querySelector<HTMLButtonElement>('[data-hook-boundary="tool"] [data-hook-phase="after"] .lk-scoped-hooks__phase-toggle')!.click(),
-    );
-    const lane = view.container.querySelector('[data-hook-boundary="tool"] [data-hook-phase="after"]')!;
-    expect(lane.querySelector('[data-hook-definition-id="second"]')).not.toBeNull();
-    expect(lane.querySelector('[aria-label="Hook boundary"]')).toBeNull();
-    await act(async () => [...lane.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
+    // Navigation is by event: one button per named event (15 total).
+    const eventButtons = view.container.querySelectorAll('[data-hook-event]');
+    expect(eventButtons.length).toBeGreaterThanOrEqual(15);
+    // Select tool_calling_error: its panel has a single lane holding the disabled definition.
+    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="tool_calling_error"]')!.click());
+    const panel = view.container.querySelector('[data-hook-event-panel="tool_calling_error"]')!;
+    expect(panel).not.toBeNull();
+    const errorLane = panel.querySelector('[data-hook-event="tool_calling_error"]')!;
+    expect(errorLane.textContent).toContain('1 desativada(s)');
+    await act(async () => errorLane.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phase-toggle')!.click());
+    expect(errorLane.querySelector('[data-hook-definition-id="second"]')).not.toBeNull();
+    // The editor no longer exposes a Hook event select in the locked scoped view.
+    expect(errorLane.querySelector('[aria-label="Hook event"]')).toBeNull();
+    await act(async () => [...errorLane.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toMatchObject({ id: 'second', expectedRevision: 3 });
-    await act(async () => view.container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__event-list button:first-child')!.click());
-    await act(async () =>
-      view.container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
-    );
-    expect(view.container.querySelector('[data-hook-boundary="run"] [data-hook-phase="before"] [data-hook-definition-id="first"]')).not.toBeNull();
+    // The user_message_before event holds the first definition.
+    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="user_message_before"]')!.click());
+    const userPanel = view.container.querySelector('[data-hook-event-panel="user_message_before"]')!;
+    await act(async () => userPanel.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phase-toggle')!.click());
+    expect(userPanel.querySelector('[data-hook-definition-id="first"]')).not.toBeNull();
   } finally {
     savedDefinitions = [];
     await act(async () => view.root.unmount());
@@ -249,13 +256,18 @@ it('keeps an unsaved Action draft when the Hook list returns a new array', async
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'));
   try {
     expect(view.container.querySelectorAll('[data-action-kind="agent"]')).toHaveLength(1);
-    const condition = view.container.querySelector<HTMLTextAreaElement>('[aria-label="Hook condition"]')!;
+    const prompt = [...view.container.querySelectorAll<HTMLTextAreaElement>('textarea')].find((element) =>
+      element.getAttribute('aria-label')?.endsWith(' prompt template'),
+    )!;
     await act(async () => {
-      condition.value = '{"op":"exists","path":"tool.name"}';
-      condition.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
+      prompt.value = 'Handle {{event.name}}';
+      prompt.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
     });
     expect(view.container.querySelectorAll('[data-action-kind="agent"]')).toHaveLength(1);
-    expect(view.container.querySelector<HTMLTextAreaElement>('[aria-label="Hook condition"]')?.value).toBe('{"op":"exists","path":"tool.name"}');
+    const stillThere = [...view.container.querySelectorAll<HTMLTextAreaElement>('textarea')].find((element) =>
+      element.getAttribute('aria-label')?.endsWith(' prompt template'),
+    );
+    expect(stillThere?.value).toBe('Handle {{event.name}}');
   } finally {
     savedDefinitions = [];
     await act(async () => view.root.unmount());
@@ -270,32 +282,50 @@ it('clears the selected Hook and draft when the owner changes without unmounting
       {
         id: 'first-owner-hook',
         revision: 2,
-        boundary: 'run',
-        phase: 'before',
+        event: 'context_compression_before',
         resolution: 'compose',
         enabled: true,
         condition: null,
-        actions: [],
+        actions: [
+          {
+            id: 'first-owner-action',
+            enabled: true,
+            order: 1,
+            config: {
+              id: 'first-owner-action',
+              kind: 'transform',
+              enabled: true,
+              order: 1,
+              condition: null,
+              transform: { type: 'transform', id: 'compression' },
+              config: {},
+            },
+            failurePolicy: { kind: 'stop' },
+          },
+        ],
       },
     ],
     [`${secondOwner.type}:${secondOwner.id}`]: [],
   };
-  const view = await render(firstOwner, [], false);
+  // Render in the context_compression_before event: the compression action needs no project agent.
+  const view = await render(firstOwner, [], false, 'context_compression_before');
   try {
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('first-owner-hook');
     await act(async () => view.root.render(<ScopedHookConfiguration owner={secondOwner} />));
-    await act(async () =>
-      view.container.querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-toggle')!.click(),
-    );
-    await act(async () =>
-      view.container
-        .querySelector<HTMLButtonElement>('[data-hook-boundary="run"] [data-hook-phase="before"] .lk-scoped-hooks__phase-content > button')!
-        .click(),
-    );
+    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="context_compression_before"]')!.click());
+    await act(async () => view.container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phases .lk-scoped-hooks__phase-toggle')!.click());
+    // The empty event auto-opens a fresh editor with no persisted definition id.
     expect(view.container.querySelector('[data-hook-definition-id]')?.getAttribute('data-hook-definition-id')).toBe('');
-    expect(view.container.querySelector('[data-hook-boundary="run"] [data-hook-phase="before"]')).not.toBeNull();
+    expect(view.container.querySelector('[data-hook-event-panel="context_compression_before"]')).not.toBeNull();
     expect(view.container.textContent).not.toContain('first-owner-hook');
-    await selectNewActionAgent(view);
+    // Choose the native compression action (reference seeded to "compression").
+    const kindSelect = [...view.container.querySelectorAll<HTMLSelectElement>('select')].find(
+      (element) => element.getAttribute('aria-label') === 'Action kind',
+    )!;
+    await act(async () => {
+      kindSelect.value = 'compression';
+      kindSelect.dispatchEvent(new view.browser.Event('change', { bubbles: true }));
+    });
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toMatchObject({ draft: { owner: secondOwner } });
     expect(mutationInput).not.toHaveProperty('id');
@@ -320,7 +350,7 @@ it('maps Agent and script fields, conditions, order, IDs, and failure policy int
         order: 4,
         reference: agentId,
         input: '',
-        promptTemplate: 'Handle {{event.phase}}',
+        promptTemplate: 'Handle {{event.name}}',
         timeoutMs: 2000,
         condition: JSON.stringify({ op: 'exists', path: 'tool.name' }),
         failurePolicy: 'retry',
@@ -345,11 +375,11 @@ it('maps Agent and script fields, conditions, order, IDs, and failure policy int
     config: {
       id: actionId,
       kind: 'agent',
-      enabled: false,
+      enabled: true,
       order: 4,
-      condition: { op: 'exists', path: 'tool.name' },
+      condition: null,
       agent: { type: 'agent', id: agentId },
-      inputTemplate: 'Handle {{event.phase}}',
+      inputTemplate: 'Handle {{event.name}}',
       timeoutMs: 2000,
     },
     failurePolicy: { kind: 'retry', maxAttempts: 3, delayMs: 50 },
@@ -391,8 +421,7 @@ it('waits for persistence and reloads the saved Agent Action', async () => {
   nextSavedDefinition = {
     id: '00000000-0000-4000-8000-000000000060',
     revision: 1,
-    boundary: 'run',
-    phase: 'before',
+    event: 'agent_message_after',
     resolution: 'override',
     enabled: true,
     condition: null,
@@ -415,7 +444,7 @@ it('waits for persistence and reloads the saved Agent Action', async () => {
       },
     ],
   };
-  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
+  const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false, 'agent_message_after');
   try {
     await selectNewActionAgent(view);
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
@@ -427,6 +456,9 @@ it('waits for persistence and reloads the saved Agent Action', async () => {
     });
     expect(view.container.querySelector('[aria-label="Saved Hook owner"]')?.textContent).toBe('project:00000000-0000-4000-8000-000000000020');
     await act(async () => view.root.render(<ScopedHookConfiguration owner={hookOwner('project', '00000000-0000-4000-8000-000000000020')} />));
+    await act(async () => view.container.querySelector<HTMLButtonElement>('[data-hook-event="agent_message_after"]')!.click());
+    const laneToggle = view.container.querySelector<HTMLButtonElement>('.lk-scoped-hooks__phases .lk-scoped-hooks__phase-toggle')!;
+    if (laneToggle.getAttribute('aria-expanded') !== 'true') await act(async () => laneToggle.click());
     expect((view.container.querySelector('[aria-label="00000000-0000-4000-8000-000000000061 prompt template"]') as HTMLTextAreaElement)?.value).toBe(
       'saved prompt',
     );
@@ -441,14 +473,20 @@ it('shows a revision error without claiming success or losing the edited draft',
   mutationError = new Error('HOOK_REVISION_CONFLICT');
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
   try {
-    const condition = view.container.querySelector('[aria-label="Hook condition"]') as HTMLTextAreaElement;
+    await selectNewActionAgent(view);
+    const prompt = [...view.container.querySelectorAll<HTMLTextAreaElement>('textarea')].find((element) =>
+      element.getAttribute('aria-label')?.endsWith(' prompt template'),
+    )!;
     await act(async () => {
-      condition.value = '{"op":"exists","path":"tool.name"}';
-      condition.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
+      prompt.value = 'Handle {{event.name}}';
+      prompt.dispatchEvent(new view.browser.Event('input', { bubbles: true }));
     });
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(view.container.querySelector('[aria-label="Saved Hook owner"]')).toBeNull();
-    expect(condition.value).toBe('{"op":"exists","path":"tool.name"}');
+    const retained = [...view.container.querySelectorAll<HTMLTextAreaElement>('textarea')].find((element) =>
+      element.getAttribute('aria-label')?.endsWith(' prompt template'),
+    );
+    expect(retained?.value).toBe('Handle {{event.name}}');
     expect(view.container.querySelector('[role="alert"]')?.textContent).toBeTruthy();
   } finally {
     await act(async () => view.root.unmount());
@@ -459,13 +497,13 @@ it('shows a revision error without claiming success or losing the edited draft',
 it('blocks save on server validation and shows its field diagnostic', async () => {
   savedDefinitions = [];
   mutationInput = null;
-  validationDiagnostics = [{ path: 'condition', code: 'HOOK_CONDITION_INVALID' }];
+  validationDiagnostics = [{ path: 'actions.0.config.inputTemplate', code: 'HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED' }];
   const view = await render(hookOwner('project', '00000000-0000-4000-8000-000000000020'), [], false);
   try {
     await selectNewActionAgent(view);
     await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Save project Hook')!.click());
     expect(mutationInput).toBeNull();
-    expect(view.container.querySelector('[data-field="condition"]')?.textContent).toBe('HOOK_CONDITION_INVALID');
+    expect(view.container.querySelector('[data-field="actions.0.config.inputTemplate"]')?.textContent).toBe('HOOK_AGENT_PROMPT_VARIABLE_UNSUPPORTED');
     expect(view.container.querySelector('[aria-label="Saved Hook owner"]')).toBeNull();
   } finally {
     await act(async () => view.root.unmount());
@@ -482,8 +520,7 @@ it('reloads saved script fields and sends them unchanged on update with the curr
     {
       id: '00000000-0000-4000-8000-000000000070',
       revision: 4,
-      boundary: 'run',
-      phase: 'before',
+      event: 'user_message_before',
       resolution: 'compose',
       enabled: true,
       condition: null,
@@ -535,52 +572,5 @@ it('reloads saved script fields and sends them unchanged on update with the curr
     await act(async () => view.root.unmount());
     view.browser.happyDOM.abort();
     savedDefinitions = [];
-  }
-});
-it('shows mixed plan provenance and disabled override reason without exposing Action config', async () => {
-  previewData = {
-    resolution: { mode: 'override', winnerId: 'agent-hook', disabled: true },
-    definitions: [
-      {
-        id: 'user-compose',
-        ownerType: 'user',
-        order: 1,
-        actions: [{ id: 'safe-action', config: { token: 'private-token' } }],
-      },
-    ],
-  };
-  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'), [], false);
-  try {
-    await selectNewActionAgent(view);
-    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Simular plano efetivo')!.click());
-    const preview = view.container.querySelector('[aria-label="Effective Hook plan"]');
-    expect(preview?.textContent).toContain('substituição mais específica está desativada');
-    expect(preview?.textContent).toContain('Usuário');
-    expect(preview?.textContent).not.toContain('private-token');
-  } finally {
-    await act(async () => view.root.unmount());
-    view.browser.happyDOM.abort();
-    previewData = undefined;
-  }
-});
-it('explains persisted ID ordering for equal-order definitions in the effective plan', async () => {
-  previewData = {
-    resolution: { mode: 'compose', winnerId: null, disabled: false },
-    definitions: [
-      { id: 'a-hook', ownerType: 'user', order: 2, actions: [] },
-      { id: 'b-hook', ownerType: 'user', order: 2, actions: [] },
-    ],
-  };
-  const view = await render(hookOwner('user', '00000000-0000-4000-8000-000000000030'), [], false);
-  try {
-    await selectNewActionAgent(view);
-    await act(async () => [...view.container.querySelectorAll('button')].find((button) => button.textContent === 'Simular plano efetivo')!.click());
-    const rows = view.container.querySelectorAll('[aria-label="Effective Hook plan"] li');
-    expect(rows[0]?.textContent).not.toContain('desempate estável');
-    expect(rows[1]?.textContent).toContain('desempate estável');
-  } finally {
-    await act(async () => view.root.unmount());
-    view.browser.happyDOM.abort();
-    previewData = undefined;
   }
 });

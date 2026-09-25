@@ -46,8 +46,7 @@ describe('event Hook runtime', () => {
       {
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'run',
-        phase: 'before',
+        event: 'session_start',
         resolution: 'compose',
         enabled: true,
         order: 0,
@@ -79,8 +78,7 @@ describe('event Hook runtime', () => {
       {
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'run',
-        phase: 'before',
+        event: 'session_start',
         resolution: 'compose',
         enabled: true,
         order: 1,
@@ -160,7 +158,7 @@ describe('event Hook runtime', () => {
     expect(events.map((item) => item.type)).toEqual(['hook.action.started', 'hook.action.completed', 'hook.action.skipped']);
     expect(events.find((item) => item.type === 'hook.action.completed')?.payload).toMatchObject({
       actionId,
-      event: { boundary: 'run', phase: 'before' },
+      event: 'session_start',
       trigger: { kind: 'event', id: trigger.id },
       condition: { matched: true },
       effectTypes: ['run.metadata.patch'],

@@ -132,20 +132,27 @@ export class FileOpsToolsProvider {
             const results: string[] = [];
             const searchInDirectory = async (dirPath: string) => {
               const dir = await opendir(dirPath);
-              for await (const entry of dir) {
-                const fullPath = join(dirPath, entry.name);
-                if (entry.isDirectory()) {
-                  await searchInDirectory(fullPath);
-                } else if (entry.isFile()) {
-                  try {
-                    const content = await readFile(fullPath, 'utf-8');
-                    if (content.includes(query)) {
-                      results.push(fullPath);
-                    }
-                  } catch {}
+              // Close the handle even if a nested walk throws mid-iteration; an
+              // interrupted `for await` does not auto-close, which would leak an fd.
+              try {
+                for await (const entry of dir) {
+                  if (entry.isDirectory()) {
+                    // Skip VCS/dependency directories: descending them is useless here
+                    // and opening a handle per node_modules subtree exhausts fds.
+                    if (entry.name === '.git' || entry.name === 'node_modules' || entry.name === '.hg' || entry.name === '.svn') continue;
+                    await searchInDirectory(join(dirPath, entry.name));
+                  } else if (entry.isFile()) {
+                    try {
+                      const content = await readFile(join(dirPath, entry.name), 'utf-8');
+                      if (content.includes(query)) {
+                        results.push(join(dirPath, entry.name));
+                      }
+                    } catch {}
+                  }
                 }
+              } finally {
+                await dir.close().catch(() => undefined);
               }
-              // `for await` already closed the handle; closing again throws ERR_DIR_CLOSED.
             };
             await searchInDirectory(validatedPath);
             return results.length > 0 ? results.join('\n') : `No matches for "${query}"`;

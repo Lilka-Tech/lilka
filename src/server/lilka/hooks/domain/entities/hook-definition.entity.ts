@@ -1,15 +1,14 @@
 import { Column, CreateDateColumn, Entity, Index, OneToMany, PrimaryGeneratedColumn, type Relation, UpdateDateColumn } from 'typeorm';
-import type { HookCondition, HookEvent } from '@/server/shared/hooks';
+import type { HookCondition, HookEventName } from '@/server/shared/hooks';
 import type { HookActionEntity } from './hook-action.entity';
 
 @Entity()
-@Index('IDX_hook_definition_scope_event', ['ownerType', 'ownerId', 'boundary', 'phase', 'resolution', 'order'])
+@Index('IDX_hook_definition_scope_event', ['ownerType', 'ownerId', 'event', 'resolution', 'order'])
 export class HookDefinitionEntity {
   @PrimaryGeneratedColumn('uuid') id!: string;
   @Column({ type: 'varchar' }) ownerType!: 'user' | 'project' | 'agent';
   @Column({ type: 'varchar' }) ownerId!: string;
-  @Column({ type: 'varchar' }) boundary!: HookEvent['boundary'];
-  @Column({ type: 'varchar' }) phase!: HookEvent['phase'];
+  @Column({ type: 'varchar' }) event!: HookEventName;
   @Column({ type: 'varchar' }) resolution!: 'override' | 'compose';
   @Column({ type: 'boolean', default: true }) enabled!: boolean;
   @Column({ type: 'integer', default: 0 }) order!: number;

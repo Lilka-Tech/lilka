@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { ExecutionTraceService } from '@/server/lilka/execution-traces/application/services/execution-trace.service';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import type { HookRuntimeEvent } from '@/server/lilka/hooks/application/runtime';
-import type { StableLifecycleEvent } from '../../domain/services/stable-agent-lifecycle';
+import type { EmittableLifecycleEvent } from '../../domain/services/stable-agent-lifecycle';
 
 @Injectable()
 export class HookLifecycleTraceWriter {
@@ -14,7 +14,7 @@ export class HookLifecycleTraceWriter {
     private readonly traces: ExecutionTraceService,
   ) {}
 
-  async record(runtime: HookRuntimeEvent, boundary: StableLifecycleEvent): Promise<void> {
+  async record(runtime: HookRuntimeEvent, boundary: EmittableLifecycleEvent): Promise<void> {
     const runId = boundary.runId ?? boundary.operationId;
     const pending = this.pending.get(runId) ?? [];
     pending.push(runtime);
@@ -22,7 +22,7 @@ export class HookLifecycleTraceWriter {
     await this.flush(boundary);
   }
 
-  async flush(boundary: StableLifecycleEvent): Promise<void> {
+  async flush(boundary: EmittableLifecycleEvent): Promise<void> {
     const runId = boundary.runId ?? boundary.operationId;
     const pending = this.pending.get(runId);
     if (!pending?.length || !boundary.projectId) return;

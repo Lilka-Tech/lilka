@@ -26,13 +26,13 @@ export class WorkspaceToolDispatcher {
 
   has(name: string): boolean {
     const result = this.getMap().has(name);
-    this.logger.info(`WorkspaceToolDispatcher.has name="${name}" result=${result}`);
+    this.logger.debug(`WorkspaceToolDispatcher.has name="${name}" result=${result}`);
     return result;
   }
 
   getSchema(name: string): ToolDefinition | null {
     const result = this.getMap().get(name);
-    this.logger.info(`WorkspaceToolDispatcher.getSchema name="${name}" found=${!!result}`);
+    this.logger.debug(`WorkspaceToolDispatcher.getSchema name="${name}" found=${!!result}`);
     return result ?? null;
   }
 
@@ -42,13 +42,26 @@ export class WorkspaceToolDispatcher {
     abortSignal?: AbortSignal,
     scope?: { projectId?: string | null; agentId?: string | null },
   ): Promise<unknown> {
-    this.logger.info(`WorkspaceToolDispatcher.execute name="${name}"`);
+    this.logger.debug(`WorkspaceToolDispatcher.execute name="${name}"`);
     const tool = this.getMap().get(name);
     if (!tool || !tool.execute) {
       throw new Error(`Workspace tool "${name}" not found or has no execute handler`);
     }
     try {
-      return await tool.execute(args, abortSignal, scope);
+      // Workspace tools read the active project/agent from their argument object
+      // (e.g. guide tools require `__activeProjectId`). Passing the scope only as a
+      // separate argument left those tools without a project — which surfaced as
+      // "Guide discovery requires an active project" on the System 1 path. Inject the
+      // scope into the args so every dispatch route provides the active context.
+      const scopedArgs =
+        scope && (scope.projectId != null || scope.agentId != null)
+          ? {
+              ...args,
+              ...(scope.projectId != null ? { __activeProjectId: scope.projectId } : {}),
+              ...(scope.agentId != null ? { __activeAgentId: scope.agentId } : {}),
+            }
+          : args;
+      return await tool.execute(scopedArgs, abortSignal, scope);
     } catch (error) {
       const failure = this.toFailure(name, error);
       this.logger.error(`Workspace tool ${name} failed code=${failure.code} error=${failure.error}`);
@@ -58,7 +71,7 @@ export class WorkspaceToolDispatcher {
 
   listAll(): ToolDefinition[] {
     const result = Array.from(this.getMap().values());
-    this.logger.info(`WorkspaceToolDispatcher.listAll count=${result.length}`);
+    this.logger.debug(`WorkspaceToolDispatcher.listAll count=${result.length}`);
     return result;
   }
 

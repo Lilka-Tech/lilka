@@ -62,6 +62,7 @@ import { ToolRegistryAdapter } from './outbound/adapters/tool-registry.adapter';
 import { CustomToolsMigrationSeed } from './outbound/bootstrap/custom-tools-migration.seed';
 import { TranscriptionToolsProvider } from './outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from './outbound/tools/system/bash/shell.tools';
+import { ShellCommandsToolsProvider } from './outbound/tools/system/bash/shell-commands.tools';
 import { AstGrepToolsProvider } from './outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from './outbound/tools/system/code/code.tools';
 import { CodeModeToolsProvider } from './outbound/tools/system/code-mode/code-mode.tools';
@@ -168,6 +169,7 @@ import { VideoEditingToolsProvider } from './outbound/tools/system/video/video-e
     GitTagToolsProvider,
     GitToolsProvider,
     ShellToolsProvider,
+    ShellCommandsToolsProvider,
     ComputerUseToolsProvider,
     CodeToolsProvider,
     AstGrepToolsProvider,

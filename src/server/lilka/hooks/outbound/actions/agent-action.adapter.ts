@@ -27,7 +27,7 @@ export class AgentActionAdapter {
   async execute(input: {
     agentId: string;
     inputTemplate: string;
-    event: { boundary: string; phase: string };
+    event: { name: string };
     parentRunId: string;
     path: readonly string[];
     signal?: AbortSignal;

@@ -32,7 +32,12 @@ describe('System One normal chat adapter', () => {
       claimClosedCheckpoint: async (id: string, version: number, checkpoint: any) => {
         const row = rows.get(id);
         if (row?.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
-        rows.set(id, { ...row, status: 'running', checkpointVersion: version + 1, closedCheckpoint: checkpoint });
+        rows.set(id, {
+          ...row,
+          status: 'running',
+          checkpointVersion: version + 1,
+          closedCheckpoint: checkpoint,
+        });
         return true;
       },
     };
@@ -45,24 +50,58 @@ describe('System One normal chat adapter', () => {
                 requestId: 'request-restart',
                 toolCallId: 'call-1',
                 toolName: 'file_read',
-                schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
-                observations: [{ toolCallId: 'old-call', toolName: 'file_list', ok: true, result: 'package.json' }],
+                schema: {
+                  type: 'object',
+                  properties: { path: { type: 'string' } },
+                  required: ['path'],
+                },
+                observations: [
+                  {
+                    toolCallId: 'old-call',
+                    toolName: 'file_list',
+                    ok: true,
+                    result: 'package.json',
+                  },
+                ],
                 completedEffectFingerprints: [JSON.stringify(['file_list', {}])],
               };
               const saved = await checkpoints.suspend({
                 runId: input.generationRunId,
                 ownerId: 'owner-1' as any,
                 pending,
-                startInput: { conversationId: input.conversationId, agentId: input.agentId, userPrompt: input.userPrompt },
+                startInput: {
+                  conversationId: input.conversationId,
+                  agentId: input.agentId,
+                  userPrompt: input.userPrompt,
+                },
               });
-              yield { type: 'closed-input-request', requestId: pending.requestId, version: saved.version, schema: pending.schema } as any;
+              yield {
+                type: 'closed-input-request',
+                requestId: pending.requestId,
+                version: saved.version,
+                schema: pending.schema,
+              } as any;
               await checkpoints.waitForResume(input.generationRunId, input.abortSignal);
             } else {
-              expect(input.systemOneResume.observations).toEqual([{ toolCallId: 'old-call', toolName: 'file_list', ok: true, result: 'package.json' }]);
+              expect(input.systemOneResume.observations).toEqual([
+                {
+                  toolCallId: 'old-call',
+                  toolName: 'file_list',
+                  ok: true,
+                  result: 'package.json',
+                },
+              ]);
               expect(input.systemOneResume.completedEffectFingerprints).toEqual([JSON.stringify(['file_list', {}])]);
-              expect(input.systemOneResume.values).toEqual({ path: 'package.json' });
+              expect(input.systemOneResume.values).toEqual({
+                path: 'package.json',
+              });
               effects.count += 1;
-              yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'file_read', output: 'NestJS 11' } as any;
+              yield {
+                type: 'tool-result',
+                toolCallId: 'call-1',
+                toolName: 'file_read',
+                output: 'NestJS 11',
+              } as any;
             }
             return 'done';
           },
@@ -79,13 +118,21 @@ describe('System One normal chat adapter', () => {
       );
     const effects = { count: 0 };
     const first = makeService(new SystemOneCheckpointService(new ClosedExecutionCheckpointService(repository as any)), effects);
-    const run = await first.start({ conversationId: 'conversation-1' as any, agentId: 'agent-1' as any, userPrompt: 'Read package' });
+    const run = await first.start({
+      conversationId: 'conversation-1' as any,
+      agentId: 'agent-1' as any,
+      userPrompt: 'Read package',
+    });
     for (let i = 0; i < 30 && rows.get(run.runId)?.status !== 'waiting_input'; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
     expect(rows.get(run.runId).closedCheckpoint.startInput.userPrompt).toBe('Read package');
     first.onModuleDestroy();
     const restarted = makeService(new SystemOneCheckpointService(new ClosedExecutionCheckpointService(repository as any)), effects);
     try {
-      await restarted.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { path: 'package.json' } });
+      await restarted.resumeClosedExecution({
+        runId: run.runId,
+        expectedVersion: 1,
+        values: { path: 'package.json' },
+      });
       for (let i = 0; i < 30 && rows.get(run.runId)?.status !== 'completed'; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
       expect(rows.get(run.runId).status).toBe('completed');
       expect(effects.count).toBe(1);
@@ -113,7 +160,12 @@ describe('System One normal chat adapter', () => {
       claimClosedCheckpoint: async (id: string, version: number, checkpoint: any) => {
         const row = rows.get(id);
         if (row?.status !== 'waiting_input' || row.checkpointVersion !== version) return false;
-        rows.set(id, { ...row, status: 'running', checkpointVersion: version + 1, closedCheckpoint: checkpoint });
+        rows.set(id, {
+          ...row,
+          status: 'running',
+          checkpointVersion: version + 1,
+          closedCheckpoint: checkpoint,
+        });
         return true;
       },
     };
@@ -126,15 +178,33 @@ describe('System One normal chat adapter', () => {
             requestId: 'request-1',
             toolCallId: 'call-1',
             toolName: 'file_read',
-            schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+            schema: {
+              type: 'object',
+              properties: { path: { type: 'string' } },
+              required: ['path'],
+            },
             observations: [],
             completedEffectFingerprints: [],
           };
-          const saved = await checkpoints.suspend({ runId: input.generationRunId, ownerId: 'owner-1' as any, pending });
-          yield { type: 'closed-input-request', requestId: pending.requestId, version: saved.version, schema: pending.schema } as any;
+          const saved = await checkpoints.suspend({
+            runId: input.generationRunId,
+            ownerId: 'owner-1' as any,
+            pending,
+          });
+          yield {
+            type: 'closed-input-request',
+            requestId: pending.requestId,
+            version: saved.version,
+            schema: pending.schema,
+          } as any;
           const values = await checkpoints.waitForResume(input.generationRunId, input.abortSignal);
           effects += 1;
-          yield { type: 'tool-result', toolCallId: pending.toolCallId, toolName: pending.toolName, output: values.path } as any;
+          yield {
+            type: 'tool-result',
+            toolCallId: pending.toolCallId,
+            toolName: pending.toolName,
+            output: values.path,
+          } as any;
           return 'done';
         },
       } as any,
@@ -149,14 +219,28 @@ describe('System One normal chat adapter', () => {
       checkpoints,
     );
     try {
-      const run = await service.start({ conversationId: 'conversation-1' as any, agentId: 'agent-1' as any, userPrompt: 'Read package' });
+      const run = await service.start({
+        conversationId: 'conversation-1' as any,
+        agentId: 'agent-1' as any,
+        userPrompt: 'Read package',
+      });
       for (let i = 0; i < 30 && !(await service.queryRunById(run.runId))?.waitingInput; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
       expect(rows.get(run.runId).status).toBe('waiting_input');
       expect((await service.queryRunById(run.runId))?.waitingInput).toMatchObject({ requestId: 'request-1', version: 1 });
       expect(effects).toBe(0);
-      await expect(service.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { path: 42 } })).rejects.toThrow();
+      await expect(
+        service.resumeClosedExecution({
+          runId: run.runId,
+          expectedVersion: 1,
+          values: { path: 42 },
+        }),
+      ).rejects.toThrow();
       expect(rows.get(run.runId).status).toBe('waiting_input');
-      await service.resumeClosedExecution({ runId: run.runId, expectedVersion: 1, values: { path: 'package.json' } });
+      await service.resumeClosedExecution({
+        runId: run.runId,
+        expectedVersion: 1,
+        values: { path: 'package.json' },
+      });
       for (let i = 0; i < 30 && rows.get(run.runId)?.status !== 'completed'; i += 1) await new Promise((resolve) => setTimeout(resolve, 5));
       expect(rows.get(run.runId).status).toBe('completed');
       expect(effects).toBe(1);
@@ -168,8 +252,77 @@ describe('System One normal chat adapter', () => {
     }
   });
 
+  it('excludes project-required tools from the System 1 tool set when there is no active project', async () => {
+    // Problem B: without a project, guide discovery / conversation-scoped tools hard-require a
+    // project and would fail at runtime. The tool-set building path must drop them so the model
+    // never selects them and never hits "requires an active project".
+    const permissions = [
+      { kind: 'tool', tool: { name: 'list_guides' } },
+      { kind: 'tool', tool: { name: 'read_guide' } },
+      { kind: 'tool', tool: { name: 'search_guides' } },
+      { kind: 'tool', tool: { name: 'list_recent_conversations' } },
+      { kind: 'tool', tool: { name: 'file_read' } },
+    ];
+    const builtWith: string[][] = [];
+    const makeAdapter = () =>
+      new SystemOneChatAdapter(
+        { resolve: async () => ({ toolPermissions: permissions, skills: [] }) } as any,
+        {
+          buildToolSet: async (received: any[]) => {
+            builtWith.push(received.map((permission) => permission.tool?.name).filter(Boolean));
+            return {};
+          },
+        } as any,
+        {} as any,
+        {} as any,
+      );
+    // The provider is asked for a decision after the tool set is built; return an immediate
+    // `blocked` so the run terminates cleanly right after `buildToolSet` was recorded.
+    globalThis.fetch = (async (_url: string | URL | Request, options?: RequestInit) => {
+      const request = JSON.parse(String(options?.body));
+      const questionId = Object.keys(request.questions)[0];
+      return Response.json({ answers: { [questionId]: { type: 'choice', choice: 'blocked' } } });
+    }) as typeof fetch;
+
+    const runOnce = async (projectId?: string) => {
+      const stream = makeAdapter().run({
+        agent: { id: 'agent-1', defaultResponses: [] } as any,
+        model: {
+          name: 'jev-latest',
+          provider: { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' },
+        } as any,
+        userSettings: {} as any,
+        userPrompt: 'List the guides',
+        conversationId: 'conversation-1' as any,
+        generationRunId: 'run-1' as any,
+        projectId: projectId as any,
+      } as any);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+    };
+
+    await runOnce(undefined);
+    expect(builtWith.at(-1)).not.toContain('list_guides');
+    expect(builtWith.at(-1)).not.toContain('read_guide');
+    expect(builtWith.at(-1)).not.toContain('search_guides');
+    expect(builtWith.at(-1)).not.toContain('list_recent_conversations');
+    // Non project-scoped tools stay available.
+    expect(builtWith.at(-1)).toContain('file_read');
+
+    await runOnce('project-1');
+    // With an active project the same project-scoped tools are kept.
+    expect(builtWith.at(-1)).toContain('list_guides');
+    expect(builtWith.at(-1)).toContain('list_recent_conversations');
+    expect(builtWith.at(-1)).toContain('file_read');
+  });
+
   it('selects choice from the ordinary model sequence and persists the selected answer', async () => {
-    const model = { id: 'choice-1', name: 'jev-latest', interactionKind: 'choice', provider: { name: 'typesafe' } };
+    const model = {
+      id: 'choice-1',
+      name: 'jev-latest',
+      interactionKind: 'choice',
+      provider: { name: 'typesafe' },
+    };
     const agentGraph = createSystemOneGraphPreset();
     const capturedGraphs: unknown[] = [];
     const calls: string[] = [];
@@ -200,7 +353,11 @@ describe('System One normal chat adapter', () => {
         findContextHistoryByConversationId: async () => [...history],
         createUserConversationMessage: async (_id: string, _parts: unknown, _author: string, runId: string) => {
           userWrites += 1;
-          const message = { id: 'user-1', role: 'user', generationRunId: runId };
+          const message = {
+            id: 'user-1',
+            role: 'user',
+            generationRunId: runId,
+          };
           history.push(message);
           return message;
         },
@@ -221,9 +378,21 @@ describe('System One normal chat adapter', () => {
       } as any,
       {
         queryById: async () => ({ id: 'conversation-1' }),
-        touch: async () => ({ id: 'conversation-1', kind: ConversationKind.AGENT, surface: ConversationSurface.CHAT, projectId: null }),
+        touch: async () => ({
+          id: 'conversation-1',
+          kind: ConversationKind.AGENT,
+          surface: ConversationSurface.CHAT,
+          projectId: null,
+        }),
       } as any,
-      { resolve: async (prompt: string) => ({ prompt, parts: [], explicitSkills: [], fileMentions: [] }) } as any,
+      {
+        resolve: async (prompt: string) => ({
+          prompt,
+          parts: [],
+          explicitSkills: [],
+          fileMentions: [],
+        }),
+      } as any,
       { resolve: async () => [] } as any,
       new AssistantStreamCollectorService(),
       {
@@ -240,7 +409,12 @@ describe('System One normal chat adapter', () => {
       { hasPending: () => false, cancelPending: () => undefined } as any,
       { isPaused: () => false, clear: () => undefined } as any,
       new FallbackContinuationService(),
-      { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as any,
+      {
+        info: () => {},
+        warn: () => {},
+        error: () => {},
+        debug: () => {},
+      } as any,
     );
     (useCase as any).systemOneChat = {
       run: (input: any) => {
@@ -251,8 +425,18 @@ describe('System One normal chat adapter', () => {
             signalFirstGraphReady();
             await firstRunPaused;
           }
-          yield { type: 'tool-call', toolCallId: 'call-1', toolName: 'package_version', input: {} } as any;
-          yield { type: 'tool-result', toolCallId: 'call-1', toolName: 'package_version', output: '11.0.0' } as any;
+          yield {
+            type: 'tool-call',
+            toolCallId: 'call-1',
+            toolName: 'package_version',
+            input: {},
+          } as any;
+          yield {
+            type: 'tool-result',
+            toolCallId: 'call-1',
+            toolName: 'package_version',
+            output: '11.0.0',
+          } as any;
           yield { type: 'text-delta', text: '11.0.0' } as any;
           yield { type: 'finish', finishReason: 'stop' } as any;
           return {
@@ -261,7 +445,14 @@ describe('System One normal chat adapter', () => {
             finishReason: 'stop',
             providerMetadata: {
               engine: 'system-one',
-              observations: [{ toolCallId: 'call-1', toolName: 'package_version', ok: true, result: '11.0.0' }],
+              observations: [
+                {
+                  toolCallId: 'call-1',
+                  toolName: 'package_version',
+                  ok: true,
+                  result: '11.0.0',
+                },
+              ],
               terminal: { source: 'tool_result', toolCallId: 'call-1' },
             },
           };
@@ -288,8 +479,18 @@ describe('System One normal chat adapter', () => {
     expect(capturedGraphs[0]).not.toBe(agentGraph);
     expect(saved.text).toBe('11.0.0');
     expect(saved.providerMetadata.engine).toBe('system-one');
-    expect(saved.providerMetadata.observations).toEqual([{ toolCallId: 'call-1', toolName: 'package_version', ok: true, result: '11.0.0' }]);
-    expect(saved.providerMetadata.terminal).toEqual({ source: 'tool_result', toolCallId: 'call-1' });
+    expect(saved.providerMetadata.observations).toEqual([
+      {
+        toolCallId: 'call-1',
+        toolName: 'package_version',
+        ok: true,
+        result: '11.0.0',
+      },
+    ]);
+    expect(saved.providerMetadata.terminal).toEqual({
+      source: 'tool_result',
+      toolCallId: 'call-1',
+    });
     expect(saved.streamParts.map((part: any) => part.type)).toEqual(['tool-call', 'tool-result', 'text-delta']);
     expect(saved.finishReason).toBe('stop');
     expect(chunks).toContainEqual({ type: 'text-delta', text: '11.0.0' });
@@ -342,7 +543,9 @@ describe('System One normal chat adapter', () => {
         requests.length === 1
           ? 'tool:package_version'
           : Object.keys(request.questions.next_action.criteria).find((candidate) => candidate.startsWith('result:'));
-      return Response.json({ answers: { next_action: { type: 'choice', choice: id } } });
+      return Response.json({
+        answers: { next_action: { type: 'choice', choice: id } },
+      });
     }) as typeof fetch;
     const adapter = new SystemOneChatAdapter(
       {
@@ -367,13 +570,27 @@ describe('System One normal chat adapter', () => {
       {} as any,
     );
     const stream = adapter.run({
-      agent: { id: 'agent-1', defaultResponses: [], systemPrompt: 'Use evidence' } as any,
-      model: { name: 'jev-latest', provider: { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' } } as any,
+      agent: {
+        id: 'agent-1',
+        defaultResponses: [],
+        systemPrompt: 'Use evidence',
+      } as any,
+      model: {
+        name: 'jev-latest',
+        provider: {
+          name: 'typesafe',
+          apiKey: 'test-key',
+          baseUrl: 'https://api.typesafe.ai/v1',
+        },
+      } as any,
       userSettings: {} as any,
       userPrompt: 'Qual versão do NestJS?',
       systemPrompt: 'Use evidence',
       instructionBlocks: [
-        { source: 'project-instructions', content: 'Respect workspace boundaries' },
+        {
+          source: 'project-instructions',
+          content: 'Respect workspace boundaries',
+        },
         { source: 'conversation', content: 'Prior user message: dependencies' },
       ],
       userMessages: ['Earlier: project setup', 'Qual versão do NestJS?'],
@@ -400,7 +617,15 @@ describe('System One normal chat adapter', () => {
     expect(endpoints).toEqual(['https://api.typesafe.ai/v1/systemone', 'https://api.typesafe.ai/v1/systemone']);
     expect(lifecycle).toEqual(['before:package_version:pending', 'after:package_version:completed']);
     expect(requests[0].state).toMatchObject({
-      instructions: { agent: 'Use evidence', blocks: [{ source: 'project-instructions', content: 'Respect workspace boundaries' }] },
+      instructions: {
+        agent: 'Use evidence',
+        blocks: [
+          {
+            source: 'project-instructions',
+            content: 'Respect workspace boundaries',
+          },
+        ],
+      },
       context: [{ source: 'conversation', content: 'Prior user message: dependencies' }],
       userMessages: ['Earlier: project setup', 'Qual versão do NestJS?'],
     });
@@ -425,7 +650,14 @@ describe('typed System One transport', () => {
     maxProviderCalls: 2,
     nodes: [
       kind === 'noul'
-        ? { id: 'question', kind: 'noul' as const, prompt: 'Done?', enabled: true, order: 0, threshold: 0.8 }
+        ? {
+            id: 'question',
+            kind: 'noul' as const,
+            prompt: 'Done?',
+            enabled: true,
+            order: 0,
+            threshold: 0.8,
+          }
         : {
             id: 'question',
             kind: 'score' as const,
@@ -438,9 +670,23 @@ describe('typed System One transport', () => {
             ],
             ranges: [{ id: 'high', minimum: 0.7, maximum: 1 }],
           },
-      { id: 'terminal', kind: 'terminal' as const, result: 'completed' as const, reason: 'Done' },
+      {
+        id: 'terminal',
+        kind: 'terminal' as const,
+        result: 'completed' as const,
+        reason: 'Done',
+      },
     ],
-    edges: [{ id: 'route', from: 'question', port, to: 'terminal', priority: 0, enabled: true }],
+    edges: [
+      {
+        id: 'route',
+        from: 'question',
+        port,
+        to: 'terminal',
+        priority: 0,
+        enabled: true,
+      },
+    ],
   });
   const run = async (decisionGraph: ReturnType<typeof graph>, outputModalities: string[], provider?: { name: string; baseUrl: string; apiKey?: string }) => {
     const stream = adapter().run({
@@ -450,7 +696,11 @@ describe('typed System One transport', () => {
         name: 'jev-latest',
         interactionKind: 'choice',
         outputModalities,
-        provider: provider ?? { name: 'typesafe', apiKey: 'test-key', baseUrl: 'https://api.typesafe.ai/v1' },
+        provider: provider ?? {
+          name: 'typesafe',
+          apiKey: 'test-key',
+          baseUrl: 'https://api.typesafe.ai/v1',
+        },
       } as any,
       userSettings: {} as any,
       userPrompt: 'Evaluate',
@@ -480,7 +730,11 @@ describe('typed System One transport', () => {
     }) as typeof fetch;
     const configured = graph('noul', 'match');
     const result = await run(
-      { ...configured, entryNodeId: 'terminal', nodes: configured.nodes.map((node) => (node.kind === 'noul' ? { ...node, enabled: false } : node)) },
+      {
+        ...configured,
+        entryNodeId: 'terminal',
+        nodes: configured.nodes.map((node) => (node.kind === 'noul' ? { ...node, enabled: false } : node)),
+      },
       ['decision:choice'],
     );
     expect(result.text).toBe('Done');
@@ -491,10 +745,16 @@ describe('typed System One transport', () => {
     const requests: any[] = [];
     globalThis.fetch = (async (_url, options) => {
       requests.push(JSON.parse(String(options?.body)));
-      return Response.json({ answers: { question: { type: 'noul', noul: 0.9 } } });
+      return Response.json({
+        answers: { question: { type: 'noul', noul: 0.9 } },
+      });
     }) as typeof fetch;
     const result = await run(graph('noul', 'match'), ['decision:choice', 'decision:noul']);
-    expect(requests[0].questions.question).toEqual({ type: 'noul', instructions: 'Done?', criteria: {} });
+    expect(requests[0].questions.question).toEqual({
+      type: 'noul',
+      instructions: 'Done?',
+      criteria: {},
+    });
     expect(result.text).toBe('Done');
     expect(result.providerMetadata?.graphRevision).toBe(4);
   });
@@ -503,13 +763,26 @@ describe('typed System One transport', () => {
     const endpoints: string[] = [];
     globalThis.fetch = (async (url) => {
       endpoints.push(String(url));
-      return Response.json({ answers: { question: { type: 'noul', noul: 0.9 } } });
+      return Response.json({
+        answers: { question: { type: 'noul', noul: 0.9 } },
+      });
     }) as typeof fetch;
     const local = { name: 'laya-local', baseUrl: 'http://127.0.0.1:1235/v1' };
     expect((await run(graph('noul', 'match'), ['decision:noul'], local)).text).toBe('Done');
     expect(endpoints).toEqual(['http://127.0.0.1:1235/v1/systemone']);
-    const rejected = await run(graph('noul', 'match'), ['decision:noul'], { name: 'laya-local', baseUrl: 'https://example.com/v1' });
-    expect(rejected.finishReason).toBe('invalid_route');
+    const rejected = await run(graph('noul', 'match'), ['decision:noul'], {
+      name: 'laya-local',
+      baseUrl: 'https://example.com/v1',
+    }).then(
+      () => {
+        throw new Error('expected the untrusted remote to abort');
+      },
+      (error: unknown) => error as Error,
+    );
+    // A non-loopback Laya endpoint without credentials is a config failure: it must
+    // abort the run (never reach the network), not silently route an error port.
+    expect(rejected.message).toContain('SYSTEM_ONE_PROVIDER_UNREACHABLE');
+    expect(rejected.message).toContain('TYPESAFE_API_KEY_REQUIRED');
     expect(endpoints).toHaveLength(1);
   });
 
@@ -517,7 +790,12 @@ describe('typed System One transport', () => {
     globalThis.fetch = (async () => Response.json({ answers: {} })) as typeof fetch;
     const result = await run(graph('noul', 'abstain'), ['decision:noul']);
     expect(result.text).toBe('Done');
-    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', answer: { kind: 'abstain' } }));
+    expect(result.providerMetadata?.graphPath).toContainEqual(
+      expect.objectContaining({
+        nodeId: 'question',
+        answer: { kind: 'abstain' },
+      }),
+    );
     expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ routeId: 'route' }));
   });
 
@@ -525,47 +803,198 @@ describe('typed System One transport', () => {
     globalThis.fetch = (async () => Response.json({ answers: {} })) as typeof fetch;
     const result = await run(graph('noul', 'match'), ['decision:noul']);
     expect(result.finishReason).toBe('invalid_route');
-    expect(result.providerMetadata?.terminal).toMatchObject({ code: 'DECISION_GRAPH_ROUTE_MISSING:question' });
+    expect(result.providerMetadata?.terminal).toMatchObject({
+      code: 'DECISION_GRAPH_ROUTE_MISSING:question',
+    });
   });
 
   it('sends Score and follows its configured range', async () => {
     const requests: any[] = [];
     globalThis.fetch = (async (_url, options) => {
       requests.push(JSON.parse(String(options?.body)));
-      return Response.json({ answers: { question: { type: 'score', score: 0.9, probabilities: { 0: 0.1, 1: 0.9 } } } });
+      return Response.json({
+        answers: {
+          question: {
+            type: 'score',
+            score: 0.9,
+            probabilities: { 0: 0.1, 1: 0.9 },
+          },
+        },
+      });
     }) as typeof fetch;
     const result = await run(graph('score', 'high'), ['decision:score']);
-    expect(requests[0].questions.question).toEqual({ type: 'score', instructions: 'Risk?', criteria: ['Low', 'High'] });
+    expect(requests[0].questions.question).toEqual({
+      type: 'score',
+      instructions: 'Risk?',
+      criteria: ['Low', 'High'],
+    });
     expect(result.text).toBe('Done');
   });
 
-  it('uses the configured error route after transport failure', async () => {
+  it('aborts the run with a surfaced provider-unreachable error on a non-OK HTTP transport failure', async () => {
     globalThis.fetch = (async () => new Response('unavailable', { status: 503 })) as typeof fetch;
-    const result = await run(graph('noul', 'error'), ['decision:noul']);
-    expect(result.text).toBe('Done');
-    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', kind: 'route', routeId: 'route' }));
+    // A transport failure (the model never returned a valid decision response) must
+    // abort the run so the client sees a real error — never route the graph `error`
+    // port to an empty terminal. The surfaced message names the provider + endpoint.
+    await expect(run(graph('noul', 'error'), ['decision:noul'])).rejects.toThrow(
+      /SYSTEM_ONE_PROVIDER_UNREACHABLE: typesafe at https:\/\/api\.typesafe\.ai\/v1\/systemone \(TYPESAFE_HTTP_503\)/,
+    );
   });
 
-  it('follows the configured error route after a provider timeout', async () => {
+  it('aborts the run when the provider connection fails at the socket level', async () => {
     globalThis.fetch = (async () => {
-      throw new DOMException('request timed out', 'TimeoutError');
+      throw new TypeError('fetch failed');
     }) as typeof fetch;
+    await expect(run(graph('noul', 'error'), ['decision:noul'])).rejects.toThrow(
+      /SYSTEM_ONE_PROVIDER_UNREACHABLE: typesafe at https:\/\/api\.typesafe\.ai\/v1\/systemone \(connection failed\)/,
+    );
+  });
+
+  it('aborts the run when the provider API key is required', async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      return Response.json({});
+    }) as typeof fetch;
+    await expect(
+      run(graph('noul', 'error'), ['decision:noul'], {
+        name: 'typesafe',
+        baseUrl: 'https://api.typesafe.ai/v1',
+      }),
+    ).rejects.toThrow(/SYSTEM_ONE_PROVIDER_UNREACHABLE:.*\(TYPESAFE_API_KEY_REQUIRED\)/);
+    expect(calls).toBe(0);
+  });
+
+  it('still routes a genuine decode failure on a received response to the error port', async () => {
+    // A real HTTP-200 response with a malformed answer shape is a genuine model
+    // decision-error (not a transport failure): it must keep routing through the
+    // graph `error` port instead of aborting the run.
+    globalThis.fetch = (async () =>
+      Response.json({
+        answers: { question: { type: 'noul', noul: 'not-a-number' } },
+      })) as typeof fetch;
     const result = await run(graph('noul', 'error'), ['decision:noul']);
     expect(result.text).toBe('Done');
-    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', effect: 'SYSTEM_ONE_PROVIDER_ERROR' }));
+    expect(result.providerMetadata?.graphPath).toContainEqual(
+      expect.objectContaining({
+        nodeId: 'question',
+        effect: 'SYSTEM_ONE_PROVIDER_ERROR',
+      }),
+    );
     expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ routeId: 'route' }));
   });
 
-  it('records a safe provider error code without persisting transport secrets', async () => {
+  it('propagates a provider timeout without routing to the error port', async () => {
+    globalThis.fetch = (async () => {
+      throw new DOMException('request timed out', 'TimeoutError');
+    }) as typeof fetch;
+    await expect(run(graph('noul', 'error'), ['decision:noul'])).rejects.toThrow(/SYSTEM_ONE_PROVIDER_UNREACHABLE/);
+  });
+
+  it('surfaces a provider transport failure without persisting transport secrets', async () => {
     const secret = 'Bearer super-secret-token';
     globalThis.fetch = (async () => {
       throw new Error(`https://private.example/path Authorization: ${secret} body=private`);
     }) as typeof fetch;
-    const result = await run(graph('noul', 'error'), ['decision:noul']);
-    expect(result.text).toBe('Done');
-    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', effect: 'SYSTEM_ONE_PROVIDER_ERROR' }));
-    expect(JSON.stringify(result.providerMetadata)).not.toContain(secret);
-    expect(JSON.stringify(result.providerMetadata)).not.toContain('private.example');
-    expect(JSON.stringify(result.providerMetadata)).not.toContain('body=private');
+    const surfaced = await run(graph('noul', 'error'), ['decision:noul']).then(
+      () => {
+        throw new Error('expected the run to abort');
+      },
+      (error: unknown) => error as Error,
+    );
+    // The surfaced message classifies the raw rejection into a safe reason and never
+    // interpolates the secret-bearing fetch error text.
+    expect(surfaced.message).not.toContain(secret);
+    expect(surfaced.message).not.toContain('private.example');
+    expect(surfaced.message).not.toContain('body=private');
+    expect(surfaced.message).toContain('SYSTEM_ONE_PROVIDER_UNREACHABLE');
+    expect(surfaced.message).toContain('connection failed');
+  });
+
+  it('carries the Agent system prompt and authorized Tool candidates into the configured choice request and routes a probabilities-only answer to the Tool', async () => {
+    const requests: Array<{ state: any; questions: any }> = [];
+    let toolEffects = 0;
+    globalThis.fetch = (async (_url: string | URL | Request, options?: RequestInit) => {
+      const request = JSON.parse(String(options?.body));
+      requests.push(request);
+      const criteria = request.questions.next_action?.criteria ?? {};
+      const ids = Object.keys(criteria);
+      const resultId = ids.find((id) => id.startsWith('result:'));
+      if (resultId)
+        return Response.json({
+          answers: { next_action: { type: 'choice', choice: resultId } },
+        });
+      const toolId = ids.find((id) => id.startsWith('tool:'));
+      // Provider returns probabilities only (no explicit `choice`), favoring the Tool with modest confidence.
+      const probabilities = Object.fromEntries(ids.map((id) => [id, id === toolId ? 0.55 : 0.45 / Math.max(1, ids.length - 1)]));
+      return Response.json({
+        answers: { next_action: { type: 'choice', probabilities } },
+      });
+    }) as typeof fetch;
+    const adapter = new SystemOneChatAdapter(
+      { resolve: async () => ({ toolPermissions: [], skills: [] }) } as any,
+      {
+        buildToolSet: async () => ({
+          package_version: {
+            description: 'Read package version',
+            inputSchema: {},
+            execute: async () => {
+              toolEffects += 1;
+              return '@nestjs/core 11.0.0';
+            },
+          },
+        }),
+      } as any,
+      {} as any,
+      {} as any,
+    );
+    const stream = adapter.run({
+      agent: {
+        id: 'agent-1',
+        defaultResponses: [],
+        systemPrompt: 'Answer from tools',
+      } as any,
+      decisionGraph: createSystemOneGraphPreset() as any,
+      model: {
+        name: 'jev-latest',
+        interactionKind: 'choice',
+        outputModalities: ['decision:choice'],
+        provider: {
+          name: 'typesafe',
+          apiKey: 'test-key',
+          baseUrl: 'https://api.typesafe.ai/v1',
+        },
+      } as any,
+      userSettings: {} as any,
+      userPrompt: 'Qual versão do NestJS?',
+      systemPrompt: 'Answer from tools',
+      instructionBlocks: [
+        {
+          source: 'project-instructions',
+          content: 'Respect workspace boundaries',
+        },
+      ],
+      conversationId: 'conversation-1' as any,
+      generationRunId: 'run-1' as any,
+    });
+    let next = await stream.next();
+    while (!next.done) next = await stream.next();
+    // The request the provider receives carries the Agent's system prompt and its authorized Tool candidate.
+    expect(requests[0].state.instructions).toEqual({
+      agent: 'Answer from tools',
+      blocks: [
+        {
+          source: 'project-instructions',
+          content: 'Respect workspace boundaries',
+        },
+      ],
+    });
+    expect(Object.keys(requests[0].questions.next_action.criteria)).toContain('tool:package_version');
+    // A probabilities-only answer (no explicit choice) still routes by argmax to the Tool and returns its result.
+    expect(toolEffects).toBe(1);
+    expect(next.value.text).toBe('@nestjs/core 11.0.0');
+    expect(next.value.providerMetadata?.terminal).toMatchObject({
+      source: 'tool_result',
+    });
   });
 });

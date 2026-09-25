@@ -943,6 +943,64 @@ describe('GenerateConversationStreamUseCase', () => {
     expect(persistedGeneration?.streamParts).toEqual([{ type: 'text-delta', text: 'recovered answer' }]);
   });
 
+  it('persists a completed System 1 generation even when it produced no text (blocked/empty terminal)', () => {
+    const resolve = (GenerateConversationStreamUseCase.prototype as any).resolvePersistedGeneration.bind({});
+    // A completed run with empty text and no persistable parts (e.g. a `blocked`
+    // terminal, or a `completed` that selected an empty default response) must NOT
+    // collapse to `undefined` — that would surface as "All execution backends failed".
+    const completedEmpty = resolve(
+      { text: '', streamParts: [], finishReason: 'blocked', usage: undefined, providerMetadata: { engine: 'system-one' } },
+      '',
+      [],
+    );
+    expect(completedEmpty).toBeDefined();
+    expect(completedEmpty.text).toBe('');
+    expect(completedEmpty.finishReason).toBe('blocked');
+    expect(completedEmpty.providerMetadata).toEqual({ engine: 'system-one' });
+
+    // A completed run with terminal text persists that text.
+    const completedText = resolve({ text: 'Blocked: no tool available', streamParts: [], finishReason: 'stop' }, '', []);
+    expect(completedText.text).toBe('Blocked: no tool available');
+
+    // With no completed result and nothing streamed, there is genuinely nothing to persist.
+    const nothing = resolve(undefined, '', []);
+    expect(nothing).toBeUndefined();
+  });
+
+  it('records each System 1 provider exchange as a distinct ordered model.decision event with a unique idempotencyKey', async () => {
+    const appended: Array<{ type: string; idempotencyKey?: string | null; payload: any }> = [];
+    const useCase = Object.create(GenerateConversationStreamUseCase.prototype) as any;
+    useCase.executionTraces = {
+      appendExecutionEvent: async (_traceId: string, input: any) => {
+        appended.push(input);
+        return { id: `event-${appended.length}` };
+      },
+    };
+    const runId = '00000000-0000-0000-0000-0000000000aa';
+    const counter = { completed: 0 };
+
+    // The adapter fires `{ request }` before each call, then `{ request, response|error }`
+    // after. Only the resolved exchanges must become rows — N decisions => N rows.
+    await useCase.recordSystemOneDecision('trace-1', runId, 'call-1', counter, { request: { q: 'first?' } });
+    await useCase.recordSystemOneDecision('trace-1', runId, 'call-1', counter, { request: { q: 'first?' }, response: { choice: 'next_action' } });
+    await useCase.recordSystemOneDecision('trace-1', runId, 'call-1', counter, { request: { q: 'second?' } });
+    await useCase.recordSystemOneDecision('trace-1', runId, 'call-1', counter, { request: { q: 'second?' }, response: { choice: 'respond' } });
+    await useCase.recordSystemOneDecision('trace-1', runId, 'call-1', counter, { request: { q: 'third?' }, error: 'boom' });
+
+    expect(appended).toHaveLength(3);
+    expect(appended.every((event) => event.type === 'model.decision')).toBe(true);
+    expect(appended.map((event) => event.idempotencyKey)).toEqual([
+      `system-one:decision:${runId}:0`,
+      `system-one:decision:${runId}:1`,
+      `system-one:decision:${runId}:2`,
+    ]);
+    expect(new Set(appended.map((event) => event.idempotencyKey)).size).toBe(3);
+    expect(appended.map((event) => event.payload.index)).toEqual([0, 1, 2]);
+    expect(appended[0].payload.response).toEqual({ choice: 'next_action' });
+    expect(appended[1].payload.response).toEqual({ choice: 'respond' });
+    expect(appended[2].payload.error).toBe('boom');
+  });
+
   it('derives memory context from the captured Hook plan without a legacy Project flag', async () => {
     const service = new ConversationContextHookService({
       execute: async () => ({ revision: 4, instructions: null, turnContext: null, context: { sections: ['secure:project-memory'], tokens: 8 } }),

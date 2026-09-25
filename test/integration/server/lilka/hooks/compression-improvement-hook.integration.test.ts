@@ -33,8 +33,7 @@ describe('compression improvement Hook', () => {
       {
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'context',
-        phase: 'before',
+        event: 'context_compression_before',
         resolution: 'compose',
         enabled: true,
         order: 0,

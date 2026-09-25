@@ -47,6 +47,9 @@ describe('ToolSetBuilderAdapter', () => {
       'update_conversation_title',
       'read_curation_sources',
       'publish_reassessment_decision',
+      'list_guides',
+      'search_guides',
+      'read_guide',
     ];
     const workspaceDispatcher: any = {
       getSchema: (name: string) =>
@@ -71,7 +74,10 @@ describe('ToolSetBuilderAdapter', () => {
         if (name === 'run_shell') {
           return {
             ...definition(name),
-            execute: async (args: { command?: string; useRtk?: boolean }) => `shell:${args.useRtk ? 'rtk ' : ''}${args.command ?? ''}`,
+            execute: async (args: { command?: string; useRtk?: boolean }) => {
+              if (args.command === '__fail__') throw new Error('TOOL_BLEW_UP');
+              return `shell:${args.useRtk ? 'rtk ' : ''}${args.command ?? ''}`;
+            },
           };
         }
         if (name === 'search_skills') return definition(name);
@@ -101,6 +107,27 @@ describe('ToolSetBuilderAdapter', () => {
   };
 
   describe('buildToolSet', () => {
+    it('only offers guide discovery tools when the agent granted them (never auto-injected by project)', async () => {
+      // With a project but WITHOUT a guide grant, guide tools must not appear.
+      const withoutGrant = await createAdapter().buildToolSet([{ kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', kind: 'builtin' } }] as any[], {
+        projectId: 'project-1',
+        toolUseMode: AgentCapabilityMode.DIRECT,
+      });
+      expect(Object.keys(withoutGrant)).not.toContain('list_guides');
+      expect(Object.keys(withoutGrant)).not.toContain('search_guides');
+      expect(Object.keys(withoutGrant)).not.toContain('read_guide');
+
+      // When granted (and a project is active), the guide tool is offered.
+      const withGrant = await createAdapter().buildToolSet(
+        [
+          { kind: ToolCallPermissionKind.TOOL, tool: { name: 'file_read', kind: 'builtin' } },
+          { kind: ToolCallPermissionKind.TOOL, tool: { name: 'list_guides', kind: 'builtin' } },
+        ] as any[],
+        { projectId: 'project-1', toolUseMode: AgentCapabilityMode.DIRECT },
+      );
+      expect(Object.keys(withGrant)).toContain('list_guides');
+    });
+
     it('declares configured child tools while private curation excludes them', async () => {
       const permissions: any[] = [
         { kind: ToolCallPermissionKind.ADVISOR, advisorAgentId: 'permitted-child' },
@@ -748,6 +775,37 @@ describe('ToolSetBuilderAdapter', () => {
       expect(emitted[0]?.projectId).toBe('project-1');
       expect(emitted[0]?.state.toolInput).toEqual({ command: 'echo hi' });
       expect(emitted[1]?.state.toolOutput).toEqual({ value: 'shell:echo hi' });
+    });
+
+    it('recovers a failed tool call when the error Hook produces a substitute output', async () => {
+      const hookSink = {
+        execute: async (event: { boundary: string; phase: string }, state: Record<string, unknown>) => {
+          if (event.phase === 'error') {
+            // Simulate a delegated agent producing a replacement output (tool.output.patch on /output).
+            return { ...state, toolOutput: { ...(state.toolOutput as object), output: 'recovered by cheaper agent' } };
+          }
+          return state;
+        },
+      };
+      const tools = (await createAdapter(undefined, hookSink).buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
+        projectId: 'project-1',
+      })) as Record<string, { execute: (input: unknown, signal?: AbortSignal) => Promise<unknown> }>;
+
+      const result = await tools.run_shell.execute({ command: '__fail__' }, undefined);
+      expect(result).toBe('recovered by cheaper agent');
+    });
+
+    it('surfaces the tool failure when the error Hook does not recover it', async () => {
+      const hookSink = {
+        execute: async (_event: { boundary: string; phase: string }, state: Record<string, unknown>) => state,
+      };
+      const tools = (await createAdapter(undefined, hookSink).buildToolSet([{ tool: { name: 'run_shell' } }] as any, {
+        projectId: 'project-1',
+      })) as Record<string, { execute: (input: unknown, signal?: AbortSignal) => Promise<unknown> }>;
+
+      // run_shell converts unrecovered failures into a tool-failure object (not a thrown error).
+      const result = (await tools.run_shell.execute({ command: '__fail__' }, undefined)) as { error?: string };
+      expect(JSON.stringify(result)).toContain('TOOL_BLEW_UP');
     });
   });
 });

@@ -195,6 +195,99 @@ describe('System One bounded action loop', () => {
     expect(result.chunks).toEqual([]);
   });
 
+  it('resolves a required free-text argument from the latest user message without a human checkpoint', async () => {
+    const requests: ChoiceRequest[] = [];
+    let asked: string | undefined;
+    const tools: DomainToolSet = {
+      ask_advisor: {
+        description: 'Consult an advisor',
+        inputSchema: jsonSchema({ type: 'object', properties: { question: { type: 'string' } }, required: ['question'] }),
+        execute: (args: { question: string }) => {
+          asked = args.question;
+          return `advice for: ${args.question}`;
+        },
+      },
+    };
+    const checkpoints: string[] = [];
+    const { chunks, result } = await collect(
+      engine.run({
+        model: 'jev-latest',
+        userMessages: ['How should I structure the payment retry flow?'],
+        defaultResponses: [],
+        resolveTools: async () => tools,
+        choice: async (request) => {
+          requests.push(request);
+          // Only the next_action choice is ever asked: the free-text `question` arg is derived
+          // autonomously, so no follow-up argument choice and no human checkpoint occur.
+          return respond(request, 'tool:ask_advisor');
+        },
+        onInputRequest: async (checkpoint) => {
+          checkpoints.push(checkpoint.toolName);
+          return { version: 1 };
+        },
+      }),
+    );
+    expect(asked).toBe('How should I structure the payment retry flow?');
+    expect(checkpoints).toEqual([]);
+    expect(chunks.some((chunk) => chunk.type === 'closed-input-request')).toBe(false);
+    expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({
+      toolName: 'ask_advisor',
+      input: { question: 'How should I structure the payment retry flow?' },
+    });
+    expect(result.finishReason).not.toBe('waiting_input');
+    // The free-text arg was derived autonomously: no `argument` follow-up choice was ever requested
+    // (the only decisions asked are `next_action` selections).
+    expect(requests.every((request) => Boolean(request.questions.next_action))).toBe(true);
+    expect(requests.some((request) => Object.keys(request.questions).some((key) => key.startsWith('argument')))).toBe(false);
+  });
+
+  it('fails autonomously (no human checkpoint) when a constrained required arg cannot be resolved', async () => {
+    const tools: DomainToolSet = {
+      set_flag: {
+        description: 'Toggle a boolean flag',
+        inputSchema: jsonSchema({ type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] }),
+        execute: () => 'ok',
+      },
+    };
+    const checkpoints: string[] = [];
+    const { chunks, result } = await collect(
+      engine.run({
+        model: 'jev-latest',
+        userMessages: ['flip it'],
+        defaultResponses: [],
+        resolveTools: async () => tools,
+        choice: async (request) => respond(request, 'tool:set_flag'),
+        onInputRequest: async (checkpoint) => {
+          checkpoints.push(checkpoint.toolName);
+          return { version: 1 };
+        },
+      }),
+    );
+    expect(checkpoints).toEqual([]);
+    expect(chunks.some((chunk) => chunk.type === 'closed-input-request')).toBe(false);
+    expect(result.finishReason).toBe('unavailable_reference');
+  });
+
+  it('starts a fresh run with no seeded observations (the model must call a Tool for workspace facts)', async () => {
+    const requests: ChoiceRequest[] = [];
+    await collect(
+      engine.run({
+        model: 'jev-latest',
+        userMessages: ['Confirme a pasta de trabalho atual'],
+        defaultResponses: [],
+        workspaceRoot: '/Users/dev/lilka',
+        resolveTools: async () => ({ shell_print_work_directory: { inputSchema: noArgs, execute: () => '/Users/dev/lilka' } }),
+        choice: async (request) => {
+          requests.push(request);
+          return respond(request, 'blocked');
+        },
+      }),
+    );
+    // No workspace context is injected: the first state the model sees has an empty
+    // observation list. It must select a real Tool (e.g. shell_print_work_directory) to learn the path.
+    expect(requests[0]!.state.observations).toEqual([]);
+  });
+
   it('never sends more than 255 candidates after adding terminal actions', async () => {
     const tools = Object.fromEntries(Array.from({ length: 255 }, (_, index) => [`tool_${index}`, { inputSchema: noArgs }]));
     let count = 0;
@@ -234,6 +327,47 @@ describe('configured System One graph', () => {
     expect(result.providerMetadata?.graphRevision).toBe(0);
   });
 
+  it('stops re-offering a satisfied Tool and delivers a readable presentation of its result via prior_results', async () => {
+    // Reproduces the reported bug: after a Tool succeeds, next_action used to keep
+    // offering the same Tool, so the model re-selected it (a wasted, duplicated
+    // decision) and the run dead-ended on repeated_effect. Now a satisfied Tool is
+    // suppressed from next_action while its `result:` candidate is available, so the
+    // model must present the result — ending in `completed` with legible text.
+    const guides = [
+      { id: 'g1', title: 'Setup' },
+      { id: 'g2', title: 'Deploy' },
+    ];
+    const seenNextActionCandidates: string[][] = [];
+    const { result } = await collect(
+      engine.run(
+        input(preset(), {
+          userMessages: ['List the guides'],
+          resolveTools: async () => ({ list_guides: { description: 'List guides', inputSchema: noArgs, execute: () => guides } }),
+          choice: async (request) => {
+            const questionId = Object.keys(request.questions)[0]!;
+            const question = request.questions[questionId] as { criteria?: Record<string, string> };
+            const ids = Object.keys(question.criteria ?? {});
+            if (questionId === 'next_action') seenNextActionCandidates.push(ids);
+            // Execute the tool while it is offered; once suppressed (satisfied),
+            // present the result via the prior_results candidate.
+            const toolId = ids.find((id) => id === 'tool:list_guides');
+            const resultId = ids.find((id) => id.startsWith('result:'));
+            return respond(request, toolId ?? resultId ?? ids[0]!);
+          },
+        }),
+      ),
+    );
+    // The run completes by presenting the prior result, not by a repeated-effect dead end.
+    expect(result.finishReason).not.toBe('repeated_effect');
+    expect(result.text).toBe(['```json', JSON.stringify(guides, null, 2), '```'].join('\n'));
+    expect(result.text).toContain('\n');
+    // The FIRST next_action offered the tool; a LATER next_action no longer offered it
+    // (it was satisfied) — proving the re-offer loop is broken.
+    expect(seenNextActionCandidates[0]).toContain('tool:list_guides');
+    expect(seenNextActionCandidates.at(-1)).not.toContain('tool:list_guides');
+    expect(seenNextActionCandidates.at(-1)?.some((id) => id.startsWith('result:'))).toBe(true);
+  });
+
   it('does not request next_action again after deleting the success repeat edge', async () => {
     const graph = preset();
     graph.edges = graph.edges.filter((edge) => edge.id !== 'repeat_after_tool');
@@ -263,24 +397,73 @@ describe('configured System One graph', () => {
     expect(result.finishReason).toBe('graph_complete');
   });
 
-  it('persists a validated user-input checkpoint for an open Tool argument', async () => {
+  it('resolves an open schema_arguments Tool argument autonomously without a human checkpoint', async () => {
+    // The graph `schema_arguments` path (preset `arguments` node) is not `user_input`: a required
+    // free-text arg with no enumerable candidates is derived from context (the latest user message),
+    // so the Tool runs autonomously and never emits a `closed-input-request`.
     const pending: string[] = [];
-    let savedCheckpoint: SystemOnePendingInput | undefined;
+    let captured: unknown;
     let effects = 0;
     const tools = async () => ({
       lookup: {
         inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
-        execute: () => {
+        execute: (args: { query: string }) => {
           effects += 1;
-          return 'done';
+          captured = args;
+          return `done:${args.query}`;
         },
       },
     });
     const { chunks, result } = await collect(
       engine.run(
         input(preset(), {
+          userMessages: ['find the retry policy'],
           resolveTools: tools as any,
-          choice: async (request) => respond(request, 'tool:lookup'),
+          choice: async (request) => {
+            const resultId = Object.keys(request.questions.next_action?.criteria ?? {}).find((candidate) => candidate.startsWith('result:'));
+            return respond(request, resultId ?? 'tool:lookup');
+          },
+          onInputRequest: async (checkpoint) => {
+            pending.push(checkpoint.toolName);
+            return { version: 3 };
+          },
+        }),
+      ),
+    );
+    expect(pending).toEqual([]);
+    expect(chunks.some((chunk) => chunk.type === 'closed-input-request')).toBe(false);
+    expect(result.finishReason).not.toBe('waiting_input');
+    expect(effects).toBe(1);
+    expect(captured).toEqual({ query: 'find the retry policy' });
+    expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({ toolName: 'lookup', input: { query: 'find the retry policy' } });
+  });
+
+  it('emits a human checkpoint only for a user_input Tool argument', async () => {
+    // A1/A2 boundary: `argumentSource: 'user_input'` is the ONLY case that legitimately prompts the
+    // human. It must still emit `closed-input-request` and suspend for the user.
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 9,
+      entryNodeId: 'lookup',
+      maxSteps: 3,
+      maxProviderCalls: 1,
+      nodes: [{ id: 'lookup', kind: 'tool', toolId: 'lookup', argumentSource: 'user_input' }],
+      edges: [],
+    };
+    const pending: string[] = [];
+    let savedCheckpoint: SystemOnePendingInput | undefined;
+    const tools = async () => ({
+      lookup: {
+        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        execute: () => 'done',
+      },
+    });
+    const { chunks, result } = await collect(
+      engine.run(
+        input(graph, {
+          userMessages: ['find the retry policy'],
+          resolveTools: tools as any,
+          choice: async () => ({}),
           onInputRequest: async (checkpoint) => {
             pending.push(checkpoint.toolName);
             savedCheckpoint = checkpoint;
@@ -290,25 +473,9 @@ describe('configured System One graph', () => {
       ),
     );
     expect(pending).toEqual(['lookup']);
-    expect(savedCheckpoint?.graphNodeId).toBe('invoke_tool');
+    expect(savedCheckpoint?.graphNodeId).toBe('lookup');
     expect(chunks.find((chunk) => chunk.type === 'closed-input-request')).toMatchObject({ type: 'closed-input-request', version: 3 });
     expect(result.finishReason).toBe('waiting_input');
-    const resumed = await collect(
-      new SystemOneEngineAdapter().run(
-        input(preset(), {
-          resolveTools: tools as any,
-          choice: async (request) => {
-            const resultId = Object.keys(request.questions.next_action.criteria).find((candidate) => candidate.startsWith('result:'));
-            if (!resultId) throw new Error('Expected the resumed Tool result');
-            return respond(request, resultId);
-          },
-          resume: { ...(savedCheckpoint as SystemOnePendingInput), values: { query: 'package' } },
-        }),
-      ),
-    );
-    expect(effects).toBe(1);
-    expect(resumed.chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({ toolCallId: savedCheckpoint?.toolCallId, input: { query: 'package' } });
-    expect(resumed.result.providerMetadata?.graphRevision).toBe(0);
   });
 
   it('checkpoints a direct user-input Tool and resumes its saved call exactly once', async () => {
@@ -635,5 +802,108 @@ describe('configured System One graph', () => {
     const graph = { ...preset(), maxProviderCalls: 0 };
     const limited = await collect(engine.run(input(graph)));
     expect(limited.result.finishReason).toBe('provider_call_limit');
+  });
+
+  it('propagates a provider transport failure instead of yielding an empty error terminal', async () => {
+    // A transport failure (the provider call rejects) means no valid decision response
+    // was received. It must abort the run so the caller surfaces a real error, rather
+    // than mapping to `answer: { kind: 'error' }` and routing to an empty terminal.
+    await expect(
+      collect(
+        engine.run(
+          input(preset(), {
+            choice: async () => {
+              throw new Error('SYSTEM_ONE_PROVIDER_UNREACHABLE: laya-local at http://127.0.0.1:1235/v1/systemone (connection failed)');
+            },
+          }),
+        ),
+      ),
+    ).rejects.toThrow('SYSTEM_ONE_PROVIDER_UNREACHABLE');
+  });
+
+  it('maps a genuine decode failure on a received response to the error port', async () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 5,
+      entryNodeId: 'question',
+      maxSteps: 3,
+      maxProviderCalls: 2,
+      nodes: [
+        { id: 'question', kind: 'noul', prompt: 'Done?', enabled: true, order: 0, threshold: 0.8 },
+        { id: 'terminal', kind: 'terminal', result: 'completed', reason: 'Recovered' },
+      ],
+      edges: [{ id: 'route', from: 'question', port: 'error', to: 'terminal', priority: 0, enabled: true }],
+    };
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          // A well-formed HTTP response whose answer shape is invalid: decode throws and
+          // must route the graph `error` port (unchanged behavior), not abort the run.
+          ask: async () => ({ answers: { question: { type: 'noul', noul: 'not-a-number' } } }),
+        }),
+      ),
+    );
+    expect(result.text).toBe('Recovered');
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', effect: 'SYSTEM_ONE_PROVIDER_ERROR' }));
+    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ routeId: 'route' }));
+  });
+
+  it('passes the encoded request and decoded response to onProviderExchange for trace capture', async () => {
+    const exchanges: Array<{ request: unknown; response?: unknown; error?: string }> = [];
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 6,
+      entryNodeId: 'question',
+      maxSteps: 3,
+      maxProviderCalls: 2,
+      nodes: [
+        { id: 'question', kind: 'noul', prompt: 'Done?', enabled: true, order: 0, threshold: 0.8 },
+        { id: 'terminal', kind: 'terminal', result: 'completed', reason: 'Done' },
+      ],
+      edges: [{ id: 'route', from: 'question', port: 'match', to: 'terminal', priority: 0, enabled: true }],
+    };
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          systemPrompt: 'Answer from evidence',
+          onProviderExchange: (exchange) => {
+            exchanges.push(exchange);
+          },
+          ask: async () => ({ answers: { question: { type: 'noul', noul: 0.9 } } }),
+        }),
+      ),
+    );
+    expect(result.text).toBe('Done');
+    // The encoded request (state + questions) is surfaced before the call and the
+    // decoded response after success, so Activity can render the full object sent.
+    const requestExchange = exchanges.find((exchange) => exchange.response === undefined && !exchange.error);
+    expect(requestExchange?.request).toMatchObject({
+      model: 'jev-latest',
+      state: { instructions: { agent: 'Answer from evidence' } },
+      questions: { question: { type: 'noul', instructions: 'Done?' } },
+    });
+    const responseExchange = exchanges.find((exchange) => exchange.response !== undefined);
+    expect(responseExchange?.request).toMatchObject({ questions: { question: { type: 'noul' } } });
+    expect(responseExchange?.response).toEqual({ answers: { question: { type: 'noul', noul: 0.9 } } });
+  });
+
+  it('surfaces the transport error to onProviderExchange before propagating it', async () => {
+    const exchanges: Array<{ request: unknown; response?: unknown; error?: string }> = [];
+    await expect(
+      collect(
+        engine.run(
+          input(preset(), {
+            onProviderExchange: (exchange) => {
+              exchanges.push(exchange);
+            },
+            choice: async () => {
+              throw new Error('connection failed');
+            },
+          }),
+        ),
+      ),
+    ).rejects.toThrow('connection failed');
+    expect(exchanges.at(-1)?.error).toBe('connection failed');
+    expect(exchanges.some((exchange) => exchange.error === undefined && exchange.response === undefined)).toBe(true);
   });
 });

@@ -36,13 +36,24 @@ export class DirToolsProvider {
           while (pending.length && visited < 10_000 && paths.length < 100) {
             signal?.throwIfAborted();
             const directory = pending.pop()!;
+            // `for await ... of dir` only auto-closes the handle when the iteration
+            // completes normally. Any early `break` (visited cap) or a thrown abort
+            // leaves the Dir handle open, leaking a directory file descriptor per call.
+            // Traversing large trees repeatedly then exhausts fds → `EBADF` on posix_spawn.
+            // Close the handle explicitly in `finally` so no descriptor is ever leaked.
             const entries = await opendir(directory);
-            for await (const entry of entries) {
-              if (++visited > 10_000) break;
-              if (!entry.isDirectory() || entry.name === '.git') continue;
-              const path = await fileValidator.validatePath(join(directory, entry.name), root);
-              if (query.toLocaleLowerCase().includes(entry.name.toLocaleLowerCase())) paths.push(path);
-              pending.push(path);
+            try {
+              for await (const entry of entries) {
+                if (++visited > 10_000) break;
+                // Never descend into VCS/dependency/build directories: opening a handle
+                // per node_modules subtree is both useless here and the main fd sink.
+                if (!entry.isDirectory() || entry.name === '.git' || entry.name === 'node_modules' || entry.name === '.hg' || entry.name === '.svn') continue;
+                const path = await fileValidator.validatePath(join(directory, entry.name), root);
+                if (query.toLocaleLowerCase().includes(entry.name.toLocaleLowerCase())) paths.push(path);
+                pending.push(path);
+              }
+            } finally {
+              await entries.close().catch(() => undefined);
             }
           }
           return {

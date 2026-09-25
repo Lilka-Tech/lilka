@@ -8,6 +8,7 @@ import { BashAdapter } from '@/server/lilka/tools/outbound/adapters/bash.adapter
 import { ToolRegistryAdapter as ToolRegistry } from '@/server/lilka/tools/outbound/adapters/tool-registry.adapter';
 import { TranscriptionToolsProvider } from '@/server/lilka/tools/outbound/tools/system/ai/transcription.tools';
 import { ShellToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell.tools';
+import { ShellCommandsToolsProvider } from '@/server/lilka/tools/outbound/tools/system/bash/shell-commands.tools';
 import { AstGrepToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/ast-grep.tools';
 import { CodeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code/code.tools';
 import { CodeModeToolsProvider } from '@/server/lilka/tools/outbound/tools/system/code-mode/code-mode.tools';
@@ -65,6 +66,7 @@ const buildRegistry = () => {
   );
 
   const shellTools = new ShellToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
+  const shellCommandsTools = new ShellCommandsToolsProvider({ execute: async () => ({ output: '', exitCode: 0, timedOut: false }) } as any);
 
   const computerUseTools = new ComputerUseToolsProvider();
   const codeTools = new CodeToolsProvider();
@@ -89,6 +91,7 @@ const buildRegistry = () => {
     dirTools,
     gitTools,
     shellTools,
+    shellCommandsTools,
     computerUseTools,
     codeTools,
     astGrepTools,
@@ -112,6 +115,10 @@ describe('ToolRegistryAdapter', () => {
     expect(all.calculate).toBeDefined();
     expect(all.http_request).toBeDefined();
     expect(all.run_shell).toBeDefined();
+    expect(all.shell_print_work_directory).toBeDefined();
+    expect(all.shell_grep).toBeDefined();
+    expect(all.shell_cat).toBeDefined();
+    expect(all.shell_print_work_directory?.group).toBe('shell');
     expect(all.transcribe_audio).toBeDefined();
     expect(all.transcribe_video).toBeDefined();
     expect(all.probe_media).toBeDefined();

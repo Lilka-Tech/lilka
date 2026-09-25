@@ -1,6 +1,6 @@
 import type { DataSource, DeepPartial, QueryDeepPartialEntity } from 'typeorm';
-import { HookActionGraphSchema } from '@/server/shared/hooks';
 import { runSerializedRepositoryWrite, runSerializedTransaction } from '@/server/shared/helpers/sqlite-write-coordinator.helper';
+import { HookActionGraphSchema } from '@/server/shared/hooks';
 import { HookActionEntity } from './entities/hook-action.entity';
 import { HookDefinitionEntity } from './entities/hook-definition.entity';
 import { HookReactionDispatchEntity } from './entities/hook-reaction-dispatch.entity';
@@ -71,7 +71,7 @@ export class HookConfigurationRepository {
   replaceDefinition(
     id: string,
     expectedRevision: number,
-    patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'boundary' | 'phase' | 'resolution'>>,
+    patch: Partial<Pick<HookDefinitionEntity, 'enabled' | 'order' | 'condition' | 'event' | 'resolution'>>,
     actions: Array<DeepPartial<HookActionEntity>>,
   ) {
     return runSerializedTransaction(this.dataSource, async (manager) => {

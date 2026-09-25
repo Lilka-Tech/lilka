@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { type ActionFailurePolicy, type HookEffect, HookEffectForEventSchema, type HookEvent } from '@/server/shared/hooks';
+import { type ActionFailurePolicy, type HookEffect, HookEffectForEventSchema, type HookEventName } from '@/server/shared/hooks';
 
 type JsonObject = Record<string, unknown>;
 
@@ -13,14 +13,14 @@ export interface RuntimeAction {
 }
 
 export interface RuntimePlan {
-  event: HookEvent;
+  event: HookEventName;
   revision: string;
   definitions: Array<{ id: string; actions: RuntimeAction[] }>;
 }
 
 export interface ActionExecutionResult {
   effects?: HookEffect[];
-  identity?: { agentId?: string; engineId?: string; toolId?: string };
+  identity?: { agentId?: string; engineId?: string; toolId?: string; taskId?: string };
   metadata?: { fileId?: string | null; cacheDecision?: string };
 }
 
@@ -29,12 +29,12 @@ export interface HookRuntimeEvent {
   actionExecutionId: string | null;
   actionId: string | null;
   planRevision: string;
-  event: HookEvent;
+  event: HookEventName;
   status: 'started' | 'skipped' | 'completed' | 'failed' | 'cancelled' | 'reaction_failed';
   attempt: number;
   condition: { expression: string; matched: boolean } | null;
   effectTypes: string[];
-  identity: { agentId?: string; engineId?: string; toolId?: string };
+  identity: { agentId?: string; engineId?: string; toolId?: string; taskId?: string };
   metadata?: { fileId?: string | null; cacheDecision?: string };
   errorCode: string | null;
   cancellationReason: string | null;
@@ -260,7 +260,7 @@ export class HookRuntimeCoordinator {
     await this.executeWithPolicy(fallback, actions, state, input, hookExecutionId, planRevision, emit, new Set([...visited, action.id]), consumedFallbacks);
   }
 
-  private applyEffectsAtomically(event: HookEvent, state: JsonObject, effects: HookEffect[]): JsonObject {
+  private applyEffectsAtomically(event: HookEventName, state: JsonObject, effects: HookEffect[]): JsonObject {
     for (const effect of effects) HookEffectForEventSchema.parse({ event, effect });
     const next = structuredClone(state);
     for (const effect of effects) applyEffect(next, effect);
@@ -290,7 +290,7 @@ export class HookRuntimeCoordinator {
       actionExecutionId,
       actionId: action.id,
       planRevision,
-      event: { ...plan.event },
+      event: plan.event,
       status,
       attempt,
       condition: { expression: action.expression, matched: action.applicable },

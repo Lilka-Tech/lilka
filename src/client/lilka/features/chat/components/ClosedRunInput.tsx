@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/client/lilka/components/atoms/Button';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 
@@ -33,8 +34,8 @@ function ClosedInputField({
   const id = `closed-input-${requestId}-${field}`;
   const label = definition.title ?? field;
   return (
-    <label htmlFor={id} style={{ display: 'grid', gap: 4 }}>
-      {label}
+    <label htmlFor={id} style={{ display: 'grid', gap: 6, minWidth: 0 }}>
+      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>{label}</span>
       <ClosedInputControl id={id} field={field} definition={definition} options={options} value={value} label={label} onChange={onChange} />
     </label>
   );
@@ -59,7 +60,7 @@ function ClosedInputControl({
 }) {
   if (options)
     return (
-      <select id={id} required aria-label={label} value={String(value ?? '')} onChange={(event) => onChange(field, event.target.value)}>
+      <select id={id} className="lk-select" required aria-label={label} value={String(value ?? '')} onChange={(event) => onChange(field, event.target.value)}>
         <option value="">{uiText('operational.selectValue')}</option>
         {options.map((option, index) => (
           <option key={JSON.stringify(option)} value={definition.enum ? index : String(option)}>
@@ -72,6 +73,7 @@ function ClosedInputControl({
   return (
     <input
       id={id}
+      className="lk-input"
       required
       style={{ minWidth: 0 }}
       type={numeric ? 'number' : 'text'}
@@ -123,27 +125,48 @@ export function ClosedRunInput({ conversationId }: { conversationId: string }) {
   return (
     <form
       aria-label={uiText('operational.operationalInput')}
-      style={{ minWidth: 0, padding: 16, display: 'grid', gap: 8 }}
+      style={{
+        minWidth: 0,
+        margin: '10px 16px 16px',
+        borderRadius: 'var(--lk-r-lg)',
+        border: '1px solid var(--lk-border-strong)',
+        background: 'var(--lk-panel)',
+        boxShadow: 'var(--lk-sh-2)',
+        overflow: 'hidden',
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <strong>{uiText('operational.inputToContinue')}</strong>
-      {waiting.fields.map((field) => (
-        <ClosedInputField
-          key={`${waiting.requestId}:${field}`}
-          field={field}
-          requestId={waiting.requestId}
-          definition={properties[field] ?? {}}
-          value={values[field]}
-          onChange={updateValue}
-        />
-      ))}
-      {error ? <p role="alert">{error}</p> : null}
-      <button type="submit" disabled={resume.isPending}>
-        {uiText('operational.resumeOperation')}
-      </button>
+      <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--lk-divider)', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+        <span style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.6, color: 'var(--lk-fg-3)' }}>
+          {uiText('operational.operationalInput')}
+        </span>
+        <strong style={{ fontSize: 13, fontWeight: 600, color: 'var(--lk-fg)', lineHeight: 1.4 }}>{uiText('operational.inputToContinue')}</strong>
+      </div>
+      <div style={{ padding: 16, display: 'grid', gap: 14, minWidth: 0 }}>
+        {waiting.fields.map((field) => (
+          <ClosedInputField
+            key={`${waiting.requestId}:${field}`}
+            field={field}
+            requestId={waiting.requestId}
+            definition={properties[field] ?? {}}
+            value={values[field]}
+            onChange={updateValue}
+          />
+        ))}
+        {error ? (
+          <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'var(--lk-err)' }}>
+            {error}
+          </p>
+        ) : null}
+        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <Button type="submit" variant="primary" size="sm" disabled={resume.isPending}>
+            {uiText('operational.resumeOperation')}
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }

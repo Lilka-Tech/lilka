@@ -6,7 +6,7 @@ import {
   HookConditionSchema,
   HookEffectForEventSchema,
   HookEffectSchema,
-  HookEventSchema,
+  HookEventNameSchema,
   HookOwnerSchema,
   HookReferenceSchema,
 } from '@/server/shared/hooks';
@@ -24,15 +24,62 @@ const command = (actionId = id(1)) => ({
 });
 const messages = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) => result.error?.issues.map((issue) => issue.message) ?? [];
 
+const EVENT_NAMES = [
+  'session_start',
+  'session_end',
+  'run_cancel',
+  'subagent_start',
+  'subagent_stop',
+  'user_message_before',
+  'user_message_after',
+  'agent_message_before',
+  'agent_message_after',
+  'turn_interrupt',
+  'context_compression_before',
+  'context_compression_after',
+  'tool_calling_before',
+  'tool_calling_after',
+  'tool_calling_error',
+] as const;
+
+// Effect fixtures keyed by the effect that a given event should permit.
+const contextAppend = { type: 'context.append', section: 'memory', contentRef: 'secure:1' } as const;
+const contextReplace = { type: 'context.replace', target: 'messages', contentRef: 'secure:2' } as const;
+const toolInputPatch = { type: 'tool.input.patch', patch: [{ op: 'replace', path: '/query', value: 'safe' }] } as const;
+const toolOutputPatch = { type: 'tool.output.patch', patch: [{ op: 'remove', path: '/raw' }] } as const;
+const runMetadataPatch = { type: 'run.metadata.patch', patch: [{ op: 'add', path: '/label', value: 'cron' }] } as const;
+const reactionDispatch = { type: 'reaction.dispatch', dispatchId: id(3) } as const;
+
+const ALLOWED_EFFECTS: Record<(typeof EVENT_NAMES)[number], ReadonlyArray<Record<string, unknown>>> = {
+  session_start: [runMetadataPatch],
+  session_end: [runMetadataPatch, reactionDispatch],
+  run_cancel: [],
+  subagent_start: [],
+  subagent_stop: [],
+  user_message_before: [contextAppend, contextReplace],
+  user_message_after: [contextAppend, contextReplace],
+  agent_message_before: [],
+  agent_message_after: [reactionDispatch],
+  turn_interrupt: [],
+  context_compression_before: [contextAppend, contextReplace],
+  context_compression_after: [contextAppend, contextReplace],
+  tool_calling_before: [toolInputPatch],
+  tool_calling_after: [toolOutputPatch],
+  tool_calling_error: [toolOutputPatch],
+};
+
+const ALL_EFFECTS = [contextAppend, contextReplace, toolInputPatch, toolOutputPatch, runMetadataPatch, reactionDispatch] as const;
+
 describe('Hook contracts', () => {
-  it('accepts every supported lifecycle boundary', () => {
-    for (const boundary of ['run', 'turn', 'context', 'model', 'tool']) expect(HookEventSchema.safeParse({ boundary, phase: 'before' }).success).toBe(true);
+  it('accepts exactly the fifteen named lifecycle events', () => {
+    expect(HookEventNameSchema.options).toEqual([...EVENT_NAMES]);
+    for (const event of EVENT_NAMES) expect(HookEventNameSchema.safeParse(event).success).toBe(true);
   });
-  it('rejects context cancellation with a stable diagnostic', () => {
-    expect(messages(HookEventSchema.safeParse({ boundary: 'context', phase: 'cancel' }))).toContain('HOOK_EVENT_UNSUPPORTED_PHASE');
+  it('rejects dropped matrix-style event names', () => {
+    for (const legacy of ['run.before', 'context.before', 'tool.after', 'model', 'before']) expect(HookEventNameSchema.safeParse(legacy).success).toBe(false);
   });
   it('rejects historical System 1 and System 2 lifecycle names', () => {
-    expect(HookEventSchema.safeParse({ boundary: 'system_1', phase: 'before' }).success).toBe(false);
+    expect(HookEventNameSchema.safeParse('system_1').success).toBe(false);
     expect(HookActionConfigSchema.safeParse({ ...base, kind: 'system_2' }).success).toBe(false);
   });
   it('accepts typed owners', () => expect(HookOwnerSchema.parse({ type: 'project', id: id(9) })).toEqual({ type: 'project', id: id(9) }));
@@ -96,16 +143,30 @@ describe('Hook contracts', () => {
     ];
     expect(effects.map((effect) => HookEffectSchema.safeParse(effect).success)).toEqual(Array(6).fill(true));
   });
-  it('accepts an effect permitted at its boundary', () =>
+  it('accepts an effect permitted at its event', () =>
     expect(
       HookEffectForEventSchema.safeParse({
-        event: { boundary: 'tool', phase: 'after' },
+        event: 'tool_calling_after',
         effect: { type: 'tool.output.patch', patch: [{ op: 'remove', path: '/raw' }] },
       }).success,
     ).toBe(true));
+  it('permits exactly the mapped effects for each event and rejects the rest', () => {
+    for (const event of EVENT_NAMES) {
+      const allowed = ALLOWED_EFFECTS[event];
+      for (const effect of allowed) {
+        expect(HookEffectForEventSchema.safeParse({ event, effect }).success).toBe(true);
+      }
+      for (const effect of ALL_EFFECTS) {
+        if (allowed.some((permitted) => permitted.type === effect.type)) continue;
+        const result = HookEffectForEventSchema.safeParse({ event, effect });
+        expect(result.success).toBe(false);
+        expect(messages(result)).toContain('HOOK_EFFECT_NOT_ALLOWED');
+      }
+    }
+  });
   it('rejects an unsupported effect with a stable diagnostic', () => {
     const result = HookEffectForEventSchema.safeParse({
-      event: { boundary: 'tool', phase: 'before' },
+      event: 'tool_calling_before',
       effect: { type: 'context.append', section: 'memory', contentRef: 'secure:1' },
     });
     expect(messages(result)).toContain('HOOK_EFFECT_NOT_ALLOWED');

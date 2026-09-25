@@ -295,7 +295,7 @@ export function ChatComposer({
   nativeAudioInput = false,
   contextWindow,
 }: ChatComposerProps) {
-  const [internalText, setInternalText] = useState('');
+  const [internalText, setInternalText] = useState(value ?? '');
   const [internalAttachments, setInternalAttachments] = useState<ChatComposerAttachment[]>([]);
   const [selectedCommand, setSelectedCommand] = useState<CommandInvocation | undefined>();
   const draftRevision = useRef(0);
@@ -305,10 +305,46 @@ export function ChatComposer({
     attachmentNames: string[];
   } | null>(null);
 
-  const text = value !== undefined ? value : internalText;
+  // The textarea is driven by local state so keystrokes and clear-on-send render
+  // instantly, without waiting on the top-level draft store to re-render the whole
+  // chat shell. The controlled `value` prop is treated as an *external* source
+  // (conversation switch, voice transcription append, restored draft): we mirror it
+  // into local state only when it diverges from what we last pushed upstream.
+  const lastSyncedValueRef = useRef<string | undefined>(value);
+  useEffect(() => {
+    if (value === undefined) return;
+    if (value === lastSyncedValueRef.current) return;
+    lastSyncedValueRef.current = value;
+    setInternalText(value);
+  }, [value]);
+
+  // Persistence to the draft store is deferred to idle time so it never blocks the
+  // visible update. Losing at most a trailing debounce on unmount is acceptable for
+  // a draft; submit clears it synchronously anyway.
+  const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushDraftPersist = (v: string) => {
+    lastSyncedValueRef.current = v;
+    onValueChange?.(v);
+  };
+  const scheduleDraftPersist = (v: string) => {
+    if (!onValueChange) return;
+    if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+    persistTimerRef.current = setTimeout(() => {
+      persistTimerRef.current = null;
+      flushDraftPersist(v);
+    }, 120);
+  };
+  useEffect(
+    () => () => {
+      if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
+    },
+    [],
+  );
+
+  const text = internalText;
   const attachments = controlledAttachments !== undefined ? controlledAttachments : internalAttachments;
 
-  const handleTextChange = (v: string) => {
+  const handleTextChange = (v: string, options?: { immediatePersist?: boolean }) => {
     draftRevision.current++;
     setSelectedCommand((current) => {
       if (!current) return undefined;
@@ -317,7 +353,15 @@ export function ChatComposer({
       return leading === command || leading.startsWith(`${command} `) ? current : undefined;
     });
     setInternalText(v);
-    onValueChange?.(v);
+    if (options?.immediatePersist) {
+      if (persistTimerRef.current) {
+        clearTimeout(persistTimerRef.current);
+        persistTimerRef.current = null;
+      }
+      flushDraftPersist(v);
+    } else {
+      scheduleDraftPersist(v);
+    }
   };
 
   const handleAttachmentsChange = (v: ChatComposerAttachment[]) => {
@@ -463,13 +507,13 @@ export function ChatComposer({
     const submittedAttachments = attachments;
     const submittedCommand = selectedCommand;
     setIsSubmitting(true);
-    handleTextChange('');
+    // Clear the visible textarea and flush the empty draft synchronously so the
+    // composer frees up instantly for the next message.
+    handleTextChange('', { immediatePersist: true });
     handleAttachmentsChange([]);
     const clearedRevision = draftRevision.current;
     setSubmissionError(null);
     try {
-      // Let the controlled draft clear on screen before upload/bootstrap work starts.
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       const submission = buildComposerSubmission(trimmed, submittedAttachments);
       const action = mode === 'queue' ? onQueue : onSend;
       await action?.(submission.text, submission.attachments, submittedCommand);
@@ -481,7 +525,7 @@ export function ChatComposer({
         attachmentNames: submittedAttachments.map((item) => item.name ?? item.id),
       });
       if (draftRevision.current === clearedRevision) {
-        handleTextChange(submittedText);
+        handleTextChange(submittedText, { immediatePersist: true });
         handleAttachmentsChange(submittedAttachments);
         setSelectedCommand(submittedCommand);
       }

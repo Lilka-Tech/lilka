@@ -9,7 +9,7 @@ import {
 
 const hook = (overrides: Partial<PortableProjectHook> = {}): PortableProjectHook => ({
   ref: 'hook:project:context',
-  event: { boundary: 'context', phase: 'before' },
+  event: 'user_message_before',
   resolution: 'compose',
   enabled: true,
   order: 4,
@@ -48,7 +48,7 @@ describe('Project Hook snapshot portability', () => {
       harness: { ...structuredClone(EMPTY_PROJECT_SNAPSHOT.harness), hooks: undefined },
     };
     expect(ProjectSnapshotSchema.parse(legacy).harness.hooks).toContainEqual(
-      expect.objectContaining({ ref: 'legacy:project:rtk', event: { boundary: 'tool', phase: 'after' } }),
+      expect.objectContaining({ ref: 'legacy:project:rtk', event: 'tool_calling_after' }),
     );
   });
 

@@ -10,7 +10,7 @@ const action = (overrides: Partial<RuntimeAction> = {}): RuntimeAction => ({
   failurePolicy: { kind: 'stop' },
   ...overrides,
 });
-const plan = (actions: RuntimeAction[], event: RuntimePlan['event'] = { boundary: 'tool', phase: 'after' }): RuntimePlan => ({
+const plan = (actions: RuntimeAction[], event: RuntimePlan['event'] = 'tool_calling_after'): RuntimePlan => ({
   event,
   revision: 'captured-revision',
   definitions: [{ id: 'hook-1', actions }],
@@ -172,7 +172,7 @@ describe('Hook runtime coordinator', () => {
   });
   it('isolates asynchronous reaction failure from completed state', async () => {
     const result = await runtime.execute({
-      plan: plan([action()], { boundary: 'run', phase: 'after' }),
+      plan: plan([action()], 'session_end'),
       state: { outcome: 'completed' },
       asynchronousReaction: true,
       executeAction: async () => {
@@ -193,7 +193,7 @@ describe('Hook runtime coordinator', () => {
     expect(result.events[1]).toMatchObject({
       actionId: id(1),
       planRevision: 'captured-revision',
-      event: { boundary: 'tool', phase: 'after' },
+      event: 'tool_calling_after',
       status: 'completed',
       attempt: 1,
       identity: { engineId: 'engine-1', toolId: 'tool-1' },
@@ -231,7 +231,7 @@ describe('Hook runtime coordinator', () => {
   });
   it('applies multiple valid effects as one resulting state', async () => {
     const result = await runtime.execute({
-      plan: plan([action()], { boundary: 'context', phase: 'before' }),
+      plan: plan([action()], 'user_message_before'),
       state: {},
       executeAction: async () => ({
         effects: [

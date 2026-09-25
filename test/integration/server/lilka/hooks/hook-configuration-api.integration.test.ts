@@ -51,7 +51,7 @@ describe('Hook configuration API', () => {
     resolution: 'override' | 'compose' = 'compose',
   ) => ({
     owner,
-    event: { boundary: 'tool' as const, phase: 'after' as const },
+    event: 'tool_calling_after' as const,
     resolution,
     enabled: true,
     order: 0,
@@ -353,7 +353,7 @@ describe('Hook configuration API', () => {
     });
     const plan = await router.previewEffectiveHooks(actor, {
       owners: { user: userId, project: projectId, agent: agentId },
-      event: { boundary: 'tool', phase: 'after' },
+      event: 'tool_calling_after',
       metadata: {},
     });
     expect(plan.resolution).toMatchObject({ mode: 'compose', disabled: true });
@@ -361,7 +361,7 @@ describe('Hook configuration API', () => {
   it('previews User defaults without requiring a Project context', async () => {
     const plan = await router.previewEffectiveHooks(actor, {
       owners: { user: userId, project: '00000000-0000-0000-0000-000000000000', agent: '00000000-0000-0000-0000-000000000000' },
-      event: { boundary: 'tool', phase: 'after' },
+      event: 'tool_calling_after',
       metadata: {},
     });
     expect((plan.definitions as Array<{ ownerType: string }>).every((definition) => definition.ownerType === 'user')).toBe(true);
@@ -383,7 +383,7 @@ describe('Hook configuration API', () => {
     });
     const plan = await router.previewEffectiveHooks(actor, {
       owners: { user: userId, project: composeProject, agent: composeAgent },
-      event: { boundary: 'tool', phase: 'after' },
+      event: 'tool_calling_after',
       metadata: {},
     });
     const scopes = plan.definitions.map((item: any) => item.ownerType);
@@ -395,7 +395,7 @@ describe('Hook configuration API', () => {
     const mixedAgent = randomUUID();
     await db.getRepository(ProjectEntity).save({ id: mixedProject, name: 'Mixed', ownerId: userId });
     await db.getRepository(AgentEntity).save({ id: mixedAgent, name: 'Mixed Agent', scopeProjectId: mixedProject });
-    const event = { boundary: 'model' as const, phase: 'before' as const };
+    const event = 'agent_message_before' as const;
     const user = await router.createHook(actor, { draft: { ...draft({ type: 'user', id: userId }, 'compose'), event } });
     const project = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
     const disabled = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event, enabled: false } });
@@ -418,7 +418,7 @@ describe('Hook configuration API', () => {
     const mixedAgent = randomUUID();
     await db.getRepository(ProjectEntity).save({ id: mixedProject, name: 'Mixed enabled', ownerId: userId });
     await db.getRepository(AgentEntity).save({ id: mixedAgent, name: 'Mixed enabled Agent', scopeProjectId: mixedProject });
-    const event = { boundary: 'run' as const, phase: 'before' as const };
+    const event = 'session_start' as const;
     const composed = await router.createHook(actor, { draft: { ...draft({ type: 'project', id: mixedProject }, 'compose'), event } });
     const override = await router.createHook(actor, { draft: { ...draft({ type: 'agent', id: mixedAgent }, 'override'), event } });
     const preview = await router.previewEffectiveHooks(actor, { owners: { user: userId, project: mixedProject, agent: mixedAgent }, event, metadata: {} });

@@ -5,21 +5,66 @@ import { createRoot } from 'react-dom/client';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 const engineId = '00000000-0000-4000-8000-000000000099';
+const defaultEngineId = '00000000-0000-4000-8000-000000000098';
 let saved: Record<string, unknown> | null = null;
-mock.module('@/client/lilka/service', () => ({ trpc: {
-  useUtils: () => ({ decisionEngineRouter: { list: { invalidate: async () => undefined } }, agentRouter: { queryAgentsByProject: { invalidate: async () => undefined } } }),
-  decisionEngineRouter: {
-    list: { useQuery: () => ({ data: [{ id: engineId, name: 'Test Engine', description: 'Decide', projectId: 'project-1', isDefault: false, revision: 2, graph: createSystemOneGraphPreset() }] }) },
-    update: { useMutation: () => ({ isPending: false, mutateAsync: async (input: Record<string, unknown>) => { saved = input; return input; } }) },
+mock.module('@/client/lilka/service', () => ({
+  trpc: {
+    useUtils: () => ({
+      decisionEngineRouter: { list: { invalidate: async () => undefined } },
+      agentRouter: { queryAgentsByProject: { invalidate: async () => undefined } },
+    }),
+    decisionEngineRouter: {
+      list: {
+        useQuery: () => ({
+          data: [
+            {
+              id: engineId,
+              name: 'Test Engine',
+              description: 'Decide',
+              projectId: 'project-1',
+              isDefault: false,
+              revision: 2,
+              graph: createSystemOneGraphPreset(),
+            },
+            {
+              id: defaultEngineId,
+              name: 'Engine padrão System 1',
+              description: 'Decide a próxima ação',
+              projectId: null,
+              isDefault: true,
+              revision: 1,
+              graph: createSystemOneGraphPreset(),
+            },
+          ],
+        }),
+      },
+      update: {
+        useMutation: () => ({
+          isPending: false,
+          mutateAsync: async (input: Record<string, unknown>) => {
+            saved = input;
+            return input;
+          },
+        }),
+      },
+    },
   },
-} }));
+}));
 
 it('edits and saves a reusable System 1 engine rather than editing the Agent', async () => {
   const browser = new Window();
-  Object.assign(globalThis, { window: browser, document: browser.document, HTMLElement: browser.HTMLElement, Node: browser.Node, IS_REACT_ACT_ENVIRONMENT: true });
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
   const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
-  const root = document.createElement('div'); document.body.append(root);
-  const app = createRoot(root); saved = null;
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  saved = null;
   try {
     await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
     expect(root.textContent).toContain('Test Engine');
@@ -33,6 +78,73 @@ it('edits and saves a reusable System 1 engine rather than editing the Agent', a
     await act(async () => [...root.querySelectorAll('button')].find((button) => button.textContent === 'Salvar engine')!.click());
     expect(saved).toMatchObject({ id: engineId, expectedRevision: 2, graph: { maxSteps: 9 } });
   } finally {
-    await act(async () => app.unmount()); root.remove(); browser.happyDOM.abort();
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
+it('wraps the engine editor in a vertically scrollable container so tall content can scroll', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
+    const main = root.querySelector<HTMLElement>('main.lk-agent-runtime');
+    expect(main).not.toBeNull();
+    // The engine editor bypasses ResourceEditorShell, so it must provide its own
+    // scroll container: the direct parent of <main> scrolls vertically and fills
+    // the (overflow:hidden) workshop pane.
+    const scrollParent = main!.parentElement!;
+    expect(scrollParent.style.overflowY).toBe('auto');
+    expect(scrollParent.style.flexGrow).toBe('1');
+    expect(['0', '0px']).toContain(scrollParent.style.minHeight);
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
+it('shows the default System 1 engine graph read-only with per-question variations and no editing controls', async () => {
+  const browser = new Window();
+  Object.assign(globalThis, {
+    window: browser,
+    document: browser.document,
+    HTMLElement: browser.HTMLElement,
+    Node: browser.Node,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  });
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  saved = null;
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={defaultEngineId} projectId="project-1" />));
+    // The actual graph is rendered (not just prose): the diagram and read-only details exist.
+    expect(root.querySelector('[aria-label="Decision flow diagram"]')).not.toBeNull();
+    expect(root.querySelector('[aria-label="Configuration details"]')).not.toBeNull();
+    // The entry choice question exposes its output variations mapped to destinations.
+    const variations = root.querySelector('[aria-label="Output variations for next_action"]');
+    expect(variations).not.toBeNull();
+    expect(variations?.textContent).toContain('Authorized tool');
+    // Read-only: no add-step toolbar, no save button, no editable connection form.
+    expect(root.querySelector('[aria-label="Add decision step"]')).toBeNull();
+    expect([...root.querySelectorAll('button')].some((button) => button.textContent === 'Salvar engine')).toBe(false);
+    expect(saved).toBeNull();
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
   }
 });

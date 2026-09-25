@@ -12,8 +12,18 @@ const checkout = {
   branch: 'main',
   detached: false,
   managed: false,
+  isMain: true,
 };
-const isolated = { ...checkout, worktreePath: '/local-b/worktree', branch: 'review', managed: true };
+const isolated = { ...checkout, worktreePath: '/local-b/worktree', branch: 'review', managed: true, isMain: false };
+// Mirrors toWorkspaceSelectionInput: the selection carries only these fields (no isMain).
+const toMember = (w: typeof checkout) => ({
+  repositoryPath: w.repositoryPath,
+  repositoryRelativePath: w.repositoryRelativePath,
+  worktreePath: w.worktreePath,
+  branch: w.branch,
+  detached: w.detached,
+  managed: w.managed,
+});
 let repositories = [{ repositoryPath: checkout.repositoryPath, repositoryRelativePath: '.', branches: ['main', 'review'], worktrees: [checkout, isolated] }];
 const mutations: Array<{ kind: string; id: string; selection: WorkspaceSelection }> = [];
 let mutationError: Error | null = null;
@@ -28,12 +38,13 @@ mock.module('@/client/lilka/service', () => ({
       getOwnerWorkspace: { useQuery: () => ({ data: existing, error: null }) },
       listProjectWorktrees: { useQuery: () => ({ data: { repositories }, error: null }) },
       setOwnerWorkspace: {
-        useMutation: (options: { onSuccess: (selection: WorkspaceSelection) => void }) => ({
+        useMutation: (options: { onSuccess: (selection: WorkspaceSelection) => void; onError?: (error: Error) => void }) => ({
           isPending: false,
           error: mutationError,
           mutate: (input: { kind: string; id: string; selection: WorkspaceSelection }) => {
             mutations.push(input);
-            if (!mutationError) options.onSuccess(input.selection);
+            if (mutationError) options.onError?.(mutationError);
+            else options.onSuccess(input.selection);
           },
         }),
       },
@@ -70,22 +81,17 @@ afterEach(async () => {
 });
 
 describe('conversation local workspace binding', () => {
-  it('requires explicit local checkout selection and assigns only that installation through the real owner API contract', async () => {
+  it('auto-adopts the current (main) checkout for a new conversation without prompting, using the real owner API contract', async () => {
     const ready = mock((_value: boolean) => undefined);
     await act(async () => root.render(<ConversationWorkspacePicker conversationId="shared-conversation" projectId="local-project-b" onReadyChange={ready} />));
-    expect(ready).toHaveBeenLastCalledWith(false);
-    expect(mutations).toHaveLength(0);
-    expect(container.querySelector('button')?.disabled).toBe(true);
-    const select = container.querySelector('select');
-    await act(async () => {
-      if (select) {
-        select.value = isolated.worktreePath;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-    });
-    expect(container.querySelector('button')?.disabled).toBe(false);
-    await act(async () => container.querySelector<HTMLButtonElement>('button')?.click());
-    expect(mutations).toEqual([{ kind: 'conversation', id: 'shared-conversation', selection: { version: 1, members: [isolated] } }]);
+    // Flush the mount effect that auto-adopts the current checkout.
+    for (let i = 0; i < 5 && mutations.length === 0; i += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    // No manual picker: the current checkout (isMain) is adopted automatically.
+    expect(mutations).toEqual([{ kind: 'conversation', id: 'shared-conversation', selection: { version: 1, members: [toMember(checkout)] } }]);
     expect(ready).toHaveBeenLastCalledWith(true);
     expect(container.querySelector('section')).toBeNull();
   });
@@ -103,19 +109,24 @@ describe('conversation local workspace binding', () => {
     expect(mutations).toHaveLength(0);
   });
 
-  it('keeps execution blocked and shows the error when assigning the chosen checkout fails', async () => {
+  it('falls back to the manual picker and shows the error when auto-adopting the current checkout fails', async () => {
     const ready = mock((_value: boolean) => undefined);
     mutationError = new Error('Checkout was removed');
     await act(async () => root.render(<ConversationWorkspacePicker conversationId="failed" projectId="project-b" onReadyChange={ready} />));
-    const select = container.querySelector('select');
+    for (let i = 0; i < 5 && mutations.length === 0; i += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+    // Let the failed auto-adopt re-render into the manual fallback picker + alert.
     await act(async () => {
-      if (select) {
-        select.value = checkout.worktreePath;
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      }
+      await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    await act(async () => container.querySelector<HTMLButtonElement>('button')?.click());
+    // Auto-adopt was attempted and failed, so the manual picker is shown with the error.
+    expect(mutations).toHaveLength(1);
     expect(ready).toHaveBeenLastCalledWith(false);
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Checkout was removed');
+    // The manual picker is now available as a fallback.
+    expect(container.querySelector('select')).not.toBeNull();
   });
 });

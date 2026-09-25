@@ -667,6 +667,7 @@ export function eventLabel(type: string): string {
         'model.request.prepared': uiText('task-workflow.model.call.prepared.56737f'),
         'model.request.sent': uiText('task-workflow.call.sent.to.the.model.b86911'),
         'model.response': uiText('task-workflow.model.response.completed.a353e6'),
+        'model.decision': uiText('task-workflow.model.decision.9f21ac'),
         'model.response.completed': uiText('task-workflow.model.response.completed.a353e6'),
         'model.response.failed': uiText('task-workflow.model.call.failed.d29523'),
         'model.failed': uiText('task-workflow.model.call.failed.d29523'),
@@ -689,6 +690,66 @@ export function eventLabel(type: string): string {
       } as Record<string, string>
     )[type] ?? type
   );
+}
+
+/**
+ * Bookkeeping / no-action trace events that carry no useful information for the user.
+ * They are filtered out of the Activity timeline in `buildTimeline`. Keep this list
+ * conservative — never add errors, tool activity, model decisions, responses, or user
+ * prompts. Extend it as new purely-persistence event types appear.
+ */
+export const HIDDEN_TIMELINE_EVENT_TYPES = new Set<string>([
+  // Pure persistence bookkeeping — no action the viewer cares about.
+  'message.persisted',
+  'message.accepted',
+  // Internal model-call plumbing. The dispatch markers show nothing actionable; the
+  // meaningful signal is the `model.decision` (System 1), the `model.request` context
+  // snapshot (generative), or the streamed response/tool activity.
+  'model.request.prepared',
+  'model.request.sent',
+  // Internal run markers with no user-facing meaning.
+  'system-one.graph.started',
+  'hook.model-run.started',
+]);
+
+/**
+ * Hook lifecycle events (`hook.action.started` / `hook.action.completed`) are only
+ * worth showing when the action actually did something the viewer can act on. A
+ * started/completed pair with no payload beyond identifiers is noise, so we hide it.
+ */
+function isMeaninglessHookEvent(event: { type: string; payload?: Record<string, unknown> | null }): boolean {
+  if (event.type !== 'hook.action.started' && event.type !== 'hook.action.completed') return false;
+  const payload = event.payload ?? {};
+  // Keep only hook events that carry a human-meaningful summary/output/error.
+  const meaningful = ['summary', 'output', 'error', 'result', 'message'].some((key) => {
+    const value = payload[key];
+    return typeof value === 'string' ? value.trim().length > 0 : value != null && value !== '';
+  });
+  return !meaningful;
+}
+
+/**
+ * Derives a concise, human-readable preview for a `model.decision` event: the chosen
+ * candidate on success, or the error on failure. Falls back to a compact request hint.
+ */
+export function modelDecisionPreview(payload: Record<string, unknown>): string | undefined {
+  if (typeof payload.error === 'string' && payload.error) return uiText('task-workflow.model.decision.failed.2b8d55', { value0: payload.error });
+  const response = payload.response;
+  const chosen = extractDecisionChoice(response);
+  if (chosen) return uiText('task-workflow.model.decision.chose.7c4e10', { value0: chosen });
+  const responseText = asText(response);
+  return responseText ? responseText.slice(0, 180) : undefined;
+}
+
+function extractDecisionChoice(response: unknown): string | undefined {
+  if (!response || typeof response !== 'object') return typeof response === 'string' ? response : undefined;
+  const record = response as Record<string, unknown>;
+  for (const key of ['choice', 'selectedId', 'answer', 'id', 'value', 'text']) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+    if (typeof value === 'number') return String(value);
+  }
+  return undefined;
 }
 
 export function toolEventCorrelationKey(event: Pick<TraceEvent, 'toolCallId' | 'sourceReference' | 'payload'>): string | null {
@@ -988,7 +1049,7 @@ export function expandResponsePartBatches(
   return { items, coveredToolCallIds, coveredCompactionModelCallIds, coveredMessageIds };
 }
 
-function buildTimeline(
+export function buildTimeline(
   events: TraceEvent[],
   snapshots: ContextSnapshot[],
   messages: TaskExecutionMessageLike[],
@@ -1041,6 +1102,11 @@ function buildTimeline(
   for (const event of events) {
     if (results.includes(event) || event.type === 'response.part') continue;
     if (skipWorkflowOnly.has(event.type)) continue;
+    // Drop purely-persistence / no-action bookkeeping events (e.g. message.persisted,
+    // message.accepted) so they never become timeline rows.
+    if (HIDDEN_TIMELINE_EVENT_TYPES.has(event.type)) continue;
+    // Drop hook lifecycle pairs that carry no meaningful, user-facing payload.
+    if (isMeaninglessHookEvent(event)) continue;
     const correlationKey = toolEventCorrelationKey(event);
     if (correlationKey && coveredToolCallIds.has(correlationKey) && isJournalToolEventType(event.type)) continue;
     if (event.modelCallId && coveredCompactionModelCallIds.has(event.modelCallId) && isJournalCompactionEventType(event.type)) continue;
@@ -1083,6 +1149,20 @@ function buildTimeline(
             ]}
           />
         ),
+      });
+      continue;
+    }
+    if (event.type === 'model.decision') {
+      items.push({
+        id: event.id,
+        occurredAt: new Date(event.occurredAt),
+        order: event.sequence,
+        stepId: event.stepId ?? payloadStepId,
+        kind: typeof payload.error === 'string' && payload.error ? 'error' : 'model',
+        attention: typeof payload.error === 'string' && Boolean(payload.error),
+        title: eventLabel(event.type),
+        preview: modelDecisionPreview(payload),
+        content: <pre style={payloadStyle}>{JSON.stringify(payload, null, 2)}</pre>,
       });
       continue;
     }
@@ -1148,6 +1228,10 @@ function buildTimeline(
   for (const [index, message] of messages.entries()) {
     if (message.id && coveredMessageIds.has(message.id)) continue;
     if (messageExpansions.some((entry) => entry.index === index)) continue;
+    // The Activity timeline shows what the AGENT did. A user prompt (and bare system
+    // bookkeeping messages) are not agent activity — the prompt is already visible in
+    // the conversation itself — so they are omitted here as noise.
+    if (message.role === 'user' || message.role === 'system') continue;
     const messageStepId = message.stepId ?? null;
     const currentAttempt = messageStepId ? (currentAttemptByStep.get(messageStepId) ?? 0) : 0;
     const attemptHint = messageStepId && message.role === 'user' ? currentAttempt + 1 : currentAttempt || undefined;

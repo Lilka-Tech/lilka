@@ -1184,7 +1184,14 @@ function AcpToolMetadata({ toolCall, segmentKey }: { toolCall: AgentMsgToolCall;
             {uiText('components.acp.type.f4ac3b')} {toolCall.acpKind}
           </div>
         ) : null}
-        <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
+        {toolCall.acpKind ? (
+          // The ACP-specific note only makes sense for an actual ACP tool call.
+          <div style={{ marginTop: 6 }}>{uiText('components.the.acp.provider.did.not.send.arguments.for.this.811088')}</div>
+        ) : (
+          // A local tool (files/terminal/MCP) that takes no arguments is normal —
+          // do not imply an ACP error; just note there were no arguments.
+          <div style={{ marginTop: 6 }}>{uiText('components.this.tool.was.called.without.arguments.9f2b71')}</div>
+        )}
       </div>
     </CommentSelectableContent>
   );

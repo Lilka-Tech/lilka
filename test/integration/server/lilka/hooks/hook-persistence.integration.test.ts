@@ -27,8 +27,7 @@ describe('Hook persistence', () => {
   const definition = () => ({
     ownerType: 'project' as const,
     ownerId,
-    boundary: 'tool' as const,
-    phase: 'after' as const,
+    event: 'tool_calling_after' as const,
     resolution: 'compose' as const,
     enabled: true,
     order: 0,
@@ -89,7 +88,7 @@ describe('Hook persistence', () => {
     );
 
     const plan = new EffectiveHookPlanResolver().resolve({
-      event: { boundary: 'tool', phase: 'after' },
+      event: 'tool_calling_after',
       owners: { user: randomUUID(), project: ownerId, agent: randomUUID() },
       metadata: {},
       definitions: reloaded,

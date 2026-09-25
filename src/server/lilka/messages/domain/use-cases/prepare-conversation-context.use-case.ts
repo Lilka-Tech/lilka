@@ -16,7 +16,7 @@ import { decodeCompressionHookSelection } from '../services/compression-hook-sel
 import { ConversationCompactionService } from '../services/conversation-compaction.service';
 import { ConversationHistoryWindowService } from '../services/conversation-history-window.service';
 import { HookContentStore } from '../services/hook-content-store';
-import type { StableLifecycleEvent } from '../services/stable-agent-lifecycle';
+import type { EmittableLifecycleEvent } from '../services/stable-agent-lifecycle';
 
 const COMPACTION_SUMMARY_RESERVE_TOKENS = 1600;
 type CompactionScope = { agentId?: UUID; userId?: UUID; generationRunId?: string };
@@ -251,7 +251,7 @@ export class PrepareConversationContextUseCase {
     }
   }
 
-  private compressionEvent(conversationId: UUID, projectId?: UUID | null, scope?: CompactionScope): StableLifecycleEvent | null {
+  private compressionEvent(conversationId: UUID, projectId?: UUID | null, scope?: CompactionScope): EmittableLifecycleEvent | null {
     if (!projectId || !this.hookSink || !this.hookContent) return null;
     return {
       boundary: 'context',

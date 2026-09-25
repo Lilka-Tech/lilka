@@ -2,6 +2,7 @@ import { ConflictException, ForbiddenException, Injectable, NotFoundException } 
 import { InjectDataSource } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
 import { AcpProviderEntity } from '@/server/lilka/acps/domain/entities/acp-provider.entity';
+import { AgencyEntity } from '@/server/lilka/agencies/domain/entities/agency.entity';
 import { AgentEntity } from '@/server/lilka/agents/domain/entities/agent.entity';
 import { ExecutionTraceEntity } from '@/server/lilka/execution-traces/domain/entities/execution-trace.entity';
 import { TraceEventEntity } from '@/server/lilka/execution-traces/domain/entities/trace-event.entity';
@@ -15,7 +16,7 @@ import { SkillFileSyncService } from '@/server/lilka/skills/domain/services/skil
 import { SkillScriptService } from '@/server/lilka/skills/domain/services/skill-script.service';
 import { ToolEntity } from '@/server/lilka/tools/domain/entities/tool.entity';
 import { UserSettingsEntity } from '@/server/lilka/user-settings/domain/entities/user-settings.entity';
-import { HookActionConfigSchema, HookActionGraphSchema, type HookEvent } from '@/server/shared/hooks';
+import { HookActionConfigSchema, HookActionGraphSchema, type HookEventName } from '@/server/shared/hooks';
 import type { UUID } from '@/server/shared/types/uuid';
 import { RegisteredSkillScriptCatalog, validateScriptArguments } from '../outbound/actions/registered-skill-script.catalog';
 import type { HookDefinitionDraft } from './dtos/hook-configuration.dto';
@@ -71,8 +72,7 @@ export class HookConfigurationService {
       {
         ownerType: draft.owner.type,
         ownerId: draft.owner.id,
-        boundary: draft.event.boundary,
-        phase: draft.event.phase,
+        event: draft.event,
         resolution: draft.resolution,
         enabled: draft.enabled,
         order: draft.order,
@@ -102,8 +102,7 @@ export class HookConfigurationService {
         id,
         expectedRevision,
         {
-          boundary: draft.event.boundary,
-          phase: draft.event.phase,
+          event: draft.event,
           resolution: draft.resolution,
           enabled: draft.enabled,
           order: draft.order,
@@ -141,7 +140,7 @@ export class HookConfigurationService {
     actorId: string,
     input: {
       owners: Record<'user' | 'project' | 'agent', string>;
-      event: HookEvent;
+      event: HookEventName;
       metadata: Record<string, unknown>;
       draft?: HookDefinitionDraft;
       replaceDefinitionId?: string;
@@ -154,7 +153,7 @@ export class HookConfigurationService {
     if (input.draft) {
       if (input.draft.owner.id !== input.owners[input.draft.owner.type]) throw new ForbiddenException('HOOK_PREVIEW_OWNER_MISMATCH');
       await this.assertOwner(actorId, input.draft.owner);
-      if (input.draft.event.boundary !== input.event.boundary || input.draft.event.phase !== input.event.phase) {
+      if (input.draft.event !== input.event) {
         throw new ForbiddenException('HOOK_PREVIEW_EVENT_MISMATCH');
       }
     }
@@ -171,8 +170,7 @@ export class HookConfigurationService {
         id: input.replaceDefinitionId ?? 'draft',
         ownerType: draft.owner.type,
         ownerId: draft.owner.id,
-        boundary: draft.event.boundary,
-        phase: draft.event.phase,
+        event: draft.event,
         resolution: draft.resolution,
         enabled: draft.enabled,
         order: draft.order,
@@ -287,9 +285,16 @@ export class HookConfigurationService {
   private assertActionReference(actorId: string, owner: HookDefinitionDraft['owner'], config: HookDefinitionDraft['actions'][number]['config']): Promise<void> {
     if (config.kind === 'script') return this.assertScriptReference(actorId, owner, config.script.id, config.args);
     if (config.kind === 'agent') return this.assertAgentReference(config.agent.id);
+    if (config.kind === 'agency') return this.assertAgencyReference(owner, config.agency.id);
     if (config.kind === 'tool') return this.assertToolReference(owner, config.tool.id);
     if (config.kind === 'mcp') return this.assertMcpReference(owner, config.server.id);
     return Promise.resolve();
+  }
+
+  private async assertAgencyReference(owner: HookDefinitionDraft['owner'], id: string) {
+    const projectId = await this.ownerProjectId(owner);
+    const agency = await this.dataSource.getRepository(AgencyEntity).findOneBy({ id: id as UUID });
+    if (!agency || (agency.projectId && agency.projectId !== projectId)) throw new NotFoundException('HOOK_REFERENCE_UNAVAILABLE');
   }
 
   private async assertAgentReference(id: string) {

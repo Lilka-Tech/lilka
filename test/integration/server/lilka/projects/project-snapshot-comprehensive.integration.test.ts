@@ -428,8 +428,7 @@ describe.serial('project snapshot comprehensive integration', () => {
       definitions.create({
         ownerType: 'project',
         ownerId: projectId,
-        boundary: 'context',
-        phase: 'before',
+        event: 'user_message_before',
         resolution: 'compose',
         enabled: options.enabled ?? true,
         order: 4,
@@ -1169,8 +1168,7 @@ describe.serial('project snapshot comprehensive integration', () => {
         definitions.create({
           ownerType: 'project',
           ownerId: source.id,
-          boundary: 'context',
-          phase: 'before',
+          event: 'user_message_before',
           resolution: 'compose',
           enabled: true,
           order,
@@ -1271,7 +1269,7 @@ describe.serial('project snapshot comprehensive integration', () => {
     delete legacy.harness.hooks;
     await applySnapshot.execute(target.id, legacy);
     const definitions = await dataSource.getRepository(HookDefinitionEntity).find({ where: { ownerType: 'project', ownerId: target.id } });
-    expect(definitions.some((item) => item.boundary === 'tool' && item.phase === 'after')).toBe(true);
+    expect(definitions.some((item) => item.event === 'tool_calling_after')).toBe(true);
   });
 
   it('records an explicit diagnostic for a legacy Behavior package that cannot become a Hook', async () => {

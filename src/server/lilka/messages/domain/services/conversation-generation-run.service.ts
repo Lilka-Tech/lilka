@@ -281,8 +281,19 @@ export class ConversationGenerationRunService {
   }
 
   private assertConversationAvailable(conversationId?: UUID): void {
-    if (conversationId && this.activeByConversationId.has(conversationId))
+    if (!conversationId) return;
+    const mappedRunId = this.activeByConversationId.get(conversationId);
+    if (!mappedRunId) return;
+    // Only a run that is still active in memory should block a new send. A
+    // mapping left behind by an unclean finish (e.g. a persistence failure that
+    // skipped deactivate before this was made exception-safe) must self-heal
+    // instead of blocking every future send with a ConflictException.
+    const mappedRun = this.runs.get(mappedRunId);
+    if (mappedRun && this.isActive(mappedRun)) {
       throw new ConflictException(`Conversation ${conversationId} already has an active generation`);
+    }
+    this.activeByConversationId.delete(conversationId);
+    if (mappedRun) this.logger.warn(`Cleared stale active mapping for conversation ${conversationId} (run ${mappedRunId} status=${mappedRun.status})`);
   }
 
   private createGenerativeRun(input: StartConversationGenerationInput, effectivePolicyHash?: string): ConversationGenerationRun {
@@ -296,8 +307,7 @@ export class ConversationGenerationRunService {
     if (!input.agentId) throw new BadRequestException('agentId is required to start closed conversation generation');
     if (!input.conversationId) throw new BadRequestException('conversationId is required to start closed conversation generation');
     if (!this.closedExecutor || !this.closedCheckpoints) throw new ConflictException('Closed execution runtime is unavailable');
-    if (this.activeByConversationId.has(input.conversationId))
-      throw new ConflictException(`Conversation ${input.conversationId} already has an active generation`);
+    this.assertConversationAvailable(input.conversationId);
     const runId = randomUUID() as UUID;
     const startedAt = new Date().toISOString();
     let resolveSettlement!: () => void;
@@ -479,7 +489,7 @@ export class ConversationGenerationRunService {
       }
     }
 
-    this.logger.info('completed active=false');
+    this.logger.debug('completed active=false');
     return null;
   }
 
@@ -649,12 +659,23 @@ export class ConversationGenerationRunService {
 
   private async finishGeneration(run: ConversationGenerationRun): Promise<void> {
     run.completedAt = run.completedAt ?? new Date().toISOString();
-    await this.persistRunState(run);
-    this.resolveConversationWaiters(run);
-    this.deactivate(run);
-    this.publishDone(run.runId);
-    this.runtimeLiveness.releaseGeneration();
-    run.resolveSettlement();
+    // Persistence can fail (e.g. a transient SQLite lock or a poisoned
+    // savepoint). It must never leave the conversation permanently "active":
+    // that would block every subsequent send with a ConflictException and leave
+    // `settlement` unresolved, so the client's active-run poller loops forever.
+    // Always deactivate, wake waiters, publish `done`, release liveness and
+    // resolve settlement in a finally, regardless of the persistence outcome.
+    try {
+      await this.persistRunState(run);
+    } catch (error) {
+      this.logger.error(`error=runId="${run.runId}", persistRunState failed: ${this.errorMessage(error)}`);
+    } finally {
+      this.resolveConversationWaiters(run);
+      this.deactivate(run);
+      this.publishDone(run.runId);
+      this.runtimeLiveness.releaseGeneration();
+      run.resolveSettlement();
+    }
   }
 
   private executeClosed(run: ConversationGenerationRun, session: ClosedConversationExecutionSession): void {
@@ -791,19 +812,27 @@ export class ConversationGenerationRunService {
     this.runtimeLiveness.releaseGeneration();
     if (waiting) return;
     run.completedAt = run.completedAt ?? new Date().toISOString();
-    await this.persistRunState(run);
-    await this.runRepo.update(run.runId, {
-      capabilitySetHash: run.capabilitySetHash ?? null,
-      checkpointVersion: run.checkpointVersion ?? null,
-      waitingRequestId: null,
-      stepCount: run.stepCount,
-      effectCount: run.effectCount,
-      closedTrace: (run.closedTrace ?? []) as Array<Record<string, unknown>>,
-    });
-    this.closedSessions.delete(run.runId);
-    this.deactivate(run);
-    this.publishDone(run.runId);
-    run.resolveSettlement();
+    // As in finishGeneration: a persistence failure must never strand the run
+    // as active (which blocks new sends) or leave settlement unresolved (which
+    // makes the client poller loop forever). Deactivate/settle unconditionally.
+    try {
+      await this.persistRunState(run);
+      await this.runRepo.update(run.runId, {
+        capabilitySetHash: run.capabilitySetHash ?? null,
+        checkpointVersion: run.checkpointVersion ?? null,
+        waitingRequestId: null,
+        stepCount: run.stepCount,
+        effectCount: run.effectCount,
+        closedTrace: (run.closedTrace ?? []) as Array<Record<string, unknown>>,
+      });
+    } catch (error) {
+      this.logger.error(`error=runId="${run.runId}", closed finish persistence failed: ${this.errorMessage(error)}`);
+    } finally {
+      this.closedSessions.delete(run.runId);
+      this.deactivate(run);
+      this.publishDone(run.runId);
+      run.resolveSettlement();
+    }
   }
 
   private async persistRunState(run: ConversationGenerationRun): Promise<void> {

@@ -42,7 +42,7 @@ describe('copy Agent Hooks portably', () => {
   });
   const createHook = (ownerType: 'agent' | 'project' | 'user', ownerId: string, actions: ReturnType<typeof action>[], enabled = true) =>
     hooks.createDefinition(
-      { ownerType, ownerId, boundary: 'tool', phase: 'after', resolution: 'compose', enabled, order: 7, condition: null, revision: 3, migrationSource: null },
+      { ownerType, ownerId, event: 'tool_calling_after', resolution: 'compose', enabled, order: 7, condition: null, revision: 3, migrationSource: null },
       actions,
     );
   const useCase = () =>
@@ -125,8 +125,7 @@ describe('copy Agent Hooks portably', () => {
       {
         ownerType: 'agent',
         ownerId: sourceId,
-        boundary: 'context',
-        phase: 'before',
+        event: 'context_compression_before',
         resolution: 'override',
         enabled: false,
         order: 9,
@@ -138,8 +137,7 @@ describe('copy Agent Hooks portably', () => {
     );
     await copyHooks(useCase());
     expect((await hooks.listForOwner('agent', targetId))[0]).toMatchObject({
-      boundary: 'context',
-      phase: 'before',
+      event: 'context_compression_before',
       resolution: 'override',
       enabled: false,
       order: 9,

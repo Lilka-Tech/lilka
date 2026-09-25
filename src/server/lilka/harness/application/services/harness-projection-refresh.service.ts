@@ -7,8 +7,8 @@ import { type BeforeApplicationShutdown, Inject, Injectable, type OnApplicationB
 import { InjectDataSource } from '@nestjs/typeorm';
 import { InjectPinoLogger, type PinoLogger } from 'nestjs-pino';
 import { DataSource, EntitySubscriberInterface, InsertEvent, QueryRunner, RemoveEvent, UpdateEvent } from 'typeorm';
-import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
 import { ConversationEntity } from '@/server/lilka/conversations/domain/entities/conversation.entity';
+import { LocalBootstrapState } from '@/server/lilka/database/local-bootstrap-state.service';
 import { HarnessLocationResolver } from '@/server/lilka/harness/application/services/harness-location-resolver.service';
 import { HarnessFilesystemStore } from '@/server/lilka/harness/domain/services/harness-filesystem.store';
 import { HarnessMigrationService } from '@/server/lilka/harness/domain/services/harness-migration.service';
@@ -25,6 +25,7 @@ import { ProjectRepository } from '@/server/lilka/projects/domain/repositories/p
 import { ApplyProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/apply-project-snapshot.use-case';
 import { BuildProjectSnapshotUseCase } from '@/server/lilka/projects/domain/use-cases/build-project-snapshot.use-case';
 import { isHomeProjectPath } from '@/server/shared/helpers/git-workspace.helper';
+import { RuntimeLivenessService } from '@/server/shared/modules/runtime/runtime-liveness.service';
 import type { UUID } from '@/server/shared/types/uuid';
 import type { ResolvedPortableRoot } from '../../portable/portable-root.types';
 
@@ -116,6 +117,7 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
     @Optional() @Inject(KnowledgePortableService) private readonly knowledgePortable?: KnowledgePortableService,
     @Optional() private readonly bootstrapState?: LocalBootstrapState,
     @Optional() private readonly portableSyncState?: PortableSyncStateService,
+    @Optional() private readonly runtimeLiveness?: RuntimeLivenessService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -261,6 +263,18 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
 
   async refresh(projectIds?: Set<string>, localInvalidation = false): Promise<void> {
     if (this.shouldAbort() || (this.bootstrapState && !this.bootstrapState.isComplete())) return;
+    // The projection imports snapshots into SQLite. SQLite has ONE transaction
+    // per connection, so running a projection import while a conversation
+    // generation is writing (messages/traces) makes their transactions collide
+    // on the shared connection — surfacing as "cannot start a transaction
+    // within a transaction", "cannot commit - no transaction is active" or
+    // "Transaction is not started yet", which aborts the generation. Projection
+    // is bookkeeping and can wait: defer while any generation is active and let
+    // the 1s poll (and mutation invalidations) retry once they finish.
+    if ((this.runtimeLiveness?.snapshot().activeGenerations ?? 0) > 0) {
+      if (projectIds || localInvalidation) this.rerun = true;
+      return;
+    }
     if (this.activeTransactions.size > 0) {
       if (projectIds || localInvalidation) this.rerun = true;
       return;
@@ -427,8 +441,9 @@ export class HarnessProjectionRefreshService implements OnApplicationBootstrap, 
           project.id,
           () => this.snapshots.execute(project.id, { includePortableKnowledge: true, automaticSharing: true }),
           async (snapshot, removedResources) => {
-            if (!this.applySnapshot) throw new Error('Portable configuration importer is unavailable');
-            await this.applySnapshot.execute(project.id, snapshot, { reviewedHarness: false, portableDeletions: removedResources });
+            const applySnapshot = this.applySnapshot;
+            if (!applySnapshot) throw new Error('Portable configuration importer is unavailable');
+            await applySnapshot.execute(project.id, snapshot, { reviewedHarness: false, portableDeletions: removedResources });
           },
         );
         if (reconciliation.conflicts.length) throw new Error(`Portable configuration conflicts require review: ${JSON.stringify(reconciliation.conflicts)}`);
