@@ -553,7 +553,7 @@ export const en: Record<string, Message> = {
 
   'console.context.injection.a1b2c3': 'Context injection',
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Choose what this agent injects into its context. Both are off by default.',
-  'console.inject.skill.markdown.111aaa': 'Inject skill instructions (SKILL.md)',
+  'console.inject.skill.markdown.111aaa': 'Inject SKILL.md directly',
   'console.inject.skill.markdown.help.222bbb':
     'When on, the full SKILL.md instructions of each directly-attached skill are injected into the system context. When off, only the skill name and description are shown.',
   'console.inject.knowledge.context.333ccc': 'Inject knowledge context',

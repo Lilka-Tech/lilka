@@ -4512,7 +4512,7 @@ export const es: Record<string, Message> = {
   'metrics.cost.help': 'Costo reportado o calculado a partir de los precios conocidos del proveedor; nunca se deduce a partir del tiempo.',
   'console.context.injection.a1b2c3': 'Inyección de contexto',
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Elija lo que este agente inyecta en su contexto. Ambos están desactivados por defecto.',
-  'console.inject.skill.markdown.111aaa': 'Inyectar instrucciones de habilidad (SKILL.md)',
+  'console.inject.skill.markdown.111aaa': 'Inyectar directamente SKILL.md',
   'console.inject.skill.markdown.help.222bbb':
     'Cuando está activado, inyecta el contenido completo del SKILL.md de cada habilidad directamente adherida en el contexto del sistema. Cuando está desactivado, solo se muestra el nombre y la descripción de la habilidad.',
   'console.inject.knowledge.context.333ccc': 'Contexto del conocimiento inyectable',
