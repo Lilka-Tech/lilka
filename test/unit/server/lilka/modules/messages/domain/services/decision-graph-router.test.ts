@@ -87,6 +87,107 @@ describe('decision graph routes', () => {
       ]).map((route) => route.edge.id),
     ).toEqual(['choose_result']);
   });
+  test("routes an item: selection through the aggregated 'prior_result_items' port (dynamicPort mapping)", () => {
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 1,
+      entryNodeId: 'pick',
+      maxSteps: 4,
+      maxProviderCalls: 2,
+      nodes: [
+        {
+          id: 'pick',
+          kind: 'choice',
+          prompt: 'Pick one?',
+          enabled: true,
+          order: 0,
+          options: [],
+          sources: ['prior_result_items'],
+        },
+        {
+          id: 'deliver',
+          kind: 'terminal',
+          result: 'completed',
+          selectedCandidate: 'prior_result_item',
+        },
+      ],
+      edges: [
+        {
+          id: 'pick_item',
+          from: 'pick',
+          port: 'prior_result_items',
+          to: 'deliver',
+          priority: 0,
+          enabled: true,
+        },
+      ],
+    };
+    expect(routeDecisionGraph(graph, [{ nodeId: 'pick', answer: { kind: 'choice', selectedId: 'item:tc:0' } }]).map((route) => route.edge.id)).toEqual([
+      'pick_item',
+    ]);
+  });
+  test('routes a specific item:<...> selection through a specific item: port (Phase 4)', () => {
+    // Two edges: one wired to the SPECIFIC per-item port `item:tc:0`, one wired to the AGGREGATE
+    // `prior_result_items` port. Selecting `item:tc:0` matches BOTH (choicePorts yields
+    // [selectedId, 'prior_result_items']); selecting a different item matches ONLY the aggregate.
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 1,
+      entryNodeId: 'pick',
+      maxSteps: 4,
+      maxProviderCalls: 2,
+      nodes: [
+        {
+          id: 'pick',
+          kind: 'choice',
+          prompt: 'Pick one?',
+          enabled: true,
+          order: 0,
+          options: [],
+          sources: ['prior_result_items'],
+        },
+        {
+          id: 'specific',
+          kind: 'terminal',
+          result: 'completed',
+          selectedCandidate: 'prior_result_item',
+        },
+        {
+          id: 'aggregate',
+          kind: 'terminal',
+          result: 'completed',
+          selectedCandidate: 'prior_result_item',
+        },
+      ],
+      edges: [
+        {
+          id: 'to_specific',
+          from: 'pick',
+          port: 'item:tc:0',
+          to: 'specific',
+          priority: 0,
+          enabled: true,
+        },
+        {
+          id: 'to_aggregate',
+          from: 'pick',
+          port: 'prior_result_items',
+          to: 'aggregate',
+          priority: 1,
+          enabled: true,
+        },
+      ],
+    };
+    // Selecting item:tc:0 matches the specific port (and the aggregate); the specific route wins on
+    // priority and, being a terminal target, stops the aggregate route.
+    expect(routeDecisionGraph(graph, [{ nodeId: 'pick', answer: { kind: 'choice', selectedId: 'item:tc:0' } }]).map((route) => route.edge.id)).toEqual([
+      'to_specific',
+    ]);
+    // Selecting a DIFFERENT item matches ONLY the aggregate port; the specific port does not match.
+    expect(routeDecisionGraph(graph, [{ nodeId: 'pick', answer: { kind: 'choice', selectedId: 'item:tc:1' } }]).map((route) => route.edge.id)).toEqual([
+      'to_aggregate',
+    ]);
+  });
   test('orders multiple true Noul routes by priority', () =>
     expect(
       routeDecisionGraph(noulGraph(), [
@@ -162,7 +263,174 @@ describe('decision graph routes', () => {
     expect(routeDecisionGraph(preset(), [{ nodeId: 'next_action', answer: { kind: 'error' } }]).map((route) => route.edge.id)).toEqual(['next_action_error']));
   test('fails visibly when an answer has no route', () => {
     const graph = preset();
-    const withoutErrorRoute = { ...graph, edges: graph.edges.filter((edge) => edge.id !== 'next_action_error') };
-    expect(() => routeDecisionGraph(withoutErrorRoute, [{ nodeId: 'next_action', answer: { kind: 'error' } }])).toThrow('DECISION_GRAPH_ROUTE_MISSING:next_action');
+    const withoutErrorRoute = {
+      ...graph,
+      edges: graph.edges.filter((edge) => edge.id !== 'next_action_error'),
+    };
+    expect(() => routeDecisionGraph(withoutErrorRoute, [{ nodeId: 'next_action', answer: { kind: 'error' } }])).toThrow(
+      'DECISION_GRAPH_ROUTE_MISSING:next_action',
+    );
   });
+
+  // --- Phase 5: single-call group routes by composite memberId:port ---
+  const groupGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 1,
+    entryNodeId: 'triage',
+    maxSteps: 8,
+    maxProviderCalls: 8,
+    nodes: [
+      {
+        id: 'triage',
+        kind: 'group',
+        enabled: true,
+        order: 0,
+        members: [
+          { id: 'urgent', kind: 'noul', prompt: 'Urgent?', threshold: 0.8 },
+          {
+            id: 'topic',
+            kind: 'choice',
+            prompt: 'Topic?',
+            options: [
+              { id: 'billing', description: 'Billing' },
+              { id: 'tech', description: 'Tech' },
+            ],
+            sources: [],
+          },
+          {
+            id: 'risk',
+            kind: 'score',
+            prompt: 'Risk?',
+            legend: [
+              { id: 'low', label: 'Low', value: 0 },
+              { id: 'high', label: 'High', value: 1 },
+            ],
+            ranges: [
+              { id: 'lo', minimum: 0, maximum: 0.5 },
+              { id: 'hi', minimum: 0.500001, maximum: 1 },
+            ],
+          },
+        ],
+      },
+      // Non-terminal sinks so ALL composite routes are produced without a terminal cut.
+      {
+        id: 'a',
+        kind: 'noul',
+        prompt: 'A?',
+        enabled: true,
+        order: 0,
+        threshold: 0.8,
+      },
+      {
+        id: 'b',
+        kind: 'noul',
+        prompt: 'B?',
+        enabled: true,
+        order: 1,
+        threshold: 0.8,
+      },
+      { id: 'c', kind: 'terminal', result: 'blocked' },
+    ],
+    edges: [
+      {
+        id: 'urgent_yes',
+        from: 'triage',
+        port: 'urgent:match',
+        to: 'a',
+        priority: 2,
+        enabled: true,
+      },
+      {
+        id: 'topic_billing',
+        from: 'triage',
+        port: 'topic:billing',
+        to: 'b',
+        priority: 3,
+        enabled: true,
+      },
+      {
+        id: 'risk_hi',
+        from: 'triage',
+        port: 'risk:hi',
+        to: 'c',
+        priority: 4,
+        enabled: true,
+      },
+      {
+        id: 'group_error',
+        from: 'triage',
+        port: 'error',
+        to: 'c',
+        priority: 5,
+        enabled: true,
+      },
+      {
+        id: 'group_abstain',
+        from: 'triage',
+        port: 'abstain',
+        to: 'c',
+        priority: 6,
+        enabled: true,
+      },
+    ],
+  });
+  test('group signals generate composite memberId:port routes for each member', () =>
+    expect(
+      routeDecisionGraph(groupGraph(), [
+        {
+          nodeId: 'triage',
+          memberId: 'urgent',
+          answer: { kind: 'noul', probabilityTrue: 0.9 },
+        },
+        {
+          nodeId: 'triage',
+          memberId: 'topic',
+          answer: { kind: 'choice', selectedId: 'billing' },
+        },
+        {
+          nodeId: 'triage',
+          memberId: 'risk',
+          answer: {
+            kind: 'score',
+            expected: 0.9,
+            probabilities: { 0: 0.1, 1: 0.9 },
+          },
+        },
+      ]).map((route) => route.edge.id),
+    ).toEqual(['urgent_yes', 'topic_billing', 'risk_hi']));
+  test('a group route to a terminal cuts later member routes by priority', () => {
+    const graph = groupGraph();
+    // Point the highest-priority member (urgent) at the terminal `c` so it cuts the rest.
+    graph.edges = graph.edges.map((edge) => (edge.id === 'urgent_yes' ? { ...edge, to: 'c', priority: 0 } : edge));
+    expect(
+      routeDecisionGraph(graph, [
+        {
+          nodeId: 'triage',
+          memberId: 'urgent',
+          answer: { kind: 'noul', probabilityTrue: 0.9 },
+        },
+        {
+          nodeId: 'triage',
+          memberId: 'topic',
+          answer: { kind: 'choice', selectedId: 'billing' },
+        },
+      ]).map((route) => route.edge.id),
+    ).toEqual(['urgent_yes']);
+  });
+  test('a member abstain routes its composite abstain port, not the group-level abstain', () => {
+    const graph = groupGraph();
+    graph.edges.push({
+      id: 'urgent_abstain',
+      from: 'triage',
+      port: 'urgent:abstain',
+      to: 'c',
+      priority: 1,
+      enabled: true,
+    });
+    expect(routeDecisionGraph(graph, [{ nodeId: 'triage', memberId: 'urgent', answer: { kind: 'abstain' } }]).map((route) => route.edge.id)).toEqual([
+      'urgent_abstain',
+    ]);
+  });
+  test('a group-level error (no memberId) routes the group error port', () =>
+    expect(routeDecisionGraph(groupGraph(), [{ nodeId: 'triage', answer: { kind: 'error' } }]).map((route) => route.edge.id)).toEqual(['group_error']));
 });

@@ -123,7 +123,10 @@ export class AgentRuntimeInspector {
       ])
       .sort();
     const graphInfo = inspectGraph(input.agent, allowedTools);
-    const defaults = (input.agent.defaultResponses ?? []).map((response: any) => ({ id: response.id, label: response.label }));
+    const defaults = (input.agent.decisionGraph?.defaultResponses ?? input.agent.defaultResponses ?? []).map((response: { id: string; label: string }) => ({
+      id: response.id,
+      label: response.label,
+    }));
     const operations = engines.map((engine: any, index: number) => inspectEngineOperation(engine, index, engines.length, allowedTools, defaults, graphInfo));
     return RuntimeInspectionSchema.parse({
       controller: 'generative',

@@ -439,15 +439,50 @@
   font-weight: 600;
 }
 .lk-decision-card__catalogs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
 }
 .lk-decision-card__catalogs-help {
   width: 100%;
   font-size: 12px;
   color: var(--lk-fg-3);
+}
+.lk-decision-card__source-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-panel);
+  cursor: pointer;
+}
+.lk-decision-card__source-card[data-checked="true"] {
+  border-color: var(--lk-accent);
+  background: var(--lk-accent-soft, color-mix(in oklab, var(--lk-accent) 8%, transparent));
+}
+.lk-decision-card__source-card input {
+  width: auto;
+  min-height: 0;
+  margin-top: 2px;
+}
+.lk-decision-card__source-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.lk-decision-card__source-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--lk-fg);
+}
+.lk-decision-card__source-desc {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--lk-fg-3);
+  overflow-wrap: anywhere;
 }
 
 /* The answer → destination coupling section. */
@@ -580,6 +615,199 @@
   border-radius: 8px;
   background: var(--lk-bg-2);
   color: var(--lk-fg);
+}
+
+/* Model + fallbacks picker: an in-list filter and a selectable, orderable list. */
+.lk-model-picker {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.lk-model-picker__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--lk-fg-2);
+}
+.lk-model-picker__hint,
+.lk-model-picker__empty {
+  margin: 0;
+  font-size: 12px;
+  color: var(--lk-fg-3);
+}
+.lk-model-picker__selected {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-model-picker__selected-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  min-width: 0;
+}
+.lk-model-picker__selected-item[data-primary="true"] {
+  border-color: var(--lk-accent);
+  box-shadow: inset 3px 0 0 var(--lk-accent);
+}
+.lk-model-picker__badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--lk-fg-2);
+  background: var(--lk-bg-1);
+  border: 1px solid var(--lk-border);
+}
+.lk-model-picker__selected-item[data-primary="true"] .lk-model-picker__badge {
+  color: var(--lk-accent);
+  background: var(--lk-accent-soft, color-mix(in oklab, var(--lk-accent) 16%, transparent));
+  border-color: color-mix(in oklab, var(--lk-accent) 40%, transparent);
+}
+.lk-model-picker__selected-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lk-model-picker__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.lk-model-picker__actions button {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--lk-border);
+  border-radius: 6px;
+  background: var(--lk-bg-1);
+  color: var(--lk-fg-2);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+.lk-model-picker__actions button:hover:not(:disabled) {
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+}
+.lk-model-picker__actions button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.lk-model-picker__actions .lk-model-picker__remove {
+  color: var(--lk-err);
+}
+.lk-model-picker__list-wrap {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  overflow: hidden;
+}
+.lk-model-picker__search {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--lk-border);
+  background: var(--lk-bg-1);
+  color: var(--lk-fg);
+  font: inherit;
+}
+.lk-model-picker__search:focus {
+  outline: none;
+  border-bottom-color: var(--lk-accent);
+}
+.lk-model-picker__list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.lk-model-picker__list-empty {
+  padding: 12px 8px;
+  font-size: 12px;
+  color: var(--lk-fg-3);
+  text-align: center;
+}
+.lk-model-picker__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lk-fg);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+.lk-model-picker__option:hover:not(:disabled) {
+  background: var(--lk-bg-1);
+}
+.lk-model-picker__option[data-active="true"] {
+  background: var(--lk-accent-soft, color-mix(in oklab, var(--lk-accent) 12%, transparent));
+  box-shadow: inset 3px 0 0 var(--lk-accent);
+}
+.lk-model-picker__option[data-active="true"] :where(.lk-model-picker__option-name) {
+  color: var(--lk-fg);
+  font-weight: 600;
+}
+.lk-model-picker__option[data-active="true"] :where(.lk-model-picker__option-add) {
+  opacity: 1;
+  color: var(--lk-accent);
+}
+.lk-model-picker__option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.lk-model-picker__option-name {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+  min-width: 0;
+}
+.lk-model-picker__option-provider {
+  font-size: 11px;
+  color: var(--lk-fg-3);
+  flex-shrink: 0;
+}
+.lk-model-picker__option-add {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--lk-accent);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.lk-model-picker__option:hover:not(:disabled) .lk-model-picker__option-add {
+  opacity: 1;
 }
 
 .lk-agent-runtime {
@@ -739,4 +967,154 @@
   .lk-agent-runtime__loop {
     grid-template-columns: 1fr;
   }
+}
+
+/* Client-only flow validation surface: a compact problems summary above the
+   diagram plus per-node/per-answer warning badges. Purely presentational; the
+   runtime is unchanged. */
+.lk-decision-graph__problems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  font-size: 12px;
+}
+.lk-decision-graph__problems[data-clean] {
+  border-color: color-mix(in oklab, var(--lk-ok, #16a34a) 40%, var(--lk-border));
+}
+.lk-decision-graph__problems-ok {
+  color: var(--lk-ok, #16a34a);
+  font-weight: 600;
+}
+.lk-decision-graph__problems-warn {
+  color: var(--lk-err);
+  font-weight: 600;
+}
+.lk-decision-graph__problems-terminal {
+  color: var(--lk-fg-3);
+}
+.lk-decision-card__warn,
+.lk-decision-card__answer-warn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--lk-err);
+  background: color-mix(in oklab, var(--lk-err) 14%, transparent);
+}
+.lk-decision-card[data-unreachable] {
+  border-color: var(--lk-err);
+}
+.lk-decision-card__answer[data-orphan] {
+  border-color: color-mix(in oklab, var(--lk-err) 45%, transparent);
+}
+.lk-decision-flow__badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.lk-decision-flow__badge--orphan,
+.lk-decision-flow__badge--unreachable {
+  color: var(--lk-err);
+  background: color-mix(in oklab, var(--lk-err) 14%, transparent);
+}
+
+/* Phase 3 — visual grouping, drag-connect, and templates menu. */
+.lk-decision-graph__group-hint {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-3);
+  font-size: 12px;
+}
+.lk-decision-graph__templates {
+  position: relative;
+  display: inline-block;
+}
+.lk-decision-graph__templates > summary {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  cursor: pointer;
+  list-style: none;
+}
+.lk-decision-graph__templates-list {
+  position: absolute;
+  z-index: 5;
+  margin-top: 6px;
+  display: grid;
+  gap: 6px;
+  min-width: 260px;
+  padding: 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 10px;
+  background: var(--lk-bg-1, var(--lk-bg-2));
+  box-shadow: var(--lk-sh-1);
+}
+.lk-decision-graph__template-item {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--lk-border);
+  border-radius: 8px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg);
+  text-align: left;
+  cursor: pointer;
+}
+.lk-decision-graph__template-item small {
+  color: var(--lk-fg-3);
+  font-size: 11px;
+}
+.lk-decision-card__group-fields {
+  align-items: flex-start;
+}
+.lk-decision-card__group-help {
+  flex-basis: 100%;
+  color: var(--lk-fg-3);
+  font-size: 11px;
+}
+.lk-decision-flow__group {
+  position: absolute;
+  z-index: 0;
+  border: 1px dashed color-mix(in oklab, var(--lk-accent) 45%, var(--lk-border));
+  border-radius: 12px;
+  background: color-mix(in oklab, var(--lk-accent) 6%, transparent);
+  pointer-events: none;
+}
+.lk-decision-flow__group-label {
+  position: absolute;
+  top: -10px;
+  left: 12px;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--lk-bg-2);
+  color: var(--lk-fg-2);
+  font-size: 11px;
+}
+.lk-decision-flow__dot--handle {
+  cursor: crosshair;
+  pointer-events: auto;
+}
+.lk-decision-flow__node[data-connect-target] {
+  outline: 2px dashed var(--lk-accent);
+  outline-offset: 2px;
+}
+.lk-decision-flow__connect-line {
+  pointer-events: none;
 }

@@ -138,7 +138,7 @@ export class SystemOneChatAdapter {
       systemPrompt: input.systemPrompt,
       instructionBlocks: input.instructionBlocks,
       userMessages: input.userMessages ?? [input.userPrompt],
-      defaultResponses: input.agent.defaultResponses ?? [],
+      defaultResponses: input.decisionGraph?.defaultResponses ?? input.agent.defaultResponses ?? [],
       resolveTools,
       choice,
       ask: choice,

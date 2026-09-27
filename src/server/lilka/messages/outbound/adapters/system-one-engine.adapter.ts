@@ -12,13 +12,28 @@ import { SystemOneToolInvocationAdapter } from './tool-invocation.adapter';
 import { type ChoiceCandidate, type ChoiceRequest, TypeSafeChoiceCodec } from './typesafe-choice.codec';
 import { type DecisionQuestion, type DecisionRequest, TypeSafeQuestionCodec } from './typesafe-question.codec';
 
-export type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
+export type {
+  SystemOneObservation,
+  SystemOnePendingInput,
+  SystemOneResumeState,
+} from '../../domain/types/system-one-resume.types';
 
-type TerminalStep = { text: string; reason: string; metadata: Record<string, unknown>; parts: MessageStreamChunk[] };
+type TerminalStep = {
+  text: string;
+  reason: string;
+  metadata: Record<string, unknown>;
+  parts: MessageStreamChunk[];
+};
 type SelectedStep =
   | { kind: 'terminal'; terminal: TerminalStep }
   | { kind: 'input'; checkpoint: SystemOnePendingInput }
-  | { kind: 'tool'; toolName: string; schema: unknown; args: Record<string, unknown>; toolCallId: string };
+  | {
+      kind: 'tool';
+      toolName: string;
+      schema: unknown;
+      args: Record<string, unknown>;
+      toolCallId: string;
+    };
 type StepOutcome = { kind: 'terminal'; terminal: TerminalStep } | { kind: 'finished'; reason: string } | { kind: 'continue' };
 type Choice = (request: ChoiceRequest, signal?: AbortSignal) => Promise<unknown>;
 type GraphAnswerResult =
@@ -75,7 +90,12 @@ export class SystemOneEngineAdapter {
       text,
       streamParts: parts,
       finishReason: reason,
-      providerMetadata: { engine: 'system-one', observations, completedEffectFingerprints: [...completedEffects], ...(terminal ? { terminal } : {}) },
+      providerMetadata: {
+        engine: 'system-one',
+        observations,
+        completedEffectFingerprints: [...completedEffects],
+        ...(terminal ? { terminal } : {}),
+      },
     });
 
     for (let step = 0; step < (input.maxSteps ?? 12); step += 1) {
@@ -122,6 +142,17 @@ export class SystemOneEngineAdapter {
           };
           return this.graphAnswer(input, boundedInput, graph, node, context.selectedCandidate, context.observations, budget);
         },
+        group: (node, context) => {
+          const budget = {
+            get calls() {
+              return context.providerCalls;
+            },
+            set calls(value: number) {
+              context.providerCalls = value;
+            },
+          };
+          return this.graphGroup(input, graph, node, context.observations, budget);
+        },
         tool: (node, context, emit) =>
           this.graphTool(
             input,
@@ -139,10 +170,22 @@ export class SystemOneEngineAdapter {
       input.maxSteps,
       this.initialObservations(input),
       new Set(input.resume?.completedEffectFingerprints ?? []),
-      resumeNodeId && input.resume ? { nodeId: resumeNodeId, candidate: `tool:${input.resume.toolName}`, args: input.resume.values } : undefined,
+      resumeNodeId && input.resume
+        ? {
+            nodeId: resumeNodeId,
+            candidate: `tool:${input.resume.toolName}`,
+            args: input.resume.values,
+          }
+        : undefined,
     );
     const result = await (yield* runner.run());
-    return { ...result, providerMetadata: { ...result.providerMetadata, graphEngine: input.engineId ?? input.model } };
+    return {
+      ...result,
+      providerMetadata: {
+        ...result.providerMetadata,
+        graphEngine: input.engineId ?? input.model,
+      },
+    };
   }
 
   private resumeGraphNode(graph: DecisionGraphV1, resume: SystemOneResumeState): string {
@@ -179,15 +222,28 @@ export class SystemOneEngineAdapter {
     const toolName = selectedCandidate.slice(5);
     const tool = (await input.resolveTools())[toolName];
     if (!selectedCandidate.startsWith('tool:') || !tool)
-      return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName } };
+      return {
+        kind: 'finished',
+        reason: 'unavailable_reference',
+        metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName },
+      };
     const schema = await this.schemaOf(tool.inputSchema);
     const args = await this.chooseArguments(boundedInput, toolName, schema, observations);
-    if (args !== null) return { kind: 'answer', answer: { kind: 'choice', selectedId: 'value:0' }, args };
+    if (args !== null)
+      return {
+        kind: 'answer',
+        answer: { kind: 'choice', selectedId: 'value:0' },
+        args,
+      };
     // The free-form (`schema_arguments`) argument path is never a human checkpoint: only a node
     // whose `argumentSource === 'user_input'` may prompt the user (handled in graphToolSelection).
     // A required arg that cannot be resolved autonomously here is an autonomous failure, so route
     // the graph error path via `unavailable_reference` instead of emitting `closed-input-request`.
-    return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE', toolName } };
+    return {
+      kind: 'finished',
+      reason: 'unavailable_reference',
+      metadata: { code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE', toolName },
+    };
   }
 
   private async graphProviderAnswer(
@@ -197,7 +253,11 @@ export class SystemOneEngineAdapter {
     observations: SystemOneObservation[],
     budget: { calls: number },
   ): Promise<GraphAnswerResult> {
-    const snapshot = this.snapshots.build({ tools: await input.resolveTools(), defaultResponses: input.defaultResponses, observations });
+    const snapshot = this.snapshots.build({
+      tools: await input.resolveTools(),
+      defaultResponses: input.defaultResponses,
+      observations,
+    });
     const question = this.graphQuestion(node, snapshot.candidates, observations);
     const state = this.states.compose({
       systemPrompt: input.systemPrompt,
@@ -209,7 +269,12 @@ export class SystemOneEngineAdapter {
     const ask =
       input.ask ??
       (question.kind === 'choice' ? (request: DecisionRequest, signal?: AbortSignal) => input.choice(request as ChoiceRequest, signal) : undefined);
-    if (!ask) return { kind: 'finished', reason: 'unsupported_question', metadata: { kind: question.kind } };
+    if (!ask)
+      return {
+        kind: 'finished',
+        reason: 'unsupported_question',
+        metadata: { kind: question.kind },
+      };
     const request = this.questionCodec.encode(state, question, input.model);
     await input.onProviderExchange?.({ request });
     let response: unknown;
@@ -234,8 +299,88 @@ export class SystemOneEngineAdapter {
       // decision-error: keep routing it through the graph's `error` port.
       const message = error instanceof Error ? error.message : String(error);
       await input.onProviderExchange?.({ request, response, error: message });
-      return { kind: 'answer', answer: { kind: 'error' }, error: 'SYSTEM_ONE_PROVIDER_ERROR' };
+      return {
+        kind: 'answer',
+        answer: { kind: 'error' },
+        error: 'SYSTEM_ONE_PROVIDER_ERROR',
+      };
     }
+  }
+
+  // Sends ALL of a group's members in ONE provider call. Encodes them with `encodeMany`
+  // (map keyed by member id), asks once, decodes with `decodeMany` (a member absent from
+  // the response decodes to abstain for that member). The provider budget is incremented by
+  // exactly +1 for the whole group. A transport failure propagates (aborting the run, same
+  // as a single question); a decode failure of the WHOLE response routes group-level `error`.
+  private async *graphGroup(
+    input: RunInput,
+    graph: DecisionGraphV1,
+    node: Extract<DecisionGraphNode, { kind: 'group' }>,
+    observations: SystemOneObservation[],
+    budget: { calls: number },
+  ): AsyncGenerator<
+    MessageStreamChunk,
+    | {
+        kind: 'answers';
+        answers: Record<string, import('@/server/shared/types/decision-graph').DecisionAnswer | { kind: 'error' }>;
+      }
+    | { kind: 'error' }
+    | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> },
+    unknown
+  > {
+    const snapshot = this.snapshots.build({
+      tools: await input.resolveTools(),
+      defaultResponses: input.defaultResponses,
+      observations,
+    });
+    const questions = node.members.map((member) => this.groupMemberQuestion(member));
+    const state = this.states.compose({
+      systemPrompt: input.systemPrompt,
+      instructionBlocks: input.instructionBlocks,
+      userMessages: input.userMessages,
+      observations: snapshot.observations,
+    });
+    // A group is a SINGLE provider call: bump the budget by exactly +1 (never +N).
+    if (++budget.calls > graph.maxProviderCalls) return { kind: 'finished', reason: 'provider_call_limit' };
+    const ask = input.ask ?? ((request: DecisionRequest, signal?: AbortSignal) => input.choice(request as ChoiceRequest, signal));
+    const request = this.questionCodec.encodeMany(state, questions, input.model);
+    await input.onProviderExchange?.({ request });
+    let response: unknown;
+    try {
+      response = await ask(request, input.signal);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await input.onProviderExchange?.({ request, error: message });
+      throw error;
+    }
+    try {
+      const decoded = this.questionCodec.decodeMany(response, questions);
+      await input.onProviderExchange?.({ request, response });
+      return { kind: 'answers', answers: decoded };
+    } catch (error) {
+      // A decode/shape problem on the whole response routes the group's error path.
+      const message = error instanceof Error ? error.message : String(error);
+      await input.onProviderExchange?.({ request, response, error: message });
+      return { kind: 'error' };
+    }
+  }
+
+  /** Maps a group member to the codec's DecisionQuestion (fixed options only; no dynamic catalogs). */
+  private groupMemberQuestion(member: import('@/server/shared/types/decision-graph').DecisionGraphGroupMember): DecisionQuestion {
+    if (member.kind === 'noul') return { kind: 'noul', id: member.id, prompt: member.prompt };
+    if (member.kind === 'score')
+      return {
+        kind: 'score',
+        id: member.id,
+        prompt: member.prompt,
+        legend: member.legend,
+      };
+    return {
+      kind: 'choice',
+      id: member.id,
+      prompt: member.prompt,
+      options: member.options,
+    };
   }
 
   private async *graphTool(
@@ -257,7 +402,10 @@ export class SystemOneEngineAdapter {
     const { toolSet, selection } = prepared;
     const outcome = yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
     if (outcome.kind === 'finished') return { kind: 'finished', reason: outcome.reason };
-    return { kind: 'effect', signalKind: observations.at(-1)?.ok ? 'tool_success' : 'tool_error' };
+    return {
+      kind: 'effect',
+      signalKind: observations.at(-1)?.ok ? 'tool_success' : 'tool_error',
+    };
   }
 
   private async prepareGraphTool(
@@ -272,11 +420,29 @@ export class SystemOneEngineAdapter {
     const toolSet = await input.resolveTools();
     const toolName = node.selectedCandidate ? selectedCandidate.slice(5) : node.toolId;
     if (!toolSet[toolName] || (node.selectedCandidate && !selectedCandidate.startsWith('tool:'))) {
-      return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName } };
+      return {
+        kind: 'finished',
+        reason: 'unavailable_reference',
+        metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName },
+      };
     }
     const schema = await this.schemaOf(toolSet[toolName].inputSchema);
-    const selection = this.graphToolSelection({ node, toolName, schema, selectedCandidate, selectedArgs, observations, completedEffects, resume });
-    if (!selection) return { kind: 'finished', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE' } };
+    const selection = this.graphToolSelection({
+      node,
+      toolName,
+      schema,
+      selectedCandidate,
+      selectedArgs,
+      observations,
+      completedEffects,
+      resume,
+    });
+    if (!selection)
+      return {
+        kind: 'finished',
+        reason: 'unavailable_reference',
+        metadata: { code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE' },
+      };
     return { kind: 'prepared', toolSet, selection };
   }
 
@@ -291,7 +457,14 @@ export class SystemOneEngineAdapter {
     resume?: SystemOneResumeState;
   }): SelectedStep | null {
     const { node, toolName, schema, selectedCandidate, selectedArgs, observations, completedEffects, resume } = input;
-    if (resume) return { kind: 'tool', toolName, schema, args: resume.values, toolCallId: resume.toolCallId };
+    if (resume)
+      return {
+        kind: 'tool',
+        toolName,
+        schema,
+        args: resume.values,
+        toolCallId: resume.toolCallId,
+      };
     if (node.argumentSource === 'user_input') return this.graphInputCheckpoint(node.id, toolName, schema, observations, completedEffects);
     const args = this.graphToolArguments(node, selectedCandidate, selectedArgs, observations);
     if (!args) return null;
@@ -327,6 +500,7 @@ export class SystemOneEngineAdapter {
   ): Record<string, unknown> | null {
     if (node.argumentSource === 'fixed') return node.arguments ?? {};
     if (node.argumentSource === 'prior_result') return this.priorResultArguments(observations, selectedCandidate);
+    if (node.argumentSource === 'prior_result_item') return this.priorResultItemArguments(observations, selectedCandidate);
     return selectedArgs;
   }
 
@@ -337,6 +511,24 @@ export class SystemOneEngineAdapter {
     return result && typeof result === 'object' && !Array.isArray(result) ? { ...result } : null;
   }
 
+  /**
+   * Resolves a Tool's arguments from a SINGLE element of a prior array result. `selectedCandidate`
+   * is `item:<toolCallId>:<index>` (produced by the `prior_result_items` catalog). Symmetric to
+   * `priorResultArguments`: only an object element yields arguments (`{ ...item }`); a scalar, an
+   * array, or an out-of-range/missing element returns null so the caller routes the graph's error
+   * path via `unavailable_reference`.
+   */
+  private priorResultItemArguments(observations: SystemOneObservation[], selectedCandidate: string): Record<string, unknown> | null {
+    if (!selectedCandidate.startsWith('item:')) return null;
+    const separator = selectedCandidate.lastIndexOf(':');
+    const toolCallId = selectedCandidate.slice(5, separator);
+    const index = Number(selectedCandidate.slice(separator + 1));
+    const observation = observations.find((item) => item.toolCallId === toolCallId && item.ok);
+    if (!observation || !Array.isArray(observation.result) || !Number.isInteger(index) || index < 0 || index >= observation.result.length) return null;
+    const item = observation.result[index];
+    return item && typeof item === 'object' && !Array.isArray(item) ? { ...item } : null;
+  }
+
   private async graphTerminal(
     input: RunInput,
     node: Extract<DecisionGraphNode, { kind: 'terminal' }>,
@@ -345,7 +537,11 @@ export class SystemOneEngineAdapter {
   ): Promise<TerminalStep> {
     let selected: TerminalStep | null = null;
     if (node.selectedCandidate) {
-      const snapshot = this.snapshots.build({ tools: await input.resolveTools(), defaultResponses: input.defaultResponses, observations });
+      const snapshot = this.snapshots.build({
+        tools: await input.resolveTools(),
+        defaultResponses: input.defaultResponses,
+        observations,
+      });
       selected = this.terminalDecision(selectedCandidate, snapshot.actions.get(selectedCandidate), observations);
     }
     if (selected) return selected;
@@ -368,7 +564,13 @@ export class SystemOneEngineAdapter {
     observations: SystemOneObservation[],
   ): DecisionQuestion {
     if (node.kind === 'noul') return { kind: 'noul', id: node.id, prompt: node.prompt };
-    if (node.kind === 'score') return { kind: 'score', id: node.id, prompt: node.prompt, legend: node.legend };
+    if (node.kind === 'score')
+      return {
+        kind: 'score',
+        id: node.id,
+        prompt: node.prompt,
+        legend: node.legend,
+      };
     const resultCandidates = this.resultCandidates(observations);
     const options = [...node.options];
     // When this node can also present prior results (`prior_results`), a tool
@@ -388,6 +590,10 @@ export class SystemOneEngineAdapter {
       options.push(...candidates.filter((candidate) => candidate.id.startsWith('tool:') && !satisfiedToolCandidateIds.has(candidate.id)));
     if (node.sources.includes('default_responses')) options.push(...candidates.filter((candidate) => candidate.id.startsWith('default:')));
     if (node.sources.includes('prior_results')) options.push(...resultCandidates);
+    // Explode the last successful array result into one candidate per element. Bounded by the
+    // codec's 255-candidate ceiling minus the options already accumulated, so the encode never
+    // overflows even when combined with other dynamic catalogs.
+    if (node.sources.includes('prior_result_items')) options.push(...this.resultItemCandidates(observations, options.length));
     return { kind: 'choice', id: node.id, prompt: node.prompt, options };
   }
 
@@ -444,13 +650,31 @@ export class SystemOneEngineAdapter {
     emit: (part: MessageStreamChunk) => MessageStreamChunk,
   ): AsyncGenerator<
     MessageStreamChunk,
-    { kind: 'args'; toolName: string; schema: unknown; toolCallId: string; args: Record<string, unknown> } | { kind: 'finished'; reason: string },
+    | {
+        kind: 'args';
+        toolName: string;
+        schema: unknown;
+        toolCallId: string;
+        args: Record<string, unknown>;
+      }
+    | { kind: 'finished'; reason: string },
     unknown
   > {
     if (selection.kind === 'tool')
-      return { kind: 'args', toolName: selection.toolName, schema: selection.schema, toolCallId: selection.toolCallId, args: selection.args };
+      return {
+        kind: 'args',
+        toolName: selection.toolName,
+        schema: selection.schema,
+        toolCallId: selection.toolCallId,
+        args: selection.args,
+      };
     const saved = await input.onInputRequest?.(selection.checkpoint);
-    yield emit({ type: 'closed-input-request', requestId: selection.checkpoint.requestId, version: saved?.version ?? 1, schema: selection.checkpoint.schema });
+    yield emit({
+      type: 'closed-input-request',
+      requestId: selection.checkpoint.requestId,
+      version: saved?.version ?? 1,
+      schema: selection.checkpoint.schema,
+    });
     if (!input.awaitInput) return { kind: 'finished', reason: 'waiting_input' };
     return {
       kind: 'args',
@@ -467,7 +691,14 @@ export class SystemOneEngineAdapter {
     observations: SystemOneObservation[],
     pending?: SystemOneResumeState,
   ): Promise<SelectedStep> {
-    if (pending) return { kind: 'tool', toolName: pending.toolName, schema: pending.schema, toolCallId: pending.toolCallId, args: pending.values };
+    if (pending)
+      return {
+        kind: 'tool',
+        toolName: pending.toolName,
+        schema: pending.schema,
+        toolCallId: pending.toolCallId,
+        args: pending.values,
+      };
     const { snapshot, decision } = await this.chooseDecision(input, toolSet, observations);
     const action = snapshot.actions.get(decision.id);
     const terminal = this.terminalDecision(decision.id, action, observations);
@@ -483,14 +714,21 @@ export class SystemOneEngineAdapter {
     // The default (non-graph) arg-selection path is fully autonomous and never prompts a human.
     // A required arg with no enumerable/grounded candidates and no derivable free text is an
     // autonomous failure surfaced as `unavailable_reference`, not a `user_input` checkpoint.
-    return { kind: 'terminal', terminal: this.unavailableArgumentTerminal(toolName) };
+    return {
+      kind: 'terminal',
+      terminal: this.unavailableArgumentTerminal(toolName),
+    };
   }
 
   private unavailableArgumentTerminal(toolName: string): TerminalStep {
     return {
       text: '',
       reason: 'unavailable_reference',
-      metadata: { source: 'unavailable_reference', code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE', toolName },
+      metadata: {
+        source: 'unavailable_reference',
+        code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE',
+        toolName,
+      },
       parts: [{ type: 'finish', finishReason: 'unavailable_reference' }],
     };
   }
@@ -498,7 +736,13 @@ export class SystemOneEngineAdapter {
   private async invokeSelected(
     input: RunInput,
     toolSet: DomainToolSet,
-    selected: { toolName: string; args: Record<string, unknown>; schema: unknown; toolCallId: string; fingerprint: string },
+    selected: {
+      toolName: string;
+      args: Record<string, unknown>;
+      schema: unknown;
+      toolCallId: string;
+      fingerprint: string;
+    },
     observations: SystemOneObservation[],
     completedEffects: Set<string>,
   ): Promise<MessageStreamChunk> {
@@ -529,7 +773,12 @@ export class SystemOneEngineAdapter {
     decisionId: string,
     action: { type: string; text?: string; responseId?: string } | undefined,
     observations: SystemOneObservation[],
-  ): { text: string; reason: string; metadata: Record<string, unknown>; parts: MessageStreamChunk[] } | null {
+  ): {
+    text: string;
+    reason: string;
+    metadata: Record<string, unknown>;
+    parts: MessageStreamChunk[];
+  } | null {
     if (decisionId === 'blocked') {
       const text = 'Não foi possível atender ao pedido com as Tools disponíveis.';
       return {
@@ -547,13 +796,17 @@ export class SystemOneEngineAdapter {
       return {
         text,
         reason: 'stop',
-        metadata: { source: 'agent_default_response', responseId: action.responseId },
+        metadata: {
+          source: 'agent_default_response',
+          responseId: action.responseId,
+        },
         parts: [
           { type: 'text-delta', text },
           { type: 'finish', finishReason: 'stop' },
         ],
       };
     }
+    if (decisionId.startsWith('item:')) return this.itemTerminal(decisionId, observations);
     if (!decisionId.startsWith('result:')) return null;
     const result = observations.find((observation) => observation.toolCallId === decisionId.slice(7) && observation.ok);
     if (!result) throw new Error('SYSTEM_ONE_RESULT_NOT_FOUND');
@@ -569,13 +822,57 @@ export class SystemOneEngineAdapter {
     };
   }
 
+  /**
+   * Delivers a SINGLE element of a prior successful array result to the user. `decisionId` is
+   * `item:<toolCallId>:<index>`; a missing observation or an out-of-range/non-array element is a
+   * genuine unavailable reference and throws, matching the `result:` path.
+   */
+  private itemTerminal(
+    decisionId: string,
+    observations: SystemOneObservation[],
+  ): {
+    text: string;
+    reason: string;
+    metadata: Record<string, unknown>;
+    parts: MessageStreamChunk[];
+  } {
+    const separator = decisionId.lastIndexOf(':');
+    const toolCallId = decisionId.slice(5, separator);
+    const index = Number(decisionId.slice(separator + 1));
+    const observation = observations.find((item) => item.toolCallId === toolCallId && item.ok);
+    if (!observation || !Array.isArray(observation.result) || !Number.isInteger(index) || index < 0 || index >= observation.result.length) {
+      throw new Error('SYSTEM_ONE_RESULT_ITEM_NOT_FOUND');
+    }
+    const text = this.renderResult(observation.result[index]);
+    return {
+      text,
+      reason: 'stop',
+      metadata: {
+        source: 'tool_result_item',
+        toolCallId: observation.toolCallId,
+        index,
+      },
+      parts: [
+        { type: 'text-delta', text },
+        { type: 'finish', finishReason: 'stop' },
+      ],
+    };
+  }
+
   private async chooseDecision(input: RunInput, toolSet: DomainToolSet, observations: SystemOneObservation[]) {
-    const snapshot = this.snapshots.build({ tools: toolSet, defaultResponses: input.defaultResponses, observations });
+    const snapshot = this.snapshots.build({
+      tools: toolSet,
+      defaultResponses: input.defaultResponses,
+      observations,
+    });
     const resultCandidates: ChoiceCandidate[] = this.resultCandidates(observations);
     const candidates = [
       ...snapshot.candidates.filter((candidate) => candidate.id !== 'blocked').slice(0, 254 - resultCandidates.length),
       ...resultCandidates,
-      { id: 'blocked', description: 'Stop because no authorized action can make progress' },
+      {
+        id: 'blocked',
+        description: 'Stop because no authorized action can make progress',
+      },
     ];
     const state = this.states.compose({
       systemPrompt: input.systemPrompt,
@@ -594,7 +891,10 @@ export class SystemOneEngineAdapter {
     observations: SystemOneObservation[],
   ): Promise<Record<string, unknown> | null> {
     if (!schema || typeof schema !== 'object') return {};
-    const shape = schema as { properties?: Record<string, { type?: string; enum?: unknown[]; const?: unknown; default?: unknown }>; required?: string[] };
+    const shape = schema as {
+      properties?: Record<string, { type?: string; enum?: unknown[]; const?: unknown; default?: unknown }>;
+      required?: string[];
+    };
     const args: Record<string, unknown> = {};
     for (const property of shape.required ?? []) {
       const field = shape.properties?.[property];
@@ -612,7 +912,10 @@ export class SystemOneEngineAdapter {
         args[property] = derived;
         continue;
       }
-      const candidates = values.slice(0, 255).map((value, index) => ({ id: `value:${index}`, description: String(value) }));
+      const candidates = values.slice(0, 255).map((value, index) => ({
+        id: `value:${index}`,
+        description: String(value),
+      }));
       const state = this.states.compose({
         systemPrompt: input.systemPrompt,
         instructionBlocks: input.instructionBlocks,
@@ -677,6 +980,39 @@ export class SystemOneEngineAdapter {
         id: `result:${observation.toolCallId}`,
         description: `Return the result of ${observation.toolName} to the user`,
       }));
+  }
+
+  /**
+   * Explodes the LAST successful observation whose result is an array into one routable candidate
+   * per element (`item:<toolCallId>:<index>`), so the model can pick a SINGLE element of a list a
+   * prior Tool produced. Non-array (or no successful) results yield no candidates. The number of
+   * candidates is bounded by the codec's 255-candidate ceiling minus the candidates already
+   * present, and each element's description is a JSON preview capped at 1000 chars.
+   */
+  private resultItemCandidates(observations: SystemOneObservation[], alreadyPresent = 0): ChoiceCandidate[] {
+    const observation = observations.filter((item) => item.ok).findLast((item) => Array.isArray(item.result));
+    if (!observation || !Array.isArray(observation.result)) return [];
+    const budget = Math.max(0, 255 - alreadyPresent);
+    return observation.result.slice(0, budget).map((element, index) => ({
+      id: `item:${observation.toolCallId}:${index}`,
+      description: this.itemPreview(element),
+    }));
+  }
+
+  /** A short, single-value preview of one list element: strings verbatim, everything else via JSON, capped at 1000 chars. */
+  private itemPreview(element: unknown): string {
+    const raw = typeof element === 'string' ? element : this.stringifyElement(element);
+    const trimmed = raw.trim().length > 0 ? raw : String(element);
+    return trimmed.length > 1_000 ? trimmed.slice(0, 1_000) : trimmed;
+  }
+
+  private stringifyElement(element: unknown): string {
+    try {
+      const pretty = JSON.stringify(element);
+      return pretty === undefined ? String(element) : pretty;
+    } catch {
+      return String(element);
+    }
   }
 
   private renderResult(result: unknown): string {

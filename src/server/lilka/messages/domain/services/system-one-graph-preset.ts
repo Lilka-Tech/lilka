@@ -150,5 +150,6 @@ export function createSystemOneGraphPreset(): DecisionGraphV1 {
         enabled: true,
       },
     ],
+    defaultResponses: [],
   };
 }

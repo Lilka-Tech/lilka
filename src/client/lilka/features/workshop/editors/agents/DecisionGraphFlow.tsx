@@ -2,6 +2,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
+import { groupMemberPorts } from '@/server/shared/types/decision-graph';
 
 /**
  * A read-and-select flow view for a decision graph, styled after the agency DAG:
@@ -47,6 +48,35 @@ const ARC_K = 0.5522847498;
 function isTerminal(node: DecisionGraphNode): boolean {
   return node.kind === 'terminal';
 }
+
+/**
+ * Output ports a node can route from, in the order the inline editor lists them.
+ * Kept in sync with the editor's `answerVariations` (same runtime port tokens) so
+ * a drag-connect targets the same ports the dropdown fallback offers. Terminals
+ * have none. This is the only routing knowledge the flow needs; the actual edge
+ * mutation stays in the editor via `onConnect` → `routeAnswer`.
+ */
+function outputPorts(node: DecisionGraphNode): string[] {
+  if (node.kind === 'terminal') return [];
+  if (node.kind === 'tool') return ['success', 'error'];
+  if (node.kind === 'noul') return ['match', 'nonmatch', 'error', 'abstain'];
+  if (node.kind === 'score') return [...node.ranges.map((range) => range.id), 'error', 'abstain'];
+  if (node.kind === 'group') return [...node.members.flatMap((member) => groupMemberPorts(member).map((port) => `${member.id}:${port}`)), 'error', 'abstain'];
+  return [...node.options.map((option) => option.id), ...node.sources, ...(node.sources.includes('schema_arguments') ? ['selected'] : []), 'error', 'abstain'];
+}
+
+/**
+ * When the user drags from a node's single output dot to a target, pick which
+ * answer port to route: prefer the first port that has no edge yet (so repeated
+ * drags fill ports left-to-right), else fall back to the first port. Returns null
+ * only for terminals (no outputs).
+ */
+function portForDragConnect(node: DecisionGraphNode, routedPorts: Set<string>): string | null {
+  const ports = outputPorts(node);
+  if (ports.length === 0) return null;
+  return ports.find((port) => !routedPorts.has(port)) ?? ports[0];
+}
+
 function clampZoom(value: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Number(value.toFixed(2))));
 }
@@ -162,7 +192,12 @@ function assignLayers(graph: DecisionGraphV1): Map<string, number> {
   return layers;
 }
 
-export function buildDecisionFlowLayout(graph: DecisionGraphV1): { nodes: FlowNode[]; edges: FlowEdge[]; width: number; height: number } {
+export function buildDecisionFlowLayout(graph: DecisionGraphV1): {
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  width: number;
+  height: number;
+} {
   const layers = assignLayers(graph);
   const byLayer = new Map<number, DecisionGraphNode[]>();
   for (const node of graph.nodes) {
@@ -226,14 +261,16 @@ const KIND_ACCENT: Record<DecisionGraphNode['kind'], string> = {
   choice: 'var(--lk-accent)',
   noul: '#0ea5a4',
   score: '#d97706',
+  group: '#2563eb',
   tool: '#7c3aed',
   terminal: 'var(--lk-fg-3)',
 };
 
-function nodeEyebrow(node: DecisionGraphNode, isEntry: boolean, kindLabels: FlowKindLabels): string {
-  if (isEntry) return uiText('decisionFlow.entryBadge');
+function nodeEyebrow(node: DecisionGraphNode, isEntry: boolean, layer: number): string {
   if (node.kind === 'terminal') return node.result === 'blocked' ? uiText('decisionFlow.blocked') : uiText('decisionFlow.completed');
-  return kindLabels[node.kind];
+  // "Step" is the node's distance (in layers) from the entry; the entry is Step 1.
+  if (isEntry) return uiText('decisionFlow.stepEntry');
+  return uiText('decisionFlow.stepIndex', { n: layer + 1 });
 }
 function nodeTitle(node: DecisionGraphNode): string {
   if (node.kind === 'terminal') return node.result === 'blocked' ? uiText('decisionFlow.blocked') : uiText('decisionFlow.completed');
@@ -243,31 +280,58 @@ function nodeTitle(node: DecisionGraphNode): string {
 function nodeSubtitle(node: DecisionGraphNode): string {
   if (node.kind === 'terminal') return node.reason ?? '';
   if (node.kind === 'tool') return `${uiText('decisionFlow.argumentSource')}: ${node.argumentSource}`;
+  if (node.kind === 'group') return node.prompt ?? uiText('decisionFlow.groupMembersHeading');
   return node.prompt;
 }
 
 export function DecisionGraphFlow({
   graph,
-  kindLabels,
-  answerLabel,
+  edgeLabels,
   selectedNodeId,
   onSelectNode,
   invalidNodeIds,
+  orphanPorts,
+  unreachableNodeIds,
+  onConnect,
 }: {
   graph: DecisionGraphV1;
-  kindLabels: FlowKindLabels;
-  answerLabel: (port: string) => string;
+  edgeLabels: Record<string, string>;
   selectedNodeId?: string | null;
   onSelectNode?: (nodeId: string | null) => void;
   invalidNodeIds?: ReadonlySet<string>;
+  orphanPorts?: ReadonlySet<string>;
+  unreachableNodeIds?: ReadonlySet<string>;
+  // Drag-connect callback. When present (edit mode), dragging from a node's output
+  // dot onto another node routes an answer by reusing the editor's routeAnswer.
+  // Absent in preview → drag is disabled and only pan/zoom/select remain.
+  onConnect?: (from: string, port: string, to: string) => void;
 }) {
   const [zoom, setZoom] = useState(0.9);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [panning, setPanning] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
+  // Active drag-connect gesture: the source node id + the port we will route, and
+  // the current pointer position (in surface coordinates) for the rubber-band line.
+  const [connectDrag, setConnectDrag] = useState<{
+    from: string;
+    port: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const connectDragRef = useRef<{
+    from: string;
+    port: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const hasFramed = useRef(false);
-  const panStart = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null);
+  const panStart = useRef<{
+    x: number;
+    y: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
   const flow = useMemo(() => buildDecisionFlowLayout(graph), [graph]);
 
   // Assign back-edge lanes so multiple feedback arrows do not overlap.
@@ -285,7 +349,10 @@ export function DecisionGraphFlow({
     if (!viewport.width || !viewport.height) return;
     const nextZoom = clampZoom(Math.min(1, (viewport.width - 80) / flow.width, (viewport.height - 80) / flow.height));
     setZoom(nextZoom);
-    setPan({ x: Math.max(32, (viewport.width - flow.width * nextZoom) / 2), y: Math.max(28, (viewport.height - flow.height * nextZoom) / 2) });
+    setPan({
+      x: Math.max(32, (viewport.width - flow.width * nextZoom) / 2),
+      y: Math.max(28, (viewport.height - flow.height * nextZoom) / 2),
+    });
   }, [flow.height, flow.width, viewport.height, viewport.width]);
 
   useLayoutEffect(() => {
@@ -307,13 +374,22 @@ export function DecisionGraphFlow({
 
   const startPan = (event: ReactPointerEvent<HTMLDivElement>) => {
     if ((event.target as HTMLElement).closest('button, input, textarea, select, a')) return;
-    panStart.current = { x: event.clientX, y: event.clientY, panX: pan.x, panY: pan.y };
+    panStart.current = {
+      x: event.clientX,
+      y: event.clientY,
+      panX: pan.x,
+      panY: pan.y,
+    };
     setPanning(true);
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const movePan = (event: ReactPointerEvent<HTMLDivElement>) => {
     const start = panStart.current;
-    if (start) setPan({ x: start.panX + event.clientX - start.x, y: start.panY + event.clientY - start.y });
+    if (start)
+      setPan({
+        x: start.panX + event.clientX - start.x,
+        y: start.panY + event.clientY - start.y,
+      });
   };
   const stopPan = () => {
     panStart.current = null;
@@ -325,13 +401,103 @@ export function DecisionGraphFlow({
       setZoom((current) => clampZoom(current + (event.deltaY < 0 ? 0.08 : -0.08)));
       return;
     }
-    setPan((current) => ({ x: current.x - event.deltaX - (event.shiftKey ? event.deltaY : 0), y: current.y - (event.shiftKey ? 0 : event.deltaY) }));
+    setPan((current) => ({
+      x: current.x - event.deltaX - (event.shiftKey ? event.deltaY : 0),
+      y: current.y - (event.shiftKey ? 0 : event.deltaY),
+    }));
+  };
+
+  // Ports already carrying an edge, per node — used to pick the next free port
+  // when the user drag-connects from a node's output dot.
+  const routedPortsByNode = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const edge of graph.edges) {
+      const set = map.get(edge.from) ?? new Set<string>();
+      set.add(edge.port);
+      map.set(edge.from, set);
+    }
+    return map;
+  }, [graph.edges]);
+
+  // Visual group lanes: a bounding rectangle drawn behind every set of question
+  // nodes that share a groupId, ordered by groupOrder. Purely presentational —
+  // it does not alter layout, edges, or the per-node provider calls.
+  const groupBoxes = useMemo(() => {
+    const groups = new Map<string, FlowNode[]>();
+    for (const flowNode of flow.nodes) {
+      const groupId = 'groupId' in flowNode.node ? flowNode.node.groupId : undefined;
+      if (!groupId) continue;
+      groups.set(groupId, [...(groups.get(groupId) ?? []), flowNode]);
+    }
+    const pad = 16;
+    return [...groups.entries()].map(([groupId, members]) => {
+      const ordered = [...members].sort((a, b) => {
+        const ao = 'groupOrder' in a.node ? (a.node.groupOrder ?? 0) : 0;
+        const bo = 'groupOrder' in b.node ? (b.node.groupOrder ?? 0) : 0;
+        return ao - bo;
+      });
+      const left = Math.min(...members.map((member) => member.x)) - pad;
+      const top = Math.min(...members.map((member) => member.y)) - pad - 14;
+      const right = Math.max(...members.map((member) => member.x + member.width)) + pad;
+      const bottom = Math.max(...members.map((member) => member.y + member.height)) + pad;
+      return {
+        groupId,
+        left,
+        top,
+        width: right - left,
+        height: bottom - top,
+        memberIds: ordered.map((member) => member.node.id),
+      };
+    });
+  }, [flow.nodes]);
+
+  // Translate a pointer event into surface (pre-transform) coordinates so the
+  // rubber-band line and hit-testing line up with laid-out node rectangles.
+  const toSurface = useCallback(
+    (event: ReactPointerEvent) => {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      if (!rect) return { x: 0, y: 0 };
+      return {
+        x: (event.clientX - rect.left - pan.x) / zoom,
+        y: (event.clientY - rect.top - pan.y) / zoom,
+      };
+    },
+    [pan.x, pan.y, zoom],
+  );
+
+  const beginConnect = (event: ReactPointerEvent<HTMLElement>, source: FlowNode) => {
+    if (!onConnect) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const port = portForDragConnect(source.node, routedPortsByNode.get(source.node.id) ?? new Set());
+    if (!port) return;
+    const point = toSurface(event);
+    const drag = { from: source.node.id, port, x: point.x, y: point.y };
+    connectDragRef.current = drag;
+    setConnectDrag(drag);
+    (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
+  };
+  const moveConnect = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!connectDragRef.current) return;
+    const point = toSurface(event);
+    setConnectDrag((current) => (current ? { ...current, x: point.x, y: point.y } : current));
+  };
+  const dropConnect = (target: FlowNode) => {
+    const drag = connectDragRef.current;
+    if (!drag || !onConnect) return;
+    if (target.node.id !== drag.from) onConnect(drag.from, drag.port, target.node.id);
+    connectDragRef.current = null;
+    setConnectDrag(null);
+  };
+  const cancelConnect = () => {
+    connectDragRef.current = null;
+    setConnectDrag(null);
   };
 
   return (
     <div className="lk-decision-flow">
       <div className="lk-decision-flow__toolbar">
-        <span className="lk-decision-flow__hint">{uiText('decisionFlow.stepsHelp')}</span>
+        <span className="lk-decision-flow__hint">{uiText('decisionFlow.canvasHint')}</span>
         <div className="lk-decision-flow__zoom">
           <button type="button" aria-label={uiText('components.zoom.out.6a1d87')} onClick={() => setZoom((current) => clampZoom(current - 0.1))}>
             −
@@ -350,16 +516,47 @@ export function DecisionGraphFlow({
         role="application"
         aria-label={uiText('decisionFlow.diagramCanvas')}
         onPointerDown={startPan}
-        onPointerMove={movePan}
-        onPointerUp={stopPan}
-        onPointerCancel={stopPan}
+        onPointerMove={(event) => {
+          movePan(event);
+          moveConnect(event);
+        }}
+        onPointerUp={() => {
+          stopPan();
+          cancelConnect();
+        }}
+        onPointerCancel={() => {
+          stopPan();
+          cancelConnect();
+        }}
         onWheel={wheel}
         style={{ cursor: panning ? 'grabbing' : 'grab' }}
       >
         <div
           className="lk-decision-flow__surface"
-          style={{ width: flow.width, height: flow.height, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+          style={{
+            width: flow.width,
+            height: flow.height,
+            transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
+          }}
         >
+          {groupBoxes.map((box) => (
+            <div
+              key={box.groupId}
+              className="lk-decision-flow__group"
+              data-group-id={box.groupId}
+              title={uiText('decisionFlow.groupLaneLabel', {
+                id: box.groupId,
+              })}
+              style={{
+                left: box.left,
+                top: box.top,
+                width: box.width,
+                height: box.height,
+              }}
+            >
+              <span className="lk-decision-flow__group-label">{box.groupId}</span>
+            </div>
+          ))}
           <svg className="lk-decision-flow__edges" style={{ width: flow.width, height: flow.height }} aria-hidden="true">
             <defs>
               <marker
@@ -381,7 +578,9 @@ export function DecisionGraphFlow({
               const labelPos = edgeLabelPosition(edge, laneY);
               const isBack = edge.target.layer <= edge.source.layer;
               const stroke = edge.enabled ? 'var(--lk-accent)' : 'var(--lk-fg-4, var(--lk-fg-3))';
-              const text = answerLabel(edge.label);
+              const text = uiText('decisionFlow.portLabelIf', {
+                answer: edgeLabels[edge.id] ?? edge.label,
+              });
               return (
                 <g key={edge.id}>
                   <path
@@ -412,13 +611,34 @@ export function DecisionGraphFlow({
                 </g>
               );
             })}
+            {connectDrag
+              ? (() => {
+                  const source = flow.nodes.find((flowNode) => flowNode.node.id === connectDrag.from);
+                  if (!source) return null;
+                  const x1 = source.x + source.width;
+                  const y1 = connectorY(source);
+                  return (
+                    <path
+                      className="lk-decision-flow__connect-line"
+                      d={smoothBezierPath(x1, y1, connectDrag.x, connectDrag.y)}
+                      fill="none"
+                      stroke="var(--lk-accent)"
+                      strokeWidth="2"
+                      strokeDasharray="5 4"
+                    />
+                  );
+                })()
+              : null}
           </svg>
           {flow.nodes.map((flowNode) => {
             const { node } = flowNode;
             const isEntry = graph.entryNodeId === node.id;
             const selected = selectedNodeId === node.id;
             const invalid = invalidNodeIds?.has(node.id);
+            const unreachable = !isEntry && unreachableNodeIds?.has(node.id);
+            const orphanHere = orphanPorts ? countOrphansForNode(orphanPorts, node.id) : 0;
             const accent = KIND_ACCENT[node.kind];
+            const isConnectTarget = Boolean(connectDrag) && connectDrag?.from !== node.id;
             return (
               <button
                 type="button"
@@ -426,26 +646,61 @@ export function DecisionGraphFlow({
                 className="lk-decision-flow__node"
                 data-selected={selected || undefined}
                 data-entry={isEntry || undefined}
-                aria-label={uiText('decisionFlow.nodeLabel', { kind: node.kind, id: node.id })}
+                data-unreachable={unreachable || undefined}
+                data-orphan={orphanHere > 0 || undefined}
+                data-connect-target={isConnectTarget || undefined}
+                aria-label={uiText('decisionFlow.nodeLabel', {
+                  kind: node.kind,
+                  id: node.id,
+                })}
                 aria-pressed={selected}
                 onClick={() => onSelectNode?.(selected ? null : node.id)}
+                onPointerUp={() => dropConnect(flowNode)}
                 style={{
                   left: flowNode.x,
                   top: flowNode.y,
                   width: flowNode.width,
                   minHeight: flowNode.height,
-                  borderColor: invalid ? 'var(--lk-err)' : selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
+                  borderColor: invalid || unreachable ? 'var(--lk-err)' : selected ? 'var(--lk-accent)' : 'var(--lk-border-strong)',
                   boxShadow: selected ? '0 0 0 2px color-mix(in oklab, var(--lk-accent) 18%, transparent)' : 'var(--lk-sh-1)',
                 }}
               >
-                <span className="lk-decision-flow__eyebrow" style={{ color: isEntry ? 'var(--lk-accent)' : accent }}>
-                  {nodeEyebrow(node, isEntry, kindLabels)}
+                <span
+                  className="lk-decision-flow__eyebrow"
+                  style={{ color: isEntry ? 'var(--lk-accent)' : accent }}
+                  title={node.kind === 'terminal' ? undefined : uiText('decisionFlow.stepTitle')}
+                >
+                  {nodeEyebrow(node, isEntry, flowNode.layer)}
                 </span>
                 <strong className="lk-decision-flow__title">{nodeTitle(node)}</strong>
                 <span className="lk-decision-flow__subtitle">{nodeSubtitle(node) || uiText('console.no.instructions.9cdba3')}</span>
+                {unreachable ? (
+                  <span
+                    className="lk-decision-flow__badge lk-decision-flow__badge--unreachable"
+                    role="note"
+                    aria-label={uiText('decisionFlow.warnUnreachable')}
+                  >
+                    ⚠ {uiText('decisionFlow.warnUnreachable')}
+                  </span>
+                ) : null}
+                {orphanHere > 0 ? (
+                  <span className="lk-decision-flow__badge lk-decision-flow__badge--orphan" role="note" aria-label={uiText('decisionFlow.warnOrphanPort')}>
+                    ⚠ {uiText('decisionFlow.warnOrphanPort')}
+                  </span>
+                ) : null}
                 <span className="lk-decision-flow__dot lk-decision-flow__dot--in" aria-hidden="true" />
                 {!isTerminal(node) ? (
-                  <span className="lk-decision-flow__dot lk-decision-flow__dot--out" aria-hidden="true" style={{ background: accent }} />
+                  onConnect ? (
+                    <span
+                      className="lk-decision-flow__dot lk-decision-flow__dot--out lk-decision-flow__dot--handle"
+                      aria-hidden="true"
+                      title={uiText('decisionFlow.dragConnectHint')}
+                      style={{ background: accent }}
+                      onPointerDown={(event) => beginConnect(event, flowNode)}
+                    />
+                  ) : (
+                    <span className="lk-decision-flow__dot lk-decision-flow__dot--out" aria-hidden="true" style={{ background: accent }} />
+                  )
                 ) : null}
               </button>
             );
@@ -459,4 +714,16 @@ export function DecisionGraphFlow({
 /** Rough label-chip width so the rounded background fits the answer text. */
 function textWidth(text: string): number {
   return Math.max(28, text.length * 6.2 + 12);
+}
+
+/**
+ * Count orphan (answer-with-no-enabled-destination) ports for a node. The editor
+ * encodes each orphan as `${nodeId}\u0000${port}`; we only need presence here to
+ * badge the node, so a prefix match on the shared key format is enough.
+ */
+function countOrphansForNode(orphanPorts: ReadonlySet<string>, nodeId: string): number {
+  const prefix = `${nodeId}\u0000`;
+  let count = 0;
+  for (const key of orphanPorts) if (key.startsWith(prefix)) count += 1;
+  return count;
 }

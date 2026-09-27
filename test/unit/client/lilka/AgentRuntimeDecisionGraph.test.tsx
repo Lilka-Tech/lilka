@@ -6,14 +6,28 @@ import { createRoot } from 'react-dom/client';
 let writes: Array<Record<string, unknown>> = [];
 mock.module('@/client/lilka/service', () => ({
   trpc: {
-    useUtils: () => ({ agentRouter: { queryAgentsByProject: { invalidate: async () => undefined } } }),
+    useUtils: () => ({
+      agentRouter: { queryAgentsByProject: { invalidate: async () => undefined } },
+      decisionEngineRouter: { list: { invalidate: async () => undefined } },
+    }),
     modelRouter: {
       queryModels: {
         useQuery: () => ({
           data: [
-            { id: 'choice-model', name: 'Laya typed' },
+            { id: 'choice-model', name: 'Laya typed', interactionKind: 'choice' },
             { id: 'text-model', name: 'Text model' },
             { id: 'jev-opencode', name: 'jev-1.13-free', provider: { name: 'opencode' } },
+          ],
+        }),
+      },
+    },
+    decisionEngineRouter: {
+      list: {
+        useQuery: () => ({
+          isLoading: false,
+          data: [
+            { id: 'engine-default', name: 'System 1 padrão', description: 'Fluxo padrão', isDefault: true },
+            { id: 'engine-custom', name: 'Triagem rápida', description: 'Fluxo custom', isDefault: false },
           ],
         }),
       },
@@ -82,11 +96,30 @@ async function select(root: HTMLDivElement, browser: Window, label: string, valu
   });
 }
 
-it('keeps all models selectable and persists only the model backend', async () =>
-  mount(async (root, browser) => {
-    const models = root.querySelector<HTMLSelectElement>('[aria-label="Modelo de execução"]')!;
-    expect([...models.options].map((item) => item.value)).toContain('text-model');
-    await select(root, browser, 'Modelo de execução', 'choice-model');
+/** Clicks a model option button in the list-based picker, matched by its visible model name. */
+async function pickModel(root: HTMLDivElement, modelName: string) {
+  const list = root.querySelector<HTMLUListElement>('[aria-label="Modelos disponíveis"]')!;
+  const option = [...list.querySelectorAll('button')].find((button) => button.querySelector('.lk-model-picker__option-name')?.textContent === modelName);
+  if (!option) throw new Error(`Model option not found: ${modelName}`);
+  await act(async () => option.click());
+}
+
+/** Clicks an engine option in the engine picker, matched by the leading text of its visible name. */
+async function pickEngine(root: HTMLDivElement, engineName: string) {
+  const list = root.querySelector<HTMLUListElement>('[aria-label="Engines disponíveis"]')!;
+  const option = [...list.querySelectorAll('button')].find((button) =>
+    button.querySelector('.lk-model-picker__option-name')?.textContent?.startsWith(engineName),
+  );
+  if (!option) throw new Error(`Engine option not found: ${engineName}`);
+  await act(async () => option.click());
+}
+
+it('keeps all models filterable in the list and persists only the model backend', async () =>
+  mount(async (root) => {
+    const list = root.querySelector<HTMLUListElement>('[aria-label="Modelos disponíveis"]')!;
+    const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
+    expect(names).toContain('Text model');
+    await pickModel(root, 'Laya typed');
     expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'model', id: 'choice-model' }] });
     // Cognitive strategy controls no longer live on the Agent surface — lifecycle is configured via Hooks.
     expect(root.querySelector('[aria-label="Engine System 1"]')).toBeNull();
@@ -98,14 +131,44 @@ it('permits switching a model Agent to ACP', async () =>
     await select(root, browser, 'Tipo de execução', 'acp');
     await select(root, browser, 'Provedor ACP', 'acp-provider');
     expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'acp', id: 'acp-provider' }] });
-    expect(root.querySelector('[aria-label="Modelo de execução"]')).toBeNull();
-    expect(root.querySelector('[aria-label="Engine System 1"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Modelos disponíveis"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Engine de decisão"]')).toBeNull();
   }));
 
+it('lets the user add a primary model and an ordered fallback', async () =>
+  mount(async (root) => {
+    await pickModel(root, 'Laya typed');
+    expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'model', id: 'choice-model' }] });
+    await pickModel(root, 'Text model');
+    expect(writes.at(-1)).toMatchObject({
+      executionSequence: [
+        { type: 'model', id: 'choice-model' },
+        { type: 'model', id: 'text-model' },
+      ],
+      fallbackModelIds: ['text-model'],
+    });
+  }, false));
+
 it('describes the selected model backend without claiming typed decisions', async () =>
-  mount(async (root, browser) => {
-    await select(root, browser, 'Modelo de execução', 'jev-opencode');
+  mount(async (root) => {
+    await pickModel(root, 'jev-1.13-free');
     expect(root.textContent).toContain('jev-1.13-free');
     expect(root.textContent).not.toContain('interface tipada de decisão');
-    expect(root.querySelector('[aria-label="Engine System 1"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Engine de decisão"]')).toBeNull();
+  }, false));
+
+it('surfaces a filterable engine picker for a System 1 model and persists the chosen engine', async () =>
+  mount(async (root) => {
+    // The agent starts on the System 1 (choice) model, so the engine picker is shown.
+    const picker = root.querySelector('[aria-label="Engine de decisão"]')!;
+    expect(picker).not.toBeNull();
+    // The default engine is pre-selected.
+    expect(picker.querySelector('.lk-model-picker__selected-name')?.textContent).toContain('System 1 padrão');
+    await pickEngine(root, 'Triagem rápida');
+    expect(writes.at(-1)).toMatchObject({ decisionEngineId: 'engine-custom' });
+  }));
+
+it('does not render the effective-configuration status text', async () =>
+  mount(async (root) => {
+    expect(root.textContent).not.toContain('Configuração efetiva carregada');
   }));

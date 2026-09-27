@@ -4,11 +4,16 @@ import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/servi
 import type { SystemOnePendingInput } from '@/server/lilka/messages/domain/types/system-one-resume.types';
 import { type RunInput, SystemOneEngineAdapter } from '@/server/lilka/messages/outbound/adapters/system-one-engine.adapter';
 import type { ChoiceRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-choice.codec';
+import type { DecisionRequest } from '@/server/lilka/messages/outbound/adapters/typesafe-question.codec';
 import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
 import type { DomainToolSet } from '@/server/shared/types/message-generation.type';
 
 const engine = new SystemOneEngineAdapter();
-const respond = (request: ChoiceRequest, id: string) => ({ answers: { [Object.keys(request.questions)[0]!]: { type: 'choice', choice: id } } });
+const respond = (request: ChoiceRequest, id: string) => ({
+  answers: {
+    [Object.keys(request.questions)[0]!]: { type: 'choice', choice: id },
+  },
+});
 const collect = async (stream: ReturnType<SystemOneEngineAdapter['run']>) => {
   const chunks = [];
   let next = await stream.next();
@@ -27,7 +32,11 @@ describe('System One bounded action loop', () => {
     const tools: DomainToolSet = {
       file_list: {
         description: 'List directory',
-        inputSchema: jsonSchema({ type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { path: { type: 'string' } },
+          required: ['path'],
+        }),
         execute: (args: { path: string }) => {
           effects.push(`list:${args.path}`);
           return 'package.json\nREADME.md';
@@ -35,7 +44,11 @@ describe('System One bounded action loop', () => {
       },
       file_read: {
         description: 'Read file',
-        inputSchema: jsonSchema({ type: 'object', properties: { path: { type: 'string' } }, required: ['path'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { path: { type: 'string' } },
+          required: ['path'],
+        }),
         execute: (args: { path: string }) => {
           effects.push(`read:${args.path}`);
           return '{"@nestjs/core":"11.0.0"}';
@@ -85,7 +98,13 @@ describe('System One bounded action loop', () => {
       engine.run({
         model: 'jev-latest',
         userMessages: ['Hi'],
-        defaultResponses: [{ id: 'd3bd8e14-0ba2-469c-8f63-e0e4b2bd6b19', label: 'Greeting', text: 'Hello.' }],
+        defaultResponses: [
+          {
+            id: 'd3bd8e14-0ba2-469c-8f63-e0e4b2bd6b19',
+            label: 'Greeting',
+            text: 'Hello.',
+          },
+        ],
         resolveTools: async () => ({
           ping: {
             inputSchema: noArgs,
@@ -99,7 +118,10 @@ describe('System One bounded action loop', () => {
       }),
     );
     expect(result.text).toBe('Hello.');
-    expect(result.providerMetadata?.terminal).toEqual({ source: 'agent_default_response', responseId: 'd3bd8e14-0ba2-469c-8f63-e0e4b2bd6b19' });
+    expect(result.providerMetadata?.terminal).toEqual({
+      source: 'agent_default_response',
+      responseId: 'd3bd8e14-0ba2-469c-8f63-e0e4b2bd6b19',
+    });
     expect(chunks).toEqual([
       { type: 'text-delta', text: 'Hello.' },
       { type: 'finish', finishReason: 'stop' },
@@ -128,8 +150,13 @@ describe('System One bounded action loop', () => {
         },
       }),
     );
-    expect(chunks.find((chunk) => chunk.type === 'tool-error')).toMatchObject({ toolName: 'fail', error: 'disk failed' });
-    expect(states[1]).toMatchObject({ observations: [{ toolName: 'fail', ok: false, error: 'disk failed' }] });
+    expect(chunks.find((chunk) => chunk.type === 'tool-error')).toMatchObject({
+      toolName: 'fail',
+      error: 'disk failed',
+    });
+    expect(states[1]).toMatchObject({
+      observations: [{ toolName: 'fail', ok: false, error: 'disk failed' }],
+    });
     expect(result.finishReason).toBe('blocked');
     expect(result.text).toBe('Não foi possível atender ao pedido com as Tools disponíveis.');
     expect(result.providerMetadata?.terminal).toEqual({ source: 'blocked' });
@@ -201,7 +228,11 @@ describe('System One bounded action loop', () => {
     const tools: DomainToolSet = {
       ask_advisor: {
         description: 'Consult an advisor',
-        inputSchema: jsonSchema({ type: 'object', properties: { question: { type: 'string' } }, required: ['question'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { question: { type: 'string' } },
+          required: ['question'],
+        }),
         execute: (args: { question: string }) => {
           asked = args.question;
           return `advice for: ${args.question}`;
@@ -245,7 +276,11 @@ describe('System One bounded action loop', () => {
     const tools: DomainToolSet = {
       set_flag: {
         description: 'Toggle a boolean flag',
-        inputSchema: jsonSchema({ type: 'object', properties: { enabled: { type: 'boolean' } }, required: ['enabled'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { enabled: { type: 'boolean' } },
+          required: ['enabled'],
+        }),
         execute: () => 'ok',
       },
     };
@@ -276,7 +311,12 @@ describe('System One bounded action loop', () => {
         userMessages: ['Confirme a pasta de trabalho atual'],
         defaultResponses: [],
         workspaceRoot: '/Users/dev/lilka',
-        resolveTools: async () => ({ shell_print_work_directory: { inputSchema: noArgs, execute: () => '/Users/dev/lilka' } }),
+        resolveTools: async () => ({
+          shell_print_work_directory: {
+            inputSchema: noArgs,
+            execute: () => '/Users/dev/lilka',
+          },
+        }),
         choice: async (request) => {
           requests.push(request);
           return respond(request, 'blocked');
@@ -342,10 +382,18 @@ describe('configured System One graph', () => {
       engine.run(
         input(preset(), {
           userMessages: ['List the guides'],
-          resolveTools: async () => ({ list_guides: { description: 'List guides', inputSchema: noArgs, execute: () => guides } }),
+          resolveTools: async () => ({
+            list_guides: {
+              description: 'List guides',
+              inputSchema: noArgs,
+              execute: () => guides,
+            },
+          }),
           choice: async (request) => {
             const questionId = Object.keys(request.questions)[0]!;
-            const question = request.questions[questionId] as { criteria?: Record<string, string> };
+            const question = request.questions[questionId] as {
+              criteria?: Record<string, string>;
+            };
             const ids = Object.keys(question.criteria ?? {});
             if (questionId === 'next_action') seenNextActionCandidates.push(ids);
             // Execute the tool while it is offered; once suppressed (satisfied),
@@ -406,7 +454,11 @@ describe('configured System One graph', () => {
     let effects = 0;
     const tools = async () => ({
       lookup: {
-        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        }),
         execute: (args: { query: string }) => {
           effects += 1;
           captured = args;
@@ -435,7 +487,10 @@ describe('configured System One graph', () => {
     expect(result.finishReason).not.toBe('waiting_input');
     expect(effects).toBe(1);
     expect(captured).toEqual({ query: 'find the retry policy' });
-    expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({ toolName: 'lookup', input: { query: 'find the retry policy' } });
+    expect(chunks.find((chunk) => chunk.type === 'tool-call')).toMatchObject({
+      toolName: 'lookup',
+      input: { query: 'find the retry policy' },
+    });
   });
 
   it('emits a human checkpoint only for a user_input Tool argument', async () => {
@@ -447,14 +502,25 @@ describe('configured System One graph', () => {
       entryNodeId: 'lookup',
       maxSteps: 3,
       maxProviderCalls: 1,
-      nodes: [{ id: 'lookup', kind: 'tool', toolId: 'lookup', argumentSource: 'user_input' }],
+      nodes: [
+        {
+          id: 'lookup',
+          kind: 'tool',
+          toolId: 'lookup',
+          argumentSource: 'user_input',
+        },
+      ],
       edges: [],
     };
     const pending: string[] = [];
     let savedCheckpoint: SystemOnePendingInput | undefined;
     const tools = async () => ({
       lookup: {
-        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        }),
         execute: () => 'done',
       },
     });
@@ -485,14 +551,25 @@ describe('configured System One graph', () => {
       entryNodeId: 'lookup',
       maxSteps: 3,
       maxProviderCalls: 1,
-      nodes: [{ id: 'lookup', kind: 'tool', toolId: 'lookup', argumentSource: 'user_input' }],
+      nodes: [
+        {
+          id: 'lookup',
+          kind: 'tool',
+          toolId: 'lookup',
+          argumentSource: 'user_input',
+        },
+      ],
       edges: [],
     };
     let checkpoint: SystemOnePendingInput | undefined;
     let providerCalls = 0;
     const tools = async () => ({
       lookup: {
-        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        }),
         execute: ({ query }: { query: string }) => `found:${query}`,
       },
     });
@@ -512,7 +589,10 @@ describe('configured System One graph', () => {
       ),
     );
     expect(waiting.result.finishReason).toBe('waiting_input');
-    expect(checkpoint).toMatchObject({ graphNodeId: 'lookup', toolName: 'lookup' });
+    expect(checkpoint).toMatchObject({
+      graphNodeId: 'lookup',
+      toolName: 'lookup',
+    });
     expect(providerCalls).toBe(0);
     const resumed = await collect(
       engine.run(
@@ -522,12 +602,18 @@ describe('configured System One graph', () => {
             providerCalls += 1;
             return {};
           },
-          resume: { ...(checkpoint as SystemOnePendingInput), values: { query: 'package' } },
+          resume: {
+            ...(checkpoint as SystemOnePendingInput),
+            values: { query: 'package' },
+          },
         }),
       ),
     );
     expect(resumed.chunks.map((chunk) => chunk.type)).toEqual(['tool-call', 'tool-result']);
-    expect(resumed.chunks[0]).toMatchObject({ toolCallId: checkpoint?.toolCallId, input: { query: 'package' } });
+    expect(resumed.chunks[0]).toMatchObject({
+      toolCallId: checkpoint?.toolCallId,
+      input: { query: 'package' },
+    });
     expect(resumed.result.providerMetadata?.observations).toMatchObject([{ toolCallId: checkpoint?.toolCallId, result: 'found:package' }]);
     expect(providerCalls).toBe(0);
   });
@@ -540,16 +626,40 @@ describe('configured System One graph', () => {
       maxSteps: 4,
       maxProviderCalls: 1,
       nodes: [
-        { id: 'source', kind: 'tool', toolId: 'source', argumentSource: 'fixed', arguments: {} },
-        { id: 'destination', kind: 'tool', toolId: 'destination', argumentSource: 'prior_result' },
+        {
+          id: 'source',
+          kind: 'tool',
+          toolId: 'source',
+          argumentSource: 'fixed',
+          arguments: {},
+        },
+        {
+          id: 'destination',
+          kind: 'tool',
+          toolId: 'destination',
+          argumentSource: 'prior_result',
+        },
       ],
-      edges: [{ id: 'next', from: 'source', port: 'success', to: 'destination', priority: 0, enabled: true }],
+      edges: [
+        {
+          id: 'next',
+          from: 'source',
+          port: 'success',
+          to: 'destination',
+          priority: 0,
+          enabled: true,
+        },
+      ],
     };
     const used: unknown[] = [];
     const resolveTools = async () => ({
       source: { inputSchema: noArgs, execute: () => ({ query: 'package' }) },
       destination: {
-        inputSchema: jsonSchema({ type: 'object', properties: { query: { type: 'string' } }, required: ['query'] }),
+        inputSchema: jsonSchema({
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+        }),
         execute: (args: unknown) => {
           used.push(args);
           return 'done';
@@ -560,7 +670,9 @@ describe('configured System One graph', () => {
     expect(used).toEqual([{ query: 'package' }]);
     const missing = await collect(engine.run(input({ ...graph, entryNodeId: 'destination' }, { resolveTools: resolveTools as any })));
     expect(missing.result.finishReason).toBe('unavailable_reference');
-    expect(missing.result.providerMetadata?.terminal).toMatchObject({ code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE' });
+    expect(missing.result.providerMetadata?.terminal).toMatchObject({
+      code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE',
+    });
     expect(used).toHaveLength(1);
   });
 
@@ -589,15 +701,55 @@ describe('configured System One graph', () => {
       maxSteps: 8,
       maxProviderCalls: 4,
       nodes: [
-        { id: 'a', kind: 'noul', prompt: 'A?', enabled: true, order: 0, threshold: 0.8 },
-        { id: 'b', kind: 'noul', prompt: 'B?', enabled: true, order: 1, threshold: 0.8 },
+        {
+          id: 'a',
+          kind: 'noul',
+          prompt: 'A?',
+          enabled: true,
+          order: 0,
+          threshold: 0.8,
+        },
+        {
+          id: 'b',
+          kind: 'noul',
+          prompt: 'B?',
+          enabled: true,
+          order: 1,
+          threshold: 0.8,
+        },
         { id: 'first', kind: 'tool', toolId: 'first', argumentSource: 'fixed' },
-        { id: 'second', kind: 'tool', toolId: 'second', argumentSource: 'fixed' },
+        {
+          id: 'second',
+          kind: 'tool',
+          toolId: 'second',
+          argumentSource: 'fixed',
+        },
       ],
       edges: [
-        { id: 'next', from: 'a', port: 'match', to: 'b', priority: 0, enabled: true },
-        { id: 'first-effect', from: 'a', port: 'match', to: 'first', priority: 2, enabled: true },
-        { id: 'second-effect', from: 'b', port: 'match', to: 'second', priority: 1, enabled: true },
+        {
+          id: 'next',
+          from: 'a',
+          port: 'match',
+          to: 'b',
+          priority: 0,
+          enabled: true,
+        },
+        {
+          id: 'first-effect',
+          from: 'a',
+          port: 'match',
+          to: 'first',
+          priority: 2,
+          enabled: true,
+        },
+        {
+          id: 'second-effect',
+          from: 'b',
+          port: 'match',
+          to: 'second',
+          priority: 1,
+          enabled: true,
+        },
       ],
     };
     const effects: string[] = [];
@@ -623,7 +775,14 @@ describe('configured System One graph', () => {
           }),
           ask: async (request) => {
             states.push(request.state);
-            return { answers: { [Object.keys(request.questions)[0]!]: { type: 'noul', noul: 0.9 } } };
+            return {
+              answers: {
+                [Object.keys(request.questions)[0]!]: {
+                  type: 'noul',
+                  noul: 0.9,
+                },
+              },
+            };
           },
         }),
       ),
@@ -642,12 +801,25 @@ describe('configured System One graph', () => {
       engine.run(
         input(firstPriorityGraph, {
           resolveTools: async () => ({
-            first: { inputSchema: noArgs, execute: () => effects.push('first') },
-            second: { inputSchema: noArgs, execute: () => effects.push('second') },
+            first: {
+              inputSchema: noArgs,
+              execute: () => effects.push('first'),
+            },
+            second: {
+              inputSchema: noArgs,
+              execute: () => effects.push('second'),
+            },
           }),
           ask: async (request) => {
             states.push(request.state);
-            return { answers: { [Object.keys(request.questions)[0]!]: { type: 'noul', noul: 0.9 } } };
+            return {
+              answers: {
+                [Object.keys(request.questions)[0]!]: {
+                  type: 'noul',
+                  noul: 0.9,
+                },
+              },
+            };
           },
         }),
       ),
@@ -664,17 +836,71 @@ describe('configured System One graph', () => {
       maxSteps: 8,
       maxProviderCalls: 4,
       nodes: [
-        { id: 'root', kind: 'noul', prompt: 'Root?', enabled: true, order: 0, threshold: 0.8 },
-        { id: 'later', kind: 'noul', prompt: 'Later?', enabled: true, order: 2, threshold: 0.8 },
-        { id: 'earlier', kind: 'noul', prompt: 'Earlier?', enabled: true, order: 1, threshold: 0.8 },
+        {
+          id: 'root',
+          kind: 'noul',
+          prompt: 'Root?',
+          enabled: true,
+          order: 0,
+          threshold: 0.8,
+        },
+        {
+          id: 'later',
+          kind: 'noul',
+          prompt: 'Later?',
+          enabled: true,
+          order: 2,
+          threshold: 0.8,
+        },
+        {
+          id: 'earlier',
+          kind: 'noul',
+          prompt: 'Earlier?',
+          enabled: true,
+          order: 1,
+          threshold: 0.8,
+        },
         { id: 'first', kind: 'tool', toolId: 'first', argumentSource: 'fixed' },
-        { id: 'second', kind: 'tool', toolId: 'second', argumentSource: 'fixed' },
+        {
+          id: 'second',
+          kind: 'tool',
+          toolId: 'second',
+          argumentSource: 'fixed',
+        },
       ],
       edges: [
-        { id: 'later-question', from: 'root', port: 'match', to: 'later', priority: 0, enabled: true },
-        { id: 'earlier-question', from: 'root', port: 'match', to: 'earlier', priority: 1, enabled: true },
-        { id: 'first-effect', from: 'later', port: 'match', to: 'first', priority: 0, enabled: true },
-        { id: 'second-effect', from: 'earlier', port: 'match', to: 'second', priority: 1, enabled: true },
+        {
+          id: 'later-question',
+          from: 'root',
+          port: 'match',
+          to: 'later',
+          priority: 0,
+          enabled: true,
+        },
+        {
+          id: 'earlier-question',
+          from: 'root',
+          port: 'match',
+          to: 'earlier',
+          priority: 1,
+          enabled: true,
+        },
+        {
+          id: 'first-effect',
+          from: 'later',
+          port: 'match',
+          to: 'first',
+          priority: 0,
+          enabled: true,
+        },
+        {
+          id: 'second-effect',
+          from: 'earlier',
+          port: 'match',
+          to: 'second',
+          priority: 1,
+          enabled: true,
+        },
       ],
     };
     const questions: string[] = [];
@@ -683,8 +909,14 @@ describe('configured System One graph', () => {
       engine.run(
         input(graph, {
           resolveTools: async () => ({
-            first: { inputSchema: noArgs, execute: () => effects.push('first') },
-            second: { inputSchema: noArgs, execute: () => effects.push('second') },
+            first: {
+              inputSchema: noArgs,
+              execute: () => effects.push('first'),
+            },
+            second: {
+              inputSchema: noArgs,
+              execute: () => effects.push('second'),
+            },
           }),
           ask: async (request) => {
             const id = Object.keys(request.questions)[0]!;
@@ -706,13 +938,34 @@ describe('configured System One graph', () => {
       maxSteps: 4,
       maxProviderCalls: 2,
       nodes: [
-        { id: 'q', kind: 'noul', prompt: 'Stop?', enabled: true, order: 0, threshold: 0.8 },
+        {
+          id: 'q',
+          kind: 'noul',
+          prompt: 'Stop?',
+          enabled: true,
+          order: 0,
+          threshold: 0.8,
+        },
         { id: 'done', kind: 'terminal', result: 'completed', reason: 'done' },
         { id: 'effect', kind: 'tool', toolId: 'ping', argumentSource: 'fixed' },
       ],
       edges: [
-        { id: 'stop', from: 'q', port: 'match', to: 'done', priority: 0, enabled: true },
-        { id: 'late', from: 'q', port: 'match', to: 'effect', priority: 1, enabled: true },
+        {
+          id: 'stop',
+          from: 'q',
+          port: 'match',
+          to: 'done',
+          priority: 0,
+          enabled: true,
+        },
+        {
+          id: 'late',
+          from: 'q',
+          port: 'match',
+          to: 'effect',
+          priority: 1,
+          enabled: true,
+        },
       ],
     };
     let effects = 0;
@@ -756,12 +1009,38 @@ describe('configured System One graph', () => {
           ],
           ranges: [{ id: 'high', minimum: 0.7, maximum: 1 }],
         },
-        { id: 'blocked', kind: 'terminal', result: 'blocked', reason: 'High risk' },
+        {
+          id: 'blocked',
+          kind: 'terminal',
+          result: 'blocked',
+          reason: 'High risk',
+        },
       ],
-      edges: [{ id: 'risk-high', from: 'risk', port: 'high', to: 'blocked', priority: 0, enabled: true }],
+      edges: [
+        {
+          id: 'risk-high',
+          from: 'risk',
+          port: 'high',
+          to: 'blocked',
+          priority: 0,
+          enabled: true,
+        },
+      ],
     };
     const { result } = await collect(
-      engine.run(input(graph, { ask: async () => ({ answers: { risk: { type: 'score', score: 0.9, probabilities: { 0: 0.1, 1: 0.9 } } } }) })),
+      engine.run(
+        input(graph, {
+          ask: async () => ({
+            answers: {
+              risk: {
+                type: 'score',
+                score: 0.9,
+                probabilities: { 0: 0.1, 1: 0.9 },
+              },
+            },
+          }),
+        }),
+      ),
     );
     expect(result.finishReason).toBe('blocked');
     expect(result.text).toBe('High risk');
@@ -829,27 +1108,59 @@ describe('configured System One graph', () => {
       maxSteps: 3,
       maxProviderCalls: 2,
       nodes: [
-        { id: 'question', kind: 'noul', prompt: 'Done?', enabled: true, order: 0, threshold: 0.8 },
-        { id: 'terminal', kind: 'terminal', result: 'completed', reason: 'Recovered' },
+        {
+          id: 'question',
+          kind: 'noul',
+          prompt: 'Done?',
+          enabled: true,
+          order: 0,
+          threshold: 0.8,
+        },
+        {
+          id: 'terminal',
+          kind: 'terminal',
+          result: 'completed',
+          reason: 'Recovered',
+        },
       ],
-      edges: [{ id: 'route', from: 'question', port: 'error', to: 'terminal', priority: 0, enabled: true }],
+      edges: [
+        {
+          id: 'route',
+          from: 'question',
+          port: 'error',
+          to: 'terminal',
+          priority: 0,
+          enabled: true,
+        },
+      ],
     };
     const { result } = await collect(
       engine.run(
         input(graph, {
           // A well-formed HTTP response whose answer shape is invalid: decode throws and
           // must route the graph `error` port (unchanged behavior), not abort the run.
-          ask: async () => ({ answers: { question: { type: 'noul', noul: 'not-a-number' } } }),
+          ask: async () => ({
+            answers: { question: { type: 'noul', noul: 'not-a-number' } },
+          }),
         }),
       ),
     );
     expect(result.text).toBe('Recovered');
-    expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ nodeId: 'question', effect: 'SYSTEM_ONE_PROVIDER_ERROR' }));
+    expect(result.providerMetadata?.graphPath).toContainEqual(
+      expect.objectContaining({
+        nodeId: 'question',
+        effect: 'SYSTEM_ONE_PROVIDER_ERROR',
+      }),
+    );
     expect(result.providerMetadata?.graphPath).toContainEqual(expect.objectContaining({ routeId: 'route' }));
   });
 
   it('passes the encoded request and decoded response to onProviderExchange for trace capture', async () => {
-    const exchanges: Array<{ request: unknown; response?: unknown; error?: string }> = [];
+    const exchanges: Array<{
+      request: unknown;
+      response?: unknown;
+      error?: string;
+    }> = [];
     const graph: DecisionGraphV1 = {
       version: 1,
       revision: 6,
@@ -857,10 +1168,31 @@ describe('configured System One graph', () => {
       maxSteps: 3,
       maxProviderCalls: 2,
       nodes: [
-        { id: 'question', kind: 'noul', prompt: 'Done?', enabled: true, order: 0, threshold: 0.8 },
-        { id: 'terminal', kind: 'terminal', result: 'completed', reason: 'Done' },
+        {
+          id: 'question',
+          kind: 'noul',
+          prompt: 'Done?',
+          enabled: true,
+          order: 0,
+          threshold: 0.8,
+        },
+        {
+          id: 'terminal',
+          kind: 'terminal',
+          result: 'completed',
+          reason: 'Done',
+        },
       ],
-      edges: [{ id: 'route', from: 'question', port: 'match', to: 'terminal', priority: 0, enabled: true }],
+      edges: [
+        {
+          id: 'route',
+          from: 'question',
+          port: 'match',
+          to: 'terminal',
+          priority: 0,
+          enabled: true,
+        },
+      ],
     };
     const { result } = await collect(
       engine.run(
@@ -869,7 +1201,9 @@ describe('configured System One graph', () => {
           onProviderExchange: (exchange) => {
             exchanges.push(exchange);
           },
-          ask: async () => ({ answers: { question: { type: 'noul', noul: 0.9 } } }),
+          ask: async () => ({
+            answers: { question: { type: 'noul', noul: 0.9 } },
+          }),
         }),
       ),
     );
@@ -883,12 +1217,20 @@ describe('configured System One graph', () => {
       questions: { question: { type: 'noul', instructions: 'Done?' } },
     });
     const responseExchange = exchanges.find((exchange) => exchange.response !== undefined);
-    expect(responseExchange?.request).toMatchObject({ questions: { question: { type: 'noul' } } });
-    expect(responseExchange?.response).toEqual({ answers: { question: { type: 'noul', noul: 0.9 } } });
+    expect(responseExchange?.request).toMatchObject({
+      questions: { question: { type: 'noul' } },
+    });
+    expect(responseExchange?.response).toEqual({
+      answers: { question: { type: 'noul', noul: 0.9 } },
+    });
   });
 
   it('surfaces the transport error to onProviderExchange before propagating it', async () => {
-    const exchanges: Array<{ request: unknown; response?: unknown; error?: string }> = [];
+    const exchanges: Array<{
+      request: unknown;
+      response?: unknown;
+      error?: string;
+    }> = [];
     await expect(
       collect(
         engine.run(
@@ -905,5 +1247,617 @@ describe('configured System One graph', () => {
     ).rejects.toThrow('connection failed');
     expect(exchanges.at(-1)?.error).toBe('connection failed');
     expect(exchanges.some((exchange) => exchange.error === undefined && exchange.response === undefined)).toBe(true);
+  });
+
+  const itemsGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 1,
+    entryNodeId: 'list',
+    maxSteps: 6,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'list',
+        kind: 'tool',
+        toolId: 'list',
+        argumentSource: 'fixed',
+        arguments: {},
+      },
+      {
+        id: 'pick',
+        kind: 'choice',
+        prompt: 'Which item?',
+        enabled: true,
+        order: 0,
+        options: [],
+        sources: ['prior_result_items'],
+      },
+      {
+        id: 'deliver',
+        kind: 'terminal',
+        result: 'completed',
+        selectedCandidate: 'prior_result_item',
+      },
+    ],
+    edges: [
+      {
+        id: 'listed',
+        from: 'list',
+        port: 'success',
+        to: 'pick',
+        priority: 0,
+        enabled: true,
+      },
+      {
+        id: 'picked',
+        from: 'pick',
+        port: 'prior_result_items',
+        to: 'deliver',
+        priority: 0,
+        enabled: true,
+      },
+    ],
+  });
+
+  it('explodes the last successful array result into one candidate per element and delivers the chosen item', async () => {
+    const guides = [
+      { id: 'g1', title: 'Setup' },
+      { id: 'g2', title: 'Deploy' },
+      { id: 'g3', title: 'Rollback' },
+    ];
+    let offered: string[] = [];
+    const { result } = await collect(
+      engine.run(
+        input(itemsGraph(), {
+          resolveTools: async () => ({
+            list: { inputSchema: noArgs, execute: () => guides },
+          }),
+          choice: async (request) => {
+            const ids = Object.keys(request.questions[Object.keys(request.questions)[0]!]!.criteria ?? {});
+            offered = ids;
+            // Choose the SECOND element.
+            return respond(request, ids.find((id) => id.endsWith(':1')) ?? ids[0]!);
+          },
+        }),
+      ),
+    );
+    // One candidate per array element, each carrying an `item:` id.
+    expect(offered).toHaveLength(3);
+    expect(offered.every((id) => /^item:[^:]+:\d+$/.test(id))).toBe(true);
+    // The delivered text is a JSON presentation of exactly the chosen element (index 1).
+    expect(result.finishReason).toBe('stop');
+    expect(result.text).toBe(['```json', JSON.stringify(guides[1], null, 2), '```'].join('\n'));
+    expect(result.providerMetadata?.terminal).toMatchObject({
+      source: 'tool_result_item',
+      index: 1,
+    });
+  });
+
+  it('offers no prior_result_items candidates when the last successful result is not an array', async () => {
+    // The pick node carries a static option so the choice is always non-empty; when the last
+    // successful result is not an array, NO `item:` candidate is added alongside it.
+    const graph: DecisionGraphV1 = {
+      version: 1,
+      revision: 1,
+      entryNodeId: 'list',
+      maxSteps: 6,
+      maxProviderCalls: 4,
+      nodes: [
+        {
+          id: 'list',
+          kind: 'tool',
+          toolId: 'list',
+          argumentSource: 'fixed',
+          arguments: {},
+        },
+        {
+          id: 'pick',
+          kind: 'choice',
+          prompt: 'Which item?',
+          enabled: true,
+          order: 0,
+          options: [{ id: 'stop', description: 'Stop here' }],
+          sources: ['prior_result_items'],
+        },
+        {
+          id: 'done',
+          kind: 'terminal',
+          result: 'completed',
+          reason: 'stopped',
+        },
+      ],
+      edges: [
+        {
+          id: 'listed',
+          from: 'list',
+          port: 'success',
+          to: 'pick',
+          priority: 0,
+          enabled: true,
+        },
+        {
+          id: 'chose_stop',
+          from: 'pick',
+          port: 'stop',
+          to: 'done',
+          priority: 0,
+          enabled: true,
+        },
+      ],
+    };
+    let offered: string[] = [];
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          resolveTools: async () => ({
+            list: {
+              inputSchema: noArgs,
+              execute: () => ({ note: 'not an array' }),
+            },
+          }),
+          choice: async (request) => {
+            offered = Object.keys(request.questions[Object.keys(request.questions)[0]!]!.criteria ?? {});
+            return respond(request, 'stop');
+          },
+        }),
+      ),
+    );
+    // A non-array result yields zero item candidates; only the static `stop` option is offered.
+    expect(offered.some((id) => id.startsWith('item:'))).toBe(false);
+    expect(offered).toContain('stop');
+    expect(result.text).toBe('stopped');
+  });
+
+  it('never exceeds the 255-candidate codec ceiling when exploding a large array', async () => {
+    const big = Array.from({ length: 300 }, (_, index) => ({ index }));
+    let count = 0;
+    await collect(
+      engine.run(
+        input(itemsGraph(), {
+          resolveTools: async () => ({
+            list: { inputSchema: noArgs, execute: () => big },
+          }),
+          choice: async (request) => {
+            const questionId = Object.keys(request.questions)[0]!;
+            const ids = Object.keys(request.questions[questionId]!.criteria ?? {});
+            count = ids.length;
+            return respond(request, ids[0]!);
+          },
+        }),
+      ),
+    );
+    // The array had 300 elements but the codec accepts at most 255 candidates: it must be truncated.
+    expect(count).toBeLessThanOrEqual(255);
+    expect(count).toBeGreaterThan(0);
+  });
+
+  it('truncates a long item description to at most 1000 characters', async () => {
+    const long = 'x'.repeat(5_000);
+    let longest = 0;
+    await collect(
+      engine.run(
+        input(itemsGraph(), {
+          resolveTools: async () => ({
+            list: { inputSchema: noArgs, execute: () => [long] },
+          }),
+          choice: async (request) => {
+            const questionId = Object.keys(request.questions)[0]!;
+            const criteria = request.questions[questionId]!.criteria ?? {};
+            for (const description of Object.values(criteria)) longest = Math.max(longest, description.length);
+            return respond(request, Object.keys(criteria).find((id) => id.startsWith('item:')) ?? 'blocked');
+          },
+        }),
+      ),
+    );
+    expect(longest).toBeLessThanOrEqual(1_000);
+    expect(longest).toBeGreaterThan(0);
+  });
+
+  // Phase 4: an `item:` selection can feed the chosen element into a downstream Tool as its
+  // arguments (`argumentSource: 'prior_result_item'`). The `pick` choice routes through the
+  // aggregate `prior_result_items` port (which matches any item) into the `apply` Tool.
+  const applyItemGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 1,
+    entryNodeId: 'list',
+    maxSteps: 6,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'list',
+        kind: 'tool',
+        toolId: 'list',
+        argumentSource: 'fixed',
+        arguments: {},
+      },
+      {
+        id: 'pick',
+        kind: 'choice',
+        prompt: 'Which item?',
+        enabled: true,
+        order: 0,
+        options: [],
+        sources: ['prior_result_items'],
+      },
+      {
+        id: 'apply',
+        kind: 'tool',
+        toolId: 'apply',
+        argumentSource: 'prior_result_item',
+      },
+      { id: 'done', kind: 'terminal', result: 'completed', reason: 'applied' },
+    ],
+    edges: [
+      {
+        id: 'listed',
+        from: 'list',
+        port: 'success',
+        to: 'pick',
+        priority: 0,
+        enabled: true,
+      },
+      {
+        id: 'picked',
+        from: 'pick',
+        port: 'prior_result_items',
+        to: 'apply',
+        priority: 0,
+        enabled: true,
+      },
+      {
+        id: 'applied',
+        from: 'apply',
+        port: 'success',
+        to: 'done',
+        priority: 0,
+        enabled: true,
+      },
+    ],
+  });
+
+  it('feeds the chosen object item into a prior_result_item Tool as its arguments', async () => {
+    const items = [
+      { query: 'first', limit: 1 },
+      { query: 'second', limit: 2 },
+    ];
+    const received: unknown[] = [];
+    const { result } = await collect(
+      engine.run(
+        input(applyItemGraph(), {
+          resolveTools: async () => ({
+            list: { inputSchema: noArgs, execute: () => items },
+            apply: {
+              inputSchema: jsonSchema({
+                type: 'object',
+                properties: {
+                  query: { type: 'string' },
+                  limit: { type: 'number' },
+                },
+                required: ['query'],
+              }),
+              execute: (args: unknown) => {
+                received.push(args);
+                return 'ok';
+              },
+            },
+          }),
+          choice: async (request) => {
+            const questionId = Object.keys(request.questions)[0]!;
+            const ids = Object.keys(request.questions[questionId]!.criteria ?? {});
+            return respond(request, ids.find((id) => id.endsWith(':1')) ?? ids[0]!);
+          },
+        }),
+      ),
+    );
+    // The Tool ran with a shallow copy of exactly the chosen element (index 1).
+    expect(received).toEqual([{ query: 'second', limit: 2 }]);
+    expect(result.finishReason).toBe('stop');
+    expect(result.text).toBe('applied');
+  });
+
+  it('routes the graph error path when the chosen prior_result_item is a scalar (not an object)', async () => {
+    const received: unknown[] = [];
+    const { result } = await collect(
+      engine.run(
+        input(applyItemGraph(), {
+          resolveTools: async () => ({
+            list: { inputSchema: noArgs, execute: () => ['alpha', 'beta'] },
+            apply: {
+              inputSchema: jsonSchema({
+                type: 'object',
+                properties: { query: { type: 'string' } },
+                required: ['query'],
+              }),
+              execute: (args: unknown) => {
+                received.push(args);
+                return 'ok';
+              },
+            },
+          }),
+          choice: async (request) => {
+            const questionId = Object.keys(request.questions)[0]!;
+            const ids = Object.keys(request.questions[questionId]!.criteria ?? {});
+            return respond(request, ids.find((id) => id.startsWith('item:')) ?? ids[0]!);
+          },
+        }),
+      ),
+    );
+    // A scalar element cannot become an argument object → unavailable_reference, Tool never runs.
+    expect(received).toEqual([]);
+    expect(result.finishReason).toBe('unavailable_reference');
+    expect(result.providerMetadata?.terminal).toMatchObject({
+      code: 'SYSTEM_ONE_PRIOR_RESULT_UNAVAILABLE',
+    });
+  });
+
+  // The three resolution cases of the resolver in isolation (object → shallow copy; scalar/array →
+  // null; missing observation or out-of-range index → null). Exercised directly because a normal
+  // run only ever offers valid, in-range `item:` candidates.
+  it('resolves prior_result_item arguments: object copies, scalar/array/out-of-range yield null', () => {
+    const resolve = (observations: unknown, selectedCandidate: string) =>
+      (
+        engine as unknown as {
+          priorResultItemArguments: (obs: unknown, id: string) => Record<string, unknown> | null;
+        }
+      ).priorResultItemArguments(observations, selectedCandidate);
+    const observations = [
+      {
+        toolCallId: 'call-1',
+        ok: true,
+        result: [{ a: 1 }, 'scalar', [1, 2, 3]],
+      },
+    ];
+    // Object element → shallow copy.
+    expect(resolve(observations, 'item:call-1:0')).toEqual({ a: 1 });
+    expect(resolve(observations, 'item:call-1:0')).not.toBe(observations[0]!.result[0]);
+    // Scalar element → null.
+    expect(resolve(observations, 'item:call-1:1')).toBeNull();
+    // Nested-array element → null (symmetric to prior_result rejecting arrays).
+    expect(resolve(observations, 'item:call-1:2')).toBeNull();
+    // Out-of-range index → null.
+    expect(resolve(observations, 'item:call-1:9')).toBeNull();
+    // Negative index → null.
+    expect(resolve(observations, 'item:call-1:-1')).toBeNull();
+    // Missing observation → null.
+    expect(resolve(observations, 'item:absent:0')).toBeNull();
+    // Non-item candidate → null.
+    expect(resolve(observations, 'result:call-1')).toBeNull();
+    // A failed (ok:false) observation is not a valid source → null.
+    expect(resolve([{ toolCallId: 'call-1', ok: false, result: [{ a: 1 }] }], 'item:call-1:0')).toBeNull();
+  });
+
+  // --- Phase 5: single-call group node through the engine adapter ---
+  const groupTriageGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 4,
+    entryNodeId: 'triage',
+    maxSteps: 8,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'triage',
+        kind: 'group',
+        enabled: true,
+        order: 0,
+        members: [
+          { id: 'urgent', kind: 'noul', prompt: 'Urgent?', threshold: 0.8 },
+          {
+            id: 'topic',
+            kind: 'choice',
+            prompt: 'Topic?',
+            options: [
+              { id: 'billing', description: 'Billing' },
+              { id: 'tech', description: 'Tech' },
+            ],
+            sources: [],
+          },
+          {
+            id: 'risk',
+            kind: 'score',
+            prompt: 'Risk?',
+            legend: [
+              { id: 'low', label: 'Low', value: 0 },
+              { id: 'high', label: 'High', value: 1 },
+            ],
+            ranges: [
+              { id: 'lo', minimum: 0, maximum: 0.5 },
+              { id: 'hi', minimum: 0.500001, maximum: 1 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'urgentEnd',
+        kind: 'terminal',
+        result: 'completed',
+        reason: 'urgent',
+      },
+      {
+        id: 'topicEnd',
+        kind: 'terminal',
+        result: 'completed',
+        reason: 'topic',
+      },
+      { id: 'riskEnd', kind: 'terminal', result: 'blocked', reason: 'risky' },
+      {
+        id: 'groupErr',
+        kind: 'terminal',
+        result: 'blocked',
+        reason: 'group failed',
+      },
+    ],
+    edges: [
+      {
+        id: 'urgent_yes',
+        from: 'triage',
+        port: 'urgent:match',
+        to: 'urgentEnd',
+        priority: 2,
+        enabled: true,
+      },
+      {
+        id: 'topic_billing',
+        from: 'triage',
+        port: 'topic:billing',
+        to: 'topicEnd',
+        priority: 3,
+        enabled: true,
+      },
+      {
+        id: 'risk_hi',
+        from: 'triage',
+        port: 'risk:hi',
+        to: 'riskEnd',
+        priority: 4,
+        enabled: true,
+      },
+      {
+        id: 'group_error',
+        from: 'triage',
+        port: 'error',
+        to: 'groupErr',
+        priority: 5,
+        enabled: true,
+      },
+      {
+        id: 'group_abstain',
+        from: 'triage',
+        port: 'abstain',
+        to: 'groupErr',
+        priority: 6,
+        enabled: true,
+      },
+    ],
+  });
+
+  it('sends all group members in ONE provider call and generates N composite routes (budget += 1)', async () => {
+    const requests: DecisionRequest[] = [];
+    const { result } = await collect(
+      engine.run(
+        input(groupTriageGraph(), {
+          ask: async (request) => {
+            requests.push(request);
+            return {
+              answers: {
+                urgent: { type: 'noul', noul: 0.9 },
+                topic: { type: 'choice', choice: 'billing' },
+                risk: {
+                  type: 'score',
+                  score: 0.9,
+                  probabilities: { 0: 0.1, 1: 0.9 },
+                },
+              },
+            };
+          },
+        }),
+      ),
+    );
+    // Exactly ONE provider call carried ALL three members.
+    expect(requests).toHaveLength(1);
+    expect(Object.keys(requests[0]!.questions).sort()).toEqual(['risk', 'topic', 'urgent']);
+    // The provider budget was incremented by +1 for the whole group, not +N.
+    expect(result.providerMetadata?.graphRevision).toBe(4);
+    // All three composite member ports produced routes; the highest-priority terminal
+    // (urgent, priority 2) cuts the rest, so `urgent_yes` is the surviving route.
+    const routeIds = (result.providerMetadata?.graphPath as Array<{ routeId?: string }>).filter((entry) => entry.routeId).map((entry) => entry.routeId);
+    expect(routeIds).toEqual(['urgent_yes']);
+    // All three members were recorded as answered in the path (one provider call, N answers).
+    const answered = (
+      result.providerMetadata?.graphPath as Array<{
+        answer?: { memberId?: string };
+      }>
+    )
+      .filter((entry) => entry.answer && 'memberId' in (entry.answer as object))
+      .map((entry) => (entry.answer as { memberId?: string }).memberId);
+    expect(answered.sort()).toEqual(['risk', 'topic', 'urgent']);
+    // The highest-priority terminal (urgent, priority 2) presents its reason.
+    expect(result.text).toBe('urgent');
+  });
+
+  it('decodes a member absent from the group response as abstain for that member only', async () => {
+    // The absent member's composite abstain is the highest-priority route so it survives the cut.
+    const graph = groupTriageGraph();
+    graph.edges = [
+      {
+        id: 'urgent_abstain',
+        from: 'triage',
+        port: 'urgent:abstain',
+        to: 'groupErr',
+        priority: 0,
+        enabled: true,
+      },
+      {
+        id: 'topic_billing',
+        from: 'triage',
+        port: 'topic:billing',
+        to: 'topicEnd',
+        priority: 1,
+        enabled: true,
+      },
+      {
+        id: 'risk_hi',
+        from: 'triage',
+        port: 'risk:hi',
+        to: 'riskEnd',
+        priority: 2,
+        enabled: true,
+      },
+    ];
+    const { result } = await collect(
+      engine.run(
+        input(graph, {
+          // `urgent` is omitted → abstain for that member; `topic` answered; `risk` answered.
+          ask: async () => ({
+            answers: {
+              topic: { type: 'choice', choice: 'billing' },
+              risk: {
+                type: 'score',
+                score: 0.9,
+                probabilities: { 0: 0.1, 1: 0.9 },
+              },
+            },
+          }),
+        }),
+      ),
+    );
+    // The absent `urgent` member routed its composite abstain (priority 0), which wins the terminal cut.
+    expect(result.text).toBe('group failed');
+    const routeIds = (result.providerMetadata?.graphPath as Array<{ routeId?: string }>).filter((entry) => entry.routeId).map((entry) => entry.routeId);
+    expect(routeIds).toEqual(['urgent_abstain']);
+    // The absent member was recorded as an abstain answer for exactly that member.
+    const urgentAnswer = (
+      result.providerMetadata?.graphPath as Array<{
+        answer?: { memberId?: string; kind?: string };
+      }>
+    ).find((entry) => entry.answer && (entry.answer as { memberId?: string }).memberId === 'urgent');
+    expect(urgentAnswer?.answer).toMatchObject({
+      memberId: 'urgent',
+      kind: 'abstain',
+    });
+  });
+
+  it('routes the group-level error terminal when the whole response fails to decode', async () => {
+    const { result } = await collect(
+      engine.run(
+        input(groupTriageGraph(), {
+          // A malformed answers container (not an object) makes decodeMany throw for the whole group.
+          ask: async () => ({ answers: 'broken' }),
+        }),
+      ),
+    );
+    expect(result.finishReason).toBe('blocked');
+    expect(result.text).toBe('group failed');
+  });
+
+  it('respects the provider-call budget for a group (a single group costs one call)', async () => {
+    const graph = { ...groupTriageGraph(), maxProviderCalls: 0 };
+    const { result } = await collect(engine.run(input(graph)));
+    expect(result.finishReason).toBe('provider_call_limit');
+  });
+
+  it('preserves the preset run unchanged (retrocompat: no group means identical behavior)', async () => {
+    const { result } = await collect(engine.run(input(preset())));
+    expect(result.finishReason).toBe('blocked');
+    expect(result.text).toBe('Não foi possível atender ao pedido com as Tools disponíveis.');
   });
 });

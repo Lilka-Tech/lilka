@@ -9,6 +9,12 @@ describe('System One editable preset', () => {
     expect(graph.entryNodeId).toBe('next_action');
     expect(graph.maxSteps).toBe(12);
   });
+  test('owns an empty default-responses list on the graph', () => {
+    const graph = createSystemOneGraphPreset();
+    expect(graph.defaultResponses).toEqual([]);
+    // The graph is the source of truth for ready-made responses that travel with each engine snapshot.
+    expect(DecisionGraphV1Schema.parse({ ...graph, defaultResponses: undefined }).defaultResponses).toEqual([]);
+  });
   test('routes every next_action answer, including error and abstain, so no answer dangles', () => {
     const graph = createSystemOneGraphPreset();
     expect(graph.edges.filter((edge) => edge.from === 'next_action').map((edge) => [edge.port, edge.to])).toEqual([
@@ -46,5 +52,20 @@ describe('System One editable preset', () => {
     };
     expect(withoutRepeat.edges.some((edge) => edge.from === 'invoke_tool' && edge.port === 'success')).toBe(false);
     expect(DecisionGraphV1Schema.safeParse(withoutRepeat).success).toBe(true);
+  });
+  test('parses question nodes without the optional visual-group fields (Phase 3 retrocompat)', () => {
+    const graph = createSystemOneGraphPreset();
+    // The shipped preset carries no groupId/groupOrder and still parses unchanged.
+    expect(graph.nodes.some((node) => 'groupId' in node && node.groupId !== undefined)).toBe(false);
+    expect(DecisionGraphV1Schema.safeParse(graph).success).toBe(true);
+    // Adding the optional visual-group fields also parses (additive, not required).
+    const grouped = {
+      ...graph,
+      nodes: graph.nodes.map((node) =>
+        node.kind === 'noul' || node.kind === 'choice' || node.kind === 'score' ? { ...node, groupId: 'g1', groupOrder: 2 } : node,
+      ),
+    };
+    const parsed = DecisionGraphV1Schema.safeParse(grouped);
+    expect(parsed.success).toBe(true);
   });
 });

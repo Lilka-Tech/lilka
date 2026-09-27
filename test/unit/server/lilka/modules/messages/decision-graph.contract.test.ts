@@ -47,7 +47,11 @@ describe('DecisionGraphV1', () => {
           prompt: 'Risk?',
           enabled: true,
           order: 0,
-          legend: Array.from({ length: count }, (_, index) => ({ id: `level-${index}`, label: `Level ${index}`, value: index })),
+          legend: Array.from({ length: count }, (_, index) => ({
+            id: `level-${index}`,
+            label: `Level ${index}`,
+            value: index,
+          })),
           ranges: [{ id: 'all', minimum: 0, maximum: 10 }],
         },
       ],
@@ -81,12 +85,39 @@ describe('DecisionGraphV1', () => {
   test('rejects unsupported Tool result ports at the edge field (CSOL-15)', () => {
     const graph = {
       ...base(),
-      nodes: [...base().nodes, { id: 'effect', kind: 'tool', toolId: 'safe_search', argumentSource: 'fixed' }],
-      edges: [{ id: 'bad', from: 'effect', port: 'banana', to: 'end', priority: 0, enabled: true }],
+      nodes: [
+        ...base().nodes,
+        {
+          id: 'effect',
+          kind: 'tool',
+          toolId: 'safe_search',
+          argumentSource: 'fixed',
+        },
+      ],
+      edges: [
+        {
+          id: 'bad',
+          from: 'effect',
+          port: 'banana',
+          to: 'end',
+          priority: 0,
+          enabled: true,
+        },
+      ],
     };
     expect(issuePaths(graph)).toContain('edges.0.port');
-    expect(DecisionGraphV1Schema.safeParse({ ...graph, edges: [{ ...graph.edges[0], port: 'success' }] }).success).toBe(true);
-    expect(DecisionGraphV1Schema.safeParse({ ...graph, edges: [{ ...graph.edges[0], port: 'error' }] }).success).toBe(true);
+    expect(
+      DecisionGraphV1Schema.safeParse({
+        ...graph,
+        edges: [{ ...graph.edges[0], port: 'success' }],
+      }).success,
+    ).toBe(true);
+    expect(
+      DecisionGraphV1Schema.safeParse({
+        ...graph,
+        edges: [{ ...graph.edges[0], port: 'error' }],
+      }).success,
+    ).toBe(true);
   });
   test('reports an unavailable entry', () => expect(issuePaths({ ...base(), entryNodeId: 'missing' })).toContain('entryNodeId'));
   test('reports overlapping Score ranges', () => {
@@ -115,6 +146,51 @@ describe('DecisionGraphV1', () => {
     ).toContain('nodes.0.ranges.1');
   });
   test('rejects an unbounded step budget', () => expect(issuePaths({ ...base(), maxSteps: 0 })).toContain('maxSteps'));
+  test('accepts a specific item:<...> port on a Choice edge (Phase 4)', () => {
+    const graph = {
+      ...base(),
+      nodes: [{ ...base().nodes[0], sources: ['prior_result_items'] }, base().nodes[1]],
+      edges: [{ ...base().edges[0], port: 'item:call-1:0' }],
+    };
+    expect(DecisionGraphV1Schema.safeParse(graph).success).toBe(true);
+    // The aggregate port keeps working too (Phase 1 behavior preserved).
+    expect(
+      DecisionGraphV1Schema.safeParse({
+        ...graph,
+        edges: [{ ...graph.edges[0], port: 'prior_result_items' }],
+      }).success,
+    ).toBe(true);
+    // A non-item unknown port is still rejected at the edge field.
+    expect(issuePaths({ ...graph, edges: [{ ...graph.edges[0], port: 'banana' }] })).toContain('edges.0.port');
+  });
+  test('accepts a Tool node with argumentSource prior_result_item (Phase 4, additive enum)', () => {
+    const graph = {
+      ...base(),
+      nodes: [
+        ...base().nodes,
+        {
+          id: 'apply',
+          kind: 'tool',
+          toolId: 'apply',
+          argumentSource: 'prior_result_item',
+        },
+      ],
+      edges: [
+        ...base().edges,
+        {
+          id: 'run',
+          from: 'apply',
+          port: 'success',
+          to: 'end',
+          priority: 1,
+          enabled: true,
+        },
+      ],
+    };
+    expect(DecisionGraphV1Schema.safeParse(graph).success).toBe(true);
+  });
+  test('retrocompat: a v1 graph without item: ports or prior_result_item stays valid', () =>
+    expect(DecisionGraphV1Schema.safeParse(base()).success).toBe(true));
   test('accepts a bounded cycle', () =>
     expect(
       DecisionGraphV1Schema.safeParse({
@@ -131,4 +207,151 @@ describe('DecisionGraphV1', () => {
         ],
       }).success,
     ).toBe(true));
+
+  // --- Phase 5: single-call group node ---
+  const groupBase = () => ({
+    version: 1 as const,
+    revision: 0,
+    entryNodeId: 'g',
+    maxSteps: 16,
+    maxProviderCalls: 8,
+    nodes: [
+      {
+        id: 'g',
+        kind: 'group' as const,
+        enabled: true,
+        order: 0,
+        members: [
+          {
+            id: 'm1',
+            kind: 'noul' as const,
+            prompt: 'Urgent?',
+            threshold: 0.8,
+          },
+          {
+            id: 'm2',
+            kind: 'choice' as const,
+            prompt: 'Topic?',
+            options: [{ id: 'billing', description: 'Billing' }],
+            sources: [],
+          },
+        ],
+      },
+      { id: 'end', kind: 'terminal' as const, result: 'completed' as const },
+    ],
+    edges: [
+      {
+        id: 'e1',
+        from: 'g',
+        port: 'm1:match',
+        to: 'end',
+        priority: 0,
+        enabled: true,
+      },
+      {
+        id: 'e2',
+        from: 'g',
+        port: 'm2:billing',
+        to: 'end',
+        priority: 1,
+        enabled: true,
+      },
+    ],
+  });
+  test('parses a valid group graph with composite member ports', () => expect(DecisionGraphV1Schema.safeParse(groupBase()).success).toBe(true));
+  test('accepts group-level error/abstain ports on group edges', () => {
+    const graph = {
+      ...groupBase(),
+      edges: [
+        {
+          id: 'ge',
+          from: 'g',
+          port: 'error',
+          to: 'end',
+          priority: 0,
+          enabled: true,
+        },
+      ],
+    };
+    expect(DecisionGraphV1Schema.safeParse(graph).success).toBe(true);
+    expect(
+      DecisionGraphV1Schema.safeParse({
+        ...graph,
+        edges: [{ ...graph.edges[0], port: 'abstain' }],
+      }).success,
+    ).toBe(true);
+  });
+  test('rejects an unknown composite member port', () =>
+    expect(
+      issuePaths({
+        ...groupBase(),
+        edges: [
+          {
+            id: 'e1',
+            from: 'g',
+            port: 'm1:banana',
+            to: 'end',
+            priority: 0,
+            enabled: true,
+          },
+        ],
+      }),
+    ).toContain('edges.0.port'));
+  test('rejects a composite port whose member does not exist', () =>
+    expect(
+      issuePaths({
+        ...groupBase(),
+        edges: [
+          {
+            id: 'e1',
+            from: 'g',
+            port: 'ghost:match',
+            to: 'end',
+            priority: 0,
+            enabled: true,
+          },
+        ],
+      }),
+    ).toContain('edges.0.port'));
+  test('validateGroup rejects duplicate member ids', () => {
+    const graph = groupBase();
+    graph.nodes[0] = {
+      ...graph.nodes[0],
+      members: [graph.nodes[0].members[0], { ...graph.nodes[0].members[1], id: 'm1' }],
+    };
+    expect(issuePaths(graph)).toContain('nodes.0.members.1.id');
+  });
+  test('validateGroup rejects a choice member that selects dynamic candidates', () => {
+    const graph = groupBase();
+    graph.nodes[0] = {
+      ...graph.nodes[0],
+      members: [
+        {
+          id: 'm2',
+          kind: 'choice',
+          prompt: 'Topic?',
+          options: [{ id: 'billing', description: 'Billing' }],
+          sources: ['authorized_tools'],
+        },
+      ],
+    };
+    // Also fix edges to reference the surviving member so only the sources issue is asserted.
+    graph.edges = [
+      {
+        id: 'e2',
+        from: 'g',
+        port: 'm2:billing',
+        to: 'end',
+        priority: 0,
+        enabled: true,
+      },
+    ];
+    expect(issuePaths(graph)).toContain('nodes.0.members.0.sources');
+  });
+  test('rejects a group with zero members', () => {
+    const graph = groupBase();
+    graph.nodes[0] = { ...graph.nodes[0], members: [] };
+    expect(DecisionGraphV1Schema.safeParse(graph).success).toBe(false);
+  });
+  test('retrocompat: a v1 graph without any group node stays valid', () => expect(DecisionGraphV1Schema.safeParse(base()).success).toBe(true));
 });

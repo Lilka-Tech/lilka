@@ -2,11 +2,17 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { t as uiText } from '@/client/lilka/i18n';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
 const engineId = '00000000-0000-4000-8000-000000000099';
 const defaultEngineId = '00000000-0000-4000-8000-000000000098';
 let saved: Record<string, unknown> | null = null;
+
+function presetWithResponses(responses: Array<{ id: string; label: string; text: string }> = []) {
+  return { ...createSystemOneGraphPreset(), defaultResponses: responses };
+}
+
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
@@ -24,7 +30,7 @@ mock.module('@/client/lilka/service', () => ({
               projectId: 'project-1',
               isDefault: false,
               revision: 2,
-              graph: createSystemOneGraphPreset(),
+              graph: presetWithResponses([{ id: '11111111-1111-4111-8111-111111111111', label: 'Greeting', text: 'Hello there.' }]),
             },
             {
               id: defaultEngineId,
@@ -33,7 +39,7 @@ mock.module('@/client/lilka/service', () => ({
               projectId: null,
               isDefault: true,
               revision: 1,
-              graph: createSystemOneGraphPreset(),
+              graph: presetWithResponses(),
             },
           ],
         }),
@@ -51,7 +57,7 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 
-it('edits and saves a reusable System 1 engine rather than editing the Agent', async () => {
+function mountWindow() {
   const browser = new Window();
   Object.assign(globalThis, {
     window: browser,
@@ -60,6 +66,11 @@ it('edits and saves a reusable System 1 engine rather than editing the Agent', a
     Node: browser.Node,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
+  return browser;
+}
+
+it('edits and saves a reusable System 1 engine rather than editing the Agent', async () => {
+  const browser = mountWindow();
   const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
   const root = document.createElement('div');
   document.body.append(root);
@@ -67,16 +78,90 @@ it('edits and saves a reusable System 1 engine rather than editing the Agent', a
   saved = null;
   try {
     await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
-    expect(root.textContent).toContain('Test Engine');
+    expect(root.textContent).toContain(uiText('engineEditor.responsesTitle'));
     expect(root.querySelector('[aria-label="Decision flow diagram"]')).not.toBeNull();
-    const steps = root.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const nameInput = root.querySelector<HTMLInputElement>(`input[aria-label="${uiText('engineEditor.engineName')}"]`)!;
+    expect(nameInput.value).toBe('Test Engine');
     await act(async () => {
-      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')?.set?.call(steps, '9');
-      steps.dispatchEvent(new browser.Event('input', { bubbles: true }));
-      steps.dispatchEvent(new browser.Event('change', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')?.set?.call(nameInput, 'Renamed Engine');
+      nameInput.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      nameInput.dispatchEvent(new browser.Event('change', { bubbles: true }));
     });
-    await act(async () => [...root.querySelectorAll('button')].find((button) => button.textContent === 'Salvar engine')!.click());
-    expect(saved).toMatchObject({ id: engineId, expectedRevision: 2, graph: { maxSteps: 9 } });
+    await act(async () => [...root.querySelectorAll('button')].find((button) => button.textContent === uiText('engineEditor.save'))!.click());
+    expect(saved).toMatchObject({ id: engineId, expectedRevision: 2, name: 'Renamed Engine' });
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
+it('hosts the ready-made responses on the engine and saves them inside the graph', async () => {
+  const browser = mountWindow();
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  saved = null;
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
+    // The ready-made responses section is present and shows the existing response.
+    const section = root.querySelector(`[aria-label="${uiText('engineEditor.responsesTitle')}"]`);
+    expect(section).not.toBeNull();
+    const existingLabel = root.querySelector<HTMLInputElement>('input[aria-label^="Label "]')!;
+    expect(existingLabel.value).toBe('Greeting');
+
+    // Open the "+" add tile, which reveals the add-response modal.
+    await act(async () => root.querySelector<HTMLButtonElement>('button.lk-default-response__tile')!.click());
+    const newLabel = root.querySelector<HTMLInputElement>(`input[aria-label="${uiText('engineEditor.responseNewLabel')}"]`)!;
+    const newText = root.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${uiText('engineEditor.responseNewText')}"]`)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')?.set?.call(newLabel, 'Blocked');
+      newLabel.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      newLabel.dispatchEvent(new browser.Event('change', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(browser.HTMLTextAreaElement.prototype, 'value')?.set?.call(newText, 'No access to that file.');
+      newText.dispatchEvent(new browser.Event('input', { bubbles: true }));
+      newText.dispatchEvent(new browser.Event('change', { bubbles: true }));
+    });
+    // Submit the modal via its add button.
+    await act(async () => root.querySelector<HTMLButtonElement>('button.lk-default-response__add')!.click());
+
+    // Save and assert the responses travel inside graph.defaultResponses.
+    await act(async () => [...root.querySelectorAll('button')].find((button) => button.textContent === uiText('engineEditor.save'))!.click());
+    expect(saved).not.toBeNull();
+    const graph = saved!.graph as { defaultResponses: Array<{ label: string; text: string }> };
+    expect(graph.defaultResponses).toMatchObject([
+      { label: 'Greeting', text: 'Hello there.' },
+      { label: 'Blocked', text: 'No access to that file.' },
+    ]);
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
+it('opens the how-it-works explanation in a floating info modal', async () => {
+  const browser = mountWindow();
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
+    // The dense explanation is hidden until the info button opens the modal.
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+    expect(root.querySelector(`[aria-label="${uiText('engineEditor.howItWorks')}"]`)).toBeNull();
+    const info = root.querySelector<HTMLButtonElement>(`button[aria-label="${uiText('engineEditor.info')}"]`)!;
+    expect(info).not.toBeNull();
+    await act(async () => info.click());
+    // After opening, the explanation is shown inside a floating dialog.
+    const dialog = root.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.getAttribute('aria-label')).toBe(uiText('engineEditor.howItWorks'));
+    // Closing the modal hides it again.
+    await act(async () => root.querySelector<HTMLButtonElement>('.lk-engine-modal__close')!.click());
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
   } finally {
     await act(async () => app.unmount());
     root.remove();
@@ -85,14 +170,7 @@ it('edits and saves a reusable System 1 engine rather than editing the Agent', a
 });
 
 it('wraps the engine editor in a vertically scrollable container so tall content can scroll', async () => {
-  const browser = new Window();
-  Object.assign(globalThis, {
-    window: browser,
-    document: browser.document,
-    HTMLElement: browser.HTMLElement,
-    Node: browser.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  });
+  const browser = mountWindow();
   const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
   const root = document.createElement('div');
   document.body.append(root);
@@ -116,14 +194,7 @@ it('wraps the engine editor in a vertically scrollable container so tall content
 });
 
 it('shows the default System 1 engine graph read-only with per-question variations and no editing controls', async () => {
-  const browser = new Window();
-  Object.assign(globalThis, {
-    window: browser,
-    document: browser.document,
-    HTMLElement: browser.HTMLElement,
-    Node: browser.Node,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  });
+  const browser = mountWindow();
   const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
   const root = document.createElement('div');
   document.body.append(root);
@@ -140,7 +211,10 @@ it('shows the default System 1 engine graph read-only with per-question variatio
     expect(variations?.textContent).toContain('Authorized tool');
     // Read-only: no add-step toolbar, no save button, no editable connection form.
     expect(root.querySelector('[aria-label="Add decision step"]')).toBeNull();
-    expect([...root.querySelectorAll('button')].some((button) => button.textContent === 'Salvar engine')).toBe(false);
+    expect([...root.querySelectorAll('button')].some((button) => button.textContent === uiText('engineEditor.save'))).toBe(false);
+    // Ready-made responses are also shown read-only (no add button).
+    expect(root.querySelector(`[aria-label="${uiText('engineEditor.responsesTitle')}"]`)).not.toBeNull();
+    expect([...root.querySelectorAll('button')].some((button) => button.textContent === uiText('engineEditor.responseAdd'))).toBe(false);
     expect(saved).toBeNull();
   } finally {
     await act(async () => app.unmount());
