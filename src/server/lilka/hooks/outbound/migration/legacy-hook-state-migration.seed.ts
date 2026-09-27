@@ -203,7 +203,28 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       await manager.query(
         `CREATE INDEX IF NOT EXISTS "IDX_hook_definition_scope_event" ON "hook_definition_entity" ("ownerType", "ownerId", "event", "resolution", "order")`,
       );
+      // The RENAME above rewrote hook_action_entity's foreign key to point at the now-dropped
+      // `_legacy` table (SQLite follows table renames in child FKs). Rebuild hook_action_entity so
+      // its FK points back at `hook_definition_entity`, preserving existing rows.
+      await this.repairActionForeignKey(manager);
     });
+  }
+
+  /** Rebuilds `hook_action_entity` so its FK references `hook_definition_entity`, not the dropped `_legacy` table. */
+  private async repairActionForeignKey(manager: EntityManager): Promise<void> {
+    const actionTable = (await manager.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'hook_action_entity'")) as Array<{ sql: string }>;
+    // Only rebuild when the FK still dangles at the legacy table.
+    if (!actionTable.length || !actionTable[0].sql.includes('hook_definition_entity_legacy')) return;
+    await manager.query('ALTER TABLE "hook_action_entity" RENAME TO "hook_action_entity_fk_fix"');
+    await manager.query(
+      `CREATE TABLE "hook_action_entity" ("id" varchar PRIMARY KEY NOT NULL, "hookDefinitionId" varchar NOT NULL, "kind" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "config" text NOT NULL, "failurePolicy" text NOT NULL, "revision" integer NOT NULL DEFAULT (1), "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), FOREIGN KEY ("hookDefinitionId") REFERENCES "hook_definition_entity" ("id") ON DELETE CASCADE)`,
+    );
+    await manager.query(
+      `INSERT INTO "hook_action_entity" ("id", "hookDefinitionId", "kind", "enabled", "order", "condition", "config", "failurePolicy", "revision", "createdAt", "updatedAt")
+       SELECT "id", "hookDefinitionId", "kind", "enabled", "order", "condition", "config", "failurePolicy", "revision", "createdAt", "updatedAt" FROM "hook_action_entity_fk_fix"`,
+    );
+    await manager.query('DROP TABLE "hook_action_entity_fk_fix"');
+    await manager.query(`CREATE INDEX IF NOT EXISTS "IDX_hook_action_order" ON "hook_action_entity" ("hookDefinitionId", "order", "id")`);
   }
 
   private async ensureTargetSchema() {
@@ -219,6 +240,9 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       `CREATE TABLE IF NOT EXISTS "hook_action_entity" ("id" varchar PRIMARY KEY NOT NULL, "hookDefinitionId" varchar NOT NULL, "kind" varchar NOT NULL, "enabled" boolean NOT NULL DEFAULT (1), "order" integer NOT NULL DEFAULT (0), "condition" text, "config" text NOT NULL, "failurePolicy" text NOT NULL, "revision" integer NOT NULL DEFAULT (1), "createdAt" datetime NOT NULL DEFAULT (datetime('now')), "updatedAt" datetime NOT NULL DEFAULT (datetime('now')), FOREIGN KEY ("hookDefinitionId") REFERENCES "hook_definition_entity" ("id") ON DELETE CASCADE)`,
     );
     await this.dataSource.query(`CREATE INDEX IF NOT EXISTS "IDX_hook_action_order" ON "hook_action_entity" ("hookDefinitionId", "order", "id")`);
+    // Self-heal databases whose earlier boundary→event migration left hook_action_entity's FK
+    // dangling at the dropped `_legacy` table (the column migration returns early on such DBs).
+    await runSerializedTransaction(this.dataSource, async (manager) => this.repairActionForeignKey(manager));
     await this.dataSource.query(
       `CREATE TABLE IF NOT EXISTS "hook_migration_diagnostic_entity" ("id" varchar PRIMARY KEY NOT NULL, "sourceKind" varchar NOT NULL, "sourceId" varchar NOT NULL, "code" varchar NOT NULL, "ownerId" varchar)`,
     );
