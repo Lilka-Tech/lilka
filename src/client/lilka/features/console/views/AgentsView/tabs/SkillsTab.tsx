@@ -20,7 +20,6 @@ import { AgentCapabilityMode } from '@/server/shared/enums/agents/agent-capabili
 import { ToolExecutionMode } from '@/server/shared/enums/agents/tool-execution-mode.enum';
 import { ToolCallPermissionKind } from '@/server/shared/enums/tools/tool-call-permission-kind.enum';
 import type { AdvisorPolicy } from '@/server/shared/types/advisor-policy';
-import { AdvisorPolicyEditor } from './AdvisorPolicyEditor';
 
 export interface SkillsTabProps {
   agent: AgentResponse;
@@ -203,6 +202,81 @@ const skillsTabCss = `
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.lk-agent-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .lk-agent-tool-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .lk-agent-tool-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.lk-agent-tool-info {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--lk-r-xs);
+  background: transparent;
+  color: var(--lk-fg-3);
+  cursor: help;
+}
+
+.lk-agent-tool-info:hover,
+.lk-agent-tool-info:focus-visible {
+  color: var(--lk-fg-2);
+  background: var(--lk-bg-2);
+  outline: none;
+}
+
+.lk-agent-tool-info__panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 280px;
+  max-width: min(280px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border-radius: var(--lk-r-md);
+  border: 1px solid var(--lk-border);
+  background: var(--lk-panel, var(--lk-bg-1));
+  color: var(--lk-fg-2);
+  box-shadow: var(--lk-sh-3);
+  font-size: 11.5px;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease,
+    visibility 0.12s;
+  pointer-events: none;
+}
+
+.lk-agent-tool-info:hover .lk-agent-tool-info__panel,
+.lk-agent-tool-info:focus-visible .lk-agent-tool-info__panel {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
 }
 
 @media (max-width: 560px) {
@@ -495,38 +569,6 @@ export function SkillsTab({ agent, onOpenSkills }: SkillsTabProps) {
           {updateAgent.error?.message ?? uiText('console.check.the.local.service.and.try.again.d142f5')}
         </InlineStatus>
       ) : null}
-
-      <CollapsibleCard defaultExpanded title={uiText('agents.advisor.title')} subtitle={uiText('agents.advisor.help')}>
-        <div style={{ display: 'grid', gap: 10 }}>
-          {selectedAdvisorIds.size === 0 ? <p style={{ margin: 0, fontSize: 12, color: 'var(--lk-fg-3)' }}>{uiText('agents.advisor.empty')}</p> : null}
-          {[...selectedAdvisorIds].map((id) => (
-            <AdvisorPolicyEditor
-              key={id}
-              name={catalogTools.find((tool) => tool.permissionKind === 'advisor' && tool.id === id)?.name ?? id}
-              policy={advisorPolicies.get(id)}
-              disabled={isSavingCapability}
-              onRemove={() => {
-                const nextIds = new Set(selectedAdvisorIds);
-                nextIds.delete(id);
-                setSelectedAdvisorIdsDraft(nextIds);
-                updateAgent.mutate(
-                  { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, nextIds, advisorPolicies) },
-                  { onError: resetCapabilityDrafts },
-                );
-              }}
-              onSave={(policy) => {
-                const next = new Map(advisorPolicies);
-                next.set(id, policy);
-                setAdvisorPolicies(next);
-                updateAgent.mutate(
-                  { id: agent.id, toolCallPermissions: buildPermissions(selectedToolIds, selectedMcpIds, selectedSkillIds, selectedAdvisorIds, next) },
-                  { onError: resetCapabilityDrafts },
-                );
-              }}
-            />
-          ))}
-        </div>
-      </CollapsibleCard>
 
       <CollapsibleCard
         defaultExpanded={false}
@@ -1030,63 +1072,54 @@ function ToolSection({
           ariaLabel={`${groupLabel} ${section.title}`}
         />
       </div>
-      {!collapsed
-        ? section.items.map((tool) => (
-            <div key={tool.key} style={{ ...itemStyle, borderColor: tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)' }}>
-              {tool.selectable || selected.has(tool.id) ? (
-                <Toggle
-                  on={selected.has(tool.id)}
-                  disabled={disabled}
-                  onChange={(checked) => onToggle(tool.id, checked)}
-                  ariaLabel={uiText('console.toggle.tool.babf29', { value0: tool.name })}
-                />
-              ) : (
-                <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0, marginTop: 2 }} />
-              )}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                  <div className="lk-mono" title={tool.name} style={{ ...textWrapStyle, fontSize: 12.5, fontWeight: 600 }}>
-                    {tool.name}
-                  </div>
-                  <Chip className="lk-mono">{tool.origin}</Chip>
-                  {tool.ref ? (
-                    <Chip className="lk-mono" title={uiText('console.tool.reference.080747')}>
-                      {tool.ref}
-                    </Chip>
-                  ) : null}
-                  {tool.runtimeName ? (
-                    <Chip className="lk-mono" title={uiText('console.runtime.name.66236f')}>
-                      {tool.runtimeName}
-                    </Chip>
-                  ) : null}
-                  {tool.packRef ? (
-                    <Chip className="lk-mono" title="Tool pack">
-                      {tool.packRef}
-                    </Chip>
-                  ) : null}
-                  <Chip className="lk-mono">{tool.effective ? uiText('components.effective.5d419c') : tool.availability}</Chip>
-                  {tool.revision?.version ? <Chip className="lk-mono">v{tool.revision.version}</Chip> : null}
-                  {tool.revision?.digest ? (
-                    <Chip className="lk-mono" title={tool.revision.digest}>
-                      {tool.revision.digest.slice(0, 12)}
-                    </Chip>
-                  ) : null}
-                  {tool.protocolEffect ? <Chip className="lk-mono">{tool.protocolEffect}</Chip> : null}
-                </div>
+      {!collapsed ? (
+        <div className="lk-agent-tool-grid">
+          {section.items.map((tool) => {
+            const tooltipLabel = buildToolTooltip(tool);
+            return (
+              <div
+                key={tool.key}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  background: 'var(--lk-bg-2)',
+                  border: '1px solid',
+                  borderColor: tool.effective ? 'var(--lk-accent)' : 'var(--lk-border)',
+                  minWidth: 0,
+                  color: 'var(--lk-fg)',
+                }}
+              >
+                {tool.selectable || selected.has(tool.id) ? (
+                  <Toggle
+                    on={selected.has(tool.id)}
+                    disabled={disabled}
+                    onChange={(checked) => onToggle(tool.id, checked)}
+                    ariaLabel={uiText('console.toggle.tool.babf29', { value0: tool.name })}
+                  />
+                ) : (
+                  <Icon name="Tool" size="sm" style={{ color: 'var(--lk-fg-3)', flexShrink: 0 }} />
+                )}
                 <div
-                  className="lk-mono lk-agent-capability-secondary"
-                  title={tool.description}
-                  style={{ ...textWrapStyle, fontSize: 11, color: 'var(--lk-fg-3)', lineHeight: 1.4 }}
+                  className="lk-mono"
+                  title={tool.name}
+                  style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                 >
-                  {tool.description}
+                  {tool.name}
                 </div>
-                <div style={{ ...textWrapStyle, marginTop: 5, fontSize: 10.5, color: 'var(--lk-fg-2)', lineHeight: 1.4 }}>
-                  {tool.reason} · owner: {tool.owner.name ?? tool.owner.type} {uiText('components.scope.bd99de')} {tool.scopes.join(', ')}
-                </div>
+                <button type="button" className="lk-agent-tool-info" aria-label={tooltipLabel}>
+                  <Icon name="Info" size="sm" />
+                  <span className="lk-agent-tool-info__panel" role="tooltip">
+                    {tooltipLabel}
+                  </span>
+                </button>
               </div>
-            </div>
-          ))
-        : null}
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1187,6 +1220,21 @@ function groupSkills(skills: SkillResponse[], groups: Array<{ id: string; name: 
   const ungrouped = ordinarySkills.filter((skill) => !skill.groupId);
   if (ungrouped.length > 0) sections.push({ id: 'ungrouped', title: uiText('console.no.group.576edc'), items: ungrouped });
   return sections;
+}
+function buildToolTooltip(tool: ToolItem): string {
+  const meta = [
+    tool.origin,
+    tool.ref ?? null,
+    tool.runtimeName ?? null,
+    tool.packRef ?? null,
+    tool.effective ? uiText('components.effective.5d419c') : tool.availability,
+    tool.revision?.version ? `v${tool.revision.version}` : null,
+    tool.protocolEffect ?? null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const footer = `${tool.reason} · owner: ${tool.owner.name ?? tool.owner.type} ${uiText('components.scope.bd99de')} ${tool.scopes.join(', ')}`;
+  return [tool.description, meta, footer].filter(Boolean).join(' — ');
 }
 
 export function groupTools(tools: ToolItem[], queryRaw: string): Array<Section<ToolItem>> {
