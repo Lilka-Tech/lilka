@@ -187,7 +187,10 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
   const acpProvidersQuery = trpc.acpRouter.queryAcpProviders.useQuery();
   const acpProviders = (acpProvidersQuery.data ?? []) as Array<{ id: string; name: string; command: string }>;
   const systemOneSelected = backendKind === 'model' && models.some((model) => model.id === selectedModelId && model.interactionKind === 'choice');
-  const enginesQuery = trpc.decisionEngineRouter.list.useQuery({ projectId: scopeProjectId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: systemOneSelected });
+  const enginesQuery = trpc.decisionEngineRouter.list.useQuery(
+    { projectId: scopeProjectId ?? '00000000-0000-4000-8000-000000000000' },
+    { enabled: systemOneSelected },
+  );
   const engines = enginesQuery.data ?? [];
   const effectiveEngineId = selectedDecisionEngineId || engines.find((engine) => engine.isDefault)?.id;
 
@@ -398,13 +401,25 @@ export function NewAgentDialog({ onClose, onCreated, scopeProjectId }: NewAgentD
                 {uiText('console.no.acp.provider.configured.create.one.on.the.acp.41e373')}
               </span>
             ) : null}
-            {systemOneSelected ? <label style={fieldStyle}>
-              <span style={fieldLabelStyle}>Engine System 1</span>
-              <select className="lk-select lk-control-compact" value={effectiveEngineId ?? ''} onChange={(event) => setSelectedDecisionEngineId(event.target.value)} style={controlStyle}>
-                {engines.map((engine) => <option key={engine.id} value={engine.id}>{engine.name}{engine.isDefault ? ' · padrão' : ''}</option>)}
-              </select>
-              <span>Define perguntas, Tools e repetição. Gerencie engines no Workshop.</span>
-            </label> : null}
+            {systemOneSelected ? (
+              <label style={fieldStyle}>
+                <span style={fieldLabelStyle}>{uiText('console.newAgent.engineSystem1')}</span>
+                <select
+                  className="lk-select lk-control-compact"
+                  value={effectiveEngineId ?? ''}
+                  onChange={(event) => setSelectedDecisionEngineId(event.target.value)}
+                  style={controlStyle}
+                >
+                  {engines.map((engine) => (
+                    <option key={engine.id} value={engine.id}>
+                      {engine.name}
+                      {engine.isDefault ? uiText('console.newAgent.engineDefaultSuffix') : ''}
+                    </option>
+                  ))}
+                </select>
+                <span>{uiText('console.newAgent.engineHelp')}</span>
+              </label>
+            ) : null}
           </div>
 
           {errorMessage && (

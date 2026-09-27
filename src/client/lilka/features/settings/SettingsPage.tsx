@@ -446,7 +446,7 @@ function PersonalMemorySettings() {
 function PersonalHookSettings() {
   const settings = trpc.userSettingsRouter.queryUserSettings.useQuery();
   return (
-    <PersonalContent title="Hooks" description={uiText('hooks.scope.personalSettingsHelp')} icon="Bolt">
+    <PersonalContent title={uiText('settings.hooks.title')} description={uiText('hooks.scope.personalSettingsHelp')} icon="Bolt">
       {settings.data?.id ? <ScopedHookConfiguration owner={{ type: 'user', id: settings.data.activeAccountId ?? settings.data.id }} /> : null}
     </PersonalContent>
   );

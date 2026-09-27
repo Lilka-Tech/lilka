@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import './decision-graph.css';
+import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -10,24 +11,23 @@ type AgentRuntimeSectionProps = {
 type RuntimeModel = {
   id: string;
   name: string;
+  interactionKind?: 'generative' | 'choice' | null;
   outputModalities?: string[] | null;
   provider?: { name?: string | null } | null;
 };
 type AcpBackend = { id: string; name: string; command: string };
+type DecisionEngine = { id: string; name: string; description: string; isDefault: boolean };
 
-function currentModelId(agent: AgentResponse): string {
-  return String(agent.executionSequence?.find((entry) => entry.type === 'model')?.id ?? agent.model?.id ?? '');
+/** Ordered list of model ids: the first entry is the primary, the rest are fallbacks in order. */
+function currentModelSequence(agent: AgentResponse): string[] {
+  const fromSequence = (agent.executionSequence ?? []).filter((entry) => entry.type === 'model').map((entry) => String(entry.id));
+  if (fromSequence.length) return fromSequence;
+  const primary = agent.model?.id ? [String(agent.model.id)] : [];
+  const fallbacks = (agent.fallbackModelIds ?? []).map((id) => String(id));
+  return [...primary, ...fallbacks];
 }
 function currentAcpId(agent: AgentResponse): string {
   return String(agent.executionSequence?.find((entry) => entry.type === 'acp')?.id ?? agent.acpProvider?.id ?? '');
-}
-
-async function persistSelectedModel(input: { agentId: string; modelId: string; mutate: (value: never) => Promise<unknown> }) {
-  await input.mutate({
-    id: input.agentId,
-    modelId: input.modelId,
-    executionSequence: [{ type: 'model', id: input.modelId }],
-  } as never);
 }
 
 export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionProps) {
@@ -37,33 +37,60 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const acpProviders = (acpQuery?.data ?? []) as AcpBackend[];
   const models = (modelsQuery.data ?? []) as RuntimeModel[];
   const utils = trpc.useUtils();
-  const [modelId, setModelId] = useState<string>(currentModelId(agent));
+  const [modelSequence, setModelSequence] = useState<string[]>(() => currentModelSequence(agent));
   const [acpId, setAcpId] = useState<string>(currentAcpId(agent));
   const [backendKind, setBackendKind] = useState<'model' | 'acp'>(currentAcpId(agent) ? 'acp' : 'model');
+  const [decisionEngineId, setDecisionEngineId] = useState<string>(() => String(agent.decisionEngineId ?? ''));
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
-  const selectedModel = models.find((model) => model.id === modelId);
+  const primaryModel = models.find((model) => model.id === modelSequence[0]);
+  const isSystemOne = backendKind === 'model' && primaryModel?.interactionKind === 'choice';
+  const enginesQuery = trpc.decisionEngineRouter.list.useQuery({ projectId }, { enabled: Boolean(projectId) && isSystemOne });
+  const engines = (enginesQuery.data ?? []) as DecisionEngine[];
+  const effectiveEngineId = decisionEngineId || engines.find((engine) => engine.isDefault)?.id || '';
   // biome-ignore lint/correctness/useExhaustiveDependencies: Agent identity changes reset this selection; background refetch must not interrupt it.
   useEffect(() => {
-    setModelId(currentModelId(agent));
+    setModelSequence(currentModelSequence(agent));
     setAcpId(currentAcpId(agent));
     setBackendKind(currentAcpId(agent) ? 'acp' : 'model');
+    setDecisionEngineId(String(agent.decisionEngineId ?? ''));
   }, [agent.id]);
-  const saveModel = async (nextModelId: string) => {
-    if (!nextModelId) return;
-    const previousModelId = modelId;
-    setModelId(nextModelId);
+
+  const saveModelSequence = async (nextSequence: string[]) => {
+    const previousSequence = modelSequence;
+    setModelSequence(nextSequence);
     try {
-      await persistSelectedModel({ agentId: agent.id, modelId: nextModelId, mutate: save.mutateAsync });
+      await save.mutateAsync({
+        id: agent.id,
+        modelId: nextSequence[0] ?? null,
+        fallbackModelIds: nextSequence.slice(1),
+        executionSequence: nextSequence.map((id) => ({ type: 'model', id })),
+      } as never);
       setErrors([]);
       setAcpId('');
       await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       await runtime.refetch();
     } catch (error) {
-      setModelId(previousModelId);
-      setErrors([error instanceof Error ? error.message : 'Could not save model']);
+      setModelSequence(previousSequence);
+      setErrors([error instanceof Error ? error.message : uiText('agentRuntime.saveModelFailed')]);
     }
   };
+
+  const saveEngine = async (nextEngineId: string) => {
+    if (!nextEngineId) return;
+    const previousEngineId = decisionEngineId;
+    setDecisionEngineId(nextEngineId);
+    try {
+      await save.mutateAsync({ id: agent.id, decisionEngineId: nextEngineId } as never);
+      setErrors([]);
+      await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
+      await runtime.refetch();
+    } catch (error) {
+      setDecisionEngineId(previousEngineId);
+      setErrors([error instanceof Error ? error.message : uiText('agentRuntime.saveEngineFailed')]);
+    }
+  };
+
   const saveAcp = async (nextAcpId: string) => {
     if (!nextAcpId) return;
     const previousAcpId = acpId;
@@ -73,52 +100,52 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         id: agent.id,
         executionSequence: [{ type: 'acp', id: nextAcpId }],
       });
-      setModelId('');
+      setModelSequence([]);
       setErrors([]);
       await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
       await runtime.refetch();
     } catch (error) {
       setAcpId(previousAcpId);
-      setErrors([error instanceof Error ? error.message : 'Não foi possível salvar o ACP']);
+      setErrors([error instanceof Error ? error.message : uiText('agentRuntime.saveAcpFailed')]);
     }
   };
+
   return (
     <div className="lk-agent-runtime">
       <header>
-        <h2>Execução do Agent</h2>
-        <p>Escolha um modelo ou um provedor ACP. O Agent usa somente o backend selecionado.</p>
+        <h2>{uiText('agentRuntime.header.title')}</h2>
+        <p>{uiText('agentRuntime.header.subtitle')}</p>
       </header>
       <RuntimeModelSelector
         models={models}
         acpProviders={acpProviders}
-        modelId={modelId}
+        modelSequence={modelSequence}
         acpId={acpId}
         backendKind={backendKind}
         onBackendKindChange={setBackendKind}
         busy={save.isPending}
         loading={modelsQuery.isLoading}
-        onSelectModel={saveModel}
+        onChangeModelSequence={saveModelSequence}
         onSelectAcp={saveAcp}
       />
-      {backendKind === 'model' ? <RuntimeModelNotice selectedModel={selectedModel} /> : null}
-      {errors.length ? <p role="alert">{errors.join('; ')}</p> : null}
-      {runtime.data ? (
-        <p className="lk-agent-runtime__status">
-          Configuração efetiva carregada. Tools são autorizadas em Capacidades; as decisões de cada conversa aparecem na execução.
-        </p>
+      {isSystemOne ? (
+        <EnginePicker engines={engines} selectedEngineId={effectiveEngineId} busy={save.isPending} loading={enginesQuery.isLoading} onSelect={saveEngine} />
       ) : null}
+      {backendKind === 'model' ? <RuntimeModelNotice primaryModel={primaryModel} fallbackCount={Math.max(0, modelSequence.length - 1)} /> : null}
+      {errors.length ? <p role="alert">{errors.join('; ')}</p> : null}
     </div>
   );
 }
 
-function RuntimeModelNotice({ selectedModel }: { selectedModel?: RuntimeModel }) {
-  if (!selectedModel) return null;
+function RuntimeModelNotice({ primaryModel, fallbackCount }: { primaryModel?: RuntimeModel; fallbackCount: number }) {
+  if (!primaryModel) return null;
   return (
-    <section className="lk-agent-runtime__notice" aria-label="Modelo selecionado">
-      <strong>{selectedModel.name}</strong>
+    <section className="lk-agent-runtime__notice" aria-label={uiText('agentRuntime.notice.label')}>
+      <strong>{primaryModel.name}</strong>
       <p>
-        Executado via {selectedModel.provider?.name ?? 'provedor não informado'}. As Tools autorizadas em Capacidades ficam disponíveis para este Agent durante
-        a conversa.
+        {uiText('agentRuntime.notice.executedVia', { provider: primaryModel.provider?.name ?? uiText('agentRuntime.notice.providerUnknown') })}
+        {fallbackCount > 0 ? ` ${uiText('agentRuntime.notice.fallback', { count: fallbackCount })}` : ` ${uiText('agentRuntime.notice.noFallback')}`}{' '}
+        {uiText('agentRuntime.notice.toolsAvailable')}
       </p>
     </section>
   );
@@ -127,52 +154,54 @@ function RuntimeModelNotice({ selectedModel }: { selectedModel?: RuntimeModel })
 function RuntimeModelSelector({
   models,
   acpProviders,
-  modelId,
+  modelSequence,
   acpId,
   backendKind,
   onBackendKindChange,
   busy,
   loading,
-  onSelectModel,
+  onChangeModelSequence,
   onSelectAcp,
 }: {
   models: RuntimeModel[];
   acpProviders: AcpBackend[];
-  modelId: string;
+  modelSequence: string[];
   acpId: string;
   backendKind: 'model' | 'acp';
   onBackendKindChange: (kind: 'model' | 'acp') => void;
   busy: boolean;
   loading: boolean;
-  onSelectModel: (id: string) => Promise<void>;
+  onChangeModelSequence: (sequence: string[]) => void;
   onSelectAcp: (id: string) => Promise<void>;
 }) {
-  const [search, setSearch] = useState('');
-  const visibleModels = models.filter(
-    (model) => !search.trim() || `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(search.trim().toLowerCase()) || model.id === modelId,
-  );
   return (
-    <section className="lk-runtime-model" aria-label="Engine do Agent">
-      <h2>Quem executa este Agent?</h2>
-      <label htmlFor="agent-runtime-backend">Tipo de execução</label>
+    <section className="lk-runtime-model" aria-label={uiText('agentRuntime.selector.label')}>
+      <h2>{uiText('agentRuntime.selector.title')}</h2>
+      <label htmlFor="agent-runtime-backend">{uiText('agentRuntime.selector.executionType')}</label>
       <select
         id="agent-runtime-backend"
-        aria-label="Tipo de execução"
+        aria-label={uiText('agentRuntime.selector.executionType')}
         value={backendKind}
         disabled={busy}
         onChange={(event) => onBackendKindChange(event.target.value as 'model' | 'acp')}
       >
-        <option value="model">Modelo</option>
+        <option value="model">{uiText('agentRuntime.selector.optionModel')}</option>
         <option value="acp" disabled={!acpProviders.length}>
-          ACP{acpProviders.length ? '' : ' (nenhum provedor configurado)'}
+          {acpProviders.length ? uiText('agentRuntime.selector.optionAcp') : uiText('agentRuntime.selector.optionAcpNoProvider')}
         </option>
       </select>
       {backendKind === 'acp' ? (
         <>
-          <label htmlFor="agent-runtime-acp">Provedor ACP</label>
-          <select id="agent-runtime-acp" aria-label="Provedor ACP" value={acpId} disabled={busy} onChange={(event) => void onSelectAcp(event.target.value)}>
+          <label htmlFor="agent-runtime-acp">{uiText('agentRuntime.selector.acpLabel')}</label>
+          <select
+            id="agent-runtime-acp"
+            aria-label={uiText('agentRuntime.selector.acpLabel')}
+            value={acpId}
+            disabled={busy}
+            onChange={(event) => void onSelectAcp(event.target.value)}
+          >
             <option value="" disabled>
-              Selecione um provedor ACP
+              {uiText('agentRuntime.selector.acpPlaceholder')}
             </option>
             {acpProviders.map((provider) => (
               <option key={provider.id} value={provider.id}>
@@ -180,40 +209,250 @@ function RuntimeModelSelector({
               </option>
             ))}
           </select>
-          <p>O modelo interno e as opções da sessão ACP são escolhidos na conversa.</p>
+          <p>{uiText('agentRuntime.selector.acpNote')}</p>
         </>
-      ) : null}
-      {backendKind !== 'acp' ? (
-        <>
-          <label htmlFor="agent-runtime-model-search">Buscar modelo</label>
-          <input
-            id="agent-runtime-model-search"
-            type="search"
-            value={search}
-            placeholder={loading ? 'Carregando modelos…' : `Nome do modelo ou provedor · ${models.length} disponíveis`}
-            onChange={(event) => setSearch(event.currentTarget.value)}
-          />
-          <label htmlFor="agent-runtime-model">Modelo e provedor</label>
-          <select
-            id="agent-runtime-model"
-            aria-label="Modelo de execução"
-            value={modelId}
-            disabled={busy}
-            onChange={(event) => void onSelectModel(event.target.value)}
-          >
-            <option value="" disabled>
-              {loading ? 'Carregando modelos…' : 'Selecione um modelo'}
-            </option>
-            {visibleModels.map((model) => (
-              <option key={model.id} value={model.id}>
-                {model.name}
-                {model.provider?.name ? ` (${model.provider.name})` : ''}
-              </option>
-            ))}
-          </select>
-          {search && !visibleModels.length ? <p>Nenhum modelo encontrado.</p> : null}
-        </>
-      ) : null}
+      ) : (
+        <ModelSequencePicker models={models} sequence={modelSequence} busy={busy} loading={loading} onChange={onChangeModelSequence} />
+      )}
+    </section>
+  );
+}
+
+function ModelSequencePicker({
+  models,
+  sequence,
+  busy,
+  loading,
+  onChange,
+}: {
+  models: RuntimeModel[];
+  sequence: string[];
+  busy: boolean;
+  loading: boolean;
+  onChange: (sequence: string[]) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const modelById = useMemo(() => new Map(models.map((model) => [model.id, model])), [models]);
+  const selectedSet = useMemo(() => new Set(sequence), [sequence]);
+
+  const query = search.trim().toLowerCase();
+  const availableModels = useMemo(
+    () =>
+      models
+        .filter((model) => !selectedSet.has(model.id))
+        .filter((model) => !query || `${model.name} ${model.provider?.name ?? ''}`.toLowerCase().includes(query)),
+    [models, selectedSet, query],
+  );
+
+  const add = (id: string) => {
+    if (busy || selectedSet.has(id)) return;
+    onChange([...sequence, id]);
+  };
+  const remove = (id: string) => {
+    if (busy) return;
+    onChange(sequence.filter((entry) => entry !== id));
+  };
+  const move = (index: number, direction: -1 | 1) => {
+    if (busy) return;
+    const target = index + direction;
+    if (target < 0 || target >= sequence.length) return;
+    const next = [...sequence];
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange(next);
+  };
+  const makePrimary = (index: number) => {
+    if (busy || index === 0) return;
+    const next = [...sequence];
+    const [picked] = next.splice(index, 1);
+    onChange([picked, ...next]);
+  };
+
+  const formatModel = (id: string) => {
+    const model = modelById.get(id);
+    if (!model) return id;
+    return `${model.name}${model.provider?.name ? ` (${model.provider.name})` : ''}`;
+  };
+
+  return (
+    <div className="lk-model-picker">
+      <span className="lk-model-picker__label">{uiText('agentRuntime.models.label')}</span>
+      <p className="lk-model-picker__hint">{uiText('agentRuntime.models.hint')}</p>
+
+      {sequence.length ? (
+        <ol className="lk-model-picker__selected">
+          {sequence.map((id, index) => (
+            <li key={id} className="lk-model-picker__selected-item" data-primary={index === 0}>
+              <span className="lk-model-picker__badge">
+                {index === 0 ? uiText('agentRuntime.models.badgePrimary') : uiText('agentRuntime.models.badgeFallback', { index })}
+              </span>
+              <span className="lk-model-picker__selected-name" title={formatModel(id)}>
+                {formatModel(id)}
+              </span>
+              <span className="lk-model-picker__actions">
+                {index > 0 ? (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={uiText('agentRuntime.models.makePrimaryAria', { model: formatModel(id) })}
+                    title={uiText('agentRuntime.models.makePrimary')}
+                    onClick={() => makePrimary(index)}
+                  >
+                    ★
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={busy || index === 0}
+                  aria-label={uiText('agentRuntime.models.moveUpAria', { model: formatModel(id) })}
+                  title={uiText('agentRuntime.models.moveUp')}
+                  onClick={() => move(index, -1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  disabled={busy || index === sequence.length - 1}
+                  aria-label={uiText('agentRuntime.models.moveDownAria', { model: formatModel(id) })}
+                  title={uiText('agentRuntime.models.moveDown')}
+                  onClick={() => move(index, 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="lk-model-picker__remove"
+                  disabled={busy}
+                  aria-label={uiText('agentRuntime.models.removeAria', { model: formatModel(id) })}
+                  title={uiText('agentRuntime.models.remove')}
+                  onClick={() => remove(id)}
+                >
+                  ✕
+                </button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="lk-model-picker__empty">{uiText('agentRuntime.models.empty')}</p>
+      )}
+
+      <div className="lk-model-picker__list-wrap">
+        <input
+          className="lk-model-picker__search"
+          type="search"
+          aria-label={uiText('agentRuntime.models.filterAria')}
+          value={search}
+          placeholder={loading ? uiText('agentRuntime.models.loading') : uiText('agentRuntime.models.searchPlaceholder', { count: models.length })}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+        />
+        <ul className="lk-model-picker__list" aria-label={uiText('agentRuntime.models.availableAria')}>
+          {loading ? (
+            <li className="lk-model-picker__list-empty">{uiText('agentRuntime.models.loading')}</li>
+          ) : availableModels.length ? (
+            availableModels.map((model) => (
+              <li key={model.id}>
+                <button type="button" className="lk-model-picker__option" disabled={busy} onClick={() => add(model.id)}>
+                  <span className="lk-model-picker__option-name">{model.name}</span>
+                  {model.provider?.name ? <span className="lk-model-picker__option-provider">{model.provider.name}</span> : null}
+                  <span className="lk-model-picker__option-add" aria-hidden="true">
+                    {sequence.length ? uiText('agentRuntime.models.addFallback') : uiText('agentRuntime.models.addPrimary')}
+                  </span>
+                </button>
+              </li>
+            ))
+          ) : (
+            <li className="lk-model-picker__list-empty">{query ? uiText('agentRuntime.models.noMatch') : uiText('agentRuntime.models.allSelected')}</li>
+          )}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function EnginePicker({
+  engines,
+  selectedEngineId,
+  busy,
+  loading,
+  onSelect,
+}: {
+  engines: DecisionEngine[];
+  selectedEngineId: string;
+  busy: boolean;
+  loading: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const [search, setSearch] = useState('');
+  const selectedEngine = engines.find((engine) => engine.id === selectedEngineId);
+  const query = search.trim().toLowerCase();
+  const visibleEngines = useMemo(
+    () => engines.filter((engine) => !query || `${engine.name} ${engine.description}`.toLowerCase().includes(query)),
+    [engines, query],
+  );
+
+  return (
+    <section className="lk-model-picker" aria-label={uiText('agentRuntime.engine.label')}>
+      <span className="lk-model-picker__label">{uiText('agentRuntime.engine.title')}</span>
+      <p className="lk-model-picker__hint">
+        {uiText('agentRuntime.engine.hintBefore')} <strong>{uiText('agentRuntime.engine.hintFlow')}</strong> {uiText('agentRuntime.engine.hintAfter')}
+      </p>
+
+      {selectedEngine ? (
+        <div className="lk-model-picker__selected">
+          <div className="lk-model-picker__selected-item" data-primary="true">
+            <span className="lk-model-picker__badge">{uiText('agentRuntime.engine.badge')}</span>
+            <span className="lk-model-picker__selected-name" title={selectedEngine.name}>
+              {selectedEngine.name}
+              {selectedEngine.isDefault ? uiText('agentRuntime.engine.default') : ''}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <p className="lk-model-picker__empty">{loading ? uiText('agentRuntime.engine.loading') : uiText('agentRuntime.engine.emptySelected')}</p>
+      )}
+
+      <div className="lk-model-picker__list-wrap">
+        <input
+          className="lk-model-picker__search"
+          type="search"
+          aria-label={uiText('agentRuntime.engine.filterAria')}
+          value={search}
+          placeholder={loading ? uiText('agentRuntime.engine.loading') : uiText('agentRuntime.engine.searchPlaceholder', { count: engines.length })}
+          onChange={(event) => setSearch(event.currentTarget.value)}
+        />
+        <ul className="lk-model-picker__list" aria-label={uiText('agentRuntime.engine.availableAria')}>
+          {loading ? (
+            <li className="lk-model-picker__list-empty">{uiText('agentRuntime.engine.loading')}</li>
+          ) : visibleEngines.length ? (
+            visibleEngines.map((engine) => {
+              const active = engine.id === selectedEngineId;
+              return (
+                <li key={engine.id}>
+                  <button
+                    type="button"
+                    className="lk-model-picker__option"
+                    aria-pressed={active}
+                    data-active={active}
+                    disabled={busy}
+                    onClick={() => onSelect(engine.id)}
+                  >
+                    <span className="lk-model-picker__option-name">
+                      {engine.name}
+                      {engine.isDefault ? uiText('agentRuntime.engine.default') : ''}
+                    </span>
+                    {engine.description ? <span className="lk-model-picker__option-provider">{engine.description}</span> : null}
+                    <span className="lk-model-picker__option-add" aria-hidden="true">
+                      {active ? uiText('agentRuntime.engine.selected') : uiText('agentRuntime.engine.use')}
+                    </span>
+                  </button>
+                </li>
+              );
+            })
+          ) : (
+            <li className="lk-model-picker__list-empty">{query ? uiText('agentRuntime.engine.noMatch') : uiText('agentRuntime.engine.noneAvailable')}</li>
+          )}
+        </ul>
+      </div>
     </section>
   );
 }

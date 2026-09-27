@@ -24,7 +24,9 @@ describe('System One Agent Tool in normal chat', () => {
       const created = await router.createAgent({ name: 'System One preset agent', modelId: model.id });
       expect(created.decisionGraph).toEqual(createSystemOneGraphPreset());
       const empty = { ...createSystemOneGraphPreset(), revision: 1, entryNodeId: null, nodes: [], edges: [] };
-      const updated = await router.updateAgent({ id: created.id, decisionGraph: empty });
+      // Editing the per-agent graph directly detaches it from the reusable engine
+      // (decisionEngineId: null), the sanctioned path when not editing via the Workshop engine.
+      const updated = await router.updateAgent({ id: created.id, decisionGraph: empty, decisionEngineId: null });
       expect(updated.decisionGraph).toEqual(empty);
       expect((await router.queryAgentById({ id: created.id })).decisionGraph).toEqual(empty);
     } finally {
@@ -47,8 +49,8 @@ describe('System One Agent Tool in normal chat', () => {
         revision: 2,
         edges: createSystemOneGraphPreset().edges.filter((edge) => edge.id !== 'repeat_after_tool'),
       };
-      await router.updateAgent({ id: edited.id, decisionGraph: empty });
-      await router.updateAgent({ id: customized.id, decisionGraph: custom });
+      await router.updateAgent({ id: edited.id, decisionGraph: empty, decisionEngineId: null });
+      await router.updateAgent({ id: customized.id, decisionGraph: custom, decisionEngineId: null });
       const db = app.get(DataSource);
       await db.query('UPDATE agent_entity SET decisionGraph = NULL WHERE id = ?', [old.id]);
       await db.query('DELETE FROM lilka_schema_migration WHERE id = ?', ['202609230001-agent-decision-graph']);

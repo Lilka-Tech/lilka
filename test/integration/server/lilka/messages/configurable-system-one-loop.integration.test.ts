@@ -151,7 +151,7 @@ describe('configured System 1 execution', () => {
         ],
         [edge('api-route', 'decide', 'yes', 'done')],
       );
-      await router.updateAgent({ id: created.id, decisionGraph: graph });
+      await router.updateAgent({ id: created.id, decisionGraph: graph, decisionEngineId: null });
       const reloaded = await router.queryAgentById({ id: created.id });
       expect(reloaded.decisionGraph).toEqual(graph);
       const { result, path } = await run(reloaded.decisionGraph!, {
