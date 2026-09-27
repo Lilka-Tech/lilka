@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import './decision-graph.css';
-import { ScopedHookConfiguration } from '@/client/lilka/features/hooks';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
 
@@ -108,11 +107,6 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
           Configuração efetiva carregada. Tools são autorizadas em Capacidades; as decisões de cada conversa aparecem na execução.
         </p>
       ) : null}
-      <section className="lk-agent-runtime__flow" aria-label="Ciclo de vida do Agent">
-        <h2>Ciclo de vida do Agent</h2>
-        <p>Automatize o comportamento deste Agent com Hooks — reaja a mensagens, chamadas de Tool e eventos de sessão sem alterar o backend selecionado.</p>
-        <ScopedHookConfiguration owner={{ type: 'agent', id: agent.id }} inheritedScopes={['user', 'project']} />
-      </section>
     </div>
   );
 }

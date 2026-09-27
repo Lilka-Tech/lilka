@@ -26,4 +26,4 @@ it('removes cognitive strategy controls from the Agent surface', () => expect(ac
 it('keeps Project lifecycle capability reachable through Hooks', () =>
   expect(read('src/client/lilka/features/projects/harness/sections/HarnessBehaviorsContent.tsx')).toContain('ScopedHookConfiguration'));
 it('keeps Agent lifecycle capability reachable through Hooks', () =>
-  expect(read('src/client/lilka/features/workshop/editors/agents/AgentRuntimeSection.tsx')).toContain('ScopedHookConfiguration'));
+  expect(read('src/client/lilka/features/workshop/editors/agents/AgentEditorShell.tsx')).toContain('ScopedHookConfiguration'));

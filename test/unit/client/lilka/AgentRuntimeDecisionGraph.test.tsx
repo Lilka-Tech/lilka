@@ -36,13 +36,6 @@ mock.module('@/client/lilka/service', () => ({
   },
 }));
 mock.module('@/client/lilka/features/projects/harness/sections/AgentRuntimeMatrix', () => ({ AgentRuntimeMatrix: () => null }));
-// The lifecycle capability is now surfaced through Hooks; stub the scoped surface so this test
-// focuses on backend selection and the presence of the Hooks entry point.
-mock.module('@/client/lilka/features/hooks', () => ({
-  ScopedHookConfiguration: ({ owner }: { owner: { type: string; id: string } }) => (
-    <div data-testid="scoped-hooks" data-owner-type={owner.type} data-owner-id={owner.id} />
-  ),
-}));
 
 async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<void>, model = true) {
   const browser = new Window();
@@ -106,15 +99,6 @@ it('permits switching a model Agent to ACP', async () =>
     await select(root, browser, 'Provedor ACP', 'acp-provider');
     expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'acp', id: 'acp-provider' }] });
     expect(root.querySelector('[aria-label="Modelo de execução"]')).toBeNull();
-    expect(root.querySelector('[aria-label="Engine System 1"]')).toBeNull();
-  }));
-
-it('surfaces the Agent lifecycle capability through scoped Hooks', async () =>
-  mount(async (root) => {
-    const hooks = root.querySelector<HTMLElement>('[data-testid="scoped-hooks"]');
-    expect(hooks).not.toBeNull();
-    expect(hooks?.getAttribute('data-owner-type')).toBe('agent');
-    expect(hooks?.getAttribute('data-owner-id')).toBe('agent-1');
     expect(root.querySelector('[aria-label="Engine System 1"]')).toBeNull();
   }));
 
