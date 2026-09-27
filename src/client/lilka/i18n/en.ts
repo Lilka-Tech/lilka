@@ -555,7 +555,7 @@ export const en: Record<string, Message> = {
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Choose what this agent injects into its context. Both are off by default.',
   'console.inject.skill.markdown.111aaa': 'Inject skill instructions (SKILL.md)',
   'console.inject.skill.markdown.help.222bbb':
-    "When off, only each directly-attached skill's name and description are shown; the full SKILL.md body is omitted from the system context.",
+    'When on, the full SKILL.md instructions of each directly-attached skill are injected into the system context. When off, only the skill name and description are shown.',
   'console.inject.knowledge.context.333ccc': 'Inject knowledge context',
   'console.inject.knowledge.context.help.444ddd':
     'When off, bound Knowledge Labs are not retrieved automatically for this agent. Workspace knowledge tools are unaffected.',
@@ -624,7 +624,10 @@ export const en: Record<string, Message> = {
   'projects.behavior.agency.running.plural.a1c037': '{label} is running ({count} active tasks).',
   'projects.memory.extraction.running.label.a1c038': 'Memory extraction',
   'console.knowledge.labs.tool.access.help.a1c040':
-    'Bound labs scope the search_knowledge workspace tool. Knowledge is retrieved on demand, not injected automatically.',
+    'Linking a lab only gives this agent the search_knowledge tool for it. Nothing is injected into the context — the agent searches and retrieves on demand.',
+  'console.automatic.retrieval.d14da3': '· on-demand search via tool',
+  'console.archived.no.retrieval.478927': ' · Archived (no retrieval)',
+  'console.uncheck.to.unlink.2f21ec': '· turn off to unlink',
   'projects.hook.mcp.server.a1b2ee': 'MCP server',
   'projects.hook.mcp.tool.a1b2ef': 'MCP tool',
   'projects.hook.run.async.a1b2f0': 'Run asynchronously',

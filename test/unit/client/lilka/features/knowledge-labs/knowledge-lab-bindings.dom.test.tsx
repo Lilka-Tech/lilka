@@ -45,12 +45,13 @@ it('keeps an archived binding visible and removable while hiding unbound archive
       />,
     ),
   );
-  const inputs = container.querySelectorAll('input');
-  expect(inputs).toHaveLength(2);
-  expect(inputs[0].checked).toBe(true);
+  // Each lab now renders as a Toggle switch (button role="switch"), matching the context-injection card.
+  const switches = container.querySelectorAll('[role="switch"]');
+  expect(switches).toHaveLength(2);
+  expect(switches[0].getAttribute('aria-checked')).toBe('true');
   expect(container.textContent).toContain('Archived (no retrieval)');
   expect(container.textContent).not.toContain('Unbound archive');
-  await act(async () => inputs[0].click());
+  await act(async () => (switches[0] as HTMLButtonElement).click());
   expect(selected).toEqual([[]]);
 });
 it('exposes a retry after load failure instead of reporting an empty catalog', async () => {

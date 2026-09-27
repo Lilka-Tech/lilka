@@ -1,4 +1,5 @@
 import { Button } from '@/client/lilka/components/atoms/Button';
+import { Toggle } from '@/client/lilka/components/molecules/Toggle';
 import { EmptyState } from '@/client/lilka/components/ui/empty-state';
 import { InlineStatus } from '@/client/lilka/components/ui/inline-status';
 import { t as uiText } from '@/client/lilka/i18n';
@@ -40,30 +41,26 @@ export function KnowledgeLabBindings({
       />
     );
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div style={{ display: 'grid', gap: 12 }}>
       {visibleLabs.map((lab) => {
         const selected = selectedIds.includes(lab.id);
+        const archived = lab.status !== 'active';
+        const name = `${lab.name}${archived ? uiText('console.archived.no.retrieval.478927') : ''}`;
+        // Each bound lab only exposes the search tool — it is never auto-injected. Make that explicit.
+        const help = [
+          lab.description || uiText('console.no.description.583d8a'),
+          `${lab.sourceCount} ${uiText('components.sources.9d9395')}`,
+          archived ? uiText('console.uncheck.to.unlink.2f21ec') : uiText('console.automatic.retrieval.d14da3'),
+        ].join(' · ');
         return (
-          <label
+          <Toggle
             key={lab.id}
-            style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: 10, border: '1px solid var(--lk-border)', borderRadius: 8 }}
-          >
-            <input
-              type="checkbox"
-              checked={selected}
-              onChange={() => onChange(selected ? selectedIds.filter((id) => id !== lab.id) : [...selectedIds, lab.id])}
-            />
-            <span style={{ minWidth: 0 }}>
-              <span style={{ display: 'block', fontSize: 12, fontWeight: 700 }}>
-                {lab.name}
-                {lab.status !== 'active' ? uiText('console.archived.no.retrieval.478927') : ''}
-              </span>
-              <span style={{ display: 'block', fontSize: 10.5, color: 'var(--lk-fg-3)', marginTop: 2 }}>
-                {lab.description || uiText('console.no.description.583d8a')} · {lab.sourceCount} {uiText('components.sources.9d9395')}
-                {lab.status === 'active' ? uiText('console.automatic.retrieval.d14da3') : uiText('console.uncheck.to.unlink.2f21ec')}
-              </span>
-            </span>
-          </label>
+            on={selected}
+            label={name}
+            helpText={help}
+            ariaLabel={lab.name}
+            onChange={() => onChange(selected ? selectedIds.filter((id) => id !== lab.id) : [...selectedIds, lab.id])}
+          />
         );
       })}
     </div>

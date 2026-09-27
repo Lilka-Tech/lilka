@@ -1501,8 +1501,8 @@ export const pt: Record<string, Message> = {
   'console.create.a.knowledge.lab.in.this.project.before.linking.7b461c': 'Crie um Laboratório de Conhecimento neste projeto antes de o vincular.',
   'console.archived.no.retrieval.478927': '· Arquivado (sem recuperação)',
   'console.no.description.583d8a': 'Nenhuma descrição',
-  'console.automatic.retrieval.d14da3': '· recuperação automática',
-  'console.uncheck.to.unlink.2f21ec': '· desligar para desligar a ligação',
+  'console.automatic.retrieval.d14da3': '· busca sob demanda via tool',
+  'console.uncheck.to.unlink.2f21ec': '· desligue para desvincular',
   'console.automatic.suggestions.are.not.yet.available.for.this.agent.db7554': 'Sugestões automáticas ainda não estão disponíveis para este agente.',
   'console.version.history.is.not.yet.available.for.prompts.ad49a7': 'O histórico de versões ainda não está disponível para os prompts.',
   'console.view.versions.279493': 'Ver versões',
@@ -4491,7 +4491,7 @@ export const pt: Record<string, Message> = {
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Escolha o que este agente injeta no seu contexto. Ambos estão desativados por padrão.',
   'console.inject.skill.markdown.111aaa': 'Instruções de habilidade para injetar (SKILL.md)',
   'console.inject.skill.markdown.help.222bbb':
-    'Quando desligado, apenas o nome e a descrição de cada habilidade diretamente anexada são mostrados; o corpo completo SKILL.md é omitido do contexto do sistema.',
+    'Quando ligado, injeta o conteúdo completo do SKILL.md de cada habilidade diretamente anexada no contexto do sistema. Quando desligado, apenas o nome e a descrição da habilidade são mostrados.',
   'console.inject.knowledge.context.333ccc': 'Contexto do conhecimento injetado',
   'console.inject.knowledge.context.help.444ddd':
     'Quando desligado, os Laboratórios de Conhecimento vinculados não são recuperados automaticamente para este agente. As ferramentas de conhecimento do espaço de trabalho não são afetadas.',
@@ -4561,7 +4561,7 @@ export const pt: Record<string, Message> = {
   'projects.behavior.agency.running.plural.a1c037': '{label} está a correr ({count} tarefas ativas).',
   'projects.memory.extraction.running.label.a1c038': 'Extracção de memória',
   'console.knowledge.labs.tool.access.help.a1c040':
-    'Os laboratórios ligados analisam a ferramenta search_ knowledge workspace. O conhecimento é recuperado sob demanda, não injetado automaticamente.',
+    'Ligar um laboratório apenas disponibiliza a ferramenta search_knowledge para este agente. Nada é injetado no contexto — o agente busca e recupera sob demanda.',
   'projects.hook.mcp.server.a1b2ee': 'Servidor MCP',
   'projects.hook.mcp.tool.a1b2ef': 'Ferramenta MCP',
   'projects.hook.run.async.a1b2f0': 'Corre asíncrono',

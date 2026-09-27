@@ -88,11 +88,13 @@ async function withConfig(run: (context: { container: HTMLDivElement; render: (a
   }
 }
 
-it('does not expose the legacy composition editor and exposes Agent Hooks (ACP-UI)', async () => {
+it('does not expose the legacy composition editor and surfaces context injection controls', async () => {
   await withConfig(async ({ container, render }) => {
     await render(baseAgent);
     expect(container.querySelector('[aria-label="Primary engine"]')).toBeNull();
-    expect(container.textContent).toContain('Agent Hooks');
+    // Agent Hooks moved to the AgentRuntimeSection; ConfigTab surfaces context-injection controls instead.
+    expect(container.textContent).toContain('Context injection');
+    expect(container.textContent).toContain('Knowledge Labs');
     expect(container.textContent).not.toContain('Runtime context tools');
     expect(container.textContent).not.toContain('Harness → Behaviors');
     expect(mutations).toEqual([]);

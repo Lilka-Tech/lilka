@@ -1507,8 +1507,8 @@ export const es: Record<string, Message> = {
   'console.create.a.knowledge.lab.in.this.project.before.linking.7b461c': 'Crear un Laboratorio de Conocimientos en este proyecto antes de vincularlo.',
   'console.archived.no.retrieval.478927': '· Archivado (sin recuperación)',
   'console.no.description.583d8a': 'Ninguna descripción',
-  'console.automatic.retrieval.d14da3': '· recuperación automática',
-  'console.uncheck.to.unlink.2f21ec': '· desconectar para desconectar',
+  'console.automatic.retrieval.d14da3': '· búsqueda a petición vía tool',
+  'console.uncheck.to.unlink.2f21ec': '· desactivar para desvincular',
   'console.automatic.suggestions.are.not.yet.available.for.this.agent.db7554': 'Las sugerencias automáticas todavía no están disponibles para este agente.',
   'console.version.history.is.not.yet.available.for.prompts.ad49a7': 'El historial de versiones todavía no está disponible para los prompts.',
   'console.view.versions.279493': 'Ver versiones',
@@ -4514,7 +4514,7 @@ export const es: Record<string, Message> = {
   'console.control.what.this.agent.injects.into.its.context.d4e5f6': 'Elija lo que este agente inyecta en su contexto. Ambos están desactivados por defecto.',
   'console.inject.skill.markdown.111aaa': 'Inyectar instrucciones de habilidad (SKILL.md)',
   'console.inject.skill.markdown.help.222bbb':
-    'Cuando se desactiva, sólo se muestra el nombre y la descripción de cada habilidad directamente adherida; el cuerpo completo SKILL.md se omite del contexto del sistema.',
+    'Cuando está activado, inyecta el contenido completo del SKILL.md de cada habilidad directamente adherida en el contexto del sistema. Cuando está desactivado, solo se muestra el nombre y la descripción de la habilidad.',
   'console.inject.knowledge.context.333ccc': 'Contexto del conocimiento inyectable',
   'console.inject.knowledge.context.help.444ddd':
     'Cuando está desactivado, los laboratorios de conocimiento vinculados no se recuperan automáticamente para este agente. Las herramientas de conocimiento del espacio de trabajo no son afectadas.',
@@ -4585,7 +4585,7 @@ export const es: Record<string, Message> = {
   'projects.behavior.agency.running.plural.a1c037': '{label} se está ejecutando ({count} tareas activas).',
   'projects.memory.extraction.running.label.a1c038': 'Extracción de memoria',
   'console.knowledge.labs.tool.access.help.a1c040':
-    'Los laboratorios conectados analizan la herramienta search_knowledge workspace. El conocimiento se recupera a petición, no se inyecta automáticamente.',
+    'Vincular un laboratorio solo le da a este agente la herramienta search_knowledge. No se inyecta nada en el contexto — el agente busca y recupera a petición.',
   'projects.hook.mcp.server.a1b2ee': 'Servidor MCP',
   'projects.hook.mcp.tool.a1b2ef': 'Herramienta MCP',
   'projects.hook.run.async.a1b2f0': 'Ejecutar asincrónicamente',
