@@ -1,6 +1,21 @@
 import type { Message } from './en';
 
 export const pt: Record<string, Message> = {
+  // Seção de invocação de comando (Workshop > Comandos)
+  'workshop.command.invocation.section.label': 'Invocação',
+  'workshop.command.invocation.how.title': 'Como invocar este comando',
+  'workshop.command.invocation.how.intro':
+    'Este comando não tem gatilho automático. Você mesmo o invoca digitando "/" seguido do nome dele. Conforme você digita, o seletor de comandos sugere e insere a invocação abaixo.',
+  'workshop.command.invocation.usage.chat': 'No chat: digite a invocação na caixa de mensagem para executar o comando.',
+  'workshop.command.invocation.usage.agency': 'Em uma agência: use a invocação em uma etapa ou mensagem para acionar o comando.',
+  'workshop.command.invocation.usage.prompt': 'Em um system prompt ou qualquer campo que aceite "/": digite a invocação para referenciar o comando.',
+  'workshop.command.invocation.how.note': 'A invocação não diferencia maiúsculas de minúsculas e sempre começa com "/".',
+  'workshop.command.invocation.name.title': 'Nome do comando e invocação',
+  'workshop.command.invocation.name.label': 'Nome do comando (usado como slug de invocação)',
+  'workshop.command.invocation.name.placeholder': 'meu-comando',
+  'workshop.command.invocation.name.help':
+    'Renomear o comando também muda como você o invoca: a invocação é "/" mais o nome. O nome precisa ser único neste projeto.',
+  'workshop.command.invocation.name.required': 'O nome do comando não pode ficar vazio.',
   'task-workflow.model.decision.9f21ac': 'Decisão do modelo',
   'task-workflow.model.decision.chose.7c4e10': 'Escolheu: {value0}',
   'task-workflow.model.decision.failed.2b8d55': 'Decisão falhou: {value0}',
@@ -4493,6 +4508,15 @@ export const pt: Record<string, Message> = {
   'console.inject.skill.markdown.help.222bbb':
     'Quando ligado, injeta o conteúdo completo do SKILL.md de cada habilidade diretamente anexada no contexto do sistema. Quando desligado, apenas o nome e a descrição da habilidade são mostrados.',
   'console.inject.knowledge.context.333ccc': 'Contexto do conhecimento injetado',
+  'console.inject.project.memory.555eee': 'Injetar diretamente memória do projeto',
+  'console.inject.project.memory.help.666fff':
+    'Quando ligado, a memória do projeto é recuperada e injetada no contexto a cada mensagem do usuário. Quando desligado, a memória fica disponível apenas pela ferramenta de busca.',
+  'console.inject.user.memory.777aaa': 'Injetar diretamente memória do usuário',
+  'console.inject.user.memory.help.888bbb':
+    'Quando ligado, a sua memória de usuário é recuperada e injetada no contexto a cada mensagem. Quando desligado, a memória fica disponível apenas pela ferramenta de busca.',
+  'console.inject.knowledge.context.999ccc': 'Injetar Knowledge Labs semanticamente',
+  'console.inject.knowledge.context.help.000ddd':
+    'Quando ligado, uma busca semântica híbrida nos Knowledge Labs vinculados roda a cada mensagem e injeta os melhores resultados no contexto. Quando desligado, o conhecimento fica disponível apenas pela ferramenta de busca.',
   'console.inject.knowledge.context.help.444ddd':
     'Quando desligado, os Laboratórios de Conhecimento vinculados não são recuperados automaticamente para este agente. As ferramentas de conhecimento do espaço de trabalho não são afetadas.',
   'console.project.memory.ingestion.aa11bb': 'Ingestão de memória de projeto',

@@ -89,6 +89,10 @@ export class HookLifecycleActionExecutor {
     const context = state.context as { query?: string; cwd?: string } | undefined;
     if (config.source.id === 'agents-md')
       return this.loadAgentsInstructions(event, scope.project, context as { cwd?: string; conversationId?: string } | undefined);
+    // Opt-out gate: the default injection hooks (project-memory / user-memory / knowledge) only
+    // run when the agent's corresponding toggle is on. The hook stays configured; it just yields
+    // no effect for agents that turned the injection off. `agents-md` is not gated by a toggle.
+    if (await this.isRetrievalSuppressed(config.source.id, scope.agent)) return {};
     const query = config.queryTemplate.replaceAll('{{prompt}}', context?.query ?? '');
     const { value, section } = await this.resolveRetrievalSource(config.source.id, query, scope);
     return value
@@ -102,6 +106,26 @@ export class HookLifecycleActionExecutor {
           ],
         }
       : {};
+  }
+
+  /** Whether the agent's injection toggle disables this retrieval source. Unknown sources are never suppressed. */
+  private async isRetrievalSuppressed(sourceId: string, agentId: string): Promise<boolean> {
+    const toggleColumn =
+      sourceId === 'project-memory'
+        ? 'injectProjectMemory'
+        : sourceId === 'user-memory'
+          ? 'injectUserMemory'
+          : sourceId === 'knowledge' || sourceId === 'vector'
+            ? 'injectKnowledgeContext'
+            : null;
+    if (!toggleColumn || !agentId) return false;
+    const agent = await this.dataSource.getRepository(AgentEntity).findOne({
+      where: { id: agentId as UUID },
+      select: { id: true, injectProjectMemory: true, injectUserMemory: true, injectKnowledgeContext: true },
+    });
+    // No agent row (e.g. user/project-scoped run): keep the historical always-on behavior.
+    if (!agent) return false;
+    return agent[toggleColumn] === false;
   }
 
   private async resolveRetrievalSource(

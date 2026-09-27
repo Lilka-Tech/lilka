@@ -1,6 +1,21 @@
 import { productEnglish } from './en.generated';
 export type Message = string | { one: string; other: string; zero?: string };
 export const en: Record<string, Message> = {
+  // Command invocation section (Workshop > Commands)
+  'workshop.command.invocation.section.label': 'Invocation',
+  'workshop.command.invocation.how.title': 'How to invoke this command',
+  'workshop.command.invocation.how.intro':
+    'This command has no automatic trigger. You invoke it yourself by typing "/" followed by its name. As you type, the command selector suggests it and inserts the invocation below.',
+  'workshop.command.invocation.usage.chat': 'In a chat: type the invocation in the message box to run the command.',
+  'workshop.command.invocation.usage.agency': 'In an agency: use the invocation in a step or message to trigger the command.',
+  'workshop.command.invocation.usage.prompt': 'In a system prompt or any input that supports "/": type the invocation to reference the command.',
+  'workshop.command.invocation.how.note': 'The invocation is case-insensitive and always starts with "/".',
+  'workshop.command.invocation.name.title': 'Command name and invocation',
+  'workshop.command.invocation.name.label': 'Command name (used as the invocation slug)',
+  'workshop.command.invocation.name.placeholder': 'my-command',
+  'workshop.command.invocation.name.help':
+    'Renaming the command also changes how you invoke it: the invocation is "/" plus the name. The name must be unique in this project.',
+  'workshop.command.invocation.name.required': 'The command name cannot be empty.',
   'task-workflow.model.decision.9f21ac': 'Model decision',
   'task-workflow.model.decision.chose.7c4e10': 'Chose: {value0}',
   'task-workflow.model.decision.failed.2b8d55': 'Decision failed: {value0}',
@@ -557,6 +572,15 @@ export const en: Record<string, Message> = {
   'console.inject.skill.markdown.help.222bbb':
     'When on, the full SKILL.md instructions of each directly-attached skill are injected into the system context. When off, only the skill name and description are shown.',
   'console.inject.knowledge.context.333ccc': 'Inject knowledge context',
+  'console.inject.project.memory.555eee': 'Inject project memory directly',
+  'console.inject.project.memory.help.666fff':
+    'When on, the project memory is retrieved and injected into the context on each user message. When off, memory is only available through the search tool.',
+  'console.inject.user.memory.777aaa': 'Inject user memory directly',
+  'console.inject.user.memory.help.888bbb':
+    'When on, your user memory is retrieved and injected into the context on each user message. When off, memory is only available through the search tool.',
+  'console.inject.knowledge.context.999ccc': 'Inject Knowledge Labs semantically',
+  'console.inject.knowledge.context.help.000ddd':
+    'When on, a hybrid semantic search over the linked Knowledge Labs runs on each user message and injects the best matches into the context. When off, knowledge is only available through the search tool.',
   'console.inject.knowledge.context.help.444ddd':
     'When off, bound Knowledge Labs are not retrieved automatically for this agent. Workspace knowledge tools are unaffected.',
   'console.project.memory.ingestion.aa11bb': 'Project memory ingestion',

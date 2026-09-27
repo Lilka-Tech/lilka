@@ -437,6 +437,8 @@ export class PortableConfigurationReconciliationService {
         toolExecutionMode: config.toolExecutionMode,
         injectSkillMarkdown: config.injectSkillMarkdown,
         injectKnowledgeContext: config.injectKnowledgeContext,
+        injectProjectMemory: config.injectProjectMemory,
+        injectUserMemory: config.injectUserMemory,
         knowledgeLabRefs: config.knowledgeLabRefs,
         contextStrategy: config.contextStrategy,
         modelRef: config.modelRequirements[0] ?? null,

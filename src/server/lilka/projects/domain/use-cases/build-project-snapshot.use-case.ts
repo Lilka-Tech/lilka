@@ -255,6 +255,8 @@ export class BuildProjectSnapshotUseCase {
           toolExecutionMode: agent.toolExecutionMode,
           injectSkillMarkdown: agent.injectSkillMarkdown,
           injectKnowledgeContext: agent.injectKnowledgeContext,
+          injectProjectMemory: agent.injectProjectMemory,
+          injectUserMemory: agent.injectUserMemory,
           ...(options.includePortableKnowledge && this.knowledgePortable
             ? {
                 knowledgeLabRefs: await this.knowledgePortable.getPortableLabRefs(

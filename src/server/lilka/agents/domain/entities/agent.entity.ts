@@ -104,18 +104,32 @@ export class AgentEntity {
   toolExecutionMode!: ToolExecutionMode;
 
   /**
-   * When false (default), the body of each directly-attached skill's `SKILL.md` is omitted from
-   * the assembled system context; only the skill name/description remain visible.
+   * When true (default), the body of each directly-attached skill's `SKILL.md` is injected into
+   * the assembled system context; when false, only the skill name/description remain visible.
    */
-  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
   injectSkillMarkdown!: boolean;
 
   /**
-   * When false (default), automatic Knowledge context retrieval is skipped for this agent even if
-   * it has active Knowledge Lab bindings (workspace knowledge tools are unaffected).
+   * When true (default), automatic Knowledge context retrieval (hybrid semantic search) runs for
+   * this agent when it has active Knowledge Lab bindings (workspace knowledge tools are unaffected).
    */
-  @ZodColumn({ type: 'boolean', default: false }, z.boolean().default(false))
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
   injectKnowledgeContext!: boolean;
+
+  /**
+   * When true (default), the project memory is retrieved and injected into the context on each
+   * user message. Gates the default `project-memory` injection hook for this agent.
+   */
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
+  injectProjectMemory!: boolean;
+
+  /**
+   * When true (default), the user memory is retrieved and injected into the context on each user
+   * message. Gates the default `user-memory` injection hook for this agent.
+   */
+  @ZodColumn({ type: 'boolean', default: true }, z.boolean().default(true))
+  injectUserMemory!: boolean;
 
   @ManyToOne(() => ModelEntity, { nullable: true, onDelete: 'SET NULL' })
   model?: Relation<ModelEntity> | null;

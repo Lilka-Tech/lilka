@@ -62,6 +62,8 @@ export const PortableAgentConfigSchema = z
     toolExecutionMode: z.string().min(1),
     injectSkillMarkdown: z.boolean().optional(),
     injectKnowledgeContext: z.boolean().optional(),
+    injectProjectMemory: z.boolean().optional(),
+    injectUserMemory: z.boolean().optional(),
     knowledgeLabRefs: z.array(z.uuid()).max(10_000).optional(),
     contextStrategy: z.enum(AgentContextStrategy).optional(),
     agentType: z.enum(AgentType).optional(),

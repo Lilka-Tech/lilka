@@ -233,14 +233,16 @@ export class CopyAgentToProjectUseCase {
       const targetAgents = await this.agentRepository.findByProjectId(targetProjectId);
       const targetProject = await this.projectRepository?.findById(targetProjectId);
       const uniqueName = resolveUniqueResourceName(portableText('name') as string, targetAgents, { projectName: targetProject?.name });
-      const sourceEngine = source.decisionEngineId && this.dataSource
-        ? await this.dataSource.getRepository(DecisionEngineEntity).findOneBy({ id: source.decisionEngineId })
-        : null;
-      const decisionEngineId = sourceEngine && source.decisionGraph && this.dataSource
-        ? sourceEngine.isDefault
-          ? sourceEngine.id
-          : await ensurePortableDecisionEngine(this.dataSource.getRepository(DecisionEngineEntity), targetProjectId, sourceEngine, source.decisionGraph)
-        : null;
+      const sourceEngine =
+        source.decisionEngineId && this.dataSource
+          ? await this.dataSource.getRepository(DecisionEngineEntity).findOneBy({ id: source.decisionEngineId })
+          : null;
+      const decisionEngineId =
+        sourceEngine && source.decisionGraph && this.dataSource
+          ? sourceEngine.isDefault
+            ? sourceEngine.id
+            : await ensurePortableDecisionEngine(this.dataSource.getRepository(DecisionEngineEntity), targetProjectId, sourceEngine, source.decisionGraph)
+          : null;
       copy = await this.createAgent.execute({
         type: source.type,
         name: uniqueName,
@@ -261,6 +263,8 @@ export class CopyAgentToProjectUseCase {
         toolExecutionMode: source.toolExecutionMode,
         injectSkillMarkdown: source.injectSkillMarkdown,
         injectKnowledgeContext: source.injectKnowledgeContext,
+        injectProjectMemory: source.injectProjectMemory,
+        injectUserMemory: source.injectUserMemory,
         fallbackModelIds: source.fallbackModelIds,
         fallbackAcpProviderIds: source.fallbackAcpProviderIds,
         executionSequence: source.executionSequence,

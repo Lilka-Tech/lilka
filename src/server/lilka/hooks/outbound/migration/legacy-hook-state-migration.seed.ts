@@ -25,6 +25,7 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       for (const project of await manager.getRepository(ProjectEntity).createQueryBuilder('project').select('project.id', 'id').getRawMany<{ id: string }>()) {
         definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'rtk', false, 'tool_calling_after', 'transform', 'rtk', 0);
         definitions += await this.ensureProjectDefault(manager, seeded, project.id, 'memory', true, 'user_message_before', 'retrieval', 'project-memory', 0);
+        definitions += await this.ensureProjectKnowledge(manager, seeded, project.id);
         definitions += await this.ensureProjectCompression(manager, seeded, project.id);
         definitions += await this.ensureProjectInstructions(manager, seeded, project.id);
       }
@@ -67,8 +68,19 @@ export class LegacyHookStateMigrationSeed implements OnModuleInit {
       const seeded = new Set(existing.flatMap((row) => (row.migrationSource ? [`${row.migrationSource.kind}:${row.migrationSource.id}`] : [])));
       await this.ensureProjectDefault(manager, seeded, projectId, 'rtk', false, 'tool_calling_after', 'transform', 'rtk', 0);
       await this.ensureProjectDefault(manager, seeded, projectId, 'memory', true, 'user_message_before', 'retrieval', 'project-memory', 0);
+      await this.ensureProjectKnowledge(manager, seeded, projectId);
       await this.ensureProjectCompression(manager, seeded, projectId);
       await this.ensureProjectInstructions(manager, seeded, projectId);
+    });
+  }
+
+  private async ensureProjectKnowledge(manager: EntityManager, seeded: Set<string>, projectId: string): Promise<number> {
+    // Default hybrid-semantic Knowledge Labs retrieval on each user message; gated per agent by
+    // `injectKnowledgeContext`. Yields nothing until the agent has active lab bindings/sources.
+    return this.ensureProjectDefault(manager, seeded, projectId, 'knowledge', true, 'user_message_before', 'retrieval', 'knowledge', 5, {
+      op: 'eq',
+      path: 'operation.kind',
+      value: 'assembly',
     });
   }
 

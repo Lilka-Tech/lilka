@@ -367,6 +367,8 @@ export const AgentSnapshotSchema = z.preprocess(
       toolExecutionMode: z.enum(ToolExecutionMode).default(ToolExecutionMode.SYNC),
       injectSkillMarkdown: z.boolean().optional(),
       injectKnowledgeContext: z.boolean().optional(),
+      injectProjectMemory: z.boolean().optional(),
+      injectUserMemory: z.boolean().optional(),
       knowledgeLabRefs: z.array(z.uuid()).max(MAX_PROJECT_SNAPSHOT_COLLECTION_ITEMS).optional(),
       contextStrategy: z.enum(AgentContextStrategy).optional(),
       modelRef: RefSchema.nullable().optional(),

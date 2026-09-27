@@ -40,12 +40,13 @@ describe('native Hook defaults', () => {
       logMigration: () => {},
       log: () => {},
     };
-    expect(await seed.run()).toEqual({ definitions: 4, diagnostics: 0 });
+    expect(await seed.run()).toEqual({ definitions: 5, diagnostics: 0 });
     expect(queries.every((query) => !/system_behavior_setting_entity|behavior_hook_binding_entity|"useRtk"|"injectMemoryContext"/i.test(query))).toBe(true);
     const rows = await new HookConfigurationRepository(db).listForOwner('project', projectId);
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     expect(rows.find((row) => row.migrationSource?.kind === 'project-rtk-default')).toMatchObject({ enabled: false, event: 'tool_calling_after' });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-memory-default')).toMatchObject({ enabled: true, event: 'user_message_before' });
+    expect(rows.find((row) => row.migrationSource?.kind === 'project-knowledge-default')).toMatchObject({ enabled: true, event: 'user_message_before' });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-compression-default')).toMatchObject({ enabled: true });
     expect(rows.find((row) => row.migrationSource?.kind === 'project-instructions-default')).toMatchObject({ enabled: true });
     expect(await db.getRepository(HookMigrationDiagnosticEntity).count()).toBe(0);
@@ -53,7 +54,7 @@ describe('native Hook defaults', () => {
 
   it('keeps edited Hook configuration and is idempotent', async () => {
     await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Project' });
-    expect(await seed.run()).toEqual({ definitions: 4, diagnostics: 0 });
+    expect(await seed.run()).toEqual({ definitions: 5, diagnostics: 0 });
     const repository = db.getRepository(HookDefinitionEntity);
     const compression = (await repository.find({ where: { ownerId: projectId } })).find((row) => row.migrationSource?.kind === 'project-compression-default')!;
     compression.enabled = false;
@@ -61,13 +62,13 @@ describe('native Hook defaults', () => {
     await repository.save(compression);
     expect(await seed.run()).toEqual({ definitions: 0, diagnostics: 0 });
     expect(await repository.findOneByOrFail({ id: compression.id })).toMatchObject({ enabled: false, order: 37 });
-    expect(await repository.countBy({ ownerId: projectId })).toBe(4);
+    expect(await repository.countBy({ ownerId: projectId })).toBe(5);
   });
 
   it('creates defaults for a new Project and user memory only when requested', async () => {
     await db.getRepository(ProjectEntity).save({ id: projectId, name: 'Project' });
     await seed.ensureProjectDefaults(projectId);
-    expect(await db.getRepository(HookDefinitionEntity).countBy({ ownerId: projectId })).toBe(4);
+    expect(await db.getRepository(HookDefinitionEntity).countBy({ ownerId: projectId })).toBe(5);
     const userId = randomUUID();
     await seed.ensureUserMemory(userId);
     await seed.ensureUserMemory(userId);

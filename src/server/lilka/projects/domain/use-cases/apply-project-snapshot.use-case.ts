@@ -9,9 +9,9 @@ import { AgencyRepository } from '@/server/lilka/agencies/domain/repositories/ag
 import { DeleteAgencyUseCase } from '@/server/lilka/agencies/domain/use-cases/delete-agency.use-case';
 import { AgencyVersionRepository } from '@/server/lilka/agency-versions/application/repositories/agency-version.repository';
 import { CreateVersionUseCase } from '@/server/lilka/agency-versions/domain/use-cases/create-version.use-case';
+import { DecisionEngineEntity } from '@/server/lilka/agents/domain/entities/decision-engine.entity';
 import { AgentRepository } from '@/server/lilka/agents/domain/repositories/agent.repository';
 import { ensurePortableDecisionEngine } from '@/server/lilka/agents/domain/services/ensure-portable-decision-engine';
-import { DecisionEngineEntity } from '@/server/lilka/agents/domain/entities/decision-engine.entity';
 import { DeleteAgentUseCase } from '@/server/lilka/agents/domain/use-cases/delete-agent.use-case';
 import { CommandRepository } from '@/server/lilka/commands/domain/repositories/command.repository';
 import { ConversationRepository } from '@/server/lilka/conversations/domain/repositories/conversation.repository';
@@ -468,9 +468,10 @@ export class ApplyProjectSnapshotUseCase {
         projectName: project.name,
         excludedId: existingId ?? undefined,
       });
-      const portableEngineId = item.decisionEngine && item.decisionGraph && this.decisionEngines
-        ? await ensurePortableDecisionEngine(this.decisionEngines, projectId, item.decisionEngine, item.decisionGraph)
-        : null;
+      const portableEngineId =
+        item.decisionEngine && item.decisionGraph && this.decisionEngines
+          ? await ensurePortableDecisionEngine(this.decisionEngines, projectId, item.decisionEngine, item.decisionGraph)
+          : null;
       const payload = {
         name: uniqueName,
         description: item.description,
@@ -483,6 +484,8 @@ export class ApplyProjectSnapshotUseCase {
         toolExecutionMode: item.toolExecutionMode,
         ...(item.injectSkillMarkdown !== undefined ? { injectSkillMarkdown: item.injectSkillMarkdown } : {}),
         ...(item.injectKnowledgeContext !== undefined ? { injectKnowledgeContext: item.injectKnowledgeContext } : {}),
+        ...(item.injectProjectMemory !== undefined ? { injectProjectMemory: item.injectProjectMemory } : {}),
+        ...(item.injectUserMemory !== undefined ? { injectUserMemory: item.injectUserMemory } : {}),
         ...(item.contextStrategy !== undefined ? { contextStrategy: item.contextStrategy } : {}),
         scopeType: AgentScopeType.PROJECT,
         scopeProjectId: projectId as UUID,
