@@ -216,7 +216,8 @@ export class CapabilityCatalogService {
    * Appends one synthetic `ask_advisor_<slug>` catalog item per eligible advisor agent. Eligible
    * advisors are agents in the SAME project as the caller (globals are not eligible) excluding the
    * caller itself. Selecting an item creates a `kind: 'advisor'` permission targeting that agent.
-   * Effective only in DIRECT tool mode and when the advisor is LLM-capable (not ACP-only).
+   * Every project agent is selectable agent-to-agent (a2a), including ACP agents, which are
+   * consulted through their configured ACP runtime. Effective only in DIRECT tool mode.
    */
   private async appendAdvisorItems(
     result: CapabilityCatalogItem[],
@@ -240,30 +241,32 @@ export class CapabilityCatalogService {
     for (const advisor of candidates) {
       const toolName = toolNames.get(advisor.id) ?? advisorToolName({ id: advisor.id, name: advisor.name });
       const selected = grantedAdvisorIds.has(advisor.id as UUID);
-      const isLlmCapable = advisor.type !== AgentType.ACP;
-      const effective = selected && isLlmCapable && toolMode === AgentCapabilityMode.DIRECT;
+      const isAcpAdvisor = advisor.type === AgentType.ACP;
+      // Any project agent can be consulted agent-to-agent. ACP advisors run through the ACP runtime
+      // (using their configured command/engine), so they are just as selectable as LLM advisors.
+      const effective = selected && toolMode === AgentCapabilityMode.DIRECT;
       result.push({
         key: `advisor:${advisor.id}`,
         kind: 'tool',
         name: toolName,
-        description: `Consult the "${advisor.name}" agent as a one-shot advisor. Provide a self-contained question and optional context; the advisor answers in a single turn using its own prompt, model, and tools.`,
-        group: { key: 'advisor', name: 'Advisor' },
+        description: isAcpAdvisor
+          ? `Consult the "${advisor.name}" agent (ACP) as a one-shot advisor. Provide a self-contained question and optional context; the advisor answers in a single turn through its configured ACP runtime.`
+          : `Consult the "${advisor.name}" agent as a one-shot advisor. Provide a self-contained question and optional context; the advisor answers in a single turn using its own prompt, model, and tools.`,
+        group: { key: 'a2a', name: 'a2a - agent to agent' },
         origin: 'advisor',
         owner: { type: 'advisor', id: advisor.id, name: advisor.name },
         scopes: ['agent'],
-        selectable: isLlmCapable,
+        selectable: true,
         selected,
         automatic: false,
-        availability: isLlmCapable ? (effective ? 'available' : 'conditional') : 'unavailable',
+        availability: effective ? 'available' : 'conditional',
         effective,
-        reasonCode: !isLlmCapable ? 'ADVISOR_NOT_LLM' : effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
-        reason: !isLlmCapable
-          ? 'An ACP-only agent cannot be consulted as an advisor (no Lilka model).'
-          : effective
-            ? 'Included in the effective set: the agent can consult this advisor.'
-            : selected
-              ? 'Selected, but only effective in direct tool mode (DIRECT).'
-              : 'Available in the catalog, but not selected for this agent.',
+        reasonCode: effective ? 'EFFECTIVE_IN_AGENT_CONTEXT' : selected ? 'SELECTED_MODE_INACTIVE' : 'NOT_SELECTED',
+        reason: effective
+          ? 'Included in the effective set: the agent can consult this advisor.'
+          : selected
+            ? 'Selected, but only effective in direct tool mode (DIRECT).'
+            : 'Available in the catalog, but not selected for this agent.',
         permission: { kind: 'advisor', id: advisor.id },
         protocolEffect: 'native-tool',
       });

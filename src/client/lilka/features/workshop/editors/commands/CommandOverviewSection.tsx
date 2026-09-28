@@ -103,10 +103,7 @@ export function CommandOverviewSection({ command, onNavigate }: CommandOverviewS
               <Icon name="Code" size="sm" /> {uiText('workshop.edit.implementation.f433be')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('trigger')}>
-              <Icon name="Zap" size="sm" /> {uiText('components.configure.trigger.70e65a')}
-            </button>
-            <button type="button" style={quickLinkStyle} onClick={() => onNavigate('parameters')}>
-              <Icon name="Settings" size="sm" /> {uiText('workshop.view.parameters.80d13f')}
+              <Icon name="Terminal" size="sm" /> {uiText('workshop.command.invocation.section.label')}
             </button>
             <button type="button" style={quickLinkStyle} onClick={() => onNavigate('history')}>
               <Icon name="Clock" size="sm" /> {uiText('workshop.view.history.07a6c2')}

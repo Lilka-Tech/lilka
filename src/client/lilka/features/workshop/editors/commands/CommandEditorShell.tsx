@@ -8,8 +8,6 @@ import { COMMAND_SECTIONS } from '../../workshop.types';
 import { CommandHistorySection } from './CommandHistorySection';
 import { CommandImplementationSection } from './CommandImplementationSection';
 import { CommandOverviewSection } from './CommandOverviewSection';
-import { CommandParametersSection } from './CommandParametersSection';
-import { CommandPermissionsSection } from './CommandPermissionsSection';
 import { CommandTriggerSection } from './CommandTriggerSection';
 
 interface CommandEditorShellProps {
@@ -95,13 +93,9 @@ function CommandSectionContent({
     case 'overview':
       return <CommandOverviewSection command={command} onNavigate={onSectionChange} />;
     case 'trigger':
-      return <CommandTriggerSection command={command} onNavigate={onSectionChange} />;
+      return <CommandTriggerSection command={command} projectId={projectId} onNavigate={onSectionChange} toast={toast} />;
     case 'implementation':
       return <CommandImplementationSection command={command} projectId={projectId} toast={toast} />;
-    case 'parameters':
-      return <CommandParametersSection command={command} onNavigate={onSectionChange} />;
-    case 'permissions':
-      return <CommandPermissionsSection command={command} onNavigate={onSectionChange} />;
     case 'history':
       return <CommandHistorySection command={command} />;
     default:

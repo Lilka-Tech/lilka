@@ -68,20 +68,13 @@ export const AGENCY_SECTIONS: ResourceSectionDef[] = [
 
 export const COMMAND_SECTIONS: ResourceSectionDef[] = [
   { id: 'overview', label: uiText('workshop.overview.d30838'), icon: 'Home', group: uiText('components.general.b6748d') },
-  { id: 'trigger', label: 'Trigger', icon: 'Zap', group: uiText('chat.settings.cfe85a') },
+  { id: 'trigger', label: uiText('workshop.command.invocation.section.label'), icon: 'Terminal', group: uiText('chat.settings.cfe85a') },
   {
     id: 'implementation',
     label: uiText('workshop.implementation.09af8e'),
     icon: 'Code',
     group: uiText('chat.settings.cfe85a'),
   },
-  {
-    id: 'parameters',
-    label: uiText('console.parameters.405e9a'),
-    icon: 'Settings',
-    group: uiText('chat.settings.cfe85a'),
-  },
-  { id: 'permissions', label: uiText('workshop.permissions.bed37b'), icon: 'Lock', group: uiText('workshop.security.27a028') },
   { id: 'history', label: uiText('workshop.history.bea29e'), icon: 'Clock', group: 'Runtime' },
 ];
 

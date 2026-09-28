@@ -58,7 +58,7 @@ function makeService(overrides: Partial<AgentEntity> = {}) {
 }
 
 describe('CapabilityCatalogService', () => {
-  it('exposes one advisor item per same-project agent (self excluded) under the Advisor group', async () => {
+  it('exposes one advisor item per same-project agent (self excluded) under the a2a group', async () => {
     const PROJECT = '00000000-0000-4000-8000-0000000000a0';
     const agent = {
       id: AGENT_ID,
@@ -87,14 +87,18 @@ describe('CapabilityCatalogService', () => {
     // Self is excluded; two candidates remain.
     expect(advisorItems.map((item) => item.name).sort()).toEqual(['ask_advisor_acp_only', 'ask_advisor_architect']);
     const architect = advisorItems.find((item) => item.name === 'ask_advisor_architect');
-    expect(architect?.group).toEqual({ key: 'advisor', name: 'Advisor' });
+    expect(architect?.group).toEqual({ key: 'a2a', name: 'a2a - agent to agent' });
     expect(architect?.permission).toEqual({ kind: 'advisor', id: 'advisor-a' });
     expect(architect?.selected).toBe(true);
     expect(architect?.effective).toBe(true);
-    // ACP-only advisor is not selectable/effective (no Lilka model).
+    // ACP advisors are consulted agent-to-agent through the ACP runtime: selectable, and effective
+    // once granted. Here it is not granted, so it is selectable but not yet effective.
     const acp = advisorItems.find((item) => item.name === 'ask_advisor_acp_only');
-    expect(acp?.selectable).toBe(false);
+    expect(acp?.group).toEqual({ key: 'a2a', name: 'a2a - agent to agent' });
+    expect(acp?.selectable).toBe(true);
+    expect(acp?.selected).toBe(false);
     expect(acp?.effective).toBe(false);
+    expect(acp?.availability).toBe('conditional');
   });
 
   it('does not expose advisor items for a global (projectless) agent', async () => {

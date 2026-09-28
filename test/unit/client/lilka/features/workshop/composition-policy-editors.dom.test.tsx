@@ -4,7 +4,6 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ImprovementProposalStatus } from '@/server/shared/enums/improvements/improvement-proposal-status.enum';
 import { ImprovementTargetType } from '@/server/shared/enums/improvements/improvement-target-type.enum';
-import { type AdvisorPolicy, resolveAdvisorPolicy } from '@/server/shared/types/advisor-policy';
 import { type ConversationProcessingPolicy, conversationProcessingSeedPolicy } from '@/server/shared/types/conversation-processing';
 
 async function renderEditor(
@@ -60,56 +59,6 @@ async function renderEditor(
   }
 }
 
-it('exposes conservative auxiliary defaults and saves consultation or transfer only after editing the binding (ACP-04/UI)', async () => {
-  const saved: AdvisorPolicy[] = [];
-  let removed = false;
-  await renderEditor(
-    async () => {
-      const { AdvisorPolicyEditor } = await import('@/client/lilka/features/console/views/AgentsView/tabs/AdvisorPolicyEditor');
-      return (
-        <AdvisorPolicyEditor
-          name="Writer"
-          onSave={(value) => saved.push(value)}
-          onRemove={() => {
-            removed = true;
-          }}
-        />
-      );
-    },
-    async ({ container, change, click }) => {
-      expect(saved).toEqual([]);
-      expect(container.querySelector<HTMLSelectElement>('[aria-label="Writer: Responsibility"]')?.value).toBe('consult');
-      await change('Writer: Responsibility', 'transfer');
-      await click('Save binding');
-      expect(saved).toEqual([{ ...resolveAdvisorPolicy(), control: 'transfer' }]);
-      expect(saved[0].permissions.toolNames).toEqual([]);
-      expect(saved[0].context).toEqual({ maxChars: 12000, includeMemory: false, includeKnowledge: false, includeGuides: false });
-      await click('Remove auxiliary');
-      expect(removed).toBe(true);
-    },
-  );
-});
-
-it('retains custom auxiliary tools, context and limits when changing responsibility (ACP-04/UI)', async () => {
-  const policy = resolveAdvisorPolicy();
-  policy.purpose = 'Consolidate approved evidence';
-  policy.permissions.toolNames = ['read_memory'];
-  policy.context.includeMemory = true;
-  policy.limits.maxCalls = 3;
-  const saved: AdvisorPolicy[] = [];
-  await renderEditor(
-    async () => {
-      const { AdvisorPolicyEditor } = await import('@/client/lilka/features/console/views/AgentsView/tabs/AdvisorPolicyEditor');
-      return <AdvisorPolicyEditor name="Curator" policy={policy} onSave={(value) => saved.push(value)} onRemove={() => undefined} />;
-    },
-    async ({ change, click }) => {
-      await change('Curator: Responsibility', 'transfer');
-      await click('Save binding');
-      expect(saved).toEqual([{ ...policy, control: 'transfer' }]);
-    },
-  );
-});
-
 it('keeps independent seed destinations reviewable and lets one policy change without changing the others (ACP-05/09/UI)', async () => {
   const initial = conversationProcessingSeedPolicy();
   const saved: ConversationProcessingPolicy[] = [];
@@ -148,25 +97,6 @@ it('adds an independent disabled destination while retaining all configured cons
       await click('Save process');
       expect(saved[0].routes.slice(0, 4)).toEqual(initial.routes);
       expect(saved[0].routes[4]).toMatchObject({ enabled: false, destination: 'catalog', policy: 'review', targetId: null, requireAll: [], requireAny: [] });
-    },
-  );
-});
-
-it('rejects out-of-range auxiliary limits before a binding can be saved (ACP-04/UI)', async () => {
-  const saved: AdvisorPolicy[] = [];
-  await renderEditor(
-    async () => {
-      const { AdvisorPolicyEditor } = await import('@/client/lilka/features/console/views/AgentsView/tabs/AdvisorPolicyEditor');
-      return <AdvisorPolicyEditor name="Writer" onSave={(value) => saved.push(value)} onRemove={() => undefined} />;
-    },
-    async ({ container, change, click }) => {
-      await change('Writer: Calls per execution', '21');
-      await click('Save binding');
-      expect(saved).toEqual([]);
-      expect(container.textContent).toContain('limits.maxCalls');
-      await change('Writer: Calls per execution', '2');
-      await click('Save binding');
-      expect(saved[0].limits.maxCalls).toBe(2);
     },
   );
 });

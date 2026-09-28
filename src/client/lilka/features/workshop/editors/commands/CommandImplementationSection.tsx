@@ -105,10 +105,6 @@ export function CommandImplementationSection({ command, projectId, toast }: Comm
             placeholder={uiText('components.define.the.command.input.template.9d9401')}
             aria-label={uiText('components.command.input.template.4d9f15')}
           />
-          <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--lk-fg-3)', lineHeight: 1.5 }}>
-            {uiText('workshop.all.occurrences.of.674895')} <code>{'{{input}}'}</code>{' '}
-            {uiText('workshop.receive.the.message.input.without.this.marker.input.is.e52b22')}
-          </p>
           {updateMutation.isError && (
             <InlineStatus tone="error" compact>
               {updateMutation.error?.message ?? uiText('workshop.failed.to.save.564e56')}
