@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { ImportMarketplacePackageUseCase } from '@/server/lilka/agencies/domain/use-cases/import-marketplace-package.use-case';
-import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { createSystemOneGraphPreset, type LegacyDecisionGraph } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import { DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 
 const projectId = 'project-1';
 const choiceModel = { id: 'choice-local', name: 'Local decisions', interactionKind: 'choice', supportsTools: true };
@@ -211,6 +212,63 @@ describe('ImportMarketplacePackageUseCase', () => {
     expect(createdAgents[0]?.name).toBe('General Assistant');
     expect(createdInput?.decisionGraph).toEqual(createSystemOneGraphPreset());
     expect(createdInput?.modelId).toBe(choiceModel.id);
+  });
+
+  it('materializes a legacy multi-node decisionGraph and ignores a legacy decisionEngine field on import (Phase E read retrocompat)', async () => {
+    const createdAgents: Array<{ id: string; name: string }> = [];
+    let createdInput: Record<string, unknown> | undefined;
+    const useCase = new ImportMarketplacePackageUseCase(
+      { info: () => {} } as never,
+      { execute: async () => createdAgents } as never,
+      { execute: async () => [choiceModel] } as never,
+      {
+        execute: async (input) => {
+          createdInput = input;
+          const agent = { id: `agent-${createdAgents.length + 1}`, name: input.name as string };
+          createdAgents.push(agent);
+          return agent;
+        },
+      } as never,
+      { execute: async () => ({ id: 'agency-1' }) } as never,
+      { execute: async (input) => ({ id: `step-${input.name}` }) } as never,
+      { execute: async () => ({}) } as never,
+      terminalService as never,
+      undefined,
+      agencyRepository,
+      projectRepository,
+    );
+
+    // A pre-Phase-A package: a LEGACY multi-node graph (top-level choice/tool/terminal that the
+    // current schema rejects) plus the removed Workshop Engine metadata field.
+    const legacyGraph: LegacyDecisionGraph = {
+      version: 1,
+      revision: 2,
+      entryNodeId: 'ask',
+      maxSteps: 12,
+      maxProviderCalls: 48,
+      defaultResponses: [],
+      nodes: [
+        { id: 'ask', kind: 'choice', prompt: 'Proceed?', enabled: true, order: 0, options: [{ id: 'yes', description: 'Yes' }], sources: [] },
+        { id: 'run', kind: 'tool', toolId: 'search', argumentSource: 'fixed' },
+        { id: 'end', kind: 'terminal', result: 'completed' },
+      ],
+    };
+
+    const result = await useCase.execute(
+      importInput({
+        ...GENERAL_ASSISTANT_PACKAGE,
+        agent: {
+          ...GENERAL_ASSISTANT_PACKAGE.agent,
+          decisionGraph: legacyGraph as never,
+          decisionEngine: { name: 'Legacy engine', description: 'Removed in Phase D', revision: 7 },
+        },
+      }),
+    );
+
+    expect(result.success).toBe(true);
+    // The legacy graph is converted to a valid single-Decision graph; the engine field is ignored.
+    expect(DecisionGraphV1Schema.safeParse(createdInput?.decisionGraph).success).toBe(true);
+    expect(createdInput?.decisionEngine).toBeUndefined();
   });
 
   it('rejects a System 1 package before writing when no choice model is available', async () => {

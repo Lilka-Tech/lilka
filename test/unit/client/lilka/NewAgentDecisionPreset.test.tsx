@@ -93,13 +93,15 @@ async function mount(
   }
 }
 
-it('previews the System 1 preset as a diagram before creation (CSOL-21)', async () =>
+it('does not embed a preset diagram in the dialog — the Decision is edited in the Runtime editor (CSOL-21)', async () =>
   mount(async ({ root, selectModel }) => {
     await selectModel(modelId);
-    expect(root.querySelector('[aria-label="System 1 preset preview"]')).toBeDefined();
-    expect(root.querySelector('[aria-label="System 1 preset preview"]')?.textContent).toContain('next_action');
-    expect(root.querySelector('[aria-label="System 1 preset preview"] [aria-label="Decision diagram"]')).toBeDefined();
-    expect(root.querySelector('[aria-label="System 1 preset preview"] [aria-label="Add decision step"]')).toBeNull();
+    // Decision Card v2 (Phase G): the System 1 Decision is no longer previewed/edited in the
+    // creation dialog. The agent is born with the embedded single-Decision preset and edited
+    // in its own Runtime editor, so the dialog shows neither a preview nor an editor toolbar.
+    expect(root.querySelector('[aria-label="System 1 preset preview"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Decision diagram"]')).toBeNull();
+    expect(root.querySelector('[aria-label="Add decision step"]')).toBeNull();
   }));
 
 it('creates a System 1 Agent and requests its Runtime editor (CSOL-01/21)', async () =>

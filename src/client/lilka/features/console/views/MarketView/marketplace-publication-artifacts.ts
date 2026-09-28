@@ -52,8 +52,14 @@ export function buildSkillPublicationContent(sourceFiles: SkillFile[], version: 
   return { files, scripts: listings };
 }
 
-/** Portable publication: credentials, local IDs and runtime state never leave this boundary. */
-export function buildAgentPublication(agent: Record<string, unknown>, tools: Array<Record<string, unknown>>, engine?: { name: string; description: string; revision: number }) {
+/**
+ * Portable publication: credentials, local IDs and runtime state never leave this boundary.
+ *
+ * Decision Card v2 (Phase E) — the shared agent carries its embedded `agent.decisionGraph`
+ * directly. The Workshop Engine was removed in Phase D, so a publication no longer fetches or
+ * serializes any `decisionEngine` metadata; the single-Decision graph IS the source of truth.
+ */
+export function buildAgentPublication(agent: Record<string, unknown>, tools: Array<Record<string, unknown>>) {
   const permissions = (agent.toolCallPermissions ?? []) as Array<Record<string, unknown>>;
   if (permissions.some((permission) => permission.kind !== 'tool')) throw new Error(uiText('marketplace.publication.unsupportedDependencies'));
   const toolRefs = permissions.map((permission) => {
@@ -66,13 +72,6 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
   if (decisionGraph && model && model.interactionKind !== 'choice') {
     throw new Error('Selecione um modelo System 1 para este Agent antes de publicar seu fluxo de decisão.');
   }
-  if (decisionGraph?.nodes.some((node) => node.kind === 'tool' && !node.selectedCandidate)) {
-    throw new Error('O fluxo System 1 contém uma Tool fixa local. Use uma Tool escolhida entre as autorizadas antes de publicar.');
-  }
-  const portableGraph = decisionGraph && {
-    ...decisionGraph,
-    nodes: decisionGraph.nodes.map((node) => (node.kind === 'tool' && node.selectedCandidate ? { ...node, toolId: 'selected' } : node)),
-  };
   return {
     name: String(agent.name ?? ''),
     description: String(agent.description ?? ''),
@@ -82,8 +81,7 @@ export function buildAgentPublication(agent: Record<string, unknown>, tools: Arr
     presencePenalty: agent.presencePenalty ?? null,
     frequencyPenalty: agent.frequencyPenalty ?? null,
     toolRefs,
-    ...(portableGraph ? { decisionGraph: portableGraph } : {}),
-    ...(portableGraph && engine ? { decisionEngine: { name: engine.name, description: engine.description, revision: engine.revision } } : {}),
+    ...(decisionGraph ? { decisionGraph } : {}),
     modelPolicy: { requirements: { supportsTools: toolRefs.length > 0, ...(decisionGraph ? { interactionKind: 'choice' } : {}) } },
   };
 }

@@ -352,7 +352,14 @@ export const CustomToolPackSnapshotSchema = z.union([
 ]);
 
 export const AgentSnapshotSchema = z.preprocess(
-  omitLegacyEntityEmoji,
+  // Decision Card v2 (Phase E) — drop the retired `decisionEngine` field (removed with the
+  // Workshop Engine in Phase D) so pre-Phase-E snapshots still parse under this strict object.
+  (value) => {
+    const withoutEmoji = omitLegacyEntityEmoji(value);
+    if (!withoutEmoji || typeof withoutEmoji !== 'object' || Array.isArray(withoutEmoji)) return withoutEmoji;
+    const { decisionEngine: _legacyDecisionEngine, ...rest } = withoutEmoji as Record<string, unknown>;
+    return rest;
+  },
   z
     .object({
       ref: RefSchema,
@@ -378,11 +385,19 @@ export const AgentSnapshotSchema = z.preprocess(
       frequencyPenalty: z.number().nullable().optional(),
       reasoningEffort: z.number().nullable().optional(),
       executionSequence: z.array(SnapshotExecutionBackendSchema).optional(),
-      decisionGraph: DecisionGraphV1Schema.nullable().optional(),
-      decisionEngine: z
-        .object({ name: z.string().min(1).max(160), description: z.string().max(2_000), revision: z.number().int().min(1) })
-        .strict()
+      // Decision Card v2 (Phase E) — the agent snapshot carries its embedded single-Decision
+      // graph. New snapshots always emit a valid `DecisionGraphV1`. A snapshot written before
+      // Phase A may carry a LEGACY multi-node graph here that `DecisionGraphV1Schema` rejects;
+      // it is accepted as a passthrough object so parsing succeeds, then converted to the
+      // single-Decision shape on apply via `legacyGraphToSingleDecision` (read retrocompat).
+      decisionGraph: z
+        .union([DecisionGraphV1Schema, z.object({ nodes: z.array(z.unknown()) }).loose()])
+        .nullable()
         .optional(),
+      // Decision Card v2 (Phase E) — legacy field from the removed Workshop Engine. It never
+      // carried a graph (only name/description/revision), so it is dropped by the preprocess
+      // above and no longer accepted by this strict object. Old snapshots parse because the
+      // preprocess removes the field before validation.
       toolPermissionRefs: BoundedRefsSchema.default([]),
       advisorBindings: z
         .array(

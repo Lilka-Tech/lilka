@@ -1,9 +1,25 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { portableBackendId } from '@/server/shared/portable/backend-id';
 import { type ProjectSnapshot, snapshotExecutionBackendRef } from '@/server/shared/schemas/project-snapshot.schema';
+import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import { PortableConfigurationStore } from './portable-configuration-store.service';
 
 const stableId = (ref: string): string => (ref.includes(':') ? ref.slice(ref.indexOf(':') + 1).toLocaleLowerCase() : ref.toLocaleLowerCase());
+
+/**
+ * Decision Card v2 (Phase E) — normalize a projected agent's embedded decision graph. New
+ * snapshots always carry a valid single-Decision `DecisionGraphV1`; a pre-Phase-A snapshot may
+ * carry a LEGACY multi-node graph (accepted by the schema as a passthrough object), converted
+ * here via `legacyGraphToSingleDecision` (read-only retrocompat).
+ */
+function normalizeProjectedDecisionGraph(graph: ProjectSnapshot['harness']['agents'][number]['decisionGraph']): DecisionGraphV1 | null {
+  if (graph == null) return null;
+  const parsed = DecisionGraphV1Schema.safeParse(graph);
+  if (parsed.success) return parsed.data;
+  if (typeof graph === 'object' && Array.isArray((graph as { nodes?: unknown }).nodes)) return legacyGraphToSingleDecision(graph as LegacyDecisionGraph);
+  return DecisionGraphV1Schema.parse(graph);
+}
 
 @Injectable()
 export class PortableConfigurationProjectionService {
@@ -129,7 +145,7 @@ export class PortableConfigurationProjectionService {
           contextStrategy: agent.contextStrategy,
           agentType: agent.type,
           executionSequence,
-          decisionGraph: agent.decisionGraph ?? null,
+          decisionGraph: normalizeProjectedDecisionGraph(agent.decisionGraph),
           generation: {
             temperature: agent.temperature,
             topP: agent.topP,

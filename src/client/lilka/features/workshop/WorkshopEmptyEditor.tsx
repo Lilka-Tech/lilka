@@ -40,16 +40,12 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
   const config = WORKSHOP_RESOURCE_TYPES.find((t) => t.id === resourceType) ?? WORKSHOP_RESOURCE_TYPES[0];
 
   const agentsQuery = trpc.agentRouter.queryAgentsByProject.useQuery({ projectId }, { enabled: resourceType === 'agents', staleTime: 30_000 });
-  // NOTE(Phase F — Decision Card v2): the Workshop "engines" resource was removed in Phase D. The
-  // 'engines' branch is now inert; Phase F drops it from WORKSHOP_RESOURCE_TYPES entirely.
-  const enginesQuery = { data: [] as unknown[], isLoading: false } as const;
   const agenciesQuery = trpc.agencyRouter.queryAgenciesByProject.useQuery({ projectId }, { enabled: resourceType === 'agencies', staleTime: 30_000 });
   const commandsQuery = trpc.commandRouter.queryCommands.useQuery({ projectId }, { enabled: resourceType === 'commands', staleTime: 10_000 });
   const toolsQuery = trpc.customToolRouter.list.useQuery({ projectId }, { enabled: resourceType === 'tools', staleTime: 30_000 });
 
   const isLoading =
     (resourceType === 'agents' && agentsQuery.isLoading) ||
-    (resourceType === 'engines' && enginesQuery.isLoading) ||
     (resourceType === 'agencies' && agenciesQuery.isLoading) ||
     (resourceType === 'commands' && commandsQuery.isLoading) ||
     (resourceType === 'tools' && toolsQuery.isLoading);
@@ -58,8 +54,6 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
     switch (resourceType) {
       case 'agents':
         return (agentsQuery.data ?? []).length === 0;
-      case 'engines':
-        return (enginesQuery.data ?? []).length === 0;
       case 'agencies':
         return (agenciesQuery.data ?? []).length === 0;
       case 'commands':
@@ -67,7 +61,7 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
       case 'tools':
         return (toolsQuery.data?.tools?.length ?? 0) + (toolsQuery.data?.packs?.length ?? 0) === 0;
     }
-  }, [agenciesQuery.data, agentsQuery.data, enginesQuery.data, commandsQuery.data, resourceType, toolsQuery.data]);
+  }, [agenciesQuery.data, agentsQuery.data, commandsQuery.data, resourceType, toolsQuery.data]);
 
   const createAgency = trpc.agencyRouter.createAgency.useMutation({
     onSuccess: (agency) => {
@@ -85,8 +79,6 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
       toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
-  // NOTE(Phase F — Decision Card v2): engine creation was removed with the Workshop Engine resource.
-  const createEngine = { mutate: (_input: { projectId: string; name: string; description: string }) => undefined };
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
@@ -98,10 +90,6 @@ export function WorkshopEmptyEditor({ resourceType, projectId, onResourceCreated
   const handleCreate = () => {
     if (resourceType === 'agents') {
       setShowNewAgentDialog(true);
-      return;
-    }
-    if (resourceType === 'engines') {
-      createEngine.mutate({ projectId, name: 'Nova engine System 1', description: '' });
       return;
     }
     if (resourceType === 'agencies') {

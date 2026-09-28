@@ -286,9 +286,18 @@ function computeOrphanPorts(graph: DecisionGraphV1): Set<string> {
     const schemaChoice = node.kind === 'choice' && node.sources.includes('schema_arguments');
     const selectedRouted = schemaChoice && routed.has(orphanKey(node.id, 'selected'));
     const schemaRouted = schemaChoice && routed.has(orphanKey(node.id, 'schema_arguments'));
+    // An assembly-less decision makes ONE provider call, so a per-question composite
+    // `${q}:error`/`${q}:abstain` and the node-level `error`/`abstain` describe the SAME
+    // failure surface. Routing the node-level port satisfies the per-question composites,
+    // so treat them as equivalent to avoid false orphans (matches the shipped preset).
+    const assemblyLessDecision = node.kind === 'decision' && (node.assembly?.routes ?? []).length === 0;
+    const nodeErrorRouted = assemblyLessDecision && routed.has(orphanKey(node.id, 'error'));
+    const nodeAbstainRouted = assemblyLessDecision && routed.has(orphanKey(node.id, 'abstain'));
     for (const variation of answerVariations(node)) {
       if (schemaChoice && variation.port === 'schema_arguments' && (schemaRouted || selectedRouted)) continue;
       if (schemaChoice && variation.port === 'selected' && (schemaRouted || selectedRouted)) continue;
+      if (assemblyLessDecision && variation.port.endsWith(':error') && nodeErrorRouted) continue;
+      if (assemblyLessDecision && variation.port.endsWith(':abstain') && nodeAbstainRouted) continue;
       const key = orphanKey(node.id, variation.port);
       if (!routed.has(key)) orphans.add(key);
     }
@@ -322,59 +331,11 @@ function computeUnreachableNodeIds(graph: DecisionGraphV1): Set<string> {
   return unreachable;
 }
 
-const newNode = (kind: DecisionGraphNode['kind']): DecisionGraphNode => {
+// Decision Card v2 (Phase G) — only two node kinds are AUTHORED at the top level: a single
+// `decision` (the step) and `terminal` end states. choice/noul/score live only as question
+// TYPES inside the decision, so `newNode` no longer builds them as standalone nodes.
+const newNode = (kind: 'decision' | 'terminal'): DecisionGraphNode => {
   const id = newId(kind);
-  if (kind === 'choice')
-    return {
-      id,
-      kind,
-      prompt: 'Which option?',
-      enabled: true,
-      order: 0,
-      options: [{ id: 'option', description: 'Option' }],
-      sources: [],
-    };
-  if (kind === 'noul')
-    return {
-      id,
-      kind,
-      prompt: 'Is this true?',
-      enabled: true,
-      order: 0,
-      threshold: 0.8,
-    };
-  if (kind === 'score')
-    return {
-      id,
-      kind,
-      prompt: 'How strong is this signal?',
-      enabled: true,
-      order: 0,
-      legend: [
-        { id: 'low', label: 'Low', value: 0 },
-        { id: 'high', label: 'High', value: 1 },
-      ],
-      ranges: [
-        { id: 'low', minimum: 0, maximum: 0.5 },
-        { id: 'high', minimum: 0.500001, maximum: 1 },
-      ],
-    };
-  if (kind === 'tool')
-    return {
-      id,
-      kind,
-      toolId: 'tool.id',
-      argumentSource: 'fixed',
-      arguments: {},
-    };
-  if (kind === 'group')
-    return {
-      id,
-      kind,
-      enabled: true,
-      order: 0,
-      members: [{ id: 'q1', kind: 'noul', prompt: 'Is this true?', threshold: 0.8 }],
-    };
   if (kind === 'decision')
     return {
       id,
@@ -387,142 +348,9 @@ const newNode = (kind: DecisionGraphNode['kind']): DecisionGraphNode => {
 };
 
 /**
- * One-click templates: they append a small, self-consistent subgraph using the
- * same node shapes/ids the manual builder produces. Each template returns fresh
- * nodes + edges (unique ids via `newId`) that fully route every answer port, so
- * applying one never introduces an orphan port (Phase 2 validation stays green).
+ * One editable graph. The single-Decision authoring model (Phase G) means the graph holds
+ * exactly one `decision` (the step) plus `terminal` end states; the toolbar only adds those.
  */
-type TemplateResult = {
-  nodes: DecisionGraphNode[];
-  edges: DecisionGraphEdge[];
-  entry: string;
-};
-type TemplateId = 'toolItem' | 'yesNo';
-
-const templateEdge = (from: string, port: string, to: string, priority: number): DecisionGraphEdge => ({
-  id: newId('edge'),
-  from,
-  port,
-  to,
-  priority,
-  enabled: true,
-});
-
-// (a) Run a Tool, then let the model pick ONE item from the (array) result and
-// deliver just that item. Honest copy: one item per turn, not an array split.
-function buildToolItemTemplate(): TemplateResult {
-  const toolId = newId('tool');
-  const pickId = newId('choice');
-  const deliverId = newId('terminal');
-  const blockedId = newId('terminal');
-  const nodes: DecisionGraphNode[] = [
-    {
-      id: toolId,
-      kind: 'tool',
-      toolId: 'tool.id',
-      argumentSource: 'fixed',
-      arguments: {},
-    },
-    {
-      id: pickId,
-      kind: 'choice',
-      prompt: 'Which item from the result?',
-      enabled: true,
-      order: 0,
-      options: [],
-      sources: ['prior_result_items'],
-    },
-    {
-      id: deliverId,
-      kind: 'terminal',
-      result: 'completed',
-      selectedCandidate: 'prior_result_item',
-    },
-    { id: blockedId, kind: 'terminal', result: 'blocked' },
-  ];
-  const edges: DecisionGraphEdge[] = [
-    templateEdge(toolId, 'success', pickId, 0),
-    templateEdge(toolId, 'error', blockedId, 1),
-    templateEdge(pickId, 'prior_result_items', deliverId, 2),
-    templateEdge(pickId, 'error', blockedId, 3),
-    templateEdge(pickId, 'abstain', blockedId, 4),
-  ];
-  return { nodes, edges, entry: toolId };
-}
-
-// (b) A Yes/No question that branches to two terminals; error/abstain also route
-// so no port dangles.
-function buildYesNoTemplate(): TemplateResult {
-  const askId = newId('noul');
-  const yesId = newId('terminal');
-  const noId = newId('terminal');
-  const nodes: DecisionGraphNode[] = [
-    {
-      id: askId,
-      kind: 'noul',
-      prompt: 'Is this true?',
-      enabled: true,
-      order: 0,
-      threshold: 0.8,
-    },
-    { id: yesId, kind: 'terminal', result: 'completed' },
-    { id: noId, kind: 'terminal', result: 'blocked' },
-  ];
-  const edges: DecisionGraphEdge[] = [
-    templateEdge(askId, 'match', yesId, 0),
-    templateEdge(askId, 'nonmatch', noId, 1),
-    templateEdge(askId, 'error', noId, 2),
-    templateEdge(askId, 'abstain', noId, 3),
-  ];
-  return { nodes, edges, entry: askId };
-}
-
-function buildTemplate(id: TemplateId): TemplateResult {
-  return id === 'toolItem' ? buildToolItemTemplate() : buildYesNoTemplate();
-}
-
-/**
- * Small disclosure menu that inserts a ready-made subgraph. Rendered as a native
- * <details> so it is keyboard-accessible without extra wiring; each item is a
- * button that applies its template and closes the menu.
- */
-function TemplatesMenu({ onApply }: { onApply: (id: TemplateId) => void }) {
-  const items: Array<{ id: TemplateId; name: string; description: string }> = [
-    {
-      id: 'toolItem',
-      name: uiText('decisionFlow.templateToolItemName'),
-      description: uiText('decisionFlow.templateToolItemDesc'),
-    },
-    {
-      id: 'yesNo',
-      name: uiText('decisionFlow.templateYesNoName'),
-      description: uiText('decisionFlow.templateYesNoDesc'),
-    },
-  ];
-  return (
-    <details className="lk-decision-graph__templates">
-      <summary aria-label={uiText('decisionFlow.templatesMenu')}>{uiText('decisionFlow.templates')}</summary>
-      <div className="lk-decision-graph__templates-list" role="menu" aria-label={uiText('decisionFlow.templatesMenu')}>
-        {items.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            role="menuitem"
-            className="lk-decision-graph__template-item"
-            onClick={(event) => {
-              onApply(item.id);
-              event.currentTarget.closest('details')?.removeAttribute('open');
-            }}
-          >
-            <strong>{item.name}</strong>
-            <small>{item.description}</small>
-          </button>
-        ))}
-      </div>
-    </details>
-  );
-}
-
 export function DecisionGraphEditor({ graph, onChange, errors = [], preview = false, availableTools }: Props) {
   const destinationName = (id: string) => {
     const destination = graph.nodes.find((node) => node.id === id);
@@ -576,19 +404,6 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
       edges: graph.edges.map((edge) => (edge.from === from && edge.port === port ? { ...edge, enabled } : edge)),
     });
 
-  // Insert a ready-made subgraph. Its nodes/edges carry fresh ids, so they append
-  // without clashing; the template's entry becomes the graph entry only when the
-  // graph is still empty (never steals an existing entry).
-  const applyTemplate = (templateId: TemplateId) => {
-    const template = buildTemplate(templateId);
-    bump({
-      entryNodeId: graph.entryNodeId ?? template.entry,
-      nodes: [...graph.nodes, ...template.nodes],
-      edges: [...graph.edges, ...template.edges],
-    });
-    setSelectedId(template.entry);
-  };
-
   const nodeHasError = (id: string) => {
     const index = graph.nodes.findIndex((node) => node.id === id);
     return index >= 0 && errors.some((error) => error.startsWith(`nodes.${index}.`));
@@ -604,6 +419,9 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
   // A "visual group" exists once any question node carries a groupId; it only
   // changes layout — never the number of provider calls (one call per node).
   const hasGroups = graph.nodes.some((node) => isQuestion(node) && Boolean(node.groupId));
+  // Decision Card v2 (Phase G) — the model holds exactly ONE decision, so "Add decision" is
+  // disabled once one exists. New agents are born with the single-Decision preset already.
+  const hasDecision = graph.nodes.some((node) => node.kind === 'decision');
   const selectedNode = selectedId ? (graph.nodes.find((node) => node.id === selectedId) ?? null) : null;
 
   // Resolve each edge to a human-readable answer label using the same
@@ -628,56 +446,15 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
         <p>{uiText('decisionFlow.stepsHelp')}</p>
       </header>
       {!preview && (
+        // Decision Card v2 (Phase G) — the authored graph is a SINGLE `decision` (the step)
+        // plus one or more `terminal` end states. The toolbar exposes only those two actions:
+        // "Add decision" (disabled once a decision exists — the model holds exactly one) and
+        // "Add terminal". choice/noul/score survive ONLY as question TYPES inside the decision.
         <div role="toolbar" aria-label={uiText('decisionFlow.addStep')}>
-          {(['choice', 'noul', 'score'] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => {
-                const node = newNode(kind);
-                bump({
-                  entryNodeId: graph.entryNodeId ?? node.id,
-                  nodes: [...graph.nodes, node],
-                });
-                setSelectedId(node.id);
-              }}
-            >
-              {uiText('decisionFlow.addKind', { kind: KIND_BADGE[kind] })}
-            </button>
-          ))}
-          <span className="lk-decision-graph__toolbar-sep" aria-hidden="true" />
-          {(['tool', 'terminal'] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              onClick={() => {
-                const node = newNode(kind);
-                bump({
-                  entryNodeId: graph.entryNodeId ?? node.id,
-                  nodes: [...graph.nodes, node],
-                });
-                setSelectedId(node.id);
-              }}
-            >
-              {uiText('decisionFlow.addKind', { kind: KIND_BADGE[kind] })}
-            </button>
-          ))}
-          <span className="lk-decision-graph__toolbar-sep" aria-hidden="true" />
           <button
             type="button"
-            onClick={() => {
-              const node = newNode('group');
-              bump({
-                entryNodeId: graph.entryNodeId ?? node.id,
-                nodes: [...graph.nodes, node],
-              });
-              setSelectedId(node.id);
-            }}
-          >
-            {uiText('decisionFlow.addGroup')}
-          </button>
-          <button
-            type="button"
+            disabled={hasDecision}
+            title={hasDecision ? uiText('decisionFlow.addDecisionDisabled') : undefined}
             onClick={() => {
               const node = newNode('decision');
               bump({
@@ -689,8 +466,19 @@ export function DecisionGraphEditor({ graph, onChange, errors = [], preview = fa
           >
             {uiText('decisionFlow.addDecision')}
           </button>
-          <span className="lk-decision-graph__toolbar-sep" aria-hidden="true" />
-          <TemplatesMenu onApply={applyTemplate} />
+          <button
+            type="button"
+            onClick={() => {
+              const node = newNode('terminal');
+              bump({
+                entryNodeId: graph.entryNodeId ?? node.id,
+                nodes: [...graph.nodes, node],
+              });
+              setSelectedId(node.id);
+            }}
+          >
+            {uiText('decisionFlow.addKind', { kind: KIND_BADGE.terminal })}
+          </button>
         </div>
       )}
       {errors.length > 0 && (
@@ -1804,7 +1592,7 @@ function DecisionBody({
           <ol className="lk-decision-card__meta-list">
             {routes.map((route) => (
               <li key={route.id}>
-                <code>route:{route.id}</code> —{' '}
+                <code>{uiText('decisionFlow.routeCode', { id: route.id })}</code> —{' '}
                 {uiText('decisionFlow.decisionRouteIf', {
                   conditions: describeConditions(node, route.when),
                 })}
@@ -2381,7 +2169,7 @@ function DecisionRouteRow({
             })
           }
         />
-        <code className="lk-decision-card__id">route:{route.id}</code>
+        <code className="lk-decision-card__id">{uiText('decisionFlow.routeCode', { id: route.id })}</code>
         <button
           type="button"
           aria-label={uiText('decisionFlow.decisionRemoveRoute', {

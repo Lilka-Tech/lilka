@@ -2,32 +2,22 @@ import { expect, it, mock } from 'bun:test';
 import { Window } from 'happy-dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { setUiLanguage, UI_LANGUAGE, t as uiText } from '@/client/lilka/i18n';
 
 let writes: Array<Record<string, unknown>> = [];
 mock.module('@/client/lilka/service', () => ({
   trpc: {
     useUtils: () => ({
       agentRouter: { queryAgentsByProject: { invalidate: async () => undefined } },
-      decisionEngineRouter: { list: { invalidate: async () => undefined } },
     }),
     modelRouter: {
       queryModels: {
         useQuery: () => ({
+          isLoading: false,
           data: [
             { id: 'choice-model', name: 'Laya typed', interactionKind: 'choice' },
             { id: 'text-model', name: 'Text model' },
             { id: 'jev-opencode', name: 'jev-1.13-free', provider: { name: 'opencode' } },
-          ],
-        }),
-      },
-    },
-    decisionEngineRouter: {
-      list: {
-        useQuery: () => ({
-          isLoading: false,
-          data: [
-            { id: 'engine-default', name: 'System 1 padrão', description: 'Fluxo padrão', isDefault: true },
-            { id: 'engine-custom', name: 'Triagem rápida', description: 'Fluxo custom', isDefault: false },
           ],
         }),
       },
@@ -58,6 +48,7 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
     document: browser.document,
     HTMLElement: browser.HTMLElement,
     Node: browser.Node,
+    crypto: globalThis.crypto,
     IS_REACT_ACT_ENVIRONMENT: true,
   });
   const { AgentRuntimeSection } = await import('@/client/lilka/features/workshop/editors/agents/AgentRuntimeSection');
@@ -65,6 +56,10 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
   document.body.append(root);
   const app = createRoot(root);
   writes = [];
+  // These UI assertions match Portuguese copy, so pin the locale for deterministic aria-labels,
+  // then restore it so the shared test process is not left in pt for other files.
+  const previousLanguage = UI_LANGUAGE;
+  setUiLanguage('pt');
   try {
     await act(async () =>
       app.render(
@@ -85,6 +80,7 @@ async function mount(test: (root: HTMLDivElement, browser: Window) => Promise<vo
     await act(async () => app.unmount());
     root.remove();
     browser.happyDOM.abort();
+    setUiLanguage(previousLanguage);
   }
 }
 
@@ -98,7 +94,7 @@ async function select(root: HTMLDivElement, browser: Window, label: string, valu
 
 /** Clicks a model option button in the list-based picker, matched by its visible model name. */
 async function pickModel(root: HTMLDivElement, modelName: string) {
-  const list = root.querySelector<HTMLUListElement>('[aria-label="Modelos disponíveis"]')!;
+  const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
   const option = [...list.querySelectorAll('button')].find((button) => button.querySelector('.lk-model-picker__option-name')?.textContent === modelName);
   if (!option) throw new Error(`Model option not found: ${modelName}`);
   await act(async () => option.click());
@@ -106,23 +102,45 @@ async function pickModel(root: HTMLDivElement, modelName: string) {
 
 it('keeps all models filterable in the list and persists only the model backend', async () =>
   mount(async (root) => {
-    const list = root.querySelector<HTMLUListElement>('[aria-label="Modelos disponíveis"]')!;
+    const list = root.querySelector<HTMLUListElement>(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)!;
     const names = [...list.querySelectorAll('.lk-model-picker__option-name')].map((node) => node.textContent);
     expect(names).toContain('Text model');
+    // No model chosen yet → the model is not System 1, so no embedded Decision editor.
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
     await pickModel(root, 'Laya typed');
     expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'model', id: 'choice-model' }] });
-    // Cognitive strategy controls no longer live on the Agent surface — lifecycle is configured via Hooks.
-    expect(root.querySelector('[aria-label="Engine System 1"]')).toBeNull();
-    expect(root.querySelector('[aria-label="Decision flow diagram"]')).toBeNull();
   }, false));
+
+it('embeds the single-Decision editor when the model is System 1 and persists decisionGraph edits', async () =>
+  mount(async (root, browser) => {
+    // A choice model is System 1: the "Perguntas & Decisão" section with its Decision diagram appears.
+    const section = root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`);
+    expect(section).not.toBeNull();
+    expect(root.querySelector(`[aria-label="${uiText('decisionFlow.diagram')}"]`)).not.toBeNull();
+    // The reduced single-Decision toolbar exposes only "Add Decision" (disabled — one already
+    // exists in the preset) and the terminal button. No choice/noul/score/group/tool/templates.
+    const toolbar = root.querySelector<HTMLElement>(`[role="toolbar"][aria-label="${uiText('decisionFlow.addStep')}"]`)!;
+    const buttons = [...toolbar.querySelectorAll('button')];
+    expect(buttons).toHaveLength(2);
+    const addDecision = buttons.find((button) => button.textContent === uiText('decisionFlow.addDecision'))!;
+    expect(addDecision.disabled).toBe(true);
+    expect(toolbar.textContent).not.toContain(uiText('decisionFlow.addGroup'));
+    expect(root.querySelector(`[aria-label="${uiText('decisionFlow.templatesMenu')}"]`)).toBeNull();
+    // Adding a terminal step edits the graph and persists agent.decisionGraph via updateAgent.
+    const addTerminal = buttons.find((button) => button !== addDecision)!;
+    await act(async () => addTerminal.dispatchEvent(new browser.Event('click', { bubbles: true })));
+    expect(writes.at(-1)).toMatchObject({ id: 'agent-1' });
+    expect(writes.at(-1)?.decisionGraph).toBeDefined();
+  }));
 
 it('permits switching a model Agent to ACP', async () =>
   mount(async (root, browser) => {
-    await select(root, browser, 'Tipo de execução', 'acp');
-    await select(root, browser, 'Provedor ACP', 'acp-provider');
+    await select(root, browser, uiText('agentRuntime.selector.executionType'), 'acp');
+    await select(root, browser, uiText('agentRuntime.selector.acpLabel'), 'acp-provider');
     expect(writes.at(-1)).toMatchObject({ executionSequence: [{ type: 'acp', id: 'acp-provider' }] });
-    expect(root.querySelector('[aria-label="Modelos disponíveis"]')).toBeNull();
-    expect(root.querySelector('[aria-label="Engine de decisão"]')).toBeNull();
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.models.availableAria')}"]`)).toBeNull();
+    // ACP is not System 1 → no embedded Decision editor.
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
   }));
 
 it('lets the user add a primary model and an ordered fallback', async () =>
@@ -144,7 +162,8 @@ it('describes the selected model backend without claiming typed decisions', asyn
     await pickModel(root, 'jev-1.13-free');
     expect(root.textContent).toContain('jev-1.13-free');
     expect(root.textContent).not.toContain('interface tipada de decisão');
-    expect(root.querySelector('[aria-label="Engine de decisão"]')).toBeNull();
+    // jev-1.13-free is generative (no interactionKind) → not System 1, no embedded Decision editor.
+    expect(root.querySelector(`[aria-label="${uiText('agentRuntime.decision.title')}"]`)).toBeNull();
   }, false));
 
 it('does not render the effective-configuration status text', async () =>

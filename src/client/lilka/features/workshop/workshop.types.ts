@@ -1,5 +1,5 @@
 import { t as uiText } from '@/client/lilka/i18n';
-export type WorkshopResourceType = 'agents' | 'engines' | 'agencies' | 'commands' | 'tools';
+export type WorkshopResourceType = 'agents' | 'agencies' | 'commands' | 'tools';
 
 export interface WorkshopResourceTypeConfig {
   id: WorkshopResourceType;
@@ -10,7 +10,6 @@ export interface WorkshopResourceTypeConfig {
 
 export const WORKSHOP_RESOURCE_TYPES: WorkshopResourceTypeConfig[] = [
   { id: 'agents', label: uiText('components.agents.9930c6'), labelSingular: uiText('components.agent.354b2d'), icon: 'Agents' },
-  { id: 'engines', label: 'Engines', labelSingular: 'Engine', icon: 'Bolt' },
   {
     id: 'agencies',
     label: uiText('components.agencies.24a882'),
@@ -42,8 +41,6 @@ export const AGENT_SECTIONS: ResourceSectionDef[] = [
   { id: 'capabilities', label: uiText('components.capabilities.a4a9d4'), icon: 'Tool', group: uiText('components.resources.fb7f24') },
   { id: 'executions', label: uiText('console.runs.e5187d'), icon: 'Play', group: 'Runtime' },
 ];
-
-export const ENGINE_SECTIONS: ResourceSectionDef[] = [{ id: 'overview', label: 'Fluxo', icon: 'Split' }];
 
 export const AGENCY_SECTIONS: ResourceSectionDef[] = [
   { id: 'overview', label: uiText('workshop.overview.d30838'), icon: 'Home', group: uiText('components.general.b6748d') },
@@ -95,8 +92,6 @@ export function getSectionsForType(type: WorkshopResourceType): ResourceSectionD
   switch (type) {
     case 'agents':
       return AGENT_SECTIONS;
-    case 'engines':
-      return ENGINE_SECTIONS;
     case 'agencies':
       return AGENCY_SECTIONS;
     case 'commands':

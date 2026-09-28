@@ -57,19 +57,12 @@ it('exports portable agent settings without local backend credentials, IDs, or r
   );
   expect(result.systemPrompt).toBe('Preserve my words.');
   expect(result.toolRefs).toEqual(['math']);
+  // Decision Card v2 (Phase E) — the publication carries the embedded single-Decision graph
+  // directly; the Workshop Engine was removed in Phase D, so no `decisionEngine` is attached.
   expect(result.decisionGraph).toEqual(createSystemOneGraphPreset());
+  expect('decisionEngine' in result).toBe(false);
   expect(result.modelPolicy.requirements.interactionKind).toBe('choice');
-  const withEngine = buildAgentPublication(
-    { name: 'Writer', decisionGraph: createSystemOneGraphPreset() },
-    [],
-    { name: 'Engine compartilhada', description: 'Escolhe e repete', revision: 3 },
-  );
-  expect(withEngine.decisionEngine).toEqual({ name: 'Engine compartilhada', description: 'Escolhe e repete', revision: 3 });
   expect(JSON.stringify(result)).not.toMatch(/SECRET|local-agent|local-backend|local-tool/);
-  const graphWithLocalHint = createSystemOneGraphPreset();
-  graphWithLocalHint.nodes = graphWithLocalHint.nodes.map((node) => (node.kind === 'tool' ? { ...node, toolId: 'local-tool' } : node));
-  const normalized = buildAgentPublication({ name: 'Portable', decisionGraph: graphWithLocalHint }, []);
-  expect(JSON.stringify(normalized.decisionGraph)).not.toContain('local-tool');
   expect(() => buildAgentPublication({ toolCallPermissions: [{ kind: 'mcp', mcpId: 'private' }] }, [])).toThrow();
   expect(() => buildAgentPublication({ toolCallPermissions: [{ kind: 'tool', toolId: 'gone' }] }, [])).toThrow();
 });

@@ -2,9 +2,14 @@ import { expect, it } from 'bun:test';
 import { AgentRuntimeInspector } from '@/server/lilka/agents/application/services/agent-runtime-inspection.service';
 import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 
+// Decision Card v2 (Phase G) — the System 1 agent embeds a SINGLE `decision` whose typed
+// questions live inside the node. The inspector flattens those nested questions (plus any
+// dormant top-level question nodes) and reports the graph's routes/revision.
+
 it('reports the saved graph questions, routes and revision without provider secrets (CSOL-11/19/22)', async () => {
   const graph = createSystemOneGraphPreset();
   graph.revision = 7;
+  // A dormant top-level score node exercises the mixed flatten path (top-level + decision).
   graph.nodes.push({
     id: 'risk',
     kind: 'score',
@@ -36,16 +41,16 @@ it('reports the saved graph questions, routes and revision without provider secr
   });
   expect(result.decisionGraph?.version).toBe(1);
   expect(result.decisionGraph?.revision).toBe(7);
+  // The dormant top-level `risk` node is listed first, then the single decision's questions.
   expect(result.decisionGraph?.questions.map(({ id, kind }) => ({ id, kind }))).toEqual([
-    { id: 'next_action', kind: 'choice' },
-    { id: 'arguments', kind: 'choice' },
     { id: 'risk', kind: 'score' },
+    { id: 'can_complete', kind: 'choice' },
   ]);
-  expect(result.decisionGraph?.routes.find((route) => route.id === 'choose_tool')).toEqual({
-    id: 'choose_tool',
-    from: 'next_action',
-    port: 'authorized_tools',
-    to: 'arguments',
+  expect(result.decisionGraph?.routes.find((route) => route.id === 'route_complete')).toEqual({
+    id: 'route_complete',
+    from: 'decision',
+    port: 'can_complete:complete',
+    to: 'completed',
     priority: 0,
     enabled: true,
   });
@@ -54,9 +59,8 @@ it('reports the saved graph questions, routes and revision without provider secr
       ({ id, kind }) => ({ id, kind }),
     ),
   ).toEqual([
-    { id: 'next_action', kind: 'choice' },
-    { id: 'arguments', kind: 'choice' },
     { id: 'risk', kind: 'score' },
+    { id: 'can_complete', kind: 'choice' },
   ]);
   expect(JSON.stringify(result)).not.toContain('protected-secret');
 });
@@ -100,7 +104,7 @@ it('reports a missing fixed Tool in the target Agent before execution without su
       resolvedExecutionSequence: [{ type: 'model', id: 'jev-1', entity: { name: 'Jev', interactionKind: 'choice', outputModalities: ['decision:choice'] } }],
     },
   });
-  expect(result.decisionGraph?.questions.map(({ id }) => id)).toContain('next_action');
+  expect(result.decisionGraph?.questions.map(({ id }) => id)).toContain('can_complete');
   expect(result.decisionGraph?.diagnostics).toContainEqual({
     code: 'unavailable_tool_reference',
     message: 'save_memory: Tool memory_write is unavailable in this Agent',
@@ -140,5 +144,5 @@ it('reports a missing System 1 Engine before execution without selecting a gener
     code: 'unavailable_engine_reference',
     message: 'System 1 Engine is unavailable for this graph',
   });
-  expect(result.decisionGraph?.questions[0]?.id).toBe('next_action');
+  expect(result.decisionGraph?.questions[0]?.id).toBe('can_complete');
 });

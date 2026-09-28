@@ -170,7 +170,24 @@ type GraphInfo = { inspection: GraphInspection; maxSteps?: number; diagnostics: 
 function inspectGraph(agent: any, allowedTools: string[]): GraphInfo {
   const graph = agent.decisionGraph ?? null;
   if (!graph) return { inspection: null, diagnostics: [] };
-  const questions = graph.nodes.filter((node: any) => ['choice', 'noul', 'score'].includes(node.kind));
+  // Decision Card v2 — the single-Decision authoring model nests its typed questions inside the
+  // `decision` node, so surface those alongside any dormant top-level question nodes. Nested
+  // questions inherit the parent decision's enabled/order for the read-only inspection view.
+  const topLevelQuestions = graph.nodes
+    .filter((node: any) => ['choice', 'noul', 'score'].includes(node.kind))
+    .map((node: any) => ({ id: node.id, kind: node.kind, prompt: node.prompt, enabled: node.enabled, order: node.order }));
+  const decisionQuestions = graph.nodes
+    .filter((node: any) => node.kind === 'decision')
+    .flatMap((node: any) =>
+      (node.questions ?? []).map((question: any) => ({
+        id: question.id,
+        kind: question.kind,
+        prompt: question.prompt,
+        enabled: node.enabled ?? true,
+        order: node.order ?? 0,
+      })),
+    );
+  const questions = [...topLevelQuestions, ...decisionQuestions];
   const selectedModel = (agent.resolvedExecutionSequence ?? []).find(
     (entry: any) => entry.type === 'model' && entry.entity?.interactionKind === 'choice',
   )?.entity;
@@ -181,7 +198,7 @@ function inspectGraph(agent: any, allowedTools: string[]): GraphInfo {
     inspection: {
       version: graph.version,
       revision: graph.revision,
-      questions: questions.map((node: any) => ({ id: node.id, kind: node.kind, prompt: node.prompt, enabled: node.enabled, order: node.order })),
+      questions,
       routes: graph.edges.map((edge: any) => ({ id: edge.id, from: edge.from, port: edge.port, to: edge.to, priority: edge.priority, enabled: edge.enabled })),
       diagnostics,
     },

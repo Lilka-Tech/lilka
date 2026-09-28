@@ -15,17 +15,6 @@ import { isNativeAgentIdentity } from '@/server/shared/types/native-agent-identi
 import { WorkshopImportDialog } from './WorkshopImportDialog';
 import { WORKSHOP_RESOURCE_TYPES, type WorkshopResourceType } from './workshop.types';
 
-/**
- * INERT stub for the removed Workshop Engine create/delete mutations (Decision Card v2, Phase D).
- * Kept at module scope so it is referentially stable across renders (safe as a hook dependency).
- * The 'engines' resource type is removed entirely in Phase F.
- */
-const INERT_ENGINE_MUTATION = {
-  mutate: (_input: { projectId: string; id?: string; name?: string; description?: string }) => undefined,
-  isPending: false as boolean,
-  error: null as { message: string } | null,
-};
-
 const explorerStyle: CSSProperties = {
   width: 280,
   minWidth: 240,
@@ -277,10 +266,6 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       toast.showSuccess(uiText('workshop.command.created.complete.the.configuration.c9c635'));
     },
   });
-  // NOTE(Phase F — Decision Card v2): engine create/delete were removed with the Workshop Engine
-  // resource in Phase D. Module-scoped no-op stubs (INERT_ENGINE_MUTATION) keep the 'engines'
-  // branch compiling and referentially stable until Phase F drops it entirely.
-  const createEngine = INERT_ENGINE_MUTATION;
   const saveTool = trpc.customToolRouter.saveTool.useMutation({
     onSuccess: (tool) => {
       void utils.customToolRouter.list.invalidate({ projectId });
@@ -324,7 +309,6 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
       toast.showInfo(uiText('components.command.deleted.716ad5'));
     },
   });
-  const deleteEngine = INERT_ENGINE_MUTATION;
   const deleteTool = trpc.customToolRouter.remove.useMutation({
     onSuccess: () => {
       setDeleteConfirm(null);
@@ -376,7 +360,6 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
     if (!deleteConfirm) return;
     const { id, type } = deleteConfirm;
     if (type === 'agents') deleteAgent.mutate({ id });
-    else if (type === 'engines') deleteEngine.mutate({ projectId, id });
     else if (type === 'agencies') deleteAgency.mutate({ id });
     else if (type === 'commands') deleteCommand.mutate({ projectId, id });
     else if (type === 'tools' && id.startsWith('pack:')) deleteToolPack.mutate({ projectId, packRef: id.slice(5), force: false });
@@ -390,10 +373,6 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
   const handleCreate = () => {
     if (resourceType === 'agents') {
       setShowNewAgentDialog(true);
-      return;
-    }
-    if (resourceType === 'engines') {
-      createEngine.mutate({ projectId, name: uiText('workshop.engine.newName'), description: '' });
       return;
     }
     if (resourceType === 'agencies') {
@@ -610,7 +589,7 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           iconOnly
           onClick={handleCreate}
           aria-label={uiText('workshop.create.65fcd4', { value0: typeConfig.labelSingular })}
-          disabled={createAgency.isPending || createCommand.isPending || createEngine.isPending}
+          disabled={createAgency.isPending || createCommand.isPending}
           style={{ height: 28, width: 28 }}
         >
           <Icon name="Plus" size="sm" />
@@ -658,17 +637,9 @@ export function WorkshopExplorer({ resourceType, projectId, activeResourceId, on
           type={deleteConfirm.type}
           onConfirm={handleConfirmDelete}
           onCancel={handleCancelDelete}
-          isPending={
-            deleteAgent.isPending ||
-            deleteEngine.isPending ||
-            deleteAgency.isPending ||
-            deleteCommand.isPending ||
-            deleteTool.isPending ||
-            deleteToolPack.isPending
-          }
+          isPending={deleteAgent.isPending || deleteAgency.isPending || deleteCommand.isPending || deleteTool.isPending || deleteToolPack.isPending}
           errorMessage={
             deleteAgent.error?.message ??
-            deleteEngine.error?.message ??
             deleteAgency.error?.message ??
             deleteCommand.error?.message ??
             deleteTool.error?.message ??
@@ -694,16 +665,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
     case 'agents':
       return (
         <AgentExplorerList
-          projectId={projectId}
-          activeResourceId={activeResourceId}
-          onSelectResource={onSelectResource}
-          search={search}
-          onContextMenu={onContextMenu}
-        />
-      );
-    case 'engines':
-      return (
-        <EngineExplorerList
           projectId={projectId}
           activeResourceId={activeResourceId}
           onSelectResource={onSelectResource}
@@ -742,58 +703,6 @@ function ExplorerList({ resourceType, projectId, activeResourceId, onSelectResou
         />
       );
   }
-}
-
-function EngineExplorerList({
-  projectId,
-  activeResourceId,
-  onSelectResource,
-  search,
-  onContextMenu,
-}: {
-  projectId: string;
-  activeResourceId: string | null;
-  onSelectResource: (id: string) => void;
-  search: string;
-  onContextMenu: (e: React.MouseEvent, id: string, name: string, isProtected: boolean) => void;
-}) {
-  // NOTE(Phase F — Decision Card v2): the Workshop Engine list was removed in Phase D. This section
-  // renders empty until Phase F drops the 'engines' resource type from the Workshop entirely.
-  const query = {
-    data: [] as Array<{ id: string; name: string; description: string; isDefault: boolean; revision: number }>,
-    isLoading: false,
-    isError: false,
-  };
-  if (query.isLoading)
-    return (
-      <InlineStatus icon="Refresh" compact>
-        {uiText('workshop.engine.loading')}
-      </InlineStatus>
-    );
-  if (query.isError) return <p role="alert">{uiText('workshop.engine.loadFailed')}</p>;
-  const engines = (query.data ?? []).filter((engine) => `${engine.name} ${engine.description}`.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <div
-      style={{ ...listStyle, padding: undefined }}
-      className={harnessStyles.workshopList}
-      role="listbox"
-      aria-label={uiText('workshop.engine.listLabel')}
-      data-project-id={projectId}
-    >
-      {engines.map((engine) => (
-        <ResourceListItem
-          key={engine.id}
-          id={engine.id}
-          name={engine.name}
-          description={engine.description}
-          isActive={engine.id === activeResourceId}
-          onSelect={onSelectResource}
-          badges={engine.isDefault ? [uiText('workshop.engine.badgeDefault')] : [`v${engine.revision}`]}
-          onContextMenu={(event) => onContextMenu(event, engine.id, engine.name, engine.isDefault)}
-        />
-      ))}
-    </div>
-  );
 }
 
 function ToolExplorerList({

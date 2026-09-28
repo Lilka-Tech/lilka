@@ -23,6 +23,7 @@ import { AgentKnowledgeLabBindingService } from '@/server/lilka/knowledge-labs/d
 import { KnowledgePortableService } from '@/server/lilka/knowledge-labs/domain/services/knowledge-portable.service';
 import { McpRepository } from '@/server/lilka/mcps/domain/repositories/mcp.repository';
 import { MessageEntity } from '@/server/lilka/messages/domain/entities/message.entity';
+import { type LegacyDecisionGraph, legacyGraphToSingleDecision } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
 import { ModelsRepository } from '@/server/lilka/models/domain/repositories/models.repository';
 import { NativePluginService } from '@/server/lilka/plugins/application/services/native-plugin.service';
 import { ProvidersRepository } from '@/server/lilka/providers/domain/repositories/providers.repository';
@@ -58,6 +59,7 @@ import {
   snapshotExecutionBackendRef,
 } from '@/server/shared/schemas/project-snapshot.schema';
 import { ConversationProcessingPolicySchema } from '@/server/shared/types/conversation-processing';
+import { type DecisionGraphV1, DecisionGraphV1Schema } from '@/server/shared/types/decision-graph';
 import type { MessageContentPart } from '@/server/shared/types/message-generation.type';
 import type { UUID } from '@/server/shared/types/uuid';
 import { ProjectSnapshotUnitOfWorkContract } from '../contracts/project-snapshot-unit-of-work.contract';
@@ -499,7 +501,7 @@ export class ApplyProjectSnapshotUseCase {
                 registryId: entry.registryId ?? snapshot.harness.acpProviders?.find((item) => item.ref === snapshotExecutionBackendRef(entry))?.registryId,
               },
         ),
-        ...(item.decisionGraph !== undefined ? { decisionGraph: item.decisionGraph } : {}),
+        ...(item.decisionGraph !== undefined ? { decisionGraph: this.materializeSnapshotDecisionGraph(item.decisionGraph) } : {}),
         model: item.modelRef
           ? ({
               id: this.requiredMapping(ids, item.modelRef, 'agent model'),
@@ -1452,6 +1454,24 @@ export class ApplyProjectSnapshotUseCase {
     const id = ids.get(ref);
     if (!id) throw new NotFoundException(`Imported ${label} mapping is missing: ${ref}`);
     return id;
+  }
+
+  /**
+   * Decision Card v2 (Phase E) — normalize the agent snapshot's embedded decision graph. New
+   * snapshots emit a valid single-Decision `DecisionGraphV1` and pass through unchanged. A
+   * snapshot written before Phase A may carry a LEGACY multi-node graph (accepted by the schema
+   * as a passthrough object); it is converted to the single-Decision shape via
+   * `legacyGraphToSingleDecision` (read-only retrocompat). No DecisionEngineEntity is involved —
+   * the entity/route were removed in Phase D.
+   */
+  private materializeSnapshotDecisionGraph(graph: ProjectSnapshot['harness']['agents'][number]['decisionGraph']): DecisionGraphV1 | null {
+    if (graph == null) return null;
+    const parsed = DecisionGraphV1Schema.safeParse(graph);
+    if (parsed.success) return parsed.data;
+    if (typeof graph === 'object' && Array.isArray((graph as { nodes?: unknown }).nodes)) {
+      return legacyGraphToSingleDecision(graph as LegacyDecisionGraph);
+    }
+    return DecisionGraphV1Schema.parse(graph);
   }
 
   async describeAcpBindings(projectId: string, requirements: Array<{ ref: string; name: string; registryId?: string }>) {

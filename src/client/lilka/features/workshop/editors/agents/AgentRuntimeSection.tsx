@@ -3,6 +3,9 @@ import './decision-graph.css';
 import { t as uiText } from '@/client/lilka/i18n';
 import { trpc } from '@/client/lilka/service';
 import type { AgentResponse } from '@/server/lilka/agents/inbound/dtos/agent.dto';
+import { createSystemOneGraphPreset } from '@/server/lilka/messages/domain/services/system-one-graph-preset';
+import type { DecisionGraphV1 } from '@/server/shared/types/decision-graph';
+import { DecisionGraphEditor } from './DecisionGraphEditor';
 
 type AgentRuntimeSectionProps = {
   agent: AgentResponse;
@@ -42,11 +45,23 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
   const [errors, setErrors] = useState<string[]>([]);
   const save = trpc.agentRouter.updateAgent.useMutation();
   const primaryModel = models.find((model) => model.id === modelSequence[0]);
+  // Decision Card v2 (Phase G) — a System 1 model decides via a single embedded Decision.
+  // The Decision is edited directly on the Agent (agent.decisionGraph), defaulting to the
+  // single-Decision preset when the agent has none yet.
+  const isSystemOne = backendKind === 'model' && primaryModel?.interactionKind === 'choice';
+  const [decisionGraph, setDecisionGraph] = useState<DecisionGraphV1>(() => agent.decisionGraph ?? createSystemOneGraphPreset());
+  // Authorized tool names for the Decision editor's tool pickers, taken from the effective
+  // runtime capability scope (dynamic catalog) when available.
+  const availableTools = useMemo(() => {
+    const scopes = (runtime.data?.operations ?? []).flatMap((operation) => operation.capabilityScope?.allowed ?? []);
+    return [...new Set(scopes)];
+  }, [runtime.data]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Agent identity changes reset this selection; background refetch must not interrupt it.
   useEffect(() => {
     setModelSequence(currentModelSequence(agent));
     setAcpId(currentAcpId(agent));
     setBackendKind(currentAcpId(agent) ? 'acp' : 'model');
+    setDecisionGraph(agent.decisionGraph ?? createSystemOneGraphPreset());
   }, [agent.id]);
 
   const saveModelSequence = async (nextSequence: string[]) => {
@@ -88,6 +103,23 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
     }
   };
 
+  // Persist the embedded Decision to the Agent. Optimistic: apply locally, roll back on error,
+  // then invalidate the project agents list and refetch the effective runtime like the other
+  // sections do so the read-only inspection reflects the saved graph.
+  const saveDecisionGraph = async (nextGraph: DecisionGraphV1) => {
+    const previousGraph = decisionGraph;
+    setDecisionGraph(nextGraph);
+    try {
+      await save.mutateAsync({ id: agent.id, decisionGraph: nextGraph });
+      setErrors([]);
+      await utils.agentRouter.queryAgentsByProject.invalidate({ projectId });
+      await runtime.refetch();
+    } catch (error) {
+      setDecisionGraph(previousGraph);
+      setErrors([error instanceof Error ? error.message : uiText('agentRuntime.decision.saveFailed')]);
+    }
+  };
+
   return (
     <div className="lk-agent-runtime">
       <header>
@@ -106,8 +138,15 @@ export function AgentRuntimeSection({ agent, projectId }: AgentRuntimeSectionPro
         onChangeModelSequence={saveModelSequence}
         onSelectAcp={saveAcp}
       />
-      {/* TODO(Phase G — Decision Card v2): the EnginePicker was removed with the Workshop Engine.
-          A "Perguntas & Decisão" layout that edits agent.decisionGraph directly replaces it here. */}
+      {/* Decision Card v2 (Phase G): a System 1 model decides via a single embedded Decision.
+          This section edits agent.decisionGraph directly and persists via updateAgent. */}
+      {isSystemOne ? (
+        <section className="lk-agent-runtime__decision" aria-label={uiText('agentRuntime.decision.title')}>
+          <h2>{uiText('agentRuntime.decision.title')}</h2>
+          <p>{uiText('agentRuntime.decision.subtitle')}</p>
+          <DecisionGraphEditor graph={decisionGraph} onChange={(graph) => void saveDecisionGraph(graph)} availableTools={availableTools} />
+        </section>
+      ) : null}
       {backendKind === 'model' ? <RuntimeModelNotice primaryModel={primaryModel} fallbackCount={Math.max(0, modelSequence.length - 1)} /> : null}
       {errors.length ? <p role="alert">{errors.join('; ')}</p> : null}
     </div>
