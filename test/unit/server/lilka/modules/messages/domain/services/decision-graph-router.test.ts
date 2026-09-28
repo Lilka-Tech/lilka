@@ -434,3 +434,156 @@ describe('decision graph routes', () => {
   test('a group-level error (no memberId) routes the group error port', () =>
     expect(routeDecisionGraph(groupGraph(), [{ nodeId: 'triage', answer: { kind: 'error' } }]).map((route) => route.edge.id)).toEqual(['group_error']));
 });
+
+// --- Phase 3: decision fan-out — winning route + tool plan effects, routed by precedence ---
+describe('decision graph fan-out', () => {
+  // A decision with an assembly declaring routes AND tool plans, wired to distinct sinks.
+  const assemblyGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 1,
+    entryNodeId: 'decide',
+    maxSteps: 8,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'decide',
+        kind: 'decision',
+        enabled: true,
+        order: 0,
+        questions: [
+          { id: 'urgent', kind: 'noul', prompt: 'Urgent?', threshold: 0.8 },
+          {
+            id: 'pick',
+            kind: 'choice',
+            prompt: 'Which tool?',
+            options: [],
+            sources: ['authorized_tools'],
+          },
+        ],
+        assembly: {
+          routes: [
+            { id: 'escalate', when: [{ questionId: 'urgent', kind: 'noulAtLeast', threshold: 0.9 }], to: 'escalateEnd' },
+            { id: 'auto', when: [{ questionId: 'urgent', kind: 'noulAtLeast', threshold: 0 }], to: 'autoEnd' },
+          ],
+          toolPlans: [{ id: 'ship', toolRef: { kind: 'fromQuestion', questionId: 'pick' }, arguments: {} }],
+        },
+      },
+      { id: 'autoEnd', kind: 'terminal', result: 'completed' },
+      { id: 'escalateEnd', kind: 'terminal', result: 'blocked' },
+      { id: 'afterShip', kind: 'noul', prompt: 'More?', enabled: true, order: 1, threshold: 0.5 },
+      { id: 'afterShipError', kind: 'noul', prompt: 'Retry?', enabled: true, order: 2, threshold: 0.5 },
+      { id: 'nodeError', kind: 'terminal', result: 'blocked' },
+    ],
+    edges: [
+      { id: 'to_auto', from: 'decide', port: 'route:auto', to: 'autoEnd', priority: 5, enabled: true },
+      { id: 'to_escalate', from: 'decide', port: 'route:escalate', to: 'escalateEnd', priority: 5, enabled: true },
+      { id: 'ship_ok', from: 'decide', port: 'plan:ship:success', to: 'afterShip', priority: 1, enabled: true },
+      { id: 'ship_err', from: 'decide', port: 'plan:ship:error', to: 'afterShipError', priority: 1, enabled: true },
+      { id: 'decide_error', from: 'decide', port: 'error', to: 'nodeError', priority: 9, enabled: true },
+      { id: 'decide_abstain', from: 'decide', port: 'abstain', to: 'nodeError', priority: 9, enabled: true },
+    ],
+  });
+
+  test('routes the winning assembly route through its route:<id> port', () =>
+    expect(
+      routeDecisionGraph(assemblyGraph(), [{ nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'route', routeId: 'auto' } }]).map(
+        (route) => route.edge.id,
+      ),
+    ).toEqual(['to_auto']));
+
+  test('routes an executed tool plan success through plan:<id>:success', () =>
+    expect(
+      routeDecisionGraph(assemblyGraph(), [{ nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'plan', planId: 'ship', ok: true } }]).map(
+        (route) => route.edge.id,
+      ),
+    ).toEqual(['ship_ok']));
+
+  test('routes a failed tool plan through plan:<id>:error', () =>
+    expect(
+      routeDecisionGraph(assemblyGraph(), [{ nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'plan', planId: 'ship', ok: false } }]).map(
+        (route) => route.edge.id,
+      ),
+    ).toEqual(['ship_err']));
+
+  test('routes a decision-level error/abstain through the node-level ports', () => {
+    expect(routeDecisionGraph(assemblyGraph(), [{ nodeId: 'decide', answer: { kind: 'error' } }]).map((route) => route.edge.id)).toEqual(['decide_error']);
+    expect(routeDecisionGraph(assemblyGraph(), [{ nodeId: 'decide', answer: { kind: 'abstain' } }]).map((route) => route.edge.id)).toEqual(['decide_abstain']);
+  });
+
+  test('terminal-cut: a winning route to a terminal cuts a later plan effect by precedence', () => {
+    // The route (priority 1) targets a terminal (autoEnd) and precedes the plan effect
+    // (priority 2), so the terminal cut drops the plan route.
+    const graph = assemblyGraph();
+    graph.edges = graph.edges.map((edge) => (edge.id === 'to_auto' ? { ...edge, priority: 1 } : edge.id === 'ship_ok' ? { ...edge, priority: 2 } : edge));
+    expect(
+      routeDecisionGraph(graph, [
+        { nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'route', routeId: 'auto' } },
+        { nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'plan', planId: 'ship', ok: true } },
+      ]).map((route) => route.edge.id),
+    ).toEqual(['to_auto']);
+  });
+
+  test('fans out BOTH a non-terminal route and a plan effect (no cut) ordered by priority', () => {
+    // Point the winning route at a NON-terminal (afterShip) so nothing cuts; both signals route.
+    const graph = assemblyGraph();
+    graph.edges = graph.edges.map((edge) => (edge.id === 'to_auto' ? { ...edge, to: 'afterShip', priority: 3 } : edge));
+    expect(
+      routeDecisionGraph(graph, [
+        { nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'route', routeId: 'auto' } },
+        { nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'plan', planId: 'ship', ok: true } },
+      ]).map((route) => route.edge.id),
+    ).toEqual(['ship_ok', 'to_auto']);
+  });
+
+  test('fails visibly (ROUTE_MISSING) when a route port is not wired', () => {
+    const graph = assemblyGraph();
+    graph.edges = graph.edges.filter((edge) => edge.id !== 'to_auto');
+    expect(() => routeDecisionGraph(graph, [{ nodeId: 'decide', answer: { kind: 'abstain' }, decision: { kind: 'route', routeId: 'auto' } }])).toThrow(
+      'DECISION_GRAPH_ROUTE_MISSING:decide',
+    );
+  });
+
+  // --- Decision WITHOUT assembly behaves like a group: composite ${questionId}:${port} ---
+  const compositeGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 1,
+    entryNodeId: 'decide',
+    maxSteps: 8,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'decide',
+        kind: 'decision',
+        enabled: true,
+        order: 0,
+        questions: [
+          { id: 'urgent', kind: 'noul', prompt: 'Urgent?', threshold: 0.8 },
+          {
+            id: 'topic',
+            kind: 'choice',
+            prompt: 'Topic?',
+            options: [
+              { id: 'billing', description: 'Billing' },
+              { id: 'tech', description: 'Tech' },
+            ],
+            sources: [],
+          },
+        ],
+      },
+      { id: 'a', kind: 'noul', prompt: 'A?', enabled: true, order: 0, threshold: 0.5 },
+      { id: 'b', kind: 'noul', prompt: 'B?', enabled: true, order: 1, threshold: 0.5 },
+    ],
+    edges: [
+      { id: 'urgent_yes', from: 'decide', port: 'urgent:match', to: 'a', priority: 1, enabled: true },
+      { id: 'topic_billing', from: 'decide', port: 'topic:billing', to: 'b', priority: 2, enabled: true },
+    ],
+  });
+
+  test('an assembly-less decision routes composite questionId:port (group-like migration path)', () =>
+    expect(
+      routeDecisionGraph(compositeGraph(), [
+        { nodeId: 'decide', memberId: 'urgent', answer: { kind: 'noul', probabilityTrue: 0.9 } },
+        { nodeId: 'decide', memberId: 'topic', answer: { kind: 'choice', selectedId: 'billing' } },
+      ]).map((route) => route.edge.id),
+    ).toEqual(['urgent_yes', 'topic_billing']));
+});

@@ -1,8 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { ToolLifecycleEvent } from '@/server/lilka/tools/application/services/tool-hook-lifecycle.service';
 import type { AgentDefaultResponse } from '@/server/shared/types/agent-default-response';
-import type { DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
+import type {
+  DecisionAnswer,
+  DecisionGraphArgSource,
+  DecisionGraphDecisionNode,
+  DecisionGraphNode,
+  DecisionGraphQuestion,
+  DecisionGraphToolPlan,
+  DecisionGraphV1,
+} from '@/server/shared/types/decision-graph';
 import type { AssistantGenerationResult, DomainToolSet, MessageStreamChunk } from '@/server/shared/types/message-generation.type';
+import { type DecisionAnswerMap, evaluateAssembly } from '../../domain/services/decision-assembly';
 import { presentSystemOneResult } from '../../domain/services/system-one-result-presentation';
 import type { SystemOneObservation, SystemOnePendingInput, SystemOneResumeState } from '../../domain/types/system-one-resume.types';
 import { SystemOneGraphRunner } from './system-one-graph-runner';
@@ -39,11 +48,26 @@ type Choice = (request: ChoiceRequest, signal?: AbortSignal) => Promise<unknown>
 type GraphAnswerResult =
   | {
       kind: 'answer';
-      answer: import('@/server/shared/types/decision-graph').DecisionAnswer | { kind: 'error' };
+      answer: DecisionAnswer | { kind: 'error' };
       args?: Record<string, unknown>;
       error?: string;
     }
   | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
+
+// The outcome of a decision's SINGLE provider call: either the per-question answer map
+// (assembly is evaluated deterministically off this), a whole-response decode failure
+// routed to the decision's `error` port, or a run-ending budget/support finish. A
+// transport failure PROPAGATES (aborts the run) exactly like `graphGroup`.
+type DecisionResult =
+  | { kind: 'answers'; answers: DecisionAnswerMap }
+  | { kind: 'error' }
+  | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
+// One tool plan's execution outcome, surfaced as the `plan:<id>:success|:error` port by
+// the runner (Phase 3). `success`/`error` mirror the tool node's success/error effect; a
+// gate/resolution failure that never ran the tool is a `finished` unavailable reference.
+type DecisionPlanOutcome =
+  | { kind: 'effect'; planId: string; signalKind: 'tool_success' | 'tool_error' }
+  | { kind: 'finished'; planId: string; reason: string; metadata?: Record<string, unknown> };
 
 export type RunInput = {
   model: string;
@@ -152,6 +176,17 @@ export class SystemOneEngineAdapter {
             },
           };
           return this.graphGroup(input, graph, node, context.observations, budget);
+        },
+        decision: (node, context, emit) => {
+          const budget = {
+            get calls() {
+              return context.providerCalls;
+            },
+            set calls(value: number) {
+              context.providerCalls = value;
+            },
+          };
+          return this.graphDecisionRun(input, graph, node, context.observations, context.completedEffects, budget, emit);
         },
         tool: (node, context, emit) =>
           this.graphTool(
@@ -322,7 +357,7 @@ export class SystemOneEngineAdapter {
     MessageStreamChunk,
     | {
         kind: 'answers';
-        answers: Record<string, import('@/server/shared/types/decision-graph').DecisionAnswer | { kind: 'error' }>;
+        answers: Record<string, DecisionAnswer | { kind: 'error' }>;
       }
     | { kind: 'error' }
     | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> },
@@ -381,6 +416,246 @@ export class SystemOneEngineAdapter {
       prompt: member.prompt,
       options: member.options,
     };
+  }
+
+  /**
+   * Phase 2 isolated runtime surface for the Decision Card. Executes a decision's SINGLE
+   * provider call and returns the per-question answer map (assembly is evaluated off it). This
+   * public entry point lets the runtime pieces (single call, budget, decode-error → error,
+   * provider_call_limit) be exercised WITHOUT the runner fan-out/ports, which land in Phase 3.
+   */
+  async decisionAnswers(
+    input: RunInput,
+    graph: DecisionGraphV1,
+    node: DecisionGraphDecisionNode,
+    observations: SystemOneObservation[],
+  ): Promise<DecisionResult> {
+    const budget = { calls: 0 };
+    return this.graphDecision(input, graph, node, observations, budget);
+  }
+
+  /**
+   * Phase 2 isolated runtime surface: evaluates a decision's assembly against an answer map and
+   * executes the gated tool plans in declared order, yielding the same stream parts a tool node
+   * does. Returns the winning route id (route fan-out is Phase 3) and one outcome per plan.
+   */
+  async *decisionPlans(
+    input: RunInput,
+    node: DecisionGraphDecisionNode,
+    answers: DecisionAnswerMap,
+    observations: SystemOneObservation[] = [],
+    completedEffects: Set<string> = new Set(),
+  ): AsyncGenerator<MessageStreamChunk, { route: { id: string } | null; plans: DecisionPlanOutcome[] }, unknown> {
+    const parts: MessageStreamChunk[] = [];
+    const emit = (part: MessageStreamChunk) => {
+      parts.push(part);
+      return part;
+    };
+    return yield* this.executeDecisionPlans(input, node, answers, observations, completedEffects, emit);
+  }
+
+  // Sends ALL of a decision's N typed questions in ONE provider call (like `graphGroup`),
+  // returning the per-question answer map the deterministic assembly evaluates off. Unlike a
+  // group, a choice question MAY inject dynamic candidates (authorized_tools/default_responses/
+  // prior_results/prior_result_items/schema_arguments): the snapshot + `graphQuestion` build the
+  // options exactly as a standalone choice node does, so the assembly can pick a tool/argument
+  // from an answer. Budget is +1 for the whole decision (never +N). A transport failure PROPAGATES
+  // (aborting the run, like `graphGroup`); a whole-response decode failure routes the decision's
+  // `error` port. This is the runtime primitive; the runner fan-out/ports land in Phase 3.
+  private async graphDecision(
+    input: RunInput,
+    graph: DecisionGraphV1,
+    node: DecisionGraphDecisionNode,
+    observations: SystemOneObservation[],
+    budget: { calls: number },
+  ): Promise<DecisionResult> {
+    const snapshot = this.snapshots.build({
+      tools: await input.resolveTools(),
+      defaultResponses: input.defaultResponses,
+      observations,
+    });
+    const questions = node.questions.map((question) => this.decisionQuestion(question, snapshot.candidates, observations));
+    const state = this.states.compose({
+      systemPrompt: input.systemPrompt,
+      instructionBlocks: input.instructionBlocks,
+      userMessages: input.userMessages,
+      observations: snapshot.observations,
+    });
+    // A decision is a SINGLE provider call: bump the budget by exactly +1 (never +N).
+    if (++budget.calls > graph.maxProviderCalls) return { kind: 'finished', reason: 'provider_call_limit' };
+    const ask = input.ask ?? ((request: DecisionRequest, signal?: AbortSignal) => input.choice(request as ChoiceRequest, signal));
+    const request = this.questionCodec.encodeMany(state, questions, input.model);
+    await input.onProviderExchange?.({ request });
+    let response: unknown;
+    try {
+      response = await ask(request, input.signal);
+    } catch (error) {
+      // Transport/config failure: the request never produced a valid decision response, so it
+      // aborts the run (same contract as a single question / group) instead of hiding behind `error`.
+      const message = error instanceof Error ? error.message : String(error);
+      await input.onProviderExchange?.({ request, error: message });
+      throw error;
+    }
+    try {
+      const answers = this.questionCodec.decodeMany(response, questions);
+      await input.onProviderExchange?.({ request, response });
+      return { kind: 'answers', answers };
+    } catch (error) {
+      // A decode/shape problem on the WHOLE response routes the decision's error path.
+      const message = error instanceof Error ? error.message : String(error);
+      await input.onProviderExchange?.({ request, response, error: message });
+      return { kind: 'error' };
+    }
+  }
+
+  /**
+   * Runner-facing decision handler (Phase 3). Makes the decision's SINGLE provider call
+   * (via `graphDecision`, +1 budget, transport failure propagates, decode failure → `error`),
+   * then evaluates the assembly and executes the gated tool plans (via `executeDecisionPlans`,
+   * emitting the same tool-call/result chunks a tool node does). Returns the winning route and
+   * one boolean-per-plan outcome so the runner can build the `route:<id>` and
+   * `plan:<id>:success|:error` GraphSignals and route them by precedence with terminal-cut.
+   */
+  private async *graphDecisionRun(
+    input: RunInput,
+    graph: DecisionGraphV1,
+    node: DecisionGraphDecisionNode,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    budget: { calls: number },
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<
+    MessageStreamChunk,
+    | { kind: 'assembled'; answers: DecisionAnswerMap; route: { id: string } | null; plans: Array<{ planId: string; ok: boolean }> }
+    | { kind: 'error' }
+    | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> },
+    unknown
+  > {
+    const answered = await this.graphDecision(input, graph, node, observations, budget);
+    if (answered.kind === 'finished') return { kind: 'finished', reason: answered.reason, metadata: answered.metadata };
+    if (answered.kind === 'error') return { kind: 'error' };
+    const { route, plans } = yield* this.executeDecisionPlans(input, node, answered.answers, observations, completedEffects, emit);
+    // Only executed plans (effects) fan out; a gated-out/unavailable plan produced no effect
+    // and therefore no `plan:<id>` signal — it never routes.
+    const planSignals = plans.flatMap((plan) => (plan.kind === 'effect' ? [{ planId: plan.planId, ok: plan.signalKind === 'tool_success' }] : []));
+    return { kind: 'assembled', answers: answered.answers, route, plans: planSignals };
+  }
+
+  /**
+   * `graphQuestion` so its dynamic `sources` inject the SAME candidates a standalone choice
+   * node would (tools/default responses/prior results/items/schema arguments); noul/score map
+   * their fixed fields. The choice/noul/score decision-question shapes are field-compatible with
+   * `graphQuestion`'s node parameter, so the exact option-building logic is shared, not copied.
+   */
+  private decisionQuestion(question: DecisionGraphQuestion, candidates: ChoiceCandidate[], observations: SystemOneObservation[]): DecisionQuestion {
+    if (question.kind === 'noul') return { kind: 'noul', id: question.id, prompt: question.prompt };
+    if (question.kind === 'score') return { kind: 'score', id: question.id, prompt: question.prompt, legend: question.legend };
+    return this.graphQuestion(question as Extract<DecisionGraphNode, { kind: 'choice' }>, candidates, observations);
+  }
+
+  /**
+   * Evaluates a decision's assembly against the answers and executes the gated tool plans in
+   * DECLARED order, reusing the exact `graphTool` machinery (schema resolution, fingerprint/
+   * idempotency, lifecycle, tool-call/result/error chunks). Each plan resolves its tool from the
+   * `toolRef` (fixed id, or the `tool:<name>` a choice question selected) and each argument from
+   * its `ArgSource` (fixed / fromQuestionChoice / fromQuestionScore / fromPriorResult /
+   * fromUserInput). It yields the same stream parts as a tool node and returns one outcome per
+   * executed plan (the `plan:<id>:success|:error` signal the runner routes in Phase 3), plus the
+   * winning route id from the assembly (route fan-out is wired in Phase 3).
+   */
+  private async *executeDecisionPlans(
+    input: RunInput,
+    node: DecisionGraphDecisionNode,
+    answers: DecisionAnswerMap,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<MessageStreamChunk, { route: { id: string } | null; plans: DecisionPlanOutcome[] }, unknown> {
+    const evaluation = evaluateAssembly(node.assembly, answers);
+    const plans: DecisionPlanOutcome[] = [];
+    for (const plan of evaluation.toolPlans) {
+      const outcome = yield* this.executeDecisionPlan(input, plan, answers, observations, completedEffects, emit);
+      plans.push(outcome);
+    }
+    return { route: evaluation.route, plans };
+  }
+
+  private async *executeDecisionPlan(
+    input: RunInput,
+    plan: DecisionGraphToolPlan,
+    answers: DecisionAnswerMap,
+    observations: SystemOneObservation[],
+    completedEffects: Set<string>,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ): AsyncGenerator<MessageStreamChunk, DecisionPlanOutcome, unknown> {
+    const toolName = this.resolveToolRef(plan, answers);
+    if (!toolName) return { kind: 'finished', planId: plan.id, reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE' } };
+    const toolSet = await input.resolveTools();
+    if (!toolSet[toolName])
+      return { kind: 'finished', planId: plan.id, reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE', toolName } };
+    const schema = await this.schemaOf(toolSet[toolName].inputSchema);
+    // `fromUserInput` is the ONLY human checkpoint (like a `user_input` tool node); every other
+    // source resolves deterministically off the answers/observations, so a required arg that
+    // cannot be resolved is an autonomous failure routed as `unavailable_reference`.
+    if (this.planNeedsUserInput(plan)) {
+      const selection = this.graphInputCheckpoint(plan.id, toolName, schema, observations, completedEffects);
+      const outcome = yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
+      if (outcome.kind === 'finished') return { kind: 'finished', planId: plan.id, reason: outcome.reason };
+      return { kind: 'effect', planId: plan.id, signalKind: observations.at(-1)?.ok ? 'tool_success' : 'tool_error' };
+    }
+    const args = this.resolvePlanArguments(plan, answers, observations);
+    if (!args) return { kind: 'finished', planId: plan.id, reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ARGUMENT_UNAVAILABLE', toolName } };
+    const selection = { kind: 'tool' as const, toolName, schema, args, toolCallId: randomUUID() };
+    const outcome = yield* this.executeSelected(input, toolSet, observations, completedEffects, selection, emit);
+    if (outcome.kind === 'finished') return { kind: 'finished', planId: plan.id, reason: outcome.reason };
+    return { kind: 'effect', planId: plan.id, signalKind: observations.at(-1)?.ok ? 'tool_success' : 'tool_error' };
+  }
+
+  /** A fixed tool id, or the `tool:<name>` a choice question selected (`fromQuestion`). */
+  private resolveToolRef(plan: DecisionGraphToolPlan, answers: DecisionAnswerMap): string | null {
+    if (plan.toolRef.kind === 'fixed') return plan.toolRef.toolId;
+    const answer = answers[plan.toolRef.questionId];
+    if (!answer || answer.kind !== 'choice' || !answer.selectedId.startsWith('tool:')) return null;
+    return answer.selectedId.slice(5);
+  }
+
+  /** A plan needs a human checkpoint iff any argument is sourced `fromUserInput`. */
+  private planNeedsUserInput(plan: DecisionGraphToolPlan): boolean {
+    return Object.values(plan.arguments).some((source) => source.kind === 'fromUserInput');
+  }
+
+  /**
+   * Resolves every argument of a tool plan from its typed source. Returns null (an autonomous
+   * unavailable reference) if any source cannot resolve: a missing/wrong-kind question answer, a
+   * choice with no selection, or an absent prior result. `fromUserInput` is handled upstream.
+   */
+  private resolvePlanArguments(plan: DecisionGraphToolPlan, answers: DecisionAnswerMap, observations: SystemOneObservation[]): Record<string, unknown> | null {
+    const args: Record<string, unknown> = {};
+    for (const [name, source] of Object.entries(plan.arguments)) {
+      const value = this.resolveArgSource(source, answers, observations);
+      if (value === undefined) return null;
+      args[name] = value;
+    }
+    return args;
+  }
+
+  private resolveArgSource(source: DecisionGraphArgSource, answers: DecisionAnswerMap, observations: SystemOneObservation[]): unknown {
+    if (source.kind === 'fixed') return source.value ?? null;
+    if (source.kind === 'fromQuestionChoice') {
+      const answer = answers[source.questionId];
+      return answer && answer.kind === 'choice' ? answer.selectedId : undefined;
+    }
+    if (source.kind === 'fromQuestionScore') {
+      const answer = answers[source.questionId];
+      return answer && answer.kind === 'score' ? answer.expected : undefined;
+    }
+    if (source.kind === 'fromPriorResult') {
+      // Reuse the tool node's prior-result semantics: the latest successful OBJECT result.
+      const resolved = this.priorResultArguments(observations, '');
+      return resolved ?? undefined;
+    }
+    // `fromUserInput` never reaches here (handled by `planNeedsUserInput` upstream).
+    return undefined;
   }
 
   private async *graphTool(

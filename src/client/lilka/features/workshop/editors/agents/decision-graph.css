@@ -1118,3 +1118,72 @@
 .lk-decision-flow__connect-line {
   pointer-events: none;
 }
+
+/* Decision Card (Phase 4) — questions + assembly (tool plans, routes, conditions). */
+.lk-decision-card__decision {
+  gap: 12px;
+}
+.lk-decision-card__decision-questions,
+.lk-decision-card__decision-assembly {
+  display: grid;
+  gap: 10px;
+}
+.lk-decision-card__decision-question,
+.lk-decision-card__decision-plan {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 10px;
+  background: var(--lk-bg-2);
+}
+.lk-decision-card__decision-plans,
+.lk-decision-card__decision-routes {
+  display: grid;
+  gap: 8px;
+}
+.lk-decision-card__decision-plans h5,
+.lk-decision-card__decision-routes h5 {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--lk-fg-2);
+}
+.lk-decision-card__decision-route-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: lk-route;
+}
+.lk-decision-card__decision-route {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--lk-border);
+  border-radius: 10px;
+  background: var(--lk-bg-2);
+}
+.lk-decision-card__decision-precedence {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--lk-accent) 14%, transparent);
+  color: var(--lk-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+.lk-decision-card__decision-args,
+.lk-decision-card__decision-conditions {
+  display: grid;
+  gap: 6px;
+}
+.lk-decision-card__decision-arg,
+.lk-decision-card__decision-condition {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}

@@ -1,13 +1,27 @@
 import type { DecisionAnswer, DecisionGraphEdge, DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
-import { groupMemberPorts } from '@/server/shared/types/decision-graph';
+import { decisionQuestionPorts, groupMemberPorts } from '@/server/shared/types/decision-graph';
 
+// A decision node fans out into N signals (like a group): ONE signal for the winning
+// assembly route and ONE signal per executed tool plan. Each carries a `decision`
+// discriminator so `portsForSignal` maps it to the right derived port
+// (`route:<id>` / `plan:<id>:success` / `plan:<id>:error`) instead of a question port.
+// A decision-level failure/abstention (the whole provider call) is a plain
+// `{ kind: 'error' | 'abstain' }` answer with NO `decision`/`memberId` (routes the
+// node-level `error`/`abstain` port). When a decision has no assembly, it falls back
+// to the group model: one signal per question carrying `memberId` (the question id)
+// and the raw answer, routing the composite `${questionId}:${port}`.
+export type DecisionOutcome = { kind: 'route'; routeId: string } | { kind: 'plan'; planId: string; ok: boolean };
 export type GraphSignal = {
   nodeId: string;
   answer: DecisionAnswer | { kind: 'error' } | { kind: 'tool_success' } | { kind: 'tool_error' };
-  // Present only for a group node: identifies which member this answer belongs to,
-  // so the router emits the COMPOSITE port `${memberId}:${port}`. A group emits one
-  // signal per member; the terminal-cut/priority ordering then applies across them.
+  // Present for a group node OR a decision WITHOUT assembly: identifies which member/
+  // question this answer belongs to, so the router emits the COMPOSITE port
+  // `${memberId}:${port}`. One signal per member/question; the terminal-cut/priority
+  // ordering then applies across them.
   memberId?: string;
+  // Present ONLY for a decision node's assembly-derived signals (route/plan). It selects
+  // the derived port instead of a per-type question port. `answer` is unused for these.
+  decision?: DecisionOutcome;
 };
 export type MatchedRoute = {
   edge: DecisionGraphEdge;
@@ -70,6 +84,48 @@ function groupPorts(node: Extract<DecisionGraphNode, { kind: 'group' }>, memberI
   return bare.map((port) => `${memberId}:${port}`);
 }
 
+/**
+ * Ports for ONE decision signal. Assembly-derived signals (the `decision` discriminator)
+ * map to the winning-route port `route:<id>` or the per-plan effect port
+ * `plan:<id>:success` / `plan:<id>:error`. A decision WITHOUT assembly falls back to the
+ * group model: a signal carrying a `memberId` (the question id) routes the composite
+ * `${questionId}:${port}` using the same per-type answer→port logic as a standalone
+ * question. A decision-level `error`/`abstain` (no `decision`, no `memberId`) is handled
+ * by the caller as the node-level `error`/`abstain` port.
+ */
+function decisionPorts(
+  node: Extract<DecisionGraphNode, { kind: 'decision' }>,
+  answer: GraphSignal['answer'],
+  memberId: string | undefined,
+  decision: GraphSignal['decision'],
+): string[] {
+  if (decision) {
+    if (decision.kind === 'route') return [`route:${decision.routeId}`];
+    return [`plan:${decision.planId}:${decision.ok ? 'success' : 'error'}`];
+  }
+  // No assembly → composite `${questionId}:${port}` (group-like migration path).
+  if (memberId === undefined) throw new Error(`DECISION_GRAPH_ANSWER_KIND_MISMATCH:${node.id}`);
+  const question = node.questions.find((candidate) => candidate.id === memberId);
+  if (!question) throw new Error(`DECISION_GRAPH_DECISION_QUESTION_UNAVAILABLE:${node.id}:${memberId}`);
+  const bare =
+    answer.kind === 'error' || answer.kind === 'abstain'
+      ? [answer.kind]
+      : question.kind === 'choice' && answer.kind === 'choice'
+        ? decisionQuestionPorts(question).includes(answer.selectedId)
+          ? [answer.selectedId]
+          : (() => {
+              throw new Error(`DECISION_GRAPH_ANSWER_KIND_MISMATCH:${node.id}:${memberId}`);
+            })()
+        : question.kind === 'noul' && answer.kind === 'noul'
+          ? [answer.probabilityTrue >= question.threshold ? 'match' : 'nonmatch']
+          : question.kind === 'score' && answer.kind === 'score'
+            ? question.ranges.filter((range) => answer.expected >= range.minimum && answer.expected <= range.maximum).map((range) => range.id)
+            : (() => {
+                throw new Error(`DECISION_GRAPH_ANSWER_KIND_MISMATCH:${node.id}:${memberId}`);
+              })();
+  return bare.map((port) => `${memberId}:${port}`);
+}
+
 function effectPorts(node: DecisionGraphNode, answer: GraphSignal['answer']): string[] | null {
   if (node.kind !== 'tool') return null;
   if (answer.kind === 'tool_success') return ['success'];
@@ -77,7 +133,7 @@ function effectPorts(node: DecisionGraphNode, answer: GraphSignal['answer']): st
   return null;
 }
 
-function portsForSignal(node: DecisionGraphNode, answer: GraphSignal['answer'], memberId?: string): string[] {
+function portsForSignal(node: DecisionGraphNode, answer: GraphSignal['answer'], memberId?: string, decision?: GraphSignal['decision']): string[] {
   // A group signal carrying a memberId routes that member's composite port(s). A group
   // error/abstain WITHOUT a memberId is a whole-call failure → group-level error/abstain.
   if (node.kind === 'group') {
@@ -86,6 +142,15 @@ function portsForSignal(node: DecisionGraphNode, answer: GraphSignal['answer'], 
       throw new Error(`DECISION_GRAPH_ANSWER_KIND_MISMATCH:${node.id}`);
     }
     return groupPorts(node, memberId, answer);
+  }
+  // A decision fans out: assembly-derived route/plan signals (via `decision`), composite
+  // question signals (via `memberId`, no assembly), or a node-level error/abstain.
+  if (node.kind === 'decision') {
+    if (decision === undefined && memberId === undefined) {
+      if (answer.kind === 'error' || answer.kind === 'abstain') return [answer.kind];
+      throw new Error(`DECISION_GRAPH_ANSWER_KIND_MISMATCH:${node.id}`);
+    }
+    return decisionPorts(node, answer, memberId, decision);
   }
   if (answer.kind === 'error' || answer.kind === 'abstain') return [answer.kind];
   const ports = questionPorts(node, answer) ?? effectPorts(node, answer);
@@ -101,7 +166,7 @@ export function routeDecisionGraph(graph: DecisionGraphV1, signals: GraphSignal[
     const node = nodes.get(signal.nodeId);
     if (!node) throw new Error(`DECISION_GRAPH_NODE_UNAVAILABLE:${signal.nodeId}`);
     if ('enabled' in node && !node.enabled) throw new Error(`DECISION_GRAPH_NODE_DISABLED:${signal.nodeId}`);
-    const ports = portsForSignal(node, signal.answer, signal.memberId);
+    const ports = portsForSignal(node, signal.answer, signal.memberId, signal.decision);
     const selected = graph.edges.filter((edge) => edge.enabled && edge.from === signal.nodeId && ports.includes(edge.port));
     if (selected.length === 0) throw new Error(`DECISION_GRAPH_ROUTE_MISSING:${signal.nodeId}`);
     for (const edge of selected) {

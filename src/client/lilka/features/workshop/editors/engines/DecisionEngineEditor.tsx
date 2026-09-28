@@ -355,6 +355,16 @@ export function DecisionEngineEditor({ engineId, projectId }: { engineId: string
             </ul>
             <p>{uiText('engineEditor.oneQuestionAtATime')}</p>
             <p>{uiText('engineEditor.dynamicCatalogs')}</p>
+            <aside className="lk-agent-runtime__callout" aria-label={uiText('engineEditor.decisionCalloutTitle')}>
+              <strong>{uiText('engineEditor.decisionCalloutTitle')}</strong>
+              <p>{uiText('engineEditor.decisionCalloutBody')}</p>
+              <ul className="lk-agent-runtime__inject-list">
+                <li>{uiText('engineEditor.decisionFanOut')}</li>
+                <li>{uiText('engineEditor.decisionAssembly')}</li>
+                <li>{uiText('engineEditor.decisionRouting')}</li>
+                <li>{uiText('engineEditor.decisionCost')}</li>
+              </ul>
+            </aside>
             <aside className="lk-agent-runtime__callout" aria-label={uiText('engineEditor.calloutTitle')}>
               <strong>{uiText('engineEditor.calloutTitle')}</strong>
               <p>{uiText('engineEditor.calloutBody')}</p>
@@ -368,7 +378,12 @@ export function DecisionEngineEditor({ engineId, projectId }: { engineId: string
               })}
               {engine.isDefault ? uiText('engineEditor.flowSummaryReadOnly') : uiText('engineEditor.flowSummaryEditable')}
             </p>
-            <p>{uiText('engineEditor.limits', { steps: graph.maxSteps, calls: graph.maxProviderCalls })}</p>
+            <p>
+              {uiText('engineEditor.limits', {
+                steps: graph.maxSteps,
+                calls: graph.maxProviderCalls,
+              })}
+            </p>
           </EngineModal>
         ) : null}
         {engine.isDefault ? (
@@ -415,7 +430,13 @@ function EngineModal({ title, onClose, children, footer }: { title: string; onCl
         aria-label={uiText('engineEditor.modalClose')}
         tabIndex={-1}
         onClick={onClose}
-        style={{ position: 'absolute', inset: 0, border: 0, background: 'transparent', cursor: 'default' }}
+        style={{
+          position: 'absolute',
+          inset: 0,
+          border: 0,
+          background: 'transparent',
+          cursor: 'default',
+        }}
       />
       <section className="lk-engine-modal" role="dialog" aria-modal="true" aria-label={title}>
         <div className="lk-engine-modal__head">

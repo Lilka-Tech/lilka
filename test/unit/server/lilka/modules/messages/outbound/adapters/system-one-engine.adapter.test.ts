@@ -1861,3 +1861,413 @@ describe('configured System One graph', () => {
     expect(result.text).toBe('Não foi possível atender ao pedido com as Tools disponíveis.');
   });
 });
+
+// --- Phase 2: Decision Card runtime (graphDecision + tool plan executor), isolated ---
+describe('Decision Card runtime (Phase 2)', () => {
+  const decisionGraph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 11,
+    entryNodeId: 'decide',
+    maxSteps: 8,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'decide',
+        kind: 'decision',
+        enabled: true,
+        order: 0,
+        questions: [
+          { id: 'urgent', kind: 'noul', prompt: 'Urgent?', threshold: 0.8 },
+          {
+            id: 'risk',
+            kind: 'score',
+            prompt: 'Risk?',
+            legend: [
+              { id: 'low', label: 'Low', value: 0 },
+              { id: 'high', label: 'High', value: 1 },
+            ],
+            ranges: [{ id: 'lo', minimum: 0, maximum: 1 }],
+          },
+          {
+            id: 'pick',
+            kind: 'choice',
+            prompt: 'Which tool?',
+            options: [],
+            sources: ['authorized_tools'],
+          },
+        ],
+      },
+    ],
+    edges: [],
+  });
+  const decisionNode = () => decisionGraph().nodes[0] as Extract<DecisionGraphV1['nodes'][number], { kind: 'decision' }>;
+
+  const input = (graph: DecisionGraphV1, overrides: Partial<RunInput> = {}): RunInput => ({
+    model: 'jev-latest',
+    userMessages: ['Do it'],
+    defaultResponses: [],
+    graph,
+    resolveTools: async () => ({}),
+    choice: async () => ({}),
+    ...overrides,
+  });
+
+  // Drains a `decisionPlans` generator, collecting emitted chunks and the returned value.
+  const drainPlans = async (gen: ReturnType<SystemOneEngineAdapter['decisionPlans']>) => {
+    const chunks = [];
+    let next = await gen.next();
+    while (!next.done) {
+      chunks.push(next.value);
+      next = await gen.next();
+    }
+    return { chunks, value: next.value };
+  };
+
+  it('asks ALL questions in ONE provider call and injects tool candidates for a choice question', async () => {
+    const requests: DecisionRequest[] = [];
+    const result = await engine.decisionAnswers(
+      input(decisionGraph(), {
+        resolveTools: async () => ({ deploy: { description: 'Deploy it', inputSchema: noArgs, execute: () => 'ok' } }),
+        ask: async (request) => {
+          requests.push(request);
+          return {
+            answers: {
+              urgent: { type: 'noul', noul: 0.9 },
+              risk: { type: 'score', score: 0.4, probabilities: { 0: 0.6, 1: 0.4 } },
+              pick: { type: 'choice', choice: 'tool:deploy', confidence: 0.9 },
+            },
+          };
+        },
+      }),
+      decisionGraph(),
+      decisionNode(),
+      [],
+    );
+    // Exactly one provider call carried all three questions.
+    expect(requests).toHaveLength(1);
+    expect(Object.keys(requests[0]!.questions).sort()).toEqual(['pick', 'risk', 'urgent']);
+    // The choice question was offered the authorized tool as a dynamic candidate.
+    expect((requests[0]!.questions.pick as { criteria: Record<string, string> }).criteria['tool:deploy']).toBe('Deploy it');
+    expect(result).toEqual({
+      kind: 'answers',
+      answers: {
+        urgent: { kind: 'noul', probabilityTrue: 0.9 },
+        risk: { kind: 'score', expected: 0.4, probabilities: { 0: 0.6, 1: 0.4 } },
+        pick: { kind: 'choice', selectedId: 'tool:deploy', confidence: 0.9 },
+      },
+    });
+  });
+
+  it('bumps the provider budget by exactly +1 and finishes on provider_call_limit', async () => {
+    let calls = 0;
+    const overBudget = { ...decisionGraph(), maxProviderCalls: 0 };
+    const result = await engine.decisionAnswers(
+      input(overBudget, {
+        ask: async () => {
+          calls += 1;
+          return { answers: {} };
+        },
+      }),
+      overBudget,
+      decisionNode(),
+      [],
+    );
+    expect(result).toEqual({ kind: 'finished', reason: 'provider_call_limit' });
+    expect(calls).toBe(0);
+  });
+
+  it('routes the decision error path when the whole response fails to decode', async () => {
+    const result = await engine.decisionAnswers(
+      input(decisionGraph(), {
+        resolveTools: async () => ({ deploy: { description: 'Deploy', inputSchema: noArgs, execute: () => 'ok' } }),
+        ask: async () => ({ answers: 'broken' }),
+      }),
+      decisionGraph(),
+      decisionNode(),
+      [],
+    );
+    expect(result).toEqual({ kind: 'error' });
+  });
+
+  it('propagates a transport failure (aborts the run) instead of hiding it as an error', async () => {
+    await expect(
+      engine.decisionAnswers(
+        input(decisionGraph(), {
+          resolveTools: async () => ({ deploy: { description: 'Deploy', inputSchema: noArgs, execute: () => 'ok' } }),
+          ask: async () => {
+            throw new Error('ECONNREFUSED');
+          },
+        }),
+        decisionGraph(),
+        decisionNode(),
+        [],
+      ),
+    ).rejects.toThrow('ECONNREFUSED');
+  });
+
+  it('executes a gated tool plan, composing arguments from multiple answer sources', async () => {
+    const captured: Array<{ tool: string; args: Record<string, unknown> }> = [];
+    const node = {
+      ...decisionNode(),
+      assembly: {
+        toolPlans: [
+          {
+            id: 'ship',
+            // Tool chosen by the `pick` choice question (tool:deploy).
+            toolRef: { kind: 'fromQuestion' as const, questionId: 'pick' },
+            arguments: {
+              env: { kind: 'fixed' as const, value: 'prod' },
+              target: { kind: 'fromQuestionChoice' as const, questionId: 'pick' },
+              severity: { kind: 'fromQuestionScore' as const, questionId: 'risk' },
+            },
+            when: [{ questionId: 'urgent', kind: 'noulAtLeast' as const, threshold: 0.8 }],
+          },
+        ],
+      },
+    };
+    const answers = {
+      urgent: { kind: 'noul' as const, probabilityTrue: 0.95 },
+      risk: { kind: 'score' as const, expected: 2, probabilities: { 0: 0.2, 2: 0.8 } },
+      pick: { kind: 'choice' as const, selectedId: 'tool:deploy' },
+    };
+    const { chunks, value } = await drainPlans(
+      engine.decisionPlans(
+        input(decisionGraph(), {
+          resolveTools: async () => ({
+            deploy: {
+              description: 'Deploy',
+              inputSchema: noArgs,
+              execute: (args: Record<string, unknown>) => {
+                captured.push({ tool: 'deploy', args });
+                return 'shipped';
+              },
+            },
+          }),
+        }),
+        node,
+        answers,
+        [],
+        new Set(),
+      ),
+    );
+    // The tool resolved from the choice answer; each argument came from a different source.
+    expect(captured).toEqual([{ tool: 'deploy', args: { env: 'prod', target: 'tool:deploy', severity: 2 } }]);
+    expect(chunks.some((chunk) => chunk.type === 'tool-call')).toBe(true);
+    expect(chunks.some((chunk) => chunk.type === 'tool-result')).toBe(true);
+    expect(value.plans).toEqual([{ kind: 'effect', planId: 'ship', signalKind: 'tool_success' }]);
+    expect(value.route).toBeNull();
+  });
+
+  it('skips a plan whose gate fails and reports the winning route by precedence', async () => {
+    let ran = 0;
+    const node = {
+      ...decisionNode(),
+      assembly: {
+        routes: [
+          { id: 'escalate', when: [{ questionId: 'urgent', kind: 'noulAtLeast' as const, threshold: 0.9 }], to: 'escalateEnd' },
+          { id: 'auto', when: [{ questionId: 'risk', kind: 'scoreAtLeast' as const, level: 0 }], to: 'autoEnd' },
+        ],
+        toolPlans: [
+          {
+            id: 'never',
+            toolRef: { kind: 'fixed' as const, toolId: 'deploy' },
+            arguments: {},
+            when: [{ questionId: 'urgent', kind: 'noulAtLeast' as const, threshold: 0.9 }],
+          },
+        ],
+      },
+    };
+    const { value } = await drainPlans(
+      engine.decisionPlans(
+        input(decisionGraph(), {
+          resolveTools: async () => ({ deploy: { inputSchema: noArgs, execute: () => (ran += 1) } }),
+        }),
+        node,
+        { urgent: { kind: 'noul', probabilityTrue: 0.5 }, risk: { kind: 'score', expected: 1, probabilities: { 0: 0.5, 1: 0.5 } } },
+        [],
+        new Set(),
+      ),
+    );
+    expect(ran).toBe(0);
+    expect(value.plans).toEqual([]);
+    // `escalate` gate fails (urgent 0.5 < 0.9); `auto` matches (risk 1 >= 0) and wins.
+    expect(value.route).toEqual({ id: 'auto' });
+  });
+
+  it('reports an unavailable reference (no execution) when a fromQuestion tool was not selected', async () => {
+    const node = {
+      ...decisionNode(),
+      assembly: {
+        toolPlans: [{ id: 'ship', toolRef: { kind: 'fromQuestion' as const, questionId: 'pick' }, arguments: {} }],
+      },
+    };
+    const { chunks, value } = await drainPlans(
+      engine.decisionPlans(
+        input(decisionGraph(), { resolveTools: async () => ({ deploy: { inputSchema: noArgs, execute: () => 'ok' } }) }),
+        node,
+        // `pick` abstained → no tool selected.
+        { pick: { kind: 'abstain' } },
+        [],
+        new Set(),
+      ),
+    );
+    expect(chunks.some((chunk) => chunk.type === 'tool-call')).toBe(false);
+    expect(value.plans).toEqual([{ kind: 'finished', planId: 'ship', reason: 'unavailable_reference', metadata: { code: 'SYSTEM_ONE_ACTION_NOT_AVAILABLE' } }]);
+  });
+
+  it('resolves a fromPriorResult argument from the latest successful object observation', async () => {
+    const captured: Array<Record<string, unknown>> = [];
+    const node = {
+      ...decisionNode(),
+      assembly: {
+        toolPlans: [
+          {
+            id: 'apply',
+            toolRef: { kind: 'fixed' as const, toolId: 'apply' },
+            arguments: { payload: { kind: 'fromPriorResult' as const } },
+          },
+        ],
+      },
+    };
+    const { value } = await drainPlans(
+      engine.decisionPlans(
+        input(decisionGraph(), {
+          resolveTools: async () => ({
+            apply: {
+              inputSchema: noArgs,
+              execute: (args: Record<string, unknown>) => {
+                captured.push(args);
+                return 'applied';
+              },
+            },
+          }),
+        }),
+        node,
+        {},
+        [{ toolCallId: 't1', toolName: 'fetch', ok: true, result: { key: 'v' } }],
+        new Set(),
+      ),
+    );
+    expect(captured).toEqual([{ payload: { key: 'v' } }]);
+    expect(value.plans).toEqual([{ kind: 'effect', planId: 'apply', signalKind: 'tool_success' }]);
+  });
+});
+
+describe('Decision Card runner fan-out (Phase 3)', () => {
+  // Decision with a route (auto/escalate) AND a tool plan; both success and error edges wired.
+  const graph = (): DecisionGraphV1 => ({
+    version: 1,
+    revision: 12,
+    entryNodeId: 'decide',
+    maxSteps: 8,
+    maxProviderCalls: 4,
+    nodes: [
+      {
+        id: 'decide',
+        kind: 'decision',
+        enabled: true,
+        order: 0,
+        questions: [
+          { id: 'urgent', kind: 'noul', prompt: 'Urgent?', threshold: 0.8 },
+          { id: 'pick', kind: 'choice', prompt: 'Which tool?', options: [], sources: ['authorized_tools'] },
+        ],
+        assembly: {
+          routes: [{ id: 'escalate', when: [{ questionId: 'urgent', kind: 'noulAtLeast', threshold: 0.9 }], to: 'escalateEnd' }],
+          toolPlans: [
+            {
+              id: 'ship',
+              toolRef: { kind: 'fromQuestion', questionId: 'pick' },
+              arguments: { env: { kind: 'fixed', value: 'prod' } },
+              when: [{ questionId: 'urgent', kind: 'noulAtLeast', threshold: 0.8 }],
+            },
+          ],
+        },
+      },
+      { id: 'escalateEnd', kind: 'terminal', result: 'blocked', reason: 'Escalated' },
+      // Terminates the run right after a successful plan; the tool-result chunk was already emitted.
+      { id: 'deliver', kind: 'terminal', result: 'completed', reason: 'Shipped' },
+    ],
+    edges: [
+      { id: 'to_escalate', from: 'decide', port: 'route:escalate', to: 'escalateEnd', priority: 0, enabled: true },
+      { id: 'ship_ok', from: 'decide', port: 'plan:ship:success', to: 'deliver', priority: 5, enabled: true },
+    ],
+  });
+
+  it('routes the winning route to a terminal, cutting the plan effect by precedence', async () => {
+    // urgent 0.95 ≥ 0.9 → both the `escalate` route AND the `ship` plan fire; the route
+    // targets a terminal at priority 0, so the terminal cut drops the plan effect route.
+    const { chunks, result } = await collect(
+      engine.run({
+        model: 'jev',
+        userMessages: ['ship it'],
+        defaultResponses: [],
+        graph: graph(),
+        resolveTools: async () => ({ deploy: { description: 'Deploy', inputSchema: noArgs, execute: () => 'shipped' } }),
+        ask: async () => ({
+          answers: {
+            urgent: { type: 'noul', noul: 0.95 },
+            pick: { type: 'choice', choice: 'tool:deploy' },
+          },
+        }),
+      }),
+    );
+    // The tool plan STILL executes (plans run before routing); the route just cuts its edge.
+    expect(chunks.some((chunk) => chunk.type === 'tool-call')).toBe(true);
+    expect(result.finishReason).toBe('blocked');
+    const path = (result.providerMetadata as { graphPath: Array<Record<string, unknown>> }).graphPath;
+    // The winning assembly route + the executed edge to the terminal are recorded.
+    expect(path).toContainEqual({ nodeId: 'decide', kind: 'decision', routeId: 'escalate' });
+    expect(path.some((entry) => entry.kind === 'route' && entry.routeId === 'to_escalate')).toBe(true);
+    expect(path.some((entry) => entry.nodeId === 'escalateEnd' && entry.kind === 'terminal')).toBe(true);
+  });
+
+  it('routes a tool plan success to the next node when no route fires', async () => {
+    // urgent 0.85 < 0.9 → the `escalate` route does NOT fire, but the `ship` plan gate
+    // (≥ 0.8) passes, so plan:ship:success routes to `present`, which delivers the result.
+    const { chunks, result } = await collect(
+      engine.run({
+        model: 'jev',
+        userMessages: ['ship it'],
+        defaultResponses: [],
+        graph: graph(),
+        resolveTools: async () => ({ deploy: { description: 'Deploy', inputSchema: noArgs, execute: () => 'shipped-result' } }),
+        ask: async () => ({
+          answers: {
+            urgent: { type: 'noul', noul: 0.85 },
+            pick: { type: 'choice', choice: 'tool:deploy' },
+          },
+        }),
+      }),
+    );
+    expect(chunks.some((chunk) => chunk.type === 'tool-call')).toBe(true);
+    expect(chunks.some((chunk) => chunk.type === 'tool-result')).toBe(true);
+    expect(result.finishReason).toBe('stop');
+    const path = (result.providerMetadata as { graphPath: Array<Record<string, unknown>> }).graphPath;
+    // No winning route; the plan effect entry + its wired edge are recorded.
+    expect(path.some((entry) => entry.kind === 'decision' && entry.routeId === 'escalate')).toBe(false);
+    expect(path).toContainEqual({ nodeId: 'decide', kind: 'decision', effect: 'plan:ship:success' });
+    expect(path.some((entry) => entry.kind === 'route' && entry.routeId === 'ship_ok')).toBe(true);
+    expect(path.some((entry) => entry.nodeId === 'deliver' && entry.kind === 'terminal')).toBe(true);
+    // Per-question answers are recorded safely (no prompt/probabilities leaked into the shape).
+    expect(path).toContainEqual({ nodeId: 'decide', kind: 'decision', answer: { questionId: 'urgent', kind: 'noul', probabilityTrue: 0.85 } });
+  });
+
+  it('routes the decision-level error port when the whole response fails to decode', async () => {
+    const decodeErrorGraph = graph();
+    decodeErrorGraph.edges.push({ id: 'decide_err', from: 'decide', port: 'error', to: 'escalateEnd', priority: 9, enabled: true });
+    const { result } = await collect(
+      engine.run({
+        model: 'jev',
+        userMessages: ['ship it'],
+        defaultResponses: [],
+        graph: decodeErrorGraph,
+        resolveTools: async () => ({ deploy: { description: 'Deploy', inputSchema: noArgs, execute: () => 'ok' } }),
+        ask: async () => ({ answers: 'broken' }),
+      }),
+    );
+    expect(result.finishReason).toBe('blocked');
+    const path = (result.providerMetadata as { graphPath: Array<Record<string, unknown>> }).graphPath;
+    expect(path).toContainEqual({ nodeId: 'decide', kind: 'decision', effect: 'SYSTEM_ONE_PROVIDER_ERROR' });
+    expect(path.some((entry) => entry.kind === 'route' && entry.routeId === 'decide_err')).toBe(true);
+  });
+});

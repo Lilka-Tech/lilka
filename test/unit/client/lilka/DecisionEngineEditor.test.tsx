@@ -169,6 +169,67 @@ it('opens the how-it-works explanation in a floating info modal', async () => {
   }
 });
 
+it('reframes the how-it-works modal around Decision: N questions in one call, assembly, gating and cost', async () => {
+  const browser = mountWindow();
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
+    await act(async () => root.querySelector<HTMLButtonElement>(`button[aria-label="${uiText('engineEditor.info')}"]`)!.click());
+    const dialog = root.querySelector('[role="dialog"]')!;
+    // The reframe replaces the "one question at a time" mental model with the Decision one:
+    // N questions in one call, assembly (tool plans + routes), confidence gating and +1 cost.
+    expect(dialog.textContent).toContain(uiText('engineEditor.decisionCalloutTitle'));
+    expect(dialog.textContent).toContain(uiText('engineEditor.decisionFanOut'));
+    expect(dialog.textContent).toContain(uiText('engineEditor.decisionAssembly'));
+    expect(dialog.textContent).toContain(uiText('engineEditor.decisionRouting'));
+    expect(dialog.textContent).toContain(uiText('engineEditor.decisionCost'));
+    // And the old "one question at a time" mental model must no longer appear (spec §4.4).
+    expect(dialog.textContent).not.toContain('one question at a time');
+    expect(dialog.textContent).not.toContain('uma pergunta por vez');
+    expect(dialog.textContent).not.toContain('una pregunta a la vez');
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
+it('adds a Decision node from the toolbar and saves a schema-valid minimal decision', async () => {
+  const browser = mountWindow();
+  const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');
+  const { DecisionGraphV1Schema } = await import('@/server/shared/types/decision-graph');
+  const root = document.createElement('div');
+  document.body.append(root);
+  const app = createRoot(root);
+  saved = null;
+  try {
+    await act(async () => app.render(<DecisionEngineEditor engineId={engineId} projectId="project-1" />));
+    // The toolbar offers "Add Decision" beside the choice/noul/score/group buttons.
+    const addDecision = [...root.querySelectorAll('button')].find((button) => button.textContent === uiText('decisionFlow.addDecision'))!;
+    expect(addDecision).not.toBeNull();
+    await act(async () => addDecision.click());
+    // A decision card is now selected and rendered with its questions section.
+    expect(root.textContent).toContain(uiText('decisionFlow.decisionQuestionsHeading'));
+    expect(root.textContent).toContain(uiText('decisionFlow.decisionAssemblyHeading'));
+    // Save: the persisted graph must contain a valid decision node (min 1 question).
+    await act(async () => [...root.querySelectorAll('button')].find((button) => button.textContent === uiText('engineEditor.save'))!.click());
+    expect(saved).not.toBeNull();
+    const graph = saved!.graph as { nodes: Array<{ kind: string; questions?: unknown[] }> };
+    const decision = graph.nodes.find((node) => node.kind === 'decision')!;
+    expect(decision).toBeDefined();
+    expect(decision.questions).toHaveLength(1);
+    // The saved graph round-trips through the schema (the new decision is valid).
+    expect(DecisionGraphV1Schema.safeParse(saved!.graph).success).toBe(true);
+  } finally {
+    await act(async () => app.unmount());
+    root.remove();
+    browser.happyDOM.abort();
+  }
+});
+
 it('wraps the engine editor in a vertically scrollable container so tall content can scroll', async () => {
   const browser = mountWindow();
   const { DecisionEngineEditor } = await import('@/client/lilka/features/workshop/editors/engines/DecisionEngineEditor');

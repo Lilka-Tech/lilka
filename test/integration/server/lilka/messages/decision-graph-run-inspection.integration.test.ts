@@ -102,3 +102,45 @@ it('reloads the actual saved graph path by generation run ID and redacts protect
     await db.destroy();
   }
 });
+
+it('projects a DECISION path (per-question answers + routeId + plan effects) without leaking prompts or tool args', async () => {
+  const { graphExecutionFromMetadata } = await import('@/server/lilka/messages/domain/services/decision-graph-execution-inspection');
+  const projected = graphExecutionFromMetadata({
+    graphVersion: 1,
+    graphRevision: 7,
+    graphEngine: 'jev-1',
+    secretPrompt: 'private decision prompt',
+    graphPath: [
+      // Per-question answers of the single decision call: safe fields only. `probabilities`,
+      // any raw provider payload, and tool arguments must be stripped.
+      { nodeId: 'decide', kind: 'decision', answer: { questionId: 'urgent', kind: 'noul', probabilityTrue: 0.85 } },
+      {
+        nodeId: 'decide',
+        kind: 'decision',
+        answer: { questionId: 'pick', kind: 'choice', selectedId: 'tool:deploy', confidence: 0.9, probabilities: { 'tool:deploy': 0.9 } },
+      },
+      // The winning assembly route (routeId), then a plan effect and the wired edge it took.
+      { nodeId: 'decide', kind: 'decision', routeId: 'escalate' },
+      { nodeId: 'decide', kind: 'decision', effect: 'plan:ship:success', rawToolOutput: 'SECRET tool output', toolArgs: { env: 'prod' } },
+      { nodeId: 'decide', kind: 'route', routeId: 'ship_ok' },
+      { nodeId: 'deliver', kind: 'terminal', effect: 'completed' },
+    ],
+  });
+  expect(projected).toEqual({
+    version: 1,
+    revision: 7,
+    engine: 'jev-1',
+    path: [
+      { nodeId: 'decide', kind: 'decision', answer: { questionId: 'urgent', kind: 'noul', probabilityTrue: 0.85 } },
+      { nodeId: 'decide', kind: 'decision', answer: { questionId: 'pick', kind: 'choice', selectedId: 'tool:deploy', confidence: 0.9 } },
+      { nodeId: 'decide', kind: 'decision', routeId: 'escalate' },
+      { nodeId: 'decide', kind: 'decision', effect: 'plan:ship:success' },
+      { nodeId: 'decide', kind: 'route', routeId: 'ship_ok' },
+      { nodeId: 'deliver', kind: 'terminal', effect: 'completed' },
+    ],
+  });
+  const serialized = JSON.stringify(projected);
+  expect(serialized).not.toContain('private decision prompt');
+  expect(serialized).not.toContain('SECRET tool output');
+  expect(serialized).not.toContain('prod');
+});

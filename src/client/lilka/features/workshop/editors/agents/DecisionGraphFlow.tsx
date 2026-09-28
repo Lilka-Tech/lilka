@@ -2,7 +2,7 @@ import type { PointerEvent as ReactPointerEvent, WheelEvent } from 'react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t as uiText } from '@/client/lilka/i18n';
 import type { DecisionGraphNode, DecisionGraphV1 } from '@/server/shared/types/decision-graph';
-import { groupMemberPorts } from '@/server/shared/types/decision-graph';
+import { decisionQuestionPorts, groupMemberPorts } from '@/server/shared/types/decision-graph';
 
 /**
  * A read-and-select flow view for a decision graph, styled after the agency DAG:
@@ -62,6 +62,15 @@ function outputPorts(node: DecisionGraphNode): string[] {
   if (node.kind === 'noul') return ['match', 'nonmatch', 'error', 'abstain'];
   if (node.kind === 'score') return [...node.ranges.map((range) => range.id), 'error', 'abstain'];
   if (node.kind === 'group') return [...node.members.flatMap((member) => groupMemberPorts(member).map((port) => `${member.id}:${port}`)), 'error', 'abstain'];
+  if (node.kind === 'decision') {
+    const routes = node.assembly?.routes ?? [];
+    const plans = node.assembly?.toolPlans ?? [];
+    // With routes/plans declared, expose their ports; otherwise fall back to composite
+    // per-question ports (group-like migration path). Node-level error/abstain always apply.
+    const assemblyPorts = [...routes.map((route) => `route:${route.id}`), ...plans.flatMap((plan) => [`plan:${plan.id}:success`, `plan:${plan.id}:error`])];
+    const questionPorts = routes.length === 0 ? node.questions.flatMap((q) => decisionQuestionPorts(q).map((port) => `${q.id}:${port}`)) : [];
+    return [...assemblyPorts, ...questionPorts, 'error', 'abstain'];
+  }
   return [...node.options.map((option) => option.id), ...node.sources, ...(node.sources.includes('schema_arguments') ? ['selected'] : []), 'error', 'abstain'];
 }
 
@@ -264,6 +273,7 @@ const KIND_ACCENT: Record<DecisionGraphNode['kind'], string> = {
   group: '#2563eb',
   tool: '#7c3aed',
   terminal: 'var(--lk-fg-3)',
+  decision: '#db2777',
 };
 
 function nodeEyebrow(node: DecisionGraphNode, isEntry: boolean, layer: number): string {
@@ -281,6 +291,7 @@ function nodeSubtitle(node: DecisionGraphNode): string {
   if (node.kind === 'terminal') return node.reason ?? '';
   if (node.kind === 'tool') return `${uiText('decisionFlow.argumentSource')}: ${node.argumentSource}`;
   if (node.kind === 'group') return node.prompt ?? uiText('decisionFlow.groupMembersHeading');
+  if (node.kind === 'decision') return node.prompt ?? node.id;
   return node.prompt;
 }
 

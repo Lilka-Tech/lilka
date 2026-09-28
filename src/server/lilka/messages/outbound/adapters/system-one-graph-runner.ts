@@ -7,6 +7,7 @@ import type { AssistantGenerationResult, MessageStreamChunk } from '@/server/sha
 
 type QuestionNode = Extract<DecisionGraphNode, { kind: 'choice' | 'noul' | 'score' }>;
 type GroupNode = Extract<DecisionGraphNode, { kind: 'group' }>;
+type DecisionNode = Extract<DecisionGraphNode, { kind: 'decision' }>;
 type ToolNode = Extract<DecisionGraphNode, { kind: 'tool' }>;
 type TerminalNode = Extract<DecisionGraphNode, { kind: 'terminal' }>;
 type QuestionOutcome =
@@ -28,6 +29,20 @@ type GroupOutcome =
   | { kind: 'error' }
   | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
 type ToolOutcome = { kind: 'effect'; signalKind: 'tool_success' | 'tool_error' } | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
+// The outcome of a decision node's SINGLE provider call + assembly execution. `finished`
+// ends the run (budget/support). `error` routes the decision's node-level `error` port
+// (a whole-response decode failure). `assembled` carries the winning route (if any) and
+// one outcome per executed tool plan; the runner turns these into the route/plan
+// GraphSignals the router fans out (terminal-cut by precedence).
+type DecisionRunOutcome =
+  | {
+      kind: 'assembled';
+      answers: Record<string, DecisionAnswer | { kind: 'error' }>;
+      route: { id: string } | null;
+      plans: Array<{ planId: string; ok: boolean }>;
+    }
+  | { kind: 'error' }
+  | { kind: 'finished'; reason: string; metadata?: Record<string, unknown> };
 type TerminalOutcome = {
   text: string;
   reason: string;
@@ -73,6 +88,15 @@ export type GraphRunnerPort = {
     context: GraphRunnerContext,
     emit: (part: MessageStreamChunk) => MessageStreamChunk,
   ) => AsyncGenerator<MessageStreamChunk, GroupOutcome, unknown>;
+  // Executes a decision in ONE provider call, evaluates its assembly deterministically,
+  // and runs the gated tool plans (yielding the same tool-call/result chunks a tool node
+  // does). Returns the winning route + per-plan outcomes; the runner fans these out into
+  // the route/plan GraphSignals and routes them by precedence with terminal-cut.
+  decision: (
+    node: DecisionNode,
+    context: GraphRunnerContext,
+    emit: (part: MessageStreamChunk) => MessageStreamChunk,
+  ) => AsyncGenerator<MessageStreamChunk, DecisionRunOutcome, unknown>;
   tool: (
     node: ToolNode,
     context: GraphRunnerContext,
@@ -197,6 +221,7 @@ export class SystemOneGraphRunner {
     if (node.kind === 'terminal') return await (yield* this.executeTerminal(node));
     if (node.kind === 'tool') return await (yield* this.executeTool(node));
     if (node.kind === 'group') return await (yield* this.executeGroup(node));
+    if (node.kind === 'decision') return await (yield* this.executeDecision(node));
     return await (yield* this.executeQuestion(node));
   }
 
@@ -328,6 +353,88 @@ export class SystemOneGraphRunner {
     return this.routeManySignals(node.id, signals);
   }
 
+  /**
+   * Executes a decision node: the port makes ONE provider call, evaluates the assembly,
+   * and runs the gated tool plans (emitting their tool-call/result chunks). The winning
+   * route becomes one `route:<id>` signal and each executed plan a `plan:<id>:success|:error`
+   * signal (via the `decision` discriminator). `routeManySignals` fans them out and cuts at
+   * the first terminal by precedence. A whole-call decode failure routes the node-level
+   * `error` port; a finish/budget end closes the run (transport failures propagate inside
+   * the port, exactly like a group).
+   */
+  private async *executeDecision(node: DecisionNode): AsyncGenerator<MessageStreamChunk, ExecuteResult, unknown> {
+    const outcome = await (yield* this.port.decision(node, this.context, (part) => this.emit(part)));
+    if (outcome.kind === 'finished')
+      return {
+        kind: 'end',
+        text: '',
+        reason: outcome.reason,
+        metadata: outcome.metadata,
+      };
+    // A whole-response decode failure routes the decision's node-level `error` port.
+    if (outcome.kind === 'error') {
+      this.path.push({
+        nodeId: node.id,
+        kind: node.kind,
+        effect: 'SYSTEM_ONE_PROVIDER_ERROR',
+      });
+      return this.routeManySignals(node.id, [{ nodeId: node.id, answer: { kind: 'error' } }]);
+    }
+    const signals: GraphSignal[] = [];
+    // Record each question's SAFE answer for the inspection surface (no prompt/arg is ever
+    // stored — only the answer discriminator + calibrated numbers/ids the schema whitelists).
+    for (const [questionId, answer] of Object.entries(outcome.answers)) this.path.push({ nodeId: node.id, kind: node.kind, answer: { questionId, ...answer } });
+    // The winning route (if any) fans out first as a `route:<id>` signal; the path records
+    // it as a routeId entry (the inspection surface) without leaking any prompt/arg.
+    if (outcome.route) {
+      signals.push({ nodeId: node.id, answer: { kind: 'abstain' }, decision: { kind: 'route', routeId: outcome.route.id } });
+      this.path.push({ nodeId: node.id, kind: node.kind, routeId: outcome.route.id });
+    }
+    // Each executed tool plan fans out as a `plan:<id>:success|:error` effect signal.
+    for (const plan of outcome.plans) {
+      signals.push({ nodeId: node.id, answer: { kind: 'abstain' }, decision: { kind: 'plan', planId: plan.planId, ok: plan.ok } });
+      this.path.push({ nodeId: node.id, kind: node.kind, effect: `plan:${plan.planId}:${plan.ok ? 'success' : 'error'}` });
+    }
+    // A decision that produced no route and no plan is inert (nothing to route); end the
+    // step cleanly so the run continues with whatever else is queued (or completes).
+    if (signals.length === 0) return this.queue.length ? { kind: 'continue' } : { kind: 'end', text: '', reason: 'graph_complete' };
+    return this.routeDecisionSignals(node.id, signals);
+  }
+
+  /**
+   * Fans out a decision's route/plan signals. Like `routeManySignals` but a decision may
+   * legitimately produce a plan effect port that isn't wired to any edge (fire-and-forget
+   * tool plan). A `ROUTE_MISSING` is only fatal when NOTHING routed and the queue is empty;
+   * otherwise the run continues (mirrors the tool node's missing-effect tolerance).
+   */
+  private routeDecisionSignals(nodeId: string, signals: GraphSignal[]): ExecuteResult {
+    try {
+      const routes = routeDecisionGraph(this.graph, signals);
+      for (const route of routes) this.path.push({ nodeId, kind: 'route', routeId: route.edge.id });
+      this.queue = [
+        ...routes.map((route) => ({
+          nodeId: route.target.id,
+          priority: route.edge.priority,
+          edgeId: route.edge.id,
+        })),
+        ...this.queue,
+      ];
+      this.queue.sort((left, right) => this.compareQueuedRoutes(left, right));
+      return { kind: 'continue' };
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('DECISION_GRAPH_ROUTE_MISSING'))
+        return this.queue.length ? { kind: 'continue' } : { kind: 'end', text: '', reason: 'graph_complete' };
+      return {
+        kind: 'end',
+        text: '',
+        reason: 'invalid_route',
+        metadata: {
+          code: error instanceof Error ? error.message : String(error),
+        },
+      };
+    }
+  }
+
   private routeManySignals(nodeId: string, signals: GraphSignal[]): ExecuteResult {
     try {
       const routes = routeDecisionGraph(this.graph, signals);
@@ -356,7 +463,7 @@ export class SystemOneGraphRunner {
 
   private questionFirst(nodeId: string): number {
     const node = this.nodes.get(nodeId);
-    return node && ['choice', 'noul', 'score', 'group'].includes(node.kind) ? 0 : 1;
+    return node && ['choice', 'noul', 'score', 'group', 'decision'].includes(node.kind) ? 0 : 1;
   }
 
   private compareQueuedRoutes(left: QueuedRoute, right: QueuedRoute): number {
